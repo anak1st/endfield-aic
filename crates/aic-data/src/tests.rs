@@ -121,7 +121,7 @@ fn priority_rules_only_reference_producing_recipes() {
     for &item in ItemId::ALL {
         let producers = CATALOG.recipes_producing(item);
         if producers.len() > 1 {
-            // 仅作为副产物出现的物品（无独立主产出配方，例如污水）不要求显式优先级。
+            // 仅作为副产物出现的物品不要求显式优先级。
             let has_primary = producers.iter().any(|r| {
                 r.outputs.len() == 1 || r.outputs.first().is_some_and(|o| o.item == item)
             });
@@ -133,6 +133,93 @@ fn priority_rules_only_reference_producing_recipes() {
                     CATALOG.item(item).name
                 );
             }
+        }
+    }
+}
+
+/// 校验默认候选配方图严格为无环前向树（排除合法的种植↔采种正增益环与副产物回收环后，严禁存在任何倒车环）。
+#[test]
+fn default_recipe_graph_has_no_unintended_cycles() {
+    use std::collections::BTreeMap;
+
+    // 识别副产专属物品（无独立主产出配方），用于放行合法副产回收边。
+    let mut byproduct_only = HashSet::new();
+    for &item in ItemId::ALL {
+        let producers = CATALOG.recipes_producing(item);
+        if !producers.is_empty()
+            && !producers.iter().any(|r| {
+                r.outputs.len() == 1 || r.outputs.first().is_some_and(|o| o.item == item)
+            })
+        {
+            byproduct_only.insert(item);
+        }
+    }
+
+    // 构建默认候选有向依赖图：item -> 净输入上游 item 集合
+    let mut adj: BTreeMap<ItemId, Vec<(RecipeId, ItemId)>> = BTreeMap::new();
+    for &item in ItemId::ALL {
+        if byproduct_only.contains(&item) {
+            continue;
+        }
+        for rid in CATALOG.default_recipes_for(item) {
+            let r = CATALOG.recipe(rid);
+            // 放行合法的农作正增益循环（种植机 ↔ 采种机）。
+            if matches!(
+                r.default_building(),
+                BuildingId::PlantingUnit | BuildingId::SeedPickingUnit
+            ) {
+                continue;
+            }
+            for input in r.inputs {
+                let net_in =
+                    r.input_rate_per_min(input.item) - r.output_rate_per_min(input.item);
+                if net_in > 0.0 && !byproduct_only.contains(&input.item) {
+                    adj.entry(item).or_default().push((rid, input.item));
+                }
+            }
+        }
+    }
+
+    // 三色 DFS 检环：0=未访问, 1=访问栈中, 2=已完成。
+    fn dfs(
+        u: ItemId,
+        adj: &BTreeMap<ItemId, Vec<(RecipeId, ItemId)>>,
+        state: &mut BTreeMap<ItemId, u8>,
+        stack: &mut Vec<(ItemId, RecipeId)>,
+    ) {
+        state.insert(u, 1);
+        if let Some(edges) = adj.get(&u) {
+            for &(rid, v) in edges {
+                stack.push((u, rid));
+                match *state.get(&v).unwrap_or(&0) {
+                    0 => dfs(v, adj, state, stack),
+                    1 => {
+                        let pos = stack.iter().position(|(x, _)| *x == v).unwrap();
+                        let path: Vec<String> = stack[pos..]
+                            .iter()
+                            .map(|(x, r)| {
+                                format!("{} ─[{}]→", CATALOG.item(*x).name, CATALOG.recipe(*r).name)
+                            })
+                            .collect();
+                        panic!(
+                            "默认候选配方图存在非法倒车环路：{} {}",
+                            path.join(" "),
+                            CATALOG.item(v).name
+                        );
+                    }
+                    _ => {}
+                }
+                stack.pop();
+            }
+        }
+        state.insert(u, 2);
+    }
+
+    let mut state = BTreeMap::new();
+    let mut stack = Vec::new();
+    for &item in ItemId::ALL {
+        if *state.get(&item).unwrap_or(&0) == 0 {
+            dfs(item, &adj, &mut state, &mut stack);
         }
     }
 }

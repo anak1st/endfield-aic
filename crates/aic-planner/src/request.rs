@@ -26,6 +26,9 @@ pub struct PlanRequest {
     pub region: RegionId,
     /// 目标产物与期望净产出速率列表。
     pub targets: Vec<PlanTarget>,
+    /// 中间或共享产物的稳态总产速控制项（锁定该物品全区稳态总产出速率）。
+    #[serde(default)]
+    pub production_targets: BTreeMap<ItemId, f64>,
     /// 用户自定义配方优先级链覆写（顺序由高到低，优先于内置默认优先级）。
     #[serde(default)]
     pub recipe_overrides: BTreeMap<ItemId, Vec<RecipeId>>,
@@ -56,6 +59,7 @@ impl PlanRequest {
         Self {
             region,
             targets,
+            production_targets: BTreeMap::new(),
             recipe_overrides: BTreeMap::new(),
             disabled_recipes: BTreeSet::new(),
             external_inputs: BTreeSet::new(),
@@ -77,7 +81,7 @@ pub(crate) struct EffectiveRules {
     pub resource_limits: BTreeMap<ItemId, f64>,
     /// 外部直供物品集合。
     pub external_inputs: BTreeSet<ItemId>,
-    /// 仅作为其他配方副产物出现、无独立主生产路线的物品集合（如惰性壤晶废液、污水）。
+    /// 仅作为其他配方副产物出现、无独立主生产路线的物品集合。
     pub byproduct_only_items: BTreeSet<ItemId>,
     /// 每个物品合并后的最终有序候选配方列表。
     pub candidates_by_item: BTreeMap<ItemId, Vec<RecipeId>>,
@@ -86,7 +90,7 @@ pub(crate) struct EffectiveRules {
 impl EffectiveRules {
     /// 校验请求并与 `aic-data` 默认规则合并，构建确定性规划规则上下文。
     pub fn build(request: &PlanRequest) -> Result<Self, PlanError> {
-        if request.targets.is_empty() {
+        if request.targets.is_empty() && request.production_targets.is_empty() {
             return Err(PlanError::EmptyTargets);
         }
         for target in &request.targets {
@@ -94,6 +98,14 @@ impl EffectiveRules {
                 return Err(PlanError::InvalidTargetRate {
                     item: CATALOG.item(target.item).name,
                     rate: target.rate_per_min,
+                });
+            }
+        }
+        for (&item, &rate) in &request.production_targets {
+            if !rate.is_finite() || rate <= 0.0 {
+                return Err(PlanError::InvalidTargetRate {
+                    item: CATALOG.item(item).name,
+                    rate,
                 });
             }
         }
@@ -165,7 +177,7 @@ impl EffectiveRules {
             .map(|r| r.id)
             .collect();
 
-        // 4. 迭代剪枝依赖“完全不可获取物品”的配方（例如四号谷地无清水，则种植锦草与碳块(锦草)均不可用）。
+        // 4. 迭代剪枝依赖不可获取物品的配方。
         loop {
             let mut producible: BTreeSet<ItemId> = request.external_inputs.clone();
             for &rid in &allowed_recipes {
@@ -215,8 +227,7 @@ impl EffectiveRules {
             if producers.is_empty() {
                 continue;
             }
-            // 若该物品不存在单一产物配方（或独立采集配方），且所有产它的配方均以别的物品作为第一主产物，
-            // 则判定其为“副产专属物品”（例如惰性壤晶废液、污水）。
+            // 若该物品不存在单一产物配方且所有产它的配方均以其他物品为第一主产物，则判定为副产专属物品。
             let has_primary_producer = producers.iter().any(|r| {
                 r.outputs.len() == 1 || r.outputs.first().is_some_and(|first| first.item == item)
             });
@@ -265,13 +276,9 @@ impl EffectiveRules {
             .unwrap_or(&[])
     }
 
-    /// 判断某候选配方在生产 `target_item` 时是否属于“受副产物池限流的回收配方”。
+    /// 判断某候选配方在生产 `target_item` 时是否受副产物供给池限流。
     ///
-    /// 通用数据驱动判定条件：
-    /// 1. 该配方消耗了至少一种“副产专属物品” `B`（如惰性壤晶废液、浊型辉铜气）；
-    /// 2. 在 `target_item` 的候选配方链中，后续仍存在不依赖 `B` 的兜底主生产配方（如反应池新鲜合成、气体反应炉）。
-    ///
-    /// 满足上述条件时，该配方仅消费当前已产生的副产物池 `B`，不会反向强行扩张废料生产。
+    /// 判定条件：该配方消耗至少一种副产专属物品 `B`，且后续候选中仍存在不依赖 `B` 的兜底配方。
     pub fn byproduct_limiting_inputs(
         &self,
         target_item: ItemId,

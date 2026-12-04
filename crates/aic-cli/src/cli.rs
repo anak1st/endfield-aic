@@ -69,6 +69,10 @@ pub struct PlanArgs {
     #[arg(short, long)]
     pub target: Vec<String>,
 
+    /// 中间或共享产物的稳态总产速控制，格式 `物品:每分钟总产速`，支持逗号分隔或重复传入
+    #[arg(short, long)]
+    pub produce: Vec<String>,
+
     /// 自定义配方优先级覆写，格式 `物品=配方1,配方2`（顺序由高到低），可重复传入
     #[arg(long)]
     pub recipe: Vec<String>,
@@ -81,7 +85,7 @@ pub struct PlanArgs {
     #[arg(long)]
     pub external: Vec<String>,
 
-    /// 忽略地区建筑数量上限（如取消武陵天有洪炉 ≤ 16 台截断）
+    /// 忽略地区建筑数量上限
     #[arg(long, default_value_t = false)]
     pub no_building_limits: bool,
 

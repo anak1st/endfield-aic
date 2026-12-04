@@ -313,3 +313,282 @@ fn custom_recipe_override_and_cycle_divergence_detection() {
         Err(PlanError::CycleNotConverged { .. })
     ));
 }
+
+#[test]
+fn wuling_graduation_steady_state_item_flows_conserve() {
+    let mut req = PlanRequest::new(
+        RegionId::Wuling,
+        vec![
+            PlanTarget {
+                item: ItemId::HcWulingBattery,
+                rate_per_min: 6.0,
+            },
+            PlanTarget {
+                item: ItemId::ScWulingBattery,
+                rate_per_min: 6.0,
+            },
+            PlanTarget {
+                item: ItemId::BrightCupriumCube,
+                rate_per_min: 60.0,
+            },
+            PlanTarget {
+                item: ItemId::CupkgLuminariteComponent,
+                rate_per_min: 30.0,
+            },
+            PlanTarget {
+                item: ItemId::CupkgHeavyIc,
+                rate_per_min: 30.0,
+            },
+            PlanTarget {
+                item: ItemId::ScorchedCupriumComponent,
+                rate_per_min: 6.0,
+            },
+            PlanTarget {
+                item: ItemId::ScorchedCupriumPart,
+                rate_per_min: 12.0,
+            },
+            PlanTarget {
+                item: ItemId::HeavyXiranite,
+                rate_per_min: 48.0,
+            },
+        ],
+    );
+    req.recipe_overrides
+        .insert(ItemId::BrightCuprium, vec![RecipeId::BrightCupriumFromGas]);
+
+    let res = plan(&req).expect("武陵毕业产线应成功收敛");
+    assert!(res.resources.iter().all(|r| !r.exceeded));
+
+    // 校验关键中间产物与最终产物的稳态产出/消耗/自返料守恒。
+    let find_flow = |id: ItemId| {
+        res.items
+            .iter()
+            .find(|f| f.item == id)
+            .unwrap_or_else(|| panic!("物品稳态表缺少 {:?}", id))
+    };
+
+    let xiranite = find_flow(ItemId::Xiranite);
+    assert_close(xiranite.production_per_min, 549.0, "息壤稳态总产出");
+    assert_close(xiranite.internal_consumption_per_min, 549.0, "息壤稳态内部消耗");
+    assert_close(xiranite.net_output_per_min, 0.0, "息壤净产应为 0");
+    assert_close(xiranite.self_return_per_min, 22.5, "息壤 2阶衡阵列自返料");
+
+    let cuprium = find_flow(ItemId::Cuprium);
+    assert_close(cuprium.production_per_min, 600.0, "赤铜块稳态总产出");
+    assert_close(cuprium.internal_consumption_per_min, 600.0, "赤铜块稳态内部消耗");
+    assert_close(cuprium.self_return_per_min, 15.0, "赤铜块 2阶衡阵列自返料");
+
+    let heavy_x = find_flow(ItemId::HeavyXiranite);
+    assert_close(heavy_x.production_per_min, 72.0, "重息壤总产出");
+    assert_close(heavy_x.internal_consumption_per_min, 24.0, "重息壤内部消耗");
+    assert_close(heavy_x.net_output_per_min, 48.0, "重息壤稳态净产");
+
+    let scorched_part = find_flow(ItemId::ScorchedCupriumPart);
+    assert_close(scorched_part.production_per_min, 18.0, "灼铜零件总产出");
+    assert_close(scorched_part.internal_consumption_per_min, 6.0, "灼铜零件内部消耗");
+    assert_close(scorched_part.net_output_per_min, 12.0, "灼铜零件稳态净产");
+}
+
+#[test]
+fn controlled_intermediate_production_handles_surplus_shortfall_and_standalone() {
+    use aic_planner::ItemFlowRole;
+
+    // 1. 控产中间产物覆盖下游消费：自动扣减内部消耗并输出净余，同时无需手动做减法。
+    let mut req = PlanRequest::new(
+        RegionId::Wuling,
+        vec![
+            PlanTarget {
+                item: ItemId::HcWulingBattery,
+                rate_per_min: 6.0,
+            },
+            PlanTarget {
+                item: ItemId::ScWulingBattery,
+                rate_per_min: 6.0,
+            },
+            PlanTarget {
+                item: ItemId::BrightCupriumCube,
+                rate_per_min: 60.0,
+            },
+            PlanTarget {
+                item: ItemId::CupkgLuminariteComponent,
+                rate_per_min: 30.0,
+            },
+            PlanTarget {
+                item: ItemId::CupkgHeavyIc,
+                rate_per_min: 30.0,
+            },
+            PlanTarget {
+                item: ItemId::ScorchedCupriumComponent,
+                rate_per_min: 6.0,
+            },
+        ],
+    );
+    req.production_targets.insert(ItemId::HeavyXiranite, 60.0);
+    req.production_targets
+        .insert(ItemId::ScorchedCupriumPart, 18.0);
+    req.recipe_overrides
+        .insert(ItemId::BrightCuprium, vec![RecipeId::BrightCupriumFromGas]);
+
+    let res = plan(&req).expect("控产中间产物规划应成功收敛");
+    assert!(res.resources.iter().all(|r| !r.exceeded));
+
+    let heavy = res
+        .items
+        .iter()
+        .find(|f| f.item == ItemId::HeavyXiranite)
+        .unwrap();
+    assert_eq!(heavy.role, ItemFlowRole::Controlled);
+    assert_close(heavy.production_per_min, 60.0, "重息壤控产总产出");
+    assert_close(heavy.internal_consumption_per_min, 24.0, "重息壤内部消耗");
+    assert_close(heavy.net_output_per_min, 36.0, "重息壤控产净余");
+
+    let part = res
+        .items
+        .iter()
+        .find(|f| f.item == ItemId::ScorchedCupriumPart)
+        .unwrap();
+    assert_eq!(part.role, ItemFlowRole::Controlled);
+    assert_close(part.production_per_min, 18.0, "灼铜零件控产总产出");
+    assert_close(part.internal_consumption_per_min, 6.0, "灼铜零件内部消耗");
+    assert_close(part.net_output_per_min, 12.0, "灼铜零件控产净余");
+
+    // 2. 控产中间产物低于下游需求：上游严格锁定在设定产速并产生清晰缺口告警。
+    req.production_targets.insert(ItemId::Xiranite, 480.0);
+    let capped = plan(&req).expect("控产锁定低于下游需求时应给出缺口诊断");
+    let xir = capped
+        .items
+        .iter()
+        .find(|f| f.item == ItemId::Xiranite)
+        .unwrap();
+    assert_eq!(xir.role, ItemFlowRole::Controlled);
+    assert_close(xir.production_per_min, 480.0, "息壤锁定总产出");
+    assert_close(xir.internal_consumption_per_min, 489.0, "息壤下游需求");
+    assert_close(xir.net_output_per_min, -9.0, "息壤控产净缺口");
+    assert!(
+        capped
+            .warnings
+            .iter()
+            .any(|w| w.message.contains("控产物品「息壤」") && w.message.contains("9.00/min")),
+        "应输出控产缺口告警"
+    );
+    assert!(
+        capped
+            .recipes
+            .iter()
+            .all(|r| r.recipe != RecipeId::XiraniteFromXiragen),
+        "息壤锁定 480/min 后不应再展开固气转化机"
+    );
+
+    // 3. 仅指定控产中间产物、不设最终净目标也应合法求解。
+    let mut standalone = PlanRequest::new(RegionId::Wuling, Vec::new());
+    standalone
+        .production_targets
+        .insert(ItemId::HeavyXiranite, 60.0);
+    let standalone_res = plan(&standalone).expect("仅指定控产中间产物应可独立规划");
+    let h = standalone_res
+        .items
+        .iter()
+        .find(|f| f.item == ItemId::HeavyXiranite)
+        .unwrap();
+    assert_close(h.production_per_min, 60.0, "独立控产总产出");
+    assert_close(h.net_output_per_min, 60.0, "独立控产净产出");
+}
+
+#[test]
+fn shared_subtrees_are_extracted_and_tree_machines_match_global_bom() {
+    use std::collections::BTreeMap;
+
+    fn sum_tree_recipes(nodes: &[aic_planner::TreeNode], out: &mut BTreeMap<RecipeId, f64>) {
+        for n in nodes {
+            if let (Some(rid), Some(m)) = (n.recipe, n.machines) {
+                *out.entry(rid).or_insert(0.0) += m;
+            }
+            sum_tree_recipes(&n.children, out);
+        }
+    }
+
+    let mut req = PlanRequest::new(
+        RegionId::Wuling,
+        vec![
+            PlanTarget {
+                item: ItemId::HcWulingBattery,
+                rate_per_min: 6.0,
+            },
+            PlanTarget {
+                item: ItemId::ScWulingBattery,
+                rate_per_min: 6.0,
+            },
+            PlanTarget {
+                item: ItemId::BrightCupriumCube,
+                rate_per_min: 60.0,
+            },
+            PlanTarget {
+                item: ItemId::CupkgLuminariteComponent,
+                rate_per_min: 30.0,
+            },
+            PlanTarget {
+                item: ItemId::CupkgHeavyIc,
+                rate_per_min: 30.0,
+            },
+            PlanTarget {
+                item: ItemId::ScorchedCupriumComponent,
+                rate_per_min: 6.0,
+            },
+        ],
+    );
+    req.production_targets.insert(ItemId::HeavyXiranite, 60.0);
+    req.production_targets
+        .insert(ItemId::ScorchedCupriumPart, 18.0);
+    req.recipe_overrides
+        .insert(ItemId::BrightCuprium, vec![RecipeId::BrightCupriumFromGas]);
+
+    let res = plan(&req).expect("武陵共享抽树规划应成功");
+
+    // 关键共享中间产物均应独立抽至 shared_trees，且以全量稳态速率展开。
+    let find_shared = |item: ItemId| {
+        res.shared_trees
+            .iter()
+            .find(|n| n.item == Some(item))
+            .unwrap_or_else(|| panic!("shared_trees 缺少共享产线 {:?}", item))
+    };
+    assert_close(
+        find_shared(ItemId::HeavyXiranite).rate_per_min.unwrap(),
+        60.0,
+        "共享树重息壤速率",
+    );
+    assert_close(
+        find_shared(ItemId::ScorchedCupriumPart).rate_per_min.unwrap(),
+        18.0,
+        "共享树灼铜零件速率",
+    );
+    assert_close(
+        find_shared(ItemId::Xiranite).rate_per_min.unwrap(),
+        489.0,
+        "共享树息壤速率",
+    );
+    assert_close(
+        find_shared(ItemId::Cuprium).rate_per_min.unwrap(),
+        600.0,
+        "共享树赤铜块速率",
+    );
+    assert_close(
+        find_shared(ItemId::DenseOriginiumPowder).rate_per_min.unwrap(),
+        300.0,
+        "共享树致密源石粉末速率",
+    );
+
+    // 顶层目标树 + 共享中间产线树的全部配方台数之和，必须与全局配方汇总完全一致（零重复、零漏算）。
+    let mut tree_machines = BTreeMap::new();
+    sum_tree_recipes(&res.tree_roots, &mut tree_machines);
+    sum_tree_recipes(&res.shared_trees, &mut tree_machines);
+
+    assert_eq!(
+        tree_machines.len(),
+        res.recipes.len(),
+        "树视图活跃配方数应与全局配方数一致"
+    );
+    for rs in &res.recipes {
+        let got = *tree_machines.get(&rs.recipe).unwrap_or(&0.0);
+        assert_close(got, rs.machines, rs.recipe_name.as_str());
+    }
+}

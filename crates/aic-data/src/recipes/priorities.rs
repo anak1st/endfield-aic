@@ -1,40 +1,29 @@
 //! 多配方物品的显式默认配方优先级表。
 //!
-//! 优先级**完全在此处显式定义**，绝不依赖 `GameVersion` 或注册顺序进行隐式推断；
-//! 运行时可通过 `aic-planner` 请求参数自由覆盖、重排或禁用任意配方。
+//! 仅收录默认前向候选路径，排除纯逆向倒车路径，保持默认候选图无环。
 
 use crate::items::ItemId;
 use crate::recipes::{PriorityRule, RecipeId};
 
-/// 内置默认配方优先级链（顺序由高到低）。
+/// 内置默认配方优先级链（顺序由高到低；默认图严格无无效倒车环，由单元测试强制守卫）。
 pub const DEFAULT_PRIORITIES: &[PriorityRule] = &[
-    // 源头流体/气体：优先使用泵/收集泵直采，次选相态转化。
+    // ==================== 源头流体/气体：仅直采，不自动走逆向相态倒车 ====================
     PriorityRule {
         item: ItemId::CleanWater,
-        recipes: &[RecipeId::PumpCleanWater, RecipeId::TransmuteWaterFromSteam],
+        recipes: &[RecipeId::PumpCleanWater],
     },
     PriorityRule {
         item: ItemId::PrecipitationAcid,
-        recipes: &[
-            RecipeId::PumpPrecipitationAcid,
-            RecipeId::TransmuteAcidFromAcridgen,
-        ],
+        recipes: &[RecipeId::PumpPrecipitationAcid],
     },
     PriorityRule {
         item: ItemId::Xiragen,
-        recipes: &[
-            RecipeId::ExtractXiragen,
-            RecipeId::XiragenFromXiranite,
-            RecipeId::TransmuteXiragenFromLiquidXiranite,
-        ],
+        recipes: &[RecipeId::ExtractXiragen],
     },
-    // 基础矿物冶炼：优先从原矿直炼，避免反向走粉末回炼或气固回流死循环。
+    // ==================== 基础矿物：原矿直炼，排除粉末回炼/气转固倒车 ====================
     PriorityRule {
         item: ItemId::Origocrust,
-        recipes: &[
-            RecipeId::RefineOrigocrustFromOre,
-            RecipeId::RefineOrigocrustFromPowder,
-        ],
+        recipes: &[RecipeId::RefineOrigocrustFromOre],
     },
     PriorityRule {
         item: ItemId::OrigocrustPowder,
@@ -52,20 +41,17 @@ pub const DEFAULT_PRIORITIES: &[PriorityRule] = &[
     },
     PriorityRule {
         item: ItemId::AmethystFiber,
-        recipes: &[
-            RecipeId::RefineAmethystFiber,
-            RecipeId::RefineAmethystFiberFromPowder,
-        ],
+        recipes: &[RecipeId::RefineAmethystFiber],
     },
     PriorityRule {
         item: ItemId::Ferrium,
-        recipes: &[RecipeId::RefineFerrium, RecipeId::RefineFerriumFromPowder],
+        recipes: &[RecipeId::RefineFerrium],
     },
     PriorityRule {
         item: ItemId::Cuprium,
-        recipes: &[RecipeId::RefineCuprium, RecipeId::CupriumFromGas],
+        recipes: &[RecipeId::RefineCuprium],
     },
-    // 碳块/碳粉末/致密碳粉末：武陵优先水培锦草（高产率），四号谷地自动剪枝水培路线后落到砂叶。
+    // ==================== 碳链：武陵优先水培锦草，四号谷地自动落至砂叶 ====================
     PriorityRule {
         item: ItemId::Carbon,
         recipes: &[
@@ -95,8 +81,7 @@ pub const DEFAULT_PRIORITIES: &[PriorityRule] = &[
             RecipeId::RefineDenseCarbonFromCitrome,
         ],
     },
-    // 息壤：优先拉满天有洪炉（优先碳块+惰气环境，次选稳定碳块），
-    // 触发地区天有洪炉台数上限后的剩余缺口再由固气转化机补足。
+    // ==================== 武陵息壤与反应链（枢纽 A 锁定：气 → 固/液） ====================
     PriorityRule {
         item: ItemId::Xiranite,
         recipes: &[
@@ -112,12 +97,10 @@ pub const DEFAULT_PRIORITIES: &[PriorityRule] = &[
             RecipeId::TransmuteLiquidXiraniteFromXiragen,
         ],
     },
-    // 壤晶废液：优先用提纯机回收惰性壤晶废液副产物，不足部分再用反应池新鲜合成。
     PriorityRule {
         item: ItemId::XirconEffluent,
         recipes: &[RecipeId::PurifyXirconEffluent, RecipeId::MixXirconEffluent],
     },
-    // 重息壤：优先走平衡炉路线，次选天有洪炉直产，末选固气转化机。
     PriorityRule {
         item: ItemId::HeavyXiranite,
         recipes: &[
@@ -128,27 +111,16 @@ pub const DEFAULT_PRIORITIES: &[PriorityRule] = &[
     },
     PriorityRule {
         item: ItemId::LiquidHeavyXiranite,
-        recipes: &[
-            RecipeId::MixLiquidHeavyXiranite,
-            RecipeId::TransmuteLiquidHeavyXiraniteFromGas,
-        ],
+        recipes: &[RecipeId::MixLiquidHeavyXiranite],
     },
     PriorityRule {
         item: ItemId::HeavyXiragen,
-        recipes: &[
-            RecipeId::PurifyHeavyXiragenInert,
-            RecipeId::PurifyHeavyXiragen,
-            RecipeId::HeavyXiragenFromSolid,
-            RecipeId::TransmuteHeavyXiragenFromLiquid,
-        ],
+        recipes: &[RecipeId::PurifyHeavyXiragenInert, RecipeId::PurifyHeavyXiragen],
     },
-    // 赤铜、赫铜、灼铜、明晦与辉铜相态路线
+    // ==================== 武陵赤铜/赫铜/灼铜/明晦/辉铜链（枢纽 B 锁定 v1.7 固 → 气） ====================
     PriorityRule {
         item: ItemId::CupriumSolution,
-        recipes: &[
-            RecipeId::MixCupriumSolution,
-            RecipeId::TransmuteCupriumSolutionFromGas,
-        ],
+        recipes: &[RecipeId::MixCupriumSolution],
     },
     PriorityRule {
         item: ItemId::GasCuprium,
@@ -159,50 +131,40 @@ pub const DEFAULT_PRIORITIES: &[PriorityRule] = &[
     },
     PriorityRule {
         item: ItemId::RedCupriumSolution,
-        recipes: &[
-            RecipeId::PurifyRedCupriumSolution,
-            RecipeId::TransmuteRedCupriumSolutionFromGas,
-        ],
+        recipes: &[RecipeId::PurifyRedCupriumSolution],
     },
+    // 赫铜块：v1.7 默认走平衡炉，次选反应池液态线（不从气态赫铜反推，彻底断环）。
+    PriorityRule {
+        item: ItemId::RedCuprium,
+        recipes: &[RecipeId::BalanceRedCuprium, RecipeId::MixRedCuprium],
+    },
+    // 气态赫铜：v1.7 默认优先由平衡炉赫铜块固气转化（省赤铜且免分离芯），次选 v1.4 提纯与液气线。
     PriorityRule {
         item: ItemId::GasRedCuprium,
         recipes: &[
+            RecipeId::GasRedCupriumFromSolid,
             RecipeId::PurifyGasRedCupriumInert,
             RecipeId::PurifyGasRedCuprium,
             RecipeId::TransmuteGasRedCupriumFromSolution,
-            RecipeId::GasRedCupriumFromSolid,
-        ],
-    },
-    PriorityRule {
-        item: ItemId::RedCuprium,
-        recipes: &[
-            RecipeId::BalanceRedCuprium,
-            RecipeId::RedCupriumFromGas,
-            RecipeId::MixRedCuprium,
         ],
     },
     PriorityRule {
         item: ItemId::GasScorchedCuprium,
-        recipes: &[
-            RecipeId::ReactGasScorchedCuprium,
-            RecipeId::GasScorchedCupriumFromSolid,
-        ],
+        recipes: &[RecipeId::ReactGasScorchedCuprium],
     },
     PriorityRule {
         item: ItemId::Equiranite,
-        recipes: &[RecipeId::FormEquiraniteT2, RecipeId::EquiraniteFromGas],
+        recipes: &[RecipeId::FormEquiraniteT2],
     },
     PriorityRule {
         item: ItemId::Equprium,
-        recipes: &[RecipeId::FormEqupriumT2, RecipeId::EqupriumFromGas],
+        recipes: &[RecipeId::FormEqupriumT2],
     },
-    // 清型辉铜气：优先用提纯机回收副产的浊型辉铜气，不足再由气体反应炉新鲜合成。
     PriorityRule {
         item: ItemId::ClearBrightCupriumGas,
         recipes: &[
             RecipeId::PurifyClearBrightCupriumGas,
             RecipeId::ReactBrightCupriumGas,
-            RecipeId::ClearBrightCupriumGasFromSolid,
         ],
     },
     PriorityRule {

@@ -5,7 +5,7 @@
 //! 选用配方、设备台数及折叠/截断标记。
 
 use aic_data::ItemMatter;
-use aic_planner::{PlanResult, TreeFoldTag, TreeNode, WarningLevel};
+use aic_planner::{ItemFlowRole, PlanResult, TreeFoldTag, TreeNode, WarningLevel};
 
 use crate::render::columns::{Align, ColumnTable};
 
@@ -14,26 +14,21 @@ pub fn render_plan_tree(result: &PlanResult, ascii: bool) -> String {
     let mut out = String::new();
 
     // 标题概要行
-    let targets_str: Vec<String> = result
-        .targets
-        .iter()
-        .map(|t| {
-            format!(
-                "{} {}/min",
-                aic_data::CATALOG.item(t.item).name,
-                fmt_num(t.rate_per_min)
-            )
-        })
-        .collect();
     out.push_str(&format!(
         "产线规划报告 · 地区：{}（{}）\n",
         result.region_name,
         result.region.as_str()
     ));
-    out.push_str(&format!("目标产物：{}\n\n", targets_str.join("，")));
+    out.push_str(&render_header_targets(result));
+    out.push('\n');
 
-    // 1. 多列对齐依赖树
-    out.push_str("【依赖树】\n");
+    // 1. 多列对齐依赖树（顶层目标产线）
+    let tree_heading = if result.shared_trees.is_empty() {
+        "【依赖树】\n"
+    } else {
+        "【依赖树 · 目标产线】\n"
+    };
+    out.push_str(tree_heading);
     let mut table = ColumnTable::new(
         &["依赖链路", "速率/min", "物流折算", "选用配方", "设备与台数", "标记/备注"],
         &[
@@ -52,6 +47,27 @@ pub fn render_plan_tree(result: &PlanResult, ascii: bool) -> String {
     out.push_str(&table.render());
     out.push('\n');
 
+    // 1.5. 独立抽取的共享中间产线树
+    if !result.shared_trees.is_empty() {
+        out.push_str("【共享中间产线（独立抽取）】\n");
+        let mut shared_table = ColumnTable::new(
+            &["共享产线", "速率/min", "物流折算", "选用配方", "设备与台数", "标记/备注"],
+            &[
+                Align::Left,
+                Align::Right,
+                Align::Right,
+                Align::Left,
+                Align::Left,
+                Align::Left,
+            ],
+        );
+        for root in &result.shared_trees {
+            push_tree_rows(&mut shared_table, root, "", true, true, ascii);
+        }
+        out.push_str(&shared_table.render());
+        out.push('\n');
+    }
+
     // 2. 下方汇总表
     out.push_str(&render_summary_tables(result));
     out
@@ -60,23 +76,13 @@ pub fn render_plan_tree(result: &PlanResult, ascii: bool) -> String {
 /// 仅渲染紧凑汇总表（对应 `--format table`：工艺明细、设备 BOM、源头资源、副产、功耗与告警）。
 pub fn render_plan_table(result: &PlanResult) -> String {
     let mut out = String::new();
-    let targets_str: Vec<String> = result
-        .targets
-        .iter()
-        .map(|t| {
-            format!(
-                "{} {}/min",
-                aic_data::CATALOG.item(t.item).name,
-                fmt_num(t.rate_per_min)
-            )
-        })
-        .collect();
     out.push_str(&format!(
         "产线规划汇总 · 地区：{}（{}）\n",
         result.region_name,
         result.region.as_str()
     ));
-    out.push_str(&format!("目标产物：{}\n\n", targets_str.join("，")));
+    out.push_str(&render_header_targets(result));
+    out.push('\n');
 
     // 全局配方运行明细表
     out.push_str("【活跃配方明细（全局合并）】\n");
@@ -126,9 +132,78 @@ pub fn render_plan_table(result: &PlanResult) -> String {
     out
 }
 
-/// 渲染通用底部汇总区（设备 BOM、源头资源、环境覆盖、副产物盈余、电网功耗与诊断告警）。
+/// 渲染通用底部汇总区（物品稳态速率、设备 BOM、源头资源、副产物盈余、电网功耗与诊断告警）。
 fn render_summary_tables(result: &PlanResult) -> String {
     let mut out = String::new();
+
+    // 物品稳态速率汇总（最终产物 + 控产中间 + 中间产物，按任务节点顺序排列）
+    let product_flows: Vec<_> = result
+        .items
+        .iter()
+        .filter(|it| {
+            matches!(
+                it.role,
+                ItemFlowRole::Target | ItemFlowRole::Controlled | ItemFlowRole::Intermediate
+            )
+        })
+        .collect();
+    if !product_flows.is_empty() {
+        let heading = if result.production_targets.is_empty() {
+            "【物品稳态速率（最终产物 / 中间产物）】\n"
+        } else {
+            "【物品稳态速率（最终产物 / 控产中间 / 中间产物）】\n"
+        };
+        out.push_str(heading);
+        let mut flow_table = ColumnTable::new(
+            &[
+                "物品",
+                "分类",
+                "稳态产出/min",
+                "内部消耗/min",
+                "稳态净产/min",
+                "自返料/min",
+                "物流折算",
+            ],
+            &[
+                Align::Left,
+                Align::Left,
+                Align::Right,
+                Align::Right,
+                Align::Right,
+                Align::Right,
+                Align::Right,
+            ],
+        );
+        for it in product_flows {
+            let role_str = match it.role {
+                ItemFlowRole::Target => "最终产物",
+                ItemFlowRole::Controlled => "控产中间",
+                ItemFlowRole::Intermediate => "中间产物",
+                ItemFlowRole::Resource => "源头资源",
+                ItemFlowRole::Byproduct => "副产盈余",
+            };
+            let ret_str = if it.self_return_per_min > 1e-4 {
+                fmt_num(it.self_return_per_min)
+            } else {
+                "-".to_string()
+            };
+            let unit = match it.matter {
+                ItemMatter::Solid => "带",
+                ItemMatter::Liquid | ItemMatter::Gas => "管",
+            };
+            flow_table.add_row(vec![
+                it.item_name.clone(),
+                role_str.to_string(),
+                fmt_num(it.production_per_min),
+                fmt_num(it.internal_consumption_per_min),
+                fmt_num(it.net_output_per_min),
+                ret_str,
+                format!("{} {unit}", fmt_num(it.logistics_lines)),
+            ]);
+        }
+        out.push_str(&flow_table.render());
+        out.push('\n');
+    }
 
     // 设备清单 BOM
     out.push_str("【设备清单（BOM）】\n");
@@ -335,6 +410,40 @@ fn push_tree_rows(
     for (idx, child) in node.children.iter().enumerate() {
         push_tree_rows(table, child, &child_prefix, idx + 1 == len, false, ascii);
     }
+}
+
+/// 渲染标题区的目标产物与控产中间产物汇总行。
+fn render_header_targets(result: &PlanResult) -> String {
+    let mut out = String::new();
+    if !result.targets.is_empty() {
+        let targets_str: Vec<String> = result
+            .targets
+            .iter()
+            .map(|t| {
+                format!(
+                    "{} {}/min",
+                    aic_data::CATALOG.item(t.item).name,
+                    fmt_num(t.rate_per_min)
+                )
+            })
+            .collect();
+        out.push_str(&format!("目标产物：{}\n", targets_str.join("，")));
+    }
+    if !result.production_targets.is_empty() {
+        let prod_str: Vec<String> = result
+            .production_targets
+            .iter()
+            .map(|t| {
+                format!(
+                    "{} {}/min",
+                    aic_data::CATALOG.item(t.item).name,
+                    fmt_num(t.rate_per_min)
+                )
+            })
+            .collect();
+        out.push_str(&format!("控产目标（总产速）：{}\n", prod_str.join("，")));
+    }
+    out
 }
 
 /// 紧凑数字格式化（整数省略 `.00`，小数保留最多两位并去尾零）。

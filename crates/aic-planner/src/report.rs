@@ -79,6 +79,45 @@ pub struct ResourceUsage {
     pub exceeded: bool,
 }
 
+/// 单个物品在当前规划产线中的角色分类。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ItemFlowRole {
+    /// 用户指定的最终目标产物。
+    Target,
+    /// 用户显式控制总产速的中间或共享产物。
+    Controlled,
+    /// 产线流转中的中间产物。
+    Intermediate,
+    /// 源头自然资源（矿石、清水、沉积酸、气体与农作物）。
+    Resource,
+    /// 未被完全消纳的净副产盈余物品。
+    Byproduct,
+}
+
+/// 单个物品（最终产物、中间产物、源头资源或副产）的稳态速率汇总。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ItemFlowSummary {
+    /// 物品强类型标识。
+    pub item: ItemId,
+    /// 中文名。
+    pub item_name: String,
+    /// 物品形态（固态 / 液态 / 气态）。
+    pub matter: ItemMatter,
+    /// 在本产线中的角色分类。
+    pub role: ItemFlowRole,
+    /// 稳态总产出速率（个/分钟，含主产、副产及外部直供；不含自返料重复计数）。
+    pub production_per_min: f64,
+    /// 稳态内部总消耗速率（个/分钟，含下游工艺净消耗、固定激活消耗与环境维持消耗）。
+    pub internal_consumption_per_min: f64,
+    /// 稳态净产出速率（个/分钟，`总产出 - 内部消耗`；目标产物等于净目标，纯中间产物为 `0`）。
+    pub net_output_per_min: f64,
+    /// 同配方自返料回流速率（个/分钟）。
+    pub self_return_per_min: f64,
+    /// 按稳态总流量（含自返料）折算的传送带（30/min）或管道（120/min）条数。
+    pub logistics_lines: f64,
+}
+
 /// 净副产物盈余项。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ByproductSurplus {
@@ -107,9 +146,9 @@ pub struct PowerSummary {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WarningLevel {
-    /// 提示性说明（例如触发了正常的上限截断回退）。
+    /// 提示性说明。
     Info,
-    /// 需要注意的工程风险（例如副产盈余需处理、源头资源超配额、缺少副产污水）。
+    /// 需要注意的工程风险。
     Warn,
 }
 
@@ -131,19 +170,25 @@ pub struct PlanResult {
     pub region_name: String,
     /// 合并后的目标产物列表。
     pub targets: Vec<PlanTarget>,
-    /// 面向展示的依赖树根节点列表（含环境维持子树）。
+    /// 用户显式控制稳态总产速的中间或共享产物列表。
+    pub production_targets: Vec<PlanTarget>,
+    /// 面向展示的顶层目标依赖树根节点列表（含环境维持子树）。
     pub tree_roots: Vec<TreeNode>,
+    /// 独立抽取的共享中间产线依赖树列表（按从下游到上游的依赖顺序排列）。
+    pub shared_trees: Vec<TreeNode>,
     /// 完整轻量依赖图（节点、流量边、Kahn 拓扑分层）。
     pub graph: DependencyGraph,
     /// 全局合并后的活跃配方运行列表。
     pub recipes: Vec<RecipeSummary>,
+    /// 全部活跃物品（最终产物、中间产物、源头资源、副产）的稳态速率汇总。
+    pub items: Vec<ItemFlowSummary>,
     /// 建筑设备清单（BOM）。
     pub bom: Vec<BuildingBomEntry>,
     /// 源头自然资源消耗与地区上限占比。
     pub resources: Vec<ResourceUsage>,
     /// 未被内部消纳的净副产物盈余清单。
     pub byproducts: Vec<ByproductSurplus>,
-    /// 环境发射设备（气体散布机、分影明晦炉）汇总。
+    /// 环境发射设备汇总。
     pub environment: Vec<EnvironmentAllocation>,
     /// 电网耗电汇总。
     pub power: PowerSummary,
@@ -157,11 +202,17 @@ pub(crate) fn build_report(
     rules: &EffectiveRules,
     graph: DependencyGraph,
     tree_roots: Vec<TreeNode>,
+    shared_trees: Vec<TreeNode>,
 ) -> PlanResult {
     let region_def = CATALOG.region(rules.region);
 
     let targets: Vec<PlanTarget> = solved
         .target_demands
+        .iter()
+        .map(|(&item, &rate_per_min)| PlanTarget { item, rate_per_min })
+        .collect();
+    let production_targets: Vec<PlanTarget> = solved
+        .production_targets
         .iter()
         .map(|(&item, &rate_per_min)| PlanTarget { item, rate_per_min })
         .collect();
@@ -212,6 +263,89 @@ pub(crate) fn build_report(
             activation_inputs,
         });
     }
+
+    // 1.5. 核算全部活跃物品（最终产物、中间产物、源头资源、副产）的稳态产出/消耗/净产速率。
+    let mut item_prod: BTreeMap<ItemId, f64> = BTreeMap::new();
+    let mut item_cons: BTreeMap<ItemId, f64> = BTreeMap::new();
+    let mut item_self_return: BTreeMap<ItemId, f64> = BTreeMap::new();
+
+    for (&rid, &machines) in &solved.recipe_machines {
+        if machines <= EPS {
+            continue;
+        }
+        let r = CATALOG.recipe(rid);
+        for input in r.inputs {
+            let gross_in = r.input_rate_per_min(input.item);
+            let same_out = r.output_rate_per_min(input.item);
+            if gross_in > same_out + EPS {
+                *item_cons.entry(input.item).or_insert(0.0) += machines * (gross_in - same_out);
+                if same_out > EPS {
+                    *item_self_return.entry(input.item).or_insert(0.0) += machines * same_out;
+                }
+            }
+        }
+        for output in r.outputs {
+            let gross_out = r.output_rate_per_min(output.item);
+            let same_in = r.input_rate_per_min(output.item);
+            if gross_out > same_in + EPS {
+                *item_prod.entry(output.item).or_insert(0.0) += machines * (gross_out - same_in);
+            }
+        }
+        if let Some(acts) = solved.auxiliary.activation_by_recipe.get(&rid) {
+            for &(act_item, act_rate) in acts {
+                if act_rate > EPS {
+                    *item_cons.entry(act_item).or_insert(0.0) += act_rate;
+                }
+            }
+        }
+    }
+    for (&item, &rate) in &solved.external_supply {
+        if rate > EPS {
+            *item_prod.entry(item).or_insert(0.0) += rate;
+        }
+    }
+
+    let mut items = Vec::new();
+    for &item in ItemId::ALL {
+        let prod = *item_prod.get(&item).unwrap_or(&0.0);
+        let cons = *item_cons.get(&item).unwrap_or(&0.0);
+        let self_ret = *item_self_return.get(&item).unwrap_or(&0.0);
+        if prod <= EPS && cons <= EPS {
+            continue;
+        }
+        let raw_net = prod - cons;
+        let net_output_per_min = if raw_net.abs() < 1e-6 { 0.0 } else { raw_net };
+        let item_def = CATALOG.item(item);
+        let role = if solved.target_demands.contains_key(&item) {
+            ItemFlowRole::Target
+        } else if solved.production_targets.contains_key(&item) {
+            ItemFlowRole::Controlled
+        } else if item_def.category == ItemCategory::NaturalResource {
+            ItemFlowRole::Resource
+        } else if net_output_per_min > 1e-4 {
+            ItemFlowRole::Byproduct
+        } else {
+            ItemFlowRole::Intermediate
+        };
+        let throughput = prod.max(cons) + self_ret;
+        let line_cap = match item_def.matter {
+            ItemMatter::Solid => 30.0,
+            ItemMatter::Liquid | ItemMatter::Gas => 120.0,
+        };
+        items.push(ItemFlowSummary {
+            item,
+            item_name: item_def.name.to_string(),
+            matter: item_def.matter,
+            role,
+            production_per_min: prod,
+            internal_consumption_per_min: cons,
+            net_output_per_min,
+            self_return_per_min: self_ret,
+            logistics_lines: throughput / line_cap,
+        });
+    }
+    // 按角色分组（最终产物 → 中间产物 → 源头资源 → 副产盈余），同组保持 ItemId 任务引入顺序。
+    items.sort_by_key(|entry| (entry.role, entry.item));
 
     // 2. 按建筑类型汇总 BOM（同一建筑跑不同配方时，各自向上取整再求和）。
     let mut bom_map: BTreeMap<BuildingId, (f64, u32)> = BTreeMap::new();
@@ -330,6 +464,18 @@ pub(crate) fn build_report(
             });
         }
     }
+    for (&item, sf) in &solved.controlled_shortfalls {
+        warnings.push(PlanWarning {
+            level: WarningLevel::Warn,
+            message: format!(
+                "控产物品「{}」设定总产速 {:.2}/min 低于下游总需求 {:.2}/min，存在 {:.2}/min 供给缺口",
+                CATALOG.item(item).name,
+                sf.controlled_rate,
+                sf.downstream_demand,
+                sf.shortfall
+            ),
+        });
+    }
     for (&item, &deficit) in &solved.unmet_demands {
         warnings.push(PlanWarning {
             level: WarningLevel::Warn,
@@ -354,9 +500,12 @@ pub(crate) fn build_report(
         region: rules.region,
         region_name: region_def.name.to_string(),
         targets,
+        production_targets,
         tree_roots,
+        shared_trees,
         graph,
         recipes,
+        items,
         bom,
         resources,
         byproducts,

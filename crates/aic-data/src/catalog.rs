@@ -145,20 +145,18 @@ impl Catalog {
 
     /// 获取指定物品的默认有序候选配方列表。
     ///
-    /// 严格优先采用 `recipes::priorities` 中显式写死的优先级顺序，再补充其余未列出的净产出配方。
+    /// 若 `recipes::priorities` 中存在该物品的显式规则，则仅返回该规则列出的候选配方；
+    /// 否则返回其全部净产出配方。
     pub fn default_recipes_for(&self, item: ItemId) -> Vec<RecipeId> {
-        let mut ordered = Vec::new();
         if let Some(rule) = recipes::DEFAULT_PRIORITIES
             .iter()
             .find(|p| p.item == item)
         {
-            ordered.extend_from_slice(rule.recipes);
+            return rule.recipes.to_vec();
         }
-        for recipe in self.recipes_producing(item) {
-            if !ordered.contains(&recipe.id) {
-                ordered.push(recipe.id);
-            }
-        }
-        ordered
+        self.recipes_producing(item)
+            .into_iter()
+            .map(|r| r.id)
+            .collect()
     }
 }

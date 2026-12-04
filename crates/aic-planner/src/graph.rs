@@ -24,7 +24,7 @@ pub enum GraphNodeKind {
     Extraction,
     /// 常规工艺制造或阵列转化节点。
     Crafting,
-    /// 环境覆盖设备维持节点（气体散布机、分影明晦炉）。
+    /// 环境覆盖设备维持节点。
     EnvironmentMaintenance,
     /// 外部直供或未满足缺口节点。
     ExternalOrUnmet,
@@ -61,9 +61,9 @@ pub enum GraphEdgeKind {
     CraftInput,
     /// 副产物回收抵扣输送。
     ByproductRecycle,
-    /// 独立通道固定激活消耗（如固气转化机 `6/min` 息壤气）。
+    /// 独立通道固定激活消耗。
     ActivationInput,
-    /// 环境发射设备维持消耗（如惰气、息壤气）。
+    /// 环境发射设备维持消耗。
     EnvironmentMaintenance,
 }
 
@@ -101,11 +101,11 @@ pub struct DependencyGraph {
 pub enum TreeNodeKind {
     /// 常规物品需求节点（关联单条配方或作为多路线聚合父节点）。
     Item,
-    /// 同一物品被拆分为多条配方路线时的单条子路线（例如上限截断回退或副产回收并行）。
+    /// 同一物品拆分为多条配方路线时的单条子路线。
     RecipeBranch,
-    /// 独立激活消耗子节点（如 `固气转化机` 的 `6/min` 息壤气）。
+    /// 独立激活消耗子节点。
     ActivationInput,
-    /// 环境发射设备维持节点（如气体散布机、分影明晦炉）。
+    /// 环境发射设备维持节点。
     EnvironmentEmitter,
     /// 副产物回收抵扣叶节点。
     ByproductCredit,
@@ -136,7 +136,7 @@ pub struct TreeNode {
     pub kind: TreeNodeKind,
     /// 关联物品（环境维持汇总根节点为 `None`）。
     pub item: Option<ItemId>,
-    /// 节点左侧展示标题（如 `高容武陵电池`、`息壤`、`[激活] 息壤气`）。
+    /// 节点左侧展示标题。
     pub label: String,
     /// 当前分支分摊速率（个/分钟；无明确单一物品速率时为 `None`）。
     pub rate_per_min: Option<f64>,
@@ -154,7 +154,7 @@ pub struct TreeNode {
     pub machines: Option<f64>,
     /// 本节点附带的折叠/状态标记。
     pub tag: TreeFoldTag,
-    /// 可选补充备注（如 `返料 20%`、`上限 16 台`）。
+    /// 可选补充备注。
     pub note: Option<String>,
     /// 子依赖节点列表。
     pub children: Vec<TreeNode>,
@@ -196,10 +196,17 @@ pub(crate) fn build_graph(solved: &SolvedFlows) -> DependencyGraph {
     // 2. 注册外部直供或未满足缺口源节点。
     let mut special_sources: BTreeSet<ItemId> = solved.external_supply.keys().copied().collect();
     special_sources.extend(solved.unmet_demands.keys().copied());
+    special_sources.extend(solved.controlled_shortfalls.keys().copied());
     for item in special_sources {
         let is_ext = solved.external_supply.contains_key(&item);
         let id = nodes.len();
-        let tag = if is_ext { "外部直供" } else { "供给缺口" };
+        let tag = if is_ext {
+            "外部直供"
+        } else if solved.controlled_shortfalls.contains_key(&item) {
+            "控产缺口"
+        } else {
+            "供给缺口"
+        };
         nodes.push(GraphNode {
             id,
             key: format!("ext_{}", item.as_str()),
@@ -248,6 +255,16 @@ pub(crate) fn build_graph(solved: &SolvedFlows) -> DependencyGraph {
             && let Some(&node_id) = external_to_node.get(&item)
         {
             suppliers.entry(item).or_default().push((node_id, rate, false));
+        }
+    }
+    for (&item, sf) in &solved.controlled_shortfalls {
+        if sf.shortfall > EPS
+            && let Some(&node_id) = external_to_node.get(&item)
+        {
+            suppliers
+                .entry(item)
+                .or_default()
+                .push((node_id, sf.shortfall, false));
         }
     }
 
@@ -388,31 +405,100 @@ pub(crate) fn build_graph(solved: &SolvedFlows) -> DependencyGraph {
     }
 }
 
+/// 依赖树构建结果：顶层目标树（含环境维持）与独立抽取的共享中间产线树。
+pub(crate) struct BuiltTrees {
+    /// 顶层目标产物依赖树（含环境维持子树）。
+    pub target_roots: Vec<TreeNode>,
+    /// 独立抽取的共享中间产线子树（按从下游到上游的依赖顺序排列）。
+    pub shared_trees: Vec<TreeNode>,
+}
+
 /// 构建面向无框线多列依赖树展示的树节点列表。
 ///
-/// - 每个用户目标产物生成一棵主依赖树；
-/// - 若产线启用了环境覆盖设备（如气体散布机、分影明晦炉），额外附加一棵「环境维持」子树；
-/// - 同一中间产物在多条支路中被共享时，首次展开完整子树，后续引用自动标记 `(*)` 折叠。
-pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> Vec<TreeNode> {
-    let cycle_ratios = compute_cycle_gross_multipliers(solved);
+/// - 每个最终目标产物生成一棵顶层依赖树，引用共享中间产物时直接折叠指向共享产线；
+/// - 被多处共用的非叶中间产物独立抽取至 `shared_trees`，各自以完整稳态总产速展开；
+/// - 若产线启用了环境覆盖设备，额外附加「环境维持」子树。
+pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> BuiltTrees {
+    let analysis = analyze_item_graph(solved, rules);
     let mut expanded_items: BTreeSet<ItemId> = BTreeSet::new();
-    let mut roots = Vec::new();
+    let mut target_roots = Vec::new();
+    let mut emitted_roots: BTreeSet<ItemId> = BTreeSet::new();
 
     for (&item, &rate) in &solved.target_demands {
+        let root_rate = solved
+            .controlled_surplus
+            .get(&item)
+            .copied()
+            .unwrap_or(rate)
+            .max(rate);
         let mut ancestors = Vec::new();
-        roots.push(expand_item_node(
+        target_roots.push(expand_item_node(
             item,
-            rate,
+            root_rate,
             solved,
             rules,
-            &cycle_ratios,
+            &analysis,
             &mut ancestors,
             &mut expanded_items,
             None,
+            false,
+        ));
+        emitted_roots.insert(item);
+    }
+
+    // 未被任何下游消费的独立控产物料直接作为顶层树展开。
+    for (&item, &surplus) in &solved.controlled_surplus {
+        if emitted_roots.contains(&item)
+            || analysis.hoisted_items.contains(&item)
+            || surplus <= EPS
+        {
+            continue;
+        }
+        let mut ancestors = Vec::new();
+        target_roots.push(expand_item_node(
+            item,
+            surplus,
+            solved,
+            rules,
+            &analysis,
+            &mut ancestors,
+            &mut expanded_items,
+            Some("[控产]"),
+            false,
         ));
     }
 
-    // 若存在环境发射设备，附加「环境维持」根节点，确保 100% 消耗的气体都在树中可见。
+    // 独立抽取的共享中间产线子树：按从下游到上游顺序逐棵完整展开。
+    let mut shared_trees = Vec::with_capacity(analysis.hoisted_order.len());
+    for &item in &analysis.hoisted_order {
+        let gross_total = item_total_supply(item, solved, rules);
+        if gross_total <= EPS {
+            continue;
+        }
+        let cycle_mult = *analysis.cycle_ratios.get(&item).unwrap_or(&1.0);
+        let root_rate = gross_total / cycle_mult;
+        let mut ancestors = Vec::new();
+        let mut node = expand_item_node(
+            item,
+            root_rate,
+            solved,
+            rules,
+            &analysis,
+            &mut ancestors,
+            &mut expanded_items,
+            None,
+            true,
+        );
+        let summary_note = build_shared_root_note(item, solved, &analysis);
+        node.note = match (summary_note, node.note) {
+            (Some(a), Some(b)) => Some(format!("{a} · {b}")),
+            (Some(a), None) => Some(a),
+            (None, b) => b,
+        };
+        shared_trees.push(node);
+    }
+
+    // 若存在环境发射设备，附加「环境维持」根节点，确保全部维持消耗在树中可见。
     if !solved.auxiliary.environment_allocations.is_empty() {
         let mut env_children = Vec::new();
         for alloc in &solved.auxiliary.environment_allocations {
@@ -424,10 +510,11 @@ pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> Vec<Tr
                     gas_rate,
                     solved,
                     rules,
-                    &cycle_ratios,
+                    &analysis,
                     &mut ancestors,
                     &mut expanded_items,
                     None,
+                    false,
                 ));
             }
             env_children.push(TreeNode {
@@ -446,7 +533,7 @@ pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> Vec<Tr
                 children: input_children,
             });
         }
-        roots.push(TreeNode {
+        target_roots.push(TreeNode {
             kind: TreeNodeKind::EnvironmentEmitter,
             item: None,
             label: "环境覆盖与维持".to_string(),
@@ -463,7 +550,10 @@ pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> Vec<Tr
         });
     }
 
-    roots
+    BuiltTrees {
+        target_roots,
+        shared_trees,
+    }
 }
 
 /// 递归展开单个物品分支，按该物品在全局解中的供给构成（副产抵扣 + 各顺位配方 + 外部/缺口）等比分摊。
@@ -473,10 +563,11 @@ fn expand_item_node(
     branch_rate: f64,
     solved: &SolvedFlows,
     rules: &EffectiveRules,
-    cycle_ratios: &BTreeMap<ItemId, f64>,
+    analysis: &ItemTreeAnalysis,
     ancestors: &mut Vec<ItemId>,
     expanded_items: &mut BTreeSet<ItemId>,
     prefix_label: Option<&str>,
+    is_hoisted_root: bool,
 ) -> TreeNode {
     let item_def = CATALOG.item(item);
     let label = match prefix_label {
@@ -484,7 +575,7 @@ fn expand_item_node(
         None => item_def.name.to_string(),
     };
 
-    // 1. 环路检测：若该物品已在当前递归祖先链上（如砂叶 → 砂叶种子 → 砂叶），立即折叠。
+    // 1. 环路检测：若该物品已在当前递归祖先链上，立即折叠。
     if ancestors.contains(&item) {
         return TreeNode {
             kind: TreeNodeKind::Item,
@@ -503,59 +594,50 @@ fn expand_item_node(
         };
     }
 
-    // 2. 收集该物品在全局解中的所有供给份额。
+    // 2. 独立抽取的共享中间产物：在引用处直接折叠指向共享产线，仅在共享产线根节点处完整展开。
+    if !is_hoisted_root && analysis.hoisted_items.contains(&item) {
+        return TreeNode {
+            kind: TreeNodeKind::Item,
+            item: Some(item),
+            label,
+            rate_per_min: Some(branch_rate),
+            matter: Some(item_def.matter),
+            recipe: None,
+            recipe_name: None,
+            building: None,
+            building_name: None,
+            machines: None,
+            tag: TreeFoldTag::SharedRef,
+            note: Some("见共享产线".to_string()),
+            children: Vec::new(),
+        };
+    }
+
+    // 3. 收集该物品在全局解中的所有供给份额。
     let byp_used = *solved.byproduct_used.get(&item).unwrap_or(&0.0);
     let ext_sup = *solved.external_supply.get(&item).unwrap_or(&0.0);
-    let unmet = *solved.unmet_demands.get(&item).unwrap_or(&0.0);
+    let unmet = *solved.unmet_demands.get(&item).unwrap_or(&0.0)
+        + solved
+            .controlled_shortfalls
+            .get(&item)
+            .map_or(0.0, |sf| sf.shortfall);
 
-    // 按候选优先级顺序收集分配给该物品的配方。
-    let mut recipe_shares: Vec<(RecipeId, f64, f64)> = Vec::new(); // (rid, total_out_rate, total_machines)
-    for &rid in rules.candidates(item) {
-        if let Some(&m) = solved.allocations.get(&(item, rid))
-            && m > EPS
-        {
-            let r = CATALOG.recipe(rid);
-            let out_rate = m * (r.output_rate_per_min(item) - r.input_rate_per_min(item));
-            if out_rate > EPS {
-                recipe_shares.push((rid, out_rate, m));
-            }
-        }
-    }
-    // 兜底补充可能未在候选链出现但存在于 allocations 中的配方。
-    for (&(alloc_item, rid), &m) in &solved.allocations {
-        if alloc_item == item
-            && m > EPS
-            && !recipe_shares.iter().any(|(r, _, _)| *r == rid)
-        {
-            let r = CATALOG.recipe(rid);
-            let out_rate = m * (r.output_rate_per_min(item) - r.input_rate_per_min(item));
-            if out_rate > EPS {
-                recipe_shares.push((rid, out_rate, m));
-            }
-        }
-    }
+    let recipe_shares = collect_recipe_shares(item, solved, rules);
 
     let total_supply = byp_used
         + ext_sup
         + unmet
         + recipe_shares.iter().map(|(_, r, _)| *r).sum::<f64>();
 
-    // 若该物品为正增益循环入口（例如砂叶↔砂叶种子、锦草↔锦草种子），
-    // 父节点传入的 `branch_rate` 为“净外供需求”，此处乘以 `gross / net` 放大系数
-    // 以便树上展示的种植机/采种机台数与闭环毛产量严格自洽。
-    let cycle_mult = *cycle_ratios.get(&item).unwrap_or(&1.0);
+    // 若该物品为正增益循环入口，将父节点传入的净外供需求乘以毛/净系数以保持子树台数自洽。
+    let cycle_mult = *analysis.cycle_ratios.get(&item).unwrap_or(&1.0);
     let effective_gross_rate = branch_rate * cycle_mult;
 
-    // 判断是否为最底层无子节点的叶子（外部直供、纯采集、纯副产抵扣、纯缺口）。
-    let is_single_extraction = recipe_shares.len() == 1
-        && byp_used <= EPS
-        && ext_sup <= EPS
-        && unmet <= EPS
-        && CATALOG.recipe(recipe_shares[0].0).inputs.is_empty()
-        && CATALOG.recipe(recipe_shares[0].0).activation_inputs.is_empty();
+    // 判断是否为最底层无子节点的纯采集叶子。
+    let is_single_extraction = is_simple_leaf_shares(byp_used, ext_sup, unmet, &recipe_shares);
 
-    // 3. 共享节点折叠：非纯叶子且已在树中别处展开过，则折叠为 `(*)`，展示本分支分摊速率与配方概要。
-    if !is_single_extraction && expanded_items.contains(&item) {
+    // 4. 兜底折叠：未被抽取但已在其他位置展开的非叶节点，仍折叠避免重复展开。
+    if !is_single_extraction && !is_hoisted_root && expanded_items.contains(&item) {
         let (recipe, recipe_name, building, building_name, machines) =
             if recipe_shares.len() == 1 && total_supply > EPS {
                 let (rid, _, total_m) = recipe_shares[0];
@@ -593,7 +675,7 @@ fn expand_item_node(
         expanded_items.insert(item);
     }
 
-    // 4. 单一来源情形：直接扁平挂在当前物品行上，避免多余嵌套。
+    // 5. 单一来源情形：直接扁平挂在当前物品行上，避免多余嵌套。
     let source_count = usize::from(byp_used > EPS)
         + usize::from(ext_sup > EPS)
         + usize::from(unmet > EPS)
@@ -658,7 +740,7 @@ fn expand_item_node(
             total_m,
             solved,
             rules,
-            cycle_ratios,
+            analysis,
             ancestors,
             expanded_items,
         );
@@ -695,7 +777,7 @@ fn expand_item_node(
         };
     }
 
-    // 5. 多来源拆分情形（如天有洪炉触顶转固气转化机、或提纯机+反应池并行、或副产+主产并行）。
+    // 6. 多来源拆分情形。
     let ratio = if total_supply > EPS {
         effective_gross_rate / total_supply
     } else {
@@ -733,7 +815,7 @@ fn expand_item_node(
             total_m,
             solved,
             rules,
-            cycle_ratios,
+            analysis,
             ancestors,
             expanded_items,
         );
@@ -785,6 +867,7 @@ fn expand_item_node(
     }
 
     if unmet > EPS {
+        let is_ctrl_shortfall = solved.controlled_shortfalls.contains_key(&item);
         children.push(TreeNode {
             kind: TreeNodeKind::ExternalOrUnmet,
             item: Some(item),
@@ -792,12 +875,26 @@ fn expand_item_node(
             rate_per_min: Some(unmet * ratio),
             matter: Some(item_def.matter),
             recipe: None,
-            recipe_name: Some("供给缺口".to_string()),
+            recipe_name: Some(
+                if is_ctrl_shortfall {
+                    "控产缺口"
+                } else {
+                    "供给缺口"
+                }
+                .to_string(),
+            ),
             building: None,
             building_name: None,
             machines: None,
             tag: TreeFoldTag::Unmet,
-            note: Some("需副产或外部补足".to_string()),
+            note: Some(
+                if is_ctrl_shortfall {
+                    "低于控产设定"
+                } else {
+                    "需副产或外部补足"
+                }
+                .to_string(),
+            ),
             children: Vec::new(),
         });
     }
@@ -829,7 +926,7 @@ fn expand_recipe_inputs(
     total_recipe_machines: f64,
     solved: &SolvedFlows,
     rules: &EffectiveRules,
-    cycle_ratios: &BTreeMap<ItemId, f64>,
+    analysis: &ItemTreeAnalysis,
     ancestors: &mut Vec<ItemId>,
     expanded_items: &mut BTreeSet<ItemId>,
 ) -> Vec<TreeNode> {
@@ -845,10 +942,11 @@ fn expand_recipe_inputs(
                 need,
                 solved,
                 rules,
-                cycle_ratios,
+                analysis,
                 ancestors,
                 expanded_items,
                 None,
+                false,
             ));
         }
     }
@@ -868,10 +966,11 @@ fn expand_recipe_inputs(
                     act_rate,
                     solved,
                     rules,
-                    cycle_ratios,
+                    analysis,
                     ancestors,
                     expanded_items,
                     Some("[激活]"),
+                    false,
                 );
                 node.kind = TreeNodeKind::ActivationInput;
                 children.push(node);
@@ -882,15 +981,105 @@ fn expand_recipe_inputs(
     children
 }
 
-/// 为正增益闭环中的物品计算「毛产量 / 净外供量」系数（例如砂叶↔砂叶种子为 `2.0`）。
-fn compute_cycle_gross_multipliers(solved: &SolvedFlows) -> BTreeMap<ItemId, f64> {
-    // 构建活跃物品间有向依赖图：item -> 上游依赖物品集合
+/// 依赖树共享节点分析结果（含正增益闭环系数、共享抽树集合与拓扑展示顺序）。
+struct ItemTreeAnalysis {
+    /// 正增益闭环物品的「毛产量 / 净外供量」系数。
+    cycle_ratios: BTreeMap<ItemId, f64>,
+    /// 需独立抽取为共享产线子树的中间产物集合。
+    hoisted_items: BTreeSet<ItemId>,
+    /// 共享中间产线从下游到上游的确定性展示顺序。
+    hoisted_order: Vec<ItemId>,
+    /// 每个物品被非闭环下游消费的独立使用处数量（含净目标/控产净余）。
+    use_counts: BTreeMap<ItemId, usize>,
+    /// 每个物品被下游内部消耗的总速率（不含同环回流）。
+    internal_demand_rates: BTreeMap<ItemId, f64>,
+}
+
+/// 收集某个物品在当前解中的主配方供给份额列表。
+fn collect_recipe_shares(
+    item: ItemId,
+    solved: &SolvedFlows,
+    rules: &EffectiveRules,
+) -> Vec<(RecipeId, f64, f64)> {
+    let mut recipe_shares: Vec<(RecipeId, f64, f64)> = Vec::new();
+    for &rid in rules.candidates(item) {
+        if let Some(&m) = solved.allocations.get(&(item, rid))
+            && m > EPS
+        {
+            let r = CATALOG.recipe(rid);
+            let out_rate = m * (r.output_rate_per_min(item) - r.input_rate_per_min(item));
+            if out_rate > EPS {
+                recipe_shares.push((rid, out_rate, m));
+            }
+        }
+    }
+    for (&(alloc_item, rid), &m) in &solved.allocations {
+        if alloc_item == item
+            && m > EPS
+            && !recipe_shares.iter().any(|(r, _, _)| *r == rid)
+        {
+            let r = CATALOG.recipe(rid);
+            let out_rate = m * (r.output_rate_per_min(item) - r.input_rate_per_min(item));
+            if out_rate > EPS {
+                recipe_shares.push((rid, out_rate, m));
+            }
+        }
+    }
+    recipe_shares
+}
+
+/// 判断该物品是否为无子节点的简单叶节点（单一纯采集、纯外部直供、纯副产抵扣或纯缺口）。
+fn is_simple_leaf_shares(
+    byp_used: f64,
+    ext_sup: f64,
+    unmet: f64,
+    recipe_shares: &[(RecipeId, f64, f64)],
+) -> bool {
+    let source_count = usize::from(byp_used > EPS)
+        + usize::from(ext_sup > EPS)
+        + usize::from(unmet > EPS)
+        + recipe_shares.len();
+    if source_count == 0 {
+        return true;
+    }
+    if source_count > 1 {
+        return false;
+    }
+    if recipe_shares.len() == 1 {
+        let r = CATALOG.recipe(recipe_shares[0].0);
+        r.inputs.is_empty() && r.activation_inputs.is_empty()
+    } else {
+        true
+    }
+}
+
+/// 计算某个物品在稳态解中的总供给规模（含副产抵扣、外部直供、主配方与缺口）。
+fn item_total_supply(item: ItemId, solved: &SolvedFlows, rules: &EffectiveRules) -> f64 {
+    let byp_used = *solved.byproduct_used.get(&item).unwrap_or(&0.0);
+    let ext_sup = *solved.external_supply.get(&item).unwrap_or(&0.0);
+    let unmet = *solved.unmet_demands.get(&item).unwrap_or(&0.0)
+        + solved
+            .controlled_shortfalls
+            .get(&item)
+            .map_or(0.0, |sf| sf.shortfall);
+    let recipe_sum: f64 = collect_recipe_shares(item, solved, rules)
+        .into_iter()
+        .map(|(_, out_rate, _)| out_rate)
+        .sum();
+    byp_used + ext_sup + unmet + recipe_sum
+}
+
+/// 分析全图正增益闭环系数、共享中间产物集合及其自顶向下的拓扑顺序。
+fn analyze_item_graph(solved: &SolvedFlows, rules: &EffectiveRules) -> ItemTreeAnalysis {
+    // 1. 构建物品级有向依赖图：item -> 上游依赖物品集合。
     let mut adj: BTreeMap<ItemId, BTreeSet<ItemId>> = BTreeMap::new();
     let mut gross_out: BTreeMap<ItemId, f64> = BTreeMap::new();
+    let mut recipe_primaries: BTreeMap<RecipeId, BTreeSet<ItemId>> = BTreeMap::new();
     for (&(item, rid), &m) in &solved.allocations {
         if m <= EPS {
             continue;
         }
+        recipe_primaries.entry(rid).or_default().insert(item);
         let r = CATALOG.recipe(rid);
         let out_rate = m * (r.output_rate_per_min(item) - r.input_rate_per_min(item));
         *gross_out.entry(item).or_insert(0.0) += out_rate;
@@ -900,9 +1089,15 @@ fn compute_cycle_gross_multipliers(solved: &SolvedFlows) -> BTreeMap<ItemId, f64
                 adj.entry(item).or_default().insert(input.item);
             }
         }
+        if let Some(acts) = solved.auxiliary.activation_by_recipe.get(&rid) {
+            for &(act_item, act_rate) in acts {
+                if act_rate > EPS {
+                    adj.entry(item).or_default().insert(act_item);
+                }
+            }
+        }
     }
 
-    // 简易可达性辅助：判断 from 能否沿有向依赖到达 to。
     let can_reach = |from: ItemId, to: ItemId| -> bool {
         let mut visited = BTreeSet::new();
         let mut stack = vec![from];
@@ -921,7 +1116,7 @@ fn compute_cycle_gross_multipliers(solved: &SolvedFlows) -> BTreeMap<ItemId, f64
         false
     };
 
-    // 统计每个闭环物品被同环内其他节点回流消耗的速率。
+    // 2. 计算正增益闭环毛/净系数。
     let mut internal_feedback: BTreeMap<ItemId, f64> = BTreeMap::new();
     for (&(consumer_item, rid), &m) in &solved.allocations {
         if m <= EPS {
@@ -939,19 +1134,173 @@ fn compute_cycle_gross_multipliers(solved: &SolvedFlows) -> BTreeMap<ItemId, f64
         }
     }
 
-    let mut ratios = BTreeMap::new();
+    let mut cycle_ratios = BTreeMap::new();
     for (item, feedback) in internal_feedback {
         if let Some(&gross) = gross_out.get(&item) {
             let net = gross - feedback;
             if net > EPS && gross > net + EPS {
-                ratios.insert(item, gross / net);
+                cycle_ratios.insert(item, gross / net);
             }
         }
     }
-    ratios
+
+    // 3. 统计每个物品的非闭环下游消费配方集合与内部消耗速率。
+    let mut consumer_recipes: BTreeMap<ItemId, BTreeSet<RecipeId>> = BTreeMap::new();
+    let mut internal_demand_rates: BTreeMap<ItemId, f64> = BTreeMap::new();
+    for (&rid, &m) in &solved.recipe_machines {
+        if m <= EPS {
+            continue;
+        }
+        let r = CATALOG.recipe(rid);
+        let primaries = recipe_primaries.get(&rid);
+        for input in r.inputs {
+            let net_in = r.input_rate_per_min(input.item) - r.output_rate_per_min(input.item);
+            if net_in <= EPS {
+                continue;
+            }
+            let is_cycle_feedback = primaries.is_some_and(|ps| {
+                ps.iter()
+                    .any(|&p| p != input.item && can_reach(input.item, p))
+            });
+            if !is_cycle_feedback {
+                consumer_recipes.entry(input.item).or_default().insert(rid);
+                *internal_demand_rates.entry(input.item).or_insert(0.0) += m * net_in;
+            }
+        }
+        if let Some(acts) = solved.auxiliary.activation_by_recipe.get(&rid) {
+            for &(act_item, act_rate) in acts {
+                if act_rate > EPS {
+                    consumer_recipes.entry(act_item).or_default().insert(rid);
+                    *internal_demand_rates.entry(act_item).or_insert(0.0) += act_rate;
+                }
+            }
+        }
+    }
+
+    // 4. 判定需独立抽取为共享产线子树的中间产物集合。
+    let mut use_counts = BTreeMap::new();
+    let mut hoisted_items = BTreeSet::new();
+    for &item in ItemId::ALL {
+        let byp_used = *solved.byproduct_used.get(&item).unwrap_or(&0.0);
+        let ext_sup = *solved.external_supply.get(&item).unwrap_or(&0.0);
+        let unmet = *solved.unmet_demands.get(&item).unwrap_or(&0.0)
+            + solved
+                .controlled_shortfalls
+                .get(&item)
+                .map_or(0.0, |sf| sf.shortfall);
+        let shares = collect_recipe_shares(item, solved, rules);
+        let total_sup = byp_used
+            + ext_sup
+            + unmet
+            + shares.iter().map(|(_, out, _)| *out).sum::<f64>();
+        if total_sup <= EPS {
+            continue;
+        }
+
+        let downstream_consumers = consumer_recipes.get(&item).map_or(0, BTreeSet::len);
+        let has_external_out = solved.target_demands.get(&item).copied().unwrap_or(0.0) > EPS
+            || solved.controlled_surplus.get(&item).copied().unwrap_or(0.0) > EPS;
+        let total_uses = downstream_consumers + usize::from(has_external_out);
+        use_counts.insert(item, total_uses);
+
+        if is_simple_leaf_shares(byp_used, ext_sup, unmet, &shares) {
+            continue;
+        }
+
+        let is_controlled_shared =
+            solved.production_targets.contains_key(&item) && downstream_consumers > 0;
+        if total_uses >= 2 || is_controlled_shared {
+            hoisted_items.insert(item);
+        }
+    }
+
+    // 5. 对共享中间产物按「下游 → 上游」拓扑排序（同层按 ItemId 保证确定性）。
+    let mut sub_adj: BTreeMap<ItemId, BTreeSet<ItemId>> = BTreeMap::new();
+    let mut indeg: BTreeMap<ItemId, usize> = hoisted_items.iter().map(|&i| (i, 0)).collect();
+    for &u in &hoisted_items {
+        // 沿非共享中间节点找到 u 直接或间接依赖的共享上游 v。
+        let mut visited = BTreeSet::new();
+        let mut stack: Vec<ItemId> = adj
+            .get(&u)
+            .into_iter()
+            .flat_map(|s| s.iter().copied())
+            .collect();
+        while let Some(curr) = stack.pop() {
+            if curr == u || !visited.insert(curr) {
+                continue;
+            }
+            if hoisted_items.contains(&curr) {
+                if !can_reach(curr, u) && sub_adj.entry(u).or_default().insert(curr) {
+                    *indeg.entry(curr).or_insert(0) += 1;
+                }
+            } else if let Some(nexts) = adj.get(&curr) {
+                for &nxt in nexts {
+                    if !visited.contains(&nxt) {
+                        stack.push(nxt);
+                    }
+                }
+            }
+        }
+    }
+
+    let mut ready: BTreeSet<ItemId> = indeg
+        .iter()
+        .filter_map(|(&item, &d)| (d == 0).then_some(item))
+        .collect();
+    let mut hoisted_order = Vec::with_capacity(hoisted_items.len());
+    while let Some(u) = ready.pop_first() {
+        hoisted_order.push(u);
+        if let Some(nexts) = sub_adj.get(&u) {
+            for &v in nexts {
+                if let Some(d) = indeg.get_mut(&v) {
+                    *d = d.saturating_sub(1);
+                    if *d == 0 {
+                        ready.insert(v);
+                    }
+                }
+            }
+        }
+    }
+    for &item in &hoisted_items {
+        if !hoisted_order.contains(&item) {
+            hoisted_order.push(item);
+        }
+    }
+
+    ItemTreeAnalysis {
+        cycle_ratios,
+        hoisted_items,
+        hoisted_order,
+        use_counts,
+        internal_demand_rates,
+    }
 }
 
-/// 若配方包含自身返料（如 `2阶阵列·衡` 20% 原材料返料），生成简洁备注。
+/// 为独立抽取的共享产线根节点生成去向与控产概要备注。
+fn build_shared_root_note(
+    item: ItemId,
+    solved: &SolvedFlows,
+    analysis: &ItemTreeAnalysis,
+) -> Option<String> {
+    if let Some(sf) = solved.controlled_shortfalls.get(&item) {
+        return Some(format!(
+            "控产 {:.0} / 需求 {:.0}（缺口 {:.0}）",
+            sf.controlled_rate, sf.downstream_demand, sf.shortfall
+        ));
+    }
+    let internal = *analysis.internal_demand_rates.get(&item).unwrap_or(&0.0);
+    if solved.production_targets.contains_key(&item) {
+        let surplus = *solved.controlled_surplus.get(&item).unwrap_or(&0.0);
+        return Some(format!("控产 · 内部 {:.0} / 净余 {:.0}", internal, surplus));
+    }
+    if let Some(&target_rate) = solved.target_demands.get(&item) {
+        return Some(format!("内部 {:.0} / 目标 {:.0}", internal, target_rate));
+    }
+    let uses = *analysis.use_counts.get(&item).unwrap_or(&0);
+    (uses >= 2).then(|| format!("共 {uses} 处复用"))
+}
+
+/// 若配方包含自身返料，生成返料比例备注。
 fn self_return_note(recipe: &aic_data::RecipeDef) -> Option<String> {
     for input in recipe.inputs {
         let gross = recipe.input_rate_per_min(input.item);

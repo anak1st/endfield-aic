@@ -54,6 +54,24 @@ pub fn run(args: PlanArgs) -> Result<()> {
         request.targets = parsed_targets;
     }
 
+    for raw in &args.produce {
+        for part in raw.split([',', '，']) {
+            let piece = part.trim();
+            if piece.is_empty() {
+                continue;
+            }
+            let (item_str, rate_str) = piece.split_once([':', '：', '=']).ok_or_else(|| {
+                anyhow!("控产参数格式错误：「{piece}」，请使用 `物品名:每分钟总产速` 格式")
+            })?;
+            let item = resolve_item(item_str)?;
+            let rate_per_min: f64 = rate_str
+                .trim()
+                .parse()
+                .with_context(|| format!("控产物料「{item_str}」的速率「{rate_str}」不是有效数字"))?;
+            request.production_targets.insert(item, rate_per_min);
+        }
+    }
+
     for raw in &args.recipe {
         let (item_str, recipes_str) = raw.split_once('=').ok_or_else(|| {
             anyhow!("配方覆写格式错误：「{raw}」，请使用 `物品=配方1,配方2` 格式")

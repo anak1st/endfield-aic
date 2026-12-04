@@ -25,7 +25,7 @@ pub(crate) fn safe_ceil(value: f64) -> u32 {
 /// 单类环境发射设备的规划分配明细。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EnvironmentAllocation {
-    /// 环境发射设备标识（如气体散布机、分影明晦炉）。
+    /// 环境发射设备标识。
     pub emitter: BuildingId,
     /// 环境发射设备中文名称。
     pub emitter_name: String,
@@ -79,10 +79,9 @@ pub(crate) fn compute_auxiliary_demands(
         summary.activation_by_recipe.insert(rid, items);
     }
 
-    // 2. 汇总各环境发射设备在不同环境域下的需求单位数。
-    //    - 常规制造设备（如天有洪炉、提纯机、气体反应炉）：按 `ceil(台数) * req.units` 累加单位数；
-    //    - 阵列原地转化（`RecipeKind::Formation`）：1×1 格阵列位于发射设备 `reach_x × reach_y` 投影区内，
-    //      按 `ceil(总格数 / 投影区格数)` 换算重叠投影区数，再乘该环境所需阶数（`req.units`）。
+    // 2. 汇总各环境发射设备在不同环境域下的需求单位数：
+    //    - 常规制造设备：按 `ceil(台数) * req.units` 累加；
+    //    - 阵列原地转化（`RecipeKind::Formation`）：按 `ceil(总格数 / 投影区格数) * 最大阶数` 换算。
     let mut machine_env_units: BTreeMap<(BuildingId, EnvironmentKind), u32> = BTreeMap::new();
     let mut formation_tiles: BTreeMap<(BuildingId, EnvironmentKind), (f64, u32)> = BTreeMap::new();
 

@@ -1,9 +1,6 @@
-//! 循环依赖检测（自研轻量 DFS）与闭环诊断辅助。
+//! 循环依赖检测（DFS）与闭环诊断辅助。
 //!
-//! 用于：
-//! 1. 在迭代求解未收敛时，定位并格式化精确的循环依赖链（供报错诊断）；
-//! 2. 识别稳态解中客观存在的合法正增益闭环（如砂叶↔砂叶种子、锦草↔锦草种子、
-//!    惰性壤晶废液↔提纯机回流），供依赖图与树形展示标注。
+//! 用于在迭代求解未收敛时定位循环依赖链，并识别稳态解中存在的正增益闭环成员。
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -89,7 +86,7 @@ fn dfs_cycle(
     None
 }
 
-/// 收集在稳态活跃分配中参与了环路（如种植↔采种循环）的物品集合。
+/// 收集在稳态活跃分配中参与了有向环路的物品集合。
 #[allow(dead_code)]
 pub(crate) fn collect_cycle_items(alloc: &BTreeMap<(ItemId, RecipeId), f64>) -> BTreeSet<ItemId> {
     let mut adj: BTreeMap<ItemId, BTreeSet<ItemId>> = BTreeMap::new();

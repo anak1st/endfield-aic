@@ -12,11 +12,14 @@ use serde::Deserialize;
 /// TOML 场景文件顶层结构。
 #[derive(Debug, Deserialize)]
 pub struct PlanScenarioFile {
-    /// 目标地区（英文 ID 如 `wuling` / `valley_iv` 或中文名如 `武陵` / `四号谷地`）。
+    /// 目标地区（支持英文 ID 或中文名）。
     pub region: String,
-    /// 目标产物与速率映射（如 `{ "高容武陵电池" = 6, "铜封明壤元件" = 30 }`）。
+    /// 目标产物与每分钟净产出速率映射。
     #[serde(default)]
     pub targets: BTreeMap<String, f64>,
+    /// 中间或共享产物的每分钟稳态总产速控制映射。
+    #[serde(default)]
+    pub productions: BTreeMap<String, f64>,
     /// 自定义配方优先级覆写（物品 -> 配方列表）。
     #[serde(default)]
     pub recipe_overrides: BTreeMap<String, Vec<String>>,
@@ -60,6 +63,11 @@ pub fn load_plan_scenario(path: &Path) -> Result<PlanRequest> {
 
     let mut req = PlanRequest::new(region, targets);
     req.enforce_building_limits = file.enforce_building_limits;
+
+    for (item_key, rate) in file.productions {
+        let item = resolve_item(&item_key)?;
+        req.production_targets.insert(item, rate);
+    }
 
     for (item_key, recipe_keys) in file.recipe_overrides {
         let item = resolve_item(&item_key)?;
