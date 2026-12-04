@@ -57,7 +57,7 @@ bright_cuprium = ["bright_cuprium_from_gas"]
 
 ```text
 endfield-aic/
-├── AGENTS.md       # 工程规范、代码与 Git 提交准则（贡献者与 AI 必读）
+├── AGENTS.md       # 协作方式与当前项目约定
 ├── Cargo.toml      # Rust Workspace（Edition 2024）
 ├── justfile        # 跨平台构建与测试快捷命令
 ├── scenarios/      # 毕业产线 TOML 场景预设（四号谷地 / 武陵）
