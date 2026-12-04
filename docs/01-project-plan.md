@@ -62,7 +62,7 @@
    - `BaseKind`（主基地 / 副基地）仅为层级标记，基础建造能力基本一致；真实约束由显式字段表达：**网格尺寸与外圈**、**仓库存取线形态与数量上限**（四号谷地为 `FixedPerimeter` 界外指定边全覆盖；武陵为 `BuildableComponents` 自建源桩+基段上限）、**地区管道支持（`supports_pipes`）**、**单基地管道上限**（武陵主基地 `128` / 常规副基地 `64` / 旧水坝 `96`）以及**全区/单基地设备数量上限**。
    - v1.6 解锁的「武陵农用地」与「缘缘庄」仅支持农田建造，不纳入工业基地列表。
 5. **数据维护与参考资料纪律**：
-   - `crates/aic-data/` 为全仓库唯一手工维护的静态游戏数据事实来源（无需额外导出或维护 `docs/game/` 副本）；平时可通过 `aic data` 命令行查阅核对。
+   - `crates/aic-data/`（代码）与 `docs/game/`（配套参考表）均由**人工仔细核对维护**，不依赖 CLI 自动生成脚本；增改数据时保持代码与文档手工同步。
    - `temp/` 目录下的参考仓库（`factoriolab`、`IndustrialPlanner`）**仅供离线核对，绝不盲信且永不入库**；遇到不确定的实机规则直接向用户确认。
 6. **工具链与 Cargo 纪律**：
    - 优先使用官方 Cargo 命令（`cargo new`、`cargo add`、`cargo remove`）维护工作区与依赖；Windows 侧 `justfile` 固定使用 PowerShell 7（`pwsh.exe`）。
@@ -156,7 +156,8 @@ endfield-aic/
 │   ├── 02-endfield-mechanics.md    # 终末地已验证机制与武陵验厂基准
 │   ├── 03-simulation-deepdive.md   # 底层 Tick、爆仓与性能深度分析
 │   ├── 04-community-resources.md   # 社区参考资料索引
-│   └── design/                     # 详细模块结构与核心业务流水线
+│   ├── design/                     # 详细模块结构与核心业务流水线
+│   └── game/                       # 人工维护核对的游戏静态数据参考表
 ├── crates/
 │   ├── aic-data/                   # 按领域内聚的内置静态游戏数据底座
 │   ├── aic-planner/                # 纯 Rust 确定性优先级规划引擎
@@ -175,7 +176,7 @@ endfield-aic/
 ### Phase 1a：内置静态数据底座与 CLI 查询（✅ 已完成）
 - [x] 初始化 5 个 Rust crate 工作区（`aic-data` / `aic-planner` / `aic-sim` / `aic-cli` / `aic-server`）与跨平台 `justfile`。
 - [x] 完成 `crates/aic-data` 按领域内聚架构（`common`、`items/`、`buildings/`、`recipes/`、`regions/`、`catalog`、`tests`），手工录入首批 45 项物品、35 项建筑、53 条配方、显式默认优先级及四号谷地（1+3）/武陵（5 座工业基地）完整约束。
-- [x] 实现无框线中文对齐排版器（`render/columns.rs`）与 `aic data` 全套终端查询，全量单测与 `clippy` 零警告通过。
+- [x] 实现无框线中文对齐排版器（`render/columns.rs`）与 `aic data` 全套终端查询，并配套人工维护核对 `docs/game/` 四份参考表；全量单测与 `clippy` 零警告通过。
 
 ### Phase 1b：确定性规划引擎与 `aic plan` 多列依赖树（⏳ 当前下一步）
 - [ ] 实现 `crates/aic-planner` 核心模块：`error.rs`、`request.rs`、`resolver.rs`、`cycle.rs`、`environment.rs`、`graph.rs`、`report.rs`、`lib.rs`。

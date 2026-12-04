@@ -3,7 +3,7 @@
 《明日方舟：终末地》（Arknights: Endfield）工业区（AIC: *Automated Industry Complex*）**产线规划与真实 2D 摆放离散仿真工具**。
 
 - **CLI 优先 + TUI 交互**：先以纯 Rust 命令行 + `ratatui` 终端界面跑通核心规划与仿真，阶段 3 再按需接入 Web 图形界面。
-- **代码内置数据（Code-as-Data）**：物品、建筑与端口、配方、显式默认优先级与地区基地约束均以强类型 Rust 代码按领域内聚手工维护在 `crates/aic-data`，不依赖外部 JSON，也无需生成额外数据副本。
+- **代码内置数据（Code-as-Data）**：物品、建筑与端口、配方、显式默认优先级与地区基地约束均以强类型 Rust 代码按领域内聚手工维护在 `crates/aic-data`，不依赖外部 JSON；同时在 `docs/game/` 中以人工维护的方式保留配套数据参考文档。
 - **跨平台易编译**：核心库与 CLI 为 100% 纯 Rust（零 C/C++ 系统库依赖），在 macOS / Windows（PowerShell 7）/ Linux 上装好 Rust 工具链即可直接 `cargo build`。
 - **文档与中文注释双重保障**：全仓库代码注释、错误信息与终端输出统一使用中文，兼顾实用性与可读性。
 
@@ -24,7 +24,8 @@ docs/
 ├── 02-endfield-mechanics.md    # 已验证的终末地工业机制与武陵验厂基准
 ├── 03-simulation-deepdive.md   # 底层 Tick、爆仓与性能深度分析
 ├── 04-community-resources.md   # 社区资料与参考索引
-└── design/                     # 模块结构与核心业务流水线设计
+├── design/                     # 模块结构与核心业务流水线设计
+└── game/                       # 人工维护核对的游戏静态数据参考文档
 ```
 
 ---

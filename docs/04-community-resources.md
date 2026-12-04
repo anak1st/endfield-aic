@@ -78,4 +78,4 @@
 ## 四、参考资料使用纪律
 
 1. 本项目坚持**代码即数据（Code-as-Data）**：所有权威数据直接以强类型 Rust 静态表维护在 `crates/aic-data/`，不生成外部 `data.json` 或 `buildings_meta.json` 运行时文件。
-2. `.gitignore` 已忽略 `temp/`；参考仓库（`temp/factoriolab`、`temp/IndustrialPlanner` 等）仅用于离线核对建筑占地、端口坐标、配方周期与俯视图贴图风格，核实无误后直接手工维护录入 `crates/aic-data/`。
+2. `.gitignore` 已忽略 `temp/`；参考仓库（`temp/factoriolab`、`temp/IndustrialPlanner` 等）仅用于离线核对建筑占地、端口坐标、配方周期与俯视图贴图风格，核实无误后手工维护录入 `crates/aic-data/` 并人工同步更新 `docs/game/` 参考文档。

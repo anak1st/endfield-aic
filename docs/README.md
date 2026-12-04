@@ -19,4 +19,13 @@
 4. [03-simulation-deepdive.md](./03-simulation-deepdive.md) — 离散仿真底层 Tick 逻辑、多基地爆仓与性能深度分析
 5. [04-community-resources.md](./04-community-resources.md) — 社区开源工具、解包数据与俯视图资产参考清单
 
-> 注：游戏静态数据直接以强类型 Rust 代码（附完整中文注释）手工维护在 `crates/aic-data/` 中，平时可通过 `aic data` 命令行快速检索，不另行生成重复的 Markdown 数据导出表。
+---
+
+## 三、游戏静态数据参考文档（`game/`，人工维护）
+
+> 以下文档与 `crates/aic-data/` 一同由**人工仔细核对维护**（不依赖代码自动生成），便于查阅与人工审查；增改内置游戏数据时请同步人工更新对应章节。
+
+1. [game/01-items.md](./game/01-items.md) — 物品数据参考表（按官方 4 大物品分类）
+2. [game/02-buildings.md](./game/02-buildings.md) — 建筑、引入版本、运行模式、占地、电力与端口参考表（按官方 8 大建筑分类）
+3. [game/03-recipes.md](./game/03-recipes.md) — 配方、周期、每分钟速率、激活消耗与环境要求参考表（按具体设备本身分节）
+4. [game/04-regions-and-priorities.md](./game/04-regions-and-priorities.md) — 默认配方优先级链、地区资源/设备上限与工业基地约束参考表
