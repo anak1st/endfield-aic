@@ -11,12 +11,22 @@
 
 ```text
 crates/aic-data/src/
-├── lib.rs              # 静态目录总入口（Catalog）、按 ID / 中英文名称检索
-├── ids.rs              # 强类型标识枚举（物品 / 建筑 / 配方 / 地区），兼作紧凑索引
-├── types.rs            # 通用数据模型（物品形态、端口规格、配方输入输出、维持底耗类、环境覆盖类、地区配额类）
-├── items.rs            # 物品静态表（分类、形态、堆叠属性）
-├── buildings/          # 按游戏内 8 类官方设备分类拆分的建筑静态表（含引入版本、模式、端口、覆盖属性）
-│   ├── mod.rs
+├── lib.rs                        # Crate 入口与顶层统一重导出（外部统一通过 `aic_data::*` 访问）
+├── common.rs                     # 跨领域基础值类型与 ID 宏（`GameVersion`、`Direction`、`ItemAmount`、`RateAmount`）
+├── catalog.rs                    # 只读查询目录 `Catalog` 与全局单例 `CATALOG`
+├── tests.rs                      # 编译测试期全量完整性、端口合法性与版本排序自检
+├── items/                        # 【物品领域】内聚 ID、Schema 与官方 4 大分类表
+│   ├── mod.rs                    # 汇总 `ITEM_GROUPS` 与内部构造辅助
+│   ├── id.rs                     # `ItemId` 强类型枚举
+│   ├── schema.rs                 # `ItemDef`、`ItemMatter`、`ItemCategory`
+│   ├── natural_resource.rs       # 自然资源
+│   ├── industrial_product.rs     # 工业产物
+│   ├── usable_item.rs            # 可用道具
+│   └── functional_item.rs        # 功能道具（调度券等）
+├── buildings/                    # 【建筑领域】内聚 ID、Schema 与官方 8 大分类表
+│   ├── mod.rs                    # 汇总 `BUILDING_GROUPS` 与端口/模式构造辅助
+│   ├── id.rs                     # `BuildingId` 强类型枚举
+│   ├── schema.rs                 # `BuildingDef`、`BuildingCategory`、`BuildingMode`、`PortDef`、`OverflowPolicy`、`EnvironmentCoverage`
 │   ├── logistics.rs              # 物流设备
 │   ├── resource_extraction.rs    # 资源开采
 │   ├── warehouse.rs              # 仓库存取
@@ -24,10 +34,18 @@ crates/aic-data/src/
 │   ├── advanced_manufacturing.rs # 合成制造
 │   ├── power.rs                  # 电力供应
 │   └── functional.rs             # 功能设备（战斗辅助保留枚举扩展位）
-├── recipes/            # 按具体设备本身拆分的配方静态表（一设备一文件，如 refining_unit.rs、forge_of_the_sky.rs）
-│   └── mod.rs          # 汇总配方表 + 按产出物品反查配方索引
-├── priorities.rs       # 默认配方优先级链定义（数据驱动，运行时可被用户配置覆盖）
-└── regions.rs          # 地区预设（资源供应上限、设备数量上限、共享仓库规格、多基地边界配置）
+├── recipes/                      # 【配方与优先级领域】内聚 ID、Schema、默认优先级与按设备拆分表
+│   ├── mod.rs                    # 汇总 `RECIPE_GROUPS` 与公开重导出
+│   ├── id.rs                     # `RecipeId` 强类型枚举
+│   ├── schema.rs                 # `RecipeDef`、`RecipeKind`、`EnvironmentKind`、`EnvironmentRequirement`、`PriorityRule`
+│   ├── priorities.rs             # 显式默认配方优先级链（运行时可被用户配置覆盖）
+│   └── by_building/              # 按具体设备本身拆分的配方静态表（一设备一文件）
+└── regions/                      # 【地区与基地领域】内聚 ID、Schema 与各地区独立预设
+    ├── mod.rs                    # 汇总 `REGIONS`（先四号谷地，后武陵）
+    ├── id.rs                     # `RegionId` 强类型枚举
+    ├── schema.rs                 # `RegionDef`、`BaseAreaDef`、`BaseKind`、`WarehouseBusSpec`
+    ├── valley_iv.rs              # 四号谷地预设（资源上限 + 1+3 工业基地与界外全覆盖存取线）
+    └── wuling.rs                 # 武陵预设（资源上限 + 5 座工业基地、自建源桩/基段上限与管道上限）
 ```
 
 ---

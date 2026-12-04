@@ -1,0 +1,164 @@
+//! 只读静态游戏数据查询目录（`Catalog` / `CATALOG`）。
+//!
+//! 统一封装对物品、建筑、配方、默认配方优先级与地区预设的零分配迭代与按名称/ID 检索入口，
+//! 供 `aic-planner`、`aic-sim` 与 `aic-cli` 直接调用。
+
+use crate::buildings::{self, BuildingDef, BuildingId};
+use crate::items::{self, ItemDef, ItemId};
+use crate::recipes::{self, PriorityRule, RecipeDef, RecipeId};
+use crate::regions::{self, RegionDef, RegionId};
+
+/// 只读静态游戏数据目录，提供全量数据的统一查询入口。
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Catalog;
+
+/// 全局静态目录单例，供规划器、仿真器与命令行直接调用。
+pub const CATALOG: Catalog = Catalog;
+
+impl Catalog {
+    /// 按官方 4 大物品分类顺序迭代全量物品定义。
+    pub fn items(&self) -> impl Iterator<Item = &'static ItemDef> {
+        items::ITEM_GROUPS.iter().flat_map(|group| group.iter())
+    }
+
+    /// 按官方 8 大建筑分类顺序迭代全量建筑定义。
+    pub fn buildings(&self) -> impl Iterator<Item = &'static BuildingDef> {
+        buildings::BUILDING_GROUPS
+            .iter()
+            .flat_map(|group| group.iter())
+    }
+
+    /// 返回全量地区预设切片（先四号谷地，后武陵）。
+    pub fn regions(&self) -> &'static [RegionDef] {
+        regions::REGIONS
+    }
+
+    /// 返回显式声明的默认配方优先级规则切片。
+    pub fn priorities(&self) -> &'static [PriorityRule] {
+        recipes::DEFAULT_PRIORITIES
+    }
+
+    /// 按具体设备分组顺序迭代全量配方定义。
+    pub fn recipes(&self) -> impl Iterator<Item = &'static RecipeDef> {
+        recipes::RECIPE_GROUPS.iter().flat_map(|group| group.iter())
+    }
+
+    /// 按强类型 ID 获取物品定义（单元测试保证所有枚举项必存在）。
+    pub fn item(&self, id: ItemId) -> &'static ItemDef {
+        self.items()
+            .find(|def| def.id == id)
+            .expect("每个 ItemId 枚举项都必须在 ITEM_GROUPS 中注册")
+    }
+
+    /// 按强类型 ID 获取建筑定义（单元测试保证所有枚举项必存在）。
+    pub fn building(&self, id: BuildingId) -> &'static BuildingDef {
+        self.buildings()
+            .find(|def| def.id == id)
+            .expect("每个 BuildingId 枚举项都必须在 BUILDING_GROUPS 中注册")
+    }
+
+    /// 按强类型 ID 获取配方定义（单元测试保证所有枚举项必存在）。
+    pub fn recipe(&self, id: RecipeId) -> &'static RecipeDef {
+        self.recipes()
+            .find(|def| def.id == id)
+            .expect("每个 RecipeId 枚举项都必须在 RECIPE_GROUPS 中注册")
+    }
+
+    /// 按强类型 ID 获取地区预设（单元测试保证所有枚举项必存在）。
+    pub fn region(&self, id: RegionId) -> &'static RegionDef {
+        regions::REGIONS
+            .iter()
+            .find(|def| def.id == id)
+            .expect("每个 RegionId 枚举项都必须在 REGIONS 表中注册")
+    }
+
+    /// 按英文 ID、精确中文名或模糊子串查找单个物品（精确匹配优先）。
+    pub fn find_item(&self, query: &str) -> Option<&'static ItemDef> {
+        let q = query.trim();
+        if let Some(exact) = self
+            .items()
+            .find(|i| i.id.as_str().eq_ignore_ascii_case(q) || i.name == q)
+        {
+            return Some(exact);
+        }
+        let lower = q.to_lowercase();
+        self.items()
+            .find(|i| i.id.as_str().contains(&lower) || i.name.contains(q))
+    }
+
+    /// 按英文 ID 或中文名子串检索所有匹配的物品；关键字为空时返回全部物品。
+    pub fn search_items(&self, query: &str) -> Vec<&'static ItemDef> {
+        let q = query.trim();
+        if q.is_empty() {
+            return self.items().collect();
+        }
+        let lower = q.to_lowercase();
+        self.items()
+            .filter(|i| i.id.as_str().contains(&lower) || i.name.contains(q))
+            .collect()
+    }
+
+    /// 按英文 ID、精确中文名或模糊子串查找单个建筑（精确匹配优先）。
+    pub fn find_building(&self, query: &str) -> Option<&'static BuildingDef> {
+        let q = query.trim();
+        if let Some(exact) = self
+            .buildings()
+            .find(|b| b.id.as_str().eq_ignore_ascii_case(q) || b.name == q)
+        {
+            return Some(exact);
+        }
+        let lower = q.to_lowercase();
+        self.buildings()
+            .find(|b| b.id.as_str().contains(&lower) || b.name.contains(q))
+    }
+
+    /// 按英文 ID、精确中文名或模糊子串查找单个配方（精确匹配优先）。
+    pub fn find_recipe(&self, query: &str) -> Option<&'static RecipeDef> {
+        let q = query.trim();
+        if let Some(exact) = self
+            .recipes()
+            .find(|r| r.id.as_str().eq_ignore_ascii_case(q) || r.name == q)
+        {
+            return Some(exact);
+        }
+        let lower = q.to_lowercase();
+        self.recipes()
+            .find(|r| r.id.as_str().contains(&lower) || r.name.contains(q))
+    }
+
+    /// 按英文 ID 或精确中文名查找地区预设。
+    pub fn find_region(&self, query: &str) -> Option<&'static RegionDef> {
+        let q = query.trim();
+        regions::REGIONS
+            .iter()
+            .find(|r| r.id.as_str().eq_ignore_ascii_case(q) || r.name == q)
+    }
+
+    /// 查询所有对指定物品**净产出为正**（`输出速率 > 输入速率`）的生产配方。
+    ///
+    /// 该条件自动排除“吃 1 返 0.2”这类局部返料阵列配方，防止它们被误当作主生产路线。
+    pub fn recipes_producing(&self, item: ItemId) -> Vec<&'static RecipeDef> {
+        self.recipes()
+            .filter(|r| r.output_rate_per_min(item) > r.input_rate_per_min(item))
+            .collect()
+    }
+
+    /// 获取指定物品的默认有序候选配方列表。
+    ///
+    /// 严格优先采用 `recipes::priorities` 中显式写死的优先级顺序，再补充其余未列出的净产出配方。
+    pub fn default_recipes_for(&self, item: ItemId) -> Vec<RecipeId> {
+        let mut ordered = Vec::new();
+        if let Some(rule) = recipes::DEFAULT_PRIORITIES
+            .iter()
+            .find(|p| p.item == item)
+        {
+            ordered.extend_from_slice(rule.recipes);
+        }
+        for recipe in self.recipes_producing(item) {
+            if !ordered.contains(&recipe.id) {
+                ordered.push(recipe.id);
+            }
+        }
+        ordered
+    }
+}

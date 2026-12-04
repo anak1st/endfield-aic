@@ -1,6 +1,6 @@
 # 物品数据审查表（`aic-data`）
 
-> 本文档由 `cargo run -p aic-cli -- data export-docs` 直接从 `crates/aic-data/src/items.rs` 按游戏内官方物品分类导出，共 **45** 项。审查发现错误请直接修正 Rust 代码并重新导出。
+> 本文档由 `cargo run -p aic-cli -- data export-docs` 直接从 `crates/aic-data/src/items/` 按游戏内官方物品分类导出，共 **45** 项。审查发现错误请直接修正 Rust 代码并重新导出。
 
 ## 自然资源（10 项）
 

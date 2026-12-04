@@ -1,6 +1,6 @@
 use crate::buildings::{MODES_GAS, MODES_LIQUID, MODES_NORMAL, pipe_out};
-use crate::ids::BuildingId;
-use crate::types::{BuildingCategory, BuildingDef, Direction, GameVersion, OverflowPolicy, PortDef};
+use crate::buildings::{BuildingCategory, BuildingDef, BuildingId, OverflowPolicy, PortDef};
+use crate::common::{Direction, GameVersion};
 
 const PORTS_3X3_PIPE_OUT: &[PortDef] = &[pipe_out(1, 2, Direction::South)];
 

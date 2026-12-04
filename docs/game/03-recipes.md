@@ -1,6 +1,6 @@
 # 配方数据审查表（`aic-data`）
 
-> 本文档由 `cargo run -p aic-cli -- data export-docs` 直接从 `crates/aic-data/src/recipes/` 按**具体设备本身**分节导出，共 **53** 条。
+> 本文档由 `cargo run -p aic-cli -- data export-docs` 直接从 `crates/aic-data/src/recipes/by_building/` 按**具体设备本身**分节导出，共 **53** 条。
 
 ## 二型电驱矿机（`electric_mining_rig_mk2`，2 条）
 

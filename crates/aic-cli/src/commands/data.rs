@@ -8,8 +8,8 @@ use std::fs;
 use std::path::Path;
 
 use aic_data::{
-    BuildingCategory, BuildingDef, BuildingMode, CATALOG, Direction, EnvironmentKind, ItemCategory,
-    ItemMatter, OverflowPolicy, PortFlow, PortKind, RecipeDef,
+    BaseKind, BuildingCategory, BuildingDef, BuildingMode, CATALOG, Direction, EnvironmentKind,
+    ItemCategory, ItemMatter, OverflowPolicy, PortFlow, PortKind, RecipeDef, WarehouseBusSpec,
 };
 use anyhow::{Context, Result};
 
@@ -82,6 +82,54 @@ fn env_kind_zh(k: EnvironmentKind) -> &'static str {
         EnvironmentKind::DarkProjection => "晦投影",
         EnvironmentKind::DualProjection => "明+晦双投影",
     }
+}
+
+fn base_kind_zh(k: BaseKind) -> &'static str {
+    match k {
+        BaseKind::MainBase => "主基地",
+        BaseKind::SubBase => "副基地",
+    }
+}
+
+fn dir_zh(d: Direction) -> &'static str {
+    match d {
+        Direction::North => "北",
+        Direction::East => "东",
+        Direction::South => "南",
+        Direction::West => "西",
+    }
+}
+
+fn warehouse_bus_zh(spec: WarehouseBusSpec) -> String {
+    match spec {
+        WarehouseBusSpec::FixedPerimeter { edges } => {
+            let sides = edges
+                .iter()
+                .map(|&d| dir_zh(d))
+                .collect::<Vec<_>>()
+                .join("、");
+            format!("界外全覆盖（{sides}）")
+        }
+        WarehouseBusSpec::BuildableComponents {
+            max_sources,
+            max_segments,
+        } => {
+            let src = max_sources.map_or_else(|| "待核实".into(), |v| format!("≤{v}"));
+            let seg = max_segments.map_or_else(|| "待核实".into(), |v| format!("≤{v}"));
+            format!("自建源桩({src}) + 基段({seg})")
+        }
+    }
+}
+
+fn building_limits_zh(limits: &[(aic_data::BuildingId, u32)]) -> String {
+    if limits.is_empty() {
+        return "-".into();
+    }
+    limits
+        .iter()
+        .map(|&(bid, max)| format!("{} ≤ {} 台", CATALOG.building(bid).name, max))
+        .collect::<Vec<_>>()
+        .join("、")
 }
 
 fn dir_short(d: Direction) -> &'static str {
@@ -273,9 +321,14 @@ fn print_recipes(query: Option<&str>) -> Result<()> {
 
 fn print_regions() -> Result<()> {
     for region in CATALOG.regions() {
+        let pipe_flag = if region.supports_pipes {
+            "支持管道"
+        } else {
+            "不支持管道"
+        };
         println!(
-            "== {} ({}) · 单项仓库上限 {} ==",
-            region.name, region.id, region.warehouse_cap_per_item
+            "== {} ({}) · 单项仓库上限 {} · {} ==",
+            region.name, region.id, region.warehouse_cap_per_item, pipe_flag
         );
         let mut res_table = ColumnTable::new(&["资源", "上限"], &[Align::Left, Align::Right]);
         for lim in region.resource_limits {
@@ -286,11 +339,34 @@ fn print_regions() -> Result<()> {
         }
         print!("{}", res_table.render());
         if !region.building_limits.is_empty() {
-            println!("设备上限:");
-            for &(bid, max) in region.building_limits {
-                println!("  {}  最多 {} 台", CATALOG.building(bid).name, max);
-            }
+            println!("全区设备上限：{}", building_limits_zh(region.building_limits));
         }
+        println!("下辖工业基地：");
+        let mut base_table = ColumnTable::new(
+            &["基地", "层级", "版本", "尺寸", "外圈", "仓库存取线", "管道上限"],
+            &[
+                Align::Left,
+                Align::Left,
+                Align::Left,
+                Align::Right,
+                Align::Right,
+                Align::Left,
+                Align::Right,
+            ],
+        );
+        for base in region.bases {
+            base_table.add_row(vec![
+                base.name.into(),
+                base_kind_zh(base.kind).into(),
+                base.introduced_in.as_str().into(),
+                format!("{}×{}", base.width, base.height),
+                base.outer_ring.to_string(),
+                warehouse_bus_zh(base.warehouse_bus),
+                base.max_pipe_logistics
+                    .map_or_else(|| "-".into(), |v| v.to_string()),
+            ]);
+        }
+        print!("{}", base_table.render());
         println!();
     }
     Ok(())
@@ -311,11 +387,12 @@ fn export_docs(out_dir: &Path) -> Result<()> {
 
 fn write_items_doc(path: &Path) -> Result<()> {
     let mut s = String::new();
+    let all: Vec<_> = CATALOG.items().collect();
     writeln!(s, "# 物品数据审查表（`aic-data`）\n")?;
     writeln!(
         s,
-        "> 本文档由 `cargo run -p aic-cli -- data export-docs` 直接从 `crates/aic-data/src/items.rs` 按游戏内官方物品分类导出，共 **{}** 项。审查发现错误请直接修正 Rust 代码并重新导出。\n",
-        CATALOG.items().len()
+        "> 本文档由 `cargo run -p aic-cli -- data export-docs` 直接从 `crates/aic-data/src/items/` 按游戏内官方物品分类导出，共 **{}** 项。审查发现错误请直接修正 Rust 代码并重新导出。\n",
+        all.len()
     )?;
     let categories = [
         ItemCategory::NaturalResource,
@@ -324,9 +401,9 @@ fn write_items_doc(path: &Path) -> Result<()> {
         ItemCategory::FunctionalItem,
     ];
     for cat in categories {
-        let group: Vec<_> = CATALOG
-            .items()
+        let group: Vec<_> = all
             .iter()
+            .copied()
             .filter(|item| item.category == cat)
             .collect();
         if group.is_empty() {
@@ -471,7 +548,7 @@ fn write_recipes_doc(path: &Path) -> Result<()> {
     writeln!(s, "# 配方数据审查表（`aic-data`）\n")?;
     writeln!(
         s,
-        "> 本文档由 `cargo run -p aic-cli -- data export-docs` 直接从 `crates/aic-data/src/recipes/` 按**具体设备本身**分节导出，共 **{}** 条。\n",
+        "> 本文档由 `cargo run -p aic-cli -- data export-docs` 直接从 `crates/aic-data/src/recipes/by_building/` 按**具体设备本身**分节导出，共 **{}** 条。\n",
         all.len()
     )?;
 
@@ -560,7 +637,7 @@ fn write_regions_priorities_doc(path: &Path) -> Result<()> {
     writeln!(s, "# 地区预设与默认配方优先级审查表（`aic-data`）\n")?;
     writeln!(
         s,
-        "> 本文档由 `cargo run -p aic-cli -- data export-docs` 直接从 `regions.rs` 与 `priorities.rs` 导出（资源上限按当前最新版本最高配额录入）。\n"
+        "> 本文档由 `cargo run -p aic-cli -- data export-docs` 直接从 `crates/aic-data/src/regions/` 与 `crates/aic-data/src/recipes/priorities.rs` 导出（资源上限按当前最新版本最高配额录入）。\n"
     )?;
 
     writeln!(s, "## 一、默认配方优先级链（运行时可自由覆盖）\n")?;
@@ -594,14 +671,21 @@ fn write_regions_priorities_doc(path: &Path) -> Result<()> {
             "- **单项共享仓库上限**：`{}`",
             region.warehouse_cap_per_item
         )?;
+        writeln!(
+            s,
+            "- **管道物流与流体/气体支持**：{}",
+            if region.supports_pipes {
+                "支持"
+            } else {
+                "不支持（无管道与息壤系设备）"
+            }
+        )?;
         if !region.building_limits.is_empty() {
-            let bl = region
-                .building_limits
-                .iter()
-                .map(|&(bid, max)| format!("{} ≤ {} 台", CATALOG.building(bid).name, max))
-                .collect::<Vec<_>>()
-                .join("、");
-            writeln!(s, "- **设备数量上限**：{bl}")?;
+            writeln!(
+                s,
+                "- **全区设备数量上限**：{}",
+                building_limits_zh(region.building_limits)
+            )?;
         }
         writeln!(s, "\n#### 资源供应上限\n")?;
         writeln!(s, "| 资源 | 上限速率 |")?;
@@ -616,20 +700,34 @@ fn write_regions_priorities_doc(path: &Path) -> Result<()> {
             )?;
         }
 
-        writeln!(s, "\n#### 下辖基地边界\n")?;
-        writeln!(s, "| 基地 ID | 名称 | 网格尺寸 | 外圈宽度 | 管道物流上限 |")?;
-        writeln!(s, "| :--- | :--- | ---: | ---: | ---: |")?;
+        writeln!(s, "\n#### 下辖工业基地规格（按任务解锁顺序）\n")?;
+        writeln!(
+            s,
+            "> 主基地与副基地的基础工业建造能力基本一致，“主/副”仅作层级标记；核心差异在于网格尺寸、仓库存取线规格、地区能力、管道上限与设备数量上限。\n"
+        )?;
+        writeln!(
+            s,
+            "| 基地 ID | 名称 | 层级标记 | 解锁版本 | 网格尺寸 | 外圈 | 仓库存取线 | 管道上限 | 单基地设备上限 |"
+        )?;
+        writeln!(
+            s,
+            "| :--- | :--- | :--- | :--- | ---: | ---: | :--- | ---: | :--- |"
+        )?;
         for base in region.bases {
             writeln!(
                 s,
-                "| `{}` | {} | `{}×{}` | {} | {} |",
+                "| `{}` | {} | {} | `{}` | `{}×{}` | {} | {} | {} | {} |",
                 base.id,
                 base.name,
+                base_kind_zh(base.kind),
+                base.introduced_in,
                 base.width,
                 base.height,
                 base.outer_ring,
+                warehouse_bus_zh(base.warehouse_bus),
                 base.max_pipe_logistics
-                    .map_or_else(|| "-".into(), |v| v.to_string())
+                    .map_or_else(|| "-".into(), |v| v.to_string()),
+                building_limits_zh(base.building_limits),
             )?;
         }
         writeln!(s)?;

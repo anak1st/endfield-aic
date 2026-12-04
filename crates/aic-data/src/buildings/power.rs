@@ -1,6 +1,6 @@
 use crate::buildings::{MODES_NORMAL, belt_in};
-use crate::ids::BuildingId;
-use crate::types::{BuildingCategory, BuildingDef, Direction, GameVersion, OverflowPolicy, PortDef};
+use crate::buildings::{BuildingCategory, BuildingDef, BuildingId, OverflowPolicy, PortDef};
+use crate::common::{Direction, GameVersion};
 
 const PORTS_2X2_BELT_IN: &[PortDef] = &[belt_in(0, 0, Direction::North)];
 

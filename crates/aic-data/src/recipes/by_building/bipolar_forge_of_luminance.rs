@@ -1,0 +1,22 @@
+use crate::buildings::{BuildingId, BuildingMode};
+use crate::common::{GameVersion, ItemAmount};
+use crate::items::ItemId;
+use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
+
+/// 分影明晦炉运行配方
+pub const RECIPES: &[RecipeDef] = &[RecipeDef {
+    id: RecipeId::RunBipolarForge,
+    name: "分影明晦炉投影维持",
+    kind: RecipeKind::EnvironmentMaintenance,
+    introduced_in: GameVersion::V1_7,
+    buildings: &[BuildingId::BipolarForgeOfLuminance],
+    building_mode: Some(BuildingMode::Gas),
+    duration_secs: 10.0,
+    inputs: &[ItemAmount {
+        item: ItemId::Xiragen,
+        amount: 1.0,
+    }],
+    outputs: &[],
+    activation_inputs: &[],
+    environment: None,
+}];

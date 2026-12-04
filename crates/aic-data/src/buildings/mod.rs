@@ -1,18 +1,26 @@
-//! 建筑与设备静态数据模块。
+//! 建筑与设备领域静态数据模块。
 //!
-//! 严格按游戏内建造栏 8 大官方分类拆分文件（物流设备、资源开采、仓库存取、
-//! 基础生产、合成制造、电力供应、功能设备；战斗辅助保留于枚举扩展位）。
+//! 内聚管理建筑标识（`id`）、端口/模式/覆盖结构（`schema`）以及严格按游戏内建造栏 8 大官方分类拆分的设备表
+//! （物流设备、资源开采、仓库存取、基础生产、合成制造、电力供应、功能设备；战斗辅助保留于枚举扩展位）。
 //! 本文件同时提供端口与模式组合的编译期辅助构造函数，减少重复样板代码。
 
 pub mod advanced_manufacturing;
 pub mod basic_production;
 pub mod functional;
+pub mod id;
 pub mod logistics;
 pub mod power;
 pub mod resource_extraction;
+pub mod schema;
 pub mod warehouse;
 
-use crate::types::{BuildingDef, BuildingMode, Direction, PortDef, PortFlow, PortKind};
+pub use id::BuildingId;
+pub use schema::{
+    BuildingCategory, BuildingDef, BuildingMode, EnvironmentCoverage, OverflowPolicy, PortDef,
+    PortFlow, PortKind,
+};
+
+use crate::common::Direction;
 
 /// 按游戏内官方建筑分类顺序汇总的全量建筑分组表。
 pub const BUILDING_GROUPS: &[&[BuildingDef]] = &[

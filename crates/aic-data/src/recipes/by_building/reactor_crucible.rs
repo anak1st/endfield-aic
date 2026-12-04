@@ -1,0 +1,120 @@
+use crate::buildings::{BuildingId, BuildingMode};
+use crate::common::{GameVersion, ItemAmount};
+use crate::items::ItemId;
+use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
+
+/// 反应池 / 扩容反应池共用配方（按武陵版本 v1.0 → v1.7 顺序排列）。
+pub const RECIPES: &[RecipeDef] = &[
+    RecipeDef {
+        id: RecipeId::MixLiquidXiranite,
+        name: "液化息壤",
+        kind: RecipeKind::Crafting,
+        introduced_in: GameVersion::V1_0,
+        buildings: &[BuildingId::ReactorCrucible, BuildingId::ExpandedCrucible],
+        building_mode: Some(BuildingMode::Liquid),
+        duration_secs: 2.0,
+        inputs: &[
+            ItemAmount {
+                item: ItemId::Xiranite,
+                amount: 1.0,
+            },
+            ItemAmount {
+                item: ItemId::CleanWater,
+                amount: 1.0,
+            },
+        ],
+        outputs: &[ItemAmount {
+            item: ItemId::LiquidXiranite,
+            amount: 1.0,
+        }],
+        activation_inputs: &[],
+        environment: None,
+    },
+    RecipeDef {
+        id: RecipeId::MixXirconEffluent,
+        name: "壤晶废液",
+        kind: RecipeKind::Crafting,
+        introduced_in: GameVersion::V1_1,
+        buildings: &[BuildingId::ReactorCrucible, BuildingId::ExpandedCrucible],
+        building_mode: Some(BuildingMode::Liquid),
+        duration_secs: 2.0,
+        inputs: &[
+            ItemAmount {
+                item: ItemId::LiquidXiranite,
+                amount: 1.0,
+            },
+            ItemAmount {
+                item: ItemId::Sewage,
+                amount: 1.0,
+            },
+        ],
+        outputs: &[
+            ItemAmount {
+                item: ItemId::XirconEffluent,
+                amount: 1.0,
+            },
+            ItemAmount {
+                item: ItemId::InertXirconEffluent,
+                amount: 1.0,
+            },
+        ],
+        activation_inputs: &[],
+        environment: None,
+    },
+    RecipeDef {
+        id: RecipeId::MixXircon,
+        name: "壤晶",
+        kind: RecipeKind::Crafting,
+        introduced_in: GameVersion::V1_1,
+        buildings: &[BuildingId::ReactorCrucible, BuildingId::ExpandedCrucible],
+        building_mode: Some(BuildingMode::Liquid),
+        duration_secs: 2.0,
+        inputs: &[
+            ItemAmount {
+                item: ItemId::XirconEffluent,
+                amount: 2.0,
+            },
+            ItemAmount {
+                item: ItemId::FerriumPowder,
+                amount: 1.0,
+            },
+        ],
+        outputs: &[
+            ItemAmount {
+                item: ItemId::Xircon,
+                amount: 1.0,
+            },
+            ItemAmount {
+                item: ItemId::Sewage,
+                amount: 1.0,
+            },
+        ],
+        activation_inputs: &[],
+        environment: None,
+    },
+    RecipeDef {
+        id: RecipeId::MixLiquidHeavyXiranite,
+        name: "液化重息壤",
+        kind: RecipeKind::Crafting,
+        introduced_in: GameVersion::V1_2,
+        buildings: &[BuildingId::ReactorCrucible, BuildingId::ExpandedCrucible],
+        building_mode: Some(BuildingMode::Liquid),
+        duration_secs: 2.0,
+        inputs: &[
+            ItemAmount {
+                item: ItemId::HeavyXiranite,
+                amount: 1.0,
+            },
+            ItemAmount {
+                item: ItemId::PrecipitationAcid,
+                amount: 1.0,
+            },
+        ],
+        outputs: &[ItemAmount {
+            item: ItemId::LiquidHeavyXiranite,
+            amount: 1.0,
+        }],
+        activation_inputs: &[],
+        environment: None,
+    },
+];

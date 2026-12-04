@@ -1,9 +1,7 @@
 use crate::buildings::{MODES_GAS, MODES_NORMAL, belt_in, belt_out, pipe_activate};
-use crate::ids::{BuildingId, RecipeId};
-use crate::types::{
-    BuildingCategory, BuildingDef, Direction, EnvironmentCoverage, GameVersion, OverflowPolicy,
-    PortDef,
-};
+use crate::buildings::{BuildingCategory, BuildingDef, BuildingId, EnvironmentCoverage, OverflowPolicy, PortDef};
+use crate::common::{Direction, GameVersion};
+use crate::recipes::RecipeId;
 
 const PORTS_3X3_PIPE_ACTIVATE: &[PortDef] = &[pipe_activate(1, 0, Direction::North)];
 const PORTS_5X5_PIPE_ACTIVATE: &[PortDef] = &[pipe_activate(2, 0, Direction::North)];

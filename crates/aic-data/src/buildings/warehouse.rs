@@ -1,6 +1,6 @@
 use crate::buildings::MODES_NORMAL;
-use crate::ids::BuildingId;
-use crate::types::{BuildingCategory, BuildingDef, GameVersion, OverflowPolicy};
+use crate::buildings::{BuildingCategory, BuildingDef, BuildingId, OverflowPolicy};
+use crate::common::GameVersion;
 
 /// 官方分类：仓库存取
 pub const WAREHOUSE_BUILDINGS: &[BuildingDef] = &[BuildingDef {
