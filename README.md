@@ -1,53 +1,82 @@
 # endfield-aic
 
-《明日方舟：终末地》（Arknights: Endfield）工业区（AIC: *Automated Industry Complex*）**产线规划与真实 2D 摆放离散仿真工具**。
-
-- **CLI 优先 + TUI 交互**：先以纯 Rust 命令行 + `ratatui` 终端界面跑通核心规划与仿真，阶段 3 再按需接入 Web 图形界面。
-- **代码内置数据（Code-as-Data）**：物品、建筑与端口、配方、显式默认优先级与地区基地约束均以强类型 Rust 代码按领域内聚手工维护在 `crates/aic-data`，不依赖外部 JSON；同时在 `docs/game/` 中以人工维护的方式保留配套数据参考文档。
-- **跨平台易编译**：核心库与 CLI 为 100% 纯 Rust（零 C/C++ 系统库依赖），在 macOS / Windows（PowerShell 7）/ Linux 上装好 Rust 工具链即可直接 `cargo build`。
-- **文档与中文注释双重保障**：全仓库代码注释、错误信息与终端输出统一使用中文，兼顾实用性与可读性。
+《明日方舟：终末地》（Arknights: Endfield）工业区（AIC）**产线规划与 2D 摆放离散仿真工具**（纯 Rust 工作区）。
 
 ---
 
-## 目录结构
+## 当前可用功能
 
-```text
-crates/
-├── aic-data/       # ✅ 强类型内置游戏数据（128 项物品 / 39 项建筑 / 184 条配方 / 28 条默认优先级）
-├── aic-planner/    # ✅ 确定性优先级产线规划与依赖树引擎（纯 Rust 自研两层不动点收敛）
-├── aic-sim/        # ⏳ 2D 网格摆放与 2Hz (dt = 0.5s) 离散仿真内核（Phase 2）
-├── aic-cli/        # 🚧 命令行与 ratatui TUI 入口（已完成 data 查询与 plan 依赖树/导出）
-└── aic-server/     # ⏳ 后期 HTTP / WebSocket + SQLite 服务（Phase 3 启用）
-scenarios/          # 毕业产线 TOML 场景预设（四号谷地 / 武陵 v1.7）
-docs/
-├── README.md                   # 文档排布规范与阅读索引（新会话建议优先阅读）
-├── 01-project-plan.md          # 项目规划、工程规范、技术选型与当前实施进度
-├── 02-endfield-mechanics.md    # 已验证的终末地工业机制与武陵验厂基准
-├── 03-simulation-deepdive.md   # 底层 Tick、爆仓与性能深度分析
-├── 04-community-resources.md   # 社区资料与参考索引
-├── design/                     # 模块结构与核心业务流水线设计
-└── game/                       # 人工维护核对的游戏静态数据参考文档
-```
+1. **内置游戏数据查询（`aic data`）**：内置四号谷地与武陵（`v1.0 → v1.7`）128 种物品、39 种建筑、184 条配方、28 条默认配方优先级与地区基地约束，支持中英文关键词检索。
+2. **静态产线规划与统一多树分析（`aic plan`）**：
+   - 统一读取 TOML 场景配置，支持最终净目标（`[targets]`）、中间产物稳态总产速控制（`[productions]`）、配方优先级覆写、禁用配方、外部直供与上限覆写；
+   - 自动处理地区建筑/资源上限截断回退、副产物抵扣回收、单配方自返料、正增益种植闭环、固定激活消耗与环境发射设备维持；
+   - 输出统一多列对齐依赖树（共享中间产物自动独立成树）、全量物品稳态速率、设备 BOM、源头资源占比、净副产盈余、电网功耗与诊断告警。
 
 ---
 
-## 常用命令
+## 快速上手
 
 ```bash
-# 编译、测试与静态检查
-cargo test --workspace
-cargo clippy --workspace --all-targets
-
-# 内置静态数据终端查询
+# 1. 查询内置静态数据
 cargo run -p aic-cli -- data items [关键词]
 cargo run -p aic-cli -- data buildings [关键词]
 cargo run -p aic-cli -- data recipes [关键词]
 cargo run -p aic-cli -- data regions
 
-# 产线规划与多列依赖树分析（支持 tree | table | json | mermaid | dot）
-cargo run -p aic-cli -- plan --region wuling --target "高容武陵电池:6,铜封明壤元件:30"
-cargo run -p aic-cli -- plan --config scenarios/valley_iv_graduation.toml
-cargo run -p aic-cli -- plan --config scenarios/wuling_graduation.toml --format table
+# 2. 运行内置毕业产线场景配置
+cargo run -p aic-cli -- plan scenarios/valley_iv_graduation.toml
+cargo run -p aic-cli -- plan scenarios/wuling_graduation.toml
+
+# 3. 兼容旧终端使用纯 ASCII 树线，或导出报告至文件
+cargo run -p aic-cli -- plan scenarios/wuling_graduation.toml --ascii -o report.txt
 ```
 
-（仓库根目录同样提供 `justfile`，可使用 `just check` / `just test` / `just clippy` 等快捷命令。）
+### TOML 场景配置结构示例
+
+```toml
+region = "wuling" # 可选 valley_iv / 四号谷地、wuling / 武陵
+
+[targets] # 最终净产出目标（个/分钟）
+"高容武陵电池" = 6
+"灼铜装备原件" = 6
+
+[productions] # 可选：锁定中间或共享产物的稳态总产速（下游消耗自动扣减）
+"重息壤" = 60
+"灼铜零件" = 18
+
+[recipe_overrides] # 可选：覆写指定物品的配方优先级链
+bright_cuprium = ["bright_cuprium_from_gas"]
+
+# 其他可选字段：disabled_recipes / external_inputs /
+# building_limit_overrides / resource_limit_overrides / enforce_building_limits
+```
+
+---
+
+## 仓库目录
+
+```text
+endfield-aic/
+├── AGENTS.md       # 工程规范、代码与 Git 提交准则（贡献者与 AI 必读）
+├── Cargo.toml      # Rust Workspace（Edition 2024）
+├── justfile        # 跨平台构建与测试快捷命令
+├── scenarios/      # 毕业产线 TOML 场景预设（四号谷地 / 武陵）
+├── crates/
+│   ├── aic-data/       # 强类型内置静态游戏数据底座
+│   ├── aic-planner/    # 确定性优先级产线规划引擎
+│   ├── aic-cli/        # 命令行入口（data 查询 + plan 多树规划）
+│   ├── aic-sim/        # 2D 网格摆放与 2Hz 离散仿真内核（Phase 2）
+│   └── aic-server/     # REST / WebSocket + SQLite 服务（Phase 3）
+└── docs/           # 路线图、架构设计、机制分析与人工维护的游戏参考表
+```
+
+---
+
+## 开发与校验
+
+```bash
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+```
+
+更多工程规范请见 [AGENTS.md](./AGENTS.md)，详细路线图、架构设计与游戏参考文档索引请见 [docs/README.md](./docs/README.md)。

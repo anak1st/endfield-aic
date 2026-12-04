@@ -108,7 +108,7 @@ pub fn load_plan_scenario(path: &Path) -> Result<PlanRequest> {
 }
 
 /// 解析地区英文 ID 或中文名。
-pub fn resolve_region(input: &str) -> Result<RegionId> {
+fn resolve_region(input: &str) -> Result<RegionId> {
     CATALOG
         .find_region(input)
         .map(|r| r.id)
@@ -116,7 +116,7 @@ pub fn resolve_region(input: &str) -> Result<RegionId> {
 }
 
 /// 解析物品英文 ID 或中文名。
-pub fn resolve_item(input: &str) -> Result<ItemId> {
+fn resolve_item(input: &str) -> Result<ItemId> {
     CATALOG
         .find_item(input)
         .map(|i| i.id)
@@ -124,7 +124,7 @@ pub fn resolve_item(input: &str) -> Result<ItemId> {
 }
 
 /// 解析配方英文 ID 或中文名。
-pub fn resolve_recipe(input: &str) -> Result<RecipeId> {
+fn resolve_recipe(input: &str) -> Result<RecipeId> {
     CATALOG
         .find_recipe(input)
         .map(|r| r.id)
@@ -132,7 +132,7 @@ pub fn resolve_recipe(input: &str) -> Result<RecipeId> {
 }
 
 /// 解析建筑英文 ID 或中文名。
-pub fn resolve_building(input: &str) -> Result<BuildingId> {
+fn resolve_building(input: &str) -> Result<BuildingId> {
     CATALOG
         .find_building(input)
         .map(|b| b.id)

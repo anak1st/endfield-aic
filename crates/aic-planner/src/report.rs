@@ -172,10 +172,8 @@ pub struct PlanResult {
     pub targets: Vec<PlanTarget>,
     /// 用户显式控制稳态总产速的中间或共享产物列表。
     pub production_targets: Vec<PlanTarget>,
-    /// 面向展示的顶层目标依赖树根节点列表（含环境维持子树）。
+    /// 面向展示的统一多树根节点列表（含目标树、环境维持树与独立抽取的共享中间产物树）。
     pub tree_roots: Vec<TreeNode>,
-    /// 独立抽取的共享中间产线依赖树列表（按从下游到上游的依赖顺序排列）。
-    pub shared_trees: Vec<TreeNode>,
     /// 完整轻量依赖图（节点、流量边、Kahn 拓扑分层）。
     pub graph: DependencyGraph,
     /// 全局合并后的活跃配方运行列表。
@@ -202,7 +200,6 @@ pub(crate) fn build_report(
     rules: &EffectiveRules,
     graph: DependencyGraph,
     tree_roots: Vec<TreeNode>,
-    shared_trees: Vec<TreeNode>,
 ) -> PlanResult {
     let region_def = CATALOG.region(rules.region);
 
@@ -502,7 +499,6 @@ pub(crate) fn build_report(
         targets,
         production_targets,
         tree_roots,
-        shared_trees,
         graph,
         recipes,
         items,

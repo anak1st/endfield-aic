@@ -405,23 +405,14 @@ pub(crate) fn build_graph(solved: &SolvedFlows) -> DependencyGraph {
     }
 }
 
-/// 依赖树构建结果：顶层目标树（含环境维持）与独立抽取的共享中间产线树。
-pub(crate) struct BuiltTrees {
-    /// 顶层目标产物依赖树（含环境维持子树）。
-    pub target_roots: Vec<TreeNode>,
-    /// 独立抽取的共享中间产线子树（按从下游到上游的依赖顺序排列）。
-    pub shared_trees: Vec<TreeNode>,
-}
-
-/// 构建面向无框线多列依赖树展示的树节点列表。
+/// 构建面向无框线多列依赖树展示的统一多树根节点列表。
 ///
-/// - 每个最终目标产物生成一棵顶层依赖树，引用共享中间产物时直接折叠指向共享产线；
-/// - 被多处共用的非叶中间产物独立抽取至 `shared_trees`，各自以完整稳态总产速展开；
-/// - 若产线启用了环境覆盖设备，额外附加「环境维持」子树。
-pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> BuiltTrees {
+/// - 顶层目标产物、环境维持与被多处共用的非叶中间产物统一作为平级根节点输出；
+/// - 引用共享中间产物处直接折叠，各共享子树按从下游到上游的依赖顺序排在下方完整展开。
+pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> Vec<TreeNode> {
     let analysis = analyze_item_graph(solved, rules);
     let mut expanded_items: BTreeSet<ItemId> = BTreeSet::new();
-    let mut target_roots = Vec::new();
+    let mut roots = Vec::new();
     let mut emitted_roots: BTreeSet<ItemId> = BTreeSet::new();
 
     for (&item, &rate) in &solved.target_demands {
@@ -432,7 +423,7 @@ pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> BuiltT
             .unwrap_or(rate)
             .max(rate);
         let mut ancestors = Vec::new();
-        target_roots.push(expand_item_node(
+        roots.push(expand_item_node(
             item,
             root_rate,
             solved,
@@ -455,7 +446,7 @@ pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> BuiltT
             continue;
         }
         let mut ancestors = Vec::new();
-        target_roots.push(expand_item_node(
+        roots.push(expand_item_node(
             item,
             surplus,
             solved,
@@ -468,37 +459,7 @@ pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> BuiltT
         ));
     }
 
-    // 独立抽取的共享中间产线子树：按从下游到上游顺序逐棵完整展开。
-    let mut shared_trees = Vec::with_capacity(analysis.hoisted_order.len());
-    for &item in &analysis.hoisted_order {
-        let gross_total = item_total_supply(item, solved, rules);
-        if gross_total <= EPS {
-            continue;
-        }
-        let cycle_mult = *analysis.cycle_ratios.get(&item).unwrap_or(&1.0);
-        let root_rate = gross_total / cycle_mult;
-        let mut ancestors = Vec::new();
-        let mut node = expand_item_node(
-            item,
-            root_rate,
-            solved,
-            rules,
-            &analysis,
-            &mut ancestors,
-            &mut expanded_items,
-            None,
-            true,
-        );
-        let summary_note = build_shared_root_note(item, solved, &analysis);
-        node.note = match (summary_note, node.note) {
-            (Some(a), Some(b)) => Some(format!("{a} · {b}")),
-            (Some(a), None) => Some(a),
-            (None, b) => b,
-        };
-        shared_trees.push(node);
-    }
-
-    // 若存在环境发射设备，附加「环境维持」根节点，确保全部维持消耗在树中可见。
+    // 若存在环境发射设备，紧接目标树附加「环境覆盖与维持」，使其引用的共享产物均位于下方。
     if !solved.auxiliary.environment_allocations.is_empty() {
         let mut env_children = Vec::new();
         for alloc in &solved.auxiliary.environment_allocations {
@@ -533,7 +494,7 @@ pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> BuiltT
                 children: input_children,
             });
         }
-        target_roots.push(TreeNode {
+        roots.push(TreeNode {
             kind: TreeNodeKind::EnvironmentEmitter,
             item: None,
             label: "环境覆盖与维持".to_string(),
@@ -550,10 +511,36 @@ pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> BuiltT
         });
     }
 
-    BuiltTrees {
-        target_roots,
-        shared_trees,
+    // 共享中间产物独立成树，按从下游到上游的依赖顺序追加在同一多树列表中。
+    for &item in &analysis.hoisted_order {
+        let gross_total = item_total_supply(item, solved, rules);
+        if gross_total <= EPS {
+            continue;
+        }
+        let cycle_mult = *analysis.cycle_ratios.get(&item).unwrap_or(&1.0);
+        let root_rate = gross_total / cycle_mult;
+        let mut ancestors = Vec::new();
+        let mut node = expand_item_node(
+            item,
+            root_rate,
+            solved,
+            rules,
+            &analysis,
+            &mut ancestors,
+            &mut expanded_items,
+            None,
+            true,
+        );
+        let summary_note = build_shared_root_note(item, solved, &analysis);
+        node.note = match (summary_note, node.note) {
+            (Some(a), Some(b)) => Some(format!("{a} · {b}")),
+            (Some(a), None) => Some(a),
+            (None, b) => b,
+        };
+        roots.push(node);
     }
+
+    roots
 }
 
 /// 递归展开单个物品分支，按该物品在全局解中的供给构成（副产抵扣 + 各顺位配方 + 外部/缺口）等比分摊。
@@ -608,7 +595,7 @@ fn expand_item_node(
             building_name: None,
             machines: None,
             tag: TreeFoldTag::SharedRef,
-            note: Some("见共享产线".to_string()),
+            note: Some("见下".to_string()),
             children: Vec::new(),
         };
     }
@@ -666,7 +653,7 @@ fn expand_item_node(
             building_name,
             machines,
             tag: TreeFoldTag::SharedRef,
-            note: Some("见上方展开".to_string()),
+            note: Some("见上".to_string()),
             children: Vec::new(),
         };
     }
@@ -989,8 +976,6 @@ struct ItemTreeAnalysis {
     hoisted_items: BTreeSet<ItemId>,
     /// 共享中间产线从下游到上游的确定性展示顺序。
     hoisted_order: Vec<ItemId>,
-    /// 每个物品被非闭环下游消费的独立使用处数量（含净目标/控产净余）。
-    use_counts: BTreeMap<ItemId, usize>,
     /// 每个物品被下游内部消耗的总速率（不含同环回流）。
     internal_demand_rates: BTreeMap<ItemId, f64>,
 }
@@ -1178,7 +1163,6 @@ fn analyze_item_graph(solved: &SolvedFlows, rules: &EffectiveRules) -> ItemTreeA
     }
 
     // 4. 判定需独立抽取为共享产线子树的中间产物集合。
-    let mut use_counts = BTreeMap::new();
     let mut hoisted_items = BTreeSet::new();
     for &item in ItemId::ALL {
         let byp_used = *solved.byproduct_used.get(&item).unwrap_or(&0.0);
@@ -1201,7 +1185,6 @@ fn analyze_item_graph(solved: &SolvedFlows, rules: &EffectiveRules) -> ItemTreeA
         let has_external_out = solved.target_demands.get(&item).copied().unwrap_or(0.0) > EPS
             || solved.controlled_surplus.get(&item).copied().unwrap_or(0.0) > EPS;
         let total_uses = downstream_consumers + usize::from(has_external_out);
-        use_counts.insert(item, total_uses);
 
         if is_simple_leaf_shares(byp_used, ext_sup, unmet, &shares) {
             continue;
@@ -1271,12 +1254,11 @@ fn analyze_item_graph(solved: &SolvedFlows, rules: &EffectiveRules) -> ItemTreeA
         cycle_ratios,
         hoisted_items,
         hoisted_order,
-        use_counts,
         internal_demand_rates,
     }
 }
 
-/// 为独立抽取的共享产线根节点生成去向与控产概要备注。
+/// 为独立抽取的共享产线根节点生成控产或目标去向备注。
 fn build_shared_root_note(
     item: ItemId,
     solved: &SolvedFlows,
@@ -1296,8 +1278,7 @@ fn build_shared_root_note(
     if let Some(&target_rate) = solved.target_demands.get(&item) {
         return Some(format!("内部 {:.0} / 目标 {:.0}", internal, target_rate));
     }
-    let uses = *analysis.use_counts.get(&item).unwrap_or(&0);
-    (uses >= 2).then(|| format!("共 {uses} 处复用"))
+    None
 }
 
 /// 若配方包含自身返料，生成返料比例备注。

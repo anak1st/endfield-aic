@@ -22,13 +22,8 @@ pub fn render_plan_tree(result: &PlanResult, ascii: bool) -> String {
     out.push_str(&render_header_targets(result));
     out.push('\n');
 
-    // 1. 多列对齐依赖树（顶层目标产线）
-    let tree_heading = if result.shared_trees.is_empty() {
-        "【依赖树】\n"
-    } else {
-        "【依赖树 · 目标产线】\n"
-    };
-    out.push_str(tree_heading);
+    // 1. 统一多列对齐依赖树（目标树 + 环境维持 + 下方共享中间产物独立树）
+    out.push_str("【依赖树】\n");
     let mut table = ColumnTable::new(
         &["依赖链路", "速率/min", "物流折算", "选用配方", "设备与台数", "标记/备注"],
         &[
@@ -47,87 +42,7 @@ pub fn render_plan_tree(result: &PlanResult, ascii: bool) -> String {
     out.push_str(&table.render());
     out.push('\n');
 
-    // 1.5. 独立抽取的共享中间产线树
-    if !result.shared_trees.is_empty() {
-        out.push_str("【共享中间产线（独立抽取）】\n");
-        let mut shared_table = ColumnTable::new(
-            &["共享产线", "速率/min", "物流折算", "选用配方", "设备与台数", "标记/备注"],
-            &[
-                Align::Left,
-                Align::Right,
-                Align::Right,
-                Align::Left,
-                Align::Left,
-                Align::Left,
-            ],
-        );
-        for root in &result.shared_trees {
-            push_tree_rows(&mut shared_table, root, "", true, true, ascii);
-        }
-        out.push_str(&shared_table.render());
-        out.push('\n');
-    }
-
     // 2. 下方汇总表
-    out.push_str(&render_summary_tables(result));
-    out
-}
-
-/// 仅渲染紧凑汇总表（对应 `--format table`：工艺明细、设备 BOM、源头资源、副产、功耗与告警）。
-pub fn render_plan_table(result: &PlanResult) -> String {
-    let mut out = String::new();
-    out.push_str(&format!(
-        "产线规划汇总 · 地区：{}（{}）\n",
-        result.region_name,
-        result.region.as_str()
-    ));
-    out.push_str(&render_header_targets(result));
-    out.push('\n');
-
-    // 全局配方运行明细表
-    out.push_str("【活跃配方明细（全局合并）】\n");
-    let mut rtable = ColumnTable::new(
-        &["配方", "执行设备", "理论台数", "实建台数", "主产物产出/min", "激活消耗/min"],
-        &[
-            Align::Left,
-            Align::Left,
-            Align::Right,
-            Align::Right,
-            Align::Left,
-            Align::Left,
-        ],
-    );
-    for rs in &result.recipes {
-        let outputs_str = if rs.outputs.is_empty() {
-            "-".to_string()
-        } else {
-            rs.outputs
-                .iter()
-                .map(|&(id, rate)| format!("{} {}", aic_data::CATALOG.item(id).name, fmt_num(rate)))
-                .collect::<Vec<_>>()
-                .join(", ")
-        };
-        let act_str = if rs.activation_inputs.is_empty() {
-            "-".to_string()
-        } else {
-            rs.activation_inputs
-                .iter()
-                .map(|&(id, rate)| format!("{} {}", aic_data::CATALOG.item(id).name, fmt_num(rate)))
-                .collect::<Vec<_>>()
-                .join(", ")
-        };
-        rtable.add_row(vec![
-            rs.recipe_name.clone(),
-            rs.building_name.clone(),
-            fmt_num(rs.machines),
-            rs.actual_machines.to_string(),
-            outputs_str,
-            act_str,
-        ]);
-    }
-    out.push_str(&rtable.render());
-    out.push('\n');
-
     out.push_str(&render_summary_tables(result));
     out
 }
@@ -447,7 +362,7 @@ fn render_header_targets(result: &PlanResult) -> String {
 }
 
 /// 紧凑数字格式化（整数省略 `.00`，小数保留最多两位并去尾零）。
-pub(crate) fn fmt_num(v: f64) -> String {
+fn fmt_num(v: f64) -> String {
     if (v - v.round()).abs() < 1e-4 {
         format!("{}", v.round() as i64)
     } else {

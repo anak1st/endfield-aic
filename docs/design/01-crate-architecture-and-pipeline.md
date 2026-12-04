@@ -50,19 +50,19 @@ crates/aic-data/src/
 
 ---
 
-### 2. `crates/aic-planner`（⏳ Phase 1b 下一步 · 静态产线规划器，依赖 `aic-data` / `serde` / `thiserror`）
-职责：**确定性、白盒、可自定义配方的产线配平与依赖图生成**。
+### 2. `crates/aic-planner`（✅ 已完成 · 静态产线规划器，依赖 `aic-data` / `serde` / `thiserror`）
+职责：**确定性、白盒、可自定义配方与中间产物控产的产线配平与统一多树生成**。
 
 ```text
 crates/aic-planner/src/
 ├── lib.rs              # 规划入口：PlanRequest → PlanResult
-├── error.rs            # 规划错误类型（未知目标、无可用配方、配置冲突、闭环不收敛等）
-├── request.rs          # 规划请求模型（地区预设、目标产物与速率、用户自定义配方选择/排序/禁用、上限覆写）
-├── resolver.rs         # 优先级需求展开器：按配方优先级链分配需求，处理单类设备/配额上限截断并向下一顺位回退
-├── cycle.rs            # 副产物与闭环处理器：处理多产物副产抵扣、循环依赖检测（DFS）与回流闭环收敛
-├── environment.rs      # 附加消耗核算器：统一处理“固定激活消耗类”、“区域覆盖环境设备类”的台数与附加原料核算
-├── graph.rs            # 轻量依赖图：汇总节点与流量边、拓扑分层、面向树形展示的共享/环路折叠标记
-└── report.rs           # 规划结果模型（依赖树、设备清单 BOM、源头原料与上限占比、告警汇总）
+├── error.rs            # 规划错误类型（空目标、非法速率、无可用配方、闭环不收敛等）
+├── request.rs          # 规划请求模型（地区、净目标、中间产物总产速控制、配方覆写/禁用、外部直供、上限覆写）
+├── resolver.rs         # 两层不动点收敛求解器：优先级展开、建筑上限截断回退、副产抵扣回收与控产余缺核算
+├── cycle.rs            # 循环依赖检测（DFS）与闭环路径诊断描述
+├── environment.rs      # 附加消耗核算器：固定激活消耗与区域覆盖环境发射设备的台数及维持原料核算
+├── graph.rs            # 轻量依赖图（Kahn 拓扑分层）与统一多树构建器（共享中间产物独立成树、`(*)`/`(↻)` 折叠）
+└── report.rs           # 规划结果模型（统一多树、物品稳态速率、活跃配方、设备 BOM、源头资源占比、净副产、电网功耗与告警）
 ```
 
 ---
@@ -92,31 +92,26 @@ crates/aic-sim/src/
 
 ---
 
-### 4. `crates/aic-cli`（🚧 Phase 1a 已完成 `data` 与 `columns.rs` · 命令行 + `ratatui` TUI 交互层）
-职责：**参数解析、文件读写、无框线多列排版与交互终端界面**，不包含核心计算逻辑。
+### 4. `crates/aic-cli`（🚧 Phase 1b 已完成 `data` 与 `plan` · 命令行与后续 TUI 交互层）
+职责：**参数解析、TOML 场景加载、无框线多列排版与终端展示**，不包含核心计算逻辑。
 
 ```text
 crates/aic-cli/src/
 ├── main.rs             # 程序入口：初始化日志、解析 CLI 参数并分发命令
-├── cli.rs              # clap 子命令与选项定义（data / plan / layout / sim / tui）
-├── config.rs           # TOML/JSON 场景与布局文件读写（统一跨平台路径与 UTF-8）
+├── cli.rs              # clap 子命令与参数定义（当前已实现 data / plan；后续扩展 layout / sim / tui）
+├── config.rs           # TOML 场景配置解析（支持中英文名称混写，统一转为强类型 PlanRequest）
 ├── commands/           # 各子命令调度器
 │   ├── mod.rs
-│   ├── data.rs         # aic data：查询内置物品、配方、建筑端口与地区配置
-│   ├── plan.rs         # aic plan：调用规划器、支持自定义配方覆盖、展示或导出规划结果
-│   ├── layout.rs       # aic layout：静态校验布局并输出 2D 终端字符画预览
-│   └── sim.rs          # aic sim：运行离散仿真压测，支持与规划结果做理论对照
-├── render/             # 无边框多列清爽输出层
+│   ├── data.rs         # ✅ aic data：查询内置物品、建筑、配方与地区预设
+│   ├── plan.rs         # ✅ aic plan <CONFIG>：读取场景文件，渲染统一多树与稳态报表
+│   ├── layout.rs       # ⏳ Phase 2：静态校验布局并输出 2D 终端字符画预览
+│   └── sim.rs          # ⏳ Phase 2：运行离散仿真压测并与规划理论值对照
+├── render/             # 无框线多列输出层
 │   ├── mod.rs
-│   ├── columns.rs      # 基于 unicode-width 的无框线多列对齐排版器（兼容中英文宽字符）
-│   ├── tree.rs         # 自研多列对齐依赖树渲染器（左树结构 + 右侧数据列 + 循环/共享折叠 + ASCII 降级）
-│   ├── ascii_map.rs    # 2D 网格布局与异常状态终端字符画预览
-│   └── export.rs       # JSON / Mermaid / DOT 结构化导出
-└── tui/                # ratatui 交互式终端界面
-    ├── mod.rs          # 终端会话生命周期保护与跨平台键盘事件循环
-    ├── app.rs          # TUI 状态管理（视图切换、选中节点、仿真倍速与暂停控制）
-    ├── plan_view.rs    # 交互式多列依赖树浏览器（展开/折叠、实时切换配方重算）
-    └── sim_view.rs     # 交互式仿真面板（2D 网格视图、实时速率、仓库水位与阻塞告警）
+│   ├── columns.rs      # ✅ 基于 unicode-width 的无框线多列对齐排版器
+│   ├── tree.rs         # ✅ 统一多列对齐依赖树与底部稳态/BOM/资源/功耗/告警报表渲染
+│   └── ascii_map.rs    # ⏳ Phase 2：2D 网格布局终端字符画预览
+└── tui/                # ⏳ Phase 1c / 2：ratatui 交互式终端界面
 ```
 
 ---
@@ -131,32 +126,26 @@ crates/aic-cli/src/
 ### 流水线 A：静态产线规划与依赖树
 
 ```text
-1. 输入装配 (aic-cli)
-   收集目标产物速率、地区预设、以及用户自定义的配方选择/排序/禁用覆写
+1. 场景加载 (aic-cli::config)
+   从 TOML 场景文件解析地区预设、净目标、中间产物总产速控制以及配方/上限覆写
        │
        ▼
 2. 规则合并 (aic-planner::request)
-   加载 aic-data 中的默认配方优先级链与地区限制，合并用户覆写规则
+   加载 aic-data 中的无环默认配方优先级链与地区限制，合并用户覆写规则
        │
        ▼
-3. 优先级展开与上限截断 (aic-planner::resolver)
-   按需求队列逐层展开：优先使用高顺位配方；触碰单类设备或配额上限时截断，将剩余缺口回退至下一顺位；触达源头采集项则停止
+3. 两层不动点收敛求解 (aic-planner::resolver + cycle + environment)
+   内层同步收敛优先级分配、建筑上限截断回退、副产抵扣回收、控产余缺与正增益闭环；
+   外层按实建台数回灌固定激活消耗与环境发射设备维持消耗直至稳态
        │
        ▼
-4. 副产物与闭环收敛 (aic-planner::cycle)
-   统一处理多产物配方的副产抵扣与材料回流闭环：通过环检测与迭代收敛求出稳态流量（若环路不可收敛则返回明确诊断）
+4. 依赖图与统一多树构建 (aic-planner::graph + report)
+   Kahn 拓扑分层 → 抽取共享中间产物独立成树并与目标树、环境维持合并为统一多树 →
+   汇总物品稳态速率、设备 BOM、源头资源占比、净副产、电网功耗与告警
        │
        ▼
-5. 附加机制核算 (aic-planner::environment)
-   统一处理带有“固定激活消耗（activation_inputs）”属性的激活设备，以及“区域覆盖类环境设备”的台数换算与附加原料回灌
-       │
-       ▼
-6. 依赖图整理与报告生成 (aic-planner::graph + report)
-   拓扑分层 → 生成树形展开视图并标记共享/环路节点 → 汇总设备清单、能源消耗、源头原料占比与超限告警
-       │
-       ▼
-7. 多形态输出 (aic-cli::render / tui)
-   无框线多列依赖树 │ 对齐汇总清单 │ JSON（供仿真对比） │ Mermaid / DOT │ ratatui 交互浏览
+5. 终端渲染 (aic-cli::render::tree)
+   无框线多列对齐统一依赖树 + 物品稳态速率 / BOM / 资源 / 副产 / 功耗 / 告警汇总
 ```
 
 ---
@@ -196,11 +185,11 @@ crates/aic-cli/src/
 ### 两条流水线的闭环联动
 
 ```text
-规划 (aic plan)          → 产出依赖树、机器 BOM 与理论基准 (plan.json)
+规划 (aic plan <场景.toml>) → 产出统一依赖多树、稳态速率与设备 BOM
         ↓
-摆放 (layout.toml)       → 按 BOM 将建筑与物流线实际落位到基地网格
+摆放 (layout.toml)          → 按 BOM 将建筑与物流线实际落位到基地网格
         ↓
-校验 (aic layout)        → 静态检查空间冲突、端口错接、供电覆盖与空间压缩率
+校验 (aic layout)           → 静态检查空间冲突、端口错接、供电覆盖与空间压缩率
         ↓
-验厂 (aic sim --compare) → 快进压测背压/限流/爆仓，并与理论基准 diff 定位瓶颈
+验厂 (aic sim --compare)    → 快进压测背压/限流/爆仓，并与规划理论解 diff 定位瓶颈
 ```

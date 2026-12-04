@@ -33,12 +33,6 @@ pub fn plan(request: &PlanRequest) -> Result<PlanResult, PlanError> {
     let rules = EffectiveRules::build(request)?;
     let solved = resolver::solve(request, &rules)?;
     let dep_graph = graph::build_graph(&solved);
-    let trees = graph::build_tree(&solved, &rules);
-    Ok(report::build_report(
-        &solved,
-        &rules,
-        dep_graph,
-        trees.target_roots,
-        trees.shared_trees,
-    ))
+    let tree_roots = graph::build_tree(&solved, &rules);
+    Ok(report::build_report(&solved, &rules, dep_graph, tree_roots))
 }

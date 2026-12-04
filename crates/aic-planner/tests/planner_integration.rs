@@ -544,43 +544,42 @@ fn shared_subtrees_are_extracted_and_tree_machines_match_global_bom() {
 
     let res = plan(&req).expect("武陵共享抽树规划应成功");
 
-    // 关键共享中间产物均应独立抽至 shared_trees，且以全量稳态速率展开。
-    let find_shared = |item: ItemId| {
-        res.shared_trees
+    // 关键共享中间产物均应作为独立根节点统一收束在 tree_roots 中，且以全量稳态速率展开。
+    let find_root = |item: ItemId| {
+        res.tree_roots
             .iter()
             .find(|n| n.item == Some(item))
-            .unwrap_or_else(|| panic!("shared_trees 缺少共享产线 {:?}", item))
+            .unwrap_or_else(|| panic!("tree_roots 缺少共享独立树 {:?}", item))
     };
     assert_close(
-        find_shared(ItemId::HeavyXiranite).rate_per_min.unwrap(),
+        find_root(ItemId::HeavyXiranite).rate_per_min.unwrap(),
         60.0,
-        "共享树重息壤速率",
+        "独立树重息壤速率",
     );
     assert_close(
-        find_shared(ItemId::ScorchedCupriumPart).rate_per_min.unwrap(),
+        find_root(ItemId::ScorchedCupriumPart).rate_per_min.unwrap(),
         18.0,
-        "共享树灼铜零件速率",
+        "独立树灼铜零件速率",
     );
     assert_close(
-        find_shared(ItemId::Xiranite).rate_per_min.unwrap(),
+        find_root(ItemId::Xiranite).rate_per_min.unwrap(),
         489.0,
-        "共享树息壤速率",
+        "独立树息壤速率",
     );
     assert_close(
-        find_shared(ItemId::Cuprium).rate_per_min.unwrap(),
+        find_root(ItemId::Cuprium).rate_per_min.unwrap(),
         600.0,
-        "共享树赤铜块速率",
+        "独立树赤铜块速率",
     );
     assert_close(
-        find_shared(ItemId::DenseOriginiumPowder).rate_per_min.unwrap(),
+        find_root(ItemId::DenseOriginiumPowder).rate_per_min.unwrap(),
         300.0,
-        "共享树致密源石粉末速率",
+        "独立树致密源石粉末速率",
     );
 
-    // 顶层目标树 + 共享中间产线树的全部配方台数之和，必须与全局配方汇总完全一致（零重复、零漏算）。
+    // 统一多树的全部配方台数之和，必须与全局配方汇总完全一致（零重复、零漏算）。
     let mut tree_machines = BTreeMap::new();
     sum_tree_recipes(&res.tree_roots, &mut tree_machines);
-    sum_tree_recipes(&res.shared_trees, &mut tree_machines);
 
     assert_eq!(
         tree_machines.len(),
