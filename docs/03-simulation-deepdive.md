@@ -1,6 +1,6 @@
 # 终末地（AIC）仿真底层逻辑、多基地爆仓与性能深度分析
 
-本文档整理自对 `data/aef/data.json`、社区开源仿真器 `temp/IndustrialPlanner`（`src/registry/`、`src/simulation/dense/`、`src/simulation/environment/`）以及社区实机机制研究的技术分析，作为 `endfield-aic` 仿真内核设计与极限产线压缩验厂的权威参考。
+本文档整理自对社区开源仿真器 `temp/IndustrialPlanner`（`src/registry/`、`src/simulation/dense/`、`src/simulation/environment/`）及社区实机机制研究的技术分析，作为 `endfield-aic` 仿真内核设计与极限产线压缩验厂的权威参考。
 
 ---
 
@@ -9,13 +9,9 @@
 ### 1. 可直接复用的共性底座
 - **2D 俯视图与图标资产**：`temp/IndustrialPlanner/public/3d-top-view/sprites/` 含 **169 张**建筑与物流件俯视 WebP 贴图，另有 `device-icons/`、`item-icons/` 及动画/高度图资源。
 - **设备精确占地与端口坐标**：`temp/IndustrialPlanner/src/registry/entity-definition.ts` 已对照 `AKEData` 与实机完成校准（含 `sourceZ -> projectY` 坐标翻转修正），明确声明了各设备 `footprint`、传送带口（`SOLID_BELT_PORT`）与管道口（`FLUID_PIPE_PORT`）的格位和朝向（`"N"|"S"|"E"|"W"`）。
-- **武陵多基地与外圈规格**（见 `temp/IndustrialPlanner/src/registry/base-definition.ts`）：
-  - `wuling_protocol_core`（协议核心区）：`80×80`，外圈 `10` 格，`maxPipeLogistics=128`
-  - `wuling_tianwangping_aid`（天王坪援建点）：`50×50`，外圈 `10` 格，`maxPipeLogistics=64`
-  - `wuling_heart_repair_station`（心脏修缮站）：`50×50`，外圈 `10` 格，`maxPipeLogistics=64`
-  - `stm_hongs_3`（盈天台建设站）：`50×50`，外圈 `10` 格，`maxPipeLogistics=64`
-  - `wuling_old_dam_construction_site`（旧水坝建设点）：`65×65`，外圈 `10` 格，`maxPipeLogistics=64`
-  - `wuling_agricultural_land` + `wuling_yuanyuan_zhuang`（武陵农用地 + 缘缘庄）：`44×44` 与 `38×38`，外圈 `20` 格
+- **地区与工业基地边界规格**（以 `crates/aic-data/src/regions/` 实机核定值为准）：
+  - **四号谷地（`valley_iv`，不支持管道）**：协议核心区 `70×70`（界外北/西全覆盖存取线）、难民暂居处 / 基建前站 / 重建指挥部各 `40×40`（界外北侧全覆盖存取线），外圈均为 `5` 格。
+  - **武陵（`wuling`，支持管道与自建源桩/基段）**：协议核心区 `80×80`（源桩 `≤2`/基段 `≤25`/管道 `128`）、天王坪援建点 / 心脏修缮站 / 盈天台建设站各 `50×50`（源桩 `≤2`/基段 `≤12`/管道 `64`）、旧水坝建设点 `65×65`（源桩 `≤3`/基段 `≤35`/管道 `96`），外圈均为 `10` 格；v1.6 农用地与缘缘庄仅限农田建造，不纳入工业基地仿真。
 
 ### 2. 本项目（`endfield-aic`）的核心不同点
 我们的核心目标是**全地区多基地联动 + 基地旁供气约束 + 极限产出与空间压缩验厂**：
@@ -34,7 +30,7 @@
 ### 2. 单 Tick 两阶段执行顺序
 一个 Tick 分为两阶段，避免“边搬边算”造成的单帧瞬移或顺序偏差：
 1. **`beginTick`（结算旧账 + 物流推进）**
-   - 到达 `10s` 边界时注入地区有限资源；刷新限制器（`admission`）时间窗口计数。
+   - 到达 `10s` 边界时注入地区有限资源；刷新管道准入口（`pipe_admission`）时间窗口计数。
    - 刷新供电与环境通道；推进运行中的配方倒计时。
    - 执行 `moveExternalTransfers`（网格物流槽位推进）。
 2. **`finishTick`（新开配方 + 周期环境 + 状态标记）**
@@ -49,16 +45,16 @@
 - **超级多口输入/输出设备**（如 `5×5` 天有洪炉 5 进 5 出、`6×5` 扩容反应池 4 进 4 出）：
   - 同侧多个物理口**共享绑定同一个内部大缓冲槽组**（如容量 `50`）；
   - 同一拍内，单条物理连线最多搬 1 件，但**一台机器的多个不同物理端口可在同拍内各自收发 1 件**（例如 5 口并行峰值 `150/min`）；未接线的空口不生成搬运边，不影响运行。
-- **“空转”时的底耗行为**：
-  - 固气/液气转化机的 `6/min` 启动底耗（`consumptionChannel`）独立于主制作配方运行；
-  - 只要供气管不断，即使机器因缺固态料或下游满仓而停产“空转”，底耗通道仍持续消耗 `6/min` 息壤气（气体散布机与明晦炉同理每 `10s` 固定消耗 `1` 单位）。
+- **“空转”时的激活消耗行为**：
+  - 固气/液气转化机的 `6/min` 激活消耗（`activation_inputs` / `consumptionChannel`）独立于主制作配方运行；
+  - 只要激活口供气不断，即使机器因缺固态料或下游满仓而停产“空转”，激活通道仍持续消耗 `6/min` 息壤气（气体散布机与明晦炉同理每 `10s` 固定消耗 `1` 单位）。
 
 ---
 
 ## 三、`衡息壤` 爆仓风险与跨基地爆仓装置深度分析
 
 ### 1. 为什么 `衡息壤` 极易受爆仓牵连？
-- **`2阶阵列·衡` 的真实形态**：在 `formation-transfer.ts` 与 `data.json`（`formation_magic_heng_item_xiranite_enr_heng_2`）中，它不是普通机器输出槽，而是每 **`10s` 边界**对穿过阵列的传送带格子进行**原地概率转化**：**`80%` 转为 `衡息壤`，`20%` 保留为未转化的 `息壤`**。
+- **`2阶阵列·衡` 的真实形态**：在 `formation-transfer.ts`（`form_equiranite_t2`）中，它不是普通机器输出槽，而是每 **`10s` 边界**对穿过阵列的传送带格子进行**原地概率转化**：**`80%` 转为 `衡息壤`，`20%` 保留为未转化的 `息壤`**。
 - 若多产物配方阻塞（`tryCompleteRecipe` 要求所有输出都能放入槽位，否则整台进入 `WAITING_OUTPUT`）或共用传送带下游堵塞，只要那 **20% 未转化的 `息壤`** 停在存货口前，背压立刻倒灌回阵列传送带，把 **80% 的 `衡息壤`** 一起卡死。
 
 ### 2. 基地同时输入/输出的顺序，以及“在另一基地放爆仓机”的风险

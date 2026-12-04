@@ -22,7 +22,7 @@
 - **地址**：<https://www.akedata.wiki/>
 - **关联开源库**：GitHub `NagiYume/AKEDatabase`
 - **说明**：
-  - 本仓库 `data/aef/data.json` 中的 `meta["game-data-source"]` 标注为 `"akedata"`，即来自该体系数据源。
+  - 上游社区计算器（如 `temp/factoriolab`）的 `meta["game-data-source"]` 即标注源自 `"akedata"` 体系数据源。
   - 提供全量道具、配方、设备、干员、敌人的解包检索与机制整理。
   - 站内还提供 **AKEBluePrint（跨服蓝图转换）** 等实用工具，可顺带用于研究游戏内官方蓝图码结构。
 
@@ -58,26 +58,24 @@
 - **GitHub**：<https://github.com/OoWJZZoO/endfield-recipes>
 - **重点看什么**：
   - 仿游戏原生 UI 的制造链路查看器。
-  - 仓库中的 `extract_game_data.py` 脚本直接演示了如何从 `rmxlinux/EndfieldData` 解析 `FactoryBuildingTable`、`FactoryMachineCraftTable` 等表并提取占地、端口、耗电与配方比例，非常适合拿来参考写本项目的本地数据生成脚本。
+  - 仓库中的 `extract_game_data.py` 脚本直接演示了如何从 `rmxlinux/EndfieldData` 解析 `FactoryBuildingTable`、`FactoryMachineCraftTable` 等表并提取占地、端口、耗电与配方比例，适合在核对并补充 `crates/aic-data` 内置 Rust 数据时对照查阅。
 
 ---
 
 ## 三、其他相关社区工具与资源（选看）
 
 - **FactorioLab（终末地分支，已本地克隆参考）**：<https://github.com/endfield-calc/factoriolab/>
-  - 本仓库 `data/aef/` 的直接上游，已置于 `temp/factoriolab/`（基线 `424826c`）。
-  - 其中 `src/app/helpers/environment-runs.ts` 补充定义了 `vaporizer_1`（气体散布机 `3×3`）和 `magic_spawner_2`（分影明晦炉 `5×5`）的衍生规则。
+  - 已克隆置于本地 `temp/factoriolab/`（`.gitignore` 忽略，仅供人工/开发对照，不入库）。
+  - 其中 `src/app/helpers/environment-runs.ts` 补充定义了 `vaporizer_1`（气体散布机 `3×3`）和 `magic_spawner_2`（分影明晦炉 `5×5`）的衍生规则（注意：`息壤（碳块·惰气）` 与 `息壤（稳定碳块）` 的惰气环境要求已在 `crates/aic-data` 按实机纠偏）。
 - **EndfieldTools.DEV**：<https://endfieldtools.dev/>
   - 在线 AIC 蓝图编辑器与社区蓝图分享库，适合参考蓝图分类、UI 交互与社区常用产线结构。
 - **EnKAD Factory Planner**（Enka Network 团队）：CAD 风格网页规划器，可参考电力覆盖范围圈与网格辅助线交互。
-- **EIHRTeam/icon**（GitHub）：终末地游戏内矢量化图标集合，可与本仓库现有的 `data/aef/icons.webp` 互补。
+- **EIHRTeam/icon**（GitHub）：终末地游戏内矢量化图标集合，阶段 3 做 Web UI 时可参考对接。
 - **StarryReverie/aepc**（GitHub）：Rust 编写的终端产线计算器，擅长处理多产物循环管线与副产物回流计算，可作配平校验参考。
 
 ---
 
-## 四、后续落地建议（个人游玩版）
+## 四、参考资料使用纪律
 
-1. 先逐个打开上面的站点/仓库，重点确认两件事：
-   - `Endfield-Building-TopView-Assets` / `IndustrialPlanner` 里的俯视图风格是否符合你的预期；
-   - `EndfieldData/TableCfg/FactoryBuildingTable.json` 里的建筑尺寸与端口定义是否已覆盖 `v1.7.2` 武陵最新设备（如 `2阶阵列·衡`、`分影明晦炉`、`扩容反应池`）。
-2. 由于 `.gitignore` 已忽略 `temp/`，确定要参考或提取的仓库后，可以直接克隆到 `temp/` 下，再用脚本生成一份给 `endfield-aic` 仿真内核使用的干净 `buildings_meta.json`。
+1. 本项目坚持**代码即数据（Code-as-Data）**：所有权威数据直接以强类型 Rust 静态表维护在 `crates/aic-data/`，不生成外部 `data.json` 或 `buildings_meta.json` 运行时文件。
+2. `.gitignore` 已忽略 `temp/`；参考仓库（`temp/factoriolab`、`temp/IndustrialPlanner` 等）仅用于离线核对建筑占地、端口坐标、配方周期与俯视图贴图风格，核实无误后再人工/脚本对照录入 `crates/aic-data/` 并导出 `docs/game/` 审查表。
