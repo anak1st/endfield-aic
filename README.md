@@ -13,11 +13,12 @@
 
 ```text
 crates/
-├── aic-data/       # ✅ 强类型内置游戏数据（common + items / buildings / recipes / regions + catalog）
-├── aic-planner/    # ⏳ 确定性优先级产线规划与依赖树（纯 Rust 自研算法，下一步实现）
+├── aic-data/       # ✅ 强类型内置游戏数据（128 项物品 / 39 项建筑 / 184 条配方 / 28 条默认优先级）
+├── aic-planner/    # ✅ 确定性优先级产线规划与依赖树引擎（纯 Rust 自研两层不动点收敛）
 ├── aic-sim/        # ⏳ 2D 网格摆放与 2Hz (dt = 0.5s) 离散仿真内核（Phase 2）
-├── aic-cli/        # 🚧 命令行与 ratatui TUI 入口（已完成 data 终端查询）
+├── aic-cli/        # 🚧 命令行与 ratatui TUI 入口（已完成 data 查询与 plan 依赖树/导出）
 └── aic-server/     # ⏳ 后期 HTTP / WebSocket + SQLite 服务（Phase 3 启用）
+scenarios/          # 毕业产线 TOML 场景预设（四号谷地 / 武陵 v1.7）
 docs/
 ├── README.md                   # 文档排布规范与阅读索引（新会话建议优先阅读）
 ├── 01-project-plan.md          # 项目规划、工程规范、技术选型与当前实施进度
@@ -42,6 +43,11 @@ cargo run -p aic-cli -- data items [关键词]
 cargo run -p aic-cli -- data buildings [关键词]
 cargo run -p aic-cli -- data recipes [关键词]
 cargo run -p aic-cli -- data regions
+
+# 产线规划与多列依赖树分析（支持 tree | table | json | mermaid | dot）
+cargo run -p aic-cli -- plan --region wuling --target "高容武陵电池:6,铜封明壤元件:30"
+cargo run -p aic-cli -- plan --config scenarios/valley_iv_graduation.toml
+cargo run -p aic-cli -- plan --config scenarios/wuling_graduation.toml --format table
 ```
 
 （仓库根目录同样提供 `justfile`，可使用 `just check` / `just test` / `just clippy` 等快捷命令。）

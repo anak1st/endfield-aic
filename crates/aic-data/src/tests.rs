@@ -98,10 +98,16 @@ fn all_recipes_are_valid_and_unique() {
     }
 }
 
-/// 校验默认优先级规则中列出的配方均确实产出对应物品。
+/// 校验默认优先级规则中列出的配方均确实产出对应物品，且所有多配方物品均已显式声明优先级。
 #[test]
 fn priority_rules_only_reference_producing_recipes() {
+    let mut covered_items = HashSet::new();
     for rule in CATALOG.priorities() {
+        assert!(
+            covered_items.insert(rule.item),
+            "物品 {:?} 存在重复的默认优先级规则",
+            rule.item
+        );
         for &recipe_id in rule.recipes {
             let recipe = CATALOG.recipe(recipe_id);
             assert!(
@@ -110,6 +116,23 @@ fn priority_rules_only_reference_producing_recipes() {
                 rule.item,
                 recipe_id
             );
+        }
+    }
+    for &item in ItemId::ALL {
+        let producers = CATALOG.recipes_producing(item);
+        if producers.len() > 1 {
+            // 仅作为副产物出现的物品（无独立主产出配方，例如污水）不要求显式优先级。
+            let has_primary = producers.iter().any(|r| {
+                r.outputs.len() == 1 || r.outputs.first().is_some_and(|o| o.item == item)
+            });
+            if has_primary {
+                assert!(
+                    covered_items.contains(&item),
+                    "多配方物品 {:?}（{}）尚未在 recipes/priorities.rs 中显式声明默认优先级",
+                    item,
+                    CATALOG.item(item).name
+                );
+            }
         }
     }
 }

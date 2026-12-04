@@ -1,12 +1,110 @@
-//! 官方物品分类：工业产物。
+//! 官方物品分类：工业产物（按四号谷地低→高，再武陵 v1.0 → v1.7 任务引入顺序排列）。
 
 use crate::items::{ItemCategory, ItemDef, ItemId};
 use crate::items::{gas, liquid, solid};
 
-/// 工业产物物品列表（各类中间材料、液体/气体产物、明晦产物与工业组件）。
+/// 工业产物物品列表（各类中间材料、液体/气体产物、明晦产物、装备原件与工业组件）。
 pub const ITEMS: &[ItemDef] = &[
-    liquid(ItemId::Sewage, "污水", ItemCategory::IndustrialProduct),
-    gas(ItemId::Acridgen, "酸气", ItemCategory::IndustrialProduct),
+    // ==================== 四号谷地初级（源矿 / 紫晶 / 早期农作） ====================
+    solid(
+        ItemId::OriginiumPowder,
+        "源石粉末",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::Origocrust,
+        "晶体外壳",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::OrigocrustPowder,
+        "晶体外壳粉末",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::AmethystFiber,
+        "紫晶纤维",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::AmethystPowder,
+        "紫晶粉末",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::AmethystBottle,
+        "紫晶质瓶",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::AmethystPart,
+        "紫晶零件",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::AmethystComponent,
+        "紫晶装备原件",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::BuckflowerSeed,
+        "荞花种子",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::BuckflowerPowder,
+        "荞花粉末",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::CitromeSeed,
+        "柑实种子",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::CitromePowder,
+        "柑实粉末",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::AketineSeed,
+        "酮化树种",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::AketinePowder,
+        "酮化灌木粉末",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(ItemId::Carbon, "碳块", ItemCategory::IndustrialProduct),
+    solid(
+        ItemId::CarbonPowder,
+        "碳粉末",
+        ItemCategory::IndustrialProduct,
+    ),
+    // ==================== 四号谷地中级（蓝铁） ====================
+    solid(ItemId::Ferrium, "蓝铁块", ItemCategory::IndustrialProduct),
+    solid(
+        ItemId::FerriumPowder,
+        "蓝铁粉末",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::FerriumBottle,
+        "蓝铁瓶",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::FerriumPart,
+        "铁制零件",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::FerriumComponent,
+        "蓝铁装备原件",
+        ItemCategory::IndustrialProduct,
+    ),
+    // ==================== 四号谷地高级（砂叶研磨 / 密制晶体 / 高晶 / 钢 / 稳定碳） ====================
     solid(
         ItemId::SandleafSeed,
         "砂叶种子",
@@ -18,13 +116,13 @@ pub const ITEMS: &[ItemDef] = &[
         ItemCategory::IndustrialProduct,
     ),
     solid(
-        ItemId::JincaoSeed,
-        "锦草种子",
+        ItemId::GroundBuckflowerPowder,
+        "细磨荞花粉末",
         ItemCategory::IndustrialProduct,
     ),
     solid(
-        ItemId::OriginiumPowder,
-        "源石粉末",
+        ItemId::GroundCitromePowder,
+        "细磨柑实粉末",
         ItemCategory::IndustrialProduct,
     ),
     solid(
@@ -32,22 +130,55 @@ pub const ITEMS: &[ItemDef] = &[
         "致密源石粉末",
         ItemCategory::IndustrialProduct,
     ),
-    solid(ItemId::Ferrium, "蓝铁块", ItemCategory::IndustrialProduct),
     solid(
-        ItemId::FerriumPowder,
-        "蓝铁粉末",
+        ItemId::DenseOrigocrustPowder,
+        "致密晶体粉末",
         ItemCategory::IndustrialProduct,
     ),
-    solid(ItemId::Cuprium, "赤铜块", ItemCategory::IndustrialProduct),
     solid(
-        ItemId::CupriumPowder,
-        "赤铜粉末",
+        ItemId::PackedOrigocrust,
+        "密制晶体",
         ItemCategory::IndustrialProduct,
     ),
-    solid(ItemId::Carbon, "碳块", ItemCategory::IndustrialProduct),
     solid(
-        ItemId::CarbonPowder,
-        "碳粉末",
+        ItemId::CrystonPowder,
+        "高晶粉末",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::CrystonFiber,
+        "高晶纤维",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::CrystonBottle,
+        "高晶质瓶",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::CrystonPart,
+        "高晶零件",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::CrystonComponent,
+        "高晶装备原件",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::DenseFerriumPowder,
+        "致密蓝铁粉末",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(ItemId::Steel, "钢块", ItemCategory::IndustrialProduct),
+    solid(
+        ItemId::SteelPart,
+        "钢制零件",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::SteelBottle,
+        "钢质瓶",
         ItemCategory::IndustrialProduct,
     ),
     solid(
@@ -60,6 +191,47 @@ pub const ITEMS: &[ItemDef] = &[
         "稳定碳块",
         ItemCategory::IndustrialProduct,
     ),
+    // ==================== 武陵 v1.0（水培锦草/芽针 / 基础息壤） ====================
+    solid(
+        ItemId::JincaoSeed,
+        "锦草种子",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::JincaoPowder,
+        "锦草粉末",
+        ItemCategory::IndustrialProduct,
+    ),
+    liquid(
+        ItemId::JincaoSolution,
+        "锦草溶液",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::FerriumBottleJincao,
+        "蓝铁瓶(锦草溶液)",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::YazhenSeed,
+        "芽针种子",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::YazhenPowder,
+        "芽针粉末",
+        ItemCategory::IndustrialProduct,
+    ),
+    liquid(
+        ItemId::YazhenSolution,
+        "芽针溶液",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::FerriumBottleYazhen,
+        "蓝铁瓶(芽针溶液)",
+        ItemCategory::IndustrialProduct,
+    ),
     solid(ItemId::Xiranite, "息壤", ItemCategory::IndustrialProduct),
     liquid(
         ItemId::LiquidXiranite,
@@ -67,13 +239,41 @@ pub const ITEMS: &[ItemDef] = &[
         ItemCategory::IndustrialProduct,
     ),
     solid(
-        ItemId::HeavyXiranite,
-        "重息壤",
+        ItemId::XiraniteComponent,
+        "息壤装备原件",
         ItemCategory::IndustrialProduct,
     ),
-    liquid(
-        ItemId::LiquidHeavyXiranite,
-        "液化重息壤",
+    // ==================== 武陵 v1.1（赤铜 / 污水 / 壤晶） ====================
+    liquid(ItemId::Sewage, "污水", ItemCategory::IndustrialProduct),
+    solid(ItemId::Cuprium, "赤铜块", ItemCategory::IndustrialProduct),
+    solid(
+        ItemId::CupriumPowder,
+        "赤铜粉末",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::CupriumBottle,
+        "赤铜瓶",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::CupriumPart,
+        "赤铜零件",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::CupriumBottleJincao,
+        "赤铜瓶(锦草溶液)",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::CupriumBottleYazhen,
+        "赤铜瓶(芽针溶液)",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::CupriumComponent,
+        "赤铜装备原件",
         ItemCategory::IndustrialProduct,
     ),
     liquid(
@@ -87,6 +287,96 @@ pub const ITEMS: &[ItemDef] = &[
         ItemCategory::IndustrialProduct,
     ),
     solid(ItemId::Xircon, "壤晶", ItemCategory::IndustrialProduct),
+    // ==================== 武陵 v1.2（沉积酸 / 重息壤 / 赫铜） ====================
+    solid(
+        ItemId::HeavyXiranite,
+        "重息壤",
+        ItemCategory::IndustrialProduct,
+    ),
+    liquid(
+        ItemId::LiquidHeavyXiranite,
+        "液化重息壤",
+        ItemCategory::IndustrialProduct,
+    ),
+    liquid(
+        ItemId::CupriumSolution,
+        "赤铜溶液",
+        ItemCategory::IndustrialProduct,
+    ),
+    liquid(
+        ItemId::RedCupriumSolution,
+        "赫铜溶液",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::RedCuprium,
+        "赫铜块",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::RedCupriumBottle,
+        "赫铜瓶",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::RedCupriumPart,
+        "赫铜零件",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::RedCupriumComponent,
+        "赫铜装备原件",
+        ItemCategory::IndustrialProduct,
+    ),
+    // ==================== 武陵 v1.4（气体工业 / 灼铜） ====================
+    gas(ItemId::Steam, "水蒸气", ItemCategory::IndustrialProduct),
+    gas(ItemId::Acridgen, "酸气", ItemCategory::IndustrialProduct),
+    solid(
+        ItemId::CupriumJar,
+        "赤铜耐压罐",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::FilterCore,
+        "分离芯",
+        ItemCategory::IndustrialProduct,
+    ),
+    gas(
+        ItemId::HeavyXiragen,
+        "重息壤气",
+        ItemCategory::IndustrialProduct,
+    ),
+    gas(
+        ItemId::GasCuprium,
+        "气态赤铜",
+        ItemCategory::IndustrialProduct,
+    ),
+    gas(
+        ItemId::GasRedCuprium,
+        "气态赫铜",
+        ItemCategory::IndustrialProduct,
+    ),
+    gas(
+        ItemId::GasScorchedCuprium,
+        "气态灼铜",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::ScorchedCuprium,
+        "灼铜块",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::ScorchedCupriumPart,
+        "灼铜零件",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::ScorchedCupriumComponent,
+        "灼铜装备原件",
+        ItemCategory::IndustrialProduct,
+    ),
+    // ==================== 武陵 v1.7（明晦衡阵列 / 平衡炉 / 辉铜） ====================
     solid(
         ItemId::Luminarite,
         "明状息壤",
@@ -102,6 +392,11 @@ pub const ITEMS: &[ItemDef] = &[
         "衡息壤",
         ItemCategory::IndustrialProduct,
     ),
+    gas(
+        ItemId::GasEquiranite,
+        "气态衡息壤",
+        ItemCategory::IndustrialProduct,
+    ),
     solid(
         ItemId::LuminCuprium,
         "明状赤铜",
@@ -113,6 +408,11 @@ pub const ITEMS: &[ItemDef] = &[
         ItemCategory::IndustrialProduct,
     ),
     solid(ItemId::Equprium, "衡铜", ItemCategory::IndustrialProduct),
+    gas(
+        ItemId::GasEquprium,
+        "气态衡铜",
+        ItemCategory::IndustrialProduct,
+    ),
     solid(
         ItemId::LuminCupriumPart,
         "明状赤铜零件",
@@ -123,6 +423,26 @@ pub const ITEMS: &[ItemDef] = &[
         "晦状赤铜零件",
         ItemCategory::IndustrialProduct,
     ),
+    gas(
+        ItemId::ClearBrightCupriumGas,
+        "清型辉铜气",
+        ItemCategory::IndustrialProduct,
+    ),
+    gas(
+        ItemId::TurbidBrightCupriumGas,
+        "浊型辉铜气",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::BrightCuprium,
+        "辉铜",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::BrightCupriumPart,
+        "辉铜零件",
+        ItemCategory::IndustrialProduct,
+    ),
     solid(
         ItemId::CupkgLuminariteComponent,
         "铜封明壤元件",
@@ -131,6 +451,11 @@ pub const ITEMS: &[ItemDef] = &[
     solid(
         ItemId::CupkgHeavyIc,
         "铜封重装组件",
+        ItemCategory::IndustrialProduct,
+    ),
+    solid(
+        ItemId::BrightCupriumCube,
+        "辉铜能量块",
         ItemCategory::IndustrialProduct,
     ),
 ];

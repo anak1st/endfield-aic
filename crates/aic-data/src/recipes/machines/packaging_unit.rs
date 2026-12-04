@@ -1,0 +1,383 @@
+use crate::buildings::{BuildingId, BuildingMode};
+use crate::common::{GameVersion, ItemAmount};
+use crate::items::ItemId;
+use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
+
+/// 封装机配方（共 15 条，按先四号谷地、后武陵及版本 v1.0 → v1.7 顺序排列）。
+pub const RECIPES: &[RecipeDef] = &[
+    RecipeDef {
+        id: RecipeId::PackageLcValleyBattery,
+        name: "低容谷地电池",
+        kind: RecipeKind::Crafting,
+        introduced_in: GameVersion::V1_0,
+        buildings: &[BuildingId::PackagingUnit],
+        building_mode: Some(BuildingMode::Normal),
+        duration_secs: 10.0,
+        inputs: &[
+            ItemAmount {
+                item: ItemId::AmethystPart,
+                amount: 5.0,
+            },
+            ItemAmount {
+                item: ItemId::OriginiumPowder,
+                amount: 10.0,
+            },
+        ],
+        outputs: &[ItemAmount {
+            item: ItemId::LcValleyBattery,
+            amount: 1.0,
+        }],
+        activation_inputs: &[],
+        environment: None,
+    },
+    RecipeDef {
+        id: RecipeId::PackageScValleyBattery,
+        name: "中容谷地电池",
+        kind: RecipeKind::Crafting,
+        introduced_in: GameVersion::V1_0,
+        buildings: &[BuildingId::PackagingUnit],
+        building_mode: Some(BuildingMode::Normal),
+        duration_secs: 10.0,
+        inputs: &[
+            ItemAmount {
+                item: ItemId::FerriumPart,
+                amount: 10.0,
+            },
+            ItemAmount {
+                item: ItemId::OriginiumPowder,
+                amount: 15.0,
+            },
+        ],
+        outputs: &[ItemAmount {
+            item: ItemId::ScValleyBattery,
+            amount: 1.0,
+        }],
+        activation_inputs: &[],
+        environment: None,
+    },
+    RecipeDef {
+        id: RecipeId::PackageHcValleyBattery,
+        name: "高容谷地电池",
+        kind: RecipeKind::Crafting,
+        introduced_in: GameVersion::V1_0,
+        buildings: &[BuildingId::PackagingUnit],
+        building_mode: Some(BuildingMode::Normal),
+        duration_secs: 10.0,
+        inputs: &[
+            ItemAmount {
+                item: ItemId::SteelPart,
+                amount: 10.0,
+            },
+            ItemAmount {
+                item: ItemId::DenseOriginiumPowder,
+                amount: 15.0,
+            },
+        ],
+        outputs: &[ItemAmount {
+            item: ItemId::HcValleyBattery,
+            amount: 1.0,
+        }],
+        activation_inputs: &[],
+        environment: None,
+    },
+    RecipeDef {
+        id: RecipeId::PackageIndustrialExplosive,
+        name: "工业爆炸物",
+        kind: RecipeKind::Crafting,
+        introduced_in: GameVersion::V1_0,
+        buildings: &[BuildingId::PackagingUnit],
+        building_mode: Some(BuildingMode::Normal),
+        duration_secs: 10.0,
+        inputs: &[
+            ItemAmount {
+                item: ItemId::AmethystPart,
+                amount: 5.0,
+            },
+            ItemAmount {
+                item: ItemId::AketinePowder,
+                amount: 1.0,
+            },
+        ],
+        outputs: &[ItemAmount {
+            item: ItemId::IndustrialExplosive,
+            amount: 1.0,
+        }],
+        activation_inputs: &[],
+        environment: None,
+    },
+    RecipeDef {
+        id: RecipeId::PackageLcWulingBattery,
+        name: "低容武陵电池",
+        kind: RecipeKind::Crafting,
+        introduced_in: GameVersion::V1_0,
+        buildings: &[BuildingId::PackagingUnit],
+        building_mode: Some(BuildingMode::Normal),
+        duration_secs: 10.0,
+        inputs: &[
+            ItemAmount {
+                item: ItemId::Xiranite,
+                amount: 5.0,
+            },
+            ItemAmount {
+                item: ItemId::DenseOriginiumPowder,
+                amount: 15.0,
+            },
+        ],
+        outputs: &[ItemAmount {
+            item: ItemId::LcWulingBattery,
+            amount: 1.0,
+        }],
+        activation_inputs: &[],
+        environment: None,
+    },
+    RecipeDef {
+        id: RecipeId::PackageJincaoDrink,
+        name: "锦草软饮",
+        kind: RecipeKind::Crafting,
+        introduced_in: GameVersion::V1_0,
+        buildings: &[BuildingId::PackagingUnit],
+        building_mode: Some(BuildingMode::Normal),
+        duration_secs: 10.0,
+        inputs: &[
+            ItemAmount {
+                item: ItemId::FerriumPart,
+                amount: 10.0,
+            },
+            ItemAmount {
+                item: ItemId::FerriumBottleJincao,
+                amount: 5.0,
+            },
+        ],
+        outputs: &[ItemAmount {
+            item: ItemId::JincaoDrink,
+            amount: 1.0,
+        }],
+        activation_inputs: &[],
+        environment: None,
+    },
+    RecipeDef {
+        id: RecipeId::PackageYazhenSyringe,
+        name: "芽针针剂",
+        kind: RecipeKind::Crafting,
+        introduced_in: GameVersion::V1_0,
+        buildings: &[BuildingId::PackagingUnit],
+        building_mode: Some(BuildingMode::Normal),
+        duration_secs: 10.0,
+        inputs: &[
+            ItemAmount {
+                item: ItemId::FerriumPart,
+                amount: 10.0,
+            },
+            ItemAmount {
+                item: ItemId::FerriumBottleYazhen,
+                amount: 5.0,
+            },
+        ],
+        outputs: &[ItemAmount {
+            item: ItemId::YazhenSyringe,
+            amount: 1.0,
+        }],
+        activation_inputs: &[],
+        environment: None,
+    },
+    RecipeDef {
+        id: RecipeId::PackageScWulingBattery,
+        name: "中容武陵电池",
+        kind: RecipeKind::Crafting,
+        introduced_in: GameVersion::V1_1,
+        buildings: &[BuildingId::PackagingUnit],
+        building_mode: Some(BuildingMode::Normal),
+        duration_secs: 10.0,
+        inputs: &[
+            ItemAmount {
+                item: ItemId::Xircon,
+                amount: 5.0,
+            },
+            ItemAmount {
+                item: ItemId::DenseOriginiumPowder,
+                amount: 20.0,
+            },
+        ],
+        outputs: &[ItemAmount {
+            item: ItemId::ScWulingBattery,
+            amount: 1.0,
+        }],
+        activation_inputs: &[],
+        environment: None,
+    },
+    RecipeDef {
+        id: RecipeId::PackageJincaoTea,
+        name: "优质锦草软饮",
+        kind: RecipeKind::Crafting,
+        introduced_in: GameVersion::V1_1,
+        buildings: &[BuildingId::PackagingUnit],
+        building_mode: Some(BuildingMode::Normal),
+        duration_secs: 10.0,
+        inputs: &[
+            ItemAmount {
+                item: ItemId::CupriumPart,
+                amount: 10.0,
+            },
+            ItemAmount {
+                item: ItemId::CupriumBottleJincao,
+                amount: 5.0,
+            },
+        ],
+        outputs: &[ItemAmount {
+            item: ItemId::JincaoTea,
+            amount: 1.0,
+        }],
+        activation_inputs: &[],
+        environment: None,
+    },
+    RecipeDef {
+        id: RecipeId::PackageYazhenSyringeA,
+        name: "优质芽针针剂",
+        kind: RecipeKind::Crafting,
+        introduced_in: GameVersion::V1_1,
+        buildings: &[BuildingId::PackagingUnit],
+        building_mode: Some(BuildingMode::Normal),
+        duration_secs: 10.0,
+        inputs: &[
+            ItemAmount {
+                item: ItemId::CupriumPart,
+                amount: 10.0,
+            },
+            ItemAmount {
+                item: ItemId::CupriumBottleYazhen,
+                amount: 5.0,
+            },
+        ],
+        outputs: &[ItemAmount {
+            item: ItemId::YazhenSyringeA,
+            amount: 1.0,
+        }],
+        activation_inputs: &[],
+        environment: None,
+    },
+    RecipeDef {
+        id: RecipeId::PackageFilterCore,
+        name: "分离芯",
+        kind: RecipeKind::Crafting,
+        introduced_in: GameVersion::V1_4,
+        buildings: &[BuildingId::PackagingUnit],
+        building_mode: Some(BuildingMode::Normal),
+        duration_secs: 2.0,
+        inputs: &[
+            ItemAmount {
+                item: ItemId::CupriumJar,
+                amount: 1.0,
+            },
+            ItemAmount {
+                item: ItemId::Xiranite,
+                amount: 1.0,
+            },
+        ],
+        outputs: &[ItemAmount {
+            item: ItemId::FilterCore,
+            amount: 2.0,
+        }],
+        activation_inputs: &[],
+        environment: None,
+    },
+    RecipeDef {
+        id: RecipeId::PackageHcWulingBattery,
+        name: "高容武陵电池",
+        kind: RecipeKind::Crafting,
+        introduced_in: GameVersion::V1_7,
+        buildings: &[BuildingId::PackagingUnit],
+        building_mode: Some(BuildingMode::Normal),
+        duration_secs: 10.0,
+        inputs: &[
+            ItemAmount {
+                item: ItemId::Equiranite,
+                amount: 5.0,
+            },
+            ItemAmount {
+                item: ItemId::DenseOriginiumPowder,
+                amount: 20.0,
+            },
+        ],
+        outputs: &[ItemAmount {
+            item: ItemId::HcWulingBattery,
+            amount: 1.0,
+        }],
+        activation_inputs: &[],
+        environment: None,
+    },
+    RecipeDef {
+        id: RecipeId::PackageCupkgLuminariteComponent,
+        name: "铜封明壤元件",
+        kind: RecipeKind::Crafting,
+        introduced_in: GameVersion::V1_7,
+        buildings: &[BuildingId::PackagingUnit],
+        building_mode: Some(BuildingMode::Normal),
+        duration_secs: 10.0,
+        inputs: &[
+            ItemAmount {
+                item: ItemId::LuminCupriumPart,
+                amount: 10.0,
+            },
+            ItemAmount {
+                item: ItemId::Luminarite,
+                amount: 5.0,
+            },
+        ],
+        outputs: &[ItemAmount {
+            item: ItemId::CupkgLuminariteComponent,
+            amount: 5.0,
+        }],
+        activation_inputs: &[],
+        environment: None,
+    },
+    RecipeDef {
+        id: RecipeId::PackageCupkgHeavyIc,
+        name: "铜封重装组件",
+        kind: RecipeKind::Crafting,
+        introduced_in: GameVersion::V1_7,
+        buildings: &[BuildingId::PackagingUnit],
+        building_mode: Some(BuildingMode::Normal),
+        duration_secs: 10.0,
+        inputs: &[
+            ItemAmount {
+                item: ItemId::TurbidCupriumPart,
+                amount: 15.0,
+            },
+            ItemAmount {
+                item: ItemId::HeavyXiranite,
+                amount: 2.0,
+            },
+        ],
+        outputs: &[ItemAmount {
+            item: ItemId::CupkgHeavyIc,
+            amount: 5.0,
+        }],
+        activation_inputs: &[],
+        environment: None,
+    },
+    RecipeDef {
+        id: RecipeId::PackageBrightCupriumCube,
+        name: "辉铜能量块",
+        kind: RecipeKind::Crafting,
+        introduced_in: GameVersion::V1_7,
+        buildings: &[BuildingId::PackagingUnit],
+        building_mode: Some(BuildingMode::Normal),
+        duration_secs: 10.0,
+        inputs: &[
+            ItemAmount {
+                item: ItemId::BrightCupriumPart,
+                amount: 5.0,
+            },
+            ItemAmount {
+                item: ItemId::DenseOriginiumPowder,
+                amount: 5.0,
+            },
+        ],
+        outputs: &[ItemAmount {
+            item: ItemId::BrightCupriumCube,
+            amount: 5.0,
+        }],
+        activation_inputs: &[],
+        environment: None,
+    },
+];

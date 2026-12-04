@@ -21,6 +21,22 @@ pub const RECIPES: &[RecipeDef] = &[
         environment: None,
     },
     RecipeDef {
+        id: RecipeId::ExtractAmethystOre,
+        name: "开采紫晶矿",
+        kind: RecipeKind::Extraction,
+        introduced_in: GameVersion::V1_0,
+        buildings: &[BuildingId::ElectricMiningRigMk2, BuildingId::ElectricMiningRig],
+        building_mode: Some(BuildingMode::Normal),
+        duration_secs: 3.0,
+        inputs: &[],
+        outputs: &[ItemAmount {
+            item: ItemId::AmethystOre,
+            amount: 1.0,
+        }],
+        activation_inputs: &[],
+        environment: None,
+    },
+    RecipeDef {
         id: RecipeId::ExtractFerriumOre,
         name: "开采蓝铁矿",
         kind: RecipeKind::Extraction,

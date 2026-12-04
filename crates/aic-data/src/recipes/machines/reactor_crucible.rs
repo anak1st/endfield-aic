@@ -3,7 +3,7 @@ use crate::common::{GameVersion, ItemAmount};
 use crate::items::ItemId;
 use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
 
-/// 反应池 / 扩容反应池共用配方（按武陵版本 v1.0 → v1.7 顺序排列）。
+/// 反应池 / 扩容反应池共用配方（共 8 条，按武陵版本 v1.0 → v1.7 顺序排列）。
 pub const RECIPES: &[RecipeDef] = &[
     RecipeDef {
         id: RecipeId::MixLiquidXiranite,
@@ -25,6 +25,56 @@ pub const RECIPES: &[RecipeDef] = &[
         ],
         outputs: &[ItemAmount {
             item: ItemId::LiquidXiranite,
+            amount: 1.0,
+        }],
+        activation_inputs: &[],
+        environment: None,
+    },
+    RecipeDef {
+        id: RecipeId::MixJincaoSolution,
+        name: "锦草溶液",
+        kind: RecipeKind::Crafting,
+        introduced_in: GameVersion::V1_0,
+        buildings: &[BuildingId::ReactorCrucible, BuildingId::ExpandedCrucible],
+        building_mode: Some(BuildingMode::Liquid),
+        duration_secs: 2.0,
+        inputs: &[
+            ItemAmount {
+                item: ItemId::JincaoPowder,
+                amount: 1.0,
+            },
+            ItemAmount {
+                item: ItemId::CleanWater,
+                amount: 1.0,
+            },
+        ],
+        outputs: &[ItemAmount {
+            item: ItemId::JincaoSolution,
+            amount: 1.0,
+        }],
+        activation_inputs: &[],
+        environment: None,
+    },
+    RecipeDef {
+        id: RecipeId::MixYazhenSolution,
+        name: "芽针溶液",
+        kind: RecipeKind::Crafting,
+        introduced_in: GameVersion::V1_0,
+        buildings: &[BuildingId::ReactorCrucible, BuildingId::ExpandedCrucible],
+        building_mode: Some(BuildingMode::Liquid),
+        duration_secs: 2.0,
+        inputs: &[
+            ItemAmount {
+                item: ItemId::YazhenPowder,
+                amount: 1.0,
+            },
+            ItemAmount {
+                item: ItemId::CleanWater,
+                amount: 1.0,
+            },
+        ],
+        outputs: &[ItemAmount {
+            item: ItemId::YazhenSolution,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -114,6 +164,62 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::LiquidHeavyXiranite,
             amount: 1.0,
         }],
+        activation_inputs: &[],
+        environment: None,
+    },
+    RecipeDef {
+        id: RecipeId::MixCupriumSolution,
+        name: "赤铜溶液",
+        kind: RecipeKind::Crafting,
+        introduced_in: GameVersion::V1_2,
+        buildings: &[BuildingId::ReactorCrucible, BuildingId::ExpandedCrucible],
+        building_mode: Some(BuildingMode::Liquid),
+        duration_secs: 2.0,
+        inputs: &[
+            ItemAmount {
+                item: ItemId::CupriumPowder,
+                amount: 1.0,
+            },
+            ItemAmount {
+                item: ItemId::PrecipitationAcid,
+                amount: 1.0,
+            },
+        ],
+        outputs: &[ItemAmount {
+            item: ItemId::CupriumSolution,
+            amount: 1.0,
+        }],
+        activation_inputs: &[],
+        environment: None,
+    },
+    RecipeDef {
+        id: RecipeId::MixRedCuprium,
+        name: "赫铜块（反应池）",
+        kind: RecipeKind::Crafting,
+        introduced_in: GameVersion::V1_2,
+        buildings: &[BuildingId::ReactorCrucible, BuildingId::ExpandedCrucible],
+        building_mode: Some(BuildingMode::Liquid),
+        duration_secs: 2.0,
+        inputs: &[
+            ItemAmount {
+                item: ItemId::RedCupriumSolution,
+                amount: 2.0,
+            },
+            ItemAmount {
+                item: ItemId::FerriumPowder,
+                amount: 1.0,
+            },
+        ],
+        outputs: &[
+            ItemAmount {
+                item: ItemId::RedCuprium,
+                amount: 1.0,
+            },
+            ItemAmount {
+                item: ItemId::Sewage,
+                amount: 1.0,
+            },
+        ],
         activation_inputs: &[],
         environment: None,
     },

@@ -2,9 +2,10 @@ use crate::buildings::{MODES_GAS, MODES_LIQUID, MODES_NORMAL, pipe_out};
 use crate::buildings::{BuildingCategory, BuildingDef, BuildingId, OverflowPolicy, PortDef};
 use crate::common::{Direction, GameVersion};
 
-const PORTS_3X3_PIPE_OUT: &[PortDef] = &[pipe_out(1, 2, Direction::South)];
+/// 3×3 泵类设备东侧单管出口（水泵、二型耐酸水泵、气体收集泵）。
+const PORTS_3X3_PIPE_OUT_EAST: &[PortDef] = &[pipe_out(2, 1, Direction::East)];
 
-/// 官方分类：资源开采
+/// 官方分类：资源开采（按四号谷地 → 武陵与任务解锁顺序排列）。
 pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
     BuildingDef {
         id: BuildingId::ElectricMiningRig,
@@ -12,8 +13,8 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         category: BuildingCategory::ResourceExtraction,
         introduced_in: GameVersion::V1_0,
         modes: MODES_NORMAL,
-        width: 2,
-        height: 2,
+        width: 3,
+        height: 3,
         power_usage: 5,
         power_output: 0,
         ports: &[],
@@ -26,8 +27,8 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         category: BuildingCategory::ResourceExtraction,
         introduced_in: GameVersion::V1_0,
         modes: MODES_NORMAL,
-        width: 2,
-        height: 2,
+        width: 3,
+        height: 3,
         power_usage: 10,
         power_output: 0,
         ports: &[],
@@ -40,11 +41,11 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         category: BuildingCategory::ResourceExtraction,
         introduced_in: GameVersion::V1_0,
         modes: MODES_LIQUID,
-        width: 2,
-        height: 2,
+        width: 3,
+        height: 3,
         power_usage: 10,
         power_output: 0,
-        ports: &[pipe_out(0, 1, Direction::South)],
+        ports: PORTS_3X3_PIPE_OUT_EAST,
         coverage: None,
         overflow: OverflowPolicy::Block,
     },
@@ -54,8 +55,8 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         category: BuildingCategory::ResourceExtraction,
         introduced_in: GameVersion::V1_1,
         modes: MODES_LIQUID,
-        width: 2,
-        height: 2,
+        width: 3,
+        height: 3,
         power_usage: 0,
         power_output: 0,
         ports: &[],
@@ -68,11 +69,11 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         category: BuildingCategory::ResourceExtraction,
         introduced_in: GameVersion::V1_2,
         modes: MODES_LIQUID,
-        width: 2,
-        height: 2,
+        width: 3,
+        height: 3,
         power_usage: 20,
         power_output: 0,
-        ports: &[pipe_out(0, 1, Direction::South)],
+        ports: PORTS_3X3_PIPE_OUT_EAST,
         coverage: None,
         overflow: OverflowPolicy::Block,
     },
@@ -86,7 +87,7 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         height: 3,
         power_usage: 0,
         power_output: 0,
-        ports: PORTS_3X3_PIPE_OUT,
+        ports: PORTS_3X3_PIPE_OUT_EAST,
         coverage: None,
         overflow: OverflowPolicy::Block,
     },

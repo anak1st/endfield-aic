@@ -1,0 +1,83 @@
+use crate::buildings::{BuildingId, BuildingMode};
+use crate::common::{GameVersion, ItemAmount};
+use crate::items::ItemId;
+use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
+
+/// 平衡炉配方（共 3 条，全量 v1.7）。
+pub const RECIPES: &[RecipeDef] = &[
+    RecipeDef {
+        id: RecipeId::BalanceRedCuprium,
+        name: "赫铜块（平衡炉）",
+        kind: RecipeKind::Crafting,
+        introduced_in: GameVersion::V1_7,
+        buildings: &[BuildingId::ForgeOfEquilibrium],
+        building_mode: Some(BuildingMode::Normal),
+        duration_secs: 10.0,
+        inputs: &[
+            ItemAmount {
+                item: ItemId::LuminCuprium,
+                amount: 10.0,
+            },
+            ItemAmount {
+                item: ItemId::TurbidCuprium,
+                amount: 10.0,
+            },
+        ],
+        outputs: &[ItemAmount {
+            item: ItemId::RedCuprium,
+            amount: 5.0,
+        }],
+        activation_inputs: &[],
+        environment: None,
+    },
+    RecipeDef {
+        id: RecipeId::BalanceHeavyXiranite,
+        name: "重息壤（平衡炉）",
+        kind: RecipeKind::Crafting,
+        introduced_in: GameVersion::V1_7,
+        buildings: &[BuildingId::ForgeOfEquilibrium],
+        building_mode: Some(BuildingMode::Normal),
+        duration_secs: 10.0,
+        inputs: &[
+            ItemAmount {
+                item: ItemId::Luminarite,
+                amount: 5.0,
+            },
+            ItemAmount {
+                item: ItemId::Turbidarite,
+                amount: 5.0,
+            },
+        ],
+        outputs: &[ItemAmount {
+            item: ItemId::HeavyXiranite,
+            amount: 2.0,
+        }],
+        activation_inputs: &[],
+        environment: None,
+    },
+    RecipeDef {
+        id: RecipeId::BalanceBrightCuprium,
+        name: "辉铜（平衡炉）",
+        kind: RecipeKind::Crafting,
+        introduced_in: GameVersion::V1_7,
+        buildings: &[BuildingId::ForgeOfEquilibrium],
+        building_mode: Some(BuildingMode::Normal),
+        duration_secs: 10.0,
+        inputs: &[
+            ItemAmount {
+                item: ItemId::Equiranite,
+                amount: 10.0,
+            },
+            ItemAmount {
+                item: ItemId::Equprium,
+                amount: 10.0,
+            },
+        ],
+        outputs: &[ItemAmount {
+            item: ItemId::BrightCuprium,
+            amount: 5.0,
+        }],
+        activation_inputs: &[],
+        environment: None,
+    },
+];

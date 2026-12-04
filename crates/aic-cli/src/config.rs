@@ -1,0 +1,132 @@
+//! TOML 场景配置文件解析（支持英文 ID 与中文名混写，自动转为强类型 `PlanRequest`）。
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+
+use aic_data::{BuildingId, CATALOG, ItemId, RecipeId, RegionId};
+use aic_planner::{PlanRequest, PlanTarget};
+use anyhow::{Context, Result, anyhow};
+use serde::Deserialize;
+
+/// TOML 场景文件顶层结构。
+#[derive(Debug, Deserialize)]
+pub struct PlanScenarioFile {
+    /// 目标地区（英文 ID 如 `wuling` / `valley_iv` 或中文名如 `武陵` / `四号谷地`）。
+    pub region: String,
+    /// 目标产物与速率映射（如 `{ "高容武陵电池" = 6, "铜封明壤元件" = 30 }`）。
+    #[serde(default)]
+    pub targets: BTreeMap<String, f64>,
+    /// 自定义配方优先级覆写（物品 -> 配方列表）。
+    #[serde(default)]
+    pub recipe_overrides: BTreeMap<String, Vec<String>>,
+    /// 禁用的配方列表。
+    #[serde(default)]
+    pub disabled_recipes: Vec<String>,
+    /// 外部直供物品列表。
+    #[serde(default)]
+    pub external_inputs: Vec<String>,
+    /// 建筑数量上限覆写（值小于 0 表示取消限制）。
+    #[serde(default)]
+    pub building_limit_overrides: BTreeMap<String, i64>,
+    /// 资源供应上限覆写（值小于 0 表示取消限制）。
+    #[serde(default)]
+    pub resource_limit_overrides: BTreeMap<String, f64>,
+    /// 是否强制执行地区建筑数量上限（默认 `true`）。
+    #[serde(default = "default_true")]
+    pub enforce_building_limits: bool,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+/// 从本地 TOML 文件读取并解析为强类型 `PlanRequest`。
+pub fn load_plan_scenario(path: &Path) -> Result<PlanRequest> {
+    let raw = fs::read_to_string(path)
+        .with_context(|| format!("读取场景配置文件失败：{}", path.display()))?;
+    let file: PlanScenarioFile =
+        toml::from_str(&raw).with_context(|| format!("解析 TOML 场景配置失败：{}", path.display()))?;
+
+    let region = resolve_region(&file.region)?;
+    let mut targets = Vec::new();
+    for (item_key, rate) in file.targets {
+        let item = resolve_item(&item_key)?;
+        targets.push(PlanTarget {
+            item,
+            rate_per_min: rate,
+        });
+    }
+
+    let mut req = PlanRequest::new(region, targets);
+    req.enforce_building_limits = file.enforce_building_limits;
+
+    for (item_key, recipe_keys) in file.recipe_overrides {
+        let item = resolve_item(&item_key)?;
+        let mut rids = Vec::with_capacity(recipe_keys.len());
+        for rk in recipe_keys {
+            rids.push(resolve_recipe(&rk)?);
+        }
+        req.recipe_overrides.insert(item, rids);
+    }
+
+    for rk in file.disabled_recipes {
+        req.disabled_recipes.insert(resolve_recipe(&rk)?);
+    }
+
+    for ik in file.external_inputs {
+        req.external_inputs.insert(resolve_item(&ik)?);
+    }
+
+    for (bk, lim) in file.building_limit_overrides {
+        let b = resolve_building(&bk)?;
+        if lim < 0 {
+            req.building_limit_overrides.insert(b, None);
+        } else {
+            req.building_limit_overrides.insert(b, Some(lim as u32));
+        }
+    }
+
+    for (ik, lim) in file.resource_limit_overrides {
+        let item = resolve_item(&ik)?;
+        if lim < 0.0 {
+            req.resource_limit_overrides.insert(item, None);
+        } else {
+            req.resource_limit_overrides.insert(item, Some(lim));
+        }
+    }
+
+    Ok(req)
+}
+
+/// 解析地区英文 ID 或中文名。
+pub fn resolve_region(input: &str) -> Result<RegionId> {
+    CATALOG
+        .find_region(input)
+        .map(|r| r.id)
+        .ok_or_else(|| anyhow!("未找到地区「{input}」（可选：valley_iv / 四号谷地、wuling / 武陵）"))
+}
+
+/// 解析物品英文 ID 或中文名。
+pub fn resolve_item(input: &str) -> Result<ItemId> {
+    CATALOG
+        .find_item(input)
+        .map(|i| i.id)
+        .ok_or_else(|| anyhow!("未找到物品「{input}」（可用 `aic data items` 查询）"))
+}
+
+/// 解析配方英文 ID 或中文名。
+pub fn resolve_recipe(input: &str) -> Result<RecipeId> {
+    CATALOG
+        .find_recipe(input)
+        .map(|r| r.id)
+        .ok_or_else(|| anyhow!("未找到配方「{input}」（可用 `aic data recipes` 查询）"))
+}
+
+/// 解析建筑英文 ID 或中文名。
+pub fn resolve_building(input: &str) -> Result<BuildingId> {
+    CATALOG
+        .find_building(input)
+        .map(|b| b.id)
+        .ok_or_else(|| anyhow!("未找到建筑「{input}」（可用 `aic data buildings` 查询）"))
+}

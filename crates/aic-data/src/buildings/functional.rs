@@ -3,8 +3,10 @@ use crate::buildings::{BuildingCategory, BuildingDef, BuildingId, EnvironmentCov
 use crate::common::{Direction, GameVersion};
 use crate::recipes::RecipeId;
 
-const PORTS_3X3_PIPE_ACTIVATE: &[PortDef] = &[pipe_activate(1, 0, Direction::North)];
-const PORTS_5X5_PIPE_ACTIVATE: &[PortDef] = &[pipe_activate(2, 0, Direction::North)];
+/// 气体散布机（3×3）：西侧 `(0,1) W` 气体激活口。
+const PORTS_3X3_PIPE_ACTIVATE_WEST: &[PortDef] = &[pipe_activate(0, 1, Direction::West)];
+/// 分影明晦炉（5×5）：北中 `(2,0) N` 息壤气激活口。
+const PORTS_5X5_PIPE_ACTIVATE_NORTH: &[PortDef] = &[pipe_activate(2, 0, Direction::North)];
 const PORTS_1X1_BELT: &[PortDef] = &[
     belt_in(0, 0, Direction::North),
     belt_out(0, 0, Direction::South),
@@ -22,7 +24,7 @@ pub const FUNCTIONAL_BUILDINGS: &[BuildingDef] = &[
         height: 3,
         power_usage: 0,
         power_output: 0,
-        ports: PORTS_3X3_PIPE_ACTIVATE,
+        ports: PORTS_3X3_PIPE_ACTIVATE_WEST,
         coverage: Some(EnvironmentCoverage {
             reach_x: 5,
             reach_y: 5,
@@ -41,7 +43,7 @@ pub const FUNCTIONAL_BUILDINGS: &[BuildingDef] = &[
         height: 5,
         power_usage: 0,
         power_output: 0,
-        ports: PORTS_5X5_PIPE_ACTIVATE,
+        ports: PORTS_5X5_PIPE_ACTIVATE_NORTH,
         coverage: Some(EnvironmentCoverage {
             reach_x: 5,
             reach_y: 5,

@@ -5,6 +5,7 @@
 
 mod cli;
 mod commands;
+mod config;
 mod render;
 
 use anyhow::Result;
@@ -24,5 +25,6 @@ fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.command {
         Commands::Data { action } => commands::data::run(action),
+        Commands::Plan(args) => commands::plan::run(args),
     }
 }

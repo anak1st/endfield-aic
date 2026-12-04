@@ -3,7 +3,7 @@ use crate::common::{GameVersion, ItemAmount};
 use crate::items::ItemId;
 use crate::recipes::{EnvironmentKind, EnvironmentRequirement, RecipeDef, RecipeId, RecipeKind};
 
-/// 明/晦/衡阵列原地转化配方
+/// 明/晦/衡最高阶阵列原地转化配方（4阶明/晦 100% 转化，2阶衡 80% 转化 + 20% 原材料返料）。
 pub const RECIPES: &[RecipeDef] = &[
     RecipeDef {
         id: RecipeId::FormLuminariteT4,
@@ -82,7 +82,7 @@ pub const RECIPES: &[RecipeDef] = &[
     },
     RecipeDef {
         id: RecipeId::FormLuminCuprium,
-        name: "明状赤铜（阵列·明）",
+        name: "明状赤铜（4阶阵列·明）",
         kind: RecipeKind::Formation,
         introduced_in: GameVersion::V1_7,
         buildings: &[BuildingId::LArrayT4],
@@ -92,26 +92,20 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Cuprium,
             amount: 1.0,
         }],
-        outputs: &[
-            ItemAmount {
-                item: ItemId::LuminCuprium,
-                amount: 0.6,
-            },
-            ItemAmount {
-                item: ItemId::Cuprium,
-                amount: 0.4,
-            },
-        ],
+        outputs: &[ItemAmount {
+            item: ItemId::LuminCuprium,
+            amount: 1.0,
+        }],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: EnvironmentKind::LightProjection,
             emitter: BuildingId::BipolarForgeOfLuminance,
-            units: 3,
+            units: 4,
         }),
     },
     RecipeDef {
         id: RecipeId::FormTurbidCuprium,
-        name: "晦状赤铜（阵列·晦）",
+        name: "晦状赤铜（4阶阵列·晦）",
         kind: RecipeKind::Formation,
         introduced_in: GameVersion::V1_7,
         buildings: &[BuildingId::TArrayT4],
@@ -121,21 +115,15 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Cuprium,
             amount: 1.0,
         }],
-        outputs: &[
-            ItemAmount {
-                item: ItemId::TurbidCuprium,
-                amount: 0.6,
-            },
-            ItemAmount {
-                item: ItemId::Cuprium,
-                amount: 0.4,
-            },
-        ],
+        outputs: &[ItemAmount {
+            item: ItemId::TurbidCuprium,
+            amount: 1.0,
+        }],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: EnvironmentKind::DarkProjection,
             emitter: BuildingId::BipolarForgeOfLuminance,
-            units: 3,
+            units: 4,
         }),
     },
     RecipeDef {

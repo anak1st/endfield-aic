@@ -1,8 +1,10 @@
 use crate::buildings::{
-    MODES_LIQUID, MODES_NORMAL, MODES_NORMAL_LIQUID, belt_in, belt_out, mode_pipe_in,
-    mode_pipe_out, pipe_in,
+    MODES_LIQUID_GAS, MODES_NORMAL, MODES_NORMAL_GAS, MODES_NORMAL_LIQUID, belt_in, belt_out,
+    mode_pipe_in, mode_pipe_out, pipe_in,
 };
-use crate::buildings::{BuildingCategory, BuildingDef, BuildingId, BuildingMode, OverflowPolicy, PortDef};
+use crate::buildings::{
+    BuildingCategory, BuildingDef, BuildingId, BuildingMode, OverflowPolicy, PortDef,
+};
 use crate::common::{Direction, GameVersion};
 
 const PORTS_3X3_BELT_IO: &[PortDef] = &[
@@ -14,15 +16,27 @@ const PORTS_3X3_BELT_IO: &[PortDef] = &[
     belt_out(2, 2, Direction::South),
 ];
 
+/// 精炼炉（3×3）：北 3 带入、南 3 带出；液体模式额外西侧 `(0,1) W` 管入、东侧 `(2,1) E` 管出。
 const PORTS_3X3_REFINING: &[PortDef] = &[
     belt_in(0, 0, Direction::North),
     belt_in(1, 0, Direction::North),
     belt_in(2, 0, Direction::North),
-    mode_pipe_in(1, 0, Direction::North, BuildingMode::Liquid),
+    mode_pipe_in(0, 1, Direction::West, BuildingMode::Liquid),
+    mode_pipe_out(2, 1, Direction::East, BuildingMode::Liquid),
     belt_out(0, 2, Direction::South),
     belt_out(1, 2, Direction::South),
     belt_out(2, 2, Direction::South),
-    mode_pipe_out(1, 2, Direction::South, BuildingMode::Liquid),
+];
+
+/// 塑型机（3×3）：北 3 带入、南 3 带出；气体模式额外西侧 `(0,1) W` 管入。
+const PORTS_3X3_MOULDING: &[PortDef] = &[
+    belt_in(0, 0, Direction::North),
+    belt_in(1, 0, Direction::North),
+    belt_in(2, 0, Direction::North),
+    mode_pipe_in(0, 1, Direction::West, BuildingMode::Gas),
+    belt_out(0, 2, Direction::South),
+    belt_out(1, 2, Direction::South),
+    belt_out(2, 2, Direction::South),
 ];
 
 const PORTS_5X5_BELT_IO: &[PortDef] = &[
@@ -38,13 +52,14 @@ const PORTS_5X5_BELT_IO: &[PortDef] = &[
     belt_out(4, 4, Direction::South),
 ];
 
+/// 种植机（5×5）：北 5 带入、南 5 带出；液体模式额外西侧 `(0,2) W` 管入。
 const PORTS_5X5_PLANTING: &[PortDef] = &[
     belt_in(0, 0, Direction::North),
     belt_in(1, 0, Direction::North),
     belt_in(2, 0, Direction::North),
     belt_in(3, 0, Direction::North),
     belt_in(4, 0, Direction::North),
-    mode_pipe_in(2, 0, Direction::North, BuildingMode::Liquid),
+    mode_pipe_in(0, 2, Direction::West, BuildingMode::Liquid),
     belt_out(0, 4, Direction::South),
     belt_out(1, 4, Direction::South),
     belt_out(2, 4, Direction::South),
@@ -52,9 +67,10 @@ const PORTS_5X5_PLANTING: &[PortDef] = &[
     belt_out(4, 4, Direction::South),
 ];
 
-const PORTS_3X3_PIPE_IN: &[PortDef] = &[pipe_in(1, 0, Direction::North)];
+/// 废料处理机（3×3）：西侧 `(0,1) W` 单管输入。
+const PORTS_3X3_PIPE_IN_WEST: &[PortDef] = &[pipe_in(0, 1, Direction::West)];
 
-/// 官方分类：基础生产
+/// 官方分类：基础生产（严格按四号谷地低→高、再武陵的任务节点引入顺序排列）。
 pub const BASIC_PRODUCTION_BUILDINGS: &[BuildingDef] = &[
     BuildingDef {
         id: BuildingId::RefiningUnit,
@@ -99,16 +115,16 @@ pub const BASIC_PRODUCTION_BUILDINGS: &[BuildingDef] = &[
         overflow: OverflowPolicy::Block,
     },
     BuildingDef {
-        id: BuildingId::PlantingUnit,
-        name: "种植机",
+        id: BuildingId::MouldingUnit,
+        name: "塑型机",
         category: BuildingCategory::BasicProduction,
         introduced_in: GameVersion::V1_0,
-        modes: MODES_NORMAL_LIQUID,
-        width: 5,
-        height: 5,
-        power_usage: 20,
+        modes: MODES_NORMAL_GAS,
+        width: 3,
+        height: 3,
+        power_usage: 10,
         power_output: 0,
-        ports: PORTS_5X5_PLANTING,
+        ports: PORTS_3X3_MOULDING,
         coverage: None,
         overflow: OverflowPolicy::Block,
     },
@@ -127,16 +143,30 @@ pub const BASIC_PRODUCTION_BUILDINGS: &[BuildingDef] = &[
         overflow: OverflowPolicy::Block,
     },
     BuildingDef {
+        id: BuildingId::PlantingUnit,
+        name: "种植机",
+        category: BuildingCategory::BasicProduction,
+        introduced_in: GameVersion::V1_0,
+        modes: MODES_NORMAL_LIQUID,
+        width: 5,
+        height: 5,
+        power_usage: 20,
+        power_output: 0,
+        ports: PORTS_5X5_PLANTING,
+        coverage: None,
+        overflow: OverflowPolicy::Block,
+    },
+    BuildingDef {
         id: BuildingId::WasteTreatmentUnit,
         name: "废料处理机",
         category: BuildingCategory::BasicProduction,
         introduced_in: GameVersion::V1_1,
-        modes: MODES_LIQUID,
+        modes: MODES_LIQUID_GAS,
         width: 3,
         height: 3,
         power_usage: 50,
         power_output: 0,
-        ports: PORTS_3X3_PIPE_IN,
+        ports: PORTS_3X3_PIPE_IN_WEST,
         coverage: None,
         overflow: OverflowPolicy::AutoClear,
     },

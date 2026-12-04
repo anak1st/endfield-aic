@@ -53,7 +53,7 @@
    - **物品分类（`ItemCategory`，官方 4 类）**：`自然资源`、`工业产物`、`可用道具`、`功能道具`（如调度券）。
    - **设备模式（`BuildingMode`，官方 4 模式）**：`基础`（`Normal`）、`固体`（`Solid`）、`液体`（`Liquid`）、`气体`（`Gas`）。
    - **激活机制术语**：统一称为**“激活”**与**“激活消耗”**（`PortFlow::ActivationInput` / `RecipeDef::activation_inputs`）。
-   - **配方分类方式**：按**具体执行设备本身**拆文件与分节（`recipes/by_building/*.rs`），不按大类混放。
+   - **配方分类方式**：按**具体执行设备本身**拆文件与分节（`recipes/machines/*.rs`），不按大类混放。
 3. **版本与排序规则**：
    - 使用游戏引入版本号 `GameVersion`（`V1_0` → `V1_7`），不使用 `T1/T2/T3` 阶位标签；多模式设备按首次引入版本记录。
    - `introduced_in` **仅用于版本记录与追溯，绝不作为默认配方优先级的隐式排序依据**；默认优先级必须显式写死在 `recipes/priorities.rs`。
@@ -175,15 +175,15 @@ endfield-aic/
 
 ### Phase 1a：内置静态数据底座与 CLI 查询（✅ 已完成）
 - [x] 初始化 5 个 Rust crate 工作区（`aic-data` / `aic-planner` / `aic-sim` / `aic-cli` / `aic-server`）与跨平台 `justfile`。
-- [x] 完成 `crates/aic-data` 按领域内聚架构（`common`、`items/`、`buildings/`、`recipes/`、`regions/`、`catalog`、`tests`），手工录入首批 45 项物品、35 项建筑、53 条配方、显式默认优先级及四号谷地（1+3）/武陵（5 座工业基地）完整约束。
-- [x] 实现无框线中文对齐排版器（`render/columns.rs`）与 `aic data` 全套终端查询，并配套人工维护核对 `docs/game/` 四份参考表；全量单测与 `clippy` 零警告通过。
+- [x] 完成 `crates/aic-data` 按领域内聚架构（`common`、`items/`、`buildings/`、`recipes/`、`regions/`、`catalog`、`tests`），补全四号谷地与武陵全链条 **128 项物品、39 项建筑、184 条配方、28 条显式默认优先级**（跳过不常用杂项瓶子×液体灌装）及地区/基地完整约束。
+- [x] 实现无框线中文对齐排版器（`render/columns.rs`）与 `aic data` 全套终端查询，并配套同步 `docs/game/` 四份参考表；全量单测与 `clippy` 零警告通过。
 
-### Phase 1b：确定性规划引擎与 `aic plan` 多列依赖树（⏳ 当前下一步）
-- [ ] 实现 `crates/aic-planner` 核心模块：`error.rs`、`request.rs`、`resolver.rs`、`cycle.rs`、`environment.rs`、`graph.rs`、`report.rs`、`lib.rs`。
-- [ ] 实现自研无框线多列对齐依赖树渲染器（`crates/aic-cli/src/render/tree.rs`，支持左树右列、`(*)` 共享/环路折叠、`--ascii` 降级）以及 `aic plan` 子命令（`tree` / `table` / `json` / `mermaid`）。
-- [ ] 用武陵核心产线（含息壤 16 炉截断转固气转化机、惰性壤晶废液回收、`2阶阵列·衡` 20% 返料闭环、激活消耗与环境发射设备核算）建立自动化集成测试基准。
+### Phase 1b：确定性规划引擎与 `aic plan` 多列依赖树（✅ 已完成）
+- [x] 实现 `crates/aic-planner` 核心模块：`error.rs`、`request.rs`、`resolver.rs`、`cycle.rs`、`environment.rs`、`graph.rs`、`report.rs`、`lib.rs`。
+- [x] 实现自研无框线多列对齐依赖树渲染器（`crates/aic-cli/src/render/tree.rs`，支持左树右列、`(*)`/`(↻)` 共享与闭环折叠、`--ascii` 降级）、TOML 场景配置加载（`config.rs`）以及 `aic plan` 子命令（`tree` / `table` / `json` / `mermaid` / `dot`）。
+- [x] 用四号谷地与武陵核心产线（息壤 16 炉截断转固气转化机、惰性壤晶废液/浊型辉铜气提纯回收、`2阶阵列·衡` 20% 返料、农作正增益循环、激活消耗与环境发射设备核算）建立自动化集成测试基准，并沉淀 `scenarios/valley_iv_graduation.toml` 与 `scenarios/wuling_graduation.toml` 毕业产线配置。
 
-### Phase 1c：交互式 `ratatui` TUI（⏳ 计划中）
+### Phase 1c：交互式 `ratatui` TUI（⏳ 当前下一步）
 - [ ] 实现 `aic tui`（`plan_view.rs` 交互式展开/折叠依赖树、实时切换配方与参数重算）。
 
 ### Phase 2：真实 2D 摆放布局与离散仿真验厂（⏳ 计划中）

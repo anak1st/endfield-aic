@@ -35,9 +35,11 @@ pub const BUILDING_GROUPS: &[&[BuildingDef]] = &[
 
 /// 仅支持基础模式的常用模式切片。
 pub(crate) const MODES_NORMAL: &[BuildingMode] = &[BuildingMode::Normal];
-/// 支持基础模式与液体模式的常用模式切片（如精炼炉、种植机）。
+/// 支持基础模式与液体模式的常用模式切片（如精炼炉、种植机、灌装机）。
 pub(crate) const MODES_NORMAL_LIQUID: &[BuildingMode] =
     &[BuildingMode::Normal, BuildingMode::Liquid];
+/// 支持基础模式与气体模式的常用模式切片（如塑型机）。
+pub(crate) const MODES_NORMAL_GAS: &[BuildingMode] = &[BuildingMode::Normal, BuildingMode::Gas];
 /// 仅支持液体模式的常用模式切片。
 pub(crate) const MODES_LIQUID: &[BuildingMode] = &[BuildingMode::Liquid];
 /// 支持液体模式与气体模式的常用模式切片（如提纯机、液气转化机、管道物流件）。

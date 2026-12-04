@@ -8,7 +8,7 @@ use crate::items::ItemId;
 use crate::recipes::RecipeId;
 
 /// 配方所需的环境域类别（气体环境或明晦投影）。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EnvironmentKind {
     /// 惰气环境（由气体散布机提供）。
@@ -35,7 +35,7 @@ pub struct EnvironmentRequirement {
 }
 
 /// 配方的功能大类（辅助区分源头采集、加工、阵列、发电与环境维持）。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RecipeKind {
     /// 源头资源采集（矿机、水泵、气泵）。

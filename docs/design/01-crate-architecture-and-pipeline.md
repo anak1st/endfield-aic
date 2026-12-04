@@ -39,7 +39,7 @@ crates/aic-data/src/
 │   ├── id.rs                     # `RecipeId` 强类型枚举
 │   ├── schema.rs                 # `RecipeDef`、`RecipeKind`、`EnvironmentKind`、`EnvironmentRequirement`、`PriorityRule`
 │   ├── priorities.rs             # 显式默认配方优先级链（运行时可被用户配置覆盖）
-│   └── by_building/              # 按具体设备本身拆分的配方静态表（一设备一文件）
+│   └── machines/                 # 按具体设备本身拆分的配方静态表（一设备一文件）
 └── regions/                      # 【地区与基地领域】内聚 ID、Schema 与各地区独立预设
     ├── mod.rs                    # 汇总 `REGIONS`（先四号谷地，后武陵）
     ├── id.rs                     # `RegionId` 强类型枚举

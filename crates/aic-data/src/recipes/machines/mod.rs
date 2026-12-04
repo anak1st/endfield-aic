@@ -4,12 +4,17 @@
 
 pub mod arrays;
 pub mod bipolar_forge_of_luminance;
+pub mod filling_unit;
 pub mod fitting_unit;
+pub mod fluid_gas_transmuting_unit;
 pub mod forge_of_equilibrium;
 pub mod forge_of_the_sky;
 pub mod gas_dispersing_unit;
+pub mod gas_reactor;
+pub mod gear_assembly_unit;
 pub mod grinding_unit;
 pub mod mining_rigs;
+pub mod moulding_unit;
 pub mod packaging_unit;
 pub mod planting_unit;
 pub mod pumps_and_extractors;
@@ -24,22 +29,27 @@ pub mod waste_treatment_unit;
 
 use crate::recipes::RecipeDef;
 
-/// 按具体设备汇总的全量静态配方分组表。
+/// 按具体设备汇总的全量静态配方分组表（严格按四号谷地低→高，再武陵 v1.0 → v1.7 设备顺序排列）。
 pub const RECIPE_GROUPS: &[&[RecipeDef]] = &[
     mining_rigs::RECIPES,
     pumps_and_extractors::RECIPES,
     refining_unit::RECIPES,
     shredding_unit::RECIPES,
     fitting_unit::RECIPES,
-    planting_unit::RECIPES,
+    moulding_unit::RECIPES,
     seed_picking_unit::RECIPES,
+    planting_unit::RECIPES,
     waste_treatment_unit::RECIPES,
-    grinding_unit::RECIPES,
+    gear_assembly_unit::RECIPES,
+    filling_unit::RECIPES,
     packaging_unit::RECIPES,
-    forge_of_the_sky::RECIPES,
+    grinding_unit::RECIPES,
     reactor_crucible::RECIPES,
+    forge_of_the_sky::RECIPES,
     purification_unit::RECIPES,
     solid_gas_transmuting_unit::RECIPES,
+    gas_reactor::RECIPES,
+    fluid_gas_transmuting_unit::RECIPES,
     forge_of_equilibrium::RECIPES,
     thermal_bank::RECIPES,
     gas_dispersing_unit::RECIPES,
