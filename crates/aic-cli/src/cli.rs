@@ -1,7 +1,5 @@
 //! 命令行参数与子命令声明（基于 `clap` 派生宏）。
 
-use std::path::PathBuf;
-
 use clap::{Parser, Subcommand};
 
 #[derive(Debug, Parser)]
@@ -13,7 +11,7 @@ pub struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub enum Commands {
-    /// 查询与导出内置游戏数据（物品、建筑、配方、地区）
+    /// 查询内置游戏数据（物品、建筑、配方、地区）
     Data {
         #[command(subcommand)]
         action: DataAction,
@@ -39,10 +37,4 @@ pub enum DataAction {
     },
     /// 查看地区预设（资源上限、建筑上限、基地规格）
     Regions,
-    /// 将内置游戏数据导出为 Markdown 审查文档（默认输出到 docs/game）
-    ExportDocs {
-        /// 输出目录路径
-        #[arg(long, default_value = "docs/game")]
-        out_dir: PathBuf,
-    },
 }
