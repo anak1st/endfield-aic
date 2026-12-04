@@ -1,0 +1,97 @@
+use crate::buildings::{MODES_GAS, MODES_NORMAL, belt_in, belt_out, pipe_activate};
+use crate::ids::{BuildingId, RecipeId};
+use crate::types::{
+    BuildingCategory, BuildingDef, Direction, EnvironmentCoverage, GameVersion, OverflowPolicy,
+    PortDef,
+};
+
+const PORTS_3X3_PIPE_ACTIVATE: &[PortDef] = &[pipe_activate(1, 0, Direction::North)];
+const PORTS_5X5_PIPE_ACTIVATE: &[PortDef] = &[pipe_activate(2, 0, Direction::North)];
+const PORTS_1X1_BELT: &[PortDef] = &[
+    belt_in(0, 0, Direction::North),
+    belt_out(0, 0, Direction::South),
+];
+
+/// 官方分类：功能设备（含环境散布、明晦投影设备及阵列区域）
+pub const FUNCTIONAL_BUILDINGS: &[BuildingDef] = &[
+    BuildingDef {
+        id: BuildingId::GasDispersingUnit,
+        name: "气体散布机",
+        category: BuildingCategory::Functional,
+        introduced_in: GameVersion::V1_4,
+        modes: MODES_GAS,
+        width: 3,
+        height: 3,
+        power_usage: 0,
+        power_output: 0,
+        ports: PORTS_3X3_PIPE_ACTIVATE,
+        coverage: Some(EnvironmentCoverage {
+            reach_x: 5,
+            reach_y: 5,
+            planning_capacity: 4,
+            maintenance_recipe: RecipeId::DisperseInergen,
+        }),
+        overflow: OverflowPolicy::Block,
+    },
+    BuildingDef {
+        id: BuildingId::BipolarForgeOfLuminance,
+        name: "分影明晦炉",
+        category: BuildingCategory::Functional,
+        introduced_in: GameVersion::V1_7,
+        modes: MODES_GAS,
+        width: 5,
+        height: 5,
+        power_usage: 0,
+        power_output: 0,
+        ports: PORTS_5X5_PIPE_ACTIVATE,
+        coverage: Some(EnvironmentCoverage {
+            reach_x: 5,
+            reach_y: 5,
+            planning_capacity: 2,
+            maintenance_recipe: RecipeId::RunBipolarForge,
+        }),
+        overflow: OverflowPolicy::Block,
+    },
+    BuildingDef {
+        id: BuildingId::LArrayT4,
+        name: "4阶阵列·明",
+        category: BuildingCategory::Functional,
+        introduced_in: GameVersion::V1_7,
+        modes: MODES_NORMAL,
+        width: 1,
+        height: 1,
+        power_usage: 0,
+        power_output: 0,
+        ports: PORTS_1X1_BELT,
+        coverage: None,
+        overflow: OverflowPolicy::Block,
+    },
+    BuildingDef {
+        id: BuildingId::TArrayT4,
+        name: "4阶阵列·晦",
+        category: BuildingCategory::Functional,
+        introduced_in: GameVersion::V1_7,
+        modes: MODES_NORMAL,
+        width: 1,
+        height: 1,
+        power_usage: 0,
+        power_output: 0,
+        ports: PORTS_1X1_BELT,
+        coverage: None,
+        overflow: OverflowPolicy::Block,
+    },
+    BuildingDef {
+        id: BuildingId::EArrayT2,
+        name: "2阶阵列·衡",
+        category: BuildingCategory::Functional,
+        introduced_in: GameVersion::V1_7,
+        modes: MODES_NORMAL,
+        width: 1,
+        height: 1,
+        power_usage: 0,
+        power_output: 0,
+        ports: PORTS_1X1_BELT,
+        coverage: None,
+        overflow: OverflowPolicy::Block,
+    },
+];

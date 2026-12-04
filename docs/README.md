@@ -15,3 +15,14 @@
 2. [02-endfield-mechanics.md](./02-endfield-mechanics.md) — 已验证的终末地工业（AIC）核心机制与武陵极限验厂基准
 3. [03-simulation-deepdive.md](./03-simulation-deepdive.md) — 离散仿真底层 Tick 逻辑、多基地爆仓与性能深度分析
 4. [04-community-resources.md](./04-community-resources.md) — 社区开源工具、解包数据与俯视图资产参考清单
+
+### 子目录：`design/`（架构与模块设计）
+1. [design/01-crate-architecture-and-pipeline.md](./design/01-crate-architecture-and-pipeline.md) — 各子包文件结构职责与规划/仿真两条核心业务流水线
+
+### 子目录：`game/`（内核内置游戏数据审查表）
+> 以下文档均由 `cargo run -p aic-cli -- data export-docs` 直接从 `crates/aic-data` 同步生成，供人工逐项审查核对。
+
+1. [game/01-items.md](./game/01-items.md) — 物品数据审查表
+2. [game/02-buildings.md](./game/02-buildings.md) — 建筑、占地、电力与端口审查表
+3. [game/03-recipes.md](./game/03-recipes.md) — 配方、周期、每分钟速率、激活消耗与环境要求审查表
+4. [game/04-regions-and-priorities.md](./game/04-regions-and-priorities.md) — 地区资源/设备上限、基地规格与默认配方优先级审查表

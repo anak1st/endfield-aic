@@ -1,0 +1,21 @@
+use crate::buildings::{MODES_NORMAL, belt_in};
+use crate::ids::BuildingId;
+use crate::types::{BuildingCategory, BuildingDef, Direction, GameVersion, OverflowPolicy, PortDef};
+
+const PORTS_2X2_BELT_IN: &[PortDef] = &[belt_in(0, 0, Direction::North)];
+
+/// 官方分类：电力供应
+pub const POWER_BUILDINGS: &[BuildingDef] = &[BuildingDef {
+    id: BuildingId::ThermalBank,
+    name: "热能池",
+    category: BuildingCategory::Power,
+    introduced_in: GameVersion::V1_0,
+    modes: MODES_NORMAL,
+    width: 2,
+    height: 2,
+    power_usage: 0,
+    power_output: 1100,
+    ports: PORTS_2X2_BELT_IN,
+    coverage: None,
+    overflow: OverflowPolicy::Block,
+}];
