@@ -5,7 +5,7 @@
 
 use crate::buildings::{self, BuildingDef, BuildingId};
 use crate::items::{self, ItemDef, ItemId};
-use crate::recipes::{self, PriorityRule, RecipeDef, RecipeId};
+use crate::recipes::{self, CompositeRecipeDef, PriorityRule, RecipeDef, RecipeId};
 use crate::regions::{self, RegionDef, RegionId};
 
 /// 只读静态游戏数据目录，提供全量数据的统一查询入口。
@@ -36,6 +36,33 @@ impl Catalog {
     /// 返回显式声明的默认配方优先级规则切片。
     pub fn priorities(&self) -> &'static [PriorityRule] {
         recipes::DEFAULT_PRIORITIES
+    }
+
+    /// 返回内置标准组合配方定义切片。
+    pub fn composite_recipes(&self) -> &'static [CompositeRecipeDef] {
+        recipes::COMPOSITE_RECIPES
+    }
+
+    /// 按英文 ID 或中文名查找内置组合配方（精确匹配优先）。
+    pub fn find_composite_recipe(&self, query: &str) -> Option<&'static CompositeRecipeDef> {
+        let q = query.trim();
+        if let Some(exact) = recipes::COMPOSITE_RECIPES
+            .iter()
+            .find(|c| c.id.eq_ignore_ascii_case(q) || c.name == q)
+        {
+            return Some(exact);
+        }
+        let lower = q.to_lowercase();
+        recipes::COMPOSITE_RECIPES
+            .iter()
+            .find(|c| c.id.contains(&lower) || c.name.contains(q))
+    }
+
+    /// 返回指定物品作为默认候选时对应的内置组合配方（若存在）。
+    pub fn default_composite_for(&self, item: ItemId) -> Option<&'static CompositeRecipeDef> {
+        recipes::COMPOSITE_RECIPES
+            .iter()
+            .find(|c| c.primary_output == item)
     }
 
     /// 按具体设备分组顺序迭代全量配方定义。

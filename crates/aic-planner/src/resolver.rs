@@ -1,8 +1,9 @@
 //! 确定性优先级展开与两层不动点收敛求解器。
 //!
 //! 求解结构：
-//! - 内层连续不动点：同步收敛优先级分配、建筑上限截断回退、自返料折算、副产抵扣/回收与正增益循环；
-//! - 外层离散回灌：按实际向上取整台数核算激活消耗与环境维持消耗，回灌至内层直至稳态。
+//! - 内层连续不动点：按统一工艺单元（原子配方 / 组合配方）收敛优先级分配、建筑上限截断回退、
+//!   副产抵扣回收与控产余缺；
+//! - 外层离散回灌：将活跃工艺展开为底层原子配方台数，按实际向上取整台数核算激活消耗与环境维持消耗。
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -11,7 +12,7 @@ use aic_data::{BuildingId, CATALOG, ItemId, RecipeId};
 use crate::cycle;
 use crate::environment::{self, AuxiliarySummary};
 use crate::error::PlanError;
-use crate::request::{EffectiveRules, PlanRequest};
+use crate::request::{EffectiveRules, PlanRequest, ProcessId};
 
 const EPS: f64 = 1e-9;
 const MAX_INNER_ITERS: usize = 600;
@@ -19,20 +20,20 @@ const MAX_OUTER_ITERS: usize = 32;
 const DIVERGE_LIMIT: f64 = 1e12;
 const RELAX_ALPHA: f64 = 0.5;
 
-/// 某条配方因触碰地区建筑上限而发生截断回退的记录。
+/// 某条工艺因触碰地区建筑上限而发生截断回退的记录。
 #[derive(Debug, Clone)]
 pub(crate) struct CapTruncation {
     /// 被截断的物品。
     pub item: ItemId,
-    /// 被截断的配方。
-    pub recipe: RecipeId,
+    /// 被截断的工艺单元标识。
+    pub process: ProcessId,
     /// 触顶的建筑。
     pub building: BuildingId,
     /// 建筑上限台数。
     pub limit: u32,
-    /// 该配方最终承接的产量速率（个/分钟）。
+    /// 该工艺最终承接的产量速率（个/分钟）。
     pub fulfilled_rate: f64,
-    /// 溢出至下一顺位配方的剩余缺口速率（个/分钟）。
+    /// 溢出至下一顺位工艺的剩余缺口速率（个/分钟）。
     pub fallback_rate: f64,
 }
 
@@ -58,17 +59,19 @@ pub(crate) struct SolvedFlows {
     pub controlled_surplus: BTreeMap<ItemId, f64>,
     /// 控产物料总产速低于下游需求时的缺口明细。
     pub controlled_shortfalls: BTreeMap<ItemId, ControlledShortfall>,
-    /// 主生产分配：`(产出物品, 选用配方) -> 理论运行台数`。
-    pub allocations: BTreeMap<(ItemId, RecipeId), f64>,
-    /// 按配方汇总的总运行台数（含生产配方与环境维持配方）。
+    /// 主生产分配：`(产出物品, 选用工艺) -> 理论运行倍率`。
+    pub allocations: BTreeMap<(ItemId, ProcessId), f64>,
+    /// 展开为底层原子配方后的总运行台数（含生产配方与环境维持配方）。
     pub recipe_machines: BTreeMap<RecipeId, f64>,
+    /// 仅包含生产侧的底层原子配方总运行台数（用于激活消耗按比例分摊）。
+    pub prod_recipe_machines: BTreeMap<RecipeId, f64>,
     /// 各物品被内部消耗抵扣掉的副产物量。
     pub byproduct_used: BTreeMap<ItemId, f64>,
     /// 各物品未被消纳的净副产物盈余量。
     pub byproduct_surplus: BTreeMap<ItemId, f64>,
     /// 各物品的外部直供量（用户在 `external_inputs` 中指定的物品）。
     pub external_supply: BTreeMap<ItemId, f64>,
-    /// 无法通过允许配方或副产满足的缺口。
+    /// 无法通过允许工艺或副产满足的缺口。
     pub unmet_demands: BTreeMap<ItemId, f64>,
     /// 建筑上限截断回退记录。
     pub truncations: Vec<CapTruncation>,
@@ -81,7 +84,6 @@ pub(crate) fn solve(
     request: &PlanRequest,
     rules: &EffectiveRules,
 ) -> Result<SolvedFlows, PlanError> {
-    // 汇总目标净需求与控产总产速，并预先校验相关物品在当前地区至少存在可用来源。
     let mut target_demands: BTreeMap<ItemId, f64> = BTreeMap::new();
     for target in &request.targets {
         *target_demands.entry(target.item).or_insert(0.0) += target.rate_per_min;
@@ -99,15 +101,13 @@ pub(crate) fn solve(
         }
     }
 
-    // 确定物品分配优先级顺序：用户目标与控产物品优先，其余按枚举序保证确定性。
     let item_order = build_item_order(&target_demands, &production_targets);
 
-    let mut alloc: BTreeMap<(ItemId, RecipeId), f64> = BTreeMap::new();
+    let mut alloc: BTreeMap<(ItemId, ProcessId), f64> = BTreeMap::new();
     let mut extra_demands: BTreeMap<ItemId, f64> = BTreeMap::new();
     let mut auxiliary = AuxiliarySummary::default();
 
     for _outer in 0..MAX_OUTER_ITERS {
-        // 1. 内层连续不动点迭代收敛。
         converge_inner(
             &target_demands,
             &production_targets,
@@ -117,11 +117,10 @@ pub(crate) fn solve(
             &mut alloc,
         )?;
 
-        // 2. 基于收敛后的生产配方台数，核算固定激活消耗与环境发射设备需求。
-        let prod_recipe_machines = aggregate_recipe_machines(&alloc);
+        // 将全部活跃工艺（含组合配方）展开为底层原子配方台数，统一核算激活与环境消耗。
+        let prod_recipe_machines = expand_to_atomic_recipe_machines(&alloc, rules);
         let next_aux = environment::compute_auxiliary_demands(&prod_recipe_machines);
 
-        // 3. 检查外层附加需求是否已完全稳定。
         if maps_close(&extra_demands, &next_aux.extra_demands, 1e-8) {
             auxiliary = next_aux;
             break;
@@ -130,7 +129,6 @@ pub(crate) fn solve(
         auxiliary = next_aux;
     }
 
-    // 4. 在最终稳态下执行一次精确单步快照，提取截断记录、副产抵扣、控产余缺与缺口诊断。
     let snapshot = single_pass(
         &target_demands,
         &production_targets,
@@ -140,13 +138,12 @@ pub(crate) fn solve(
         &alloc,
     );
 
-    // 合并生产配方与环境维持配方的总运行台数。
-    let mut recipe_machines = aggregate_recipe_machines(&alloc);
+    let prod_recipe_machines = expand_to_atomic_recipe_machines(&alloc, rules);
+    let mut recipe_machines = prod_recipe_machines.clone();
     for (&rid, &m) in &auxiliary.maintenance_recipe_machines {
         *recipe_machines.entry(rid).or_insert(0.0) += m;
     }
 
-    // 清理接近零的噪声项。
     alloc.retain(|_, v| *v > EPS);
     recipe_machines.retain(|_, v| *v > EPS);
 
@@ -157,6 +154,7 @@ pub(crate) fn solve(
         controlled_shortfalls: snapshot.controlled_shortfalls,
         allocations: alloc,
         recipe_machines,
+        prod_recipe_machines,
         byproduct_used: snapshot.byproduct_used,
         byproduct_surplus: snapshot.byproduct_surplus,
         external_supply: snapshot.external_supply,
@@ -167,7 +165,7 @@ pub(crate) fn solve(
 }
 
 struct PassSnapshot {
-    next_alloc: BTreeMap<(ItemId, RecipeId), f64>,
+    next_alloc: BTreeMap<(ItemId, ProcessId), f64>,
     byproduct_used: BTreeMap<ItemId, f64>,
     byproduct_surplus: BTreeMap<ItemId, f64>,
     external_supply: BTreeMap<ItemId, f64>,
@@ -177,14 +175,14 @@ struct PassSnapshot {
     truncations: Vec<CapTruncation>,
 }
 
-/// 内层连续不动点迭代（松弛阻尼兼顾正增益种植环与负反馈副产回收环）。
+/// 内层连续不动点迭代。
 fn converge_inner(
     target_demands: &BTreeMap<ItemId, f64>,
     production_targets: &BTreeMap<ItemId, f64>,
     extra_demands: &BTreeMap<ItemId, f64>,
     rules: &EffectiveRules,
     item_order: &[ItemId],
-    alloc: &mut BTreeMap<(ItemId, RecipeId), f64>,
+    alloc: &mut BTreeMap<(ItemId, ProcessId), f64>,
 ) -> Result<(), PlanError> {
     let mut converged = false;
     for _iter in 0..MAX_INNER_ITERS {
@@ -199,8 +197,8 @@ fn converge_inner(
 
         let mut max_delta = 0.0_f64;
         let mut max_val = 0.0_f64;
-        let mut keys: BTreeSet<(ItemId, RecipeId)> = alloc.keys().copied().collect();
-        keys.extend(snap.next_alloc.keys().copied());
+        let mut keys: BTreeSet<(ItemId, ProcessId)> = alloc.keys().cloned().collect();
+        keys.extend(snap.next_alloc.keys().cloned());
 
         for key in keys {
             let old_v = *alloc.get(&key).unwrap_or(&0.0);
@@ -216,8 +214,8 @@ fn converge_inner(
         }
 
         if max_val > DIVERGE_LIMIT || !max_val.is_finite() {
-            let cycle_desc = cycle::describe_active_cycle(alloc)
-                .unwrap_or_else(|| "存在发散的循环配方依赖".to_string());
+            let cycle_desc = cycle::describe_active_cycle(alloc, rules)
+                .unwrap_or_else(|| "存在发散的循环工艺依赖".to_string());
             return Err(PlanError::CycleNotConverged { cycle: cycle_desc });
         }
 
@@ -228,8 +226,8 @@ fn converge_inner(
     }
 
     if !converged {
-        let cycle_desc = cycle::describe_active_cycle(alloc)
-            .unwrap_or_else(|| "多配方耦合闭环在迭代上限内未能收敛".to_string());
+        let cycle_desc = cycle::describe_active_cycle(alloc, rules)
+            .unwrap_or_else(|| "多工艺耦合闭环在迭代上限内未能收敛".to_string());
         return Err(PlanError::CycleNotConverged { cycle: cycle_desc });
     }
 
@@ -243,55 +241,46 @@ fn single_pass(
     extra_demands: &BTreeMap<ItemId, f64>,
     rules: &EffectiveRules,
     item_order: &[ItemId],
-    current_alloc: &BTreeMap<(ItemId, RecipeId), f64>,
+    current_alloc: &BTreeMap<(ItemId, ProcessId), f64>,
 ) -> PassSnapshot {
-    // 1. 计算各物品的内部消耗（附加激活/环境需求 + 上一轮活跃配方的净工艺原料消耗）与下游总需求。
+    // 1. 计算各物品的内部消耗（附加激活/环境需求 + 上一轮活跃工艺的净工艺原料消耗）。
     let mut internal_demands: BTreeMap<ItemId, f64> = BTreeMap::new();
     for (&item, &rate) in extra_demands {
         *internal_demands.entry(item).or_insert(0.0) += rate;
     }
 
-    // 2. 计算副产物供给池：仅统计“为主产物 Y != X 分配的配方所附带产出的净物品 X”。
+    // 2. 计算副产物供给池（主产物为 Y != X 的活跃工艺所附带产出的净物品 X）。
     let mut byproduct_supply: BTreeMap<ItemId, f64> = BTreeMap::new();
 
-    for (&(primary_item, rid), &machines) in current_alloc {
-        if machines <= EPS {
+    for ((primary_item, pid), &scale) in current_alloc {
+        if scale <= EPS {
             continue;
         }
-        let recipe = CATALOG.recipe(rid);
-
-        // 净原料消耗（扣除同一配方内的自返料输出）。
-        for input in recipe.inputs {
-            let net_in =
-                recipe.input_rate_per_min(input.item) - recipe.output_rate_per_min(input.item);
+        let proc_def = rules.process(pid);
+        for &(in_item, net_in) in &proc_def.net_inputs {
             if net_in > EPS {
-                *internal_demands.entry(input.item).or_insert(0.0) += machines * net_in;
+                *internal_demands.entry(in_item).or_insert(0.0) += scale * net_in;
             }
         }
-
-        // 附带副产物供给。
-        for output in recipe.outputs {
-            if output.item == primary_item {
+        for &(out_item, net_out) in &proc_def.net_outputs {
+            if out_item == *primary_item {
                 continue;
             }
-            let net_out =
-                recipe.output_rate_per_min(output.item) - recipe.input_rate_per_min(output.item);
             if net_out > EPS {
-                *byproduct_supply.entry(output.item).or_insert(0.0) += machines * net_out;
+                *byproduct_supply.entry(out_item).or_insert(0.0) += scale * net_out;
             }
         }
     }
 
-    // 3. 按确定性顺序分配各物品需求：优先抵扣副产物 → 再按配方优先级链展开并处理建筑上限截断。
+    // 3. 按确定性顺序分配各物品需求：优先抵扣副产物 → 再按工艺优先级链展开并处理建筑上限截断。
     let mut remaining_building_cap: BTreeMap<BuildingId, f64> = rules
         .building_limits
         .iter()
         .map(|(&b, &lim)| (b, f64::from(lim)))
         .collect();
     let mut remaining_byproduct = byproduct_supply.clone();
-    // 独立的副产回收额度池：与副产物抵扣解耦，避免同一次扫描内因物品枚举顺序导致重复扣减。
     let mut recycler_pool = byproduct_supply.clone();
-    let mut next_alloc: BTreeMap<(ItemId, RecipeId), f64> = BTreeMap::new();
+    let mut next_alloc: BTreeMap<(ItemId, ProcessId), f64> = BTreeMap::new();
     let mut byproduct_used: BTreeMap<ItemId, f64> = BTreeMap::new();
     let mut external_supply: BTreeMap<ItemId, f64> = BTreeMap::new();
     let mut unmet_demands: BTreeMap<ItemId, f64> = BTreeMap::new();
@@ -304,7 +293,6 @@ fn single_pass(
         let net_target = *target_demands.get(&item).unwrap_or(&0.0);
         let downstream = internal + net_target;
 
-        // 若该物品存在稳态总产速控制，则按设定总产速锁定上游供给，并核算余量或缺口。
         let demand = match production_targets.get(&item).copied() {
             Some(controlled_rate) => {
                 if downstream > controlled_rate + 1e-6 {
@@ -332,7 +320,7 @@ fn single_pass(
 
         let mut remaining = demand;
 
-        // 3a. 若用户将该物品标记为外部直供，则直接由外部供给满足，不展开上游。
+        // 3a. 外部直供物品直接满足，不展开上游。
         if rules.external_inputs.contains(&item) {
             external_supply.insert(item, remaining);
             continue;
@@ -352,82 +340,86 @@ fn single_pass(
             continue;
         }
 
-        // 3c. 副产专属物品（无独立主生产配方）若副产池不足，直接记录缺口而不强行造废料。
+        // 3c. 副产专属物品无独立主生产工艺，副产池不足时直接记录缺口。
         if rules.byproduct_only_items.contains(&item) {
             unmet_demands.insert(item, remaining);
             continue;
         }
 
-        // 3d. 按显式优先级链依次分配候选配方。
-        for (cand_idx, &rid) in rules.candidates(item).iter().enumerate() {
+        // 3d. 按显式优先级链依次分配候选工艺。
+        for (cand_idx, pid) in rules.candidates(item).iter().enumerate() {
             if remaining <= EPS {
                 break;
             }
-            let recipe = CATALOG.recipe(rid);
-            let net_out_per_machine =
-                recipe.output_rate_per_min(item) - recipe.input_rate_per_min(item);
-            if net_out_per_machine <= EPS {
+            let proc_def = rules.process(pid);
+            let net_out_per_unit = proc_def.net_output_of(item);
+            if net_out_per_unit <= EPS {
                 continue;
             }
 
-            let ideal_machines = remaining / net_out_per_machine;
-            let mut alloc_machines = ideal_machines;
+            let ideal_scale = remaining / net_out_per_unit;
+            let mut alloc_scale = ideal_scale;
 
-            // 受副产物回收池限制的配方，运行台数不超过当前可用副产物池。
-            let byproduct_limits = rules.byproduct_limiting_inputs(item, cand_idx, recipe);
-            for &(byp_item, net_in_per_machine) in &byproduct_limits {
+            // 受副产物回收池限制的工艺，倍率不超过当前可用副产物池。
+            let byproduct_limits = rules.byproduct_limiting_inputs(item, cand_idx, proc_def);
+            for &(byp_item, net_in_per_unit) in &byproduct_limits {
                 let avail = *recycler_pool.get(&byp_item).unwrap_or(&0.0);
-                let max_m = (avail / net_in_per_machine).max(0.0);
-                alloc_machines = alloc_machines.min(max_m);
+                let max_s = (avail / net_in_per_unit).max(0.0);
+                alloc_scale = alloc_scale.min(max_s);
             }
 
-            // 受地区建筑数量上限约束的配方。
-            let building = recipe.default_building();
-            let mut hit_building_cap = false;
-            if let Some(&cap_left) = remaining_building_cap.get(&building)
-                && alloc_machines > cap_left + EPS
-            {
-                alloc_machines = cap_left.max(0.0);
-                hit_building_cap = true;
+            // 受地区建筑数量上限约束的工艺（组合工艺按所有成员涉及的受限建筑同步截断）。
+            let mut capped_building: Option<BuildingId> = None;
+            for (&building, &weight) in &proc_def.building_weights {
+                if weight <= EPS {
+                    continue;
+                }
+                if let Some(&cap_left) = remaining_building_cap.get(&building) {
+                    let max_s = (cap_left / weight).max(0.0);
+                    if alloc_scale > max_s + EPS {
+                        alloc_scale = max_s;
+                        capped_building = Some(building);
+                    }
+                }
             }
 
-            if alloc_machines > EPS {
-                *next_alloc.entry((item, rid)).or_insert(0.0) += alloc_machines;
+            if alloc_scale > EPS {
+                *next_alloc.entry((item, pid.clone())).or_insert(0.0) += alloc_scale;
 
-                // 扣减建筑剩余配额。
-                if let Some(cap_left) = remaining_building_cap.get_mut(&building) {
-                    *cap_left = (*cap_left - alloc_machines).max(0.0);
+                for (&building, &weight) in &proc_def.building_weights {
+                    if let Some(cap_left) = remaining_building_cap.get_mut(&building) {
+                        *cap_left = (*cap_left - alloc_scale * weight).max(0.0);
+                    }
                 }
 
-                // 扣减回收额度池，防止多个回收配方超额瓜分同一份副产物。
-                for &(byp_item, net_in_per_machine) in &byproduct_limits {
-                    let consumed = alloc_machines * net_in_per_machine;
+                for &(byp_item, net_in_per_unit) in &byproduct_limits {
+                    let consumed = alloc_scale * net_in_per_unit;
                     if let Some(avail) = recycler_pool.get_mut(&byp_item) {
                         *avail = (*avail - consumed).max(0.0);
                     }
                 }
 
-                let fulfilled = alloc_machines * net_out_per_machine;
+                let fulfilled = alloc_scale * net_out_per_unit;
                 remaining = (remaining - fulfilled).max(0.0);
 
-                if hit_building_cap {
+                if let Some(building) = capped_building {
                     truncations.push(CapTruncation {
                         item,
-                        recipe: rid,
+                        process: pid.clone(),
                         building,
                         limit: rules.building_limits[&building],
                         fulfilled_rate: fulfilled,
                         fallback_rate: remaining,
                     });
                 }
-            } else if hit_building_cap
+            } else if let Some(building) = capped_building
                 && !truncations
                     .iter()
                     .any(|t| t.item == item && t.building == building)
             {
                 truncations.push(CapTruncation {
                     item,
-                    recipe: rid,
+                    process: pid.clone(),
                     building,
                     limit: rules.building_limits[&building],
                     fulfilled_rate: 0.0,
@@ -481,13 +473,21 @@ fn build_item_order(
     order
 }
 
-fn aggregate_recipe_machines(
-    alloc: &BTreeMap<(ItemId, RecipeId), f64>,
+/// 将活跃工艺单元（含组合配方）按成员比例展开为底层原子配方台数。
+pub(crate) fn expand_to_atomic_recipe_machines(
+    alloc: &BTreeMap<(ItemId, ProcessId), f64>,
+    rules: &EffectiveRules,
 ) -> BTreeMap<RecipeId, f64> {
     let mut map = BTreeMap::new();
-    for (&(_, rid), &machines) in alloc {
-        if machines > EPS {
-            *map.entry(rid).or_insert(0.0) += machines;
+    for ((_, pid), &scale) in alloc {
+        if scale <= EPS {
+            continue;
+        }
+        for &(rid, ratio) in &rules.process(pid).members {
+            let m = scale * ratio;
+            if m > EPS {
+                *map.entry(rid).or_insert(0.0) += m;
+            }
         }
     }
     map

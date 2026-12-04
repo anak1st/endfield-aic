@@ -232,7 +232,7 @@ fn return_loop_recipes_are_not_primary_producers() {
         .into_iter()
         .map(|r| r.id)
         .collect();
-    assert!(!xiranite_producers.contains(&RecipeId::FormEquiraniteT2));
+    assert!(!xiranite_producers.contains(&RecipeId::FormEquiraniteT1));
     assert!(xiranite_producers.contains(&RecipeId::XiraniteFromCarbon));
 }
 
@@ -307,5 +307,51 @@ fn all_regions_exist_and_have_bases() {
                 );
             }
         }
+    }
+}
+
+/// 校验内置组合配方标识唯一、不与原子配方冲突，且对其主产出物品净产出严格为正。
+#[test]
+fn composite_recipes_are_valid_and_unique() {
+    let mut ids = HashSet::new();
+    let mut names = HashSet::new();
+    let atomic_ids: HashSet<&str> = CATALOG.recipes().map(|r| r.id.as_str()).collect();
+    let atomic_names: HashSet<&str> = CATALOG.recipes().map(|r| r.name).collect();
+
+    for comp in CATALOG.composite_recipes() {
+        assert!(ids.insert(comp.id), "组合配方 ID 重复：{}", comp.id);
+        assert!(names.insert(comp.name), "组合配方名称重复：{}", comp.name);
+        assert!(
+            !atomic_ids.contains(comp.id),
+            "组合配方 ID 与原子配方冲突：{}",
+            comp.id
+        );
+        assert!(
+            !atomic_names.contains(comp.name),
+            "组合配方名称与原子配方冲突：{}",
+            comp.name
+        );
+        assert!(!comp.members.is_empty(), "组合配方 {} 成员不能为空", comp.id);
+
+        let mut net_primary = 0.0;
+        for m in comp.members {
+            assert!(
+                m.machines.is_finite() && m.machines > 0.0,
+                "组合配方 {} 成员 {:?} 配比非法",
+                comp.id,
+                m.recipe
+            );
+            let r = CATALOG.recipe(m.recipe);
+            net_primary += m.machines
+                * (r.output_rate_per_min(comp.primary_output)
+                    - r.input_rate_per_min(comp.primary_output));
+        }
+        assert!(
+            net_primary > 1e-6,
+            "组合配方 {} 对主产出 {:?} 的净产出必须为正（当前 {}）",
+            comp.id,
+            comp.primary_output,
+            net_primary
+        );
     }
 }

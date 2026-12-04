@@ -32,10 +32,10 @@
 | 赫铜块（`red_cuprium`） | 1. 赫铜块（平衡炉）（`balance_red_cuprium`） → 2. 赫铜块（反应池）（`mix_red_cuprium`） |
 | 气态赫铜（`gas_red_cuprium`） | 1. 气态赫铜（固气转化机）（`gas_red_cuprium_from_solid`） → 2. 气态赫铜（提纯机·惰气）（`purify_gas_red_cuprium_inert`） → 3. 气态赫铜（提纯机）（`purify_gas_red_cuprium`） → 4. 气态赫铜（液气转化机）（`transmute_gas_red_cuprium_from_solution`） |
 | 气态灼铜（`gas_scorched_cuprium`） | 1. 气态灼铜（酸气）（`react_gas_scorched_cuprium`） |
-| 衡息壤（`equiranite`） | 1. 衡息壤（2阶阵列·衡 80%）（`form_equiranite_t2`） |
-| 衡铜（`equprium`） | 1. 衡铜（2阶阵列·衡 80%）（`form_equprium_t2`） |
+| 衡息壤（`equiranite`） | 1. 衡息壤（1阶阵列·衡 40%）（`form_equiranite_t1`） |
+| 衡铜（`equprium`） | 1. 衡铜（1阶阵列·衡 40%）（`form_equprium_t1`） |
 | 清型辉铜气（`clear_bright_cuprium_gas`） | 1. 清型辉铜气（提纯机）（`purify_clear_bright_cuprium_gas`） → 2. 辉铜气（50% 清/浊期望）（`react_bright_cuprium_gas`） |
-| 辉铜（`bright_cuprium`） | 1. 辉铜（平衡炉）（`balance_bright_cuprium`） → 2. 辉铜（固气转化机）（`bright_cuprium_from_gas`） |
+| 辉铜（`bright_cuprium`） | 1. 辉铜（固气转化机）（`bright_cuprium_from_gas`） → 2. 辉铜（平衡炉）（`balance_bright_cuprium`） |
 
 ## 二、地区预设与基地规格
 

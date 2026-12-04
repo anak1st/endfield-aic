@@ -25,12 +25,11 @@ pub fn render_plan_tree(result: &PlanResult, ascii: bool) -> String {
     // 1. 统一多列对齐依赖树（目标树 + 环境维持 + 下方共享中间产物独立树）
     out.push_str("【依赖树】\n");
     let mut table = ColumnTable::new(
-        &["依赖链路", "速率/min", "物流折算", "选用配方", "设备与台数", "标记/备注"],
+        &["依赖链路", "速率/min", "物流折算", "选用配方", "设备与台数"],
         &[
             Align::Left,
             Align::Right,
             Align::Right,
-            Align::Left,
             Align::Left,
             Align::Left,
         ],
@@ -120,8 +119,8 @@ fn render_summary_tables(result: &PlanResult) -> String {
         out.push('\n');
     }
 
-    // 设备清单 BOM
-    out.push_str("【设备清单（BOM）】\n");
+    // 设备清单
+    out.push_str("【设备清单】\n");
     let mut bom_table = ColumnTable::new(
         &["建筑设备", "理论台数", "实建台数", "地区上限", "总耗电"],
         &[
@@ -155,6 +154,73 @@ fn render_summary_tables(result: &PlanResult) -> String {
         result.power.protocol_core_base_output,
         result.power.net_power_required
     ));
+
+    // 明晦阵列直穿过带与投影理论下限（按过阵物料拆分）
+    if !result.formation_lanes.is_empty() {
+        out.push_str("【明晦阵列过带与投影（直穿理论下限）】\n");
+        let mut form_table = ColumnTable::new(
+            &[
+                "阵列类型",
+                "过阵物料",
+                "净产出/min",
+                "过阵总速/min",
+                "连续带数",
+                "整带数",
+                "最少5x5片",
+                "所需投影",
+            ],
+            &[
+                Align::Left,
+                Align::Left,
+                Align::Right,
+                Align::Right,
+                Align::Right,
+                Align::Right,
+                Align::Right,
+                Align::Right,
+            ],
+        );
+        for lane in &result.formation_lanes {
+            if lane.items.len() == 1 {
+                let it = &lane.items[0];
+                form_table.add_row(vec![
+                    lane.building_name.clone(),
+                    format!("{} -> {}", it.input_name, it.output_name),
+                    fmt_num(it.net_output_per_min),
+                    fmt_num(it.gross_belt_rate_per_min),
+                    format!("{} 带", fmt_num(it.continuous_belts)),
+                    format!("{} 带", it.discrete_belts),
+                    format!("{} 片", lane.min_zones),
+                    format!("{} 片", lane.projections),
+                ]);
+            } else {
+                for it in &lane.items {
+                    form_table.add_row(vec![
+                        lane.building_name.clone(),
+                        format!("{} -> {}", it.input_name, it.output_name),
+                        fmt_num(it.net_output_per_min),
+                        fmt_num(it.gross_belt_rate_per_min),
+                        format!("{} 带", fmt_num(it.continuous_belts)),
+                        format!("{} 带", it.discrete_belts),
+                        "-".to_string(),
+                        "-".to_string(),
+                    ]);
+                }
+                form_table.add_row(vec![
+                    lane.building_name.clone(),
+                    "小计".to_string(),
+                    fmt_num(lane.net_output_per_min),
+                    fmt_num(lane.gross_belt_rate_per_min),
+                    format!("{} 带", fmt_num(lane.continuous_belts)),
+                    format!("{} 带", lane.discrete_belts),
+                    format!("{} 片", lane.min_zones),
+                    format!("{} 片", lane.projections),
+                ]);
+            }
+        }
+        out.push_str(&form_table.render());
+        out.push('\n');
+    }
 
     // 源头自然资源消耗
     if !result.resources.is_empty() {
@@ -269,36 +335,51 @@ fn push_tree_rows(
         _ => "-".to_string(),
     };
 
-    let recipe_str = node
-        .recipe_name
-        .clone()
-        .unwrap_or_else(|| "-".to_string());
-
-    let building_str = match (&node.building_name, node.machines) {
-        (Some(b), Some(m)) => format!("{b} x{}", fmt_num(m)),
-        (Some(b), None) => b.clone(),
-        _ => "-".to_string(),
-    };
-
-    let tag_str = match node.tag {
-        TreeFoldTag::None => "",
-        TreeFoldTag::SharedRef => "(*)",
+    let recipe_str = match node.tag {
+        TreeFoldTag::SharedRef => "(*) 见下".to_string(),
         TreeFoldTag::CycleRef => {
             if ascii {
-                "(cycle)"
+                "(cycle) 闭环回流".to_string()
             } else {
-                "(↻)"
+                "(↻) 闭环回流".to_string()
             }
         }
-        TreeFoldTag::Capped => "[触顶]",
-        TreeFoldTag::Unmet => "[缺口]",
+        _ => node
+            .recipe_name
+            .clone()
+            .unwrap_or_else(|| "-".to_string()),
     };
-    let note_cell = match (tag_str, &node.note) {
-        ("", None) => "-".to_string(),
-        ("", Some(n)) => n.clone(),
-        (t, None) => t.to_string(),
-        (t, Some(n)) => format!("{t} {n}"),
+
+    let mut building_str = if !node.combined_recipes.is_empty() {
+        // 同一建筑在组合内出现多条成员配方时合并台数展示，保持首次出现顺序。
+        let mut grouped: Vec<(&str, f64)> = Vec::new();
+        for p in &node.combined_recipes {
+            if let Some((_, total)) = grouped.iter_mut().find(|(name, _)| *name == p.building_name)
+            {
+                *total += p.machines;
+            } else {
+                grouped.push((p.building_name.as_str(), p.machines));
+            }
+        }
+        grouped
+            .into_iter()
+            .map(|(name, m)| format!("{name} x{}", fmt_num(m)))
+            .collect::<Vec<_>>()
+            .join(" + ")
+    } else {
+        let is_formation = node
+            .recipe
+            .is_some_and(|rid| aic_data::CATALOG.recipe(rid).kind == aic_data::RecipeKind::Formation);
+        match (&node.building_name, node.machines) {
+            (Some(b), Some(m)) if is_formation => format!("{b} · {} 带", fmt_num(m / 5.0)),
+            (Some(b), Some(m)) => format!("{b} x{}", fmt_num(m)),
+            (Some(b), None) => b.clone(),
+            _ => "-".to_string(),
+        }
     };
+    if node.tag == TreeFoldTag::Capped && building_str != "-" {
+        building_str.push_str(" [触顶]");
+    }
 
     table.add_row(vec![
         branch_label,
@@ -306,7 +387,6 @@ fn push_tree_rows(
         logistics_str,
         recipe_str,
         building_str,
-        note_cell,
     ]);
 
     let child_prefix = if is_root {

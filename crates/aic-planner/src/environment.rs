@@ -81,9 +81,10 @@ pub(crate) fn compute_auxiliary_demands(
 
     // 2. 汇总各环境发射设备在不同环境域下的需求单位数：
     //    - 常规制造设备：按 `ceil(台数) * req.units` 累加；
-    //    - 阵列原地转化（`RecipeKind::Formation`）：按 `ceil(总格数 / 投影区格数) * 最大阶数` 换算。
+    //    - 阵列原地转化（`RecipeKind::Formation`）：不同物品不混带直穿，先按单配方换算整带数，
+    //      再按单片 `5×5` 最多并行 5 条满带折算片数并乘以叠层数。
     let mut machine_env_units: BTreeMap<(BuildingId, EnvironmentKind), u32> = BTreeMap::new();
-    let mut formation_tiles: BTreeMap<(BuildingId, EnvironmentKind), (f64, u32)> = BTreeMap::new();
+    let mut formation_belts: BTreeMap<(BuildingId, EnvironmentKind), (u32, u32)> = BTreeMap::new();
 
     for (&rid, &machines) in recipe_machines {
         if machines <= CEIL_EPS {
@@ -94,10 +95,11 @@ pub(crate) fn compute_auxiliary_demands(
             continue;
         };
         if recipe.kind == RecipeKind::Formation {
-            let entry = formation_tiles
+            let entry = formation_belts
                 .entry((env.emitter, env.kind))
-                .or_insert((0.0, 0));
-            entry.0 += machines;
+                .or_insert((0, 0));
+            // 直穿一片 5×5 区域长度 5 格 = 1 条传送带。
+            entry.0 += safe_ceil(machines / 5.0);
             entry.1 = entry.1.max(u32::from(env.units));
         } else {
             let units = safe_ceil(machines) * u32::from(env.units);
@@ -105,15 +107,15 @@ pub(crate) fn compute_auxiliary_demands(
         }
     }
 
-    // 将阵列投影区数折算为环境单位数，并入 `machine_env_units`。
-    for ((emitter, kind), (tiles, max_layers)) in formation_tiles {
+    // 将阵列总整带数按单片 5×5 极限并行带宽（reach_x 条带）折算为环境投影片数。
+    for ((emitter, kind), (belts, max_layers)) in formation_belts {
         let building = CATALOG.building(emitter);
-        let zone_area = building
+        let lanes_per_zone = building
             .coverage
-            .map(|c| f64::from(c.reach_x) * f64::from(c.reach_y))
-            .unwrap_or(25.0)
-            .max(1.0);
-        let zones = safe_ceil(tiles / zone_area);
+            .map(|c| u32::from(c.reach_x))
+            .unwrap_or(5)
+            .max(1);
+        let zones = belts.div_ceil(lanes_per_zone);
         let units = zones * max_layers;
         *machine_env_units.entry((emitter, kind)).or_insert(0) += units;
     }
@@ -163,16 +165,13 @@ pub(crate) fn compute_auxiliary_demands(
             );
         }
 
-        // 投影类配对计算：每座双侧炉提供 1 明 + 1 晦，总台数取 max(总明侧数, 总晦侧数)。
+        // 投影类：每座双侧炉投射 2 片且两侧可任选明/晦，总台数为 ceil((明片 + 晦片) / 2)。
         let total_light = light_sides + dual_units.div_ceil(2);
         let total_dark = dark_sides + dual_units.div_ceil(2);
-        if total_light > 0 || total_dark > 0 {
-            let count = if capacity >= 2 {
-                total_light.max(total_dark)
-            } else {
-                total_light + total_dark
-            };
-            let label = format!("明/晦投影（明 {total_light} 侧 / 晦 {total_dark} 侧）");
+        let total_projections = total_light + total_dark;
+        if total_projections > 0 {
+            let count = total_projections.div_ceil(capacity);
+            let label = format!("明{total_light}/晦{total_dark}");
             push_env_allocation(&mut summary, emitter, label, cov.maintenance_recipe, count);
         }
     }
@@ -239,10 +238,10 @@ fn push_env_allocation(
 
 fn env_kind_label(kind: EnvironmentKind) -> &'static str {
     match kind {
-        EnvironmentKind::InertGas => "惰气环境",
-        EnvironmentKind::AcidGas => "酸气环境",
+        EnvironmentKind::InertGas => "惰气",
+        EnvironmentKind::AcidGas => "酸气",
         EnvironmentKind::LightProjection => "明投影",
         EnvironmentKind::DarkProjection => "晦投影",
-        EnvironmentKind::DualProjection => "明+晦双投影",
+        EnvironmentKind::DualProjection => "明/晦投影",
     }
 }

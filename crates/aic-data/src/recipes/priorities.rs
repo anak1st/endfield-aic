@@ -154,11 +154,11 @@ pub const DEFAULT_PRIORITIES: &[PriorityRule] = &[
     },
     PriorityRule {
         item: ItemId::Equiranite,
-        recipes: &[RecipeId::FormEquiraniteT2],
+        recipes: &[RecipeId::FormEquiraniteT1],
     },
     PriorityRule {
         item: ItemId::Equprium,
-        recipes: &[RecipeId::FormEqupriumT2],
+        recipes: &[RecipeId::FormEqupriumT1],
     },
     PriorityRule {
         item: ItemId::ClearBrightCupriumGas,
@@ -169,6 +169,6 @@ pub const DEFAULT_PRIORITIES: &[PriorityRule] = &[
     },
     PriorityRule {
         item: ItemId::BrightCuprium,
-        recipes: &[RecipeId::BalanceBrightCuprium, RecipeId::BrightCupriumFromGas],
+        recipes: &[RecipeId::BrightCupriumFromGas, RecipeId::BalanceBrightCuprium],
     },
 ];

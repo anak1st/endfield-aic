@@ -1,5 +1,5 @@
 # 武陵 v1.7 毕业产线场景配置
-# 源矿 600/600 (100%) + 赤铜矿 600/600 (100%) + 天有洪炉 16/16 + 息壤气 255/340 (75.0%)
+# 源矿 600/600 (100%) + 赤铜矿 600/600 (100%) + 天有洪炉 16/16 + 息壤气 249/340 (73.2%)
 # 运行命令：cargo run -p aic-cli -- plan scenarios/wuling_graduation.toml
 
 region = "wuling"
@@ -23,7 +23,3 @@ region = "wuling"
 # - 灼铜零件总产 18/min（3 台配件机）：6 供灼铜装备原件，净余 12/min（装备原件停机时净余 18/min）
 "重息壤" = 60
 "灼铜零件" = 18
-
-[recipe_overrides]
-# 辉铜走气反+提纯路线，比平衡炉节省 30/min 赤铜矿与 45/min 息壤
-bright_cuprium = ["bright_cuprium_from_gas"]

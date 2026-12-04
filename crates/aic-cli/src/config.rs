@@ -5,9 +5,21 @@ use std::fs;
 use std::path::Path;
 
 use aic_data::{BuildingId, CATALOG, ItemId, RecipeId, RegionId};
-use aic_planner::{PlanRequest, PlanTarget};
+use aic_planner::{CustomCompositeRecipe, PlanRequest, PlanTarget, ProcessId};
 use anyhow::{Context, Result, anyhow};
 use serde::Deserialize;
+
+/// TOML 中的用户自定义组合配方条目。
+#[derive(Debug, Deserialize)]
+pub struct CompositeConfigEntry {
+    /// 组合配方唯一标识（可在 `recipe_overrides` 与 `disabled_recipes` 中引用）。
+    pub id: String,
+    /// 组合配方中文展示名称（省略时默认与 `id` 相同）。
+    #[serde(default)]
+    pub name: Option<String>,
+    /// 成员原子配方及单个组合单位的台数比例（`配方 -> 台数比例`）。
+    pub members: BTreeMap<String, f64>,
+}
 
 /// TOML 场景文件顶层结构。
 #[derive(Debug, Deserialize)]
@@ -20,10 +32,13 @@ pub struct PlanScenarioFile {
     /// 中间或共享产物的每分钟稳态总产速控制映射。
     #[serde(default)]
     pub productions: BTreeMap<String, f64>,
-    /// 自定义配方优先级覆写（物品 -> 配方列表）。
+    /// 用户自定义组合配方定义列表。
+    #[serde(default)]
+    pub composites: Vec<CompositeConfigEntry>,
+    /// 自定义配方优先级覆写（物品 -> 原子配方或组合配方列表）。
     #[serde(default)]
     pub recipe_overrides: BTreeMap<String, Vec<String>>,
-    /// 禁用的配方列表。
+    /// 禁用的原子配方或组合配方列表。
     #[serde(default)]
     pub disabled_recipes: Vec<String>,
     /// 外部直供物品列表。
@@ -69,17 +84,31 @@ pub fn load_plan_scenario(path: &Path) -> Result<PlanRequest> {
         req.production_targets.insert(item, rate);
     }
 
-    for (item_key, recipe_keys) in file.recipe_overrides {
-        let item = resolve_item(&item_key)?;
-        let mut rids = Vec::with_capacity(recipe_keys.len());
-        for rk in recipe_keys {
-            rids.push(resolve_recipe(&rk)?);
+    for entry in file.composites {
+        let mut members = Vec::with_capacity(entry.members.len());
+        for (rk, ratio) in entry.members {
+            members.push((resolve_atomic_recipe(&rk)?, ratio));
         }
-        req.recipe_overrides.insert(item, rids);
+        let name = entry.name.unwrap_or_else(|| entry.id.clone());
+        req.custom_composites.push(CustomCompositeRecipe {
+            id: entry.id,
+            name,
+            members,
+        });
     }
 
-    for rk in file.disabled_recipes {
-        req.disabled_recipes.insert(resolve_recipe(&rk)?);
+    for (item_key, proc_keys) in file.recipe_overrides {
+        let item = resolve_item(&item_key)?;
+        let mut pids = Vec::with_capacity(proc_keys.len());
+        for pk in proc_keys {
+            pids.push(resolve_process(&pk, &req.custom_composites)?);
+        }
+        req.recipe_overrides.insert(item, pids);
+    }
+
+    for pk in file.disabled_recipes {
+        req.disabled_recipes
+            .insert(resolve_process(&pk, &req.custom_composites)?);
     }
 
     for ik in file.external_inputs {
@@ -123,12 +152,30 @@ fn resolve_item(input: &str) -> Result<ItemId> {
         .ok_or_else(|| anyhow!("未找到物品「{input}」（可用 `aic data items` 查询）"))
 }
 
-/// 解析配方英文 ID 或中文名。
-fn resolve_recipe(input: &str) -> Result<RecipeId> {
+/// 解析原子配方英文 ID 或中文名。
+fn resolve_atomic_recipe(input: &str) -> Result<RecipeId> {
     CATALOG
         .find_recipe(input)
         .map(|r| r.id)
-        .ok_or_else(|| anyhow!("未找到配方「{input}」（可用 `aic data recipes` 查询）"))
+        .ok_or_else(|| anyhow!("未找到原子配方「{input}」（可用 `aic data recipes` 查询）"))
+}
+
+/// 解析工艺单元标识（优先匹配自定义组合，其次内置组合，再匹配原子配方）。
+fn resolve_process(input: &str, custom: &[CustomCompositeRecipe]) -> Result<ProcessId> {
+    let q = input.trim();
+    if let Some(found) = custom
+        .iter()
+        .find(|c| c.id.eq_ignore_ascii_case(q) || c.name == q)
+    {
+        return Ok(ProcessId::Composite(found.id.clone()));
+    }
+    if let Some(comp) = CATALOG.find_composite_recipe(q) {
+        return Ok(ProcessId::Composite(comp.id.to_string()));
+    }
+    CATALOG
+        .find_recipe(q)
+        .map(|r| ProcessId::Atomic(r.id))
+        .ok_or_else(|| anyhow!("未找到配方或组合配方「{input}」（可用 `aic data recipes` 查询）"))
 }
 
 /// 解析建筑英文 ID 或中文名。

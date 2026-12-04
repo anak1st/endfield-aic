@@ -3,7 +3,7 @@ use crate::common::{GameVersion, ItemAmount};
 use crate::items::ItemId;
 use crate::recipes::{EnvironmentKind, EnvironmentRequirement, RecipeDef, RecipeId, RecipeKind};
 
-/// 明/晦/衡最高阶阵列原地转化配方（4阶明/晦 100% 转化，2阶衡 80% 转化 + 20% 原材料返料）。
+/// 明/晦/衡阵列直穿转化配方（4阶明/晦 100% 转化，1阶衡 40% 转化 + 60% 原材料返料）。
 pub const RECIPES: &[RecipeDef] = &[
     RecipeDef {
         id: RecipeId::FormLuminariteT4,
@@ -52,11 +52,11 @@ pub const RECIPES: &[RecipeDef] = &[
         }),
     },
     RecipeDef {
-        id: RecipeId::FormEquiraniteT2,
-        name: "衡息壤（2阶阵列·衡 80%）",
+        id: RecipeId::FormEquiraniteT1,
+        name: "衡息壤（1阶阵列·衡 40%）",
         kind: RecipeKind::Formation,
         introduced_in: GameVersion::V1_7,
-        buildings: &[BuildingId::EArrayT2],
+        buildings: &[BuildingId::EArrayT1],
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 10.0,
         inputs: &[ItemAmount {
@@ -66,18 +66,18 @@ pub const RECIPES: &[RecipeDef] = &[
         outputs: &[
             ItemAmount {
                 item: ItemId::Equiranite,
-                amount: 0.8,
+                amount: 0.4,
             },
             ItemAmount {
                 item: ItemId::Xiranite,
-                amount: 0.2,
+                amount: 0.6,
             },
         ],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: EnvironmentKind::DualProjection,
             emitter: BuildingId::BipolarForgeOfLuminance,
-            units: 4,
+            units: 2,
         }),
     },
     RecipeDef {
@@ -127,11 +127,11 @@ pub const RECIPES: &[RecipeDef] = &[
         }),
     },
     RecipeDef {
-        id: RecipeId::FormEqupriumT2,
-        name: "衡铜（2阶阵列·衡 80%）",
+        id: RecipeId::FormEqupriumT1,
+        name: "衡铜（1阶阵列·衡 40%）",
         kind: RecipeKind::Formation,
         introduced_in: GameVersion::V1_7,
-        buildings: &[BuildingId::EArrayT2],
+        buildings: &[BuildingId::EArrayT1],
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 10.0,
         inputs: &[ItemAmount {
@@ -141,18 +141,18 @@ pub const RECIPES: &[RecipeDef] = &[
         outputs: &[
             ItemAmount {
                 item: ItemId::Equprium,
-                amount: 0.8,
+                amount: 0.4,
             },
             ItemAmount {
                 item: ItemId::Cuprium,
-                amount: 0.2,
+                amount: 0.6,
             },
         ],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: EnvironmentKind::DualProjection,
             emitter: BuildingId::BipolarForgeOfLuminance,
-            units: 4,
+            units: 2,
         }),
     },
 ];

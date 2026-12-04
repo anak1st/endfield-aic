@@ -29,6 +29,7 @@ pub use catalog::{CATALOG, Catalog};
 pub use common::{Direction, GameVersion, ItemAmount, RateAmount};
 pub use items::{ItemCategory, ItemDef, ItemId, ItemMatter};
 pub use recipes::{
-    EnvironmentKind, EnvironmentRequirement, PriorityRule, RecipeDef, RecipeId, RecipeKind,
+    CompositeMember, CompositeRecipeDef, EnvironmentKind, EnvironmentRequirement, PriorityRule,
+    RecipeDef, RecipeId, RecipeKind,
 };
 pub use regions::{BaseAreaDef, BaseKind, RegionDef, RegionId, WarehouseBusSpec};

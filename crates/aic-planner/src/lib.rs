@@ -18,13 +18,14 @@ pub use environment::EnvironmentAllocation;
 pub use error::PlanError;
 pub use graph::{
     DependencyGraph, GraphEdge, GraphEdgeKind, GraphNode, GraphNodeKind, TreeFoldTag, TreeNode,
-    TreeNodeKind,
+    TreeNodeKind, TreeRecipePart,
 };
 pub use report::{
-    BuildingBomEntry, ByproductSurplus, ItemFlowRole, ItemFlowSummary, PlanResult, PlanWarning,
-    PowerSummary, RecipeSummary, ResourceUsage, WarningLevel,
+    BuildingBomEntry, ByproductSurplus, FormationItemLane, FormationLaneSummary, ItemFlowRole,
+    ItemFlowSummary, PlanResult, PlanWarning, PowerSummary, RecipeSummary, ResourceUsage,
+    WarningLevel,
 };
-pub use request::{PlanRequest, PlanTarget};
+pub use request::{CustomCompositeRecipe, PlanRequest, PlanTarget, ProcessId};
 
 use crate::request::EffectiveRules;
 
@@ -32,7 +33,7 @@ use crate::request::EffectiveRules;
 pub fn plan(request: &PlanRequest) -> Result<PlanResult, PlanError> {
     let rules = EffectiveRules::build(request)?;
     let solved = resolver::solve(request, &rules)?;
-    let dep_graph = graph::build_graph(&solved);
+    let dep_graph = graph::build_graph(&solved, &rules);
     let tree_roots = graph::build_tree(&solved, &rules);
     Ok(report::build_report(&solved, &rules, dep_graph, tree_roots))
 }

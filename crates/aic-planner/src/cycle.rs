@@ -1,40 +1,44 @@
 //! 循环依赖检测（DFS）与闭环诊断辅助。
-//!
-//! 用于在迭代求解未收敛时定位循环依赖链，并识别稳态解中存在的正增益闭环成员。
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
-use aic_data::{CATALOG, ItemId, RecipeId};
+use aic_data::{CATALOG, ItemId};
 
-/// 容差阈值。
+use crate::request::{EffectiveRules, ProcessId};
+
 const EPS: f64 = 1e-9;
 
-/// 在当前活跃配方分配图上执行 DFS，查找并格式化第一条环路描述（用于未收敛错误诊断）。
+/// 在当前活跃工艺分配图上执行 DFS，查找并格式化第一条环路描述。
 pub(crate) fn describe_active_cycle(
-    alloc: &BTreeMap<(ItemId, RecipeId), f64>,
+    alloc: &BTreeMap<(ItemId, ProcessId), f64>,
+    rules: &EffectiveRules,
 ) -> Option<String> {
-    // 构建有向邻接表：物品 -> [(选用配方, 净依赖上游物品)]
-    let mut adj: BTreeMap<ItemId, Vec<(RecipeId, ItemId)>> = BTreeMap::new();
-    for (&(item, rid), &machines) in alloc {
-        if machines <= EPS {
+    let mut adj: BTreeMap<ItemId, Vec<(String, ItemId)>> = BTreeMap::new();
+    for ((item, pid), &scale) in alloc {
+        if scale <= EPS {
             continue;
         }
-        let recipe = CATALOG.recipe(rid);
-        for input in recipe.inputs {
-            let net_in = recipe.input_rate_per_min(input.item) - recipe.output_rate_per_min(input.item);
+        let proc_def = rules.process(pid);
+        for &(in_item, net_in) in &proc_def.net_inputs {
             if net_in > EPS {
-                adj.entry(item).or_default().push((rid, input.item));
+                adj.entry(*item)
+                    .or_default()
+                    .push((proc_def.name.clone(), in_item));
             }
         }
-        for act in recipe.activation_inputs {
-            if act.per_min > EPS {
-                adj.entry(item).or_default().push((rid, act.item));
+        for &(rid, _) in &proc_def.members {
+            for act in CATALOG.recipe(rid).activation_inputs {
+                if act.per_min > EPS {
+                    adj.entry(*item)
+                        .or_default()
+                        .push((proc_def.name.clone(), act.item));
+                }
             }
         }
     }
 
-    let mut state: BTreeMap<ItemId, u8> = BTreeMap::new(); // 0=未访问, 1=栈中, 2=已完成
-    let mut stack: Vec<(ItemId, Option<RecipeId>)> = Vec::new();
+    let mut state: BTreeMap<ItemId, u8> = BTreeMap::new();
+    let mut stack: Vec<(ItemId, Option<String>)> = Vec::new();
 
     for &start in adj.keys() {
         if *state.get(&start).unwrap_or(&0) != 0 {
@@ -49,31 +53,30 @@ pub(crate) fn describe_active_cycle(
 
 fn dfs_cycle(
     u: ItemId,
-    adj: &BTreeMap<ItemId, Vec<(RecipeId, ItemId)>>,
+    adj: &BTreeMap<ItemId, Vec<(String, ItemId)>>,
     state: &mut BTreeMap<ItemId, u8>,
-    stack: &mut Vec<(ItemId, Option<RecipeId>)>,
+    stack: &mut Vec<(ItemId, Option<String>)>,
 ) -> Option<String> {
     state.insert(u, 1);
     if let Some(neighbors) = adj.get(&u) {
-        for &(rid, v) in neighbors {
-            stack.push((u, Some(rid)));
-            match *state.get(&v).unwrap_or(&0) {
+        for (proc_name, v) in neighbors {
+            stack.push((u, Some(proc_name.clone())));
+            match *state.get(v).unwrap_or(&0) {
                 0 => {
-                    if let Some(found) = dfs_cycle(v, adj, state, stack) {
+                    if let Some(found) = dfs_cycle(*v, adj, state, stack) {
                         return Some(found);
                     }
                 }
                 1 => {
-                    // 回溯提取环路片段并转为可读中文链路。
-                    if let Some(pos) = stack.iter().position(|(item, _)| *item == v) {
+                    if let Some(pos) = stack.iter().position(|(item, _)| *item == *v) {
                         let mut parts = Vec::new();
-                        for &(item, r_opt) in &stack[pos..] {
-                            let item_name = CATALOG.item(item).name;
-                            if let Some(r) = r_opt {
-                                parts.push(format!("{item_name} ─[{}]→", CATALOG.recipe(r).name));
+                        for (item, name_opt) in &stack[pos..] {
+                            let item_name = CATALOG.item(*item).name;
+                            if let Some(name) = name_opt {
+                                parts.push(format!("{item_name} ─[{name}]→"));
                             }
                         }
-                        parts.push(CATALOG.item(v).name.to_string());
+                        parts.push(CATALOG.item(*v).name.to_string());
                         return Some(parts.join(" "));
                     }
                 }
@@ -84,59 +87,4 @@ fn dfs_cycle(
     }
     state.insert(u, 2);
     None
-}
-
-/// 收集在稳态活跃分配中参与了有向环路的物品集合。
-#[allow(dead_code)]
-pub(crate) fn collect_cycle_items(alloc: &BTreeMap<(ItemId, RecipeId), f64>) -> BTreeSet<ItemId> {
-    let mut adj: BTreeMap<ItemId, BTreeSet<ItemId>> = BTreeMap::new();
-    for (&(item, rid), &machines) in alloc {
-        if machines <= EPS {
-            continue;
-        }
-        let recipe = CATALOG.recipe(rid);
-        for input in recipe.inputs {
-            let net_in = recipe.input_rate_per_min(input.item) - recipe.output_rate_per_min(input.item);
-            if net_in > EPS {
-                adj.entry(item).or_default().insert(input.item);
-            }
-        }
-    }
-
-    // 对每个活跃物品做可达性检查：若能沿有向边回到自身，则属于环路成员。
-    let mut in_cycle = BTreeSet::new();
-    for &start in adj.keys() {
-        let mut visited = BTreeSet::new();
-        let mut queue = Vec::new();
-        if let Some(first_hop) = adj.get(&start) {
-            for &next in first_hop {
-                if next == start {
-                    in_cycle.insert(start);
-                    break;
-                }
-                if visited.insert(next) {
-                    queue.push(next);
-                }
-            }
-        }
-        while let Some(curr) = queue.pop() {
-            if curr == start {
-                in_cycle.insert(start);
-                break;
-            }
-            if let Some(nexts) = adj.get(&curr) {
-                for &n in nexts {
-                    if n == start {
-                        in_cycle.insert(start);
-                        queue.clear();
-                        break;
-                    }
-                    if visited.insert(n) {
-                        queue.push(n);
-                    }
-                }
-            }
-        }
-    }
-    in_cycle
 }

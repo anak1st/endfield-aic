@@ -206,10 +206,10 @@ define_id_enum! {
         // 明晦阵列
         FormLuminariteT4 => "form_luminarite_t4",
         FormTurbidariteT4 => "form_turbidarite_t4",
-        FormEquiraniteT2 => "form_equiranite_t2",
+        FormEquiraniteT1 => "form_equiranite_t1",
         FormLuminCuprium => "form_lumin_cuprium",
         FormTurbidCuprium => "form_turbid_cuprium",
-        FormEqupriumT2 => "form_equprium_t2",
+        FormEqupriumT1 => "form_equprium_t1",
 
         // 热能池发电
         BurnOriginiumOre => "burn_originium_ore",

@@ -81,8 +81,8 @@ pub const FUNCTIONAL_BUILDINGS: &[BuildingDef] = &[
         overflow: OverflowPolicy::Block,
     },
     BuildingDef {
-        id: BuildingId::EArrayT2,
-        name: "2阶阵列·衡",
+        id: BuildingId::EArrayT1,
+        name: "1阶阵列·衡",
         category: BuildingCategory::Functional,
         introduced_in: GameVersion::V1_7,
         modes: MODES_NORMAL,

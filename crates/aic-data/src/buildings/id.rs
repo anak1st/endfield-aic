@@ -56,6 +56,6 @@ define_id_enum! {
         BipolarForgeOfLuminance => "bipolar_forge_of_luminance",
         LArrayT4 => "l_array_t4",
         TArrayT4 => "t_array_t4",
-        EArrayT2 => "e_array_t2",
+        EArrayT1 => "e_array_t1",
     }
 }

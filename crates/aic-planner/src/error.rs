@@ -16,10 +16,15 @@ pub enum PlanError {
 
     /// 用户覆写的配方并不能净产出指定目标物品。
     #[error("配方「{recipe}」无法净产出物品「{item}」，不能作为该物品的优先配方")]
-    InvalidRecipeOverride {
-        item: &'static str,
-        recipe: &'static str,
-    },
+    InvalidRecipeOverride { item: &'static str, recipe: String },
+
+    /// 用户自定义组合配方参数非法。
+    #[error("自定义组合配方「{name}」配置非法：{reason}")]
+    InvalidCompositeRecipe { name: String, reason: String },
+
+    /// 配方覆写引用了未定义的组合配方标识。
+    #[error("未找到组合配方「{id}」")]
+    UnknownCompositeRecipe { id: String },
 
     /// 用户指定的物品在当前地区与规则下没有任何可用生产路线。
     #[error("地区「{region}」中物品「{item}」没有可用生产配方（请检查地区管道限制或禁用配方设置）")]

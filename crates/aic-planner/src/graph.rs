@@ -1,9 +1,9 @@
-//! 轻量依赖图与树形展示视图构建器（零 `petgraph` 依赖）。
+//! 轻量依赖图与统一多树视图构建器。
 //!
 //! 职责：
-//! 1. 将稳态流量解整理为紧凑的 `DependencyGraph`（节点、有向流量边、Kahn 拓扑分层）；
-//! 2. 生成面向终端多列依赖树与交互 TUI 的 `TreeNode` 层次结构，自动对多分支共享节点
-//!    与正增益回流环路打上 `(*)` / `(↻)` 折叠标记，防止树展开爆炸或死循环。
+//! 1. 将底层原子配方稳态解整理为紧凑的 `DependencyGraph`（节点、流量边、Kahn 拓扑分层）；
+//! 2. 按规划器统一调度的工艺单元（原子配方 / 组合配方）构建统一多树 `Vec<TreeNode>`，
+//!    自动将多处共用的非叶中间产物独立成树并按从下游到上游顺序排列。
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -11,7 +11,7 @@ use aic_data::{BuildingId, CATALOG, ItemId, ItemMatter, RecipeId, RecipeKind};
 use serde::{Deserialize, Serialize};
 
 use crate::environment::safe_ceil;
-use crate::request::EffectiveRules;
+use crate::request::{EffectiveRules, ProcessId};
 use crate::resolver::SolvedFlows;
 
 const EPS: f64 = 1e-9;
@@ -20,7 +20,7 @@ const EPS: f64 = 1e-9;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum GraphNodeKind {
-    /// 源头资源采集节点（矿机、水泵、气泵）。
+    /// 源头资源采集节点。
     Extraction,
     /// 常规工艺制造或阵列转化节点。
     Crafting,
@@ -30,18 +30,18 @@ pub enum GraphNodeKind {
     ExternalOrUnmet,
 }
 
-/// 依赖图中的单个逻辑节点（对应一条活跃配方或外部来源）。
+/// 依赖图中的单个逻辑节点（对应一条活跃原子配方或外部来源）。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GraphNode {
     /// 节点紧凑整数索引。
     pub id: usize,
-    /// 节点唯一文本键（用于 Mermaid / DOT 导出）。
+    /// 节点唯一文本键。
     pub key: String,
     /// 节点中文展示名称。
     pub label: String,
     /// 节点类别。
     pub kind: GraphNodeKind,
-    /// 对应配方标识（外部直供节点为 `None`）。
+    /// 对应配方标识（外部直供或欠缺节点为 `None`）。
     pub recipe: Option<RecipeId>,
     /// 对应默认执行建筑标识。
     pub building: Option<BuildingId>,
@@ -99,9 +99,9 @@ pub struct DependencyGraph {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TreeNodeKind {
-    /// 常规物品需求节点（关联单条配方或作为多路线聚合父节点）。
+    /// 常规物品需求节点（原子配方、组合配方或多路线聚合父节点）。
     Item,
-    /// 同一物品拆分为多条配方路线时的单条子路线。
+    /// 同一物品拆分为多条工艺路线时的单条子路线。
     RecipeBranch,
     /// 独立激活消耗子节点。
     ActivationInput,
@@ -119,14 +119,29 @@ pub enum TreeNodeKind {
 pub enum TreeFoldTag {
     /// 完整展开节点，无折叠。
     None,
-    /// 该中间产物已在上方展开过，此处折叠引用 `(*)`。
+    /// 共享中间产物折叠引用 `(*)`。
     SharedRef,
-    /// 命中正增益或回流闭环，停止递归展开 `(↻)`。
+    /// 命中闭环，停止递归展开 `(↻)`。
     CycleRef,
-    /// 触碰地区建筑上限并已截断回退至下一顺位 `[触顶]`。
+    /// 触碰地区建筑上限并已截断回退 `[触顶]`。
     Capped,
-    /// 该物品未能被可用配方或副产完全满足 `[缺口]`。
+    /// 供给不足 `[缺口]`。
     Unmet,
+}
+
+/// 组合配方节点中的单条成员原子配方与设备台数明细。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TreeRecipePart {
+    /// 成员原子配方标识。
+    pub recipe: RecipeId,
+    /// 成员配方中文名。
+    pub recipe_name: String,
+    /// 执行建筑标识。
+    pub building: BuildingId,
+    /// 建筑中文名。
+    pub building_name: String,
+    /// 该成员配方在本节点分摊的理论台数。
+    pub machines: f64,
 }
 
 /// 面向无框线多列依赖树渲染的树节点。
@@ -142,16 +157,19 @@ pub struct TreeNode {
     pub rate_per_min: Option<f64>,
     /// 物品形态（用于折算传送带 30/min 或管道 120/min）。
     pub matter: Option<ItemMatter>,
-    /// 关联配方标识。
+    /// 关联原子配方标识（组合配方或多路线聚合为 `None`）。
     pub recipe: Option<RecipeId>,
-    /// 配方中文名。
+    /// 选用工艺中文名（原子配方名或组合配方名）。
     pub recipe_name: Option<String>,
-    /// 关联建筑标识。
+    /// 关联执行建筑标识（组合配方为 `None`）。
     pub building: Option<BuildingId>,
     /// 建筑中文名。
     pub building_name: Option<String>,
-    /// 本分支分摊的理论设备台数。
+    /// 原子配方分摊的理论设备台数。
     pub machines: Option<f64>,
+    /// 组合配方节点包含的成员原子配方与台数明细（原子配方节点为空）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub combined_recipes: Vec<TreeRecipePart>,
     /// 本节点附带的折叠/状态标记。
     pub tag: TreeFoldTag,
     /// 可选补充备注。
@@ -160,13 +178,13 @@ pub struct TreeNode {
     pub children: Vec<TreeNode>,
 }
 
-/// 根据稳态解构建完整依赖图（含 Kahn 拓扑分层）。
-pub(crate) fn build_graph(solved: &SolvedFlows) -> DependencyGraph {
+/// 根据底层原子配方稳态解构建完整依赖图（含 Kahn 拓扑分层）。
+pub(crate) fn build_graph(solved: &SolvedFlows, _rules: &EffectiveRules) -> DependencyGraph {
     let mut nodes: Vec<GraphNode> = Vec::new();
     let mut recipe_to_node: BTreeMap<RecipeId, usize> = BTreeMap::new();
     let mut external_to_node: BTreeMap<ItemId, usize> = BTreeMap::new();
 
-    // 1. 注册所有活跃配方节点（生产 + 环境维持）。
+    // 1. 注册全部活跃原子配方节点（生产 + 环境维持）。
     for (&rid, &machines) in &solved.recipe_machines {
         if machines <= EPS {
             continue;
@@ -221,10 +239,9 @@ pub(crate) fn build_graph(solved: &SolvedFlows) -> DependencyGraph {
         external_to_node.insert(item, id);
     }
 
-    // 3. 统计每种物品的各个供给节点及其总产出量，用于按比例连边。
-    //    suppliers[item] = [(node_id, output_rate, is_byproduct)]
+    // 3. 统计每种物品的各个供给节点及其产出速率。
     let mut suppliers: BTreeMap<ItemId, Vec<(usize, f64, bool)>> = BTreeMap::new();
-    for (&(primary_item, rid), &machines) in &solved.allocations {
+    for (&rid, &machines) in &solved.prod_recipe_machines {
         if machines <= EPS {
             continue;
         }
@@ -232,14 +249,15 @@ pub(crate) fn build_graph(solved: &SolvedFlows) -> DependencyGraph {
             continue;
         };
         let recipe = CATALOG.recipe(rid);
+        let primary_item = recipe.outputs.first().map(|o| o.item);
         for out in recipe.outputs {
             let net_out = recipe.output_rate_per_min(out.item) - recipe.input_rate_per_min(out.item);
             if net_out > EPS {
-                suppliers.entry(out.item).or_default().push((
-                    node_id,
-                    machines * net_out,
-                    out.item != primary_item,
-                ));
+                let is_byp = primary_item.is_some_and(|p| p != out.item);
+                suppliers
+                    .entry(out.item)
+                    .or_default()
+                    .push((node_id, machines * net_out, is_byp));
             }
         }
     }
@@ -268,7 +286,7 @@ pub(crate) fn build_graph(solved: &SolvedFlows) -> DependencyGraph {
         }
     }
 
-    // 4. 构建有向边：对每个消费节点的工艺输入、激活输入和环境维持输入，按供给占比连边。
+    // 4. 构建有向边：对每个消费节点的工艺输入、激活输入与环境维持输入按供给占比连边。
     let mut edge_map: BTreeMap<(usize, usize, ItemId, u8), (f64, GraphEdgeKind)> = BTreeMap::new();
 
     let mut add_consumer_edges =
@@ -346,7 +364,7 @@ pub(crate) fn build_graph(solved: &SolvedFlows) -> DependencyGraph {
         })
         .collect();
 
-    // 5. Kahn 拓扑分层（若存在正增益环路，将剩余环内节点统一归入下一层并保持确定性顺序）。
+    // 5. Kahn 拓扑分层。
     let n = nodes.len();
     let mut indeg = vec![0usize; n];
     let mut adj: Vec<Vec<usize>> = vec![Vec::new(); n];
@@ -408,7 +426,8 @@ pub(crate) fn build_graph(solved: &SolvedFlows) -> DependencyGraph {
 /// 构建面向无框线多列依赖树展示的统一多树根节点列表。
 ///
 /// - 顶层目标产物、环境维持与被多处共用的非叶中间产物统一作为平级根节点输出；
-/// - 引用共享中间产物处直接折叠，各共享子树按从下游到上游的依赖顺序排在下方完整展开。
+/// - 原子配方与组合配方均作为统一工艺单元直接展开；
+/// - 引用共享中间产物处直接折叠为 `(*) 见下`，各共享子树按从下游到上游顺序排在下方。
 pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> Vec<TreeNode> {
     let analysis = analyze_item_graph(solved, rules);
     let mut expanded_items: BTreeSet<ItemId> = BTreeSet::new();
@@ -489,6 +508,7 @@ pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> Vec<Tr
                 building: Some(alloc.emitter),
                 building_name: Some(alloc.emitter_name.clone()),
                 machines: Some(f64::from(alloc.emitter_count)),
+                combined_recipes: Vec::new(),
                 tag: TreeFoldTag::None,
                 note: Some("环境维持".to_string()),
                 children: input_children,
@@ -505,6 +525,7 @@ pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> Vec<Tr
             building: None,
             building_name: None,
             machines: None,
+            combined_recipes: Vec::new(),
             tag: TreeFoldTag::None,
             note: None,
             children: env_children,
@@ -543,7 +564,7 @@ pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> Vec<Tr
     roots
 }
 
-/// 递归展开单个物品分支，按该物品在全局解中的供给构成（副产抵扣 + 各顺位配方 + 外部/缺口）等比分摊。
+/// 递归展开单个物品分支，按该物品在全局解中的供给构成（副产抵扣 + 各顺位工艺 + 外部/缺口）等比分摊。
 #[allow(clippy::too_many_arguments)]
 fn expand_item_node(
     item: ItemId,
@@ -575,13 +596,14 @@ fn expand_item_node(
             building: None,
             building_name: None,
             machines: None,
+            combined_recipes: Vec::new(),
             tag: TreeFoldTag::CycleRef,
             note: Some("闭环回流".to_string()),
             children: Vec::new(),
         };
     }
 
-    // 2. 独立抽取的共享中间产物：在引用处直接折叠指向共享产线，仅在共享产线根节点处完整展开。
+    // 2. 独立抽取的共享中间产物：引用处直接折叠指向下方独立树。
     if !is_hoisted_root && analysis.hoisted_items.contains(&item) {
         return TreeNode {
             kind: TreeNodeKind::Item,
@@ -594,6 +616,7 @@ fn expand_item_node(
             building: None,
             building_name: None,
             machines: None,
+            combined_recipes: Vec::new(),
             tag: TreeFoldTag::SharedRef,
             note: Some("见下".to_string()),
             children: Vec::new(),
@@ -609,64 +632,47 @@ fn expand_item_node(
             .get(&item)
             .map_or(0.0, |sf| sf.shortfall);
 
-    let recipe_shares = collect_recipe_shares(item, solved, rules);
+    let process_shares = collect_process_shares(item, solved, rules);
 
     let total_supply = byp_used
         + ext_sup
         + unmet
-        + recipe_shares.iter().map(|(_, r, _)| *r).sum::<f64>();
+        + process_shares.iter().map(|(_, r, _)| *r).sum::<f64>();
 
-    // 若该物品为正增益循环入口，将父节点传入的净外供需求乘以毛/净系数以保持子树台数自洽。
     let cycle_mult = *analysis.cycle_ratios.get(&item).unwrap_or(&1.0);
     let effective_gross_rate = branch_rate * cycle_mult;
 
-    // 判断是否为最底层无子节点的纯采集叶子。
-    let is_single_extraction = is_simple_leaf_shares(byp_used, ext_sup, unmet, &recipe_shares);
+    let is_simple_leaf = is_simple_leaf_shares(byp_used, ext_sup, unmet, &process_shares, rules);
 
     // 4. 兜底折叠：未被抽取但已在其他位置展开的非叶节点，仍折叠避免重复展开。
-    if !is_single_extraction && !is_hoisted_root && expanded_items.contains(&item) {
-        let (recipe, recipe_name, building, building_name, machines) =
-            if recipe_shares.len() == 1 && total_supply > EPS {
-                let (rid, _, total_m) = recipe_shares[0];
-                let r = CATALOG.recipe(rid);
-                let b = r.default_building();
-                (
-                    Some(rid),
-                    Some(r.name.to_string()),
-                    Some(b),
-                    Some(CATALOG.building(b).name.to_string()),
-                    Some(total_m * (effective_gross_rate / total_supply)),
-                )
-            } else {
-                (None, None, None, None, None)
-            };
-
+    if !is_simple_leaf && !is_hoisted_root && expanded_items.contains(&item) {
         return TreeNode {
             kind: TreeNodeKind::Item,
             item: Some(item),
             label,
             rate_per_min: Some(branch_rate),
             matter: Some(item_def.matter),
-            recipe,
-            recipe_name,
-            building,
-            building_name,
-            machines,
+            recipe: None,
+            recipe_name: None,
+            building: None,
+            building_name: None,
+            machines: None,
+            combined_recipes: Vec::new(),
             tag: TreeFoldTag::SharedRef,
             note: Some("见上".to_string()),
             children: Vec::new(),
         };
     }
 
-    if !is_single_extraction {
+    if !is_simple_leaf {
         expanded_items.insert(item);
     }
 
-    // 5. 单一来源情形：直接扁平挂在当前物品行上，避免多余嵌套。
+    // 5. 单一来源情形：直接扁平挂在当前物品行上。
     let source_count = usize::from(byp_used > EPS)
         + usize::from(ext_sup > EPS)
         + usize::from(unmet > EPS)
-        + recipe_shares.len();
+        + process_shares.len();
 
     if source_count == 0 || (source_count == 1 && (ext_sup > EPS || unmet > EPS)) {
         let is_ext = ext_sup > EPS;
@@ -681,6 +687,7 @@ fn expand_item_node(
             building: None,
             building_name: None,
             machines: None,
+            combined_recipes: Vec::new(),
             tag: if is_ext {
                 TreeFoldTag::None
             } else {
@@ -703,65 +710,36 @@ fn expand_item_node(
             building: None,
             building_name: None,
             machines: None,
+            combined_recipes: Vec::new(),
             tag: TreeFoldTag::None,
             note: None,
             children: Vec::new(),
         };
     }
 
-    if source_count == 1 && recipe_shares.len() == 1 {
-        let (rid, total_out, total_m) = recipe_shares[0];
-        let scale = if total_out > EPS {
-            effective_gross_rate / total_out
+    if source_count == 1 && process_shares.len() == 1 {
+        let (pid, total_out, total_scale) = &process_shares[0];
+        let ratio = if *total_out > EPS {
+            effective_gross_rate / *total_out
         } else {
             0.0
         };
-        let branch_machines = total_m * scale;
-        let r = CATALOG.recipe(rid);
-        let b = r.default_building();
-
-        ancestors.push(item);
-        let children = expand_recipe_inputs(
-            rid,
-            branch_machines,
-            total_m,
+        let branch_scale = *total_scale * ratio;
+        return build_process_tree_node(
+            TreeNodeKind::Item,
+            item,
+            label,
+            branch_rate,
+            effective_gross_rate,
+            cycle_mult,
+            pid,
+            branch_scale,
             solved,
             rules,
             analysis,
             ancestors,
             expanded_items,
         );
-        ancestors.pop();
-
-        let note = if cycle_mult > 1.0 + 1e-4 {
-            Some(format!("闭环毛产 {:.0}/min", effective_gross_rate))
-        } else {
-            self_return_note(r)
-        };
-        let is_capped = solved
-            .truncations
-            .iter()
-            .any(|t| t.item == item && t.recipe == rid);
-
-        return TreeNode {
-            kind: TreeNodeKind::Item,
-            item: Some(item),
-            label,
-            rate_per_min: Some(branch_rate),
-            matter: Some(item_def.matter),
-            recipe: Some(rid),
-            recipe_name: Some(r.name.to_string()),
-            building: Some(b),
-            building_name: Some(CATALOG.building(b).name.to_string()),
-            machines: Some(branch_machines),
-            tag: if is_capped {
-                TreeFoldTag::Capped
-            } else {
-                TreeFoldTag::None
-            },
-            note,
-            children,
-        };
     }
 
     // 6. 多来源拆分情形。
@@ -785,54 +763,32 @@ fn expand_item_node(
             building: None,
             building_name: None,
             machines: None,
+            combined_recipes: Vec::new(),
             tag: TreeFoldTag::None,
             note: None,
             children: Vec::new(),
         });
     }
 
-    for (rid, out_rate, total_m) in recipe_shares {
-        let r = CATALOG.recipe(rid);
-        let b = r.default_building();
-        let sub_rate = out_rate * ratio;
-        let sub_machines = total_m * ratio;
-        let sub_children = expand_recipe_inputs(
-            rid,
-            sub_machines,
-            total_m,
+    for (pid, out_rate, total_scale) in &process_shares {
+        let proc_def = rules.process(pid);
+        let sub_rate = *out_rate * ratio;
+        let sub_scale = *total_scale * ratio;
+        children.push(build_process_tree_node(
+            TreeNodeKind::RecipeBranch,
+            item,
+            format!("路线：{}", proc_def.name),
+            sub_rate,
+            sub_rate,
+            1.0,
+            pid,
+            sub_scale,
             solved,
             rules,
             analysis,
             ancestors,
             expanded_items,
-        );
-        let trunc = solved
-            .truncations
-            .iter()
-            .find(|t| t.item == item && t.recipe == rid);
-        let note = match (trunc, self_return_note(r)) {
-            (Some(t), _) => Some(format!("上限 {} 台截断", t.limit)),
-            (None, other) => other,
-        };
-        children.push(TreeNode {
-            kind: TreeNodeKind::RecipeBranch,
-            item: Some(item),
-            label: format!("路线：{}", r.name),
-            rate_per_min: Some(sub_rate),
-            matter: Some(item_def.matter),
-            recipe: Some(rid),
-            recipe_name: Some(r.name.to_string()),
-            building: Some(b),
-            building_name: Some(CATALOG.building(b).name.to_string()),
-            machines: Some(sub_machines),
-            tag: if trunc.is_some() {
-                TreeFoldTag::Capped
-            } else {
-                TreeFoldTag::None
-            },
-            note,
-            children: sub_children,
-        });
+        ));
     }
 
     if ext_sup > EPS {
@@ -847,6 +803,7 @@ fn expand_item_node(
             building: None,
             building_name: None,
             machines: None,
+            combined_recipes: Vec::new(),
             tag: TreeFoldTag::None,
             note: None,
             children: Vec::new(),
@@ -873,6 +830,7 @@ fn expand_item_node(
             building: None,
             building_name: None,
             machines: None,
+            combined_recipes: Vec::new(),
             tag: TreeFoldTag::Unmet,
             note: Some(
                 if is_ctrl_shortfall {
@@ -899,34 +857,137 @@ fn expand_item_node(
         building: None,
         building_name: None,
         machines: None,
+        combined_recipes: Vec::new(),
         tag: TreeFoldTag::None,
         note: None,
         children,
     }
 }
 
-/// 展开某条配方的工艺输入与独立激活输入。
+/// 将单个工艺单元（原子配方或组合配方）展开为树节点。
 #[allow(clippy::too_many_arguments)]
-fn expand_recipe_inputs(
-    rid: RecipeId,
-    branch_machines: f64,
-    total_recipe_machines: f64,
+fn build_process_tree_node(
+    kind: TreeNodeKind,
+    item: ItemId,
+    label: String,
+    branch_rate: f64,
+    effective_gross_rate: f64,
+    cycle_mult: f64,
+    pid: &ProcessId,
+    branch_scale: f64,
+    solved: &SolvedFlows,
+    rules: &EffectiveRules,
+    analysis: &ItemTreeAnalysis,
+    ancestors: &mut Vec<ItemId>,
+    expanded_items: &mut BTreeSet<ItemId>,
+) -> TreeNode {
+    let item_def = CATALOG.item(item);
+    let proc_def = rules.process(pid);
+
+    let push_self = kind == TreeNodeKind::Item;
+    if push_self {
+        ancestors.push(item);
+    }
+    let children = expand_process_inputs(
+        pid,
+        branch_scale,
+        solved,
+        rules,
+        analysis,
+        ancestors,
+        expanded_items,
+    );
+    if push_self {
+        ancestors.pop();
+    }
+
+    let trunc = solved
+        .truncations
+        .iter()
+        .find(|t| t.item == item && t.process == *pid);
+
+    let (recipe, building, building_name, machines, combined_recipes, self_ret_note) = match pid {
+        ProcessId::Atomic(rid) => {
+            let r = CATALOG.recipe(*rid);
+            let b = r.default_building();
+            (
+                Some(*rid),
+                Some(b),
+                Some(CATALOG.building(b).name.to_string()),
+                Some(branch_scale),
+                Vec::new(),
+                self_return_note(r),
+            )
+        }
+        ProcessId::Composite(_) => {
+            let parts: Vec<TreeRecipePart> = proc_def
+                .members
+                .iter()
+                .map(|&(rid, ratio)| {
+                    let r = CATALOG.recipe(rid);
+                    let b = r.default_building();
+                    TreeRecipePart {
+                        recipe: rid,
+                        recipe_name: r.name.to_string(),
+                        building: b,
+                        building_name: CATALOG.building(b).name.to_string(),
+                        machines: branch_scale * ratio,
+                    }
+                })
+                .collect();
+            (None, None, None, None, parts, None)
+        }
+    };
+
+    let note = if let Some(t) = trunc {
+        Some(format!("上限 {} 台截断", t.limit))
+    } else if cycle_mult > 1.0 + 1e-4 {
+        Some(format!("闭环毛产 {:.0}/min", effective_gross_rate))
+    } else {
+        self_ret_note
+    };
+
+    TreeNode {
+        kind,
+        item: Some(item),
+        label,
+        rate_per_min: Some(branch_rate),
+        matter: Some(item_def.matter),
+        recipe,
+        recipe_name: Some(proc_def.name.clone()),
+        building,
+        building_name,
+        machines,
+        combined_recipes,
+        tag: if trunc.is_some() {
+            TreeFoldTag::Capped
+        } else {
+            TreeFoldTag::None
+        },
+        note,
+        children,
+    }
+}
+
+/// 展开单个工艺单元（原子或组合）的外部工艺输入与独立激活输入。
+#[allow(clippy::too_many_arguments)]
+fn expand_process_inputs(
+    pid: &ProcessId,
+    branch_scale: f64,
     solved: &SolvedFlows,
     rules: &EffectiveRules,
     analysis: &ItemTreeAnalysis,
     ancestors: &mut Vec<ItemId>,
     expanded_items: &mut BTreeSet<ItemId>,
 ) -> Vec<TreeNode> {
-    let recipe = CATALOG.recipe(rid);
+    let proc_def = rules.process(pid);
     let mut children = Vec::new();
 
-    for input in recipe.inputs {
-        let net_in = recipe.input_rate_per_min(input.item) - recipe.output_rate_per_min(input.item);
+    for &(in_item, net_in) in &proc_def.net_inputs {
         if net_in > EPS {
-            let need = branch_machines * net_in;
             children.push(expand_item_node(
-                input.item,
-                need,
+                in_item,
+                branch_scale * net_in,
                 solved,
                 rules,
                 analysis,
@@ -938,79 +999,91 @@ fn expand_recipe_inputs(
         }
     }
 
-    // 独立激活消耗子节点（按本分支占全局该配方总台数比例分摊展示，确保合计数一致）。
-    if let Some(acts) = solved.auxiliary.activation_by_recipe.get(&rid) {
-        let share = if total_recipe_machines > EPS {
-            (branch_machines / total_recipe_machines).clamp(0.0, 1.0)
-        } else {
-            1.0
-        };
-        for &(act_item, total_act_rate) in acts {
-            let act_rate = total_act_rate * share;
-            if act_rate > EPS {
-                let mut node = expand_item_node(
-                    act_item,
-                    act_rate,
-                    solved,
-                    rules,
-                    analysis,
-                    ancestors,
-                    expanded_items,
-                    Some("[激活]"),
-                    false,
-                );
-                node.kind = TreeNodeKind::ActivationInput;
-                children.push(node);
+    // 合并各成员原子配方按本分支台数占比分摊的独立激活消耗。
+    let mut act_order: Vec<ItemId> = Vec::new();
+    let mut act_totals: BTreeMap<ItemId, f64> = BTreeMap::new();
+    for &(rid, ratio) in &proc_def.members {
+        let branch_m = branch_scale * ratio;
+        let total_m = *solved.prod_recipe_machines.get(&rid).unwrap_or(&0.0);
+        if let Some(acts) = solved.auxiliary.activation_by_recipe.get(&rid) {
+            let share = if total_m > EPS {
+                (branch_m / total_m).clamp(0.0, 1.0)
+            } else {
+                1.0
+            };
+            for &(act_item, total_act_rate) in acts {
+                let act_rate = total_act_rate * share;
+                if act_rate > EPS {
+                    if !act_totals.contains_key(&act_item) {
+                        act_order.push(act_item);
+                    }
+                    *act_totals.entry(act_item).or_insert(0.0) += act_rate;
+                }
             }
         }
+    }
+
+    for act_item in act_order {
+        let act_rate = act_totals[&act_item];
+        let mut node = expand_item_node(
+            act_item,
+            act_rate,
+            solved,
+            rules,
+            analysis,
+            ancestors,
+            expanded_items,
+            Some("[激活]"),
+            false,
+        );
+        node.kind = TreeNodeKind::ActivationInput;
+        children.push(node);
     }
 
     children
 }
 
-/// 依赖树共享节点分析结果（含正增益闭环系数、共享抽树集合与拓扑展示顺序）。
+/// 依赖树共享节点分析结果。
 struct ItemTreeAnalysis {
     /// 正增益闭环物品的「毛产量 / 净外供量」系数。
     cycle_ratios: BTreeMap<ItemId, f64>,
-    /// 需独立抽取为共享产线子树的中间产物集合。
+    /// 需独立成树的共享中间产物集合。
     hoisted_items: BTreeSet<ItemId>,
-    /// 共享中间产线从下游到上游的确定性展示顺序。
+    /// 共享中间产物从下游到上游的确定性展示顺序。
     hoisted_order: Vec<ItemId>,
-    /// 每个物品被下游内部消耗的总速率（不含同环回流）。
+    /// 每个物品被下游工艺内部消耗的总速率（不含同环回流）。
     internal_demand_rates: BTreeMap<ItemId, f64>,
 }
 
-/// 收集某个物品在当前解中的主配方供给份额列表。
-fn collect_recipe_shares(
+/// 收集某个物品在当前解中的主工艺供给份额列表。
+fn collect_process_shares(
     item: ItemId,
     solved: &SolvedFlows,
     rules: &EffectiveRules,
-) -> Vec<(RecipeId, f64, f64)> {
-    let mut recipe_shares: Vec<(RecipeId, f64, f64)> = Vec::new();
-    for &rid in rules.candidates(item) {
-        if let Some(&m) = solved.allocations.get(&(item, rid))
-            && m > EPS
+) -> Vec<(ProcessId, f64, f64)> {
+    let mut shares: Vec<(ProcessId, f64, f64)> = Vec::new();
+    for pid in rules.candidates(item) {
+        if let Some(&scale) = solved.allocations.get(&(item, pid.clone()))
+            && scale > EPS
         {
-            let r = CATALOG.recipe(rid);
-            let out_rate = m * (r.output_rate_per_min(item) - r.input_rate_per_min(item));
+            let out_rate = scale * rules.process(pid).net_output_of(item);
             if out_rate > EPS {
-                recipe_shares.push((rid, out_rate, m));
+                shares.push((pid.clone(), out_rate, scale));
             }
         }
     }
-    for (&(alloc_item, rid), &m) in &solved.allocations {
-        if alloc_item == item
-            && m > EPS
-            && !recipe_shares.iter().any(|(r, _, _)| *r == rid)
+    for ((alloc_item, pid), &scale) in &solved.allocations {
+        if *alloc_item == item
+            && scale > EPS
+            && !shares.iter().any(|(p, _, _)| p == pid)
         {
-            let r = CATALOG.recipe(rid);
-            let out_rate = m * (r.output_rate_per_min(item) - r.input_rate_per_min(item));
+            let out_rate = scale * rules.process(pid).net_output_of(item);
             if out_rate > EPS {
-                recipe_shares.push((rid, out_rate, m));
+                shares.push((pid.clone(), out_rate, scale));
             }
         }
     }
-    recipe_shares
+    shares
 }
 
 /// 判断该物品是否为无子节点的简单叶节点（单一纯采集、纯外部直供、纯副产抵扣或纯缺口）。
@@ -1018,27 +1091,36 @@ fn is_simple_leaf_shares(
     byp_used: f64,
     ext_sup: f64,
     unmet: f64,
-    recipe_shares: &[(RecipeId, f64, f64)],
+    process_shares: &[(ProcessId, f64, f64)],
+    rules: &EffectiveRules,
 ) -> bool {
     let source_count = usize::from(byp_used > EPS)
         + usize::from(ext_sup > EPS)
         + usize::from(unmet > EPS)
-        + recipe_shares.len();
+        + process_shares.len();
     if source_count == 0 {
         return true;
     }
     if source_count > 1 {
         return false;
     }
-    if recipe_shares.len() == 1 {
-        let r = CATALOG.recipe(recipe_shares[0].0);
-        r.inputs.is_empty() && r.activation_inputs.is_empty()
+    if process_shares.len() == 1 {
+        let pid = &process_shares[0].0;
+        let proc_def = rules.process(pid);
+        if proc_def.is_composite() {
+            return false;
+        }
+        let has_act = proc_def
+            .members
+            .iter()
+            .any(|&(rid, _)| !CATALOG.recipe(rid).activation_inputs.is_empty());
+        proc_def.net_inputs.is_empty() && !has_act
     } else {
         true
     }
 }
 
-/// 计算某个物品在稳态解中的总供给规模（含副产抵扣、外部直供、主配方与缺口）。
+/// 计算某个物品在稳态解中的总供给规模。
 fn item_total_supply(item: ItemId, solved: &SolvedFlows, rules: &EffectiveRules) -> f64 {
     let byp_used = *solved.byproduct_used.get(&item).unwrap_or(&0.0);
     let ext_sup = *solved.external_supply.get(&item).unwrap_or(&0.0);
@@ -1047,37 +1129,35 @@ fn item_total_supply(item: ItemId, solved: &SolvedFlows, rules: &EffectiveRules)
             .controlled_shortfalls
             .get(&item)
             .map_or(0.0, |sf| sf.shortfall);
-    let recipe_sum: f64 = collect_recipe_shares(item, solved, rules)
+    let proc_sum: f64 = collect_process_shares(item, solved, rules)
         .into_iter()
         .map(|(_, out_rate, _)| out_rate)
         .sum();
-    byp_used + ext_sup + unmet + recipe_sum
+    byp_used + ext_sup + unmet + proc_sum
 }
 
-/// 分析全图正增益闭环系数、共享中间产物集合及其自顶向下的拓扑顺序。
+/// 在工艺单元层级分析正增益闭环系数、共享中间产物集合及其下游到上游拓扑顺序。
 fn analyze_item_graph(solved: &SolvedFlows, rules: &EffectiveRules) -> ItemTreeAnalysis {
     // 1. 构建物品级有向依赖图：item -> 上游依赖物品集合。
     let mut adj: BTreeMap<ItemId, BTreeSet<ItemId>> = BTreeMap::new();
     let mut gross_out: BTreeMap<ItemId, f64> = BTreeMap::new();
-    let mut recipe_primaries: BTreeMap<RecipeId, BTreeSet<ItemId>> = BTreeMap::new();
-    for (&(item, rid), &m) in &solved.allocations {
-        if m <= EPS {
+    for ((item, pid), &scale) in &solved.allocations {
+        if scale <= EPS {
             continue;
         }
-        recipe_primaries.entry(rid).or_default().insert(item);
-        let r = CATALOG.recipe(rid);
-        let out_rate = m * (r.output_rate_per_min(item) - r.input_rate_per_min(item));
-        *gross_out.entry(item).or_insert(0.0) += out_rate;
-        for input in r.inputs {
-            let net_in = r.input_rate_per_min(input.item) - r.output_rate_per_min(input.item);
+        let proc_def = rules.process(pid);
+        *gross_out.entry(*item).or_insert(0.0) += scale * proc_def.net_output_of(*item);
+        for &(in_item, net_in) in &proc_def.net_inputs {
             if net_in > EPS {
-                adj.entry(item).or_default().insert(input.item);
+                adj.entry(*item).or_default().insert(in_item);
             }
         }
-        if let Some(acts) = solved.auxiliary.activation_by_recipe.get(&rid) {
-            for &(act_item, act_rate) in acts {
-                if act_rate > EPS {
-                    adj.entry(item).or_default().insert(act_item);
+        for &(rid, _) in &proc_def.members {
+            if let Some(acts) = solved.auxiliary.activation_by_recipe.get(&rid) {
+                for &(act_item, act_rate) in acts {
+                    if act_rate > EPS {
+                        adj.entry(*item).or_default().insert(act_item);
+                    }
                 }
             }
         }
@@ -1101,20 +1181,19 @@ fn analyze_item_graph(solved: &SolvedFlows, rules: &EffectiveRules) -> ItemTreeA
         false
     };
 
-    // 2. 计算正增益闭环毛/净系数。
+    // 2. 计算正增益闭环毛/净系数（兼容禁用内置组合后走原子自循环的情形）。
     let mut internal_feedback: BTreeMap<ItemId, f64> = BTreeMap::new();
-    for (&(consumer_item, rid), &m) in &solved.allocations {
-        if m <= EPS {
+    for ((consumer_item, pid), &scale) in &solved.allocations {
+        if scale <= EPS {
             continue;
         }
-        let r = CATALOG.recipe(rid);
-        for input in r.inputs {
-            let net_in = r.input_rate_per_min(input.item) - r.output_rate_per_min(input.item);
+        let proc_def = rules.process(pid);
+        for &(in_item, net_in) in &proc_def.net_inputs {
             if net_in > EPS
-                && consumer_item != input.item
-                && can_reach(input.item, consumer_item)
+                && *consumer_item != in_item
+                && can_reach(in_item, *consumer_item)
             {
-                *internal_feedback.entry(input.item).or_insert(0.0) += m * net_in;
+                *internal_feedback.entry(in_item).or_insert(0.0) += scale * net_in;
             }
         }
     }
@@ -1129,40 +1208,73 @@ fn analyze_item_graph(solved: &SolvedFlows, rules: &EffectiveRules) -> ItemTreeA
         }
     }
 
-    // 3. 统计每个物品的非闭环下游消费配方集合与内部消耗速率。
-    let mut consumer_recipes: BTreeMap<ItemId, BTreeSet<RecipeId>> = BTreeMap::new();
+    // 3. 按活跃工艺与环境维持统计每个物品的非闭环独立消费者集合与内部消耗速率。
+    let mut consumers: BTreeMap<ItemId, BTreeSet<String>> = BTreeMap::new();
     let mut internal_demand_rates: BTreeMap<ItemId, f64> = BTreeMap::new();
-    for (&rid, &m) in &solved.recipe_machines {
-        if m <= EPS {
+
+    for ((primary_item, pid), &scale) in &solved.allocations {
+        if scale <= EPS {
             continue;
         }
-        let r = CATALOG.recipe(rid);
-        let primaries = recipe_primaries.get(&rid);
-        for input in r.inputs {
-            let net_in = r.input_rate_per_min(input.item) - r.output_rate_per_min(input.item);
+        let proc_def = rules.process(pid);
+        let consumer_key = match pid {
+            ProcessId::Atomic(rid) => format!("a:{}", rid.as_str()),
+            ProcessId::Composite(cid) => format!("c:{cid}"),
+        };
+        for &(in_item, net_in) in &proc_def.net_inputs {
             if net_in <= EPS {
                 continue;
             }
-            let is_cycle_feedback = primaries.is_some_and(|ps| {
-                ps.iter()
-                    .any(|&p| p != input.item && can_reach(input.item, p))
-            });
+            let is_cycle_feedback = *primary_item != in_item && can_reach(in_item, *primary_item);
             if !is_cycle_feedback {
-                consumer_recipes.entry(input.item).or_default().insert(rid);
-                *internal_demand_rates.entry(input.item).or_insert(0.0) += m * net_in;
+                consumers
+                    .entry(in_item)
+                    .or_default()
+                    .insert(consumer_key.clone());
+                *internal_demand_rates.entry(in_item).or_insert(0.0) += scale * net_in;
             }
         }
-        if let Some(acts) = solved.auxiliary.activation_by_recipe.get(&rid) {
-            for &(act_item, act_rate) in acts {
-                if act_rate > EPS {
-                    consumer_recipes.entry(act_item).or_default().insert(rid);
-                    *internal_demand_rates.entry(act_item).or_insert(0.0) += act_rate;
+        for &(rid, ratio) in &proc_def.members {
+            let total_m = *solved.prod_recipe_machines.get(&rid).unwrap_or(&0.0);
+            if let Some(acts) = solved.auxiliary.activation_by_recipe.get(&rid) {
+                let share = if total_m > EPS {
+                    ((scale * ratio) / total_m).clamp(0.0, 1.0)
+                } else {
+                    1.0
+                };
+                for &(act_item, total_act_rate) in acts {
+                    let act_rate = total_act_rate * share;
+                    if act_rate > EPS {
+                        consumers
+                            .entry(act_item)
+                            .or_default()
+                            .insert(consumer_key.clone());
+                        *internal_demand_rates.entry(act_item).or_insert(0.0) += act_rate;
+                    }
                 }
             }
         }
     }
 
-    // 4. 判定需独立抽取为共享产线子树的中间产物集合。
+    for (&rid, &m) in &solved.auxiliary.maintenance_recipe_machines {
+        if m <= EPS {
+            continue;
+        }
+        let r = CATALOG.recipe(rid);
+        let consumer_key = format!("m:{}", rid.as_str());
+        for input in r.inputs {
+            let net_in = r.input_rate_per_min(input.item) - r.output_rate_per_min(input.item);
+            if net_in > EPS {
+                consumers
+                    .entry(input.item)
+                    .or_default()
+                    .insert(consumer_key.clone());
+                *internal_demand_rates.entry(input.item).or_insert(0.0) += m * net_in;
+            }
+        }
+    }
+
+    // 4. 判定需独立成树的共享中间产物集合。
     let mut hoisted_items = BTreeSet::new();
     for &item in ItemId::ALL {
         let byp_used = *solved.byproduct_used.get(&item).unwrap_or(&0.0);
@@ -1172,7 +1284,7 @@ fn analyze_item_graph(solved: &SolvedFlows, rules: &EffectiveRules) -> ItemTreeA
                 .controlled_shortfalls
                 .get(&item)
                 .map_or(0.0, |sf| sf.shortfall);
-        let shares = collect_recipe_shares(item, solved, rules);
+        let shares = collect_process_shares(item, solved, rules);
         let total_sup = byp_used
             + ext_sup
             + unmet
@@ -1181,12 +1293,12 @@ fn analyze_item_graph(solved: &SolvedFlows, rules: &EffectiveRules) -> ItemTreeA
             continue;
         }
 
-        let downstream_consumers = consumer_recipes.get(&item).map_or(0, BTreeSet::len);
+        let downstream_consumers = consumers.get(&item).map_or(0, BTreeSet::len);
         let has_external_out = solved.target_demands.get(&item).copied().unwrap_or(0.0) > EPS
             || solved.controlled_surplus.get(&item).copied().unwrap_or(0.0) > EPS;
         let total_uses = downstream_consumers + usize::from(has_external_out);
 
-        if is_simple_leaf_shares(byp_used, ext_sup, unmet, &shares) {
+        if is_simple_leaf_shares(byp_used, ext_sup, unmet, &shares, rules) {
             continue;
         }
 
@@ -1201,7 +1313,6 @@ fn analyze_item_graph(solved: &SolvedFlows, rules: &EffectiveRules) -> ItemTreeA
     let mut sub_adj: BTreeMap<ItemId, BTreeSet<ItemId>> = BTreeMap::new();
     let mut indeg: BTreeMap<ItemId, usize> = hoisted_items.iter().map(|&i| (i, 0)).collect();
     for &u in &hoisted_items {
-        // 沿非共享中间节点找到 u 直接或间接依赖的共享上游 v。
         let mut visited = BTreeSet::new();
         let mut stack: Vec<ItemId> = adj
             .get(&u)
@@ -1281,7 +1392,7 @@ fn build_shared_root_note(
     None
 }
 
-/// 若配方包含自身返料，生成返料比例备注。
+/// 若原子配方包含自身返料，生成返料比例备注。
 fn self_return_note(recipe: &aic_data::RecipeDef) -> Option<String> {
     for input in recipe.inputs {
         let gross = recipe.input_rate_per_min(input.item);
