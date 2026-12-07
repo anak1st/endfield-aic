@@ -318,8 +318,9 @@ fn print_regions() -> Result<()> {
         }
         println!("下辖工业基地：");
         let mut base_table = ColumnTable::new(
-            &["基地", "层级", "版本", "尺寸", "外圈", "仓库存取线", "管道上限"],
+            &["区域", "建设点", "层级", "版本", "尺寸", "外圈", "仓库存取线", "管道上限"],
             &[
+                Align::Left,
                 Align::Left,
                 Align::Left,
                 Align::Left,
@@ -331,6 +332,7 @@ fn print_regions() -> Result<()> {
         );
         for base in region.bases {
             base_table.add_row(vec![
+                format!("{} ({})", base.zone_name, base.zone),
                 base.name.into(),
                 base_kind_zh(base.kind).into(),
                 base.introduced_in.as_str().into(),

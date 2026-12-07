@@ -6,7 +6,7 @@
 use crate::buildings::{self, BuildingDef, BuildingId};
 use crate::items::{self, ItemDef, ItemId};
 use crate::recipes::{self, CompositeRecipeDef, PriorityRule, RecipeDef, RecipeId};
-use crate::regions::{self, RegionDef, RegionId};
+use crate::regions::{self, BaseAreaDef, RegionDef, RegionId};
 
 /// 只读静态游戏数据目录，提供全量数据的统一查询入口。
 #[derive(Debug, Clone, Copy, Default)]
@@ -97,6 +97,15 @@ impl Catalog {
             .iter()
             .find(|def| def.id == id)
             .expect("每个 RegionId 枚举项都必须在 REGIONS 表中注册")
+    }
+
+    /// 按地区与区域标识（或区域中文名）查找单个工业基地。
+    pub fn base(&self, region: RegionId, zone: &str) -> Option<&'static BaseAreaDef> {
+        let q = zone.trim();
+        self.region(region)
+            .bases
+            .iter()
+            .find(|b| b.zone.eq_ignore_ascii_case(q) || b.zone_name == q)
     }
 
     /// 按英文 ID、精确中文名或模糊子串查找单个物品（精确匹配优先）。

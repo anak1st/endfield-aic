@@ -45,9 +45,13 @@ pub enum WarehouseBusSpec {
 /// 地区内单个可建造工业基地的规格与工程约束。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct BaseAreaDef {
-    /// 基地唯一英文标识。
-    pub id: &'static str,
-    /// 基地中文名称。
+    /// 所属地区标识。
+    pub region: RegionId,
+    /// 所在区域英文标识。
+    pub zone: &'static str,
+    /// 所在区域中文名称。
+    pub zone_name: &'static str,
+    /// 建设点中文名称。
     pub name: &'static str,
     /// 基地层级标记（主基地 / 副基地）。
     pub kind: BaseKind,

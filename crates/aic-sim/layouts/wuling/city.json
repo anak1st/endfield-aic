@@ -1,0 +1,10256 @@
+{
+  "schema_version": 1,
+  "buildings": [
+    {
+      "id": "top_left:6",
+      "kind": "refining_unit",
+      "pos": [
+        2,
+        19
+      ],
+      "rotation": 0,
+      "mode": "liquid",
+      "config": {
+        "product": "cuprium"
+      }
+    },
+    {
+      "id": "top_left:7",
+      "kind": "warehouse_unloader",
+      "pos": [
+        6,
+        17
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "cuprium_ore"
+      }
+    },
+    {
+      "id": "top_left:8",
+      "kind": "refining_unit",
+      "pos": [
+        20,
+        19
+      ],
+      "rotation": 0,
+      "mode": "liquid",
+      "config": {
+        "product": "cuprium"
+      }
+    },
+    {
+      "id": "top_left:9",
+      "kind": "warehouse_unloader",
+      "pos": [
+        21,
+        17
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "cuprium_ore"
+      }
+    },
+    {
+      "id": "top_left:15",
+      "kind": "warehouse_bus_source",
+      "pos": [
+        1,
+        13
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "top_left:17",
+      "kind": "warehouse_bus_segment",
+      "pos": [
+        5,
+        13
+      ],
+      "rotation": 270
+    },
+    {
+      "id": "top_left:18",
+      "kind": "warehouse_unloader",
+      "pos": [
+        12,
+        17
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "cuprium_ore"
+      }
+    },
+    {
+      "id": "top_left:19",
+      "kind": "warehouse_unloader",
+      "pos": [
+        21,
+        12
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "sandleaf"
+      }
+    },
+    {
+      "id": "top_left:20",
+      "kind": "refining_unit",
+      "pos": [
+        13,
+        22
+      ],
+      "rotation": 0,
+      "mode": "liquid",
+      "config": {
+        "product": "cuprium"
+      }
+    },
+    {
+      "id": "top_left:21",
+      "kind": "grinding_unit",
+      "pos": [
+        16,
+        3
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "dense_originium_powder"
+      }
+    },
+    {
+      "id": "top_left:22",
+      "kind": "warehouse_unloader",
+      "pos": [
+        9,
+        17
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "cuprium_ore"
+      }
+    },
+    {
+      "id": "top_left:23",
+      "kind": "warehouse_unloader",
+      "pos": [
+        27,
+        12
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "originium_ore"
+      }
+    },
+    {
+      "id": "top_left:24",
+      "kind": "relay_tower",
+      "pos": [
+        28,
+        5
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "top_left:25",
+      "kind": "shredding_unit",
+      "pos": [
+        27,
+        8
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "originium_powder"
+      }
+    },
+    {
+      "id": "top_left:26",
+      "kind": "shredding_unit",
+      "pos": [
+        24,
+        8
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "originium_powder"
+      }
+    },
+    {
+      "id": "top_left:27",
+      "kind": "warehouse_bus_segment",
+      "pos": [
+        21,
+        13
+      ],
+      "rotation": 270
+    },
+    {
+      "id": "top_left:28",
+      "kind": "warehouse_bus_segment",
+      "pos": [
+        13,
+        13
+      ],
+      "rotation": 270
+    },
+    {
+      "id": "top_left:32",
+      "kind": "warehouse_unloader",
+      "pos": [
+        18,
+        12
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "originium_ore"
+      }
+    },
+    {
+      "id": "top_left:33",
+      "kind": "shredding_unit",
+      "pos": [
+        12,
+        8
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "originium_powder"
+      }
+    },
+    {
+      "id": "top_left:34",
+      "kind": "shredding_unit",
+      "pos": [
+        15,
+        8
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "originium_powder"
+      }
+    },
+    {
+      "id": "top_left:36",
+      "kind": "grinding_unit",
+      "pos": [
+        1,
+        1
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "dense_originium_powder"
+      }
+    },
+    {
+      "id": "top_left:37",
+      "kind": "warehouse_unloader",
+      "pos": [
+        24,
+        12
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "originium_ore"
+      }
+    },
+    {
+      "id": "top_left:38",
+      "kind": "warehouse_unloader",
+      "pos": [
+        15,
+        12
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "originium_ore"
+      }
+    },
+    {
+      "id": "top_left:39",
+      "kind": "warehouse_unloader",
+      "pos": [
+        3,
+        12
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "originium_ore"
+      }
+    },
+    {
+      "id": "top_left:40",
+      "kind": "warehouse_unloader",
+      "pos": [
+        6,
+        12
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "sandleaf"
+      }
+    },
+    {
+      "id": "top_left:41",
+      "kind": "shredding_unit",
+      "pos": [
+        0,
+        8
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "originium_powder"
+      }
+    },
+    {
+      "id": "top_left:42",
+      "kind": "shredding_unit",
+      "pos": [
+        3,
+        8
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "originium_powder"
+      }
+    },
+    {
+      "id": "top_left:43",
+      "kind": "shredding_unit",
+      "pos": [
+        6,
+        8
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "sandleaf_powder"
+      }
+    },
+    {
+      "id": "top_left:44",
+      "kind": "shredding_unit",
+      "pos": [
+        9,
+        8
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "originium_powder"
+      }
+    },
+    {
+      "id": "top_left:47",
+      "kind": "warehouse_unloader",
+      "pos": [
+        0,
+        12
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "originium_ore"
+      }
+    },
+    {
+      "id": "top_left:49",
+      "kind": "relay_tower",
+      "pos": [
+        14,
+        4
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "top_left:50",
+      "kind": "warehouse_unloader",
+      "pos": [
+        9,
+        12
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "originium_ore"
+      }
+    },
+    {
+      "id": "top_left:51",
+      "kind": "relay_tower",
+      "pos": [
+        2,
+        5
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "top_left:53",
+      "kind": "conduit_outlet_manifold",
+      "pos": [
+        27,
+        26
+      ],
+      "rotation": 270
+    },
+    {
+      "id": "top_left:54",
+      "kind": "refining_unit",
+      "pos": [
+        26,
+        19
+      ],
+      "rotation": 0,
+      "mode": "liquid",
+      "config": {
+        "product": "cuprium"
+      }
+    },
+    {
+      "id": "top_left:55",
+      "kind": "warehouse_unloader",
+      "pos": [
+        27,
+        17
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "cuprium_ore"
+      }
+    },
+    {
+      "id": "top_left:56",
+      "kind": "conduit_inlet_manifold",
+      "pos": [
+        27,
+        30
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "top_left:57",
+      "kind": "protocol_stash",
+      "pos": [
+        3,
+        26
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "top_left:58",
+      "kind": "protocol_stash",
+      "pos": [
+        14,
+        26
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "top_left:59",
+      "kind": "relay_tower",
+      "pos": [
+        12,
+        26
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "top_left:61",
+      "kind": "warehouse_unloader",
+      "pos": [
+        12,
+        12
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "originium_ore"
+      }
+    },
+    {
+      "id": "top_left:62",
+      "kind": "grinding_unit",
+      "pos": [
+        7,
+        1
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "dense_originium_powder"
+      }
+    },
+    {
+      "id": "top_left:64",
+      "kind": "shredding_unit",
+      "pos": [
+        18,
+        8
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "originium_powder"
+      }
+    },
+    {
+      "id": "top_left:65",
+      "kind": "shredding_unit",
+      "pos": [
+        21,
+        8
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "sandleaf_powder"
+      }
+    },
+    {
+      "id": "top_left:66",
+      "kind": "warehouse_unloader",
+      "pos": [
+        24,
+        17
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "cuprium_ore"
+      }
+    },
+    {
+      "id": "top_left:67",
+      "kind": "refining_unit",
+      "pos": [
+        19,
+        22
+      ],
+      "rotation": 0,
+      "mode": "liquid",
+      "config": {
+        "product": "cuprium"
+      }
+    },
+    {
+      "id": "top_left:68",
+      "kind": "refining_unit",
+      "pos": [
+        14,
+        19
+      ],
+      "rotation": 0,
+      "mode": "liquid",
+      "config": {
+        "product": "cuprium"
+      }
+    },
+    {
+      "id": "top_left:70",
+      "kind": "conduit_inlet",
+      "pos": [
+        10,
+        30
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "top_left:72",
+      "kind": "conduit_outlet_manifold",
+      "pos": [
+        6,
+        26
+      ],
+      "rotation": 270
+    },
+    {
+      "id": "top_left:73",
+      "kind": "relay_tower",
+      "pos": [
+        1,
+        26
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "top_left:74",
+      "kind": "protocol_stash",
+      "pos": [
+        21,
+        26
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "top_left:75",
+      "kind": "relay_tower",
+      "pos": [
+        25,
+        26
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "top_left:77",
+      "kind": "refining_unit",
+      "pos": [
+        25,
+        22
+      ],
+      "rotation": 0,
+      "mode": "liquid",
+      "config": {
+        "product": "cuprium"
+      }
+    },
+    {
+      "id": "top_left:78",
+      "kind": "warehouse_unloader",
+      "pos": [
+        18,
+        17
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "cuprium_ore"
+      }
+    },
+    {
+      "id": "top_left:79",
+      "kind": "refining_unit",
+      "pos": [
+        7,
+        22
+      ],
+      "rotation": 0,
+      "mode": "liquid",
+      "config": {
+        "product": "cuprium"
+      }
+    },
+    {
+      "id": "top_left:80",
+      "kind": "warehouse_unloader",
+      "pos": [
+        15,
+        17
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "cuprium_ore"
+      }
+    },
+    {
+      "id": "top_left:82",
+      "kind": "refining_unit",
+      "pos": [
+        1,
+        22
+      ],
+      "rotation": 0,
+      "mode": "liquid",
+      "config": {
+        "product": "cuprium"
+      }
+    },
+    {
+      "id": "top_left:83",
+      "kind": "warehouse_unloader",
+      "pos": [
+        3,
+        17
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "cuprium_ore"
+      }
+    },
+    {
+      "id": "top_left:85",
+      "kind": "warehouse_unloader",
+      "pos": [
+        0,
+        17
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "cuprium_ore"
+      }
+    },
+    {
+      "id": "top_left:86",
+      "kind": "refining_unit",
+      "pos": [
+        8,
+        19
+      ],
+      "rotation": 0,
+      "mode": "liquid",
+      "config": {
+        "product": "cuprium"
+      }
+    },
+    {
+      "id": "top_left:87",
+      "kind": "grinding_unit",
+      "pos": [
+        22,
+        3
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "dense_originium_powder"
+      }
+    },
+    {
+      "id": "top_mid:2",
+      "kind": "warehouse_bus_segment",
+      "pos": [
+        37,
+        13
+      ],
+      "rotation": 270
+    },
+    {
+      "id": "top_mid:3",
+      "kind": "warehouse_unloader",
+      "pos": [
+        52,
+        17
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "ferrium_ore"
+      }
+    },
+    {
+      "id": "top_mid:5",
+      "kind": "waste_treatment_unit",
+      "pos": [
+        52,
+        29
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "top_mid:6",
+      "kind": "protocol_stash",
+      "pos": [
+        32,
+        26
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "top_mid:7",
+      "kind": "protocol_stash",
+      "pos": [
+        38,
+        26
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "top_mid:8",
+      "kind": "warehouse_bus_segment",
+      "pos": [
+        45,
+        13
+      ],
+      "rotation": 270
+    },
+    {
+      "id": "top_mid:10",
+      "kind": "warehouse_unloader",
+      "pos": [
+        36,
+        17
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "cuprium_ore"
+      }
+    },
+    {
+      "id": "top_mid:11",
+      "kind": "relay_tower",
+      "pos": [
+        46,
+        30
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "top_mid:12",
+      "kind": "warehouse_unloader",
+      "pos": [
+        47,
+        12
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "sandleaf"
+      }
+    },
+    {
+      "id": "top_mid:13",
+      "kind": "waste_treatment_unit",
+      "pos": [
+        36,
+        30
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "top_mid:17",
+      "kind": "refining_unit",
+      "pos": [
+        38,
+        19
+      ],
+      "rotation": 0,
+      "mode": "liquid",
+      "config": {
+        "product": "cuprium"
+      }
+    },
+    {
+      "id": "top_mid:18",
+      "kind": "refining_unit",
+      "pos": [
+        37,
+        22
+      ],
+      "rotation": 0,
+      "mode": "liquid",
+      "config": {
+        "product": "cuprium"
+      }
+    },
+    {
+      "id": "top_mid:19",
+      "kind": "relay_tower",
+      "pos": [
+        36,
+        26
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "top_mid:20",
+      "kind": "relay_tower",
+      "pos": [
+        51,
+        18
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "top_mid:22",
+      "kind": "shredding_unit",
+      "pos": [
+        51,
+        23
+      ],
+      "rotation": 90,
+      "mode": "normal",
+      "config": {
+        "product": "ferrium_powder"
+      }
+    },
+    {
+      "id": "top_mid:23",
+      "kind": "shredding_unit",
+      "pos": [
+        47,
+        8
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "sandleaf_powder"
+      }
+    },
+    {
+      "id": "top_mid:24",
+      "kind": "shredding_unit",
+      "pos": [
+        41,
+        8
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "originium_powder"
+      }
+    },
+    {
+      "id": "top_mid:26",
+      "kind": "shredding_unit",
+      "pos": [
+        50,
+        8
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "originium_powder"
+      }
+    },
+    {
+      "id": "top_mid:27",
+      "kind": "warehouse_unloader",
+      "pos": [
+        46,
+        17
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "xiranite"
+      }
+    },
+    {
+      "id": "top_mid:28",
+      "kind": "waste_treatment_unit",
+      "pos": [
+        52,
+        26
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "top_mid:29",
+      "kind": "grinding_unit",
+      "pos": [
+        49,
+        3
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "dense_originium_powder"
+      }
+    },
+    {
+      "id": "top_mid:31",
+      "kind": "warehouse_unloader",
+      "pos": [
+        44,
+        12
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "originium_ore"
+      }
+    },
+    {
+      "id": "top_mid:33",
+      "kind": "expanded_crucible",
+      "pos": [
+        44,
+        19
+      ],
+      "rotation": 0,
+      "mode": "liquid",
+      "config": {
+        "auto_clear_overflow": true,
+        "reactor_outputs": {
+          "fluid_output_b": "xircon_effluent",
+          "fluid_output_a": "inert_xircon_effluent",
+          "solid_output": "xiranite"
+        }
+      }
+    },
+    {
+      "id": "top_mid:35",
+      "kind": "gear_assembly_unit",
+      "pos": [
+        36,
+        2
+      ],
+      "rotation": 90,
+      "mode": "normal",
+      "config": {
+        "product": "hc_wuling_battery"
+      }
+    },
+    {
+      "id": "top_mid:37",
+      "kind": "relay_tower",
+      "pos": [
+        41,
+        5
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "top_mid:41",
+      "kind": "shredding_unit",
+      "pos": [
+        44,
+        8
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "originium_powder"
+      }
+    },
+    {
+      "id": "top_mid:42",
+      "kind": "warehouse_unloader",
+      "pos": [
+        41,
+        12
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "originium_ore"
+      }
+    },
+    {
+      "id": "top_mid:43",
+      "kind": "warehouse_unloader",
+      "pos": [
+        30,
+        12
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "xircon"
+      }
+    },
+    {
+      "id": "top_mid:45",
+      "kind": "gear_assembly_unit",
+      "pos": [
+        31,
+        2
+      ],
+      "rotation": 270,
+      "mode": "normal",
+      "config": {
+        "product": "sc_wuling_battery"
+      }
+    },
+    {
+      "id": "top_mid:48",
+      "kind": "warehouse_unloader",
+      "pos": [
+        43,
+        17
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "xiranite"
+      }
+    },
+    {
+      "id": "top_mid:49",
+      "kind": "warehouse_bus_segment",
+      "pos": [
+        29,
+        13
+      ],
+      "rotation": 270
+    },
+    {
+      "id": "top_mid:50",
+      "kind": "warehouse_unloader",
+      "pos": [
+        38,
+        12
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "equiranite"
+      }
+    },
+    {
+      "id": "top_mid:51",
+      "kind": "refining_unit",
+      "pos": [
+        52,
+        20
+      ],
+      "rotation": 0,
+      "mode": "normal",
+      "config": {
+        "product": "ferrium"
+      }
+    },
+    {
+      "id": "top_mid:52",
+      "kind": "warehouse_unloader",
+      "pos": [
+        30,
+        17
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "cuprium_ore"
+      }
+    },
+    {
+      "id": "top_mid:53",
+      "kind": "refining_unit",
+      "pos": [
+        32,
+        19
+      ],
+      "rotation": 0,
+      "mode": "liquid",
+      "config": {
+        "product": "cuprium"
+      }
+    },
+    {
+      "id": "top_mid:54",
+      "kind": "warehouse_unloader",
+      "pos": [
+        33,
+        17
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "cuprium_ore"
+      }
+    },
+    {
+      "id": "top_mid:55",
+      "kind": "refining_unit",
+      "pos": [
+        31,
+        22
+      ],
+      "rotation": 0,
+      "mode": "liquid",
+      "config": {
+        "product": "cuprium"
+      }
+    },
+    {
+      "id": "top_mid:56",
+      "kind": "expanded_crucible",
+      "pos": [
+        44,
+        25
+      ],
+      "rotation": 0,
+      "mode": "liquid",
+      "config": {
+        "auto_clear_overflow": true,
+        "reactor_outputs": {
+          "fluid_output_a": "inert_xircon_effluent",
+          "solid_output": "xircon"
+        }
+      }
+    },
+    {
+      "id": "top_mid:57",
+      "kind": "warehouse_unloader",
+      "pos": [
+        39,
+        17
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "cuprium_ore"
+      }
+    },
+    {
+      "id": "top_mid:58",
+      "kind": "warehouse_loader",
+      "pos": [
+        34,
+        12
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "top_mid:60",
+      "kind": "grinding_unit",
+      "pos": [
+        43,
+        3
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "dense_originium_powder"
+      }
+    },
+    {
+      "id": "top_mid:62",
+      "kind": "warehouse_loader",
+      "pos": [
+        49,
+        17
+      ],
+      "rotation": 180
+    },
+    {
+      "id": "top_mid:63",
+      "kind": "warehouse_unloader",
+      "pos": [
+        50,
+        12
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "originium_ore"
+      }
+    },
+    {
+      "id": "top_right:1",
+      "kind": "relay_tower",
+      "pos": [
+        55,
+        4
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "top_right:5",
+      "kind": "warehouse_unloader",
+      "pos": [
+        62,
+        12
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "sandleaf"
+      }
+    },
+    {
+      "id": "top_right:6",
+      "kind": "warehouse_unloader",
+      "pos": [
+        59,
+        12
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "originium_ore"
+      }
+    },
+    {
+      "id": "top_right:7",
+      "kind": "warehouse_unloader",
+      "pos": [
+        56,
+        12
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "originium_ore"
+      }
+    },
+    {
+      "id": "top_right:8",
+      "kind": "shredding_unit",
+      "pos": [
+        56,
+        8
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "originium_powder"
+      }
+    },
+    {
+      "id": "top_right:9",
+      "kind": "shredding_unit",
+      "pos": [
+        68,
+        8
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "originium_powder"
+      }
+    },
+    {
+      "id": "top_right:10",
+      "kind": "warehouse_unloader",
+      "pos": [
+        55,
+        17
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "scorched_cuprium_part"
+      }
+    },
+    {
+      "id": "top_right:11",
+      "kind": "warehouse_unloader",
+      "pos": [
+        58,
+        17
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "heavy_xiranite"
+      }
+    },
+    {
+      "id": "top_right:12",
+      "kind": "warehouse_loader",
+      "pos": [
+        61,
+        17
+      ],
+      "rotation": 180
+    },
+    {
+      "id": "top_right:13",
+      "kind": "warehouse_bus_segment",
+      "pos": [
+        61,
+        13
+      ],
+      "rotation": 270
+    },
+    {
+      "id": "top_right:14",
+      "kind": "thermal_bank",
+      "pos": [
+        63,
+        20
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "top_right:15",
+      "kind": "thermal_bank",
+      "pos": [
+        63,
+        18
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "top_right:18",
+      "kind": "warehouse_unloader",
+      "pos": [
+        53,
+        12
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "originium_ore"
+      }
+    },
+    {
+      "id": "top_right:20",
+      "kind": "packaging_unit",
+      "pos": [
+        55,
+        19
+      ],
+      "rotation": 0,
+      "mode": "normal",
+      "config": {
+        "product": "scorched_cuprium_component"
+      }
+    },
+    {
+      "id": "top_right:21",
+      "kind": "warehouse_bus_segment",
+      "pos": [
+        53,
+        13
+      ],
+      "rotation": 270
+    },
+    {
+      "id": "top_right:22",
+      "kind": "warehouse_unloader",
+      "pos": [
+        64,
+        17
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "hc_wuling_battery"
+      }
+    },
+    {
+      "id": "top_right:23",
+      "kind": "shredding_unit",
+      "pos": [
+        65,
+        8
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "originium_powder"
+      }
+    },
+    {
+      "id": "top_right:24",
+      "kind": "grinding_unit",
+      "pos": [
+        64,
+        1
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "dense_originium_powder"
+      }
+    },
+    {
+      "id": "top_right:25",
+      "kind": "warehouse_unloader",
+      "pos": [
+        65,
+        12
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "originium_ore"
+      }
+    },
+    {
+      "id": "top_right:26",
+      "kind": "warehouse_unloader",
+      "pos": [
+        68,
+        12
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "originium_ore"
+      }
+    },
+    {
+      "id": "top_right:27",
+      "kind": "shredding_unit",
+      "pos": [
+        59,
+        8
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "originium_powder"
+      }
+    },
+    {
+      "id": "top_right:28",
+      "kind": "shredding_unit",
+      "pos": [
+        62,
+        8
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "sandleaf_powder"
+      }
+    },
+    {
+      "id": "top_right:29",
+      "kind": "shredding_unit",
+      "pos": [
+        53,
+        8
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "originium_powder"
+      }
+    },
+    {
+      "id": "top_right:30",
+      "kind": "relay_tower",
+      "pos": [
+        67,
+        5
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "top_right:32",
+      "kind": "grinding_unit",
+      "pos": [
+        58,
+        1
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "dense_originium_powder"
+      }
+    },
+    {
+      "id": "top_right:33",
+      "kind": "thermal_bank",
+      "pos": [
+        66,
+        18
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "top_right:34",
+      "kind": "warehouse_unloader",
+      "pos": [
+        67,
+        17
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "sc_wuling_battery"
+      }
+    },
+    {
+      "id": "top_right:35",
+      "kind": "thermal_bank",
+      "pos": [
+        66,
+        20
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "top_right:36",
+      "kind": "thermal_bank",
+      "pos": [
+        66,
+        22
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "mid_left:2",
+      "kind": "relay_tower",
+      "pos": [
+        39,
+        38
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "mid_left:3",
+      "kind": "relay_tower",
+      "pos": [
+        8,
+        52
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "mid_left:4",
+      "kind": "relay_tower",
+      "pos": [
+        37,
+        49
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "mid_left:5",
+      "kind": "thermal_bank",
+      "pos": [
+        0,
+        45
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "mid_left:6",
+      "kind": "thermal_bank",
+      "pos": [
+        0,
+        43
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "mid_left:9",
+      "kind": "planting_unit",
+      "pos": [
+        5,
+        42
+      ],
+      "rotation": 180,
+      "mode": "liquid",
+      "config": {
+        "product": "yazhen"
+      }
+    },
+    {
+      "id": "mid_left:10",
+      "kind": "warehouse_unloader",
+      "pos": [
+        1,
+        37
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "hc_wuling_battery"
+      }
+    },
+    {
+      "id": "mid_left:11",
+      "kind": "protocol_stash",
+      "pos": [
+        1,
+        39
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "mid_left:12",
+      "kind": "thermal_bank",
+      "pos": [
+        3,
+        43
+      ],
+      "rotation": 270
+    },
+    {
+      "id": "mid_left:13",
+      "kind": "seed_picking_unit",
+      "pos": [
+        6,
+        47
+      ],
+      "rotation": 0,
+      "mode": "normal",
+      "config": {
+        "product": "yazhen_seed"
+      }
+    },
+    {
+      "id": "mid_left:14",
+      "kind": "relay_tower",
+      "pos": [
+        18,
+        50
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "mid_left:15",
+      "kind": "protocol_stash",
+      "pos": [
+        4,
+        37
+      ],
+      "rotation": 180
+    },
+    {
+      "id": "mid_left:16",
+      "kind": "relay_tower",
+      "pos": [
+        6,
+        40
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "mid_left:17",
+      "kind": "expanded_crucible",
+      "pos": [
+        20,
+        48
+      ],
+      "rotation": 0,
+      "mode": "liquid",
+      "config": {
+        "auto_clear_overflow": true
+      }
+    },
+    {
+      "id": "mid_left:18",
+      "kind": "protocol_stash",
+      "pos": [
+        10,
+        37
+      ],
+      "rotation": 180
+    },
+    {
+      "id": "mid_left:20",
+      "kind": "protocol_stash",
+      "pos": [
+        19,
+        43
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "mid_left:21",
+      "kind": "warehouse_unloader",
+      "pos": [
+        13,
+        37
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "scorched_cuprium_part"
+      }
+    },
+    {
+      "id": "mid_left:23",
+      "kind": "warehouse_unloader",
+      "pos": [
+        7,
+        37
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "yazhen"
+      }
+    },
+    {
+      "id": "mid_left:24",
+      "kind": "protocol_stash",
+      "pos": [
+        34,
+        39
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "mid_left:25",
+      "kind": "shredding_unit",
+      "pos": [
+        11,
+        43
+      ],
+      "rotation": 0,
+      "mode": "normal",
+      "config": {
+        "product": "yazhen_powder"
+      }
+    },
+    {
+      "id": "mid_left:28",
+      "kind": "protocol_stash",
+      "pos": [
+        16,
+        39
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "mid_left:32",
+      "kind": "shredding_unit",
+      "pos": [
+        24,
+        43
+      ],
+      "rotation": 0,
+      "mode": "normal",
+      "config": {
+        "product": "jincao_powder"
+      }
+    },
+    {
+      "id": "mid_left:34",
+      "kind": "warehouse_unloader",
+      "pos": [
+        19,
+        37
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "heavy_xiranite"
+      }
+    },
+    {
+      "id": "mid_left:35",
+      "kind": "protocol_stash",
+      "pos": [
+        19,
+        39
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "mid_left:36",
+      "kind": "protocol_stash",
+      "pos": [
+        22,
+        39
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "mid_left:39",
+      "kind": "thermal_bank",
+      "pos": [
+        3,
+        45
+      ],
+      "rotation": 270
+    },
+    {
+      "id": "mid_left:44",
+      "kind": "protocol_stash",
+      "pos": [
+        16,
+        43
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "mid_left:46",
+      "kind": "protocol_stash",
+      "pos": [
+        13,
+        39
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "mid_left:48",
+      "kind": "warehouse_unloader",
+      "pos": [
+        16,
+        37
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "heavy_xiranite"
+      }
+    },
+    {
+      "id": "mid_left:49",
+      "kind": "thermal_bank",
+      "pos": [
+        36,
+        45
+      ],
+      "rotation": 270
+    },
+    {
+      "id": "mid_left:50",
+      "kind": "thermal_bank",
+      "pos": [
+        36,
+        43
+      ],
+      "rotation": 270
+    },
+    {
+      "id": "mid_left:54",
+      "kind": "warehouse_unloader",
+      "pos": [
+        34,
+        37
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "sc_wuling_battery"
+      }
+    },
+    {
+      "id": "mid_left:55",
+      "kind": "thermal_bank",
+      "pos": [
+        33,
+        45
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "mid_left:56",
+      "kind": "thermal_bank",
+      "pos": [
+        33,
+        43
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "mid_left:57",
+      "kind": "protocol_stash",
+      "pos": [
+        31,
+        38
+      ],
+      "rotation": 180
+    },
+    {
+      "id": "mid_left:58",
+      "kind": "relay_tower",
+      "pos": [
+        29,
+        39
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "mid_left:59",
+      "kind": "seed_picking_unit",
+      "pos": [
+        28,
+        47
+      ],
+      "rotation": 0,
+      "mode": "normal",
+      "config": {
+        "product": "jincao_seed"
+      }
+    },
+    {
+      "id": "mid_left:60",
+      "kind": "warehouse_unloader",
+      "pos": [
+        28,
+        37
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "jincao"
+      }
+    },
+    {
+      "id": "mid_left:61",
+      "kind": "planting_unit",
+      "pos": [
+        27,
+        42
+      ],
+      "rotation": 180,
+      "mode": "liquid",
+      "config": {
+        "product": "jincao"
+      }
+    },
+    {
+      "id": "mid_left:62",
+      "kind": "protocol_stash",
+      "pos": [
+        25,
+        37
+      ],
+      "rotation": 180
+    },
+    {
+      "id": "mid_left:64",
+      "kind": "expanded_crucible",
+      "pos": [
+        12,
+        48
+      ],
+      "rotation": 0,
+      "mode": "liquid",
+      "config": {
+        "auto_clear_overflow": true
+      }
+    },
+    {
+      "id": "mid_left:67",
+      "kind": "warehouse_unloader",
+      "pos": [
+        22,
+        37
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "cuprium"
+      }
+    },
+    {
+      "id": "mid_left:68",
+      "kind": "conduit_outlet",
+      "pos": [
+        43,
+        48
+      ],
+      "rotation": 180
+    },
+    {
+      "id": "mid_left:69",
+      "kind": "warehouse_bus_segment",
+      "pos": [
+        36,
+        33
+      ],
+      "rotation": 270
+    },
+    {
+      "id": "mid_left:70",
+      "kind": "warehouse_unloader",
+      "pos": [
+        40,
+        37
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "xiranite"
+      }
+    },
+    {
+      "id": "mid_left:71",
+      "kind": "warehouse_unloader",
+      "pos": [
+        43,
+        37
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "cuprium"
+      }
+    },
+    {
+      "id": "mid_left:72",
+      "kind": "warehouse_loader",
+      "pos": [
+        37,
+        37
+      ],
+      "rotation": 180
+    },
+    {
+      "id": "mid_left:74",
+      "kind": "moulding_unit",
+      "pos": [
+        43,
+        39
+      ],
+      "rotation": 0,
+      "mode": "gas",
+      "config": {
+        "product": "cuprium_jar"
+      }
+    },
+    {
+      "id": "mid_left:75",
+      "kind": "gear_assembly_unit",
+      "pos": [
+        40,
+        43
+      ],
+      "rotation": 0,
+      "mode": "normal",
+      "config": {
+        "product": "filter_core"
+      }
+    },
+    {
+      "id": "mid_left:77",
+      "kind": "warehouse_bus_segment",
+      "pos": [
+        28,
+        33
+      ],
+      "rotation": 270
+    },
+    {
+      "id": "mid_left:78",
+      "kind": "warehouse_bus_segment",
+      "pos": [
+        20,
+        33
+      ],
+      "rotation": 270
+    },
+    {
+      "id": "mid_left:79",
+      "kind": "warehouse_bus_segment",
+      "pos": [
+        12,
+        33
+      ],
+      "rotation": 270
+    },
+    {
+      "id": "mid_left:80",
+      "kind": "conduit_outlet_manifold",
+      "pos": [
+        33,
+        47
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "mid_left:82",
+      "kind": "warehouse_bus_source",
+      "pos": [
+        0,
+        33
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "mid_left:83",
+      "kind": "warehouse_bus_segment",
+      "pos": [
+        4,
+        33
+      ],
+      "rotation": 270
+    },
+    {
+      "id": "mid_right:1",
+      "kind": "relay_tower",
+      "pos": [
+        47,
+        50
+      ],
+      "rotation": 180
+    },
+    {
+      "id": "mid_right:2",
+      "kind": "relay_tower",
+      "pos": [
+        47,
+        40
+      ],
+      "rotation": 180
+    },
+    {
+      "id": "mid_right:3",
+      "kind": "relay_tower",
+      "pos": [
+        68,
+        46
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "mid_right:4",
+      "kind": "planting_unit",
+      "pos": [
+        46,
+        45
+      ],
+      "rotation": 0,
+      "mode": "normal",
+      "config": {
+        "product": "sandleaf"
+      }
+    },
+    {
+      "id": "mid_right:5",
+      "kind": "protocol_stash",
+      "pos": [
+        65,
+        35
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "mid_right:6",
+      "kind": "relay_tower",
+      "pos": [
+        68,
+        36
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "mid_right:7",
+      "kind": "planting_unit",
+      "pos": [
+        46,
+        35
+      ],
+      "rotation": 0,
+      "mode": "normal",
+      "config": {
+        "product": "sandleaf"
+      }
+    },
+    {
+      "id": "mid_right:10",
+      "kind": "planting_unit",
+      "pos": [
+        60,
+        44
+      ],
+      "rotation": 90,
+      "mode": "normal",
+      "config": {
+        "product": "sandleaf"
+      }
+    },
+    {
+      "id": "mid_right:11",
+      "kind": "seed_picking_unit",
+      "pos": [
+        60,
+        49
+      ],
+      "rotation": 270,
+      "mode": "normal",
+      "config": {
+        "product": "sandleaf_seed"
+      }
+    },
+    {
+      "id": "mid_right:13",
+      "kind": "protocol_stash",
+      "pos": [
+        65,
+        45
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "mid_right:14",
+      "kind": "planting_unit",
+      "pos": [
+        60,
+        34
+      ],
+      "rotation": 90,
+      "mode": "normal",
+      "config": {
+        "product": "sandleaf"
+      }
+    },
+    {
+      "id": "mid_right:15",
+      "kind": "seed_picking_unit",
+      "pos": [
+        60,
+        39
+      ],
+      "rotation": 270,
+      "mode": "normal",
+      "config": {
+        "product": "sandleaf_seed"
+      }
+    },
+    {
+      "id": "mid_right:16",
+      "kind": "planting_unit",
+      "pos": [
+        66,
+        38
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "sandleaf"
+      }
+    },
+    {
+      "id": "mid_right:17",
+      "kind": "planting_unit",
+      "pos": [
+        52,
+        39
+      ],
+      "rotation": 270,
+      "mode": "normal",
+      "config": {
+        "product": "sandleaf"
+      }
+    },
+    {
+      "id": "mid_right:18",
+      "kind": "seed_picking_unit",
+      "pos": [
+        52,
+        34
+      ],
+      "rotation": 90,
+      "mode": "normal",
+      "config": {
+        "product": "sandleaf_seed"
+      }
+    },
+    {
+      "id": "mid_right:19",
+      "kind": "protocol_stash",
+      "pos": [
+        49,
+        40
+      ],
+      "rotation": 270
+    },
+    {
+      "id": "mid_right:20",
+      "kind": "planting_unit",
+      "pos": [
+        66,
+        48
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "sandleaf"
+      }
+    },
+    {
+      "id": "mid_right:21",
+      "kind": "planting_unit",
+      "pos": [
+        52,
+        49
+      ],
+      "rotation": 270,
+      "mode": "normal",
+      "config": {
+        "product": "sandleaf"
+      }
+    },
+    {
+      "id": "mid_right:22",
+      "kind": "seed_picking_unit",
+      "pos": [
+        52,
+        44
+      ],
+      "rotation": 90,
+      "mode": "normal",
+      "config": {
+        "product": "sandleaf_seed"
+      }
+    },
+    {
+      "id": "mid_right:23",
+      "kind": "protocol_stash",
+      "pos": [
+        49,
+        50
+      ],
+      "rotation": 270
+    },
+    {
+      "id": "mid_right:24",
+      "kind": "warehouse_unloader",
+      "pos": [
+        44,
+        33
+      ],
+      "rotation": 270,
+      "config": {
+        "item": "sandleaf"
+      }
+    },
+    {
+      "id": "xiranite_1:1",
+      "kind": "relay_tower",
+      "pos": [
+        7,
+        70
+      ],
+      "rotation": 180
+    },
+    {
+      "id": "xiranite_1:2",
+      "kind": "relay_tower",
+      "pos": [
+        20,
+        73
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "xiranite_1:3",
+      "kind": "relay_tower",
+      "pos": [
+        20,
+        60
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "xiranite_1:7",
+      "kind": "planting_unit",
+      "pos": [
+        29,
+        55
+      ],
+      "rotation": 270,
+      "mode": "liquid",
+      "config": {
+        "product": "yazhen"
+      }
+    },
+    {
+      "id": "xiranite_1:8",
+      "kind": "refining_unit",
+      "pos": [
+        25,
+        55
+      ],
+      "rotation": 0,
+      "mode": "normal",
+      "config": {
+        "product": "carbon"
+      }
+    },
+    {
+      "id": "xiranite_1:9",
+      "kind": "refining_unit",
+      "pos": [
+        25,
+        68
+      ],
+      "rotation": 0,
+      "mode": "normal",
+      "config": {
+        "product": "carbon"
+      }
+    },
+    {
+      "id": "xiranite_1:10",
+      "kind": "seed_picking_unit",
+      "pos": [
+        29,
+        61
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "yazhen_seed"
+      }
+    },
+    {
+      "id": "xiranite_1:12",
+      "kind": "forge_of_the_sky",
+      "pos": [
+        12,
+        67
+      ],
+      "rotation": 270,
+      "mode": "gasliquid",
+      "config": {
+        "product": "xiranite"
+      }
+    },
+    {
+      "id": "xiranite_1:13",
+      "kind": "forge_of_the_sky",
+      "pos": [
+        12,
+        74
+      ],
+      "rotation": 270,
+      "mode": "gasliquid",
+      "config": {
+        "product": "xiranite"
+      }
+    },
+    {
+      "id": "xiranite_1:14",
+      "kind": "forge_of_the_sky",
+      "pos": [
+        20,
+        68
+      ],
+      "rotation": 90,
+      "mode": "gasliquid",
+      "config": {
+        "product": "xiranite"
+      }
+    },
+    {
+      "id": "xiranite_1:15",
+      "kind": "forge_of_the_sky",
+      "pos": [
+        20,
+        75
+      ],
+      "rotation": 90,
+      "mode": "gasliquid",
+      "config": {
+        "product": "xiranite"
+      }
+    },
+    {
+      "id": "xiranite_1:21",
+      "kind": "seed_picking_unit",
+      "pos": [
+        29,
+        74
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "yazhen_seed"
+      }
+    },
+    {
+      "id": "xiranite_1:23",
+      "kind": "protocol_stash",
+      "pos": [
+        17,
+        69
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "xiranite_1:24",
+      "kind": "protocol_stash",
+      "pos": [
+        8,
+        77
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "xiranite_1:25",
+      "kind": "planting_unit",
+      "pos": [
+        1,
+        68
+      ],
+      "rotation": 180,
+      "mode": "liquid",
+      "config": {
+        "product": "yazhen"
+      }
+    },
+    {
+      "id": "xiranite_1:26",
+      "kind": "protocol_stash",
+      "pos": [
+        25,
+        77
+      ],
+      "rotation": 180
+    },
+    {
+      "id": "xiranite_1:27",
+      "kind": "refining_unit",
+      "pos": [
+        7,
+        67
+      ],
+      "rotation": 270,
+      "mode": "normal",
+      "config": {
+        "product": "carbon"
+      }
+    },
+    {
+      "id": "xiranite_1:28",
+      "kind": "seed_picking_unit",
+      "pos": [
+        1,
+        74
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "yazhen_seed"
+      }
+    },
+    {
+      "id": "xiranite_1:29",
+      "kind": "gas_dispersing_unit",
+      "pos": [
+        17,
+        72
+      ],
+      "rotation": 0,
+      "config": {
+        "product": "inergen"
+      }
+    },
+    {
+      "id": "xiranite_1:32",
+      "kind": "conduit_outlet_manifold",
+      "pos": [
+        7,
+        72
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "xiranite_1:33",
+      "kind": "protocol_stash",
+      "pos": [
+        17,
+        75
+      ],
+      "rotation": 180
+    },
+    {
+      "id": "xiranite_1:36",
+      "kind": "forge_of_the_sky",
+      "pos": [
+        12,
+        54
+      ],
+      "rotation": 270,
+      "mode": "gasliquid",
+      "config": {
+        "product": "xiranite"
+      }
+    },
+    {
+      "id": "xiranite_1:37",
+      "kind": "forge_of_the_sky",
+      "pos": [
+        12,
+        61
+      ],
+      "rotation": 270,
+      "mode": "gasliquid",
+      "config": {
+        "product": "xiranite"
+      }
+    },
+    {
+      "id": "xiranite_1:38",
+      "kind": "forge_of_the_sky",
+      "pos": [
+        20,
+        55
+      ],
+      "rotation": 90,
+      "mode": "gasliquid",
+      "config": {
+        "product": "xiranite"
+      }
+    },
+    {
+      "id": "xiranite_1:39",
+      "kind": "forge_of_the_sky",
+      "pos": [
+        20,
+        62
+      ],
+      "rotation": 90,
+      "mode": "gasliquid",
+      "config": {
+        "product": "xiranite"
+      }
+    },
+    {
+      "id": "xiranite_1:40",
+      "kind": "relay_tower",
+      "pos": [
+        27,
+        74
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "xiranite_1:42",
+      "kind": "relay_tower",
+      "pos": [
+        26,
+        59
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "xiranite_1:43",
+      "kind": "conduit_outlet_manifold",
+      "pos": [
+        26,
+        61
+      ],
+      "rotation": 180
+    },
+    {
+      "id": "xiranite_1:45",
+      "kind": "protocol_stash",
+      "pos": [
+        17,
+        62
+      ],
+      "rotation": 180
+    },
+    {
+      "id": "xiranite_1:46",
+      "kind": "protocol_stash",
+      "pos": [
+        17,
+        56
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "xiranite_1:48",
+      "kind": "planting_unit",
+      "pos": [
+        1,
+        61
+      ],
+      "rotation": 0,
+      "mode": "liquid",
+      "config": {
+        "product": "yazhen"
+      }
+    },
+    {
+      "id": "xiranite_1:49",
+      "kind": "relay_tower",
+      "pos": [
+        8,
+        62
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "xiranite_1:50",
+      "kind": "refining_unit",
+      "pos": [
+        7,
+        64
+      ],
+      "rotation": 270,
+      "mode": "normal",
+      "config": {
+        "product": "carbon"
+      }
+    },
+    {
+      "id": "xiranite_1:51",
+      "kind": "seed_picking_unit",
+      "pos": [
+        0,
+        55
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "yazhen_seed"
+      }
+    },
+    {
+      "id": "xiranite_1:52",
+      "kind": "gas_dispersing_unit",
+      "pos": [
+        17,
+        59
+      ],
+      "rotation": 0,
+      "config": {
+        "product": "inergen"
+      }
+    },
+    {
+      "id": "xiranite_1:54",
+      "kind": "planting_unit",
+      "pos": [
+        29,
+        68
+      ],
+      "rotation": 270,
+      "mode": "liquid",
+      "config": {
+        "product": "yazhen"
+      }
+    },
+    {
+      "id": "xiranite_2:1",
+      "kind": "relay_tower",
+      "pos": [
+        42,
+        70
+      ],
+      "rotation": 180
+    },
+    {
+      "id": "xiranite_2:2",
+      "kind": "relay_tower",
+      "pos": [
+        55,
+        73
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "xiranite_2:3",
+      "kind": "relay_tower",
+      "pos": [
+        55,
+        60
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "xiranite_2:7",
+      "kind": "planting_unit",
+      "pos": [
+        64,
+        55
+      ],
+      "rotation": 270,
+      "mode": "liquid",
+      "config": {
+        "product": "yazhen"
+      }
+    },
+    {
+      "id": "xiranite_2:8",
+      "kind": "refining_unit",
+      "pos": [
+        60,
+        55
+      ],
+      "rotation": 0,
+      "mode": "normal",
+      "config": {
+        "product": "carbon"
+      }
+    },
+    {
+      "id": "xiranite_2:9",
+      "kind": "refining_unit",
+      "pos": [
+        60,
+        68
+      ],
+      "rotation": 0,
+      "mode": "normal",
+      "config": {
+        "product": "carbon"
+      }
+    },
+    {
+      "id": "xiranite_2:10",
+      "kind": "seed_picking_unit",
+      "pos": [
+        64,
+        61
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "yazhen_seed"
+      }
+    },
+    {
+      "id": "xiranite_2:12",
+      "kind": "forge_of_the_sky",
+      "pos": [
+        47,
+        67
+      ],
+      "rotation": 270,
+      "mode": "gasliquid",
+      "config": {
+        "product": "xiranite"
+      }
+    },
+    {
+      "id": "xiranite_2:13",
+      "kind": "forge_of_the_sky",
+      "pos": [
+        47,
+        74
+      ],
+      "rotation": 270,
+      "mode": "gasliquid",
+      "config": {
+        "product": "xiranite"
+      }
+    },
+    {
+      "id": "xiranite_2:14",
+      "kind": "forge_of_the_sky",
+      "pos": [
+        55,
+        68
+      ],
+      "rotation": 90,
+      "mode": "gasliquid",
+      "config": {
+        "product": "xiranite"
+      }
+    },
+    {
+      "id": "xiranite_2:15",
+      "kind": "forge_of_the_sky",
+      "pos": [
+        55,
+        75
+      ],
+      "rotation": 90,
+      "mode": "gasliquid",
+      "config": {
+        "product": "xiranite"
+      }
+    },
+    {
+      "id": "xiranite_2:21",
+      "kind": "seed_picking_unit",
+      "pos": [
+        64,
+        74
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "yazhen_seed"
+      }
+    },
+    {
+      "id": "xiranite_2:23",
+      "kind": "protocol_stash",
+      "pos": [
+        52,
+        69
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "xiranite_2:24",
+      "kind": "protocol_stash",
+      "pos": [
+        43,
+        77
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "xiranite_2:25",
+      "kind": "planting_unit",
+      "pos": [
+        36,
+        68
+      ],
+      "rotation": 180,
+      "mode": "liquid",
+      "config": {
+        "product": "yazhen"
+      }
+    },
+    {
+      "id": "xiranite_2:26",
+      "kind": "protocol_stash",
+      "pos": [
+        60,
+        77
+      ],
+      "rotation": 180
+    },
+    {
+      "id": "xiranite_2:27",
+      "kind": "refining_unit",
+      "pos": [
+        42,
+        67
+      ],
+      "rotation": 270,
+      "mode": "normal",
+      "config": {
+        "product": "carbon"
+      }
+    },
+    {
+      "id": "xiranite_2:28",
+      "kind": "seed_picking_unit",
+      "pos": [
+        36,
+        74
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "yazhen_seed"
+      }
+    },
+    {
+      "id": "xiranite_2:29",
+      "kind": "gas_dispersing_unit",
+      "pos": [
+        52,
+        72
+      ],
+      "rotation": 0,
+      "config": {
+        "product": "inergen"
+      }
+    },
+    {
+      "id": "xiranite_2:32",
+      "kind": "conduit_outlet_manifold",
+      "pos": [
+        42,
+        72
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "xiranite_2:33",
+      "kind": "protocol_stash",
+      "pos": [
+        52,
+        75
+      ],
+      "rotation": 180
+    },
+    {
+      "id": "xiranite_2:36",
+      "kind": "forge_of_the_sky",
+      "pos": [
+        47,
+        54
+      ],
+      "rotation": 270,
+      "mode": "gasliquid",
+      "config": {
+        "product": "xiranite"
+      }
+    },
+    {
+      "id": "xiranite_2:37",
+      "kind": "forge_of_the_sky",
+      "pos": [
+        47,
+        61
+      ],
+      "rotation": 270,
+      "mode": "gasliquid",
+      "config": {
+        "product": "xiranite"
+      }
+    },
+    {
+      "id": "xiranite_2:38",
+      "kind": "forge_of_the_sky",
+      "pos": [
+        55,
+        55
+      ],
+      "rotation": 90,
+      "mode": "gasliquid",
+      "config": {
+        "product": "xiranite"
+      }
+    },
+    {
+      "id": "xiranite_2:39",
+      "kind": "forge_of_the_sky",
+      "pos": [
+        55,
+        62
+      ],
+      "rotation": 90,
+      "mode": "gasliquid",
+      "config": {
+        "product": "xiranite"
+      }
+    },
+    {
+      "id": "xiranite_2:40",
+      "kind": "relay_tower",
+      "pos": [
+        62,
+        74
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "xiranite_2:42",
+      "kind": "relay_tower",
+      "pos": [
+        61,
+        59
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "xiranite_2:43",
+      "kind": "conduit_outlet_manifold",
+      "pos": [
+        61,
+        61
+      ],
+      "rotation": 180
+    },
+    {
+      "id": "xiranite_2:45",
+      "kind": "protocol_stash",
+      "pos": [
+        52,
+        62
+      ],
+      "rotation": 180
+    },
+    {
+      "id": "xiranite_2:46",
+      "kind": "protocol_stash",
+      "pos": [
+        52,
+        56
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "xiranite_2:48",
+      "kind": "planting_unit",
+      "pos": [
+        36,
+        61
+      ],
+      "rotation": 0,
+      "mode": "liquid",
+      "config": {
+        "product": "yazhen"
+      }
+    },
+    {
+      "id": "xiranite_2:49",
+      "kind": "relay_tower",
+      "pos": [
+        43,
+        62
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "xiranite_2:50",
+      "kind": "refining_unit",
+      "pos": [
+        42,
+        64
+      ],
+      "rotation": 270,
+      "mode": "normal",
+      "config": {
+        "product": "carbon"
+      }
+    },
+    {
+      "id": "xiranite_2:51",
+      "kind": "seed_picking_unit",
+      "pos": [
+        35,
+        55
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "yazhen_seed"
+      }
+    },
+    {
+      "id": "xiranite_2:52",
+      "kind": "gas_dispersing_unit",
+      "pos": [
+        52,
+        59
+      ],
+      "rotation": 0,
+      "config": {
+        "product": "inergen"
+      }
+    },
+    {
+      "id": "xiranite_2:54",
+      "kind": "planting_unit",
+      "pos": [
+        64,
+        68
+      ],
+      "rotation": 270,
+      "mode": "liquid",
+      "config": {
+        "product": "yazhen"
+      }
+    }
+  ],
+  "logistics": {
+    "belts": [
+      {
+        "id": "top_left:90",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            16,
+            22
+          ],
+          [
+            16,
+            25
+          ]
+        ]
+      },
+      {
+        "id": "top_left:92",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            4,
+            18
+          ],
+          [
+            4,
+            18
+          ]
+        ]
+      },
+      {
+        "id": "top_left:95",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            25,
+            25
+          ],
+          [
+            23,
+            25
+          ]
+        ]
+      },
+      {
+        "id": "top_left:96",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            15,
+            25
+          ],
+          [
+            15,
+            25
+          ]
+        ]
+      },
+      {
+        "id": "top_left:97",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            25,
+            18
+          ],
+          [
+            25,
+            21
+          ]
+        ]
+      },
+      {
+        "id": "top_left:99",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            4,
+            22
+          ],
+          [
+            4,
+            25
+          ]
+        ]
+      },
+      {
+        "id": "top_left:102",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            10,
+            22
+          ],
+          [
+            10,
+            25
+          ],
+          [
+            14,
+            25
+          ]
+        ]
+      },
+      {
+        "id": "top_left:104",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            7,
+            18
+          ],
+          [
+            7,
+            21
+          ]
+        ]
+      },
+      {
+        "id": "top_left:105",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            7,
+            25
+          ],
+          [
+            5,
+            25
+          ]
+        ]
+      },
+      {
+        "id": "top_left:107",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            10,
+            18
+          ],
+          [
+            10,
+            18
+          ]
+        ]
+      },
+      {
+        "id": "top_left:109",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            28,
+            11
+          ],
+          [
+            28,
+            11
+          ]
+        ]
+      },
+      {
+        "id": "top_left:111",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            22,
+            11
+          ],
+          [
+            22,
+            11
+          ]
+        ]
+      },
+      {
+        "id": "top_left:112",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            20,
+            7
+          ],
+          [
+            20,
+            7
+          ]
+        ]
+      },
+      {
+        "id": "top_left:113",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            6,
+            6
+          ],
+          [
+            6,
+            5
+          ]
+        ]
+      },
+      {
+        "id": "top_left:116",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            19,
+            11
+          ],
+          [
+            19,
+            11
+          ]
+        ]
+      },
+      {
+        "id": "top_left:117",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            12,
+            6
+          ],
+          [
+            12,
+            5
+          ]
+        ]
+      },
+      {
+        "id": "top_left:118",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            8,
+            7
+          ],
+          [
+            8,
+            7
+          ]
+        ]
+      },
+      {
+        "id": "top_left:120",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            1,
+            18
+          ],
+          [
+            1,
+            21
+          ]
+        ]
+      },
+      {
+        "id": "top_left:121",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            13,
+            18
+          ],
+          [
+            13,
+            21
+          ]
+        ]
+      },
+      {
+        "id": "top_left:122",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            2,
+            7
+          ],
+          [
+            3,
+            7
+          ]
+        ]
+      },
+      {
+        "id": "top_left:123",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            4,
+            11
+          ],
+          [
+            4,
+            11
+          ]
+        ]
+      },
+      {
+        "id": "top_left:124",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            17,
+            7
+          ],
+          [
+            18,
+            7
+          ]
+        ]
+      },
+      {
+        "id": "top_left:125",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            5,
+            7
+          ],
+          [
+            5,
+            7
+          ]
+        ]
+      },
+      {
+        "id": "top_left:126",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            10,
+            11
+          ],
+          [
+            10,
+            11
+          ]
+        ]
+      },
+      {
+        "id": "top_left:127",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            7,
+            6
+          ],
+          [
+            7,
+            5
+          ]
+        ]
+      },
+      {
+        "id": "top_left:128",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            1,
+            11
+          ],
+          [
+            1,
+            11
+          ]
+        ]
+      },
+      {
+        "id": "top_left:130",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            28,
+            18
+          ],
+          [
+            28,
+            18
+          ]
+        ]
+      },
+      {
+        "id": "top_left:131",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            26,
+            7
+          ],
+          [
+            26,
+            7
+          ]
+        ]
+      },
+      {
+        "id": "top_left:132",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            25,
+            11
+          ],
+          [
+            25,
+            11
+          ]
+        ]
+      },
+      {
+        "id": "top_left:133",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            21,
+            25
+          ],
+          [
+            21,
+            25
+          ]
+        ]
+      },
+      {
+        "id": "top_left:134",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            3,
+            25
+          ],
+          [
+            3,
+            25
+          ]
+        ]
+      },
+      {
+        "id": "top_left:135",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            4,
+            6
+          ],
+          [
+            4,
+            5
+          ]
+        ]
+      },
+      {
+        "id": "top_left:136",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            16,
+            11
+          ],
+          [
+            16,
+            11
+          ]
+        ]
+      },
+      {
+        "id": "top_left:137",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            7,
+            11
+          ],
+          [
+            7,
+            11
+          ]
+        ]
+      },
+      {
+        "id": "top_left:138",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            7
+          ]
+        ]
+      },
+      {
+        "id": "top_left:139",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            9,
+            6
+          ],
+          [
+            9,
+            5
+          ]
+        ]
+      },
+      {
+        "id": "top_left:140",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            1,
+            6
+          ],
+          [
+            1,
+            5
+          ]
+        ]
+      },
+      {
+        "id": "top_left:141",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            23,
+            7
+          ],
+          [
+            24,
+            7
+          ]
+        ]
+      },
+      {
+        "id": "top_left:142",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            22,
+            22
+          ],
+          [
+            22,
+            25
+          ]
+        ]
+      },
+      {
+        "id": "top_left:143",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            10,
+            7
+          ],
+          [
+            11,
+            7
+          ]
+        ]
+      },
+      {
+        "id": "top_left:146",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            22,
+            18
+          ],
+          [
+            22,
+            18
+          ]
+        ]
+      },
+      {
+        "id": "top_left:147",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            13,
+            7
+          ],
+          [
+            15,
+            7
+          ]
+        ]
+      },
+      {
+        "id": "top_left:148",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            13,
+            11
+          ],
+          [
+            13,
+            11
+          ]
+        ]
+      },
+      {
+        "id": "top_left:151",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            16,
+            18
+          ],
+          [
+            16,
+            18
+          ]
+        ]
+      },
+      {
+        "id": "top_left:152",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            19,
+            18
+          ],
+          [
+            19,
+            21
+          ]
+        ]
+      },
+      {
+        "id": "top_left:154",
+        "dir_in": "N",
+        "dir_out": "E",
+        "points": [
+          [
+            28,
+            22
+          ],
+          [
+            28,
+            24
+          ]
+        ]
+      },
+      {
+        "id": "top_left:155",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            28,
+            7
+          ],
+          [
+            28,
+            7
+          ]
+        ]
+      },
+      {
+        "id": "top_left:158",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            27,
+            2
+          ],
+          [
+            28,
+            2
+          ],
+          [
+            28,
+            4
+          ]
+        ]
+      },
+      {
+        "id": "top_left:159",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            12,
+            0
+          ],
+          [
+            28,
+            0
+          ]
+        ]
+      },
+      {
+        "id": "top_left:160",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            21,
+            2
+          ],
+          [
+            21,
+            1
+          ],
+          [
+            28,
+            1
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:64",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            40,
+            22
+          ],
+          [
+            40,
+            25
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:65",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            47,
+            7
+          ],
+          [
+            46,
+            7
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:73",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            51,
+            11
+          ],
+          [
+            51,
+            11
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:75",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            34,
+            18
+          ],
+          [
+            34,
+            18
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:76",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            45,
+            11
+          ],
+          [
+            45,
+            11
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:77",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            50,
+            23
+          ],
+          [
+            50,
+            18
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:78",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            42,
+            7
+          ],
+          [
+            41,
+            7
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:79",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            42,
+            11
+          ],
+          [
+            42,
+            11
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:80",
+        "dir_in": "S",
+        "dir_out": "W",
+        "points": [
+          [
+            40,
+            6
+          ],
+          [
+            40,
+            6
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:81",
+        "dir_in": "S",
+        "dir_out": "W",
+        "points": [
+          [
+            43,
+            2
+          ],
+          [
+            42,
+            2
+          ],
+          [
+            42,
+            4
+          ],
+          [
+            40,
+            4
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:82",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            44,
+            7
+          ],
+          [
+            44,
+            7
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:83",
+        "dir_in": "S",
+        "dir_out": "W",
+        "points": [
+          [
+            49,
+            2
+          ],
+          [
+            49,
+            1
+          ],
+          [
+            41,
+            1
+          ],
+          [
+            41,
+            3
+          ],
+          [
+            40,
+            3
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:84",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            31,
+            11
+          ],
+          [
+            30,
+            11
+          ],
+          [
+            30,
+            8
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:85",
+        "dir_in": "N",
+        "dir_out": "N",
+        "points": [
+          [
+            48,
+            30
+          ],
+          [
+            50,
+            30
+          ],
+          [
+            50,
+            25
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:86",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            48,
+            11
+          ],
+          [
+            48,
+            11
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:87",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            50,
+            7
+          ],
+          [
+            50,
+            7
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:89",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            31,
+            18
+          ],
+          [
+            31,
+            21
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:91",
+        "dir_in": "E",
+        "dir_out": "S",
+        "points": [
+          [
+            49,
+            24
+          ],
+          [
+            48,
+            24
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:92",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            47,
+            18
+          ],
+          [
+            47,
+            18
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:95",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            35,
+            8
+          ],
+          [
+            35,
+            11
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:97",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            30,
+            6
+          ],
+          [
+            30,
+            6
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:98",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            44,
+            18
+          ],
+          [
+            45,
+            18
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:100",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            34,
+            22
+          ],
+          [
+            34,
+            25
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:102",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            39,
+            25
+          ],
+          [
+            39,
+            25
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:103",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            33,
+            25
+          ],
+          [
+            33,
+            25
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:104",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            40,
+            18
+          ],
+          [
+            40,
+            18
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:106",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            37,
+            18
+          ],
+          [
+            37,
+            21
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:107",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            45,
+            24
+          ],
+          [
+            45,
+            24
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:111",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            39,
+            11
+          ],
+          [
+            40,
+            11
+          ],
+          [
+            40,
+            8
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:113",
+        "dir_in": "W",
+        "dir_out": "S",
+        "points": [
+          [
+            29,
+            24
+          ],
+          [
+            29,
+            25
+          ],
+          [
+            32,
+            25
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:115",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            29,
+            4
+          ],
+          [
+            30,
+            4
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:116",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            29,
+            7
+          ],
+          [
+            29,
+            7
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:117",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            29,
+            1
+          ],
+          [
+            29,
+            3
+          ],
+          [
+            30,
+            3
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:118",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            29,
+            0
+          ],
+          [
+            30,
+            0
+          ],
+          [
+            30,
+            2
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:120",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            52,
+            7
+          ],
+          [
+            52,
+            7
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:121",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            52,
+            0
+          ],
+          [
+            40,
+            0
+          ],
+          [
+            40,
+            2
+          ]
+        ]
+      },
+      {
+        "id": "top_right:41",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            53,
+            18
+          ],
+          [
+            53,
+            19
+          ]
+        ]
+      },
+      {
+        "id": "top_right:42",
+        "dir_in": "N",
+        "dir_out": "W",
+        "points": [
+          [
+            54,
+            23
+          ],
+          [
+            54,
+            23
+          ]
+        ]
+      },
+      {
+        "id": "top_right:43",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            66,
+            11
+          ],
+          [
+            66,
+            11
+          ]
+        ]
+      },
+      {
+        "id": "top_right:44",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            54,
+            11
+          ],
+          [
+            54,
+            11
+          ]
+        ]
+      },
+      {
+        "id": "top_right:45",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            60,
+            7
+          ],
+          [
+            59,
+            7
+          ]
+        ]
+      },
+      {
+        "id": "top_right:46",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            56,
+            18
+          ],
+          [
+            56,
+            18
+          ]
+        ]
+      },
+      {
+        "id": "top_right:47",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            59,
+            18
+          ],
+          [
+            59,
+            18
+          ]
+        ]
+      },
+      {
+        "id": "top_right:48",
+        "dir_in": "N",
+        "dir_out": "W",
+        "points": [
+          [
+            65,
+            20
+          ],
+          [
+            65,
+            20
+          ]
+        ]
+      },
+      {
+        "id": "top_right:49",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            65,
+            18
+          ],
+          [
+            65,
+            18
+          ]
+        ]
+      },
+      {
+        "id": "top_right:50",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            58,
+            6
+          ],
+          [
+            58,
+            5
+          ]
+        ]
+      },
+      {
+        "id": "top_right:51",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            57,
+            11
+          ],
+          [
+            57,
+            11
+          ]
+        ]
+      },
+      {
+        "id": "top_right:52",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            68,
+            7
+          ],
+          [
+            67,
+            7
+          ]
+        ]
+      },
+      {
+        "id": "top_right:53",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            61,
+            6
+          ],
+          [
+            61,
+            5
+          ]
+        ]
+      },
+      {
+        "id": "top_right:54",
+        "dir_in": "N",
+        "dir_out": "W",
+        "points": [
+          [
+            68,
+            22
+          ],
+          [
+            68,
+            22
+          ]
+        ]
+      },
+      {
+        "id": "top_right:55",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            62,
+            7
+          ],
+          [
+            62,
+            7
+          ]
+        ]
+      },
+      {
+        "id": "top_right:56",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            66,
+            6
+          ],
+          [
+            66,
+            5
+          ]
+        ]
+      },
+      {
+        "id": "top_right:57",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            63,
+            11
+          ],
+          [
+            63,
+            11
+          ]
+        ]
+      },
+      {
+        "id": "top_right:58",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            64,
+            6
+          ],
+          [
+            64,
+            5
+          ]
+        ]
+      },
+      {
+        "id": "top_right:59",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            69,
+            6
+          ],
+          [
+            69,
+            5
+          ]
+        ]
+      },
+      {
+        "id": "top_right:60",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            65,
+            7
+          ],
+          [
+            65,
+            7
+          ]
+        ]
+      },
+      {
+        "id": "top_right:61",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            63,
+            6
+          ],
+          [
+            63,
+            5
+          ]
+        ]
+      },
+      {
+        "id": "top_right:62",
+        "dir_in": "N",
+        "dir_out": "N",
+        "points": [
+          [
+            60,
+            23
+          ],
+          [
+            62,
+            23
+          ],
+          [
+            62,
+            18
+          ]
+        ]
+      },
+      {
+        "id": "top_right:63",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            69,
+            11
+          ],
+          [
+            69,
+            11
+          ]
+        ]
+      },
+      {
+        "id": "top_right:64",
+        "dir_in": "S",
+        "dir_out": "W",
+        "points": [
+          [
+            69,
+            0
+          ],
+          [
+            70,
+            0
+          ],
+          [
+            70,
+            7
+          ]
+        ]
+      },
+      {
+        "id": "top_right:65",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            68,
+            20
+          ],
+          [
+            68,
+            20
+          ]
+        ]
+      },
+      {
+        "id": "top_right:66",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            57,
+            7
+          ],
+          [
+            55,
+            7
+          ]
+        ]
+      },
+      {
+        "id": "top_right:67",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            60,
+            11
+          ],
+          [
+            60,
+            11
+          ]
+        ]
+      },
+      {
+        "id": "top_right:68",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            53,
+            7
+          ],
+          [
+            53,
+            7
+          ]
+        ]
+      },
+      {
+        "id": "top_right:69",
+        "dir_in": "S",
+        "dir_out": "W",
+        "points": [
+          [
+            58,
+            0
+          ],
+          [
+            53,
+            0
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:86",
+        "dir_in": "N",
+        "dir_out": "N",
+        "points": [
+          [
+            40,
+            47
+          ],
+          [
+            38,
+            47
+          ],
+          [
+            38,
+            38
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:87",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            2,
+            44
+          ],
+          [
+            2,
+            44
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:88",
+        "dir_in": "N",
+        "dir_out": "N",
+        "points": [
+          [
+            3,
+            42
+          ],
+          [
+            4,
+            42
+          ],
+          [
+            4,
+            40
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:89",
+        "dir_in": "W",
+        "dir_out": "S",
+        "points": [
+          [
+            10,
+            41
+          ],
+          [
+            10,
+            46
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:90",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            8,
+            41
+          ],
+          [
+            8,
+            40
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:91",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            8,
+            39
+          ],
+          [
+            9,
+            39
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:92",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            21,
+            42
+          ],
+          [
+            22,
+            42
+          ],
+          [
+            22,
+            46
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:93",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            16,
+            42
+          ],
+          [
+            15,
+            42
+          ],
+          [
+            15,
+            45
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:94",
+        "dir_in": "N",
+        "dir_out": "N",
+        "points": [
+          [
+            6,
+            52
+          ],
+          [
+            5,
+            52
+          ],
+          [
+            5,
+            47
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:96",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            13,
+            47
+          ],
+          [
+            13,
+            47
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:97",
+        "dir_in": "E",
+        "dir_out": "S",
+        "points": [
+          [
+            20,
+            47
+          ],
+          [
+            16,
+            47
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:98",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            14,
+            42
+          ],
+          [
+            14,
+            45
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:99",
+        "dir_in": "W",
+        "dir_out": "S",
+        "points": [
+          [
+            16,
+            46
+          ],
+          [
+            21,
+            46
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:100",
+        "dir_in": "N",
+        "dir_out": "E",
+        "points": [
+          [
+            29,
+            38
+          ],
+          [
+            28,
+            38
+          ],
+          [
+            28,
+            41
+          ],
+          [
+            29,
+            41
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:101",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            17,
+            38
+          ],
+          [
+            17,
+            38
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:102",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            15,
+            47
+          ],
+          [
+            15,
+            47
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:103",
+        "dir_in": "E",
+        "dir_out": "N",
+        "points": [
+          [
+            12,
+            42
+          ],
+          [
+            12,
+            40
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:104",
+        "dir_in": "N",
+        "dir_out": "W",
+        "points": [
+          [
+            25,
+            46
+          ],
+          [
+            25,
+            47
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:105",
+        "dir_in": "S",
+        "dir_out": "S",
+        "points": [
+          [
+            27,
+            41
+          ],
+          [
+            26,
+            41
+          ],
+          [
+            26,
+            42
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:106",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            35,
+            38
+          ],
+          [
+            35,
+            38
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:107",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            35,
+            44
+          ],
+          [
+            35,
+            44
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:108",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            14,
+            38
+          ],
+          [
+            14,
+            38
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:109",
+        "dir_in": "W",
+        "dir_out": "S",
+        "points": [
+          [
+            10,
+            40
+          ],
+          [
+            11,
+            40
+          ],
+          [
+            11,
+            42
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:110",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            14,
+            47
+          ],
+          [
+            14,
+            47
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:111",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            2,
+            38
+          ],
+          [
+            2,
+            38
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:112",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            24,
+            46
+          ],
+          [
+            24,
+            46
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:113",
+        "dir_in": "N",
+        "dir_out": "N",
+        "points": [
+          [
+            34,
+            42
+          ],
+          [
+            33,
+            42
+          ],
+          [
+            33,
+            41
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:114",
+        "dir_in": "W",
+        "dir_out": "S",
+        "points": [
+          [
+            32,
+            41
+          ],
+          [
+            32,
+            46
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:115",
+        "dir_in": "N",
+        "dir_out": "N",
+        "points": [
+          [
+            28,
+            52
+          ],
+          [
+            27,
+            52
+          ],
+          [
+            27,
+            47
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:116",
+        "dir_in": "W",
+        "dir_out": "N",
+        "points": [
+          [
+            25,
+            42
+          ],
+          [
+            25,
+            40
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:117",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            23,
+            38
+          ],
+          [
+            23,
+            38
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:118",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            23,
+            43
+          ],
+          [
+            23,
+            46
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:119",
+        "dir_in": "N",
+        "dir_out": "E",
+        "points": [
+          [
+            12,
+            46
+          ],
+          [
+            12,
+            46
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:120",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            20,
+            38
+          ],
+          [
+            20,
+            38
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:125",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            44,
+            38
+          ],
+          [
+            44,
+            38
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:128",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            44,
+            42
+          ],
+          [
+            44,
+            42
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:129",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            41,
+            38
+          ],
+          [
+            42,
+            38
+          ],
+          [
+            42,
+            42
+          ]
+        ]
+      },
+      {
+        "id": "mid_right:25",
+        "dir_in": "N",
+        "dir_out": "E",
+        "points": [
+          [
+            46,
+            50
+          ],
+          [
+            46,
+            52
+          ],
+          [
+            48,
+            52
+          ]
+        ]
+      },
+      {
+        "id": "mid_right:26",
+        "dir_in": "W",
+        "dir_out": "N",
+        "points": [
+          [
+            65,
+            43
+          ],
+          [
+            66,
+            43
+          ]
+        ]
+      },
+      {
+        "id": "mid_right:27",
+        "dir_in": "W",
+        "dir_out": "W",
+        "points": [
+          [
+            65,
+            39
+          ],
+          [
+            65,
+            38
+          ]
+        ]
+      },
+      {
+        "id": "mid_right:28",
+        "dir_in": "W",
+        "dir_out": "W",
+        "points": [
+          [
+            65,
+            49
+          ],
+          [
+            65,
+            48
+          ]
+        ]
+      },
+      {
+        "id": "mid_right:29",
+        "dir_in": "W",
+        "dir_out": "W",
+        "points": [
+          [
+            57,
+            49
+          ],
+          [
+            57,
+            48
+          ]
+        ]
+      },
+      {
+        "id": "mid_right:30",
+        "dir_in": "E",
+        "dir_out": "S",
+        "points": [
+          [
+            51,
+            34
+          ],
+          [
+            50,
+            34
+          ]
+        ]
+      },
+      {
+        "id": "mid_right:31",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            57,
+            34
+          ],
+          [
+            57,
+            34
+          ]
+        ]
+      },
+      {
+        "id": "mid_right:32",
+        "dir_in": "W",
+        "dir_out": "W",
+        "points": [
+          [
+            57,
+            39
+          ],
+          [
+            57,
+            38
+          ]
+        ]
+      },
+      {
+        "id": "mid_right:33",
+        "dir_in": "N",
+        "dir_out": "E",
+        "points": [
+          [
+            46,
+            40
+          ],
+          [
+            46,
+            42
+          ],
+          [
+            48,
+            42
+          ]
+        ]
+      },
+      {
+        "id": "mid_right:34",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            58,
+            35
+          ],
+          [
+            58,
+            43
+          ]
+        ]
+      },
+      {
+        "id": "mid_right:35",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            59,
+            44
+          ],
+          [
+            59,
+            43
+          ]
+        ]
+      },
+      {
+        "id": "mid_right:36",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            57,
+            44
+          ],
+          [
+            57,
+            44
+          ]
+        ]
+      },
+      {
+        "id": "mid_right:37",
+        "dir_in": "E",
+        "dir_out": "S",
+        "points": [
+          [
+            51,
+            44
+          ],
+          [
+            50,
+            44
+          ]
+        ]
+      },
+      {
+        "id": "mid_right:38",
+        "dir_in": "E",
+        "dir_out": "E",
+        "points": [
+          [
+            51,
+            38
+          ],
+          [
+            51,
+            39
+          ]
+        ]
+      },
+      {
+        "id": "mid_right:39",
+        "dir_in": "E",
+        "dir_out": "E",
+        "points": [
+          [
+            51,
+            48
+          ],
+          [
+            51,
+            49
+          ]
+        ]
+      },
+      {
+        "id": "mid_right:40",
+        "dir_in": "S",
+        "dir_out": "W",
+        "points": [
+          [
+            70,
+            37
+          ],
+          [
+            70,
+            35
+          ],
+          [
+            68,
+            35
+          ]
+        ]
+      },
+      {
+        "id": "mid_right:41",
+        "dir_in": "N",
+        "dir_out": "E",
+        "points": [
+          [
+            58,
+            45
+          ],
+          [
+            58,
+            53
+          ],
+          [
+            59,
+            53
+          ]
+        ]
+      },
+      {
+        "id": "mid_right:42",
+        "dir_in": "W",
+        "dir_out": "S",
+        "points": [
+          [
+            46,
+            34
+          ],
+          [
+            46,
+            33
+          ],
+          [
+            58,
+            33
+          ]
+        ]
+      },
+      {
+        "id": "mid_right:43",
+        "dir_in": "W",
+        "dir_out": "N",
+        "points": [
+          [
+            65,
+            53
+          ],
+          [
+            66,
+            53
+          ]
+        ]
+      },
+      {
+        "id": "mid_right:44",
+        "dir_in": "S",
+        "dir_out": "W",
+        "points": [
+          [
+            70,
+            47
+          ],
+          [
+            70,
+            45
+          ],
+          [
+            68,
+            45
+          ]
+        ]
+      },
+      {
+        "id": "mid_right:45",
+        "dir_in": "E",
+        "dir_out": "E",
+        "points": [
+          [
+            59,
+            48
+          ],
+          [
+            59,
+            49
+          ]
+        ]
+      },
+      {
+        "id": "mid_right:46",
+        "dir_in": "E",
+        "dir_out": "E",
+        "points": [
+          [
+            59,
+            38
+          ],
+          [
+            59,
+            39
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:55",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            10,
+            65
+          ],
+          [
+            11,
+            65
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:61",
+        "dir_in": "E",
+        "dir_out": "S",
+        "points": [
+          [
+            19,
+            68
+          ],
+          [
+            19,
+            68
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:62",
+        "dir_in": "W",
+        "dir_out": "S",
+        "points": [
+          [
+            17,
+            68
+          ],
+          [
+            17,
+            68
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:64",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            27,
+            76
+          ],
+          [
+            28,
+            76
+          ],
+          [
+            28,
+            79
+          ],
+          [
+            29,
+            79
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:71",
+        "dir_in": "E",
+        "dir_out": "S",
+        "points": [
+          [
+            19,
+            55
+          ],
+          [
+            19,
+            55
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:72",
+        "dir_in": "N",
+        "dir_out": "W",
+        "points": [
+          [
+            26,
+            58
+          ],
+          [
+            26,
+            58
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:73",
+        "dir_in": "W",
+        "dir_out": "N",
+        "points": [
+          [
+            17,
+            65
+          ],
+          [
+            17,
+            65
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:74",
+        "dir_in": "W",
+        "dir_out": "N",
+        "points": [
+          [
+            17,
+            78
+          ],
+          [
+            17,
+            78
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:75",
+        "dir_in": "E",
+        "dir_out": "N",
+        "points": [
+          [
+            19,
+            78
+          ],
+          [
+            19,
+            78
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:76",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            29,
+            73
+          ],
+          [
+            28,
+            73
+          ],
+          [
+            28,
+            72
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:77",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            29,
+            60
+          ],
+          [
+            28,
+            60
+          ],
+          [
+            28,
+            59
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:78",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            28,
+            66
+          ],
+          [
+            29,
+            66
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:79",
+        "dir_in": "E",
+        "dir_out": "N",
+        "points": [
+          [
+            19,
+            65
+          ],
+          [
+            19,
+            65
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:80",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            10,
+            64
+          ],
+          [
+            10,
+            58
+          ],
+          [
+            11,
+            58
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:83",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            26,
+            76
+          ],
+          [
+            26,
+            72
+          ],
+          [
+            27,
+            72
+          ],
+          [
+            27,
+            71
+          ],
+          [
+            28,
+            71
+          ],
+          [
+            28,
+            68
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:84",
+        "dir_in": "W",
+        "dir_out": "W",
+        "points": [
+          [
+            34,
+            68
+          ],
+          [
+            34,
+            67
+          ],
+          [
+            29,
+            67
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:85",
+        "dir_in": "E",
+        "dir_out": "S",
+        "points": [
+          [
+            27,
+            67
+          ],
+          [
+            27,
+            67
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:87",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            10,
+            69
+          ],
+          [
+            10,
+            76
+          ],
+          [
+            11,
+            76
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:89",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            10,
+            67
+          ],
+          [
+            11,
+            67
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:90",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            5,
+            73
+          ],
+          [
+            5,
+            73
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:92",
+        "dir_in": "W",
+        "dir_out": "S",
+        "points": [
+          [
+            17,
+            55
+          ],
+          [
+            17,
+            55
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:93",
+        "dir_in": "W",
+        "dir_out": "N",
+        "points": [
+          [
+            34,
+            72
+          ],
+          [
+            34,
+            79
+          ],
+          [
+            33,
+            79
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:94",
+        "dir_in": "E",
+        "dir_out": "N",
+        "points": [
+          [
+            7,
+            79
+          ],
+          [
+            5,
+            79
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:97",
+        "dir_in": "W",
+        "dir_out": "S",
+        "points": [
+          [
+            34,
+            55
+          ],
+          [
+            34,
+            54
+          ],
+          [
+            27,
+            54
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:98",
+        "dir_in": "N",
+        "dir_out": "W",
+        "points": [
+          [
+            26,
+            71
+          ],
+          [
+            26,
+            71
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:99",
+        "dir_in": "N",
+        "dir_out": "W",
+        "points": [
+          [
+            25,
+            72
+          ],
+          [
+            25,
+            75
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:104",
+        "dir_in": "N",
+        "dir_out": "N",
+        "points": [
+          [
+            1,
+            66
+          ],
+          [
+            0,
+            66
+          ],
+          [
+            0,
+            60
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:105",
+        "dir_in": "N",
+        "dir_out": "W",
+        "points": [
+          [
+            25,
+            59
+          ],
+          [
+            25,
+            62
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:106",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            5,
+            67
+          ],
+          [
+            5,
+            67
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:107",
+        "dir_in": "N",
+        "dir_out": "E",
+        "points": [
+          [
+            5,
+            66
+          ],
+          [
+            5,
+            66
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:108",
+        "dir_in": "E",
+        "dir_out": "N",
+        "points": [
+          [
+            7,
+            78
+          ],
+          [
+            6,
+            78
+          ],
+          [
+            6,
+            68
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:109",
+        "dir_in": "W",
+        "dir_out": "N",
+        "points": [
+          [
+            34,
+            59
+          ],
+          [
+            34,
+            66
+          ],
+          [
+            33,
+            66
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:111",
+        "dir_in": "S",
+        "dir_out": "S",
+        "points": [
+          [
+            4,
+            54
+          ],
+          [
+            5,
+            54
+          ],
+          [
+            5,
+            59
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:112",
+        "dir_in": "S",
+        "dir_out": "W",
+        "points": [
+          [
+            6,
+            65
+          ],
+          [
+            6,
+            60
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:113",
+        "dir_in": "E",
+        "dir_out": "N",
+        "points": [
+          [
+            4,
+            60
+          ],
+          [
+            4,
+            60
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:114",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            1,
+            67
+          ],
+          [
+            0,
+            67
+          ],
+          [
+            0,
+            79
+          ],
+          [
+            1,
+            79
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:55",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            45,
+            65
+          ],
+          [
+            46,
+            65
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:61",
+        "dir_in": "E",
+        "dir_out": "S",
+        "points": [
+          [
+            54,
+            68
+          ],
+          [
+            54,
+            68
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:62",
+        "dir_in": "W",
+        "dir_out": "S",
+        "points": [
+          [
+            52,
+            68
+          ],
+          [
+            52,
+            68
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:64",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            62,
+            76
+          ],
+          [
+            63,
+            76
+          ],
+          [
+            63,
+            79
+          ],
+          [
+            64,
+            79
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:71",
+        "dir_in": "E",
+        "dir_out": "S",
+        "points": [
+          [
+            54,
+            55
+          ],
+          [
+            54,
+            55
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:72",
+        "dir_in": "N",
+        "dir_out": "W",
+        "points": [
+          [
+            61,
+            58
+          ],
+          [
+            61,
+            58
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:73",
+        "dir_in": "W",
+        "dir_out": "N",
+        "points": [
+          [
+            52,
+            65
+          ],
+          [
+            52,
+            65
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:74",
+        "dir_in": "W",
+        "dir_out": "N",
+        "points": [
+          [
+            52,
+            78
+          ],
+          [
+            52,
+            78
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:75",
+        "dir_in": "E",
+        "dir_out": "N",
+        "points": [
+          [
+            54,
+            78
+          ],
+          [
+            54,
+            78
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:76",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            64,
+            73
+          ],
+          [
+            63,
+            73
+          ],
+          [
+            63,
+            72
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:77",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            64,
+            60
+          ],
+          [
+            63,
+            60
+          ],
+          [
+            63,
+            59
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:78",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            63,
+            66
+          ],
+          [
+            64,
+            66
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:79",
+        "dir_in": "E",
+        "dir_out": "N",
+        "points": [
+          [
+            54,
+            65
+          ],
+          [
+            54,
+            65
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:80",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            45,
+            64
+          ],
+          [
+            45,
+            58
+          ],
+          [
+            46,
+            58
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:83",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            61,
+            76
+          ],
+          [
+            61,
+            72
+          ],
+          [
+            62,
+            72
+          ],
+          [
+            62,
+            71
+          ],
+          [
+            63,
+            71
+          ],
+          [
+            63,
+            68
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:84",
+        "dir_in": "W",
+        "dir_out": "W",
+        "points": [
+          [
+            69,
+            68
+          ],
+          [
+            69,
+            67
+          ],
+          [
+            64,
+            67
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:85",
+        "dir_in": "E",
+        "dir_out": "S",
+        "points": [
+          [
+            62,
+            67
+          ],
+          [
+            62,
+            67
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:87",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            45,
+            69
+          ],
+          [
+            45,
+            76
+          ],
+          [
+            46,
+            76
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:89",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            45,
+            67
+          ],
+          [
+            46,
+            67
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:90",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            40,
+            73
+          ],
+          [
+            40,
+            73
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:92",
+        "dir_in": "W",
+        "dir_out": "S",
+        "points": [
+          [
+            52,
+            55
+          ],
+          [
+            52,
+            55
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:93",
+        "dir_in": "W",
+        "dir_out": "N",
+        "points": [
+          [
+            69,
+            72
+          ],
+          [
+            69,
+            79
+          ],
+          [
+            68,
+            79
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:94",
+        "dir_in": "E",
+        "dir_out": "N",
+        "points": [
+          [
+            42,
+            79
+          ],
+          [
+            40,
+            79
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:97",
+        "dir_in": "W",
+        "dir_out": "S",
+        "points": [
+          [
+            69,
+            55
+          ],
+          [
+            69,
+            54
+          ],
+          [
+            62,
+            54
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:98",
+        "dir_in": "N",
+        "dir_out": "W",
+        "points": [
+          [
+            61,
+            71
+          ],
+          [
+            61,
+            71
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:99",
+        "dir_in": "N",
+        "dir_out": "W",
+        "points": [
+          [
+            60,
+            72
+          ],
+          [
+            60,
+            75
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:104",
+        "dir_in": "N",
+        "dir_out": "N",
+        "points": [
+          [
+            36,
+            66
+          ],
+          [
+            35,
+            66
+          ],
+          [
+            35,
+            60
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:105",
+        "dir_in": "N",
+        "dir_out": "W",
+        "points": [
+          [
+            60,
+            59
+          ],
+          [
+            60,
+            62
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:106",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            40,
+            67
+          ],
+          [
+            40,
+            67
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:107",
+        "dir_in": "N",
+        "dir_out": "E",
+        "points": [
+          [
+            40,
+            66
+          ],
+          [
+            40,
+            66
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:108",
+        "dir_in": "E",
+        "dir_out": "N",
+        "points": [
+          [
+            42,
+            78
+          ],
+          [
+            41,
+            78
+          ],
+          [
+            41,
+            68
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:109",
+        "dir_in": "W",
+        "dir_out": "N",
+        "points": [
+          [
+            69,
+            59
+          ],
+          [
+            69,
+            66
+          ],
+          [
+            68,
+            66
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:111",
+        "dir_in": "S",
+        "dir_out": "S",
+        "points": [
+          [
+            39,
+            54
+          ],
+          [
+            40,
+            54
+          ],
+          [
+            40,
+            59
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:112",
+        "dir_in": "S",
+        "dir_out": "W",
+        "points": [
+          [
+            41,
+            65
+          ],
+          [
+            41,
+            60
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:113",
+        "dir_in": "E",
+        "dir_out": "N",
+        "points": [
+          [
+            39,
+            60
+          ],
+          [
+            39,
+            60
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:114",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            36,
+            67
+          ],
+          [
+            35,
+            67
+          ],
+          [
+            35,
+            79
+          ],
+          [
+            36,
+            79
+          ]
+        ]
+      }
+    ],
+    "pipes": [
+      {
+        "id": "top_left:88",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            11,
+            25
+          ],
+          [
+            11,
+            29
+          ]
+        ]
+      },
+      {
+        "id": "top_left:89",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            23,
+            23
+          ],
+          [
+            23,
+            25
+          ],
+          [
+            20,
+            25
+          ],
+          [
+            20,
+            29
+          ],
+          [
+            28,
+            29
+          ]
+        ]
+      },
+      {
+        "id": "top_left:91",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            7,
+            25
+          ],
+          [
+            6,
+            25
+          ],
+          [
+            6,
+            24
+          ]
+        ]
+      },
+      {
+        "id": "top_left:93",
+        "dir_in": "W",
+        "dir_out": "N",
+        "points": [
+          [
+            4,
+            23
+          ],
+          [
+            4,
+            22
+          ],
+          [
+            5,
+            22
+          ],
+          [
+            5,
+            21
+          ]
+        ]
+      },
+      {
+        "id": "top_left:94",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            12,
+            22
+          ],
+          [
+            12,
+            20
+          ],
+          [
+            13,
+            20
+          ]
+        ]
+      },
+      {
+        "id": "top_left:98",
+        "dir_in": "N",
+        "dir_out": "N",
+        "points": [
+          [
+            12,
+            25
+          ],
+          [
+            18,
+            25
+          ],
+          [
+            18,
+            24
+          ]
+        ]
+      },
+      {
+        "id": "top_left:100",
+        "dir_in": "E",
+        "dir_out": "N",
+        "points": [
+          [
+            27,
+            25
+          ],
+          [
+            24,
+            25
+          ],
+          [
+            24,
+            24
+          ]
+        ]
+      },
+      {
+        "id": "top_left:101",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            0,
+            22
+          ],
+          [
+            0,
+            20
+          ],
+          [
+            1,
+            20
+          ]
+        ]
+      },
+      {
+        "id": "top_left:103",
+        "dir_in": "E",
+        "dir_out": "N",
+        "points": [
+          [
+            5,
+            23
+          ],
+          [
+            5,
+            25
+          ],
+          [
+            0,
+            25
+          ],
+          [
+            0,
+            24
+          ]
+        ]
+      },
+      {
+        "id": "top_left:106",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            6,
+            22
+          ],
+          [
+            6,
+            20
+          ],
+          [
+            7,
+            20
+          ]
+        ]
+      },
+      {
+        "id": "top_left:108",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            9,
+            25
+          ],
+          [
+            10,
+            25
+          ],
+          [
+            10,
+            24
+          ]
+        ]
+      },
+      {
+        "id": "top_left:110",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            11,
+            21
+          ],
+          [
+            11,
+            21
+          ]
+        ]
+      },
+      {
+        "id": "top_left:114",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            24,
+            22
+          ],
+          [
+            24,
+            20
+          ],
+          [
+            25,
+            20
+          ]
+        ]
+      },
+      {
+        "id": "top_left:115",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            10,
+            23
+          ],
+          [
+            10,
+            22
+          ]
+        ]
+      },
+      {
+        "id": "top_left:119",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            11,
+            23
+          ],
+          [
+            11,
+            23
+          ]
+        ]
+      },
+      {
+        "id": "top_left:129",
+        "dir_in": "W",
+        "dir_out": "N",
+        "points": [
+          [
+            16,
+            23
+          ],
+          [
+            17,
+            23
+          ],
+          [
+            17,
+            21
+          ]
+        ]
+      },
+      {
+        "id": "top_left:144",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            23,
+            21
+          ],
+          [
+            23,
+            21
+          ]
+        ]
+      },
+      {
+        "id": "top_left:145",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            22,
+            23
+          ],
+          [
+            22,
+            22
+          ]
+        ]
+      },
+      {
+        "id": "top_left:149",
+        "dir_in": "S",
+        "dir_out": "S",
+        "points": [
+          [
+            5,
+            19
+          ],
+          [
+            5,
+            18
+          ],
+          [
+            11,
+            18
+          ],
+          [
+            11,
+            19
+          ]
+        ]
+      },
+      {
+        "id": "top_left:150",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            18,
+            22
+          ],
+          [
+            18,
+            20
+          ],
+          [
+            19,
+            20
+          ]
+        ]
+      },
+      {
+        "id": "top_left:153",
+        "dir_in": "S",
+        "dir_out": "S",
+        "points": [
+          [
+            17,
+            19
+          ],
+          [
+            17,
+            18
+          ],
+          [
+            23,
+            18
+          ],
+          [
+            23,
+            19
+          ]
+        ]
+      },
+      {
+        "id": "top_left:156",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            28,
+            23
+          ],
+          [
+            28,
+            23
+          ]
+        ]
+      },
+      {
+        "id": "top_left:157",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            28,
+            24
+          ],
+          [
+            28,
+            24
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:66",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            50,
+            28
+          ],
+          [
+            50,
+            30
+          ],
+          [
+            51,
+            30
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:67",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            36,
+            24
+          ],
+          [
+            36,
+            24
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:68",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            35,
+            26
+          ],
+          [
+            35,
+            29
+          ],
+          [
+            30,
+            29
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:69",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            41,
+            26
+          ],
+          [
+            41,
+            29
+          ],
+          [
+            37,
+            29
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:70",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            37,
+            25
+          ],
+          [
+            40,
+            25
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:71",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            34,
+            23
+          ],
+          [
+            34,
+            22
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:72",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            42,
+            24
+          ],
+          [
+            42,
+            22
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:74",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            35,
+            23
+          ],
+          [
+            35,
+            24
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:88",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            30,
+            25
+          ],
+          [
+            34,
+            25
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:90",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            30,
+            22
+          ],
+          [
+            30,
+            20
+          ],
+          [
+            31,
+            20
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:93",
+        "dir_in": "S",
+        "dir_out": "S",
+        "points": [
+          [
+            29,
+            19
+          ],
+          [
+            29,
+            18
+          ],
+          [
+            35,
+            18
+          ],
+          [
+            35,
+            19
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:94",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            35,
+            21
+          ],
+          [
+            35,
+            21
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:96",
+        "dir_in": "N",
+        "dir_out": "E",
+        "points": [
+          [
+            42,
+            26
+          ],
+          [
+            42,
+            28
+          ],
+          [
+            43,
+            28
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:99",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            43,
+            21
+          ],
+          [
+            43,
+            21
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:101",
+        "dir_in": "N",
+        "dir_out": "E",
+        "points": [
+          [
+            43,
+            23
+          ],
+          [
+            43,
+            26
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:105",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            36,
+            22
+          ],
+          [
+            36,
+            20
+          ],
+          [
+            37,
+            20
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:108",
+        "dir_in": "W",
+        "dir_out": "S",
+        "points": [
+          [
+            50,
+            20
+          ],
+          [
+            50,
+            18
+          ],
+          [
+            43,
+            18
+          ],
+          [
+            43,
+            19
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:109",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            50,
+            22
+          ],
+          [
+            50,
+            27
+          ],
+          [
+            51,
+            27
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:110",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            41,
+            20
+          ],
+          [
+            42,
+            20
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:112",
+        "dir_in": "W",
+        "dir_out": "S",
+        "points": [
+          [
+            40,
+            23
+          ],
+          [
+            41,
+            23
+          ],
+          [
+            41,
+            24
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:114",
+        "dir_in": "W",
+        "dir_out": "N",
+        "points": [
+          [
+            29,
+            23
+          ],
+          [
+            29,
+            21
+          ]
+        ]
+      },
+      {
+        "id": "top_mid:119",
+        "dir_in": "W",
+        "dir_out": "N",
+        "points": [
+          [
+            29,
+            24
+          ],
+          [
+            30,
+            24
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:85",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            42,
+            49
+          ],
+          [
+            42,
+            49
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:95",
+        "dir_in": "N",
+        "dir_out": "E",
+        "points": [
+          [
+            11,
+            48
+          ],
+          [
+            11,
+            49
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:121",
+        "dir_in": "S",
+        "dir_out": "W",
+        "points": [
+          [
+            11,
+            46
+          ],
+          [
+            10,
+            46
+          ],
+          [
+            10,
+            44
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:122",
+        "dir_in": "W",
+        "dir_out": "W",
+        "points": [
+          [
+            36,
+            50
+          ],
+          [
+            36,
+            52
+          ],
+          [
+            27,
+            52
+          ],
+          [
+            27,
+            47
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:123",
+        "dir_in": "E",
+        "dir_out": "E",
+        "points": [
+          [
+            25,
+            47
+          ],
+          [
+            19,
+            47
+          ],
+          [
+            19,
+            49
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:124",
+        "dir_in": "S",
+        "dir_out": "W",
+        "points": [
+          [
+            26,
+            46
+          ],
+          [
+            23,
+            46
+          ],
+          [
+            23,
+            42
+          ],
+          [
+            26,
+            42
+          ],
+          [
+            26,
+            41
+          ],
+          [
+            32,
+            41
+          ],
+          [
+            32,
+            44
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:126",
+        "dir_in": "E",
+        "dir_out": "E",
+        "points": [
+          [
+            40,
+            49
+          ],
+          [
+            39,
+            49
+          ],
+          [
+            39,
+            40
+          ],
+          [
+            42,
+            40
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:127",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            41,
+            51
+          ],
+          [
+            41,
+            52
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:130",
+        "dir_in": "E",
+        "dir_out": "S",
+        "points": [
+          [
+            40,
+            53
+          ],
+          [
+            11,
+            53
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:131",
+        "dir_in": "W",
+        "dir_out": "W",
+        "points": [
+          [
+            37,
+            48
+          ],
+          [
+            38,
+            48
+          ],
+          [
+            38,
+            36
+          ],
+          [
+            9,
+            36
+          ],
+          [
+            9,
+            40
+          ],
+          [
+            12,
+            40
+          ],
+          [
+            12,
+            42
+          ],
+          [
+            14,
+            42
+          ],
+          [
+            14,
+            46
+          ],
+          [
+            12,
+            46
+          ],
+          [
+            12,
+            47
+          ]
+        ]
+      },
+      {
+        "id": "mid_left:132",
+        "dir_in": "W",
+        "dir_out": "S",
+        "points": [
+          [
+            42,
+            53
+          ],
+          [
+            46,
+            53
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:56",
+        "dir_in": "S",
+        "dir_out": "W",
+        "points": [
+          [
+            10,
+            65
+          ],
+          [
+            10,
+            61
+          ],
+          [
+            8,
+            61
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:57",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            7,
+            60
+          ],
+          [
+            10,
+            60
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:58",
+        "dir_in": "E",
+        "dir_out": "E",
+        "points": [
+          [
+            6,
+            61
+          ],
+          [
+            6,
+            60
+          ],
+          [
+            0,
+            60
+          ],
+          [
+            0,
+            63
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:59",
+        "dir_in": "N",
+        "dir_out": "W",
+        "points": [
+          [
+            7,
+            62
+          ],
+          [
+            6,
+            62
+          ],
+          [
+            6,
+            70
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:60",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            11,
+            61
+          ],
+          [
+            11,
+            65
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:63",
+        "dir_in": "S",
+        "dir_out": "S",
+        "points": [
+          [
+            28,
+            57
+          ],
+          [
+            28,
+            54
+          ],
+          [
+            22,
+            54
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:65",
+        "dir_in": "N",
+        "dir_out": "N",
+        "points": [
+          [
+            11,
+            76
+          ],
+          [
+            11,
+            79
+          ],
+          [
+            14,
+            79
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:66",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            11,
+            74
+          ],
+          [
+            11,
+            73
+          ],
+          [
+            14,
+            73
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:67",
+        "dir_in": "W",
+        "dir_out": "N",
+        "points": [
+          [
+            12,
+            66
+          ],
+          [
+            14,
+            66
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:68",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            25,
+            62
+          ],
+          [
+            25,
+            61
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:69",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            24,
+            60
+          ],
+          [
+            25,
+            60
+          ],
+          [
+            25,
+            58
+          ],
+          [
+            27,
+            58
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:70",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            15,
+            59
+          ],
+          [
+            16,
+            59
+          ],
+          [
+            16,
+            60
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:81",
+        "dir_in": "E",
+        "dir_out": "S",
+        "points": [
+          [
+            26,
+            73
+          ],
+          [
+            22,
+            73
+          ],
+          [
+            22,
+            74
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:82",
+        "dir_in": "S",
+        "dir_out": "S",
+        "points": [
+          [
+            27,
+            72
+          ],
+          [
+            28,
+            72
+          ],
+          [
+            28,
+            67
+          ],
+          [
+            22,
+            67
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:86",
+        "dir_in": "W",
+        "dir_out": "N",
+        "points": [
+          [
+            12,
+            60
+          ],
+          [
+            14,
+            60
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:88",
+        "dir_in": "N",
+        "dir_out": "E",
+        "points": [
+          [
+            11,
+            67
+          ],
+          [
+            11,
+            72
+          ],
+          [
+            13,
+            72
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:91",
+        "dir_in": "W",
+        "dir_out": "N",
+        "points": [
+          [
+            10,
+            73
+          ],
+          [
+            10,
+            67
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:95",
+        "dir_in": "N",
+        "dir_out": "N",
+        "points": [
+          [
+            28,
+            59
+          ],
+          [
+            28,
+            60
+          ],
+          [
+            31,
+            60
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:96",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            30,
+            73
+          ],
+          [
+            28,
+            73
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:100",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            25,
+            64
+          ],
+          [
+            25,
+            66
+          ],
+          [
+            34,
+            66
+          ],
+          [
+            34,
+            73
+          ],
+          [
+            32,
+            73
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:101",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            15,
+            72
+          ],
+          [
+            16,
+            72
+          ],
+          [
+            16,
+            73
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:102",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            10,
+            75
+          ],
+          [
+            10,
+            75
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:103",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            12,
+            59
+          ],
+          [
+            13,
+            59
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:110",
+        "dir_in": "E",
+        "dir_out": "S",
+        "points": [
+          [
+            23,
+            61
+          ],
+          [
+            22,
+            61
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_1:115",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            11,
+            54
+          ],
+          [
+            11,
+            58
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:56",
+        "dir_in": "S",
+        "dir_out": "W",
+        "points": [
+          [
+            45,
+            65
+          ],
+          [
+            45,
+            61
+          ],
+          [
+            43,
+            61
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:57",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            42,
+            60
+          ],
+          [
+            45,
+            60
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:58",
+        "dir_in": "E",
+        "dir_out": "E",
+        "points": [
+          [
+            41,
+            61
+          ],
+          [
+            41,
+            60
+          ],
+          [
+            35,
+            60
+          ],
+          [
+            35,
+            63
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:59",
+        "dir_in": "N",
+        "dir_out": "W",
+        "points": [
+          [
+            42,
+            62
+          ],
+          [
+            41,
+            62
+          ],
+          [
+            41,
+            70
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:60",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            46,
+            61
+          ],
+          [
+            46,
+            65
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:63",
+        "dir_in": "S",
+        "dir_out": "S",
+        "points": [
+          [
+            63,
+            57
+          ],
+          [
+            63,
+            54
+          ],
+          [
+            57,
+            54
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:65",
+        "dir_in": "N",
+        "dir_out": "N",
+        "points": [
+          [
+            46,
+            76
+          ],
+          [
+            46,
+            79
+          ],
+          [
+            49,
+            79
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:66",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            46,
+            74
+          ],
+          [
+            46,
+            73
+          ],
+          [
+            49,
+            73
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:67",
+        "dir_in": "W",
+        "dir_out": "N",
+        "points": [
+          [
+            47,
+            66
+          ],
+          [
+            49,
+            66
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:68",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            60,
+            62
+          ],
+          [
+            60,
+            61
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:69",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            59,
+            60
+          ],
+          [
+            60,
+            60
+          ],
+          [
+            60,
+            58
+          ],
+          [
+            62,
+            58
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:70",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            50,
+            59
+          ],
+          [
+            51,
+            59
+          ],
+          [
+            51,
+            60
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:81",
+        "dir_in": "E",
+        "dir_out": "S",
+        "points": [
+          [
+            61,
+            73
+          ],
+          [
+            57,
+            73
+          ],
+          [
+            57,
+            74
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:82",
+        "dir_in": "S",
+        "dir_out": "S",
+        "points": [
+          [
+            62,
+            72
+          ],
+          [
+            63,
+            72
+          ],
+          [
+            63,
+            67
+          ],
+          [
+            57,
+            67
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:86",
+        "dir_in": "W",
+        "dir_out": "N",
+        "points": [
+          [
+            47,
+            60
+          ],
+          [
+            49,
+            60
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:88",
+        "dir_in": "N",
+        "dir_out": "E",
+        "points": [
+          [
+            46,
+            67
+          ],
+          [
+            46,
+            72
+          ],
+          [
+            48,
+            72
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:91",
+        "dir_in": "W",
+        "dir_out": "N",
+        "points": [
+          [
+            45,
+            73
+          ],
+          [
+            45,
+            67
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:95",
+        "dir_in": "N",
+        "dir_out": "N",
+        "points": [
+          [
+            63,
+            59
+          ],
+          [
+            63,
+            60
+          ],
+          [
+            66,
+            60
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:96",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            65,
+            73
+          ],
+          [
+            63,
+            73
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:100",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            60,
+            64
+          ],
+          [
+            60,
+            66
+          ],
+          [
+            69,
+            66
+          ],
+          [
+            69,
+            73
+          ],
+          [
+            67,
+            73
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:101",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            50,
+            72
+          ],
+          [
+            51,
+            72
+          ],
+          [
+            51,
+            73
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:102",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            45,
+            75
+          ],
+          [
+            45,
+            75
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:103",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            47,
+            59
+          ],
+          [
+            48,
+            59
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:110",
+        "dir_in": "E",
+        "dir_out": "S",
+        "points": [
+          [
+            58,
+            61
+          ],
+          [
+            57,
+            61
+          ]
+        ]
+      },
+      {
+        "id": "xiranite_2:115",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            46,
+            54
+          ],
+          [
+            46,
+            58
+          ]
+        ]
+      }
+    ],
+    "fittings": [
+      {
+        "id": "top_left:1",
+        "kind": "pipe_converger",
+        "pos": [
+          17,
+          20
+        ],
+        "rotation": 180
+      },
+      {
+        "id": "top_left:2",
+        "kind": "pipe_converger",
+        "pos": [
+          23,
+          20
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "top_left:3",
+        "kind": "pipe_converger",
+        "pos": [
+          23,
+          22
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "top_left:4",
+        "kind": "pipe_converger",
+        "pos": [
+          5,
+          20
+        ],
+        "rotation": 180
+      },
+      {
+        "id": "top_left:5",
+        "kind": "pipe_converger",
+        "pos": [
+          11,
+          22
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "top_left:10",
+        "kind": "pipe_splitter",
+        "pos": [
+          6,
+          23
+        ],
+        "rotation": 180
+      },
+      {
+        "id": "top_left:11",
+        "kind": "pipe_splitter",
+        "pos": [
+          0,
+          23
+        ],
+        "rotation": 180
+      },
+      {
+        "id": "top_left:12",
+        "kind": "pipe_connector",
+        "pos": [
+          11,
+          24
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_left:13",
+        "kind": "pipe_splitter",
+        "pos": [
+          12,
+          24
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "top_left:14",
+        "kind": "pipe_splitter",
+        "pos": [
+          12,
+          23
+        ],
+        "rotation": 180
+      },
+      {
+        "id": "top_left:16",
+        "kind": "pipe_splitter",
+        "pos": [
+          24,
+          23
+        ],
+        "rotation": 180
+      },
+      {
+        "id": "top_left:29",
+        "kind": "belt_connector",
+        "pos": [
+          6,
+          7
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_left:30",
+        "kind": "belt_connector",
+        "pos": [
+          19,
+          7
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_left:31",
+        "kind": "belt_connector",
+        "pos": [
+          12,
+          7
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_left:35",
+        "kind": "belt_connector",
+        "pos": [
+          22,
+          7
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_left:45",
+        "kind": "belt_connector",
+        "pos": [
+          9,
+          7
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_left:46",
+        "kind": "belt_connector",
+        "pos": [
+          16,
+          7
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_left:48",
+        "kind": "belt_connector",
+        "pos": [
+          4,
+          7
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_left:52",
+        "kind": "belt_connector",
+        "pos": [
+          7,
+          7
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_left:60",
+        "kind": "pipe_splitter",
+        "pos": [
+          28,
+          25
+        ],
+        "rotation": 180
+      },
+      {
+        "id": "top_left:63",
+        "kind": "belt_connector",
+        "pos": [
+          1,
+          7
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_left:69",
+        "kind": "pipe_converger",
+        "pos": [
+          11,
+          20
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "top_left:71",
+        "kind": "belt_connector",
+        "pos": [
+          27,
+          7
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_left:76",
+        "kind": "belt_connector",
+        "pos": [
+          25,
+          7
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_left:81",
+        "kind": "belt_connector",
+        "pos": [
+          21,
+          7
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_left:84",
+        "kind": "pipe_splitter",
+        "pos": [
+          18,
+          23
+        ],
+        "rotation": 180
+      },
+      {
+        "id": "top_mid:1",
+        "kind": "pipe_connector",
+        "pos": [
+          35,
+          25
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_mid:4",
+        "kind": "pipe_splitter",
+        "pos": [
+          30,
+          23
+        ],
+        "rotation": 180
+      },
+      {
+        "id": "top_mid:9",
+        "kind": "belt_connector",
+        "pos": [
+          48,
+          7
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_mid:14",
+        "kind": "pipe_connector",
+        "pos": [
+          43,
+          22
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_mid:15",
+        "kind": "pipe_splitter",
+        "pos": [
+          36,
+          25
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "top_mid:16",
+        "kind": "pipe_splitter",
+        "pos": [
+          36,
+          23
+        ],
+        "rotation": 180
+      },
+      {
+        "id": "top_mid:21",
+        "kind": "belt_connector",
+        "pos": [
+          51,
+          7
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_mid:25",
+        "kind": "belt_connector",
+        "pos": [
+          50,
+          24
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_mid:30",
+        "kind": "belt_connector",
+        "pos": [
+          43,
+          7
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_mid:32",
+        "kind": "pipe_connector",
+        "pos": [
+          41,
+          25
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_mid:34",
+        "kind": "belt_converger",
+        "pos": [
+          35,
+          7
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "top_mid:36",
+        "kind": "belt_connector",
+        "pos": [
+          40,
+          7
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_mid:38",
+        "kind": "pipe_converger",
+        "pos": [
+          35,
+          22
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "top_mid:39",
+        "kind": "belt_connector",
+        "pos": [
+          45,
+          7
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_mid:40",
+        "kind": "pipe_connector",
+        "pos": [
+          43,
+          20
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_mid:44",
+        "kind": "pipe_splitter",
+        "pos": [
+          42,
+          25
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "top_mid:46",
+        "kind": "pipe_converger",
+        "pos": [
+          35,
+          20
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "top_mid:47",
+        "kind": "pipe_converger",
+        "pos": [
+          29,
+          20
+        ],
+        "rotation": 180
+      },
+      {
+        "id": "top_mid:59",
+        "kind": "belt_connector",
+        "pos": [
+          30,
+          7
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_mid:61",
+        "kind": "belt_connector",
+        "pos": [
+          49,
+          7
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_right:2",
+        "kind": "belt_connector",
+        "pos": [
+          54,
+          7
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_right:3",
+        "kind": "belt_connector",
+        "pos": [
+          69,
+          7
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_right:4",
+        "kind": "belt_connector",
+        "pos": [
+          64,
+          7
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_right:16",
+        "kind": "belt_splitter",
+        "pos": [
+          65,
+          19
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "top_right:17",
+        "kind": "belt_connector",
+        "pos": [
+          63,
+          7
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_right:19",
+        "kind": "belt_connector",
+        "pos": [
+          58,
+          7
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_right:31",
+        "kind": "belt_connector",
+        "pos": [
+          66,
+          7
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top_right:37",
+        "kind": "belt_splitter",
+        "pos": [
+          68,
+          21
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "top_right:38",
+        "kind": "belt_admission",
+        "pos": [
+          68,
+          18
+        ],
+        "rotation": 0,
+        "config": {
+          "item": "sc_wuling_battery"
+        }
+      },
+      {
+        "id": "top_right:39",
+        "kind": "belt_splitter",
+        "pos": [
+          68,
+          19
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "top_right:40",
+        "kind": "belt_connector",
+        "pos": [
+          61,
+          7
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "mid_left:1",
+        "kind": "pipe_splitter",
+        "pos": [
+          41,
+          53
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "mid_left:7",
+        "kind": "belt_converger",
+        "pos": [
+          2,
+          42
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "mid_left:8",
+        "kind": "belt_splitter",
+        "pos": [
+          2,
+          43
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "mid_left:19",
+        "kind": "belt_connector",
+        "pos": [
+          13,
+          46
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "mid_left:22",
+        "kind": "belt_connector",
+        "pos": [
+          15,
+          46
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "mid_left:26",
+        "kind": "belt_admission",
+        "pos": [
+          30,
+          41
+        ],
+        "rotation": 270,
+        "config": {
+          "item": "jincao"
+        }
+      },
+      {
+        "id": "mid_left:27",
+        "kind": "belt_converger",
+        "pos": [
+          13,
+          42
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "mid_left:29",
+        "kind": "belt_converger",
+        "pos": [
+          18,
+          42
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "mid_left:30",
+        "kind": "belt_converger",
+        "pos": [
+          19,
+          42
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "mid_left:31",
+        "kind": "belt_converger",
+        "pos": [
+          24,
+          42
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "mid_left:33",
+        "kind": "belt_converger",
+        "pos": [
+          31,
+          41
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "mid_left:37",
+        "kind": "belt_connector",
+        "pos": [
+          21,
+          47
+        ],
+        "rotation": 180
+      },
+      {
+        "id": "mid_left:38",
+        "kind": "belt_splitter",
+        "pos": [
+          2,
+          45
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "mid_left:40",
+        "kind": "belt_connector",
+        "pos": [
+          9,
+          40
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "mid_left:41",
+        "kind": "belt_converger",
+        "pos": [
+          9,
+          41
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "mid_left:42",
+        "kind": "belt_admission",
+        "pos": [
+          8,
+          38
+        ],
+        "rotation": 0,
+        "config": {
+          "item": "yazhen"
+        }
+      },
+      {
+        "id": "mid_left:43",
+        "kind": "belt_connector",
+        "pos": [
+          14,
+          46
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "mid_left:45",
+        "kind": "pipe_splitter",
+        "pos": [
+          11,
+          47
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "mid_left:47",
+        "kind": "belt_connector",
+        "pos": [
+          22,
+          47
+        ],
+        "rotation": 180
+      },
+      {
+        "id": "mid_left:51",
+        "kind": "pipe_admission",
+        "pos": [
+          36,
+          48
+        ],
+        "rotation": 270,
+        "config": {
+          "item": "clean_water"
+        }
+      },
+      {
+        "id": "mid_left:52",
+        "kind": "belt_splitter",
+        "pos": [
+          35,
+          43
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "mid_left:53",
+        "kind": "belt_splitter",
+        "pos": [
+          35,
+          45
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "mid_left:63",
+        "kind": "belt_connector",
+        "pos": [
+          24,
+          47
+        ],
+        "rotation": 180
+      },
+      {
+        "id": "mid_left:65",
+        "kind": "belt_converger",
+        "pos": [
+          23,
+          42
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "mid_left:66",
+        "kind": "belt_connector",
+        "pos": [
+          23,
+          47
+        ],
+        "rotation": 180
+      },
+      {
+        "id": "mid_left:73",
+        "kind": "pipe_admission",
+        "pos": [
+          41,
+          50
+        ],
+        "rotation": 0,
+        "config": {
+          "item": "inergen",
+          "rate_limit": 24
+        }
+      },
+      {
+        "id": "mid_left:76",
+        "kind": "pipe_splitter",
+        "pos": [
+          41,
+          49
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "mid_left:81",
+        "kind": "pipe_splitter",
+        "pos": [
+          26,
+          47
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "mid_left:84",
+        "kind": "belt_converger",
+        "pos": [
+          35,
+          42
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "mid_right:8",
+        "kind": "belt_splitter",
+        "pos": [
+          58,
+          34
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "mid_right:9",
+        "kind": "belt_splitter",
+        "pos": [
+          58,
+          44
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "mid_right:12",
+        "kind": "belt_admission",
+        "pos": [
+          45,
+          34
+        ],
+        "rotation": 270,
+        "config": {
+          "item": "sandleaf"
+        }
+      },
+      {
+        "id": "xiranite_1:4",
+        "kind": "belt_connector",
+        "pos": [
+          6,
+          67
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "xiranite_1:5",
+        "kind": "belt_connector",
+        "pos": [
+          6,
+          66
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "xiranite_1:6",
+        "kind": "belt_connector",
+        "pos": [
+          5,
+          60
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "xiranite_1:11",
+        "kind": "pipe_connector",
+        "pos": [
+          11,
+          66
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "xiranite_1:16",
+        "kind": "pipe_connector",
+        "pos": [
+          11,
+          60
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "xiranite_1:17",
+        "kind": "pipe_splitter",
+        "pos": [
+          24,
+          61
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "xiranite_1:18",
+        "kind": "pipe_splitter",
+        "pos": [
+          28,
+          58
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "xiranite_1:19",
+        "kind": "pipe_splitter",
+        "pos": [
+          7,
+          61
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "xiranite_1:20",
+        "kind": "pipe_splitter",
+        "pos": [
+          31,
+          73
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "xiranite_1:22",
+        "kind": "pipe_splitter",
+        "pos": [
+          10,
+          66
+        ],
+        "rotation": 180
+      },
+      {
+        "id": "xiranite_1:30",
+        "kind": "belt_connector",
+        "pos": [
+          28,
+          67
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "xiranite_1:31",
+        "kind": "belt_connector",
+        "pos": [
+          25,
+          58
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "xiranite_1:34",
+        "kind": "pipe_splitter",
+        "pos": [
+          11,
+          75
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "xiranite_1:35",
+        "kind": "pipe_splitter",
+        "pos": [
+          27,
+          73
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "xiranite_1:41",
+        "kind": "pipe_splitter",
+        "pos": [
+          11,
+          59
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "xiranite_1:44",
+        "kind": "belt_connector",
+        "pos": [
+          25,
+          71
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "xiranite_1:47",
+        "kind": "pipe_connector",
+        "pos": [
+          14,
+          59
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "xiranite_1:53",
+        "kind": "pipe_connector",
+        "pos": [
+          14,
+          72
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "xiranite_2:4",
+        "kind": "belt_connector",
+        "pos": [
+          41,
+          67
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "xiranite_2:5",
+        "kind": "belt_connector",
+        "pos": [
+          41,
+          66
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "xiranite_2:6",
+        "kind": "belt_connector",
+        "pos": [
+          40,
+          60
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "xiranite_2:11",
+        "kind": "pipe_connector",
+        "pos": [
+          46,
+          66
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "xiranite_2:16",
+        "kind": "pipe_connector",
+        "pos": [
+          46,
+          60
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "xiranite_2:17",
+        "kind": "pipe_splitter",
+        "pos": [
+          59,
+          61
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "xiranite_2:18",
+        "kind": "pipe_splitter",
+        "pos": [
+          63,
+          58
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "xiranite_2:19",
+        "kind": "pipe_splitter",
+        "pos": [
+          42,
+          61
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "xiranite_2:20",
+        "kind": "pipe_splitter",
+        "pos": [
+          66,
+          73
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "xiranite_2:22",
+        "kind": "pipe_splitter",
+        "pos": [
+          45,
+          66
+        ],
+        "rotation": 180
+      },
+      {
+        "id": "xiranite_2:30",
+        "kind": "belt_connector",
+        "pos": [
+          63,
+          67
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "xiranite_2:31",
+        "kind": "belt_connector",
+        "pos": [
+          60,
+          58
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "xiranite_2:34",
+        "kind": "pipe_splitter",
+        "pos": [
+          46,
+          75
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "xiranite_2:35",
+        "kind": "pipe_splitter",
+        "pos": [
+          62,
+          73
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "xiranite_2:41",
+        "kind": "pipe_splitter",
+        "pos": [
+          46,
+          59
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "xiranite_2:44",
+        "kind": "belt_connector",
+        "pos": [
+          60,
+          71
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "xiranite_2:47",
+        "kind": "pipe_connector",
+        "pos": [
+          49,
+          59
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "xiranite_2:53",
+        "kind": "pipe_connector",
+        "pos": [
+          49,
+          72
+        ],
+        "rotation": 270
+      }
+    ]
+  },
+  "links": {
+    "dark_pipes": []
+  }
+}

@@ -23,12 +23,12 @@ cargo run -p aic-cli -- data buildings [关键词]
 cargo run -p aic-cli -- data recipes [关键词]
 cargo run -p aic-cli -- data regions
 
-# 2. 运行内置毕业产线场景配置
-cargo run -p aic-cli -- plan scenarios/valley_iv_graduation.toml
-cargo run -p aic-cli -- plan scenarios/wuling_graduation.toml
+# 2. 运行内置毕业产线规划配置
+cargo run -p aic-cli -- plan crates/aic-planner/plans/valley_iv_graduation.toml
+cargo run -p aic-cli -- plan crates/aic-planner/plans/wuling_graduation.toml
 
 # 3. 兼容旧终端使用纯 ASCII 树线，或导出报告至文件
-cargo run -p aic-cli -- plan scenarios/wuling_graduation.toml --ascii -o report.txt
+cargo run -p aic-cli -- plan crates/aic-planner/plans/wuling_graduation.toml --ascii -o report.txt
 ```
 
 ### TOML 场景配置结构示例
@@ -60,12 +60,11 @@ endfield-aic/
 ├── AGENTS.md       # 协作方式与当前项目约定
 ├── Cargo.toml      # Rust Workspace（Edition 2024）
 ├── justfile        # 跨平台构建与测试快捷命令
-├── scenarios/      # 毕业产线 TOML 场景预设（四号谷地 / 武陵）
 ├── crates/
 │   ├── aic-data/       # 强类型内置静态游戏数据底座
-│   ├── aic-planner/    # 确定性优先级产线规划引擎
+│   ├── aic-planner/    # 确定性优先级产线规划引擎（plans/ 含内置毕业规划配置）
 │   ├── aic-cli/        # 命令行入口（data 查询 + plan 多树规划）
-│   ├── aic-sim/        # 2D 网格摆放与 2Hz 离散仿真内核（Phase 2）
+│   ├── aic-sim/        # 2D 网格摆放与 2Hz 离散仿真内核（layouts/ 含基地布局 JSON）
 │   └── aic-server/     # REST / WebSocket + SQLite 服务（Phase 3）
 └── docs/           # 路线图、架构设计、机制分析与人工维护的游戏参考表
 ```

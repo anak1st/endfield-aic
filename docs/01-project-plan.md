@@ -70,19 +70,18 @@ aic data buildings [关键词]
 aic data recipes [关键词]
 aic data regions
 
-# 2. 静态产线规划与统一多树报表（✅ 已实现，统一读取 TOML 场景配置，仅 tree 模式）
-aic plan scenarios/valley_iv_graduation.toml
-aic plan scenarios/wuling_graduation.toml [--ascii] [-o report.txt]
+# 2. 静态产线规划与统一多树报表（✅ 已实现，统一读取 TOML 规划配置，仅 tree 模式）
+aic plan crates/aic-planner/plans/valley_iv_graduation.toml
+aic plan crates/aic-planner/plans/wuling_graduation.toml [--ascii] [-o report.txt]
 
 # 3. 交互式终端界面（⏳ Phase 1c）
 aic tui
 
-# 4. 设备摆放校验与 2D 字符画预览（⏳ Phase 2）
-aic layout validate layouts/demo.toml
-aic layout render layouts/demo.toml
+# 4. 设备摆放校验与 2D 布局可视化（⏳ Phase 2）
+aic layout validate crates/aic-sim/layouts/wuling/city.json
 
 # 5. 真实离散仿真与验厂压测（⏳ Phase 2）
-aic sim run layouts/demo.toml --duration 60m --tick-policy strict --compare scenarios/wuling_graduation.toml
+aic sim run crates/aic-sim/layouts/wuling/city.json --duration 60m --tick-policy strict --compare crates/aic-planner/plans/wuling_graduation.toml
 
 # 6. 启动 API 与前端服务（⏳ Phase 3）
 aic serve --port 3001
@@ -108,7 +107,7 @@ aic serve --port 3001
 - [x] 实现 `crates/aic-planner` 全套核心模块：两层不动点收敛求解、建筑上限截断回退、副产物抵扣回收、单配方自返料、正增益种植闭环、固定激活消耗、环境发射设备维持与物品稳态速率汇总。
 - [x] 支持中间或共享产物的稳态总产速控制（TOML `[productions]`），自动核算下游内部消耗、净余入仓与控产缺口。
 - [x] 实现统一多树结构与无框线多列依赖树渲染（`render/tree.rs`），共享中间产物自动独立成树且全树台数与全局 BOM 严格守恒。
-- [x] 精简 `aic plan` 为 TOML 场景配置单入口 + `tree` 模式，沉淀 `scenarios/valley_iv_graduation.toml` 与 `scenarios/wuling_graduation.toml` 毕业产线配置并通过 20 项工作区测试。
+- [x] 精简 `aic plan` 为 TOML 规划配置单入口 + `tree` 模式，沉淀 `crates/aic-planner/plans/valley_iv_graduation.toml` 与 `crates/aic-planner/plans/wuling_graduation.toml` 毕业产线配置并通过工作区测试。
 
 ### Phase 1c：交互式 `ratatui` TUI（⏳ 规划中）
 - [ ] 实现 `aic tui`（交互式展开/折叠依赖树与场景参数浏览）。

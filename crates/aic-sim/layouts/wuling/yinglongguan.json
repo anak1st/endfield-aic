@@ -1,0 +1,3148 @@
+{
+  "schema_version": 1,
+  "buildings": [
+    {
+      "id": "top:2",
+      "kind": "solid_gas_transmuting_unit",
+      "pos": [
+        38,
+        1
+      ],
+      "rotation": 90,
+      "mode": "solidtrans",
+      "config": {
+        "product": "scorched_cuprium"
+      }
+    },
+    {
+      "id": "top:3",
+      "kind": "solid_gas_transmuting_unit",
+      "pos": [
+        44,
+        1
+      ],
+      "rotation": 90,
+      "mode": "solidtrans",
+      "config": {
+        "product": "scorched_cuprium"
+      }
+    },
+    {
+      "id": "top:6",
+      "kind": "fitting_unit",
+      "pos": [
+        32,
+        6
+      ],
+      "rotation": 270,
+      "mode": "normal",
+      "config": {
+        "product": "scorched_cuprium_part"
+      }
+    },
+    {
+      "id": "top:7",
+      "kind": "fitting_unit",
+      "pos": [
+        38,
+        6
+      ],
+      "rotation": 270,
+      "mode": "normal",
+      "config": {
+        "product": "scorched_cuprium_part"
+      }
+    },
+    {
+      "id": "top:8",
+      "kind": "fitting_unit",
+      "pos": [
+        44,
+        6
+      ],
+      "rotation": 270,
+      "mode": "normal",
+      "config": {
+        "product": "scorched_cuprium_part"
+      }
+    },
+    {
+      "id": "top:9",
+      "kind": "relay_tower",
+      "pos": [
+        35,
+        6
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "top:10",
+      "kind": "relay_tower",
+      "pos": [
+        47,
+        6
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "top:11",
+      "kind": "conduit_outlet",
+      "pos": [
+        11,
+        0
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "top:12",
+      "kind": "gas_reactor",
+      "pos": [
+        23,
+        4
+      ],
+      "rotation": 270,
+      "mode": "gas",
+      "config": {
+        "product": "gas_scorched_cuprium"
+      }
+    },
+    {
+      "id": "top:13",
+      "kind": "gas_dispersing_unit",
+      "pos": [
+        20,
+        3
+      ],
+      "rotation": 90,
+      "config": {
+        "product": "acid_gas"
+      }
+    },
+    {
+      "id": "top:14",
+      "kind": "conduit_outlet",
+      "pos": [
+        23,
+        1
+      ],
+      "rotation": 180
+    },
+    {
+      "id": "top:15",
+      "kind": "fluid_gas_transmuting_unit",
+      "pos": [
+        8,
+        4
+      ],
+      "rotation": 270,
+      "mode": "gastrans",
+      "config": {
+        "product": "acridgen"
+      }
+    },
+    {
+      "id": "top:16",
+      "kind": "reactor_crucible",
+      "pos": [
+        10,
+        11
+      ],
+      "rotation": 270,
+      "mode": "liquid",
+      "config": {
+        "reactor_outputs": {
+          "fluid_output_b": "liquid_xiranite"
+        }
+      }
+    },
+    {
+      "id": "top:17",
+      "kind": "relay_tower",
+      "pos": [
+        7,
+        11
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "top:18",
+      "kind": "warehouse_bus_source",
+      "pos": [
+        6,
+        18
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "top:19",
+      "kind": "warehouse_bus_segment",
+      "pos": [
+        10,
+        18
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "top:20",
+      "kind": "warehouse_bus_segment",
+      "pos": [
+        26,
+        18
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "top:22",
+      "kind": "warehouse_unloader",
+      "pos": [
+        8,
+        17
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "xiranite"
+      }
+    },
+    {
+      "id": "top:27",
+      "kind": "solid_gas_transmuting_unit",
+      "pos": [
+        21,
+        11
+      ],
+      "rotation": 270,
+      "mode": "gastrans",
+      "config": {
+        "product": "gas_red_cuprium"
+      }
+    },
+    {
+      "id": "top:29",
+      "kind": "warehouse_bus_segment",
+      "pos": [
+        42,
+        18
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "top:35",
+      "kind": "warehouse_loader",
+      "pos": [
+        47,
+        17
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "top:37",
+      "kind": "solid_gas_transmuting_unit",
+      "pos": [
+        44,
+        11
+      ],
+      "rotation": 270,
+      "mode": "gastrans",
+      "config": {
+        "product": "gas_red_cuprium"
+      }
+    },
+    {
+      "id": "top:49",
+      "kind": "warehouse_bus_segment",
+      "pos": [
+        34,
+        18
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "top:51",
+      "kind": "warehouse_bus_segment",
+      "pos": [
+        18,
+        18
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "top:52",
+      "kind": "solid_gas_transmuting_unit",
+      "pos": [
+        33,
+        11
+      ],
+      "rotation": 270,
+      "mode": "gastrans",
+      "config": {
+        "product": "gas_red_cuprium"
+      }
+    },
+    {
+      "id": "top:54",
+      "kind": "gas_reactor",
+      "pos": [
+        15,
+        5
+      ],
+      "rotation": 0,
+      "mode": "gas",
+      "config": {
+        "product": "gas_scorched_cuprium"
+      }
+    },
+    {
+      "id": "top:55",
+      "kind": "gas_reactor",
+      "pos": [
+        15,
+        0
+      ],
+      "rotation": 0,
+      "mode": "gas",
+      "config": {
+        "product": "gas_scorched_cuprium"
+      }
+    },
+    {
+      "id": "top:57",
+      "kind": "conduit_inlet",
+      "pos": [
+        8,
+        0
+      ],
+      "rotation": 270
+    },
+    {
+      "id": "top:58",
+      "kind": "relay_tower",
+      "pos": [
+        21,
+        6
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "top:59",
+      "kind": "conduit_inlet",
+      "pos": [
+        29,
+        1
+      ],
+      "rotation": 270
+    },
+    {
+      "id": "top:63",
+      "kind": "warehouse_unloader",
+      "pos": [
+        44,
+        17
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "lumin_cuprium"
+      }
+    },
+    {
+      "id": "top:64",
+      "kind": "warehouse_unloader",
+      "pos": [
+        41,
+        17
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "turbid_cuprium"
+      }
+    },
+    {
+      "id": "top:65",
+      "kind": "warehouse_unloader",
+      "pos": [
+        38,
+        17
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "lumin_cuprium"
+      }
+    },
+    {
+      "id": "top:66",
+      "kind": "warehouse_unloader",
+      "pos": [
+        35,
+        17
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "turbid_cuprium"
+      }
+    },
+    {
+      "id": "top:67",
+      "kind": "warehouse_unloader",
+      "pos": [
+        32,
+        17
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "lumin_cuprium"
+      }
+    },
+    {
+      "id": "top:68",
+      "kind": "warehouse_unloader",
+      "pos": [
+        29,
+        17
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "turbid_cuprium"
+      }
+    },
+    {
+      "id": "top:69",
+      "kind": "warehouse_unloader",
+      "pos": [
+        26,
+        17
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "lumin_cuprium"
+      }
+    },
+    {
+      "id": "top:70",
+      "kind": "warehouse_unloader",
+      "pos": [
+        23,
+        17
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "turbid_cuprium"
+      }
+    },
+    {
+      "id": "top:71",
+      "kind": "warehouse_unloader",
+      "pos": [
+        20,
+        17
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "lumin_cuprium"
+      }
+    },
+    {
+      "id": "top:72",
+      "kind": "warehouse_unloader",
+      "pos": [
+        17,
+        17
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "turbid_cuprium"
+      }
+    },
+    {
+      "id": "top:73",
+      "kind": "warehouse_unloader",
+      "pos": [
+        14,
+        17
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "lumin_cuprium"
+      }
+    },
+    {
+      "id": "top:74",
+      "kind": "warehouse_unloader",
+      "pos": [
+        11,
+        17
+      ],
+      "rotation": 180,
+      "config": {
+        "item": "turbid_cuprium"
+      }
+    },
+    {
+      "id": "top:75",
+      "kind": "forge_of_equilibrium",
+      "pos": [
+        15,
+        11
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "red_cuprium"
+      }
+    },
+    {
+      "id": "top:76",
+      "kind": "forge_of_equilibrium",
+      "pos": [
+        27,
+        11
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "red_cuprium"
+      }
+    },
+    {
+      "id": "top:77",
+      "kind": "forge_of_equilibrium",
+      "pos": [
+        38,
+        11
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "red_cuprium"
+      }
+    },
+    {
+      "id": "top:78",
+      "kind": "solid_gas_transmuting_unit",
+      "pos": [
+        32,
+        1
+      ],
+      "rotation": 90,
+      "mode": "solidtrans",
+      "config": {
+        "product": "scorched_cuprium"
+      }
+    },
+    {
+      "id": "bottom:1",
+      "kind": "warehouse_unloader",
+      "pos": [
+        27,
+        22
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "cuprium_ore"
+      }
+    },
+    {
+      "id": "bottom:2",
+      "kind": "refining_unit",
+      "pos": [
+        28,
+        24
+      ],
+      "rotation": 0,
+      "mode": "liquid",
+      "config": {
+        "product": "cuprium"
+      }
+    },
+    {
+      "id": "bottom:5",
+      "kind": "relay_tower",
+      "pos": [
+        30,
+        31
+      ],
+      "rotation": 180
+    },
+    {
+      "id": "bottom:13",
+      "kind": "warehouse_unloader",
+      "pos": [
+        21,
+        22
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "ferrium_ore"
+      }
+    },
+    {
+      "id": "bottom:14",
+      "kind": "refining_unit",
+      "pos": [
+        21,
+        24
+      ],
+      "rotation": 0,
+      "mode": "normal",
+      "config": {
+        "product": "ferrium"
+      }
+    },
+    {
+      "id": "bottom:15",
+      "kind": "fitting_unit",
+      "pos": [
+        18,
+        24
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "ferrium_part"
+      }
+    },
+    {
+      "id": "bottom:16",
+      "kind": "moulding_unit",
+      "pos": [
+        24,
+        24
+      ],
+      "rotation": 180,
+      "mode": "normal",
+      "config": {
+        "product": "ferrium_bottle"
+      }
+    },
+    {
+      "id": "bottom:17",
+      "kind": "relay_tower",
+      "pos": [
+        25,
+        27
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "bottom:18",
+      "kind": "warehouse_loader",
+      "pos": [
+        24,
+        22
+      ],
+      "rotation": 180
+    },
+    {
+      "id": "bottom:19",
+      "kind": "warehouse_loader",
+      "pos": [
+        18,
+        22
+      ],
+      "rotation": 180
+    },
+    {
+      "id": "bottom:21",
+      "kind": "conduit_inlet_manifold",
+      "pos": [
+        45,
+        25
+      ],
+      "rotation": 180
+    },
+    {
+      "id": "bottom:24",
+      "kind": "waste_treatment_unit",
+      "pos": [
+        27,
+        35
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "bottom:25",
+      "kind": "conduit_outlet_manifold",
+      "pos": [
+        45,
+        22
+      ],
+      "rotation": 270
+    },
+    {
+      "id": "bottom:28",
+      "kind": "waste_treatment_unit",
+      "pos": [
+        42,
+        35
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "bottom:29",
+      "kind": "waste_treatment_unit",
+      "pos": [
+        39,
+        35
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "bottom:30",
+      "kind": "waste_treatment_unit",
+      "pos": [
+        36,
+        35
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "bottom:31",
+      "kind": "waste_treatment_unit",
+      "pos": [
+        33,
+        35
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "bottom:32",
+      "kind": "waste_treatment_unit",
+      "pos": [
+        30,
+        35
+      ],
+      "rotation": 90
+    },
+    {
+      "id": "bottom:37",
+      "kind": "warehouse_unloader",
+      "pos": [
+        42,
+        22
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "cuprium_ore"
+      }
+    },
+    {
+      "id": "bottom:38",
+      "kind": "warehouse_unloader",
+      "pos": [
+        39,
+        22
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "cuprium_ore"
+      }
+    },
+    {
+      "id": "bottom:39",
+      "kind": "warehouse_unloader",
+      "pos": [
+        36,
+        22
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "cuprium_ore"
+      }
+    },
+    {
+      "id": "bottom:40",
+      "kind": "refining_unit",
+      "pos": [
+        41,
+        27
+      ],
+      "rotation": 0,
+      "mode": "liquid",
+      "config": {
+        "product": "cuprium"
+      }
+    },
+    {
+      "id": "bottom:41",
+      "kind": "refining_unit",
+      "pos": [
+        40,
+        24
+      ],
+      "rotation": 0,
+      "mode": "liquid",
+      "config": {
+        "product": "cuprium"
+      }
+    },
+    {
+      "id": "bottom:42",
+      "kind": "refining_unit",
+      "pos": [
+        34,
+        24
+      ],
+      "rotation": 0,
+      "mode": "liquid",
+      "config": {
+        "product": "cuprium"
+      }
+    },
+    {
+      "id": "bottom:43",
+      "kind": "refining_unit",
+      "pos": [
+        35,
+        27
+      ],
+      "rotation": 0,
+      "mode": "liquid",
+      "config": {
+        "product": "cuprium"
+      }
+    },
+    {
+      "id": "bottom:44",
+      "kind": "refining_unit",
+      "pos": [
+        29,
+        27
+      ],
+      "rotation": 0,
+      "mode": "liquid",
+      "config": {
+        "product": "cuprium"
+      }
+    },
+    {
+      "id": "bottom:45",
+      "kind": "protocol_stash",
+      "pos": [
+        39,
+        31
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "bottom:46",
+      "kind": "protocol_stash",
+      "pos": [
+        27,
+        31
+      ],
+      "rotation": 0
+    },
+    {
+      "id": "bottom:47",
+      "kind": "warehouse_unloader",
+      "pos": [
+        33,
+        22
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "cuprium_ore"
+      }
+    },
+    {
+      "id": "bottom:50",
+      "kind": "relay_tower",
+      "pos": [
+        42,
+        31
+      ],
+      "rotation": 180
+    },
+    {
+      "id": "bottom:51",
+      "kind": "conduit_outlet_manifold",
+      "pos": [
+        34,
+        31
+      ],
+      "rotation": 270
+    },
+    {
+      "id": "bottom:52",
+      "kind": "warehouse_unloader",
+      "pos": [
+        30,
+        22
+      ],
+      "rotation": 0,
+      "config": {
+        "item": "cuprium_ore"
+      }
+    }
+  ],
+  "logistics": {
+    "belts": [
+      {
+        "id": "top:79",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            39,
+            16
+          ],
+          [
+            39,
+            16
+          ]
+        ]
+      },
+      {
+        "id": "top:80",
+        "dir_in": "S",
+        "dir_out": "W",
+        "points": [
+          [
+            45,
+            16
+          ],
+          [
+            43,
+            16
+          ]
+        ]
+      },
+      {
+        "id": "top:81",
+        "dir_in": "E",
+        "dir_out": "N",
+        "points": [
+          [
+            41,
+            16
+          ],
+          [
+            41,
+            16
+          ]
+        ]
+      },
+      {
+        "id": "top:82",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            36,
+            16
+          ],
+          [
+            38,
+            16
+          ]
+        ]
+      },
+      {
+        "id": "top:83",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            31,
+            10
+          ],
+          [
+            32,
+            10
+          ],
+          [
+            32,
+            12
+          ]
+        ]
+      },
+      {
+        "id": "top:84",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            42,
+            10
+          ],
+          [
+            43,
+            10
+          ],
+          [
+            43,
+            12
+          ]
+        ]
+      },
+      {
+        "id": "top:97",
+        "dir_in": "E",
+        "dir_out": "E",
+        "points": [
+          [
+            31,
+            4
+          ],
+          [
+            31,
+            6
+          ]
+        ]
+      },
+      {
+        "id": "top:98",
+        "dir_in": "E",
+        "dir_out": "E",
+        "points": [
+          [
+            37,
+            4
+          ],
+          [
+            37,
+            6
+          ]
+        ]
+      },
+      {
+        "id": "top:99",
+        "dir_in": "E",
+        "dir_out": "E",
+        "points": [
+          [
+            43,
+            4
+          ],
+          [
+            43,
+            6
+          ]
+        ]
+      },
+      {
+        "id": "top:102",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            9,
+            16
+          ],
+          [
+            9,
+            14
+          ]
+        ]
+      },
+      {
+        "id": "top:104",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            19,
+            10
+          ],
+          [
+            20,
+            10
+          ],
+          [
+            20,
+            12
+          ]
+        ]
+      },
+      {
+        "id": "top:105",
+        "dir_in": "W",
+        "dir_out": "N",
+        "points": [
+          [
+            35,
+            8
+          ],
+          [
+            37,
+            8
+          ],
+          [
+            37,
+            9
+          ],
+          [
+            41,
+            9
+          ]
+        ]
+      },
+      {
+        "id": "top:106",
+        "dir_in": "W",
+        "dir_out": "S",
+        "points": [
+          [
+            48,
+            9
+          ],
+          [
+            49,
+            9
+          ],
+          [
+            49,
+            16
+          ],
+          [
+            48,
+            16
+          ]
+        ]
+      },
+      {
+        "id": "top:107",
+        "dir_in": "W",
+        "dir_out": "S",
+        "points": [
+          [
+            47,
+            8
+          ],
+          [
+            47,
+            8
+          ]
+        ]
+      },
+      {
+        "id": "top:113",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            18,
+            16
+          ],
+          [
+            18,
+            16
+          ]
+        ]
+      },
+      {
+        "id": "top:126",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            21,
+            16
+          ],
+          [
+            19,
+            16
+          ]
+        ]
+      },
+      {
+        "id": "top:128",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            42,
+            8
+          ],
+          [
+            43,
+            8
+          ],
+          [
+            43,
+            9
+          ],
+          [
+            46,
+            9
+          ]
+        ]
+      },
+      {
+        "id": "top:132",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            12,
+            16
+          ],
+          [
+            14,
+            16
+          ]
+        ]
+      },
+      {
+        "id": "top:133",
+        "dir_in": "W",
+        "dir_out": "N",
+        "points": [
+          [
+            16,
+            16
+          ],
+          [
+            16,
+            16
+          ]
+        ]
+      },
+      {
+        "id": "top:134",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            30,
+            16
+          ],
+          [
+            30,
+            16
+          ]
+        ]
+      },
+      {
+        "id": "top:135",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            24,
+            16
+          ],
+          [
+            26,
+            16
+          ]
+        ]
+      },
+      {
+        "id": "top:136",
+        "dir_in": "W",
+        "dir_out": "N",
+        "points": [
+          [
+            28,
+            16
+          ],
+          [
+            28,
+            16
+          ]
+        ]
+      },
+      {
+        "id": "top:137",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            33,
+            16
+          ],
+          [
+            31,
+            16
+          ]
+        ]
+      },
+      {
+        "id": "bottom:57",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            19,
+            23
+          ],
+          [
+            19,
+            23
+          ]
+        ]
+      },
+      {
+        "id": "bottom:58",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            22,
+            23
+          ],
+          [
+            22,
+            23
+          ]
+        ]
+      },
+      {
+        "id": "bottom:59",
+        "dir_in": "N",
+        "dir_out": "N",
+        "points": [
+          [
+            23,
+            27
+          ],
+          [
+            24,
+            27
+          ]
+        ]
+      },
+      {
+        "id": "bottom:60",
+        "dir_in": "E",
+        "dir_out": "S",
+        "points": [
+          [
+            27,
+            30
+          ],
+          [
+            27,
+            30
+          ]
+        ]
+      },
+      {
+        "id": "bottom:63",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            43,
+            23
+          ],
+          [
+            43,
+            26
+          ]
+        ]
+      },
+      {
+        "id": "bottom:67",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            34,
+            23
+          ],
+          [
+            34,
+            23
+          ]
+        ]
+      },
+      {
+        "id": "bottom:69",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            37,
+            23
+          ],
+          [
+            37,
+            26
+          ]
+        ]
+      },
+      {
+        "id": "bottom:71",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            31,
+            23
+          ],
+          [
+            31,
+            26
+          ]
+        ]
+      },
+      {
+        "id": "bottom:77",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            37,
+            30
+          ],
+          [
+            39,
+            30
+          ]
+        ]
+      },
+      {
+        "id": "bottom:78",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            40,
+            27
+          ],
+          [
+            40,
+            30
+          ]
+        ]
+      },
+      {
+        "id": "bottom:79",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            28,
+            27
+          ],
+          [
+            28,
+            29
+          ]
+        ]
+      },
+      {
+        "id": "bottom:84",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            40,
+            23
+          ],
+          [
+            40,
+            23
+          ]
+        ]
+      },
+      {
+        "id": "bottom:85",
+        "dir_in": "N",
+        "dir_out": "W",
+        "points": [
+          [
+            34,
+            27
+          ],
+          [
+            34,
+            30
+          ],
+          [
+            30,
+            30
+          ]
+        ]
+      },
+      {
+        "id": "bottom:86",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            41,
+            30
+          ],
+          [
+            41,
+            30
+          ]
+        ]
+      },
+      {
+        "id": "bottom:89",
+        "dir_in": "N",
+        "dir_out": "N",
+        "points": [
+          [
+            21,
+            27
+          ],
+          [
+            20,
+            27
+          ]
+        ]
+      },
+      {
+        "id": "bottom:93",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            25,
+            23
+          ],
+          [
+            25,
+            23
+          ]
+        ]
+      },
+      {
+        "id": "bottom:94",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            28,
+            23
+          ],
+          [
+            28,
+            23
+          ]
+        ]
+      }
+    ],
+    "pipes": [
+      {
+        "id": "top:85",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            14,
+            2
+          ],
+          [
+            14,
+            2
+          ]
+        ]
+      },
+      {
+        "id": "top:86",
+        "dir_in": "N",
+        "dir_out": "E",
+        "points": [
+          [
+            14,
+            4
+          ],
+          [
+            14,
+            6
+          ]
+        ]
+      },
+      {
+        "id": "top:87",
+        "dir_in": "S",
+        "dir_out": "W",
+        "points": [
+          [
+            45,
+            10
+          ],
+          [
+            35,
+            10
+          ]
+        ]
+      },
+      {
+        "id": "top:88",
+        "dir_in": "E",
+        "dir_out": "N",
+        "points": [
+          [
+            23,
+            10
+          ],
+          [
+            13,
+            10
+          ],
+          [
+            13,
+            9
+          ]
+        ]
+      },
+      {
+        "id": "top:89",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            13,
+            7
+          ],
+          [
+            13,
+            3
+          ]
+        ]
+      },
+      {
+        "id": "top:90",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            14,
+            8
+          ],
+          [
+            14,
+            8
+          ]
+        ]
+      },
+      {
+        "id": "top:91",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            20,
+            8
+          ],
+          [
+            20,
+            9
+          ],
+          [
+            23,
+            9
+          ]
+        ]
+      },
+      {
+        "id": "top:92",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            20,
+            1
+          ],
+          [
+            20,
+            0
+          ],
+          [
+            26,
+            0
+          ],
+          [
+            26,
+            1
+          ]
+        ]
+      },
+      {
+        "id": "top:93",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            26,
+            3
+          ],
+          [
+            27,
+            3
+          ],
+          [
+            27,
+            2
+          ]
+        ]
+      },
+      {
+        "id": "top:94",
+        "dir_in": "S",
+        "dir_out": "E",
+        "points": [
+          [
+            27,
+            0
+          ],
+          [
+            32,
+            0
+          ]
+        ]
+      },
+      {
+        "id": "top:95",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            34,
+            0
+          ],
+          [
+            38,
+            0
+          ]
+        ]
+      },
+      {
+        "id": "top:96",
+        "dir_in": "W",
+        "dir_out": "S",
+        "points": [
+          [
+            40,
+            0
+          ],
+          [
+            45,
+            0
+          ]
+        ]
+      },
+      {
+        "id": "top:100",
+        "dir_in": "E",
+        "dir_out": "S",
+        "points": [
+          [
+            22,
+            2
+          ],
+          [
+            21,
+            2
+          ]
+        ]
+      },
+      {
+        "id": "top:101",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            9,
+            3
+          ],
+          [
+            9,
+            3
+          ]
+        ]
+      },
+      {
+        "id": "top:103",
+        "dir_in": "E",
+        "dir_out": "E",
+        "points": [
+          [
+            8,
+            9
+          ],
+          [
+            7,
+            9
+          ],
+          [
+            7,
+            6
+          ]
+        ]
+      },
+      {
+        "id": "top:108",
+        "dir_in": "W",
+        "dir_out": "W",
+        "points": [
+          [
+            27,
+            9
+          ],
+          [
+            28,
+            9
+          ],
+          [
+            28,
+            1
+          ]
+        ]
+      },
+      {
+        "id": "top:109",
+        "dir_in": "S",
+        "dir_out": "W",
+        "points": [
+          [
+            48,
+            21
+          ],
+          [
+            48,
+            17
+          ],
+          [
+            49,
+            17
+          ],
+          [
+            49,
+            10
+          ]
+        ]
+      },
+      {
+        "id": "top:110",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            37,
+            16
+          ],
+          [
+            43,
+            16
+          ],
+          [
+            43,
+            13
+          ]
+        ]
+      },
+      {
+        "id": "top:111",
+        "dir_in": "E",
+        "dir_out": "E",
+        "points": [
+          [
+            32,
+            16
+          ],
+          [
+            32,
+            13
+          ]
+        ]
+      },
+      {
+        "id": "top:112",
+        "dir_in": "W",
+        "dir_out": "N",
+        "points": [
+          [
+            25,
+            16
+          ],
+          [
+            26,
+            16
+          ],
+          [
+            26,
+            11
+          ]
+        ]
+      },
+      {
+        "id": "top:114",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            48,
+            9
+          ],
+          [
+            49,
+            9
+          ]
+        ]
+      },
+      {
+        "id": "top:115",
+        "dir_in": "S",
+        "dir_out": "W",
+        "points": [
+          [
+            49,
+            7
+          ],
+          [
+            49,
+            3
+          ]
+        ]
+      },
+      {
+        "id": "top:116",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            25,
+            9
+          ],
+          [
+            25,
+            9
+          ]
+        ]
+      },
+      {
+        "id": "top:117",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            25,
+            10
+          ],
+          [
+            25,
+            10
+          ]
+        ]
+      },
+      {
+        "id": "top:118",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            33,
+            10
+          ],
+          [
+            27,
+            10
+          ]
+        ]
+      },
+      {
+        "id": "top:119",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            42,
+            8
+          ],
+          [
+            43,
+            8
+          ]
+        ]
+      },
+      {
+        "id": "top:120",
+        "dir_in": "S",
+        "dir_out": "W",
+        "points": [
+          [
+            43,
+            6
+          ],
+          [
+            43,
+            3
+          ]
+        ]
+      },
+      {
+        "id": "top:121",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            41,
+            9
+          ],
+          [
+            37,
+            9
+          ]
+        ]
+      },
+      {
+        "id": "top:122",
+        "dir_in": "N",
+        "dir_out": "N",
+        "points": [
+          [
+            34,
+            17
+          ],
+          [
+            23,
+            17
+          ]
+        ]
+      },
+      {
+        "id": "top:123",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            36,
+            8
+          ],
+          [
+            37,
+            8
+          ]
+        ]
+      },
+      {
+        "id": "top:124",
+        "dir_in": "S",
+        "dir_out": "W",
+        "points": [
+          [
+            37,
+            6
+          ],
+          [
+            37,
+            3
+          ]
+        ]
+      },
+      {
+        "id": "top:125",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            46,
+            21
+          ],
+          [
+            46,
+            17
+          ],
+          [
+            35,
+            17
+          ]
+        ]
+      },
+      {
+        "id": "top:127",
+        "dir_in": "E",
+        "dir_out": "N",
+        "points": [
+          [
+            34,
+            9
+          ],
+          [
+            30,
+            9
+          ],
+          [
+            30,
+            4
+          ]
+        ]
+      },
+      {
+        "id": "top:129",
+        "dir_in": "S",
+        "dir_out": "W",
+        "points": [
+          [
+            11,
+            9
+          ],
+          [
+            10,
+            9
+          ]
+        ]
+      },
+      {
+        "id": "top:130",
+        "dir_in": "E",
+        "dir_out": "E",
+        "points": [
+          [
+            21,
+            16
+          ],
+          [
+            20,
+            16
+          ],
+          [
+            20,
+            13
+          ]
+        ]
+      },
+      {
+        "id": "top:131",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            47,
+            10
+          ],
+          [
+            46,
+            10
+          ],
+          [
+            46,
+            9
+          ],
+          [
+            43,
+            9
+          ]
+        ]
+      },
+      {
+        "id": "top:138",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            9,
+            21
+          ],
+          [
+            9,
+            10
+          ]
+        ]
+      },
+      {
+        "id": "top:139",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            27,
+            21
+          ],
+          [
+            11,
+            21
+          ],
+          [
+            11,
+            16
+          ]
+        ]
+      },
+      {
+        "id": "bottom:53",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            39,
+            27
+          ],
+          [
+            39,
+            26
+          ]
+        ]
+      },
+      {
+        "id": "bottom:54",
+        "dir_in": "N",
+        "dir_out": "S",
+        "points": [
+          [
+            44,
+            26
+          ],
+          [
+            44,
+            27
+          ]
+        ]
+      },
+      {
+        "id": "bottom:55",
+        "dir_in": "N",
+        "dir_out": "W",
+        "points": [
+          [
+            44,
+            29
+          ],
+          [
+            44,
+            34
+          ]
+        ]
+      },
+      {
+        "id": "bottom:56",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            28,
+            28
+          ],
+          [
+            28,
+            28
+          ]
+        ]
+      },
+      {
+        "id": "bottom:61",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            27,
+            27
+          ],
+          [
+            27,
+            26
+          ]
+        ]
+      },
+      {
+        "id": "bottom:62",
+        "dir_in": "E",
+        "dir_out": "S",
+        "points": [
+          [
+            36,
+            34
+          ],
+          [
+            34,
+            34
+          ]
+        ]
+      },
+      {
+        "id": "bottom:64",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            37,
+            30
+          ],
+          [
+            39,
+            30
+          ],
+          [
+            39,
+            29
+          ]
+        ]
+      },
+      {
+        "id": "bottom:65",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            43,
+            25
+          ],
+          [
+            43,
+            25
+          ]
+        ]
+      },
+      {
+        "id": "bottom:66",
+        "dir_in": "N",
+        "dir_out": "W",
+        "points": [
+          [
+            33,
+            30
+          ],
+          [
+            33,
+            34
+          ],
+          [
+            32,
+            34
+          ]
+        ]
+      },
+      {
+        "id": "bottom:68",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            42,
+            34
+          ],
+          [
+            41,
+            34
+          ]
+        ]
+      },
+      {
+        "id": "bottom:70",
+        "dir_in": "E",
+        "dir_out": "N",
+        "points": [
+          [
+            32,
+            29
+          ],
+          [
+            32,
+            30
+          ],
+          [
+            27,
+            30
+          ],
+          [
+            27,
+            29
+          ]
+        ]
+      },
+      {
+        "id": "bottom:72",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            39,
+            34
+          ],
+          [
+            38,
+            34
+          ]
+        ]
+      },
+      {
+        "id": "bottom:73",
+        "dir_in": "W",
+        "dir_out": "S",
+        "points": [
+          [
+            31,
+            25
+          ],
+          [
+            32,
+            25
+          ],
+          [
+            32,
+            27
+          ]
+        ]
+      },
+      {
+        "id": "bottom:74",
+        "dir_in": "E",
+        "dir_out": "S",
+        "points": [
+          [
+            37,
+            23
+          ],
+          [
+            33,
+            23
+          ],
+          [
+            33,
+            24
+          ]
+        ]
+      },
+      {
+        "id": "bottom:75",
+        "dir_in": "N",
+        "dir_out": "E",
+        "points": [
+          [
+            33,
+            26
+          ],
+          [
+            33,
+            27
+          ],
+          [
+            34,
+            27
+          ],
+          [
+            34,
+            28
+          ]
+        ]
+      },
+      {
+        "id": "bottom:76",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            37,
+            25
+          ],
+          [
+            37,
+            24
+          ]
+        ]
+      },
+      {
+        "id": "bottom:80",
+        "dir_in": "W",
+        "dir_out": "E",
+        "points": [
+          [
+            40,
+            28
+          ],
+          [
+            40,
+            28
+          ]
+        ]
+      },
+      {
+        "id": "bottom:81",
+        "dir_in": "S",
+        "dir_out": "S",
+        "points": [
+          [
+            38,
+            22
+          ],
+          [
+            44,
+            22
+          ],
+          [
+            44,
+            24
+          ]
+        ]
+      },
+      {
+        "id": "bottom:82",
+        "dir_in": "E",
+        "dir_out": "S",
+        "points": [
+          [
+            30,
+            34
+          ],
+          [
+            28,
+            34
+          ]
+        ]
+      },
+      {
+        "id": "bottom:83",
+        "dir_in": "W",
+        "dir_out": "N",
+        "points": [
+          [
+            38,
+            28
+          ],
+          [
+            38,
+            25
+          ]
+        ]
+      },
+      {
+        "id": "bottom:87",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            48,
+            25
+          ],
+          [
+            48,
+            26
+          ]
+        ]
+      },
+      {
+        "id": "bottom:88",
+        "dir_in": "E",
+        "dir_out": "W",
+        "points": [
+          [
+            48,
+            29
+          ],
+          [
+            48,
+            28
+          ]
+        ]
+      },
+      {
+        "id": "bottom:90",
+        "dir_in": "S",
+        "dir_out": "W",
+        "points": [
+          [
+            35,
+            30
+          ],
+          [
+            34,
+            30
+          ],
+          [
+            34,
+            29
+          ]
+        ]
+      },
+      {
+        "id": "bottom:91",
+        "dir_in": "S",
+        "dir_out": "W",
+        "points": [
+          [
+            39,
+            24
+          ],
+          [
+            39,
+            23
+          ]
+        ]
+      },
+      {
+        "id": "bottom:92",
+        "dir_in": "W",
+        "dir_out": "S",
+        "points": [
+          [
+            33,
+            28
+          ],
+          [
+            33,
+            28
+          ]
+        ]
+      },
+      {
+        "id": "bottom:95",
+        "dir_in": "S",
+        "dir_out": "N",
+        "points": [
+          [
+            27,
+            24
+          ],
+          [
+            27,
+            22
+          ]
+        ]
+      },
+      {
+        "id": "bottom:96",
+        "dir_in": "E",
+        "dir_out": "N",
+        "points": [
+          [
+            48,
+            32
+          ],
+          [
+            45,
+            32
+          ],
+          [
+            45,
+            38
+          ],
+          [
+            9,
+            38
+          ],
+          [
+            9,
+            22
+          ]
+        ]
+      }
+    ],
+    "fittings": [
+      {
+        "id": "top:1",
+        "kind": "pipe_converger",
+        "pos": [
+          27,
+          1
+        ],
+        "rotation": 180
+      },
+      {
+        "id": "top:4",
+        "kind": "pipe_splitter",
+        "pos": [
+          33,
+          0
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "top:5",
+        "kind": "pipe_splitter",
+        "pos": [
+          39,
+          0
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "top:21",
+        "kind": "belt_converger",
+        "pos": [
+          41,
+          8
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "top:23",
+        "kind": "belt_converger",
+        "pos": [
+          47,
+          9
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "top:24",
+        "kind": "pipe_connector",
+        "pos": [
+          9,
+          9
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "top:25",
+        "kind": "pipe_connector",
+        "pos": [
+          26,
+          10
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "top:26",
+        "kind": "pipe_splitter",
+        "pos": [
+          14,
+          1
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "top:28",
+        "kind": "pipe_splitter",
+        "pos": [
+          34,
+          16
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top:30",
+        "kind": "pipe_admission",
+        "pos": [
+          36,
+          16
+        ],
+        "rotation": 270,
+        "config": {
+          "item": "xiragen",
+          "rate_limit": 6
+        }
+      },
+      {
+        "id": "top:31",
+        "kind": "pipe_admission",
+        "pos": [
+          33,
+          16
+        ],
+        "rotation": 90,
+        "config": {
+          "item": "xiragen",
+          "rate_limit": 6
+        }
+      },
+      {
+        "id": "top:32",
+        "kind": "pipe_admission",
+        "pos": [
+          22,
+          16
+        ],
+        "rotation": 90,
+        "config": {
+          "item": "xiragen",
+          "rate_limit": 6
+        }
+      },
+      {
+        "id": "top:33",
+        "kind": "belt_connector",
+        "pos": [
+          15,
+          16
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "top:34",
+        "kind": "pipe_admission",
+        "pos": [
+          24,
+          16
+        ],
+        "rotation": 270,
+        "config": {
+          "item": "xiragen",
+          "rate_limit": 30
+        }
+      },
+      {
+        "id": "top:36",
+        "kind": "pipe_splitter",
+        "pos": [
+          48,
+          10
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top:38",
+        "kind": "pipe_connector",
+        "pos": [
+          26,
+          9
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "top:39",
+        "kind": "pipe_admission",
+        "pos": [
+          49,
+          8
+        ],
+        "rotation": 180,
+        "config": {
+          "item": "xiragen",
+          "rate_limit": 6
+        }
+      },
+      {
+        "id": "top:40",
+        "kind": "pipe_splitter",
+        "pos": [
+          42,
+          9
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top:41",
+        "kind": "belt_connector",
+        "pos": [
+          27,
+          16
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "top:42",
+        "kind": "pipe_admission",
+        "pos": [
+          43,
+          7
+        ],
+        "rotation": 180,
+        "config": {
+          "item": "xiragen",
+          "rate_limit": 6
+        }
+      },
+      {
+        "id": "top:43",
+        "kind": "pipe_splitter",
+        "pos": [
+          23,
+          16
+        ],
+        "rotation": 180
+      },
+      {
+        "id": "top:44",
+        "kind": "belt_connector",
+        "pos": [
+          42,
+          16
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "top:45",
+        "kind": "pipe_splitter",
+        "pos": [
+          35,
+          16
+        ],
+        "rotation": 180
+      },
+      {
+        "id": "top:46",
+        "kind": "pipe_admission",
+        "pos": [
+          37,
+          7
+        ],
+        "rotation": 180,
+        "config": {
+          "item": "xiragen",
+          "rate_limit": 6
+        }
+      },
+      {
+        "id": "top:47",
+        "kind": "pipe_admission",
+        "pos": [
+          35,
+          9
+        ],
+        "rotation": 90,
+        "config": {
+          "item": "xiragen",
+          "rate_limit": 60
+        }
+      },
+      {
+        "id": "top:48",
+        "kind": "pipe_connector",
+        "pos": [
+          24,
+          10
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "top:50",
+        "kind": "pipe_connector",
+        "pos": [
+          14,
+          3
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "top:53",
+        "kind": "pipe_converger",
+        "pos": [
+          34,
+          10
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top:56",
+        "kind": "pipe_splitter",
+        "pos": [
+          13,
+          8
+        ],
+        "rotation": 180
+      },
+      {
+        "id": "top:60",
+        "kind": "pipe_admission",
+        "pos": [
+          11,
+          10
+        ],
+        "rotation": 180,
+        "config": {
+          "item": "liquid_xiranite",
+          "rate_limit": 6
+        }
+      },
+      {
+        "id": "top:61",
+        "kind": "pipe_splitter",
+        "pos": [
+          36,
+          9
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "top:62",
+        "kind": "pipe_connector",
+        "pos": [
+          24,
+          9
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "bottom:3",
+        "kind": "pipe_splitter",
+        "pos": [
+          27,
+          28
+        ],
+        "rotation": 180
+      },
+      {
+        "id": "bottom:4",
+        "kind": "pipe_admission",
+        "pos": [
+          49,
+          32
+        ],
+        "rotation": 90,
+        "config": {
+          "item": "precipitation_acid"
+        }
+      },
+      {
+        "id": "bottom:6",
+        "kind": "belt_connector",
+        "pos": [
+          28,
+          30
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "bottom:7",
+        "kind": "belt_connector",
+        "pos": [
+          29,
+          30
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "bottom:8",
+        "kind": "pipe_splitter",
+        "pos": [
+          33,
+          25
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "bottom:9",
+        "kind": "pipe_splitter",
+        "pos": [
+          39,
+          25
+        ],
+        "rotation": 180
+      },
+      {
+        "id": "bottom:10",
+        "kind": "pipe_splitter",
+        "pos": [
+          39,
+          28
+        ],
+        "rotation": 180
+      },
+      {
+        "id": "bottom:11",
+        "kind": "pipe_converger",
+        "pos": [
+          38,
+          24
+        ],
+        "rotation": 180
+      },
+      {
+        "id": "bottom:12",
+        "kind": "pipe_splitter",
+        "pos": [
+          27,
+          25
+        ],
+        "rotation": 180
+      },
+      {
+        "id": "bottom:20",
+        "kind": "pipe_converger",
+        "pos": [
+          32,
+          28
+        ],
+        "rotation": 270
+      },
+      {
+        "id": "bottom:22",
+        "kind": "pipe_admission",
+        "pos": [
+          49,
+          25
+        ],
+        "rotation": 90,
+        "config": {
+          "item": "xiragen"
+        }
+      },
+      {
+        "id": "bottom:23",
+        "kind": "pipe_connector",
+        "pos": [
+          33,
+          29
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "bottom:26",
+        "kind": "pipe_converger",
+        "pos": [
+          44,
+          25
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "bottom:27",
+        "kind": "pipe_admission",
+        "pos": [
+          49,
+          29
+        ],
+        "rotation": 90,
+        "config": {
+          "item": "xiragen"
+        }
+      },
+      {
+        "id": "bottom:33",
+        "kind": "pipe_splitter",
+        "pos": [
+          31,
+          34
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "bottom:34",
+        "kind": "pipe_splitter",
+        "pos": [
+          43,
+          34
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "bottom:35",
+        "kind": "pipe_splitter",
+        "pos": [
+          40,
+          34
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "bottom:36",
+        "kind": "pipe_splitter",
+        "pos": [
+          37,
+          34
+        ],
+        "rotation": 90
+      },
+      {
+        "id": "bottom:48",
+        "kind": "pipe_connector",
+        "pos": [
+          38,
+          23
+        ],
+        "rotation": 0
+      },
+      {
+        "id": "bottom:49",
+        "kind": "pipe_converger",
+        "pos": [
+          44,
+          28
+        ],
+        "rotation": 0
+      }
+    ]
+  },
+  "links": {
+    "dark_pipes": [
+      {
+        "from": "top:59",
+        "to": "top:11"
+      },
+      {
+        "from": "top:57",
+        "to": "top:14"
+      },
+      {
+        "from": "bottom:21",
+        "to": "bottom:25"
+      }
+    ]
+  }
+}

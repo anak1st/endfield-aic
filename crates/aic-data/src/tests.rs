@@ -283,7 +283,31 @@ fn all_regions_exist_and_have_bases() {
                 pair[1].introduced_in
             );
         }
+        let mut seen_zones = HashSet::new();
         for base in region.bases {
+            assert_eq!(
+                base.region, id,
+                "基地 {} 的所属地区 {:?} 与所在地区表 {:?} 不一致",
+                base.name, base.region, id
+            );
+            assert!(
+                !base.zone.is_empty() && !base.zone_name.is_empty() && !base.name.is_empty(),
+                "地区 {:?} 存在空区域或空建设点名称",
+                id
+            );
+            assert!(
+                seen_zones.insert(base.zone),
+                "地区 {:?} 中存在重复的区域标识 {}",
+                id,
+                base.zone
+            );
+            assert_eq!(
+                CATALOG.base(id, base.zone),
+                Some(base),
+                "应能通过 (region={:?}, zone={}) 唯一定位基地",
+                id,
+                base.zone
+            );
             if !region.supports_pipes {
                 assert!(
                     base.max_pipe_logistics.is_none(),

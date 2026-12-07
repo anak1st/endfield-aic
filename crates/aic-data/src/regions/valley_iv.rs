@@ -10,7 +10,9 @@ use crate::regions::{BaseAreaDef, BaseKind, RegionDef, RegionId, WarehouseBusSpe
 /// 四号谷地下辖工业基地列表（按任务解锁顺序排列）。
 pub const BASES: &[BaseAreaDef] = &[
     BaseAreaDef {
-        id: "valley_iv_protocol_core",
+        region: RegionId::ValleyIv,
+        zone: "hub",
+        zone_name: "枢纽区",
         name: "协议核心区",
         kind: BaseKind::MainBase,
         introduced_in: GameVersion::V1_0,
@@ -24,7 +26,9 @@ pub const BASES: &[BaseAreaDef] = &[
         building_limits: &[],
     },
     BaseAreaDef {
-        id: "valley_iv_refugee_shelter",
+        region: RegionId::ValleyIv,
+        zone: "pass",
+        zone_name: "谷地通道",
         name: "难民暂居处",
         kind: BaseKind::SubBase,
         introduced_in: GameVersion::V1_0,
@@ -38,7 +42,9 @@ pub const BASES: &[BaseAreaDef] = &[
         building_limits: &[],
     },
     BaseAreaDef {
-        id: "valley_iv_infra_outpost",
+        region: RegionId::ValleyIv,
+        zone: "originium_park",
+        zone_name: "源石研究园",
         name: "基建前站",
         kind: BaseKind::SubBase,
         introduced_in: GameVersion::V1_0,
@@ -52,7 +58,9 @@ pub const BASES: &[BaseAreaDef] = &[
         building_limits: &[],
     },
     BaseAreaDef {
-        id: "valley_iv_rebuilt_command",
+        region: RegionId::ValleyIv,
+        zone: "power_plateau",
+        zone_name: "供能高地",
         name: "重建指挥部",
         kind: BaseKind::SubBase,
         introduced_in: GameVersion::V1_0,
