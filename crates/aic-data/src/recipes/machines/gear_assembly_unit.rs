@@ -65,7 +65,7 @@ pub const RECIPES: &[RecipeDef] = &[
         duration_secs: 10.0,
         inputs: &[
             ItemAmount {
-                item: ItemId::PackedOrigocrust,
+                item: ItemId::OrigocrustPacked,
                 amount: 10.0,
             },
             ItemAmount {
@@ -90,7 +90,7 @@ pub const RECIPES: &[RecipeDef] = &[
         duration_secs: 10.0,
         inputs: &[
             ItemAmount {
-                item: ItemId::PackedOrigocrust,
+                item: ItemId::OrigocrustPacked,
                 amount: 10.0,
             },
             ItemAmount {
@@ -140,16 +140,16 @@ pub const RECIPES: &[RecipeDef] = &[
         duration_secs: 10.0,
         inputs: &[
             ItemAmount {
-                item: ItemId::RedCupriumPart,
+                item: ItemId::CupriumRedPart,
                 amount: 2.0,
             },
             ItemAmount {
-                item: ItemId::HeavyXiranite,
+                item: ItemId::XiraniteHeavy,
                 amount: 2.0,
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::RedCupriumComponent,
+            item: ItemId::CupriumRedComponent,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -165,16 +165,16 @@ pub const RECIPES: &[RecipeDef] = &[
         duration_secs: 10.0,
         inputs: &[
             ItemAmount {
-                item: ItemId::ScorchedCupriumPart,
+                item: ItemId::CupriumScorchedPart,
                 amount: 1.0,
             },
             ItemAmount {
-                item: ItemId::HeavyXiranite,
+                item: ItemId::XiraniteHeavy,
                 amount: 2.0,
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::ScorchedCupriumComponent,
+            item: ItemId::CupriumScorchedComponent,
             amount: 1.0,
         }],
         activation_inputs: &[],

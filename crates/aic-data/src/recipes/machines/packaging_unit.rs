@@ -24,7 +24,7 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::LcValleyBattery,
+            item: ItemId::BatteryValleyLc,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -49,7 +49,7 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::ScValleyBattery,
+            item: ItemId::BatteryValleySc,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -69,12 +69,12 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 10.0,
             },
             ItemAmount {
-                item: ItemId::DenseOriginiumPowder,
+                item: ItemId::OriginiumPowderDense,
                 amount: 15.0,
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::HcValleyBattery,
+            item: ItemId::BatteryValleyHc,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -119,12 +119,12 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 5.0,
             },
             ItemAmount {
-                item: ItemId::DenseOriginiumPowder,
+                item: ItemId::OriginiumPowderDense,
                 amount: 15.0,
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::LcWulingBattery,
+            item: ItemId::BatteryWulingLc,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -194,12 +194,12 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 5.0,
             },
             ItemAmount {
-                item: ItemId::DenseOriginiumPowder,
+                item: ItemId::OriginiumPowderDense,
                 amount: 20.0,
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::ScWulingBattery,
+            item: ItemId::BatteryWulingSc,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -294,12 +294,12 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 5.0,
             },
             ItemAmount {
-                item: ItemId::DenseOriginiumPowder,
+                item: ItemId::OriginiumPowderDense,
                 amount: 20.0,
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::HcWulingBattery,
+            item: ItemId::BatteryWulingHc,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -315,7 +315,7 @@ pub const RECIPES: &[RecipeDef] = &[
         duration_secs: 10.0,
         inputs: &[
             ItemAmount {
-                item: ItemId::LuminCupriumPart,
+                item: ItemId::CupriumLuminPart,
                 amount: 10.0,
             },
             ItemAmount {
@@ -340,11 +340,11 @@ pub const RECIPES: &[RecipeDef] = &[
         duration_secs: 10.0,
         inputs: &[
             ItemAmount {
-                item: ItemId::TurbidCupriumPart,
+                item: ItemId::CupriumTurbidPart,
                 amount: 15.0,
             },
             ItemAmount {
-                item: ItemId::HeavyXiranite,
+                item: ItemId::XiraniteHeavy,
                 amount: 2.0,
             },
         ],
@@ -365,16 +365,16 @@ pub const RECIPES: &[RecipeDef] = &[
         duration_secs: 10.0,
         inputs: &[
             ItemAmount {
-                item: ItemId::BrightCupriumPart,
+                item: ItemId::CupriumBrightPart,
                 amount: 5.0,
             },
             ItemAmount {
-                item: ItemId::DenseOriginiumPowder,
+                item: ItemId::OriginiumPowderDense,
                 amount: 5.0,
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::BrightCupriumCube,
+            item: ItemId::CupriumBrightCube,
             amount: 5.0,
         }],
         activation_inputs: &[],

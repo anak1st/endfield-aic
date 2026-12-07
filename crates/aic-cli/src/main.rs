@@ -26,5 +26,7 @@ fn main() -> Result<()> {
     match cli.command {
         Commands::Data { action } => commands::data::run(action),
         Commands::Plan(args) => commands::plan::run(args),
+        Commands::Layout { action } => commands::layout::run(action),
+        Commands::Sim { action } => commands::sim::run(action),
     }
 }

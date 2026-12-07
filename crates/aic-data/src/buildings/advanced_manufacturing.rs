@@ -1,7 +1,7 @@
 use crate::buildings::{
     MODES_GAS, MODES_LIQUID, MODES_LIQUID_GAS, MODES_NORMAL, MODES_NORMAL_LIQUID,
-    MODES_SOLID_GAS, belt_in, belt_out, mode_pipe_in, mode_pipe_out, pipe_activate, pipe_in,
-    pipe_out,
+    MODES_SOLID_GAS, belt_in, belt_out, pipe_activate, pipe_in, pipe_in_mode, pipe_out,
+    pipe_out_mode,
 };
 use crate::buildings::{
     BuildingCategory, BuildingDef, BuildingId, BuildingMode, OverflowPolicy, PortDef,
@@ -10,7 +10,7 @@ use crate::buildings::{
 use crate::common::{Direction, GameVersion};
 
 /// 构造仅在指定运行模式下启用的传送带输入口。
-const fn mode_belt_in(x: u8, y: u8, dir: Direction, mode: BuildingMode) -> PortDef {
+const fn belt_in_mode(x: u8, y: u8, dir: Direction, mode: BuildingMode) -> PortDef {
     PortDef {
         x,
         y,
@@ -22,7 +22,7 @@ const fn mode_belt_in(x: u8, y: u8, dir: Direction, mode: BuildingMode) -> PortD
 }
 
 /// 构造仅在指定运行模式下启用的传送带输出口。
-const fn mode_belt_out(x: u8, y: u8, dir: Direction, mode: BuildingMode) -> PortDef {
+const fn belt_out_mode(x: u8, y: u8, dir: Direction, mode: BuildingMode) -> PortDef {
     PortDef {
         x,
         y,
@@ -57,7 +57,7 @@ const PORTS_6X4_FILLING: &[PortDef] = &[
     belt_in(3, 0, Direction::North),
     belt_in(4, 0, Direction::North),
     belt_in(5, 0, Direction::North),
-    mode_pipe_in(0, 1, Direction::West, BuildingMode::Liquid),
+    pipe_in_mode(0, 1, Direction::West, BuildingMode::Liquid),
     belt_out(0, 3, Direction::South),
     belt_out(1, 3, Direction::South),
     belt_out(2, 3, Direction::South),
@@ -128,14 +128,14 @@ const PORTS_6X5_EXPANDED_CRUCIBLE: &[PortDef] = &[
 /// - 液体模式：西 2 管入 `(0,1),(0,3) W`
 /// - 气体模式：北 5 带入 `(0..=4,0) N`（进分离芯）+ 西 1 管入 `(0,2) W`
 const PORTS_5X5_PURIFIER: &[PortDef] = &[
-    mode_pipe_in(0, 1, Direction::West, BuildingMode::Liquid),
-    mode_pipe_in(0, 3, Direction::West, BuildingMode::Liquid),
-    mode_belt_in(0, 0, Direction::North, BuildingMode::Gas),
-    mode_belt_in(1, 0, Direction::North, BuildingMode::Gas),
-    mode_belt_in(2, 0, Direction::North, BuildingMode::Gas),
-    mode_belt_in(3, 0, Direction::North, BuildingMode::Gas),
-    mode_belt_in(4, 0, Direction::North, BuildingMode::Gas),
-    mode_pipe_in(0, 2, Direction::West, BuildingMode::Gas),
+    pipe_in_mode(0, 1, Direction::West, BuildingMode::Liquid),
+    pipe_in_mode(0, 3, Direction::West, BuildingMode::Liquid),
+    belt_in_mode(0, 0, Direction::North, BuildingMode::Gas),
+    belt_in_mode(1, 0, Direction::North, BuildingMode::Gas),
+    belt_in_mode(2, 0, Direction::North, BuildingMode::Gas),
+    belt_in_mode(3, 0, Direction::North, BuildingMode::Gas),
+    belt_in_mode(4, 0, Direction::North, BuildingMode::Gas),
+    pipe_in_mode(0, 2, Direction::West, BuildingMode::Gas),
     pipe_out(4, 1, Direction::East),
     pipe_out(4, 3, Direction::East),
 ];
@@ -155,14 +155,14 @@ const PORTS_5X5_FLUID_GAS_TRANSMUTING: &[PortDef] = &[
 /// - 气体模式（固转气）：北 2 带入 `(1,0),(3,0)` + 东 2 管出 `(4,1),(4,3)`
 const PORTS_5X5_SOLID_GAS_TRANSMUTING: &[PortDef] = &[
     pipe_activate(2, 0, Direction::North),
-    mode_pipe_in(0, 1, Direction::West, BuildingMode::Solid),
-    mode_pipe_in(0, 3, Direction::West, BuildingMode::Solid),
-    mode_belt_out(1, 4, Direction::South, BuildingMode::Solid),
-    mode_belt_out(3, 4, Direction::South, BuildingMode::Solid),
-    mode_belt_in(1, 0, Direction::North, BuildingMode::Gas),
-    mode_belt_in(3, 0, Direction::North, BuildingMode::Gas),
-    mode_pipe_out(4, 1, Direction::East, BuildingMode::Gas),
-    mode_pipe_out(4, 3, Direction::East, BuildingMode::Gas),
+    pipe_in_mode(0, 1, Direction::West, BuildingMode::Solid),
+    pipe_in_mode(0, 3, Direction::West, BuildingMode::Solid),
+    belt_out_mode(1, 4, Direction::South, BuildingMode::Solid),
+    belt_out_mode(3, 4, Direction::South, BuildingMode::Solid),
+    belt_in_mode(1, 0, Direction::North, BuildingMode::Gas),
+    belt_in_mode(3, 0, Direction::North, BuildingMode::Gas),
+    pipe_out_mode(4, 1, Direction::East, BuildingMode::Gas),
+    pipe_out_mode(4, 3, Direction::East, BuildingMode::Gas),
 ];
 
 /// 气体反应炉（5×5）：西 2 管入 `(0,1),(0,3)` + 东 2 管出 `(4,1),(4,3)`。
@@ -260,7 +260,7 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         overflow: OverflowPolicy::Block,
     },
     BuildingDef {
-        id: BuildingId::ExpandedCrucible,
+        id: BuildingId::ReactorCrucibleExpanded,
         name: "扩容反应池",
         category: BuildingCategory::AdvancedManufacturing,
         introduced_in: GameVersion::V1_2,
@@ -288,7 +288,7 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         overflow: OverflowPolicy::Block,
     },
     BuildingDef {
-        id: BuildingId::SolidGasTransmutingUnit,
+        id: BuildingId::TransmutingUnitSolidGas,
         name: "固气转化机",
         category: BuildingCategory::AdvancedManufacturing,
         introduced_in: GameVersion::V1_4,
@@ -316,7 +316,7 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         overflow: OverflowPolicy::Block,
     },
     BuildingDef {
-        id: BuildingId::FluidGasTransmutingUnit,
+        id: BuildingId::TransmutingUnitFluidGas,
         name: "液气转化机",
         category: BuildingCategory::AdvancedManufacturing,
         introduced_in: GameVersion::V1_4,

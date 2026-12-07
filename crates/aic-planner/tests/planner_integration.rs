@@ -68,7 +68,7 @@ fn wuling_xircon_effluent_byproduct_recycle_loop() {
     let req = PlanRequest::new(
         RegionId::Wuling,
         vec![PlanTarget {
-            item: ItemId::ScWulingBattery,
+            item: ItemId::BatteryWulingSc,
             rate_per_min: 6.0,
         }],
     );
@@ -94,7 +94,7 @@ fn wuling_xircon_effluent_byproduct_recycle_loop() {
     assert!(
         !res.byproducts
             .iter()
-            .any(|b| b.item == ItemId::InertXirconEffluent),
+            .any(|b| b.item == ItemId::XirconEffluentInert),
         "惰性壤晶废液应被提纯机完全回收"
     );
 }
@@ -104,7 +104,7 @@ fn wuling_equiranite_self_return_and_bipolar_forge() {
     let req = PlanRequest::new(
         RegionId::Wuling,
         vec![PlanTarget {
-            item: ItemId::HcWulingBattery,
+            item: ItemId::BatteryWulingHc,
             rate_per_min: 6.0,
         }],
     );
@@ -127,7 +127,7 @@ fn wuling_equiranite_self_return_and_bipolar_forge() {
 
     // 1阶阵列·衡 1 个投影区需要 1 明 + 1 晦 = 2 片投影 = 1 座分影明晦炉（6/min 息壤气）；且阵列不混入实体设备清单。
     assert!(
-        res.bom.iter().all(|b| b.building != BuildingId::EArrayT1),
+        res.bom.iter().all(|b| b.building != BuildingId::ArrayEquilibriumT1),
         "阵列传送带区域不应计入实体设备清单"
     );
     assert_eq!(res.formation_lanes.len(), 1);
@@ -137,7 +137,7 @@ fn wuling_equiranite_self_return_and_bipolar_forge() {
     let bipolar = res
         .bom
         .iter()
-        .find(|b| b.building == BuildingId::BipolarForgeOfLuminance)
+        .find(|b| b.building == BuildingId::ForgeOfLuminanceBipolar)
         .expect("应配置分影明晦炉");
     assert_eq!(bipolar.actual_count, 1);
 
@@ -160,7 +160,7 @@ fn wuling_equiranite_self_return_and_bipolar_forge() {
     let light_bipolar = light_only
         .bom
         .iter()
-        .find(|b| b.building == BuildingId::BipolarForgeOfLuminance)
+        .find(|b| b.building == BuildingId::ForgeOfLuminanceBipolar)
         .expect("应配置分影明晦炉");
     assert_eq!(light_bipolar.actual_count, 2);
 }
@@ -170,7 +170,7 @@ fn wuling_bright_cuprium_turbid_gas_recycle() {
     let mut req = PlanRequest::new(
         RegionId::Wuling,
         vec![PlanTarget {
-            item: ItemId::ClearBrightCupriumGas,
+            item: ItemId::CupriumBrightGasClear,
             rate_per_min: 60.0,
         }],
     );
@@ -197,7 +197,7 @@ fn wuling_bright_cuprium_turbid_gas_recycle() {
     assert!(
         !res.byproducts
             .iter()
-            .any(|b| b.item == ItemId::TurbidBrightCupriumGas),
+            .any(|b| b.item == ItemId::CupriumBrightGasTurbid),
         "浊型辉铜气应被提纯机完全回收"
     );
 }
@@ -208,7 +208,7 @@ fn valley_iv_blocks_pipes_and_falls_back_carbon_to_sandleaf() {
     let bad_req = PlanRequest::new(
         RegionId::ValleyIv,
         vec![PlanTarget {
-            item: ItemId::HcWulingBattery,
+            item: ItemId::BatteryWulingHc,
             rate_per_min: 6.0,
         }],
     );
@@ -250,7 +250,7 @@ fn valley_iv_graduation_blueprint_fits_all_resource_caps() {
         RegionId::ValleyIv,
         vec![
             PlanTarget {
-                item: ItemId::HcValleyBattery,
+                item: ItemId::BatteryValleyHc,
                 rate_per_min: 18.0,
             },
             PlanTarget {
@@ -347,15 +347,15 @@ fn wuling_graduation_steady_state_item_flows_conserve() {
         RegionId::Wuling,
         vec![
             PlanTarget {
-                item: ItemId::HcWulingBattery,
+                item: ItemId::BatteryWulingHc,
                 rate_per_min: 6.0,
             },
             PlanTarget {
-                item: ItemId::ScWulingBattery,
+                item: ItemId::BatteryWulingSc,
                 rate_per_min: 6.0,
             },
             PlanTarget {
-                item: ItemId::BrightCupriumCube,
+                item: ItemId::CupriumBrightCube,
                 rate_per_min: 60.0,
             },
             PlanTarget {
@@ -367,21 +367,21 @@ fn wuling_graduation_steady_state_item_flows_conserve() {
                 rate_per_min: 30.0,
             },
             PlanTarget {
-                item: ItemId::ScorchedCupriumComponent,
+                item: ItemId::CupriumScorchedComponent,
                 rate_per_min: 6.0,
             },
             PlanTarget {
-                item: ItemId::ScorchedCupriumPart,
+                item: ItemId::CupriumScorchedPart,
                 rate_per_min: 12.0,
             },
             PlanTarget {
-                item: ItemId::HeavyXiranite,
+                item: ItemId::XiraniteHeavy,
                 rate_per_min: 48.0,
             },
         ],
     );
     req.recipe_overrides
-        .insert(ItemId::BrightCuprium, vec![RecipeId::BrightCupriumFromGas.into()]);
+        .insert(ItemId::CupriumBright, vec![RecipeId::BrightCupriumFromGas.into()]);
 
     let res = plan(&req).expect("武陵毕业产线应成功收敛");
     assert!(res.resources.iter().all(|r| !r.exceeded));
@@ -405,12 +405,12 @@ fn wuling_graduation_steady_state_item_flows_conserve() {
     assert_close(cuprium.internal_consumption_per_min, 600.0, "赤铜块稳态内部消耗");
     assert_close(cuprium.self_return_per_min, 90.0, "赤铜块 1阶衡阵列自返料");
 
-    let heavy_x = find_flow(ItemId::HeavyXiranite);
+    let heavy_x = find_flow(ItemId::XiraniteHeavy);
     assert_close(heavy_x.production_per_min, 72.0, "重息壤总产出");
     assert_close(heavy_x.internal_consumption_per_min, 24.0, "重息壤内部消耗");
     assert_close(heavy_x.net_output_per_min, 48.0, "重息壤稳态净产");
 
-    let scorched_part = find_flow(ItemId::ScorchedCupriumPart);
+    let scorched_part = find_flow(ItemId::CupriumScorchedPart);
     assert_close(scorched_part.production_per_min, 18.0, "灼铜零件总产出");
     assert_close(scorched_part.internal_consumption_per_min, 6.0, "灼铜零件内部消耗");
     assert_close(scorched_part.net_output_per_min, 12.0, "灼铜零件稳态净产");
@@ -425,15 +425,15 @@ fn controlled_intermediate_production_handles_surplus_shortfall_and_standalone()
         RegionId::Wuling,
         vec![
             PlanTarget {
-                item: ItemId::HcWulingBattery,
+                item: ItemId::BatteryWulingHc,
                 rate_per_min: 6.0,
             },
             PlanTarget {
-                item: ItemId::ScWulingBattery,
+                item: ItemId::BatteryWulingSc,
                 rate_per_min: 6.0,
             },
             PlanTarget {
-                item: ItemId::BrightCupriumCube,
+                item: ItemId::CupriumBrightCube,
                 rate_per_min: 60.0,
             },
             PlanTarget {
@@ -445,16 +445,16 @@ fn controlled_intermediate_production_handles_surplus_shortfall_and_standalone()
                 rate_per_min: 30.0,
             },
             PlanTarget {
-                item: ItemId::ScorchedCupriumComponent,
+                item: ItemId::CupriumScorchedComponent,
                 rate_per_min: 6.0,
             },
         ],
     );
-    req.production_targets.insert(ItemId::HeavyXiranite, 60.0);
+    req.production_targets.insert(ItemId::XiraniteHeavy, 60.0);
     req.production_targets
-        .insert(ItemId::ScorchedCupriumPart, 18.0);
+        .insert(ItemId::CupriumScorchedPart, 18.0);
     req.recipe_overrides
-        .insert(ItemId::BrightCuprium, vec![RecipeId::BrightCupriumFromGas.into()]);
+        .insert(ItemId::CupriumBright, vec![RecipeId::BrightCupriumFromGas.into()]);
 
     let res = plan(&req).expect("控产中间产物规划应成功收敛");
     assert!(res.resources.iter().all(|r| !r.exceeded));
@@ -462,7 +462,7 @@ fn controlled_intermediate_production_handles_surplus_shortfall_and_standalone()
     let heavy = res
         .items
         .iter()
-        .find(|f| f.item == ItemId::HeavyXiranite)
+        .find(|f| f.item == ItemId::XiraniteHeavy)
         .unwrap();
     assert_eq!(heavy.role, ItemFlowRole::Controlled);
     assert_close(heavy.production_per_min, 60.0, "重息壤控产总产出");
@@ -472,7 +472,7 @@ fn controlled_intermediate_production_handles_surplus_shortfall_and_standalone()
     let part = res
         .items
         .iter()
-        .find(|f| f.item == ItemId::ScorchedCupriumPart)
+        .find(|f| f.item == ItemId::CupriumScorchedPart)
         .unwrap();
     assert_eq!(part.role, ItemFlowRole::Controlled);
     assert_close(part.production_per_min, 18.0, "灼铜零件控产总产出");
@@ -510,12 +510,12 @@ fn controlled_intermediate_production_handles_surplus_shortfall_and_standalone()
     let mut standalone = PlanRequest::new(RegionId::Wuling, Vec::new());
     standalone
         .production_targets
-        .insert(ItemId::HeavyXiranite, 60.0);
+        .insert(ItemId::XiraniteHeavy, 60.0);
     let standalone_res = plan(&standalone).expect("仅指定控产中间产物应可独立规划");
     let h = standalone_res
         .items
         .iter()
-        .find(|f| f.item == ItemId::HeavyXiranite)
+        .find(|f| f.item == ItemId::XiraniteHeavy)
         .unwrap();
     assert_close(h.production_per_min, 60.0, "独立控产总产出");
     assert_close(h.net_output_per_min, 60.0, "独立控产净产出");
@@ -554,15 +554,15 @@ fn shared_subtrees_are_extracted_and_tree_machines_match_global_bom() {
         RegionId::Wuling,
         vec![
             PlanTarget {
-                item: ItemId::HcWulingBattery,
+                item: ItemId::BatteryWulingHc,
                 rate_per_min: 6.0,
             },
             PlanTarget {
-                item: ItemId::ScWulingBattery,
+                item: ItemId::BatteryWulingSc,
                 rate_per_min: 6.0,
             },
             PlanTarget {
-                item: ItemId::BrightCupriumCube,
+                item: ItemId::CupriumBrightCube,
                 rate_per_min: 60.0,
             },
             PlanTarget {
@@ -574,14 +574,14 @@ fn shared_subtrees_are_extracted_and_tree_machines_match_global_bom() {
                 rate_per_min: 30.0,
             },
             PlanTarget {
-                item: ItemId::ScorchedCupriumComponent,
+                item: ItemId::CupriumScorchedComponent,
                 rate_per_min: 6.0,
             },
         ],
     );
-    req.production_targets.insert(ItemId::HeavyXiranite, 60.0);
+    req.production_targets.insert(ItemId::XiraniteHeavy, 60.0);
     req.production_targets
-        .insert(ItemId::ScorchedCupriumPart, 18.0);
+        .insert(ItemId::CupriumScorchedPart, 18.0);
 
     let res = plan(&req).expect("武陵共享抽树规划应成功（无需覆写辉铜配方）");
     assert!(
@@ -600,7 +600,7 @@ fn shared_subtrees_are_extracted_and_tree_machines_match_global_bom() {
     assert_eq!(jincao.combined_recipes.len(), 2);
     assert_eq!(jincao.children.len(), 1, "水培作物自循环仅保留清水外部输入");
 
-    let clear_gas = find_node(&res.tree_roots, ItemId::ClearBrightCupriumGas)
+    let clear_gas = find_node(&res.tree_roots, ItemId::CupriumBrightGasClear)
         .expect("清型辉铜气应折叠为气反+提纯组合节点");
     assert_eq!(clear_gas.combined_recipes.len(), 2);
 
@@ -616,12 +616,12 @@ fn shared_subtrees_are_extracted_and_tree_machines_match_global_bom() {
             .unwrap_or_else(|| panic!("tree_roots 缺少共享独立树 {:?}", item))
     };
     assert_close(
-        find_root(ItemId::HeavyXiranite).rate_per_min.unwrap(),
+        find_root(ItemId::XiraniteHeavy).rate_per_min.unwrap(),
         60.0,
         "独立树重息壤速率",
     );
     assert_close(
-        find_root(ItemId::ScorchedCupriumPart).rate_per_min.unwrap(),
+        find_root(ItemId::CupriumScorchedPart).rate_per_min.unwrap(),
         18.0,
         "独立树灼铜零件速率",
     );
@@ -636,7 +636,7 @@ fn shared_subtrees_are_extracted_and_tree_machines_match_global_bom() {
         "独立树赤铜块速率",
     );
     assert_close(
-        find_root(ItemId::DenseOriginiumPowder).rate_per_min.unwrap(),
+        find_root(ItemId::OriginiumPowderDense).rate_per_min.unwrap(),
         300.0,
         "独立树致密源石粉末速率",
     );
@@ -662,7 +662,7 @@ fn custom_composite_recipe_matches_atomic_bom_and_steady_state_items() {
     let base_req = PlanRequest::new(
         RegionId::Wuling,
         vec![PlanTarget {
-            item: ItemId::ScorchedCuprium,
+            item: ItemId::CupriumScorched,
             rate_per_min: 90.0,
         }],
     );
@@ -681,7 +681,7 @@ fn custom_composite_recipe_matches_atomic_bom_and_steady_state_items() {
         ],
     });
     comp_req.recipe_overrides.insert(
-        ItemId::ScorchedCuprium,
+        ItemId::CupriumScorched,
         vec![ProcessId::Composite("scorched_block_line".to_string())],
     );
 
@@ -689,14 +689,14 @@ fn custom_composite_recipe_matches_atomic_bom_and_steady_state_items() {
 
     // 1. 树中灼铜块应为单个组合节点，包含 4 条成员配方，内部赫铜块/气态赫铜/气态灼铜已抵消。
     let root = &comp_res.tree_roots[0];
-    assert_eq!(root.item, Some(ItemId::ScorchedCuprium));
+    assert_eq!(root.item, Some(ItemId::CupriumScorched));
     assert_eq!(root.recipe_name.as_deref(), Some("灼铜块气相产线"));
     assert_eq!(root.combined_recipes.len(), 4);
     assert!(
         !root
             .children
             .iter()
-            .any(|c| matches!(c.item, Some(ItemId::RedCuprium | ItemId::GasRedCuprium | ItemId::GasScorchedCuprium))),
+            .any(|c| matches!(c.item, Some(ItemId::CupriumRed | ItemId::CupriumRedGas | ItemId::CupriumScorchedGas))),
         "组合配方内部抵消的中间产物不应再暴露在组合节点下"
     );
 

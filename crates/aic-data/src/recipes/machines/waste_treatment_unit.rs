@@ -46,7 +46,7 @@ pub const RECIPES: &[RecipeDef] = &[
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
-            item: ItemId::InertXirconEffluent,
+            item: ItemId::XirconEffluentInert,
             amount: 1.0,
         }],
         outputs: &[],
@@ -62,7 +62,7 @@ pub const RECIPES: &[RecipeDef] = &[
         building_mode: Some(BuildingMode::Gas),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
-            item: ItemId::TurbidBrightCupriumGas,
+            item: ItemId::CupriumBrightGasTurbid,
             amount: 1.0,
         }],
         outputs: &[],

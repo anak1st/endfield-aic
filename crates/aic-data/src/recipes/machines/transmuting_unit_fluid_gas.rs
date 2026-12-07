@@ -5,7 +5,7 @@ use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
 
 /// 液气转化机每台固定每分钟激活消耗（独立激活管道通入 `6/min` 液化息壤）。
 const LIQUID_XIRANITE_ACTIVATION: &[RateAmount] = &[RateAmount {
-    item: ItemId::LiquidXiranite,
+    item: ItemId::XiraniteLiquid,
     per_min: 6.0,
 }];
 
@@ -16,7 +16,7 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "清水（液气转化机）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_4,
-        buildings: &[BuildingId::FluidGasTransmutingUnit],
+        buildings: &[BuildingId::TransmutingUnitFluidGas],
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -24,7 +24,7 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         outputs: &[ItemAmount {
-            item: ItemId::CleanWater,
+            item: ItemId::WaterClean,
             amount: 1.0,
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
@@ -35,11 +35,11 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "水蒸气（液气转化机）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_4,
-        buildings: &[BuildingId::FluidGasTransmutingUnit],
+        buildings: &[BuildingId::TransmutingUnitFluidGas],
         building_mode: Some(BuildingMode::Gas),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
-            item: ItemId::CleanWater,
+            item: ItemId::WaterClean,
             amount: 1.0,
         }],
         outputs: &[ItemAmount {
@@ -54,7 +54,7 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "沉积酸（液气转化机）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_4,
-        buildings: &[BuildingId::FluidGasTransmutingUnit],
+        buildings: &[BuildingId::TransmutingUnitFluidGas],
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -62,7 +62,7 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         outputs: &[ItemAmount {
-            item: ItemId::PrecipitationAcid,
+            item: ItemId::AcidPrecipitation,
             amount: 1.0,
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
@@ -73,11 +73,11 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "酸气（液气转化机）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_4,
-        buildings: &[BuildingId::FluidGasTransmutingUnit],
+        buildings: &[BuildingId::TransmutingUnitFluidGas],
         building_mode: Some(BuildingMode::Gas),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
-            item: ItemId::PrecipitationAcid,
+            item: ItemId::AcidPrecipitation,
             amount: 1.0,
         }],
         outputs: &[ItemAmount {
@@ -92,7 +92,7 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "液化息壤（液气转化机）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_4,
-        buildings: &[BuildingId::FluidGasTransmutingUnit],
+        buildings: &[BuildingId::TransmutingUnitFluidGas],
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -100,7 +100,7 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         outputs: &[ItemAmount {
-            item: ItemId::LiquidXiranite,
+            item: ItemId::XiraniteLiquid,
             amount: 1.0,
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
@@ -111,11 +111,11 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "息壤气（液气转化机）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_4,
-        buildings: &[BuildingId::FluidGasTransmutingUnit],
+        buildings: &[BuildingId::TransmutingUnitFluidGas],
         building_mode: Some(BuildingMode::Gas),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
-            item: ItemId::LiquidXiranite,
+            item: ItemId::XiraniteLiquid,
             amount: 1.0,
         }],
         outputs: &[ItemAmount {
@@ -130,15 +130,15 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "液化重息壤（液气转化机）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_4,
-        buildings: &[BuildingId::FluidGasTransmutingUnit],
+        buildings: &[BuildingId::TransmutingUnitFluidGas],
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 10.0,
         inputs: &[ItemAmount {
-            item: ItemId::HeavyXiragen,
+            item: ItemId::XiragenHeavy,
             amount: 5.0,
         }],
         outputs: &[ItemAmount {
-            item: ItemId::LiquidHeavyXiranite,
+            item: ItemId::XiraniteHeavyLiquid,
             amount: 2.0,
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
@@ -149,15 +149,15 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "重息壤气（液气转化机）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_4,
-        buildings: &[BuildingId::FluidGasTransmutingUnit],
+        buildings: &[BuildingId::TransmutingUnitFluidGas],
         building_mode: Some(BuildingMode::Gas),
         duration_secs: 10.0,
         inputs: &[ItemAmount {
-            item: ItemId::LiquidHeavyXiranite,
+            item: ItemId::XiraniteHeavyLiquid,
             amount: 2.0,
         }],
         outputs: &[ItemAmount {
-            item: ItemId::HeavyXiragen,
+            item: ItemId::XiragenHeavy,
             amount: 5.0,
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
@@ -168,11 +168,11 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "赤铜溶液（液气转化机）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_4,
-        buildings: &[BuildingId::FluidGasTransmutingUnit],
+        buildings: &[BuildingId::TransmutingUnitFluidGas],
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
-            item: ItemId::GasCuprium,
+            item: ItemId::CupriumGas,
             amount: 1.0,
         }],
         outputs: &[ItemAmount {
@@ -187,7 +187,7 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "气态赤铜（液气转化机）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_4,
-        buildings: &[BuildingId::FluidGasTransmutingUnit],
+        buildings: &[BuildingId::TransmutingUnitFluidGas],
         building_mode: Some(BuildingMode::Gas),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -195,7 +195,7 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 2.0,
         }],
         outputs: &[ItemAmount {
-            item: ItemId::GasCuprium,
+            item: ItemId::CupriumGas,
             amount: 1.0,
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
@@ -206,15 +206,15 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "赫铜溶液（液气转化机）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_4,
-        buildings: &[BuildingId::FluidGasTransmutingUnit],
+        buildings: &[BuildingId::TransmutingUnitFluidGas],
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
-            item: ItemId::GasRedCuprium,
+            item: ItemId::CupriumRedGas,
             amount: 1.0,
         }],
         outputs: &[ItemAmount {
-            item: ItemId::RedCupriumSolution,
+            item: ItemId::CupriumRedSolution,
             amount: 1.0,
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
@@ -225,15 +225,15 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "气态赫铜（液气转化机）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_4,
-        buildings: &[BuildingId::FluidGasTransmutingUnit],
+        buildings: &[BuildingId::TransmutingUnitFluidGas],
         building_mode: Some(BuildingMode::Gas),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
-            item: ItemId::RedCupriumSolution,
+            item: ItemId::CupriumRedSolution,
             amount: 1.0,
         }],
         outputs: &[ItemAmount {
-            item: ItemId::GasRedCuprium,
+            item: ItemId::CupriumRedGas,
             amount: 1.0,
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,

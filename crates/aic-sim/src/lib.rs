@@ -1,14 +1,40 @@
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
+//! `aic-sim` —— 终末地工业 2D 网格布局校验与 2Hz 固定步长离散仿真内核。
+//!
+//! 本 crate 负责：
+//! - 解析纯内部 ID 的基地声明式布局 JSON（`layout`）；
+//! - 双层空间碰撞（地面层 + 高架管道层）、端口对接与地区上限静态校验（`layout::layout_validate`）；
+//! - 将多座基地编译为扁平整数索引拓扑（`compiler::region_compile`）；
+//! - 推进 2Hz 两阶段离散仿真并产出稳态流量、利用率与爆仓诊断报表（`world` / `tick` / `metrics`）。
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+pub mod compiler;
+pub mod error;
+pub mod layout;
+pub mod metrics;
+pub mod tick;
+pub mod world;
 
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
+use aic_data::{BaseAreaDef, RegionId};
+
+pub use compiler::{CompiledRegion, region_compile};
+pub use error::SimError;
+pub use layout::{
+    BaseLayout, BuildingPlacement, PathSegment, ReactorOutputs, ValidationReport,
+    layout_validate,
+};
+pub use metrics::{BaseSummary, ItemFlowStat, MachineUtilization, SimReport};
+pub use world::{FullWarehousePolicy, SimOptions, SimWorld, TICKS_PER_SEC};
+
+/// 编译并运行整套地区多基地离散仿真，返回稳态诊断报表。
+pub fn region_simulate(
+    region: RegionId,
+    bases: &[(&BaseAreaDef, &BaseLayout)],
+    options: SimOptions,
+) -> Result<SimReport, SimError> {
+    let compiled = region_compile(region, bases)?;
+    let total_ticks = options.duration_secs * TICKS_PER_SEC;
+    let mut world = SimWorld::new(&compiled, options);
+    for _ in 0..total_ticks {
+        tick::tick_step(&mut world);
     }
+    Ok(SimReport::from_world(&world))
 }

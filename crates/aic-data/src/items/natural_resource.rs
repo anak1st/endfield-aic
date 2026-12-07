@@ -14,12 +14,12 @@ pub const ITEMS: &[ItemDef] = &[
     solid(ItemId::Aketine, "酮化灌木", ItemCategory::NaturalResource),
     solid(ItemId::Sandleaf, "砂叶", ItemCategory::NaturalResource),
     // 武陵自然资源（v1.0 → v1.4）
-    liquid(ItemId::CleanWater, "清水", ItemCategory::NaturalResource),
+    liquid(ItemId::WaterClean, "清水", ItemCategory::NaturalResource),
     solid(ItemId::Jincao, "锦草", ItemCategory::NaturalResource),
     solid(ItemId::Yazhen, "芽针", ItemCategory::NaturalResource),
     solid(ItemId::CupriumOre, "赤铜矿", ItemCategory::NaturalResource),
     liquid(
-        ItemId::PrecipitationAcid,
+        ItemId::AcidPrecipitation,
         "沉积酸",
         ItemCategory::NaturalResource,
     ),

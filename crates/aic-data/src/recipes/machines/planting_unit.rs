@@ -95,7 +95,7 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
             ItemAmount {
-                item: ItemId::CleanWater,
+                item: ItemId::WaterClean,
                 amount: 1.0,
             },
         ],
@@ -120,7 +120,7 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
             ItemAmount {
-                item: ItemId::CleanWater,
+                item: ItemId::WaterClean,
                 amount: 1.0,
             },
         ],

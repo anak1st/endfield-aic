@@ -13,12 +13,12 @@ pub const ITEMS: &[ItemDef] = &[
     ),
     solid(ItemId::BuckCapsule, "荞愈胶囊", ItemCategory::UsableItem),
     solid(
-        ItemId::CannedCitrome,
+        ItemId::CitromeCanned,
         "柑实罐头",
         ItemCategory::UsableItem,
     ),
     solid(
-        ItemId::LcValleyBattery,
+        ItemId::BatteryValleyLc,
         "低容谷地电池",
         ItemCategory::UsableItem,
     ),
@@ -28,12 +28,12 @@ pub const ITEMS: &[ItemDef] = &[
         ItemCategory::UsableItem,
     ),
     solid(
-        ItemId::CannedCitromeB,
+        ItemId::CitromeCannedB,
         "优质柑实罐头",
         ItemCategory::UsableItem,
     ),
     solid(
-        ItemId::ScValleyBattery,
+        ItemId::BatteryValleySc,
         "中容谷地电池",
         ItemCategory::UsableItem,
     ),
@@ -43,12 +43,12 @@ pub const ITEMS: &[ItemDef] = &[
         ItemCategory::UsableItem,
     ),
     solid(
-        ItemId::CannedCitromeA,
+        ItemId::CitromeCannedA,
         "精选柑实罐头",
         ItemCategory::UsableItem,
     ),
     solid(
-        ItemId::HcValleyBattery,
+        ItemId::BatteryValleyHc,
         "高容谷地电池",
         ItemCategory::UsableItem,
     ),
@@ -64,7 +64,7 @@ pub const ITEMS: &[ItemDef] = &[
         ItemCategory::UsableItem,
     ),
     solid(
-        ItemId::LcWulingBattery,
+        ItemId::BatteryWulingLc,
         "低容武陵电池",
         ItemCategory::UsableItem,
     ),
@@ -79,12 +79,12 @@ pub const ITEMS: &[ItemDef] = &[
         ItemCategory::UsableItem,
     ),
     solid(
-        ItemId::ScWulingBattery,
+        ItemId::BatteryWulingSc,
         "中容武陵电池",
         ItemCategory::UsableItem,
     ),
     solid(
-        ItemId::HcWulingBattery,
+        ItemId::BatteryWulingHc,
         "高容武陵电池",
         ItemCategory::UsableItem,
     ),

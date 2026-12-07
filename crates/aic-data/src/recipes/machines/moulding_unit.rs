@@ -109,11 +109,11 @@ pub const RECIPES: &[RecipeDef] = &[
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
-            item: ItemId::RedCuprium,
+            item: ItemId::CupriumRed,
             amount: 2.0,
         }],
         outputs: &[ItemAmount {
-            item: ItemId::RedCupriumBottle,
+            item: ItemId::CupriumRedBottle,
             amount: 1.0,
         }],
         activation_inputs: &[],

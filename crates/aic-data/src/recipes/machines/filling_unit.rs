@@ -69,7 +69,7 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 10.0,
             },
             ItemAmount {
-                item: ItemId::GroundBuckflowerPowder,
+                item: ItemId::BuckflowerPowderGround,
                 amount: 10.0,
             },
         ],
@@ -99,7 +99,7 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::CannedCitrome,
+            item: ItemId::CitromeCanned,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -124,7 +124,7 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::CannedCitromeB,
+            item: ItemId::CitromeCannedB,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -144,12 +144,12 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 10.0,
             },
             ItemAmount {
-                item: ItemId::GroundCitromePowder,
+                item: ItemId::CitromePowderGround,
                 amount: 10.0,
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::CannedCitromeA,
+            item: ItemId::CitromeCannedA,
             amount: 1.0,
         }],
         activation_inputs: &[],

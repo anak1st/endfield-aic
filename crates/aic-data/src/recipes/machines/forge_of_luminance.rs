@@ -5,11 +5,14 @@ use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
 
 /// 分影明晦炉运行配方
 pub const RECIPES: &[RecipeDef] = &[RecipeDef {
-    id: RecipeId::RunBipolarForge,
+    id: RecipeId::RunForgeOfLuminance,
     name: "分影明晦炉投影维持",
     kind: RecipeKind::EnvironmentMaintenance,
     introduced_in: GameVersion::V1_7,
-    buildings: &[BuildingId::BipolarForgeOfLuminance],
+    buildings: &[
+        BuildingId::ForgeOfLuminanceBipolar,
+        BuildingId::ForgeOfLuminance,
+    ],
     building_mode: Some(BuildingMode::Gas),
     duration_secs: 10.0,
     inputs: &[ItemAmount {

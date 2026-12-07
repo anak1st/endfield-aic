@@ -15,16 +15,16 @@ pub const RECIPES: &[RecipeDef] = &[
         duration_secs: 10.0,
         inputs: &[
             ItemAmount {
-                item: ItemId::LuminCuprium,
+                item: ItemId::CupriumLumin,
                 amount: 10.0,
             },
             ItemAmount {
-                item: ItemId::TurbidCuprium,
+                item: ItemId::CupriumTurbid,
                 amount: 10.0,
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::RedCuprium,
+            item: ItemId::CupriumRed,
             amount: 5.0,
         }],
         activation_inputs: &[],
@@ -49,7 +49,7 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::HeavyXiranite,
+            item: ItemId::XiraniteHeavy,
             amount: 2.0,
         }],
         activation_inputs: &[],
@@ -74,7 +74,7 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::BrightCuprium,
+            item: ItemId::CupriumBright,
             amount: 5.0,
         }],
         activation_inputs: &[],

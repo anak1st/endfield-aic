@@ -1,0 +1,235 @@
+//! 仿真稳态指标汇总、瓶颈排行与诊断报告。
+
+use std::collections::BTreeMap;
+
+use aic_data::{BuildingId, CATALOG, ItemId, RegionId};
+use serde::Serialize;
+
+use crate::compiler::{CompiledBaseInfo, DeviceBehavior};
+use crate::world::{SimWorld, TICKS_PER_MIN, TICKS_PER_SEC};
+
+/// 单种物品在稳态统计窗口内的实测流量汇总（单位：个/分钟）。
+#[derive(Debug, Clone, Serialize)]
+pub struct ItemFlowStat {
+    pub item: ItemId,
+    /// 总产出速率（生产机 + 阵列转化 + 矿机 + 外部泵）。
+    pub produced_per_min: f64,
+    /// 总消耗速率（生产 + 激活 + 燃烧 + 废料处理 + 阵列转化）。
+    pub consumed_per_min: f64,
+    /// 净入仓速率（存货口 + 协议储存箱）。
+    pub warehouse_in_per_min: f64,
+    /// 净出仓速率（取货口）。
+    pub warehouse_out_per_min: f64,
+    /// 地区矿机采入速率。
+    pub mined_per_min: f64,
+    /// 基地外圈泵/气矿注入速率。
+    pub external_in_per_min: f64,
+    /// 未配对暗管外排速率（如污水外排）。
+    pub external_sunk_per_min: f64,
+    /// 重建供应端口交付速率。
+    pub rebuilding_per_min: f64,
+    /// 稳态净盈余速率（`warehouse_in - warehouse_out + mined + rebuilding`）。
+    pub net_warehouse_per_min: f64,
+    /// 仿真结束时共享总仓库存。
+    pub final_stock: u64,
+    /// 窗口内总仓库存净增量（正为累库、负为消耗存量）。
+    pub stock_delta: i64,
+    /// 满仓拒收次数。
+    pub full_rejects: u64,
+}
+
+/// 按建筑类型聚合的稳态利用率与阻塞统计。
+#[derive(Debug, Clone, Serialize)]
+pub struct MachineUtilization {
+    pub building: BuildingId,
+    pub count: u32,
+    /// 平均开工率（`0.0..=100.0`）。
+    pub avg_utilization_pct: f64,
+    /// 平均输出阻塞率（`0.0..=100.0`）。
+    pub avg_blocked_pct: f64,
+    /// 窗口内自动溢流清理总件数。
+    pub overflow_cleared: u64,
+}
+
+/// 全地区多基地离散仿真综合报告。
+#[derive(Debug, Clone, Serialize)]
+pub struct SimReport {
+    pub region: RegionId,
+    pub duration_secs: u64,
+    pub warmup_secs: u64,
+    pub measure_secs: u64,
+    pub bases: Vec<BaseSummary>,
+    /// 全地区设备额定耗电（W）。
+    pub power_demand: u32,
+    /// 窗口内平均发电功率（W，含协议核心 200W）。
+    pub avg_power_generation: f64,
+    /// 稳态活跃物品流量表（仅保留有流量的物品）。
+    pub item_flows: Vec<ItemFlowStat>,
+    /// 按设备类型聚合的利用率表。
+    pub machine_stats: Vec<MachineUtilization>,
+    /// 仿真诊断告警列表（缺电、满仓拒收、负库存消耗等）。
+    pub warnings: Vec<String>,
+}
+
+/// 报告中的单基地摘要信息。
+#[derive(Debug, Clone, Serialize)]
+pub struct BaseSummary {
+    pub zone: String,
+    pub zone_name: String,
+    pub base_name: String,
+    pub width: u16,
+    pub height: u16,
+    pub power_demand: u32,
+    pub building_count: u32,
+}
+
+impl SimReport {
+    /// 从完成推演的 `SimWorld` 汇总完整稳态报表。
+    pub fn from_world(world: &SimWorld<'_>) -> Self {
+        let m = &world.metrics;
+        let minutes = if m.ticks == 0 {
+            1.0
+        } else {
+            m.ticks as f64 / TICKS_PER_MIN as f64
+        };
+        let to_rate = |count: u64| count as f64 / minutes;
+
+        let mut item_flows = Vec::new();
+        let mut warnings = Vec::new();
+
+        for &item in ItemId::ALL {
+            let idx = item.index();
+            let prod = m.produced[idx];
+            let cons = m.consumed[idx];
+            let wh_in = m.warehouse_in[idx];
+            let wh_out = m.warehouse_out[idx];
+            let mined = m.mined_in[idx];
+            let ext_in = m.external_in[idx];
+            let ext_sink = m.external_sunk[idx];
+            let rebuild = m.rebuilding_delivered[idx];
+            let rejects = m.warehouse_full_rejects[idx];
+
+            if prod == 0
+                && cons == 0
+                && wh_in == 0
+                && wh_out == 0
+                && mined == 0
+                && ext_in == 0
+                && ext_sink == 0
+                && rebuild == 0
+            {
+                continue;
+            }
+
+            let final_stock = world.warehouse[idx];
+            let stock_delta = final_stock as i64 - world.warehouse_at_warmup[idx] as i64;
+            let net_wh = (wh_in as f64 - wh_out as f64 + mined as f64 + rebuild as f64) / minutes;
+
+            if rejects > 0 {
+                warnings.push(format!(
+                    "物品「{}」在稳态窗口内发生 {} 次总仓满仓拒收（存在爆仓堵线风险）",
+                    CATALOG.item(item).name,
+                    rejects
+                ));
+            }
+
+            item_flows.push(ItemFlowStat {
+                item,
+                produced_per_min: to_rate(prod),
+                consumed_per_min: to_rate(cons),
+                warehouse_in_per_min: to_rate(wh_in),
+                warehouse_out_per_min: to_rate(wh_out),
+                mined_per_min: to_rate(mined),
+                external_in_per_min: to_rate(ext_in),
+                external_sunk_per_min: to_rate(ext_sink),
+                rebuilding_per_min: to_rate(rebuild),
+                net_warehouse_per_min: net_wh,
+                final_stock,
+                stock_delta,
+                full_rejects: rejects,
+            });
+        }
+
+        // 按设备类型汇总开工率与阻塞率
+        let mut by_kind: BTreeMap<BuildingId, (u32, u64, u64, u64)> = BTreeMap::new();
+        for (dev_idx, dev) in world.compiled.devices.iter().enumerate() {
+            if !matches!(
+                dev.behavior,
+                DeviceBehavior::Production { .. }
+                    | DeviceBehavior::Crucible { .. }
+                    | DeviceBehavior::ThermalBank { .. }
+            ) {
+                continue;
+            }
+            let st = &world.devices[dev_idx];
+            let e = by_kind.entry(dev.kind).or_insert((0, 0, 0, 0));
+            e.0 += 1;
+            e.1 += st.working_ticks;
+            e.2 += st.blocked_ticks;
+            e.3 += st.overflow_cleared;
+        }
+
+        let measure_ticks = m.ticks.max(1);
+        let machine_stats: Vec<MachineUtilization> = by_kind
+            .into_iter()
+            .map(|(building, (count, work, block, cleared))| {
+                let denom = (count as u64 * measure_ticks) as f64;
+                MachineUtilization {
+                    building,
+                    count,
+                    avg_utilization_pct: work as f64 * 100.0 / denom,
+                    avg_blocked_pct: block as f64 * 100.0 / denom,
+                    overflow_cleared: cleared,
+                }
+            })
+            .collect();
+
+        let power_demand = world.total_power_demand();
+        let avg_power_generation = m.total_power_gen_ticks as f64 / measure_ticks as f64;
+        if avg_power_generation + 1.0 < power_demand as f64 {
+            warnings.push(format!(
+                "全区平均发电 {:.0}W 低于额定总耗电 {}W（可能存在电网欠压风险）",
+                avg_power_generation, power_demand
+            ));
+        }
+
+        let bases = world
+            .compiled
+            .bases
+            .iter()
+            .map(BaseSummary::from_compiled)
+            .collect();
+
+        Self {
+            region: world.compiled.region,
+            duration_secs: world.tick / TICKS_PER_SEC,
+            warmup_secs: world.warmup_ticks / TICKS_PER_SEC,
+            measure_secs: m.ticks / TICKS_PER_SEC,
+            bases,
+            power_demand,
+            avg_power_generation,
+            item_flows,
+            machine_stats,
+            warnings,
+        }
+    }
+
+    /// 查询指定物品的实测稳态流量记录。
+    pub fn item_stat(&self, item: ItemId) -> Option<&ItemFlowStat> {
+        self.item_flows.iter().find(|s| s.item == item)
+    }
+}
+
+impl BaseSummary {
+    fn from_compiled(info: &CompiledBaseInfo) -> Self {
+        Self {
+            zone: info.zone.clone(),
+            zone_name: info.zone_name.clone(),
+            base_name: info.base_name.clone(),
+            width: info.width,
+            height: info.height,
+            power_demand: info.power_demand,
+            building_count: info.building_counts.values().sum(),
+        }
+    }
+}

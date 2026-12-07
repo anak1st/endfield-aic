@@ -131,6 +131,44 @@ pub enum Direction {
     West,
 }
 
+impl Direction {
+    /// 返回顺时针旋转 `rot` 度（90 的整数倍）后的朝向。
+    pub const fn rotate_cw(self, rot: u16) -> Self {
+        let idx = match self {
+            Self::North => 0,
+            Self::East => 1,
+            Self::South => 2,
+            Self::West => 3,
+        };
+        match (idx + (rot / 90) % 4) % 4 {
+            0 => Self::North,
+            1 => Self::East,
+            2 => Self::South,
+            _ => Self::West,
+        }
+    }
+
+    /// 返回相反朝向。
+    pub const fn opposite(self) -> Self {
+        match self {
+            Self::North => Self::South,
+            Self::East => Self::West,
+            Self::South => Self::North,
+            Self::West => Self::East,
+        }
+    }
+
+    /// 返回该方向对应的单格坐标增量 `(dx, dy)`（北为 `-y`，东为 `+x`）。
+    pub const fn delta(self) -> (i32, i32) {
+        match self {
+            Self::North => (0, -1),
+            Self::East => (1, 0),
+            Self::South => (0, 1),
+            Self::West => (-1, 0),
+        }
+    }
+}
+
 /// 单次制作周期内的物品数量。
 ///
 /// 使用浮点数以统一表达概率转化类配方的期望产出（例如 `0.8` 成品 + `0.2` 返料）。

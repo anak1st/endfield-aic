@@ -141,7 +141,7 @@ pub const COMPOSITE_RECIPES: &[CompositeRecipeDef] = &[
     CompositeRecipeDef {
         id: "clear_bright_cuprium_gas_loop",
         name: "清型辉铜气（气反+提纯）",
-        primary_output: ItemId::ClearBrightCupriumGas,
+        primary_output: ItemId::CupriumBrightGasClear,
         members: &[
             CompositeMember {
                 recipe: RecipeId::ReactBrightCupriumGas,

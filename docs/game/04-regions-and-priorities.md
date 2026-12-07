@@ -8,34 +8,34 @@
 
 | 目标物品 | 优先级顺序（高 → 低） |
 | :--- | :--- |
-| 清水（`clean_water`） | 1. 抽清水（`pump_clean_water`） |
-| 沉积酸（`precipitation_acid`） | 1. 抽沉积酸（`pump_precipitation_acid`） |
+| 清水（`water_clean`） | 1. 抽清水（`pump_clean_water`） |
+| 沉积酸（`acid_precipitation`） | 1. 抽沉积酸（`pump_precipitation_acid`） |
 | 息壤气（`xiragen`） | 1. 采集息壤气（`extract_xiragen`） |
 | 晶体外壳（`origocrust`） | 1. 晶体外壳（源矿）（`refine_origocrust_from_ore`） |
 | 晶体外壳粉末（`origocrust_powder`） | 1. 晶体外壳粉末（精炼）（`refine_origocrust_powder`） → 2. 晶体外壳粉末（粉碎）（`shred_origocrust_powder`） |
-| 致密晶体粉末（`dense_origocrust_powder`） | 1. 致密晶体粉末（精炼）（`refine_dense_origocrust_powder`） → 2. 致密晶体粉末（研磨）（`grind_dense_origocrust_powder`） |
+| 致密晶体粉末（`origocrust_powder_dense`） | 1. 致密晶体粉末（精炼）（`refine_dense_origocrust_powder`） → 2. 致密晶体粉末（研磨）（`grind_dense_origocrust_powder`） |
 | 紫晶纤维（`amethyst_fiber`） | 1. 紫晶纤维（紫晶矿）（`refine_amethyst_fiber`） |
 | 蓝铁块（`ferrium`） | 1. 蓝铁块（蓝铁矿）（`refine_ferrium`） |
 | 赤铜块（`cuprium`） | 1. 赤铜块（`refine_cuprium`） |
 | 碳块（`carbon`） | 1. 碳块（锦草）（`refine_carbon_from_jincao`） → 2. 碳块（砂叶）（`refine_carbon_from_sandleaf`） → 3. 碳块（荞花）（`refine_carbon_from_buckflower`） → 4. 碳块（柑实）（`refine_carbon_from_citrome`） → 5. 碳块（芽针）（`refine_carbon_from_yazhen`） |
 | 碳粉末（`carbon_powder`） | 1. 碳粉末（`shred_carbon_powder`） → 2. 碳粉末（锦草粉末）（`refine_carbon_powder_from_jincao`） → 3. 碳粉末（砂叶粉末）（`refine_carbon_powder_from_sandleaf`） → 4. 碳粉末（荞花粉末）（`refine_carbon_powder_from_buckflower`） → 5. 碳粉末（柑实粉末）（`refine_carbon_powder_from_citrome`） → 6. 碳粉末（芽针粉末）（`refine_carbon_powder_from_yazhen`） |
-| 致密碳粉末（`dense_carbon_powder`） | 1. 致密碳粉末（`grind_dense_carbon_powder`） → 2. 致密碳粉末（细磨荞花）（`refine_dense_carbon_from_buckflower`） → 3. 致密碳粉末（细磨柑实）（`refine_dense_carbon_from_citrome`） |
+| 致密碳粉末（`carbon_powder_dense`） | 1. 致密碳粉末（`grind_dense_carbon_powder`） → 2. 致密碳粉末（细磨荞花）（`refine_dense_carbon_from_buckflower`） → 3. 致密碳粉末（细磨柑实）（`refine_dense_carbon_from_citrome`） |
 | 息壤（`xiranite`） | 1. 息壤（碳块·惰气）（`xiranite_from_carbon`） → 2. 息壤（稳定碳块）（`xiranite_from_stabilized_carbon`） → 3. 息壤（固气转化机）（`xiranite_from_xiragen`） |
-| 液化息壤（`liquid_xiranite`） | 1. 液化息壤（`mix_liquid_xiranite`） → 2. 液化息壤（液气转化机）（`transmute_liquid_xiranite_from_xiragen`） |
+| 液化息壤（`xiranite_liquid`） | 1. 液化息壤（`mix_liquid_xiranite`） → 2. 液化息壤（液气转化机）（`transmute_liquid_xiranite_from_xiragen`） |
 | 壤晶废液（`xircon_effluent`） | 1. 壤晶废液（提纯机）（`purify_xircon_effluent`） → 2. 壤晶废液（`mix_xircon_effluent`） |
-| 重息壤（`heavy_xiranite`） | 1. 重息壤（平衡炉）（`balance_heavy_xiranite`） → 2. 重息壤（`forge_heavy_xiranite`） → 3. 重息壤（固气转化机）（`heavy_xiranite_from_gas`） |
-| 液化重息壤（`liquid_heavy_xiranite`） | 1. 液化重息壤（`mix_liquid_heavy_xiranite`） |
-| 重息壤气（`heavy_xiragen`） | 1. 重息壤气（提纯机·惰气）（`purify_heavy_xiragen_inert`） → 2. 重息壤气（提纯机）（`purify_heavy_xiragen`） |
+| 重息壤（`xiranite_heavy`） | 1. 重息壤（平衡炉）（`balance_heavy_xiranite`） → 2. 重息壤（`forge_heavy_xiranite`） → 3. 重息壤（固气转化机）（`heavy_xiranite_from_gas`） |
+| 液化重息壤（`xiranite_heavy_liquid`） | 1. 液化重息壤（`mix_liquid_heavy_xiranite`） |
+| 重息壤气（`xiragen_heavy`） | 1. 重息壤气（提纯机·惰气）（`purify_heavy_xiragen_inert`） → 2. 重息壤气（提纯机）（`purify_heavy_xiragen`） |
 | 赤铜溶液（`cuprium_solution`） | 1. 赤铜溶液（`mix_cuprium_solution`） |
-| 气态赤铜（`gas_cuprium`） | 1. 气态赤铜（固气转化机）（`gas_cuprium_from_solid`） → 2. 气态赤铜（液气转化机）（`transmute_gas_cuprium_from_solution`） |
-| 赫铜溶液（`red_cuprium_solution`） | 1. 赫铜溶液（提纯机）（`purify_red_cuprium_solution`） |
-| 赫铜块（`red_cuprium`） | 1. 赫铜块（平衡炉）（`balance_red_cuprium`） → 2. 赫铜块（反应池）（`mix_red_cuprium`） |
-| 气态赫铜（`gas_red_cuprium`） | 1. 气态赫铜（固气转化机）（`gas_red_cuprium_from_solid`） → 2. 气态赫铜（提纯机·惰气）（`purify_gas_red_cuprium_inert`） → 3. 气态赫铜（提纯机）（`purify_gas_red_cuprium`） → 4. 气态赫铜（液气转化机）（`transmute_gas_red_cuprium_from_solution`） |
-| 气态灼铜（`gas_scorched_cuprium`） | 1. 气态灼铜（酸气）（`react_gas_scorched_cuprium`） |
+| 气态赤铜（`cuprium_gas`） | 1. 气态赤铜（固气转化机）（`gas_cuprium_from_solid`） → 2. 气态赤铜（液气转化机）（`transmute_gas_cuprium_from_solution`） |
+| 赫铜溶液（`cuprium_red_solution`） | 1. 赫铜溶液（提纯机）（`purify_red_cuprium_solution`） |
+| 赫铜块（`cuprium_red`） | 1. 赫铜块（平衡炉）（`balance_red_cuprium`） → 2. 赫铜块（反应池）（`mix_red_cuprium`） |
+| 气态赫铜（`cuprium_red_gas`） | 1. 气态赫铜（固气转化机）（`gas_red_cuprium_from_solid`） → 2. 气态赫铜（提纯机·惰气）（`purify_gas_red_cuprium_inert`） → 3. 气态赫铜（提纯机）（`purify_gas_red_cuprium`） → 4. 气态赫铜（液气转化机）（`transmute_gas_red_cuprium_from_solution`） |
+| 气态灼铜（`cuprium_scorched_gas`） | 1. 气态灼铜（酸气）（`react_gas_scorched_cuprium`） |
 | 衡息壤（`equiranite`） | 1. 衡息壤（1阶阵列·衡 40%）（`form_equiranite_t1`） |
 | 衡铜（`equprium`） | 1. 衡铜（1阶阵列·衡 40%）（`form_equprium_t1`） |
-| 清型辉铜气（`clear_bright_cuprium_gas`） | 1. 清型辉铜气（提纯机）（`purify_clear_bright_cuprium_gas`） → 2. 辉铜气（50% 清/浊期望）（`react_bright_cuprium_gas`） |
-| 辉铜（`bright_cuprium`） | 1. 辉铜（固气转化机）（`bright_cuprium_from_gas`） → 2. 辉铜（平衡炉）（`balance_bright_cuprium`） |
+| 清型辉铜气（`cuprium_bright_gas_clear`） | 1. 清型辉铜气（提纯机）（`purify_clear_bright_cuprium_gas`） → 2. 辉铜气（50% 清/浊期望）（`react_bright_cuprium_gas`） |
+| 辉铜（`cuprium_bright`） | 1. 辉铜（固气转化机）（`bright_cuprium_from_gas`） → 2. 辉铜（平衡炉）（`balance_bright_cuprium`） |
 
 ## 二、地区预设与基地规格
 

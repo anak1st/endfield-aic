@@ -9,17 +9,33 @@ const PORTS_2X2_THERMAL_BANK: &[PortDef] = &[
 ];
 
 /// 官方分类：电力供应
-pub const POWER_BUILDINGS: &[BuildingDef] = &[BuildingDef {
-    id: BuildingId::ThermalBank,
-    name: "热能池",
-    category: BuildingCategory::Power,
-    introduced_in: GameVersion::V1_0,
-    modes: MODES_NORMAL,
-    width: 2,
-    height: 2,
-    power_usage: 0,
-    power_output: 1100,
-    ports: PORTS_2X2_THERMAL_BANK,
-    coverage: None,
-    overflow: OverflowPolicy::Block,
-}];
+pub const POWER_BUILDINGS: &[BuildingDef] = &[
+    BuildingDef {
+        id: BuildingId::RelayTower,
+        name: "供电桩",
+        category: BuildingCategory::Power,
+        introduced_in: GameVersion::V1_0,
+        modes: MODES_NORMAL,
+        width: 2,
+        height: 2,
+        power_usage: 0,
+        power_output: 0,
+        ports: &[],
+        coverage: None,
+        overflow: OverflowPolicy::Block,
+    },
+    BuildingDef {
+        id: BuildingId::ThermalBank,
+        name: "热能池",
+        category: BuildingCategory::Power,
+        introduced_in: GameVersion::V1_0,
+        modes: MODES_NORMAL,
+        width: 2,
+        height: 2,
+        power_usage: 0,
+        power_output: 1100,
+        ports: PORTS_2X2_THERMAL_BANK,
+        coverage: None,
+        overflow: OverflowPolicy::Block,
+    },
+];

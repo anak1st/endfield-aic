@@ -17,7 +17,7 @@ pub mod warehouse;
 pub use id::BuildingId;
 pub use schema::{
     BuildingCategory, BuildingDef, BuildingMode, EnvironmentCoverage, OverflowPolicy, PortDef,
-    PortFlow, PortKind,
+    PortFlow, PortKind, ProjectionKind,
 };
 
 use crate::common::Direction;
@@ -110,7 +110,7 @@ pub(crate) const fn pipe_out(x: u8, y: u8, dir: Direction) -> PortDef {
 }
 
 /// 构造仅在指定运行模式下启用的管道输入口。
-pub(crate) const fn mode_pipe_in(x: u8, y: u8, dir: Direction, mode: BuildingMode) -> PortDef {
+pub(crate) const fn pipe_in_mode(x: u8, y: u8, dir: Direction, mode: BuildingMode) -> PortDef {
     PortDef {
         x,
         y,
@@ -122,7 +122,7 @@ pub(crate) const fn mode_pipe_in(x: u8, y: u8, dir: Direction, mode: BuildingMod
 }
 
 /// 构造仅在指定运行模式下启用的管道输出口。
-pub(crate) const fn mode_pipe_out(x: u8, y: u8, dir: Direction, mode: BuildingMode) -> PortDef {
+pub(crate) const fn pipe_out_mode(x: u8, y: u8, dir: Direction, mode: BuildingMode) -> PortDef {
     PortDef {
         x,
         y,

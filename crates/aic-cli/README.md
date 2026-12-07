@@ -15,9 +15,13 @@ cargo run -p aic-cli -- data regions
 cargo run -p aic-cli -- plan crates/aic-planner/plans/valley_iv_graduation.toml
 cargo run -p aic-cli -- plan crates/aic-planner/plans/wuling_graduation.toml
 
-# 可选参数：
-#   --ascii       依赖树改用纯 ASCII 连接符（|-、\-、|、(cycle)），兼容老旧终端字体
-#   -o <路径>     将完整报表写入指定文本文件
+# 3. 静态校验单基地布局 JSON 或整区布局目录
+cargo run -p aic-cli -- layout validate crates/aic-sim/layouts/wuling
+
+# 4. 运行 2Hz 多基地离散仿真验厂并对照规划理论解
+cargo run --release -p aic-cli -- sim run crates/aic-sim/layouts/wuling \
+  --compare crates/aic-planner/plans/wuling_graduation.toml \
+  --duration 60m --warmup 10m --policy out-before-in
 ```
 
 ## 目录结构
@@ -27,6 +31,6 @@ src/
 ├── main.rs        # 程序入口与命令分发
 ├── cli.rs         # clap 子命令与参数定义
 ├── config.rs      # TOML 规划配置解析（支持中英文名称混写）
-├── commands/      # data / plan 子命令调度
+├── commands/      # data / plan / layout / sim 子命令调度
 └── render/        # 基于 unicode-width 的无框线多列对齐排版器与依赖树渲染器
 ```

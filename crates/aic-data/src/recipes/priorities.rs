@@ -9,11 +9,11 @@ use crate::recipes::{PriorityRule, RecipeId};
 pub const DEFAULT_PRIORITIES: &[PriorityRule] = &[
     // ==================== 源头流体/气体：仅直采，不自动走逆向相态倒车 ====================
     PriorityRule {
-        item: ItemId::CleanWater,
+        item: ItemId::WaterClean,
         recipes: &[RecipeId::PumpCleanWater],
     },
     PriorityRule {
-        item: ItemId::PrecipitationAcid,
+        item: ItemId::AcidPrecipitation,
         recipes: &[RecipeId::PumpPrecipitationAcid],
     },
     PriorityRule {
@@ -33,7 +33,7 @@ pub const DEFAULT_PRIORITIES: &[PriorityRule] = &[
         ],
     },
     PriorityRule {
-        item: ItemId::DenseOrigocrustPowder,
+        item: ItemId::OrigocrustPowderDense,
         recipes: &[
             RecipeId::RefineDenseOrigocrustPowder,
             RecipeId::GrindDenseOrigocrustPowder,
@@ -74,7 +74,7 @@ pub const DEFAULT_PRIORITIES: &[PriorityRule] = &[
         ],
     },
     PriorityRule {
-        item: ItemId::DenseCarbonPowder,
+        item: ItemId::CarbonPowderDense,
         recipes: &[
             RecipeId::GrindDenseCarbonPowder,
             RecipeId::RefineDenseCarbonFromBuckflower,
@@ -91,7 +91,7 @@ pub const DEFAULT_PRIORITIES: &[PriorityRule] = &[
         ],
     },
     PriorityRule {
-        item: ItemId::LiquidXiranite,
+        item: ItemId::XiraniteLiquid,
         recipes: &[
             RecipeId::MixLiquidXiranite,
             RecipeId::TransmuteLiquidXiraniteFromXiragen,
@@ -102,7 +102,7 @@ pub const DEFAULT_PRIORITIES: &[PriorityRule] = &[
         recipes: &[RecipeId::PurifyXirconEffluent, RecipeId::MixXirconEffluent],
     },
     PriorityRule {
-        item: ItemId::HeavyXiranite,
+        item: ItemId::XiraniteHeavy,
         recipes: &[
             RecipeId::BalanceHeavyXiranite,
             RecipeId::ForgeHeavyXiranite,
@@ -110,11 +110,11 @@ pub const DEFAULT_PRIORITIES: &[PriorityRule] = &[
         ],
     },
     PriorityRule {
-        item: ItemId::LiquidHeavyXiranite,
+        item: ItemId::XiraniteHeavyLiquid,
         recipes: &[RecipeId::MixLiquidHeavyXiranite],
     },
     PriorityRule {
-        item: ItemId::HeavyXiragen,
+        item: ItemId::XiragenHeavy,
         recipes: &[RecipeId::PurifyHeavyXiragenInert, RecipeId::PurifyHeavyXiragen],
     },
     // ==================== 武陵赤铜/赫铜/灼铜/明晦/辉铜链（枢纽 B 锁定 v1.7 固 → 气） ====================
@@ -123,24 +123,24 @@ pub const DEFAULT_PRIORITIES: &[PriorityRule] = &[
         recipes: &[RecipeId::MixCupriumSolution],
     },
     PriorityRule {
-        item: ItemId::GasCuprium,
+        item: ItemId::CupriumGas,
         recipes: &[
             RecipeId::GasCupriumFromSolid,
             RecipeId::TransmuteGasCupriumFromSolution,
         ],
     },
     PriorityRule {
-        item: ItemId::RedCupriumSolution,
+        item: ItemId::CupriumRedSolution,
         recipes: &[RecipeId::PurifyRedCupriumSolution],
     },
     // 赫铜块：v1.7 默认走平衡炉，次选反应池液态线（不从气态赫铜反推，彻底断环）。
     PriorityRule {
-        item: ItemId::RedCuprium,
+        item: ItemId::CupriumRed,
         recipes: &[RecipeId::BalanceRedCuprium, RecipeId::MixRedCuprium],
     },
     // 气态赫铜：v1.7 默认优先由平衡炉赫铜块固气转化（省赤铜且免分离芯），次选 v1.4 提纯与液气线。
     PriorityRule {
-        item: ItemId::GasRedCuprium,
+        item: ItemId::CupriumRedGas,
         recipes: &[
             RecipeId::GasRedCupriumFromSolid,
             RecipeId::PurifyGasRedCupriumInert,
@@ -149,7 +149,7 @@ pub const DEFAULT_PRIORITIES: &[PriorityRule] = &[
         ],
     },
     PriorityRule {
-        item: ItemId::GasScorchedCuprium,
+        item: ItemId::CupriumScorchedGas,
         recipes: &[RecipeId::ReactGasScorchedCuprium],
     },
     PriorityRule {
@@ -161,14 +161,14 @@ pub const DEFAULT_PRIORITIES: &[PriorityRule] = &[
         recipes: &[RecipeId::FormEqupriumT1],
     },
     PriorityRule {
-        item: ItemId::ClearBrightCupriumGas,
+        item: ItemId::CupriumBrightGasClear,
         recipes: &[
             RecipeId::PurifyClearBrightCupriumGas,
             RecipeId::ReactBrightCupriumGas,
         ],
     },
     PriorityRule {
-        item: ItemId::BrightCuprium,
+        item: ItemId::CupriumBright,
         recipes: &[RecipeId::BrightCupriumFromGas, RecipeId::BalanceBrightCuprium],
     },
 ];

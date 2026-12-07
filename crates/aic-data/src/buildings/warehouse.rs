@@ -1,4 +1,4 @@
-use crate::buildings::{MODES_NORMAL, belt_in, belt_out};
+use crate::buildings::{MODES_LIQUID_GAS, MODES_NORMAL, belt_in, belt_out, pipe_in, pipe_out};
 use crate::buildings::{BuildingCategory, BuildingDef, BuildingId, OverflowPolicy, PortDef};
 use crate::common::{Direction, GameVersion};
 
@@ -30,18 +30,197 @@ const PORTS_9X9_PROTOCOL_CORE: &[PortDef] = &[
     belt_out(8, 7, Direction::East),
 ];
 
+/// 协议储存箱（3×3）：北 3 带入、南 3 带出。
+const PORTS_3X3_PROTOCOL_STASH: &[PortDef] = &[
+    belt_in(0, 0, Direction::North),
+    belt_in(1, 0, Direction::North),
+    belt_in(2, 0, Direction::North),
+    belt_out(0, 2, Direction::South),
+    belt_out(1, 2, Direction::South),
+    belt_out(2, 2, Direction::South),
+];
+
+/// 仓库存货口（3×1）：北中 `(1, 0) N` 带入。
+const PORTS_3X1_LOADER: &[PortDef] = &[belt_in(1, 0, Direction::North)];
+/// 仓库取货口（3×1）：南中 `(1, 0) S` 带出。
+const PORTS_3X1_UNLOADER: &[PortDef] = &[belt_out(1, 0, Direction::South)];
+
+/// 暗管入口（3×3）：西中 `(0, 1) W` 单管入。
+const PORTS_3X3_CONDUIT_IN: &[PortDef] = &[pipe_in(0, 1, Direction::West)];
+/// 暗管出口（3×3）：东中 `(2, 1) E` 单管出。
+const PORTS_3X3_CONDUIT_OUT: &[PortDef] = &[pipe_out(2, 1, Direction::East)];
+/// 多口暗管入口（3×5）：西侧 `(0, 1),(0, 3) W` 双管入。
+const PORTS_3X5_CONDUIT_IN: &[PortDef] = &[
+    pipe_in(0, 1, Direction::West),
+    pipe_in(0, 3, Direction::West),
+];
+/// 多口暗管出口（3×5）：东侧 `(2, 1),(2, 3) E` 双管出。
+const PORTS_3X5_CONDUIT_OUT: &[PortDef] = &[
+    pipe_out(2, 1, Direction::East),
+    pipe_out(2, 3, Direction::East),
+];
+
+/// 重建供应端口（3×3）：北 3 带入。
+const PORTS_3X3_SUPPLY_PORT: &[PortDef] = &[
+    belt_in(0, 0, Direction::North),
+    belt_in(1, 0, Direction::North),
+    belt_in(2, 0, Direction::North),
+];
+
 /// 官方分类：仓库存取
-pub const WAREHOUSE_BUILDINGS: &[BuildingDef] = &[BuildingDef {
-    id: BuildingId::ProtocolCore,
-    name: "协议核心",
-    category: BuildingCategory::Warehouse,
-    introduced_in: GameVersion::V1_0,
-    modes: MODES_NORMAL,
-    width: 9,
-    height: 9,
-    power_usage: 0,
-    power_output: 200,
-    ports: PORTS_9X9_PROTOCOL_CORE,
-    coverage: None,
-    overflow: OverflowPolicy::Block,
-}];
+pub const WAREHOUSE_BUILDINGS: &[BuildingDef] = &[
+    BuildingDef {
+        id: BuildingId::ProtocolCore,
+        name: "协议核心",
+        category: BuildingCategory::Warehouse,
+        introduced_in: GameVersion::V1_0,
+        modes: MODES_NORMAL,
+        width: 9,
+        height: 9,
+        power_usage: 0,
+        power_output: 200,
+        ports: PORTS_9X9_PROTOCOL_CORE,
+        coverage: None,
+        overflow: OverflowPolicy::Block,
+    },
+    BuildingDef {
+        id: BuildingId::ProtocolStash,
+        name: "协议储存箱",
+        category: BuildingCategory::Warehouse,
+        introduced_in: GameVersion::V1_0,
+        modes: MODES_NORMAL,
+        width: 3,
+        height: 3,
+        power_usage: 5,
+        power_output: 0,
+        ports: PORTS_3X3_PROTOCOL_STASH,
+        coverage: None,
+        overflow: OverflowPolicy::Block,
+    },
+    BuildingDef {
+        id: BuildingId::WarehouseBusSource,
+        name: "存取线源桩",
+        category: BuildingCategory::Warehouse,
+        introduced_in: GameVersion::V1_0,
+        modes: MODES_NORMAL,
+        width: 4,
+        height: 4,
+        power_usage: 0,
+        power_output: 0,
+        ports: &[],
+        coverage: None,
+        overflow: OverflowPolicy::Block,
+    },
+    BuildingDef {
+        id: BuildingId::WarehouseBusSegment,
+        name: "存取线基段",
+        category: BuildingCategory::Warehouse,
+        introduced_in: GameVersion::V1_0,
+        modes: MODES_NORMAL,
+        width: 4,
+        height: 8,
+        power_usage: 0,
+        power_output: 0,
+        ports: &[],
+        coverage: None,
+        overflow: OverflowPolicy::Block,
+    },
+    BuildingDef {
+        id: BuildingId::WarehouseLoader,
+        name: "仓库存货口",
+        category: BuildingCategory::Warehouse,
+        introduced_in: GameVersion::V1_0,
+        modes: MODES_NORMAL,
+        width: 3,
+        height: 1,
+        power_usage: 0,
+        power_output: 0,
+        ports: PORTS_3X1_LOADER,
+        coverage: None,
+        overflow: OverflowPolicy::Block,
+    },
+    BuildingDef {
+        id: BuildingId::WarehouseUnloader,
+        name: "仓库取货口",
+        category: BuildingCategory::Warehouse,
+        introduced_in: GameVersion::V1_0,
+        modes: MODES_NORMAL,
+        width: 3,
+        height: 1,
+        power_usage: 0,
+        power_output: 0,
+        ports: PORTS_3X1_UNLOADER,
+        coverage: None,
+        overflow: OverflowPolicy::Block,
+    },
+    BuildingDef {
+        id: BuildingId::ConduitInlet,
+        name: "暗管入口",
+        category: BuildingCategory::Warehouse,
+        introduced_in: GameVersion::V1_1,
+        modes: MODES_LIQUID_GAS,
+        width: 3,
+        height: 3,
+        power_usage: 0,
+        power_output: 0,
+        ports: PORTS_3X3_CONDUIT_IN,
+        coverage: None,
+        overflow: OverflowPolicy::Block,
+    },
+    BuildingDef {
+        id: BuildingId::ConduitOutlet,
+        name: "暗管出口",
+        category: BuildingCategory::Warehouse,
+        introduced_in: GameVersion::V1_1,
+        modes: MODES_LIQUID_GAS,
+        width: 3,
+        height: 3,
+        power_usage: 0,
+        power_output: 0,
+        ports: PORTS_3X3_CONDUIT_OUT,
+        coverage: None,
+        overflow: OverflowPolicy::Block,
+    },
+    BuildingDef {
+        id: BuildingId::ConduitInletManifold,
+        name: "多口暗管入口",
+        category: BuildingCategory::Warehouse,
+        introduced_in: GameVersion::V1_1,
+        modes: MODES_LIQUID_GAS,
+        width: 3,
+        height: 5,
+        power_usage: 0,
+        power_output: 0,
+        ports: PORTS_3X5_CONDUIT_IN,
+        coverage: None,
+        overflow: OverflowPolicy::Block,
+    },
+    BuildingDef {
+        id: BuildingId::ConduitOutletManifold,
+        name: "多口暗管出口",
+        category: BuildingCategory::Warehouse,
+        introduced_in: GameVersion::V1_1,
+        modes: MODES_LIQUID_GAS,
+        width: 3,
+        height: 5,
+        power_usage: 0,
+        power_output: 0,
+        ports: PORTS_3X5_CONDUIT_OUT,
+        coverage: None,
+        overflow: OverflowPolicy::Block,
+    },
+    BuildingDef {
+        id: BuildingId::RebuildingSupplyPort,
+        name: "重建供应端口",
+        category: BuildingCategory::Warehouse,
+        introduced_in: GameVersion::V1_7,
+        modes: MODES_NORMAL,
+        width: 3,
+        height: 3,
+        power_usage: 0,
+        power_output: 0,
+        ports: PORTS_3X3_SUPPLY_PORT,
+        coverage: None,
+        overflow: OverflowPolicy::Block,
+    },
+];

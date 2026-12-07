@@ -207,8 +207,8 @@ define_id_enum! {
         FormLuminariteT4 => "form_luminarite_t4",
         FormTurbidariteT4 => "form_turbidarite_t4",
         FormEquiraniteT1 => "form_equiranite_t1",
-        FormLuminCuprium => "form_lumin_cuprium",
-        FormTurbidCuprium => "form_turbid_cuprium",
+        FormCupriumLuminT4 => "form_cuprium_lumin_t4",
+        FormCupriumTurbidT4 => "form_cuprium_turbid_t4",
         FormEqupriumT1 => "form_equprium_t1",
 
         // 热能池发电
@@ -229,6 +229,6 @@ define_id_enum! {
         // 环境维持运行
         DisperseInergen => "disperse_inergen",
         DisperseAcridgen => "disperse_acridgen",
-        RunBipolarForge => "run_bipolar_forge",
+        RunForgeOfLuminance => "run_forge_of_luminance",
     }
 }

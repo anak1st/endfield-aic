@@ -1,6 +1,6 @@
 use crate::buildings::{
     MODES_LIQUID_GAS, MODES_NORMAL, MODES_NORMAL_GAS, MODES_NORMAL_LIQUID, belt_in, belt_out,
-    mode_pipe_in, mode_pipe_out, pipe_in,
+    pipe_in, pipe_in_mode, pipe_out_mode,
 };
 use crate::buildings::{
     BuildingCategory, BuildingDef, BuildingId, BuildingMode, OverflowPolicy, PortDef,
@@ -21,8 +21,8 @@ const PORTS_3X3_REFINING: &[PortDef] = &[
     belt_in(0, 0, Direction::North),
     belt_in(1, 0, Direction::North),
     belt_in(2, 0, Direction::North),
-    mode_pipe_in(0, 1, Direction::West, BuildingMode::Liquid),
-    mode_pipe_out(2, 1, Direction::East, BuildingMode::Liquid),
+    pipe_in_mode(0, 1, Direction::West, BuildingMode::Liquid),
+    pipe_out_mode(2, 1, Direction::East, BuildingMode::Liquid),
     belt_out(0, 2, Direction::South),
     belt_out(1, 2, Direction::South),
     belt_out(2, 2, Direction::South),
@@ -33,7 +33,7 @@ const PORTS_3X3_MOULDING: &[PortDef] = &[
     belt_in(0, 0, Direction::North),
     belt_in(1, 0, Direction::North),
     belt_in(2, 0, Direction::North),
-    mode_pipe_in(0, 1, Direction::West, BuildingMode::Gas),
+    pipe_in_mode(0, 1, Direction::West, BuildingMode::Gas),
     belt_out(0, 2, Direction::South),
     belt_out(1, 2, Direction::South),
     belt_out(2, 2, Direction::South),
@@ -59,7 +59,7 @@ const PORTS_5X5_PLANTING: &[PortDef] = &[
     belt_in(2, 0, Direction::North),
     belt_in(3, 0, Direction::North),
     belt_in(4, 0, Direction::North),
-    mode_pipe_in(0, 2, Direction::West, BuildingMode::Liquid),
+    pipe_in_mode(0, 2, Direction::West, BuildingMode::Liquid),
     belt_out(0, 4, Direction::South),
     belt_out(1, 4, Direction::South),
     belt_out(2, 4, Direction::South),

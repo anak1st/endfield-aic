@@ -109,11 +109,11 @@ pub const RECIPES: &[RecipeDef] = &[
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 10.0,
         inputs: &[ItemAmount {
-            item: ItemId::RedCuprium,
+            item: ItemId::CupriumRed,
             amount: 5.0,
         }],
         outputs: &[ItemAmount {
-            item: ItemId::RedCupriumPart,
+            item: ItemId::CupriumRedPart,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -128,11 +128,11 @@ pub const RECIPES: &[RecipeDef] = &[
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 10.0,
         inputs: &[ItemAmount {
-            item: ItemId::ScorchedCuprium,
+            item: ItemId::CupriumScorched,
             amount: 5.0,
         }],
         outputs: &[ItemAmount {
-            item: ItemId::ScorchedCupriumPart,
+            item: ItemId::CupriumScorchedPart,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -147,11 +147,11 @@ pub const RECIPES: &[RecipeDef] = &[
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
-            item: ItemId::LuminCuprium,
+            item: ItemId::CupriumLumin,
             amount: 1.0,
         }],
         outputs: &[ItemAmount {
-            item: ItemId::LuminCupriumPart,
+            item: ItemId::CupriumLuminPart,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -166,11 +166,11 @@ pub const RECIPES: &[RecipeDef] = &[
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
-            item: ItemId::TurbidCuprium,
+            item: ItemId::CupriumTurbid,
             amount: 1.0,
         }],
         outputs: &[ItemAmount {
-            item: ItemId::TurbidCupriumPart,
+            item: ItemId::CupriumTurbidPart,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -185,11 +185,11 @@ pub const RECIPES: &[RecipeDef] = &[
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
-            item: ItemId::BrightCuprium,
+            item: ItemId::CupriumBright,
             amount: 1.0,
         }],
         outputs: &[ItemAmount {
-            item: ItemId::BrightCupriumPart,
+            item: ItemId::CupriumBrightPart,
             amount: 1.0,
         }],
         activation_inputs: &[],

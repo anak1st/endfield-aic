@@ -20,6 +20,68 @@ pub enum Commands {
     },
     /// 读取 TOML 场景配置，生成多列依赖树与稳态配平报告
     Plan(PlanArgs),
+    /// 静态校验基地 2D 网格布局文件或地区布局目录
+    Layout {
+        #[command(subcommand)]
+        action: LayoutAction,
+    },
+    /// 运行 2Hz 多基地离散仿真验厂并可选对照规划理论解
+    Sim {
+        #[command(subcommand)]
+        action: SimAction,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum LayoutAction {
+    /// 校验单个布局 JSON 文件或整个地区布局目录
+    Validate {
+        /// 布局 JSON 文件或地区布局目录（如 crates/aic-sim/layouts/wuling）
+        path: PathBuf,
+        /// 可选：显式指定地区标识（默认从父目录名推断）
+        #[arg(long)]
+        region: Option<String>,
+        /// 可选：显式指定区域标识（单文件模式默认从文件名推断）
+        #[arg(long)]
+        zone: Option<String>,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum SimAction {
+    /// 执行 2Hz 固定步长离散仿真并输出稳态验厂报表
+    Run(SimRunArgs),
+}
+
+/// `aic sim run` 子命令参数。
+#[derive(Debug, Args)]
+pub struct SimRunArgs {
+    /// 地区布局目录或单个布局 JSON 文件路径
+    pub path: PathBuf,
+
+    /// 可选：显式指定地区标识（默认从路径推断）
+    #[arg(long)]
+    pub region: Option<String>,
+
+    /// 总仿真时长（支持如 `60m`、`3600s` 或纯秒数，默认 `60m`）
+    #[arg(long, default_value = "60m")]
+    pub duration: String,
+
+    /// 预热时长（稳态速率仅统计预热之后窗口，默认 `10m`）
+    #[arg(long, default_value = "10m")]
+    pub warmup: String,
+
+    /// 满仓边界策略：`out-before-in`（先出后进）| `converge`（多轮收敛）| `strict`（单轮严格）
+    #[arg(long, default_value = "out-before-in")]
+    pub policy: String,
+
+    /// 可选：对照指定的 TOML 规划场景配置文件，输出理论 vs 实测偏差表
+    #[arg(long)]
+    pub compare: Option<PathBuf>,
+
+    /// 可选：将仿真报告写入指定文件
+    #[arg(short, long)]
+    pub out: Option<PathBuf>,
 }
 
 #[derive(Debug, Subcommand)]

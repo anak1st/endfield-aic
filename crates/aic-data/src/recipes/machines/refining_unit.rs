@@ -71,11 +71,11 @@ pub const RECIPES: &[RecipeDef] = &[
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
-            item: ItemId::DenseOriginiumPowder,
+            item: ItemId::OriginiumPowderDense,
             amount: 1.0,
         }],
         outputs: &[ItemAmount {
-            item: ItemId::DenseOrigocrustPowder,
+            item: ItemId::OrigocrustPowderDense,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -90,11 +90,11 @@ pub const RECIPES: &[RecipeDef] = &[
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
-            item: ItemId::DenseOrigocrustPowder,
+            item: ItemId::OrigocrustPowderDense,
             amount: 1.0,
         }],
         outputs: &[ItemAmount {
-            item: ItemId::PackedOrigocrust,
+            item: ItemId::OrigocrustPacked,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -204,7 +204,7 @@ pub const RECIPES: &[RecipeDef] = &[
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
-            item: ItemId::DenseFerriumPowder,
+            item: ItemId::FerriumPowderDense,
             amount: 1.0,
         }],
         outputs: &[ItemAmount {
@@ -413,11 +413,11 @@ pub const RECIPES: &[RecipeDef] = &[
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
-            item: ItemId::GroundBuckflowerPowder,
+            item: ItemId::BuckflowerPowderGround,
             amount: 1.0,
         }],
         outputs: &[ItemAmount {
-            item: ItemId::DenseCarbonPowder,
+            item: ItemId::CarbonPowderDense,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -432,11 +432,11 @@ pub const RECIPES: &[RecipeDef] = &[
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
-            item: ItemId::GroundCitromePowder,
+            item: ItemId::CitromePowderGround,
             amount: 1.0,
         }],
         outputs: &[ItemAmount {
-            item: ItemId::DenseCarbonPowder,
+            item: ItemId::CarbonPowderDense,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -451,11 +451,11 @@ pub const RECIPES: &[RecipeDef] = &[
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
-            item: ItemId::DenseCarbonPowder,
+            item: ItemId::CarbonPowderDense,
             amount: 1.0,
         }],
         outputs: &[ItemAmount {
-            item: ItemId::StabilizedCarbon,
+            item: ItemId::CarbonStabilized,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -475,7 +475,7 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
             ItemAmount {
-                item: ItemId::CleanWater,
+                item: ItemId::WaterClean,
                 amount: 1.0,
             },
         ],

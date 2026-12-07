@@ -10,7 +10,7 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "明状息壤（4阶阵列·明）",
         kind: RecipeKind::Formation,
         introduced_in: GameVersion::V1_7,
-        buildings: &[BuildingId::LArrayT4],
+        buildings: &[BuildingId::ArrayLightT4],
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 10.0,
         inputs: &[ItemAmount {
@@ -24,7 +24,7 @@ pub const RECIPES: &[RecipeDef] = &[
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: EnvironmentKind::LightProjection,
-            emitter: BuildingId::BipolarForgeOfLuminance,
+            emitter: BuildingId::ForgeOfLuminanceBipolar,
             units: 4,
         }),
     },
@@ -33,7 +33,7 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "晦状息壤（4阶阵列·晦）",
         kind: RecipeKind::Formation,
         introduced_in: GameVersion::V1_7,
-        buildings: &[BuildingId::TArrayT4],
+        buildings: &[BuildingId::ArrayDarkT4],
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 10.0,
         inputs: &[ItemAmount {
@@ -47,7 +47,7 @@ pub const RECIPES: &[RecipeDef] = &[
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: EnvironmentKind::DarkProjection,
-            emitter: BuildingId::BipolarForgeOfLuminance,
+            emitter: BuildingId::ForgeOfLuminanceBipolar,
             units: 4,
         }),
     },
@@ -56,7 +56,7 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "衡息壤（1阶阵列·衡 40%）",
         kind: RecipeKind::Formation,
         introduced_in: GameVersion::V1_7,
-        buildings: &[BuildingId::EArrayT1],
+        buildings: &[BuildingId::ArrayEquilibriumT1],
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 10.0,
         inputs: &[ItemAmount {
@@ -76,16 +76,16 @@ pub const RECIPES: &[RecipeDef] = &[
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: EnvironmentKind::DualProjection,
-            emitter: BuildingId::BipolarForgeOfLuminance,
+            emitter: BuildingId::ForgeOfLuminanceBipolar,
             units: 2,
         }),
     },
     RecipeDef {
-        id: RecipeId::FormLuminCuprium,
+        id: RecipeId::FormCupriumLuminT4,
         name: "明状赤铜（4阶阵列·明）",
         kind: RecipeKind::Formation,
         introduced_in: GameVersion::V1_7,
-        buildings: &[BuildingId::LArrayT4],
+        buildings: &[BuildingId::ArrayLightT4],
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 10.0,
         inputs: &[ItemAmount {
@@ -93,22 +93,22 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         outputs: &[ItemAmount {
-            item: ItemId::LuminCuprium,
+            item: ItemId::CupriumLumin,
             amount: 1.0,
         }],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: EnvironmentKind::LightProjection,
-            emitter: BuildingId::BipolarForgeOfLuminance,
+            emitter: BuildingId::ForgeOfLuminanceBipolar,
             units: 4,
         }),
     },
     RecipeDef {
-        id: RecipeId::FormTurbidCuprium,
+        id: RecipeId::FormCupriumTurbidT4,
         name: "晦状赤铜（4阶阵列·晦）",
         kind: RecipeKind::Formation,
         introduced_in: GameVersion::V1_7,
-        buildings: &[BuildingId::TArrayT4],
+        buildings: &[BuildingId::ArrayDarkT4],
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 10.0,
         inputs: &[ItemAmount {
@@ -116,13 +116,13 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         outputs: &[ItemAmount {
-            item: ItemId::TurbidCuprium,
+            item: ItemId::CupriumTurbid,
             amount: 1.0,
         }],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: EnvironmentKind::DarkProjection,
-            emitter: BuildingId::BipolarForgeOfLuminance,
+            emitter: BuildingId::ForgeOfLuminanceBipolar,
             units: 4,
         }),
     },
@@ -131,7 +131,7 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "衡铜（1阶阵列·衡 40%）",
         kind: RecipeKind::Formation,
         introduced_in: GameVersion::V1_7,
-        buildings: &[BuildingId::EArrayT1],
+        buildings: &[BuildingId::ArrayEquilibriumT1],
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 10.0,
         inputs: &[ItemAmount {
@@ -151,7 +151,7 @@ pub const RECIPES: &[RecipeDef] = &[
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: EnvironmentKind::DualProjection,
-            emitter: BuildingId::BipolarForgeOfLuminance,
+            emitter: BuildingId::ForgeOfLuminanceBipolar,
             units: 2,
         }),
     },

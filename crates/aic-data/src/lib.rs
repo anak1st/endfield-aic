@@ -23,7 +23,7 @@ mod tests;
 
 pub use buildings::{
     BuildingCategory, BuildingDef, BuildingId, BuildingMode, EnvironmentCoverage, OverflowPolicy,
-    PortDef, PortFlow, PortKind,
+    PortDef, PortFlow, PortKind, ProjectionKind,
 };
 pub use catalog::{CATALOG, Catalog};
 pub use common::{Direction, GameVersion, ItemAmount, RateAmount};

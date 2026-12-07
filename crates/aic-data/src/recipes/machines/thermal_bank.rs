@@ -30,7 +30,7 @@ pub const RECIPES: &[RecipeDef] = &[
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 40.0,
         inputs: &[ItemAmount {
-            item: ItemId::LcValleyBattery,
+            item: ItemId::BatteryValleyLc,
             amount: 1.0,
         }],
         outputs: &[],
@@ -46,7 +46,7 @@ pub const RECIPES: &[RecipeDef] = &[
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 40.0,
         inputs: &[ItemAmount {
-            item: ItemId::ScValleyBattery,
+            item: ItemId::BatteryValleySc,
             amount: 1.0,
         }],
         outputs: &[],
@@ -62,7 +62,7 @@ pub const RECIPES: &[RecipeDef] = &[
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 40.0,
         inputs: &[ItemAmount {
-            item: ItemId::HcValleyBattery,
+            item: ItemId::BatteryValleyHc,
             amount: 1.0,
         }],
         outputs: &[],
@@ -78,7 +78,7 @@ pub const RECIPES: &[RecipeDef] = &[
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 40.0,
         inputs: &[ItemAmount {
-            item: ItemId::LcWulingBattery,
+            item: ItemId::BatteryWulingLc,
             amount: 1.0,
         }],
         outputs: &[],
@@ -94,7 +94,7 @@ pub const RECIPES: &[RecipeDef] = &[
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 40.0,
         inputs: &[ItemAmount {
-            item: ItemId::ScWulingBattery,
+            item: ItemId::BatteryWulingSc,
             amount: 1.0,
         }],
         outputs: &[],
@@ -110,7 +110,7 @@ pub const RECIPES: &[RecipeDef] = &[
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 40.0,
         inputs: &[ItemAmount {
-            item: ItemId::HcWulingBattery,
+            item: ItemId::BatteryWulingHc,
             amount: 1.0,
         }],
         outputs: &[],

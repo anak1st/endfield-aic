@@ -40,7 +40,8 @@
 
 1. **代码即数据（Code-as-Data）**：游戏静态数据目前以强类型 Rust 常量手工维护在 `crates/aic-data/`，`docs/game/` 下的四份参考表同步人工维护，修改数据时记得两边保持一致。
 2. **命名与分类口径**：
-   - 强类型 ID 使用清晰的英文 `snake_case`；
+   - **倒置后缀命名法（文件名、强类型 ID、函数名通用）**：同类型或同概念的实体/模块/函数统一把**共同核心名词放在前面**，细分差异或变体使用**后缀**区分，不机械直译英文词序（如 `belt` / `belt_splitter` / `belt_connector`、`mining_rig_electric` / `mining_rig_hydro`、`pump_fluid` / `pump_acid_mk2` / `pump_gas`、`reactor_crucible` / `reactor_crucible_expanded`、`forge_of_luminance` / `forge_of_luminance_bipolar`、`transmuting_unit_solid_gas` / `transmuting_unit_fluid_gas`、`cuprium_red` / `cuprium_bright_gas_clear`、`battery_wuling_hc`、`tick_begin` / `tick_transfer` / `tick_finish`）；
+   - 强类型 ID 统一使用英文 `snake_case`，布局 JSON 与仿真内核直接使用内部 ID，不做二次翻译；
    - 物品按官方 4 分类：`自然资源`、`工业产物`、`可用道具`、`功能道具`；
    - 建筑按官方 8 分类：`物流设备`、`资源开采`、`仓库存取`、`基础生产`、`合成制造`、`电力供应`、`功能设备`、`战斗辅助`；
    - 设备按官方 4 模式：`基础`、`固体`、`液体`、`气体`；

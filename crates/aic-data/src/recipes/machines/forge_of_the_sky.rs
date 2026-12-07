@@ -15,11 +15,11 @@ pub const RECIPES: &[RecipeDef] = &[
         duration_secs: 2.0,
         inputs: &[
             ItemAmount {
-                item: ItemId::StabilizedCarbon,
+                item: ItemId::CarbonStabilized,
                 amount: 2.0,
             },
             ItemAmount {
-                item: ItemId::CleanWater,
+                item: ItemId::WaterClean,
                 amount: 1.0,
             },
         ],
@@ -49,7 +49,7 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::HeavyXiranite,
+            item: ItemId::XiraniteHeavy,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -69,7 +69,7 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
             ItemAmount {
-                item: ItemId::CleanWater,
+                item: ItemId::WaterClean,
                 amount: 1.0,
             },
         ],

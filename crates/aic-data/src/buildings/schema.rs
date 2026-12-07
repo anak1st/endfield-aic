@@ -83,6 +83,16 @@ pub struct PortDef {
     pub mode: Option<BuildingMode>,
 }
 
+/// 明晦投影相位类型（用于明晦炉与分影明晦炉的单侧投影配置）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProjectionKind {
+    /// 明投影。
+    Light,
+    /// 晦投影。
+    Dark,
+}
+
 /// 设备输出缓冲满时的通用阻塞处理策略。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -133,4 +143,11 @@ pub struct BuildingDef {
     pub coverage: Option<EnvironmentCoverage>,
     /// 输出满时的阻塞策略。
     pub overflow: OverflowPolicy,
+}
+
+impl BuildingDef {
+    /// 返回设备的默认运行模式（即支持列表首项）。
+    pub const fn default_mode(&self) -> BuildingMode {
+        self.modes[0]
+    }
 }

@@ -10,7 +10,7 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "液化息壤",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::ReactorCrucible, BuildingId::ExpandedCrucible],
+        buildings: &[BuildingId::ReactorCrucible, BuildingId::ReactorCrucibleExpanded],
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[
@@ -19,12 +19,12 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
             ItemAmount {
-                item: ItemId::CleanWater,
+                item: ItemId::WaterClean,
                 amount: 1.0,
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::LiquidXiranite,
+            item: ItemId::XiraniteLiquid,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -35,7 +35,7 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "锦草溶液",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::ReactorCrucible, BuildingId::ExpandedCrucible],
+        buildings: &[BuildingId::ReactorCrucible, BuildingId::ReactorCrucibleExpanded],
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[
@@ -44,7 +44,7 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
             ItemAmount {
-                item: ItemId::CleanWater,
+                item: ItemId::WaterClean,
                 amount: 1.0,
             },
         ],
@@ -60,7 +60,7 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "芽针溶液",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::ReactorCrucible, BuildingId::ExpandedCrucible],
+        buildings: &[BuildingId::ReactorCrucible, BuildingId::ReactorCrucibleExpanded],
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[
@@ -69,7 +69,7 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
             ItemAmount {
-                item: ItemId::CleanWater,
+                item: ItemId::WaterClean,
                 amount: 1.0,
             },
         ],
@@ -85,12 +85,12 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "壤晶废液",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_1,
-        buildings: &[BuildingId::ReactorCrucible, BuildingId::ExpandedCrucible],
+        buildings: &[BuildingId::ReactorCrucible, BuildingId::ReactorCrucibleExpanded],
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[
             ItemAmount {
-                item: ItemId::LiquidXiranite,
+                item: ItemId::XiraniteLiquid,
                 amount: 1.0,
             },
             ItemAmount {
@@ -104,7 +104,7 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
             ItemAmount {
-                item: ItemId::InertXirconEffluent,
+                item: ItemId::XirconEffluentInert,
                 amount: 1.0,
             },
         ],
@@ -116,7 +116,7 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "壤晶",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_1,
-        buildings: &[BuildingId::ReactorCrucible, BuildingId::ExpandedCrucible],
+        buildings: &[BuildingId::ReactorCrucible, BuildingId::ReactorCrucibleExpanded],
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[
@@ -147,21 +147,21 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "液化重息壤",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_2,
-        buildings: &[BuildingId::ReactorCrucible, BuildingId::ExpandedCrucible],
+        buildings: &[BuildingId::ReactorCrucible, BuildingId::ReactorCrucibleExpanded],
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[
             ItemAmount {
-                item: ItemId::HeavyXiranite,
+                item: ItemId::XiraniteHeavy,
                 amount: 1.0,
             },
             ItemAmount {
-                item: ItemId::PrecipitationAcid,
+                item: ItemId::AcidPrecipitation,
                 amount: 1.0,
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::LiquidHeavyXiranite,
+            item: ItemId::XiraniteHeavyLiquid,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -172,7 +172,7 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "赤铜溶液",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_2,
-        buildings: &[BuildingId::ReactorCrucible, BuildingId::ExpandedCrucible],
+        buildings: &[BuildingId::ReactorCrucible, BuildingId::ReactorCrucibleExpanded],
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[
@@ -181,7 +181,7 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
             ItemAmount {
-                item: ItemId::PrecipitationAcid,
+                item: ItemId::AcidPrecipitation,
                 amount: 1.0,
             },
         ],
@@ -197,12 +197,12 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "赫铜块（反应池）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_2,
-        buildings: &[BuildingId::ReactorCrucible, BuildingId::ExpandedCrucible],
+        buildings: &[BuildingId::ReactorCrucible, BuildingId::ReactorCrucibleExpanded],
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[
             ItemAmount {
-                item: ItemId::RedCupriumSolution,
+                item: ItemId::CupriumRedSolution,
                 amount: 2.0,
             },
             ItemAmount {
@@ -212,7 +212,7 @@ pub const RECIPES: &[RecipeDef] = &[
         ],
         outputs: &[
             ItemAmount {
-                item: ItemId::RedCuprium,
+                item: ItemId::CupriumRed,
                 amount: 1.0,
             },
             ItemAmount {

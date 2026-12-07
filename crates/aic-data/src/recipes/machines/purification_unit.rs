@@ -14,7 +14,7 @@ pub const RECIPES: &[RecipeDef] = &[
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
-            item: ItemId::InertXirconEffluent,
+            item: ItemId::XirconEffluentInert,
             amount: 4.0,
         }],
         outputs: &[
@@ -23,7 +23,7 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
             ItemAmount {
-                item: ItemId::CleanWater,
+                item: ItemId::WaterClean,
                 amount: 1.0,
             },
         ],
@@ -44,11 +44,11 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         outputs: &[
             ItemAmount {
-                item: ItemId::RedCupriumSolution,
+                item: ItemId::CupriumRedSolution,
                 amount: 1.0,
             },
             ItemAmount {
-                item: ItemId::PrecipitationAcid,
+                item: ItemId::AcidPrecipitation,
                 amount: 1.0,
             },
         ],
@@ -65,7 +65,7 @@ pub const RECIPES: &[RecipeDef] = &[
         duration_secs: 2.0,
         inputs: &[
             ItemAmount {
-                item: ItemId::GasCuprium,
+                item: ItemId::CupriumGas,
                 amount: 2.0,
             },
             ItemAmount {
@@ -74,7 +74,7 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::GasRedCuprium,
+            item: ItemId::CupriumRedGas,
             amount: 2.0,
         }],
         activation_inputs: &[],
@@ -90,7 +90,7 @@ pub const RECIPES: &[RecipeDef] = &[
         duration_secs: 2.0,
         inputs: &[
             ItemAmount {
-                item: ItemId::GasCuprium,
+                item: ItemId::CupriumGas,
                 amount: 2.0,
             },
             ItemAmount {
@@ -99,7 +99,7 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::GasRedCuprium,
+            item: ItemId::CupriumRedGas,
             amount: 2.0,
         }],
         activation_inputs: &[],
@@ -128,7 +128,7 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::HeavyXiragen,
+            item: ItemId::XiragenHeavy,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -153,7 +153,7 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::HeavyXiragen,
+            item: ItemId::XiragenHeavy,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -173,7 +173,7 @@ pub const RECIPES: &[RecipeDef] = &[
         duration_secs: 2.0,
         inputs: &[
             ItemAmount {
-                item: ItemId::TurbidBrightCupriumGas,
+                item: ItemId::CupriumBrightGasTurbid,
                 amount: 2.0,
             },
             ItemAmount {
@@ -182,7 +182,7 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::ClearBrightCupriumGas,
+            item: ItemId::CupriumBrightGasClear,
             amount: 2.0,
         }],
         activation_inputs: &[],

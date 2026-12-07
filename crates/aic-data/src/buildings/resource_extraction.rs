@@ -8,7 +8,7 @@ const PORTS_3X3_PIPE_OUT_EAST: &[PortDef] = &[pipe_out(2, 1, Direction::East)];
 /// 官方分类：资源开采（按四号谷地 → 武陵与任务解锁顺序排列）。
 pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
     BuildingDef {
-        id: BuildingId::ElectricMiningRig,
+        id: BuildingId::MiningRigElectric,
         name: "电驱矿机",
         category: BuildingCategory::ResourceExtraction,
         introduced_in: GameVersion::V1_0,
@@ -22,7 +22,7 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         overflow: OverflowPolicy::Block,
     },
     BuildingDef {
-        id: BuildingId::ElectricMiningRigMk2,
+        id: BuildingId::MiningRigElectricMk2,
         name: "二型电驱矿机",
         category: BuildingCategory::ResourceExtraction,
         introduced_in: GameVersion::V1_0,
@@ -36,7 +36,7 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         overflow: OverflowPolicy::Block,
     },
     BuildingDef {
-        id: BuildingId::FluidPump,
+        id: BuildingId::PumpFluid,
         name: "水泵",
         category: BuildingCategory::ResourceExtraction,
         introduced_in: GameVersion::V1_0,
@@ -50,7 +50,7 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         overflow: OverflowPolicy::Block,
     },
     BuildingDef {
-        id: BuildingId::HydroMiningRig,
+        id: BuildingId::MiningRigHydro,
         name: "水驱矿机",
         category: BuildingCategory::ResourceExtraction,
         introduced_in: GameVersion::V1_1,
@@ -64,7 +64,7 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         overflow: OverflowPolicy::Block,
     },
     BuildingDef {
-        id: BuildingId::AcidResistantPumpMk2,
+        id: BuildingId::PumpAcidMk2,
         name: "二型耐酸水泵",
         category: BuildingCategory::ResourceExtraction,
         introduced_in: GameVersion::V1_2,
@@ -78,7 +78,7 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         overflow: OverflowPolicy::Block,
     },
     BuildingDef {
-        id: BuildingId::GasExtractor,
+        id: BuildingId::PumpGas,
         name: "气体收集泵",
         category: BuildingCategory::ResourceExtraction,
         introduced_in: GameVersion::V1_4,

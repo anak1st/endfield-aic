@@ -15,7 +15,7 @@ pub const RECIPES: &[RecipeDef] = &[
         duration_secs: 2.0,
         inputs: &[
             ItemAmount {
-                item: ItemId::GasRedCuprium,
+                item: ItemId::CupriumRedGas,
                 amount: 2.0,
             },
             ItemAmount {
@@ -24,7 +24,7 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::GasScorchedCuprium,
+            item: ItemId::CupriumScorchedGas,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -45,21 +45,21 @@ pub const RECIPES: &[RecipeDef] = &[
         duration_secs: 2.0,
         inputs: &[
             ItemAmount {
-                item: ItemId::GasEquprium,
+                item: ItemId::EqupriumGas,
                 amount: 1.0,
             },
             ItemAmount {
-                item: ItemId::GasEquiranite,
+                item: ItemId::EquiraniteGas,
                 amount: 1.0,
             },
         ],
         outputs: &[
             ItemAmount {
-                item: ItemId::ClearBrightCupriumGas,
+                item: ItemId::CupriumBrightGasClear,
                 amount: 1.0,
             },
             ItemAmount {
-                item: ItemId::TurbidBrightCupriumGas,
+                item: ItemId::CupriumBrightGasTurbid,
                 amount: 1.0,
             },
         ],

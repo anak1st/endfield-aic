@@ -24,7 +24,7 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::DenseOriginiumPowder,
+            item: ItemId::OriginiumPowderDense,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -49,7 +49,7 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::DenseOrigocrustPowder,
+            item: ItemId::OrigocrustPowderDense,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -74,7 +74,7 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::DenseCarbonPowder,
+            item: ItemId::CarbonPowderDense,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -124,7 +124,7 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::DenseFerriumPowder,
+            item: ItemId::FerriumPowderDense,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -149,7 +149,7 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::GroundBuckflowerPowder,
+            item: ItemId::BuckflowerPowderGround,
             amount: 1.0,
         }],
         activation_inputs: &[],
@@ -174,7 +174,7 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         outputs: &[ItemAmount {
-            item: ItemId::GroundCitromePowder,
+            item: ItemId::CitromePowderGround,
             amount: 1.0,
         }],
         activation_inputs: &[],
