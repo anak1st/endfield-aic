@@ -1,4 +1,4 @@
-//! 单座基地蓝图的静态空间、端口、字段合法性与地区规格校验器。
+//! 单座基地实体工厂的静态空间、端口、字段合法性与地区规格校验器。
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -9,13 +9,13 @@ use aic_data::{
 };
 
 use crate::error::SimError;
-use crate::blueprint::geometry::{
+use crate::factory::geometry::{
     collect_power_ranges, expand_path, range_matches_footprint, resolve_building_mode,
     rotate_footprint, rotate_point,
 };
-use crate::blueprint::schema::{BaseBlueprint, BuildingPlacement, ValidationReport};
+use crate::factory::schema::{BaseFactory, BuildingPlacement, ValidationReport};
 
-/// 执行单座基地蓝图的静态空间、端口、字段合法性与地区规格校验。
+/// 执行单座基地实体工厂的静态空间、端口、字段合法性与地区规格校验。
 ///
 /// 校验步骤：
 /// 1. 收集本基地所有有效供电覆盖范围；
@@ -23,9 +23,9 @@ use crate::blueprint::schema::{BaseBlueprint, BuildingPlacement, ValidationRepor
 /// 3. 逐条校验地面传送带与高架管道路径的越界、碰撞及首尾端口对接（支持连续路径段首尾互认）；
 /// 4. 校验高架管道层与地面建筑之间的跨越许可冲突；
 /// 5. 校验暗管配对端点、地区管道许可、管道物流上限及仓库存取线约束。
-pub fn blueprint_validate(
+pub fn factory_validate(
     base: &BaseAreaDef,
-    blueprint: &BaseBlueprint,
+    factory: &BaseFactory,
 ) -> Result<ValidationReport, SimError> {
     let bw = base.width;
     let bh = base.height;
@@ -42,10 +42,10 @@ pub fn blueprint_validate(
     let mut pipe_ports: HashMap<(i32, i32, Direction), (bool, bool)> = HashMap::new();
 
     // 1. 收集本基地所有已启用供电设施的空间覆盖范围。
-    let power_ranges = collect_power_ranges(blueprint);
+    let power_ranges = collect_power_ranges(factory);
 
     // 2. 逐建筑校验合法性、累加额定耗电、登记双层占位网格与物理端口表。
-    for b in &blueprint.buildings {
+    for b in &factory.buildings {
         if !matches!(b.rot, 0 | 90 | 180 | 270) {
             return Err(SimError::InvalidRotation {
                 zone: base.zone.to_string(),
@@ -160,11 +160,11 @@ pub fn blueprint_validate(
     }
 
     // 3. 分别校验地面传送带层与高架管道层的折线路径越界、碰撞与端点对接。
-    if !region_def.supports_pipes && !blueprint.pipes.is_empty() {
+    if !region_def.supports_pipes && !factory.pipes.is_empty() {
         errors.push(format!(
             "地区「{}」不支持管道物流，禁止铺设 {} 条高架管道",
             region_def.name,
-            blueprint.pipes.len()
+            factory.pipes.len()
         ));
     }
 
@@ -174,7 +174,7 @@ pub fn blueprint_validate(
         BuildingId::Belt,
         bw,
         bh,
-        &blueprint.belts,
+        &factory.belts,
         &mut ground_grid,
         &mut belt_ports,
         &mut errors,
@@ -187,7 +187,7 @@ pub fn blueprint_validate(
         BuildingId::Pipe,
         bw,
         bh,
-        &blueprint.pipes,
+        &factory.pipes,
         &mut pipe_grid,
         &mut pipe_ports,
         &mut errors,
@@ -212,7 +212,7 @@ pub fn blueprint_validate(
     }
 
     // 5. 校验暗管配对端点、管道物流件上限及基地仓库存取线规则。
-    for &[from_pos, to_pos] in &blueprint.conduits {
+    for &[from_pos, to_pos] in &factory.conduits {
         if conduits_by_pos.get(&from_pos) != Some(&ConduitFlow::Inlet) {
             errors.push(format!(
                 "暗管配对起点 ({},{}) 不是有效的暗管入口",
@@ -227,7 +227,7 @@ pub fn blueprint_validate(
         }
     }
 
-    validate_base_specs(base, blueprint, &building_counts, &mut errors);
+    validate_base_specs(base, factory, &building_counts, &mut errors);
 
     Ok(ValidationReport {
         region: base.region.to_string(),
@@ -446,7 +446,7 @@ fn validate_building_config(
 /// 校验基地管道物流件上限以及固定外沿 / 自建组件两类仓库存取线硬约束。
 fn validate_base_specs(
     base: &BaseAreaDef,
-    blueprint: &BaseBlueprint,
+    factory: &BaseFactory,
     building_counts: &BTreeMap<BuildingId, u32>,
     errors: &mut Vec<String>,
 ) {
@@ -473,14 +473,14 @@ fn validate_base_specs(
 
     match base.warehouse_bus {
         WarehouseBusSpec::FixedPerimeter { edges } => {
-            validate_fixed_perimeter_bus(base, blueprint, edges, errors);
+            validate_fixed_perimeter_bus(base, factory, edges, errors);
         }
         WarehouseBusSpec::BuildableComponents {
             max_sources,
             max_segments,
         } => {
             validate_buildable_bus(
-                blueprint,
+                factory,
                 building_counts,
                 max_sources,
                 max_segments,
@@ -493,11 +493,11 @@ fn validate_base_specs(
 /// 校验固定外沿存取线基地：禁止自建存取线组件，且所有仓库存取口须贴合允许边界并朝内对接。
 fn validate_fixed_perimeter_bus(
     base: &BaseAreaDef,
-    blueprint: &BaseBlueprint,
+    factory: &BaseFactory,
     edges: &[Direction],
     errors: &mut Vec<String>,
 ) {
-    for b in &blueprint.buildings {
+    for b in &factory.buildings {
         match b.kind {
             BuildingId::WarehouseBusSource | BuildingId::WarehouseBusSegment => {
                 errors.push(format!(
@@ -535,7 +535,7 @@ fn validate_fixed_perimeter_bus(
 
 /// 校验自建存取线基地：限制源桩/基段上限，并在存在存取线组件时验证全连通与存取口贴合。
 fn validate_buildable_bus(
-    blueprint: &BaseBlueprint,
+    factory: &BaseFactory,
     building_counts: &BTreeMap<BuildingId, u32>,
     max_sources: Option<u16>,
     max_segments: Option<u16>,
@@ -567,7 +567,7 @@ fn validate_buildable_bus(
     let mut segment_instances: Vec<([u16; 2], u16, u16)> = Vec::new();
     let mut io_instances: Vec<(&'static str, [u16; 2], u16, u16)> = Vec::new();
 
-    for b in &blueprint.buildings {
+    for b in &factory.buildings {
         let def = CATALOG.building(b.kind);
         let (fw, fh) = rotate_footprint(def.width as u16, def.height as u16, b.rot);
         let [x0, y0] = b.pos;
@@ -652,7 +652,7 @@ fn validate_path_layer(
     tile_kind: BuildingId,
     bw: u16,
     bh: u16,
-    segments: &[crate::blueprint::schema::PathSegment],
+    segments: &[crate::factory::schema::PathSegment],
     grid: &mut HashMap<(u16, u16), (BuildingId, [u16; 2])>,
     ports: &mut HashMap<(i32, i32, Direction), (bool, bool)>,
     errors: &mut Vec<String>,

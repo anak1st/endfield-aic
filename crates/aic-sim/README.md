@@ -1,15 +1,15 @@
 # aic-sim
 
-真实 2D 网格摆放校验与固定步长（`2Hz`）多基地离散仿真内核。
+基地实体工厂（`BaseFactory`）静态校验、2D 双层空间展开与固定步长（`2Hz`）多基地离散仿真内核（不依赖蓝图插件）。
 
 ## 职责
 
-- 解析纯内部 ID 的声明式基地蓝图 JSON（位于仓库根目录 `blueprints/<region>/<zone>.json`，直接反序列化到 `aic-data` 强类型 ID，无外部翻译名与冗余实体 ID）。
-- 执行双层空间碰撞（地面设备/传送带层 + 高架管道层）、越界、存取线上限、供电覆盖、开关合法性、端口贴合与暗管配对校验。
-- 完全按 `aic-data` 强类型枚举元数据数据驱动编译拓扑：连续传送带/管道折线编译为单个段节点，并按**逆拓扑推拉分层调度表**（下游先于上游：设备与非汇流节点主动 Push，汇流器主动 Pull，同层按蓝图先元件后传送带顺序）统一调度，自然还原阻尼优先级与无间隙长带拉通。
-- 支持两种电力仿真模式（`strict` 严格欠电停机 / `infinite` 无限电力调试）、蓝图声明式冷启动（`initial_warehouse` / `initial_items`）、10s 协议储存箱积压上传、通用反应池输出阻塞通道数达阈值自动清槽、以及数据表驱动的气体环境与 5×5 明/晦/衡阵列原地转化。
+- 维护单座基地实体建设状态（`BaseFactory`）与 2D 双层空间快照（`BaseGrid`，供终端预览与可视化直接复用）。
+- 执行双层空间碰撞（地面设备/传送带层 + 高架管道层）、越界、存取线上限、供电覆盖、开关合法性、端口贴合与暗管配对校验（`factory_validate`）。
+- 完全按 `aic-data` 强类型枚举元数据数据驱动编译拓扑：连续传送带/管道折线编译为单个段节点，并按**逆拓扑推拉分层调度表**（下游先于上游：设备与非汇流节点主动 Push，汇流器主动 Pull，同层按放置先元件后传送带顺序）统一调度，自然还原阻尼优先级与无间隙长带拉通。
+- 支持两种电力仿真模式（`strict` 严格欠电停机 / `infinite` 无限电力调试）、显式冷启动（`initial_warehouse` / `initial_items`）、10s 协议储存箱积压上传、通用反应池输出阻塞通道数达阈值自动清槽、以及数据表驱动的气体环境与 5×5 明/晦/衡阵列原地转化。
 
-## 极简蓝图 JSON 格式
+## 基地实体 JSON 结构（亦为蓝图落位后的通用数据骨架）
 
 ```json
 {
@@ -39,14 +39,15 @@
 
 ```text
 src/
-├── lib.rs            # 仿真内核对外入口（blueprint_validate / region_compile / region_simulate*）
+├── lib.rs            # 仿真内核对外入口（factory_validate / BaseGrid / region_compile / region_simulate*）
 ├── error.rs          # 强类型中文错误定义
 ├── world.rs          # 扁平数组运行态世界、共享总仓、电力模式与 1/6 余数资源配额池
 ├── metrics.rs        # 稳态窗口流量汇总、设备利用率与断电/爆仓诊断报告
-├── blueprint/        # 基地蓝图模型、几何变换与双层静态校验
+├── factory/          # 基地实体工厂模型、几何变换、双层空间快照与静态校验
 │   ├── mod.rs        # 模块路由与公开导出
-│   ├── schema.rs     # 纯内部 ID 声明式蓝图与校验报告数据结构
+│   ├── schema.rs     # BaseFactory、建筑摆放、路径段与校验报告数据结构
 │   ├── geometry.rs   # 旋转、正交路径展开与声明式覆盖范围几何匹配
+│   ├── grid.rs       # 2D 双层空间展开快照（BaseGrid：地面/管道/供电/冲突格）
 │   └── validate.rs   # 双层碰撞、供电覆盖、开关合法性与地区上限静态校验
 ├── compiler/         # 多基地网格拓扑编译器
 │   ├── mod.rs        # 模块路由与公开导出
@@ -70,6 +71,6 @@ tests/
 
 ```bash
 cargo test -p aic-sim --release
-cargo run --release -p aic-cli -- blueprint check blueprints/wuling
-cargo run --release -p aic-cli -- sim blueprints/wuling
+cargo run --release -p aic-cli -- bp check blueprints/wuling
+cargo run --release -p aic-cli -- bp sim blueprints/wuling
 ```

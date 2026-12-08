@@ -1,0 +1,23 @@
+//! 基地实体工厂领域模块（独立于蓝图插件，承载实景摆放、空间网格展开与静态校验）。
+//!
+//! 职责拆分：
+//! - `schema`：单座基地实体结构（`BaseFactory`）、建筑摆放、路径段与静态校验报告定义；
+//! - `geometry`：2D 网格旋转变换、正交路径展开与声明式覆盖范围几何匹配；
+//! - `grid`：2D 双层空间展开快照（`BaseGrid`，供终端预览与可视化渲染复用）；
+//! - `validate`：双层空间碰撞、供电覆盖、开关合法性与地区上限静态校验。
+
+pub mod geometry;
+pub mod grid;
+pub mod schema;
+pub mod validate;
+
+pub use geometry::{
+    WorldRect, collect_power_ranges, expand_path, range_matches_footprint, range_world_rect,
+    resolve_building_mode, rotate_footprint, rotate_point, rotate_rect,
+};
+pub use grid::{
+    BaseGrid, DIR_EAST, DIR_NORTH, DIR_SOUTH, DIR_WEST, GridBuilding, GroundCell, PipeCell,
+    dir_bit,
+};
+pub use schema::{BaseFactory, BuildingPlacement, PathSegment, ValidationReport};
+pub use validate::factory_validate;

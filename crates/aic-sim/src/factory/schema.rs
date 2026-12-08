@@ -1,4 +1,4 @@
-//! 纯内部 ID 的声明式基地蓝图数据结构与校验报告定义。
+//! 单座基地实体工厂数据结构与静态校验报告定义。
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -9,20 +9,20 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::SimError;
 
-/// 序列化辅助判定：字段为 `0` 时跳过输出以保持蓝图 JSON 紧凑。
+/// 序列化辅助判定：字段为 `0` 时跳过输出以保持 JSON 紧凑。
 fn is_zero_u16(v: &u16) -> bool {
     *v == 0
 }
 
-/// 序列化辅助判定：布尔字段为 `false` 时跳过输出以保持蓝图 JSON 紧凑。
+/// 序列化辅助判定：布尔字段为 `false` 时跳过输出以保持 JSON 紧凑。
 fn is_false(v: &bool) -> bool {
     !*v
 }
 
-/// 单座工业基地的声明式蓝图文件结构（`blueprints/<region>/<zone>.json`）。
+/// 单座工业基地的实体建设状态（可由手摆编辑，也可由蓝图插件粘贴落位生成）。
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct BaseBlueprint {
-    /// 建筑与 1×1 物流功能件（统一使用内部 `BuildingId`）。
+pub struct BaseFactory {
+    /// 基地内已摆放的建筑与 1×1 物流功能件（统一使用内部 `BuildingId`）。
     pub buildings: Vec<BuildingPlacement>,
     /// 地面层传送带折线路径。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -33,13 +33,13 @@ pub struct BaseBlueprint {
     /// 基地内部暗管配对列表：`[暗管入口坐标, 暗管出口坐标]`。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub conduits: Vec<[[u16; 2]; 2]>,
-    /// 冷启动阶段预置于地区共享总仓的初始库存（完全由蓝图或运行参数显式声明）。
+    /// 冷启动阶段预置于地区共享总仓的初始库存（完全由实景存档或运行选项显式声明）。
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub initial_warehouse: BTreeMap<ItemId, u64>,
 }
 
-impl BaseBlueprint {
-    /// 从 JSON 字符串解析基地蓝图。
+impl BaseFactory {
+    /// 从 JSON 字符串解析基地实体存档。
     pub fn from_json_str(content: &str, path_hint: &Path) -> Result<Self, SimError> {
         serde_json::from_str(content).map_err(|source| SimError::Json {
             path: path_hint.to_path_buf(),
@@ -47,7 +47,7 @@ impl BaseBlueprint {
         })
     }
 
-    /// 从磁盘文件读取并解析基地蓝图 JSON。
+    /// 从磁盘文件读取并解析基地实体存档 JSON。
     pub fn from_file(path: &Path) -> Result<Self, SimError> {
         let content = fs::read_to_string(path).map_err(|source| SimError::Io {
             path: path.to_path_buf(),

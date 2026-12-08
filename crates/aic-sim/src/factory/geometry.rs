@@ -3,7 +3,7 @@
 use aic_data::{BuildingMode, CATALOG, LocalRect, RangeEffect, RangeMatch};
 
 use crate::error::SimError;
-use crate::blueprint::schema::{BaseBlueprint, BuildingPlacement};
+use crate::factory::schema::{BaseFactory, BuildingPlacement};
 
 /// 世界坐标系下的矩形区域 `(x, y, width, height)`。
 pub type WorldRect = (i32, i32, i32, i32);
@@ -179,9 +179,9 @@ pub fn expand_path(
 }
 
 /// 收集基地内所有供电覆盖范围（由建筑声明的 `RangeEffect::PowerGrid` 驱动）。
-pub fn collect_power_ranges(blueprint: &BaseBlueprint) -> Vec<(WorldRect, RangeMatch)> {
+pub fn collect_power_ranges(factory: &BaseFactory) -> Vec<(WorldRect, RangeMatch)> {
     let mut power_ranges = Vec::new();
-    for b in &blueprint.buildings {
+    for b in &factory.buildings {
         if b.disabled {
             continue;
         }

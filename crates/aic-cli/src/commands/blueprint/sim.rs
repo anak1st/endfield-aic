@@ -1,10 +1,11 @@
-//! `aic sim` 子命令：运行 2Hz 多基地离散仿真并输出稳态验厂报告。
+//! `aic blueprint sim`：将蓝图落位至基地实景后调用 `aic-sim` 内核执行 2Hz 离散仿真验厂。
 
 use std::fmt::Write as _;
 use std::fs;
 use std::io::{self, IsTerminal, Write as _};
 use std::time::{Duration, Instant};
 
+use aic_blueprint::load_region_blueprints;
 use aic_data::{CATALOG, ItemMatter};
 use aic_sim::{
     FullWarehousePolicy, PowerMode, SimOptions, SimReport, TICKS_PER_SEC,
@@ -12,11 +13,10 @@ use aic_sim::{
 };
 use anyhow::{Context, Result, bail};
 
-use crate::cli::SimArgs;
-use crate::commands::blueprint::load_region_blueprints;
+use crate::cli::BlueprintSimArgs;
 use crate::render::columns::{Align, ColumnTable};
 
-pub fn run(args: SimArgs) -> Result<()> {
+pub fn run(args: BlueprintSimArgs) -> Result<()> {
     let duration_secs = parse_duration_secs(&args.duration)?;
     let warmup_secs = parse_duration_secs(&args.warmup)?;
     if warmup_secs >= duration_secs {
@@ -34,18 +34,19 @@ pub fn run(args: SimArgs) -> Result<()> {
         other => bail!("未知电力仿真模式：{other}（可选：strict | infinite）"),
     };
 
-    let (region_id, entries) = load_region_blueprints(
+    let loaded = load_region_blueprints(
         &args.target.path,
         args.target.region.as_deref(),
         args.target.zone.as_deref(),
     )?;
-    let pairs: Vec<_> = entries.iter().map(|(b, l)| (*b, l)).collect();
+    let factories = loaded.to_factories();
+    let pairs: Vec<_> = factories.iter().map(|(b, f)| (*b, f)).collect();
 
     let t0 = Instant::now();
     let show_progress = io::stderr().is_terminal();
     let mut last_draw: Option<Instant> = None;
     let result = region_simulate_with_progress(
-        region_id,
+        loaded.region,
         &pairs,
         SimOptions {
             duration_secs,

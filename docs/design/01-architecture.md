@@ -67,17 +67,18 @@ crates/aic-planner/src/
 
 ---
 
-### 3. `crates/aic-sim`（✅ 核心已打通 · 2D 蓝图校验与离散仿真内核，依赖 `aic-data` / `serde` / `serde_json` / `thiserror` / `tracing`）
-职责：**真实空间校验 + 固定步长离散仿真**。与 CLI/TUI/Web 展示完全解耦。
+### 3. `crates/aic-sim`（✅ 核心已打通 · 基地实体工厂校验与离散仿真内核，不依赖蓝图插件）
+职责：**基地实景（`BaseFactory`）空间展开与校验 + 固定步长离散仿真**。与蓝图插件及 CLI/TUI/Web 展示完全解耦。
 
 ```text
 crates/aic-sim/src/
-├── lib.rs              # 仿真入口：蓝图校验 → 拓扑编译 → 推进运行 → 产出诊断报告
-├── error.rs            # 蓝图与仿真错误类型（越界、碰撞、端口不匹配、非法参数等）
-├── blueprint/          # 声明式基地蓝图模型与静态校验（与 blueprints/<region>/<zone>.json 对应）
+├── lib.rs              # 仿真入口：实景校验 → 空间快照 → 拓扑编译 → 推进运行 → 产出诊断报告
+├── error.rs            # 工厂与仿真错误类型（越界、碰撞、端口不匹配、非法参数等）
+├── factory/            # 基地实体工厂领域模块（手摆或蓝图落位后的真实建设状态）
 │   ├── mod.rs          # 模块路由与公开导出
-│   ├── schema.rs       # 纯内部 ID 声明式蓝图结构（BaseBlueprint / BuildingPlacement / PathSegment）与校验报告
+│   ├── schema.rs       # BaseFactory、BuildingPlacement、PathSegment 与 ValidationReport
 │   ├── geometry.rs     # 2D 网格旋转变换、正交路径展开与声明式覆盖范围几何匹配
+│   ├── grid.rs         # 2D 双层空间展开快照（BaseGrid：地面/管道/供电/异常格，供预览与可视化复用）
 │   └── validate.rs     # 双层空间碰撞、供电覆盖、开关合法性、端口对接与地区规格静态校验
 ├── compiler/           # 多基地网格拓扑编译器（冷路径一次性拍平为紧凑整数索引表）
 │   ├── mod.rs          # 模块路由与公开导出
@@ -96,30 +97,48 @@ crates/aic-sim/src/
 
 ---
 
-### 4. `crates/aic-cli`（✅ 已实现 `data` / `plan` / `blueprint` / `sim` · 命令行与后续 TUI 交互层）
-职责：**参数解析、配置/蓝图加载、无框线多列排版与终端展示**，不包含核心计算逻辑。
+### 4. `crates/aic-blueprint`（✅ 已完成 · 独立蓝图插件层，依赖 `aic-data` / `aic-sim`）
+职责：**游戏蓝图插件能力**（可框选、可旋转、可粘贴落位、可保存分享，与基地实景与仿真本体单向解耦）。
+
+```text
+crates/aic-blueprint/src/
+├── lib.rs              # 插件顶层重导出
+├── error.rs            # 蓝图读写、解析与几何变换强类型中文错误
+├── schema.rs           # 相对坐标 Blueprint、包围盒、归一化、0/90/180/270° 旋转与 BOM 汇总
+├── ops.rs              # 与 BaseFactory 的桥接：stamp（旋转平移落位）与 capture（框选矩形提取）
+└── io.rs               # 单文件与地区蓝图目录自动加载、地区/基地推断与排序
+```
+
+---
+
+### 5. `crates/aic-cli`（✅ 已实现 `data` / `plan` / `blueprint(bp)` · 命令行与后续 TUI 交互层）
+职责：**参数解析、配置加载、无框线多列排版与终端逐张蓝图预览**，不包含核心计算逻辑。
 
 ```text
 crates/aic-cli/src/
 ├── main.rs             # 程序入口：初始化日志、解析 CLI 参数并分发命令
-├── cli.rs              # clap 子命令与参数定义（data / plan / blueprint(bp) / sim）
+├── cli.rs              # clap 子命令与参数定义（data / plan / blueprint(bp)）
 ├── config.rs           # TOML 规划配置解析（支持中英文名称混写，统一转为强类型 PlanRequest）
 ├── commands/           # 各子命令调度器
 │   ├── mod.rs
 │   ├── data.rs         # ✅ aic data：查询内置物品、建筑、配方与地区预设
 │   ├── plan.rs         # ✅ aic plan <CONFIG>：读取场景文件，渲染统一多树与稳态报表
-│   ├── blueprint.rs    # ✅ aic blueprint check <PATH>（短别名 bp）：静态校验蓝图并复用蓝图加载器
-│   └── sim.rs          # ✅ aic sim <PATH>：运行 2Hz 多基地离散仿真压测并输出稳态验厂报告
-├── render/             # 无框线多列输出层
+│   └── blueprint/      # ✅ aic blueprint（短别名 bp）蓝图子命令模块
+│       ├── mod.rs      # 路由 check / preview / sim
+│       ├── check.rs    # 蓝图落位静态校验与空间汇总
+│       ├── preview.rs  # 逐张纵向终端预览（含管道默认分出地面与管道两张独立图）
+│       └── sim.rs      # 蓝图落位后调用 aic-sim 纯内核执行 2Hz 离散仿真验厂
+├── render/             # 无框线多列输出与终端可视化层
 │   ├── mod.rs
 │   ├── columns.rs      # ✅ 基于 unicode-width 的无框线多列对齐排版器
-│   └── tree.rs         # ✅ 统一多列对齐依赖树与底部稳态/BOM/资源/功耗/告警报表渲染
+│   ├── tree.rs         # ✅ 统一多列对齐依赖树与底部稳态/BOM/资源/功耗/告警报表渲染
+│   └── blueprint_map.rs# ✅ 基地 2D 双层网格终端预览（半块彩图、自动分图、局部裁切与 ASCII 降级）
 └── tui/                # ⏳ Phase 1c / 2：ratatui 交互式终端界面（规划中）
 ```
 
 ---
 
-### 5. `crates/aic-server`（阶段 3 启用，当前空占位）
+### 6. `crates/aic-server`（阶段 3 启用，当前空占位）
 - 后期按 `routes/`（Axum REST）、`ws/`（实时仿真推送）、`db/`（SQLx 内置 SQLite 存档）组织，薄封装上述 3 个核心 crate，不重复实现业务逻辑。
 
 ---
@@ -156,8 +175,8 @@ crates/aic-cli/src/
 ### 流水线 B：真实摆放与离散仿真验厂
 
 ```text
-1. 蓝图加载与静态校验 (aic-sim::blueprint)
-   解析声明式蓝图 → 展开物流路径 → 校验空间碰撞、边界与存取线约束、端口对接及供电覆盖，并统计空间利用率
+1. 蓝图加载与落位 / 基地实景校验 (aic-blueprint → aic-sim::factory)
+   通过蓝图插件读取并 stamp 落位至 BaseFactory（或直接读取基地实景）→ 展开双层空间快照 BaseGrid → 校验碰撞、存取线、端口对接与供电覆盖
        │
        ▼
 2. 网格拓扑编译 · 冷路径一次执行 (aic-sim::compiler)
@@ -192,7 +211,9 @@ crates/aic-cli/src/
         ↓
 摆放 (blueprints/<地区>/<区域>.json)   → 按 BOM 将建筑与物流线实际落位到基地网格
         ↓
-校验 (aic blueprint check <路径>)     → 静态检查空间冲突、端口错接、供电覆盖与空间占用率
+校验 (aic bp check <路径>)            → 静态检查空间冲突、端口错接、供电覆盖与空间占用率
         ↓
-验厂 (aic sim <路径>)                 → 快进压测背压/限流/爆仓，核验稳态吞吐与瓶颈
+预览 (aic bp preview <路径>)          → 终端逐张纵向预览（含管道自动分出地面层与高架管道层）
+        ↓
+验厂 (aic bp sim <路径>)              → 落位后调用 aic-sim 纯内核压测背压/限流/爆仓，核验稳态吞吐
 ```

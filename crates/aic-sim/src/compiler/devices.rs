@@ -9,7 +9,7 @@ use aic_data::{
 
 use crate::compiler::schema::{CompiledDevice, CompiledPort, DeviceBehavior, Endpoint};
 use crate::compiler::wiring::BaseWireContext;
-use crate::blueprint::{
+use crate::factory::{
     BuildingPlacement, WorldRect, range_matches_footprint, range_world_rect, rotate_footprint,
     rotate_point,
 };
@@ -310,7 +310,7 @@ fn input_whitelist(recipes: &[RecipeId]) -> [bool; ItemId::COUNT] {
     mask
 }
 
-/// 根据端口流向、端口槽位名与蓝图分口配置解析该输出口的物品过滤项。
+/// 根据端口流向、端口槽位名与建筑分口配置解析该输出口的物品过滤项。
 fn resolve_port_output_filter(
     flow: PortFlow,
     slot: Option<&'static str>,

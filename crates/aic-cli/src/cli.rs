@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use clap::{Args, Parser, Subcommand};
 
 #[derive(Debug, Parser)]
-#[command(name = "aic", about = "明日方舟：终末地工业区规划与离散仿真命令行工具")]
+#[command(name = "aic", about = "明日方舟：终末地工业区规划与蓝图验厂命令行工具")]
 pub struct Cli {
     #[command(subcommand)]
     pub command: Commands,
@@ -20,17 +20,15 @@ pub enum Commands {
     },
     /// 读取 TOML 场景配置，生成多列依赖树与稳态配平报告
     Plan(PlanArgs),
-    /// 蓝图工具集（静态校验等，短别名 `bp`）
+    /// 蓝图工具集：静态校验、终端预览与离散仿真验厂（短别名 `bp`）
     #[command(visible_alias = "bp")]
     Blueprint {
         #[command(subcommand)]
         action: BlueprintAction,
     },
-    /// 运行 2Hz 多基地离散仿真并输出稳态验厂报告
-    Sim(SimArgs),
 }
 
-/// 蓝图文件或地区蓝图目录定位参数（供蓝图与仿真子命令共用）。
+/// 蓝图文件或地区蓝图目录定位参数（供 `blueprint` 各子命令共用）。
 #[derive(Debug, Args)]
 pub struct BlueprintTargetArgs {
     /// 蓝图 JSON 文件或地区蓝图目录路径（如 blueprints/wuling）
@@ -50,11 +48,38 @@ pub struct BlueprintTargetArgs {
 pub enum BlueprintAction {
     /// 静态校验单个蓝图 JSON 文件或整个地区蓝图目录
     Check(BlueprintTargetArgs),
+    /// 在终端逐张纵向预览蓝图（含高架管道时默认拆成地面层与管道层两张独立图）
+    Preview(BlueprintPreviewArgs),
+    /// 将蓝图落位至基地实景并运行 2Hz 离散仿真验厂
+    Sim(BlueprintSimArgs),
 }
 
-/// `aic sim` 子命令参数。
+/// `aic blueprint preview` 子命令参数。
 #[derive(Debug, Args)]
-pub struct SimArgs {
+pub struct BlueprintPreviewArgs {
+    #[command(flatten)]
+    pub target: BlueprintTargetArgs,
+
+    /// 显示图层：`auto`（默认：有管道则分出地面+管道两张图，无管道只出地面图）| `ground`（仅地面）| `pipe`（仅高架管道）| `power`（供电覆盖）
+    #[arg(long, default_value = "auto")]
+    pub layer: String,
+
+    /// 可选：局部放大精细字符预览区域，格式 `x,y,w,h`（例如 `0,0,24,20`）
+    #[arg(long)]
+    pub crop: Option<String>,
+
+    /// 使用纯 ASCII 无彩字符渲染（兼容旧终端或重定向至文本文件）
+    #[arg(long, default_value_t = false)]
+    pub ascii: bool,
+
+    /// 可选：将预览结果写入指定文件（写文件默认使用无彩纯文本模式）
+    #[arg(short, long)]
+    pub out: Option<PathBuf>,
+}
+
+/// `aic blueprint sim` 子命令参数。
+#[derive(Debug, Args)]
+pub struct BlueprintSimArgs {
     #[command(flatten)]
     pub target: BlueprintTargetArgs,
 

@@ -27,6 +27,5 @@ fn main() -> Result<()> {
         Commands::Data { action } => commands::data::run(action),
         Commands::Plan(args) => commands::plan::run(args),
         Commands::Blueprint { action } => commands::blueprint::run(action),
-        Commands::Sim(args) => commands::sim::run(args),
     }
 }

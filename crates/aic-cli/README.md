@@ -15,12 +15,12 @@ cargo run -p aic-cli -- data regions
 cargo run -p aic-cli -- plan plans/valley_iv_graduation.toml
 cargo run -p aic-cli -- plan plans/wuling_graduation.toml
 
-# 3. 静态校验单基地蓝图 JSON 或整区蓝图目录（支持短别名 bp）
+# 3. 蓝图工具集：静态校验、终端逐张预览与 2Hz 离散仿真验厂（短别名 bp）
 cargo run -p aic-cli -- blueprint check blueprints/wuling
-cargo run -p aic-cli -- bp check blueprints/valley_iv/hub.json
-
-# 4. 运行 2Hz 多基地离散仿真验厂（默认 24h 总时长、1h 预热、strict 严格电网模式）
-cargo run --release -p aic-cli -- sim blueprints/wuling \
+cargo run -p aic-cli -- bp preview blueprints/wuling                 # 含管道基地默认自动分出地面层 + 高架管道层两张独立图
+cargo run -p aic-cli -- bp preview blueprints/wuling/city.json --layer power
+cargo run -p aic-cli -- bp preview blueprints/wuling/city.json --crop 0,15,24,14 --ascii
+cargo run --release -p aic-cli -- bp sim blueprints/wuling \
   --duration 24h --warmup 1h --policy out-before-in --power-mode strict
 ```
 
@@ -29,8 +29,8 @@ cargo run --release -p aic-cli -- sim blueprints/wuling \
 ```text
 src/
 ├── main.rs        # 程序入口与命令分发
-├── cli.rs         # clap 子命令与参数定义
+├── cli.rs         # clap 子命令与参数定义（data / plan / blueprint(bp)）
 ├── config.rs      # TOML 规划配置解析（支持中英文名称混写）
-├── commands/      # data / plan / blueprint / sim 子命令调度
-└── render/        # 基于 unicode-width 的无框线多列对齐排版器与依赖树渲染器
+├── commands/      # data / plan / blueprint/{check,preview,sim} 子命令调度
+└── render/        # 无框线多列排版器、统一依赖树渲染器与基地 2D 终端预览渲染器
 ```

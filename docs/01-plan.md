@@ -23,20 +23,24 @@
                 │   aic-data (代码内置数据)  │  ← 单一事实来源 (enum + const + 默认优先级)
                 └───────┬──────────┬───────┘
                         │          │
-             ┌──────────▼──┐    ┌──▼──────────┐
-             │ aic-planner │    │   aic-sim   │
-             │ 优先级展开+树 │    │ 2D网格+2Hz  │
-             └──────┬──────┘    └──────┬──────┘
-                    └────────┬─────────┘
-                 ┌───────────┴───────────┐
-                 ▼                       ▼
-        ┌────────────────┐      ┌────────────────┐
-        │    aic-cli     │      │   aic-server   │  (阶段 3: REST + WS + SQLite)
-        │  CLI + TUI     │      └───────┬────────┘
-        └────────────────┘              ▼
-                                ┌────────────────┐
-                                │   web (React)  │  (阶段 3: React Flow + PixiJS)
-                                └────────────────┘
+             ┌──────────▼──┐    ┌──▼───────────────┐
+             │ aic-planner │    │     aic-sim      │  ← 基地实体工厂 BaseFactory +
+             │ 优先级展开+树 │    │ 实景校验 + 2Hz仿真 │     BaseGrid + 2Hz 离散仿真
+             └──────┬──────┘    └────────┬─────────┘     （核心本体不依赖蓝图）
+                    │                    ▲
+                    │                    │ stamp / capture
+                    │           ┌────────┴─────────┐
+                    │           │  aic-blueprint   │  ← 独立蓝图插件（模板/旋转/提取/编解码）
+                    │           └────────┬─────────┘
+                 ┌──┴────────────────────┴──┐
+                 ▼                          ▼
+        ┌────────────────┐         ┌────────────────┐
+        │    aic-cli     │         │   aic-server   │  (阶段 3: REST + WS + SQLite)
+        │  CLI + 预览/TUI │         └───────┬────────┘
+        └────────────────┘                 ▼
+                                   ┌────────────────┐
+                                   │   web (React)  │  (阶段 3: React Flow + PixiJS)
+                                   └────────────────┘
 ```
 
 ---
@@ -77,14 +81,12 @@ aic plan plans/wuling_graduation.toml [--ascii] [-o report.txt]
 # 3. 交互式终端界面（⏳ Phase 1c）
 aic tui
 
-# 4. 蓝图静态校验与工具集（✅ 已实现 check，支持短别名 bp）
+# 4. 蓝图静态校验、逐张终端预览与 2Hz 离散仿真验厂（✅ 已实现，支持短别名 bp）
 aic blueprint check blueprints/wuling
-aic bp check blueprints/valley_iv/hub.json
+aic bp preview blueprints/wuling [--layer auto|ground|pipe|power] [--crop x,y,w,h] [--ascii]
+aic bp sim blueprints/wuling --duration 60m --warmup 10m --policy out-before-in
 
-# 5. 真实离散仿真与验厂压测（✅ 已实现）
-aic sim blueprints/wuling --duration 60m --warmup 10m --policy out-before-in
-
-# 6. 启动 API 与前端服务（⏳ Phase 3）
+# 5. 启动 API 与前端服务（⏳ Phase 3）
 aic serve --port 3001
 ```
 
@@ -116,7 +118,8 @@ aic serve --port 3001
 ### Phase 2：真实 2D 蓝图校验与离散仿真验厂（✅ 核心已打通）
 - [x] 补齐全量建筑与精确物理端口定义（含倒置后缀命名规范），沉淀四号谷地 4 座基地与武陵 3 座基地的纯内部 ID 极简 JSON 蓝图（`blueprints/`）。
 - [x] 实现 `aic-sim`（双层空间碰撞校验、多基地网格拓扑编译、桥接器双通道/分合流仲裁/10s 限流窗/多通道反应池/明晦衡阵列与 2Hz 三阶段离散 Tick）。
-- [x] 实现 `aic blueprint check`（短别名 `bp`）与 `aic sim`，完成四号谷地与武陵毕业基建多基地联合仿真验厂。
+- [x] 独立 `aic-blueprint` 插件 crate（解耦基地实景 `BaseFactory` 与可复用相对坐标蓝图模板 `Blueprint`，提供 `stamp`/`capture`/`rotate_cw` 与目录加载器）。
+- [x] 实现 `aic blueprint check | preview | sim`（短别名 `bp`），将 `aic-sim` 收敛为纯游戏仿真内核库；终端预览默认按层分图纵向输出，完成四号谷地与武陵毕业蓝图联合仿真验厂。
 
 ### Phase 3：API 联调与 Web 可视化沙盒（⏳ 规划中）
 - [ ] 在 `aic-server` 中接入 `axum` + `sqlx`（内置 SQLite）暴露 REST / WebSocket 接口。

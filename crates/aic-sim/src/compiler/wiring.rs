@@ -14,10 +14,10 @@ use crate::compiler::schema::{
     CompiledNode, CompiledRegion, DeviceBehavior, Endpoint, LogisticsNodeKind,
 };
 use crate::error::SimError;
-use crate::blueprint::geometry::WorldRect;
-use crate::blueprint::{
-    BaseBlueprint, BuildingPlacement, PathSegment, blueprint_validate, collect_power_ranges,
-    expand_path, range_matches_footprint, resolve_building_mode,
+use crate::factory::geometry::WorldRect;
+use crate::factory::{
+    BaseFactory, BuildingPlacement, PathSegment, collect_power_ranges, expand_path,
+    factory_validate, range_matches_footprint, resolve_building_mode,
 };
 
 /// 网格端口索引表：键为 `(世界 X, 世界 Y, 朝向)`，值为对应物流或设备端点。
@@ -82,7 +82,7 @@ impl BaseWireContext {
     }
 }
 
-/// 校验并编译同一地区下的一座或多座基地蓝图，产出扁平仿真拓扑与调度表。
+/// 校验并编译同一地区下的一座或多座基地工厂，产出扁平仿真拓扑与调度表。
 ///
 /// 编译流程：
 /// 1. 逐座基地执行静态校验、合并冷启动仓库配置，并编译其设备、物流节点与空间关系；
@@ -90,10 +90,10 @@ impl BaseWireContext {
 /// 3. 汇总取货口索引、热能发电站索引以及发电站连通状态。
 pub fn region_compile(
     region: RegionId,
-    bases: &[(&BaseAreaDef, &BaseBlueprint)],
+    bases: &[(&BaseAreaDef, &BaseFactory)],
 ) -> Result<CompiledRegion, SimError> {
     if bases.is_empty() {
-        return Err(SimError::EmptyRegionBlueprint);
+        return Err(SimError::EmptyRegionFactory);
     }
 
     let mut base_infos = Vec::with_capacity(bases.len());
@@ -105,8 +105,8 @@ pub fn region_compile(
     let mut total_cells: usize = 0;
 
     // 1. 逐座基地执行静态校验与局部拓扑编译。
-    for (base_idx, &(base_def, blueprint)) in bases.iter().enumerate() {
-        let report = blueprint_validate(base_def, blueprint)?;
+    for (base_idx, &(base_def, factory)) in bases.iter().enumerate() {
+        let report = factory_validate(base_def, factory)?;
         if !report.is_valid() {
             return Err(SimError::ValidationFailed {
                 zone: base_def.zone.to_string(),
@@ -125,7 +125,7 @@ pub fn region_compile(
         });
 
         // 合并各基地声明的冷启动共享仓库库存（同物品取较大值，避免重复叠加）。
-        for (&item, &count) in &blueprint.initial_warehouse {
+        for (&item, &count) in &factory.initial_warehouse {
             let entry = initial_warehouse.entry(item).or_insert(0);
             *entry = (*entry).max(count);
         }
@@ -133,7 +133,7 @@ pub fn region_compile(
         base_compile(
             base_idx,
             base_def,
-            blueprint,
+            factory,
             &mut total_cells,
             &mut nodes,
             &mut devices,
@@ -191,7 +191,7 @@ pub fn region_compile(
 fn base_compile(
     base_idx: usize,
     base_def: &BaseAreaDef,
-    blueprint: &BaseBlueprint,
+    factory: &BaseFactory,
     total_cells: &mut usize,
     nodes: &mut Vec<CompiledNode>,
     devices: &mut Vec<CompiledDevice>,
@@ -204,7 +204,7 @@ fn base_compile(
     compile_buildings(
         base_idx,
         base_def,
-        blueprint,
+        factory,
         total_cells,
         nodes,
         devices,
@@ -216,7 +216,7 @@ fn base_compile(
         base_idx,
         base_def.zone,
         ChannelKind::Belt,
-        &blueprint.belts,
+        &factory.belts,
         total_cells,
         nodes,
         &mut ctx,
@@ -225,7 +225,7 @@ fn base_compile(
         base_idx,
         base_def.zone,
         ChannelKind::Pipe,
-        &blueprint.pipes,
+        &factory.pipes,
         total_cells,
         nodes,
         &mut ctx,
@@ -250,7 +250,7 @@ fn base_compile(
     wire_layer_edges(&ctx.pipe_out, &ctx.pipe_in, nodes, devices);
 
     // 5. 绑定协议储存箱出料状态、暗管配对、气体环境覆盖与 5×5 阵列传送带格槽。
-    finalize_base_links(base_idx, blueprint, devices, conduit_links, formations, &ctx);
+    finalize_base_links(base_idx, factory, devices, conduit_links, formations, &ctx);
     Ok(())
 }
 
@@ -258,15 +258,15 @@ fn base_compile(
 fn compile_buildings(
     base_idx: usize,
     base_def: &BaseAreaDef,
-    blueprint: &BaseBlueprint,
+    factory: &BaseFactory,
     total_cells: &mut usize,
     nodes: &mut Vec<CompiledNode>,
     devices: &mut Vec<CompiledDevice>,
     ctx: &mut BaseWireContext,
 ) -> Result<(), SimError> {
-    let power_ranges = collect_power_ranges(blueprint);
+    let power_ranges = collect_power_ranges(factory);
 
-    for b in &blueprint.buildings {
+    for b in &factory.buildings {
         let mode = resolve_building_mode(base_def.zone, b)?;
         let def = CATALOG.building(b.kind);
 
@@ -471,7 +471,7 @@ fn compile_path_segments(
 /// 完成单座基地连线后的二次绑定：协议储存箱出料标志、暗管配对、气体环境覆盖与阵列投影区。
 fn finalize_base_links(
     base_idx: usize,
-    blueprint: &BaseBlueprint,
+    factory: &BaseFactory,
     devices: &mut [CompiledDevice],
     conduit_links: &mut Vec<CompiledConduitLink>,
     formations: &mut Vec<CompiledFormationZone>,
@@ -495,7 +495,7 @@ fn finalize_base_links(
     }
 
     // 2. 将基地内部暗管配对坐标解析为设备索引对，按进出口较小端口数确定单拍吞吐。
-    for &[from_pos, to_pos] in &blueprint.conduits {
+    for &[from_pos, to_pos] in &factory.conduits {
         if let (Some(&inlet_device), Some(&outlet_device)) = (
             ctx.conduit_dev_by_pos.get(&from_pos),
             ctx.conduit_dev_by_pos.get(&to_pos),
