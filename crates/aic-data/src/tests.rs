@@ -5,7 +5,10 @@
 
 use std::collections::HashSet;
 
-use crate::{BuildingId, CATALOG, ItemId, RecipeId, RegionId, WarehouseBusSpec, buildings, recipes};
+use crate::{
+    BuildingId, CATALOG, FORMATION_RULES, FormationPhase, ItemId, RecipeId, RecipeKind, RegionId,
+    WarehouseBusSpec, buildings, recipes,
+};
 
 /// 校验所有 ItemId 枚举项与 ITEM_GROUPS 表一一对应且无重复。
 #[test]
@@ -51,10 +54,97 @@ fn all_buildings_exist_with_valid_ports() {
                 );
             }
         }
-        if let Some(cov) = b.coverage {
-            let _ = CATALOG.recipe(cov.maintenance_recipe);
+        if let Some((cap, maint)) = b.planning_emitter_info() {
+            assert!(cap > 0, "环境发射器 {:?} 的规划覆盖参考数必须大于 0", b.id);
+            let maint_recipe = CATALOG.recipe(maint);
+            assert!(
+                maint_recipe.kind.is_environment_maintenance(),
+                "环境发射器 {:?} 引用的维持配方 {:?} 必须为 EnvironmentMaintenance",
+                b.id,
+                maint
+            );
+        }
+        for r in b.ranges {
+            assert!(
+                r.rect.width > 0 && r.rect.height > 0,
+                "建筑 {:?} 的覆盖范围宽高必须大于 0",
+                b.id
+            );
         }
     }
+}
+
+/// 校验物品燃料属性与热能池发电配方一一对应，且功率与燃烧时长完全一致。
+#[test]
+fn item_fuels_match_power_generation_recipes() {
+    let mut fuel_items: HashSet<ItemId> = CATALOG
+        .items()
+        .filter(|i| i.fuel.is_some())
+        .map(|i| i.id)
+        .collect();
+    assert!(!fuel_items.is_empty(), "应至少存在一种燃料物品");
+
+    for r in CATALOG.recipes() {
+        if let RecipeKind::PowerGeneration { power_w } = r.kind {
+            assert_eq!(r.inputs.len(), 1, "发电配方 {:?} 应恰好消耗 1 种燃料", r.id);
+            let item = CATALOG.item(r.inputs[0].item);
+            let spec = item.fuel.unwrap_or_else(|| {
+                panic!("发电配方 {:?} 消耗的物品 {:?} 未声明 fuel 属性", r.id, item.id)
+            });
+            assert_eq!(
+                spec.power_w, power_w,
+                "物品 {:?} 与配方 {:?} 的发电功率不一致",
+                item.id, r.id
+            );
+            assert_eq!(
+                spec.burn_secs as f64, r.duration_secs,
+                "物品 {:?} 与配方 {:?} 的燃烧时长不一致",
+                item.id, r.id
+            );
+            assert!(
+                fuel_items.remove(&item.id),
+                "物品 {:?} 存在重复的发电配方 {:?}",
+                item.id,
+                r.id
+            );
+        }
+    }
+    assert!(
+        fuel_items.is_empty(),
+        "存在声明了 fuel 属性但缺少发电配方的物品：{fuel_items:?}"
+    );
+}
+
+/// 校验阵列原地转化静态规则表完整覆盖三类相位，且转化前后均为固态物品。
+#[test]
+fn formation_rules_cover_all_phases_and_valid_solids() {
+    for phase in [
+        FormationPhase::Light,
+        FormationPhase::Dark,
+        FormationPhase::Equilibrium,
+    ] {
+        let rule = crate::formation_rule(phase);
+        assert!(rule.period_secs > 0, "阵列相位 {:?} 周期必须大于 0", phase);
+        assert!(
+            !rule.layer_ratios_pct.is_empty(),
+            "阵列相位 {:?} 缺少叠层比例",
+            phase
+        );
+        assert!(
+            !rule.conversions.is_empty(),
+            "阵列相位 {:?} 缺少物品转化映射",
+            phase
+        );
+        for &(from, to) in rule.conversions {
+            assert!(
+                CATALOG.item(from).form.is_solid() && CATALOG.item(to).form.is_solid(),
+                "阵列转化 {:?} -> {:?} 必须均为固态物品",
+                from,
+                to
+            );
+        }
+    }
+    assert_eq!(FORMATION_RULES.len(), 3);
 }
 
 /// 校验所有配方均唯一注册，周期为正，且设备、模式、输入输出引用有效。
@@ -378,4 +468,60 @@ fn composite_recipes_are_valid_and_unique() {
             net_primary
         );
     }
+}
+
+/// 校验物品形态、建筑开关/电力特性与阵列叠层查询辅助方法的边界语义。
+#[test]
+fn schema_helper_methods_enforce_domain_invariants() {
+    // 1. 固态物品携带堆叠上限，液/气态返回 None。
+    let solid_def = CATALOG.item(ItemId::OriginiumOre);
+    assert_eq!(solid_def.matter(), crate::ItemMatter::Solid);
+    assert_eq!(solid_def.stack(), Some(50));
+    let liquid_def = CATALOG.item(ItemId::WaterClean);
+    assert_eq!(liquid_def.matter(), crate::ItemMatter::Liquid);
+    assert_eq!(liquid_def.stack(), None);
+    let gas_def = CATALOG.item(ItemId::Inergen);
+    assert_eq!(gas_def.matter(), crate::ItemMatter::Gas);
+    assert_eq!(gas_def.stack(), None);
+
+    // 2. 建筑开关与供电特性：协议核心恒供 200W 且不可关闭；热能池与环境发射器可关闭但不耗电；物流与取存货口不可关闭。
+    let core = CATALOG.building(BuildingId::ProtocolCore);
+    assert_eq!(core.base_power_output(), 200);
+    assert_eq!(core.power_demand(), 0);
+    assert!(!core.can_disable());
+    assert!(!core.power.requires_grid());
+
+    for id in [
+        BuildingId::ThermalBank,
+        BuildingId::GasDispersingUnit,
+        BuildingId::ForgeOfLuminance,
+        BuildingId::ForgeOfLuminanceBipolar,
+    ] {
+        let def = CATALOG.building(id);
+        assert!(def.can_disable(), "设备 {:?} 应支持手动开关", id);
+        assert_eq!(def.power_demand(), 0, "设备 {:?} 不应耗电", id);
+    }
+    for id in [
+        BuildingId::WarehouseUnloader,
+        BuildingId::WarehouseLoader,
+        BuildingId::ConduitInlet,
+        BuildingId::ConduitOutlet,
+        BuildingId::BeltSplitter,
+    ] {
+        assert!(!CATALOG.building(id).can_disable(), "设施 {:?} 不应支持关闭开关", id);
+    }
+
+    // 3. 阵列叠层百分比边界：0 层为 0%，超出上限时钳位至最大层百分比。
+    let light = crate::formation_rule(FormationPhase::Light);
+    assert_eq!(light.ratio_pct_for_layers(0), 0);
+    assert_eq!(light.ratio_pct_for_layers(1), 20);
+    assert_eq!(light.ratio_pct_for_layers(4), 100);
+    assert_eq!(light.ratio_pct_for_layers(9), 100);
+    assert_eq!(light.convert(ItemId::Xiranite), Some(ItemId::Luminarite));
+    assert_eq!(light.convert(ItemId::OriginiumOre), None);
+
+    let eq = crate::formation_rule(FormationPhase::Equilibrium);
+    assert_eq!(eq.ratio_pct_for_layers(1), 40);
+    assert_eq!(eq.ratio_pct_for_layers(2), 80);
+    assert_eq!(eq.ratio_pct_for_layers(5), 80);
 }

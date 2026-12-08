@@ -7,7 +7,8 @@ use std::time::{Duration, Instant};
 
 use aic_data::{CATALOG, ItemMatter};
 use aic_sim::{
-    FullWarehousePolicy, SimOptions, SimReport, TICKS_PER_SEC, region_simulate_with_progress,
+    FullWarehousePolicy, PowerMode, SimOptions, SimReport, TICKS_PER_SEC,
+    region_simulate_with_progress,
 };
 use anyhow::{Context, Result, bail};
 
@@ -33,6 +34,11 @@ fn run_sim(args: SimRunArgs) -> Result<()> {
         "strict" => FullWarehousePolicy::SinglePassStrict,
         other => bail!("未知满仓边界策略：{other}（可选：out-before-in | converge | strict）"),
     };
+    let power_mode = match args.power_mode.as_str() {
+        "strict" => PowerMode::Strict,
+        "infinite" => PowerMode::Infinite,
+        other => bail!("未知电力仿真模式：{other}（可选：strict | infinite）"),
+    };
 
     let (region_id, entries) = load_region_layouts(&args.path, args.region.as_deref(), None)?;
     let pairs: Vec<_> = entries.iter().map(|(b, l)| (*b, l)).collect();
@@ -46,6 +52,7 @@ fn run_sim(args: SimRunArgs) -> Result<()> {
         SimOptions {
             duration_secs,
             warmup_secs,
+            power_mode,
             warehouse_policy,
             ..SimOptions::default()
         },
@@ -206,7 +213,7 @@ fn render_sim_report(report: &SimReport, elapsed_ms: f64) -> String {
         if def.category != aic_data::ItemCategory::NaturalResource {
             continue;
         }
-        let matter = match def.matter {
+        let matter = match def.matter() {
             ItemMatter::Solid => "固态",
             ItemMatter::Liquid => "液态",
             ItemMatter::Gas => "气态",

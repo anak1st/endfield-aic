@@ -7,19 +7,19 @@ use crate::common::{GameVersion, ItemAmount, RateAmount};
 use crate::items::ItemId;
 use crate::recipes::RecipeId;
 
-/// 配方所需的环境域类别（气体环境或明晦投影）。
+/// 配方所需的环境域类别。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EnvironmentKind {
-    /// 惰气环境（由气体散布机提供）。
+    /// 惰气环境。
     InertGas,
-    /// 酸气环境（由气体散布机提供）。
+    /// 酸气环境。
     AcidGas,
-    /// 单侧明投影（由明晦炉/分影明晦炉提供）。
+    /// 单侧明投影。
     LightProjection,
-    /// 单侧晦投影（由明晦炉/分影明晦炉提供）。
+    /// 单侧晦投影。
     DarkProjection,
-    /// 明 + 晦双侧投影（由分影明晦炉提供）。
+    /// 明晦双侧投影。
     DualProjection,
 }
 
@@ -34,22 +34,121 @@ pub struct EnvironmentRequirement {
     pub units: u8,
 }
 
-/// 配方的功能大类（辅助区分源头采集、加工、阵列、发电与环境维持）。
+/// 阵列投影区的合成相位类型。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FormationPhase {
+    /// 纯明投影叠加相位。
+    Light,
+    /// 纯晦投影叠加相位。
+    Dark,
+    /// 明晦同时叠加的平衡相位。
+    Equilibrium,
+}
+
+/// 单个阵列相位的周期转化规则。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct FormationPhaseRule {
+    /// 对应的阵列相位。
+    pub phase: FormationPhase,
+    /// 周期性原地转化结算间隔（秒）。
+    pub period_secs: u16,
+    /// 按叠加层数（1-based，超出切片长度时取末项）对应的转化百分比。
+    pub layer_ratios_pct: &'static [u8],
+    /// 原地转化映射：`(原始物品, 转化后物品)`。
+    pub conversions: &'static [(ItemId, ItemId)],
+}
+
+impl FormationPhaseRule {
+    /// 根据叠加层数返回对应的转化百分比（层数为 0 时返回 0）。
+    pub const fn ratio_pct_for_layers(&self, layers: usize) -> u8 {
+        if layers == 0 || self.layer_ratios_pct.is_empty() {
+            return 0;
+        }
+        let idx = if layers >= self.layer_ratios_pct.len() {
+            self.layer_ratios_pct.len() - 1
+        } else {
+            layers - 1
+        };
+        self.layer_ratios_pct[idx]
+    }
+
+    /// 查找指定物品在该相位下的原地转化目标。
+    pub fn convert(&self, item: ItemId) -> Option<ItemId> {
+        self.conversions
+            .iter()
+            .find_map(|&(from, to)| (from == item).then_some(to))
+    }
+}
+
+/// 环境维持配方激活后向外提供的环境域类型。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EnvironmentEmission {
+    /// 气体环境域。
+    Gas(EnvironmentKind),
+    /// 明晦投影环境域。
+    LuminanceProjection,
+}
+
+/// 配方的功能大类与语义载荷。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RecipeKind {
-    /// 源头资源采集（矿机、水泵、气泵）。
+    /// 源头资源采集。
     Extraction,
     /// 常规设备加工制造。
     Crafting,
-    /// 传送带穿过阵列区域的原地概率/特性转化。
-    Formation,
-    /// 热能池燃烧发电。
-    PowerGeneration,
+    /// 传送带穿过阵列区域的原地转化。
+    Formation {
+        /// 对应的阵列相位类型。
+        phase: FormationPhase,
+    },
+    /// 燃料燃烧发电。
+    PowerGeneration {
+        /// 燃烧期间的额定发电功率（W）。
+        power_w: u32,
+    },
     /// 环境覆盖设备的周期性气体维持消耗。
-    EnvironmentMaintenance,
-    /// 废料/污水销毁处理。
+    EnvironmentMaintenance {
+        /// 激活后向外发射的环境域类型。
+        emits: EnvironmentEmission,
+    },
+    /// 废料或废液销毁处理。
     Disposal,
+}
+
+impl RecipeKind {
+    /// 是否为源头采集配方。
+    pub const fn is_extraction(self) -> bool {
+        matches!(self, Self::Extraction)
+    }
+
+    /// 是否为阵列原地转化配方。
+    pub const fn is_formation(self) -> bool {
+        matches!(self, Self::Formation { .. })
+    }
+
+    /// 是否为环境维持配方。
+    pub const fn is_environment_maintenance(self) -> bool {
+        matches!(self, Self::EnvironmentMaintenance { .. })
+    }
+
+    /// 返回发电配方的额定发电功率（非发电配方为 0）。
+    pub const fn power_output_w(self) -> u32 {
+        match self {
+            Self::PowerGeneration { power_w } => power_w,
+            _ => 0,
+        }
+    }
+
+    /// 返回环境维持配方向外发射的环境域类型。
+    pub const fn emitted_environment(self) -> Option<EnvironmentEmission> {
+        match self {
+            Self::EnvironmentMaintenance { emits } => Some(emits),
+            _ => None,
+        }
+    }
 }
 
 /// 配方静态定义。
@@ -63,17 +162,17 @@ pub struct RecipeDef {
     pub kind: RecipeKind,
     /// 该配方首次引入的游戏版本号（仅作记录，不用于优先级排序）。
     pub introduced_in: GameVersion,
-    /// 可执行该配方的设备列表（第一项为默认主设备，后续为兼容设备，如扩容反应池）。
+    /// 可执行该配方的设备列表（第一项为默认主设备，后续为兼容设备）。
     pub buildings: &'static [BuildingId],
-    /// 执行该配方时设备所处的运行模式（用于端口校验与审查展示）。
+    /// 执行该配方时设备所处的运行模式。
     pub building_mode: Option<BuildingMode>,
     /// 单次制作周期时长（秒）。
     pub duration_secs: f64,
-    /// 单周期原料输入列表（按实际产量线性缩放）。
+    /// 单周期原料输入列表。
     pub inputs: &'static [ItemAmount],
-    /// 单周期产物输出列表（含副产物与未转化返料）。
+    /// 单周期产物输出列表。
     pub outputs: &'static [ItemAmount],
-    /// 单台设备激活时的固定每分钟激活消耗（走 `ActivationInput` 激活口，例如 `6/min` 息壤气）。
+    /// 单台设备激活时的固定每分钟激活消耗。
     pub activation_inputs: &'static [RateAmount],
     /// 若该配方依赖外部环境域，则在此声明所需环境与发射设备。
     pub environment: Option<EnvironmentRequirement>,

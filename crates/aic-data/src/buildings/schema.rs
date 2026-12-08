@@ -1,4 +1,4 @@
-//! 建筑与设备领域数据结构定义（分类、模式、端口、溢流策略与环境覆盖）。
+//! 建筑与设备领域数据结构定义（电力特性、放置层、功能原型、空间覆盖与端口）。
 
 use serde::{Deserialize, Serialize};
 
@@ -6,19 +6,19 @@ use crate::buildings::BuildingId;
 use crate::common::{Direction, GameVersion};
 use crate::recipes::RecipeId;
 
-/// 游戏内官方设备运行模式（设备变体）。
+/// 游戏内官方设备运行模式。
 ///
-/// 同一设备在不同模式下会开放不同形态的物流端口（如精炼炉在液体模式下开放水管口）。
+/// 同一设备在不同模式下会开放不同形态的物流端口。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BuildingMode {
-    /// 基础模式（纯固体或常规模式）。
+    /// 基础模式。
     Normal,
-    /// 固体模式（如固气转化机气转固方向）。
+    /// 固体模式。
     Solid,
-    /// 液体模式（如精炼炉水洗、种植机水培、反应池等）。
+    /// 液体模式。
     Liquid,
-    /// 气体模式（如提纯机气态提纯、气体散布机、分影明晦炉等）。
+    /// 气体模式。
     Gas,
 }
 
@@ -60,10 +60,22 @@ pub enum PortKind {
 pub enum PortFlow {
     /// 工艺原料输入口（消耗速率随实际产量等比缩放）。
     Input,
-    /// 激活口（需持续通入指定流体/气体以激活设备运转，如固定 `6/min` 息壤气，端口本身仍遵循管道上限）。
+    /// 激活口（需持续通入指定流体/气体以激活设备运转，端口本身仍遵循管道上限）。
     ActivationInput,
     /// 产物输出口。
     Output,
+}
+
+/// 物理端口的可选逻辑槽位标签，用于标识多产物输出口的对应通道。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PortTag {
+    /// 第一路流体输出口。
+    FluidA,
+    /// 第二路流体输出口。
+    FluidB,
+    /// 固体输出口。
+    Solid,
 }
 
 /// 建筑本地坐标系 `(0..width, 0..height)` 内的单个物理端口定义。
@@ -77,13 +89,15 @@ pub struct PortDef {
     pub dir: Direction,
     /// 通道类型（传送带或管道）。
     pub kind: PortKind,
-    /// 功能流向（原料输入 / 激活口 / 产物输出）。
+    /// 功能流向（原料输入、激活输入或产物输出）。
     pub flow: PortFlow,
-    /// 若为 `Some(mode)`，表示该端口仅在设备切换至对应模式时启用；`None` 表示全模式通用。
+    /// 若为 `Some(mode)`，表示该端口仅在该运行模式下启用；`None` 表示全模式通用。
     pub mode: Option<BuildingMode>,
+    /// 可选逻辑槽位标签。
+    pub tag: Option<PortTag>,
 }
 
-/// 明晦投影相位类型（用于明晦炉与分影明晦炉的单侧投影配置）。
+/// 明晦投影相位类型。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ProjectionKind {
@@ -93,27 +107,243 @@ pub enum ProjectionKind {
     Dark,
 }
 
-/// 设备输出缓冲满时的通用阻塞处理策略。
+/// 建筑的电力与手动开关特性。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum OverflowPolicy {
-    /// 标准阻塞：下游堵满时设备停机等待输出槽腾空。
-    Block,
-    /// 自动处理复数配方阻塞：达到阻塞阈值时自动清空溢流缓存（如扩容反应池、废料处理机）。
-    AutoClear,
+pub enum PowerProfile {
+    /// 无源且不支持手动开关的建筑。
+    Passive,
+    /// 不耗电但支持手动开关的受控建筑。
+    SwitchablePassive,
+    /// 耗电受控建筑：开启并接入电网时恒定消耗额定功率，支持手动开关。
+    Consumer {
+        /// 额定耗电功率（W）。
+        demand_w: u32,
+    },
+    /// 燃料发电建筑：自身不耗电、支持手动开关，按燃烧配方动态发电。
+    Generator,
+    /// 固定供电源：恒定提供基础发电功率，无开关且不可拆除。
+    BaseSupply {
+        /// 恒定基础发电功率（W）。
+        output_w: u32,
+    },
 }
 
-/// 区域覆盖类环境设备（如气体散布机、分影明晦炉）的通用覆盖元数据。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct EnvironmentCoverage {
-    /// 沿 X 轴向外延伸的网格覆盖距离（用于 2D 仿真范围扫描）。
-    pub reach_x: u8,
-    /// 沿 Y 轴向外延伸的网格覆盖距离（用于 2D 仿真范围扫描）。
-    pub reach_y: u8,
-    /// 静态规划阶段单座环境设备默认可覆盖的标准受控设备数参考值。
-    pub planning_capacity: u8,
-    /// 该环境设备激活时自身执行的周期性维持配方。
-    pub maintenance_recipe: RecipeId,
+impl PowerProfile {
+    /// 是否支持手动开关（`disabled`）。
+    pub const fn can_disable(self) -> bool {
+        matches!(
+            self,
+            Self::SwitchablePassive | Self::Consumer { .. } | Self::Generator
+        )
+    }
+
+    /// 是否需要接入供电桩电网才能正常运行。
+    pub const fn requires_grid(self) -> bool {
+        matches!(self, Self::Consumer { .. })
+    }
+
+    /// 额定耗电功率（非耗电设备为 0）。
+    pub const fn demand_w(self) -> u32 {
+        match self {
+            Self::Consumer { demand_w } => demand_w,
+            _ => 0,
+        }
+    }
+
+    /// 恒定基础发电功率（非固定供电源为 0）。
+    pub const fn base_output_w(self) -> u32 {
+        match self {
+            Self::BaseSupply { output_w } => output_w,
+            _ => 0,
+        }
+    }
+}
+
+/// 建筑所处的双层网格放置层与高架管道跨越权限。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlacementLayer {
+    /// 地面层建筑，显式声明是否允许高架管道从上方跨越。
+    Ground {
+        /// 是否允许高架管道或管道功能件从该建筑正上方跨越。
+        allows_pipe_overhead: bool,
+    },
+    /// 高架管道层组件（管道及管道分流/汇流/桥接/准入）。
+    OverheadPipe,
+}
+
+impl PlacementLayer {
+    /// 是否位于高架管道层。
+    pub const fn is_pipe_layer(self) -> bool {
+        matches!(self, Self::OverheadPipe)
+    }
+
+    /// 地面层是否允许高架管道跨越。
+    pub const fn allows_pipe_overhead(self) -> bool {
+        matches!(
+            self,
+            Self::Ground {
+                allows_pipe_overhead: true
+            }
+        )
+    }
+}
+
+/// 建筑本地坐标下的空间覆盖矩形（以建筑左上角 `(0, 0)`、旋转角 `0°` 为基准）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct LocalRect {
+    /// 矩形左上角相对建筑左上角的本地 X 偏移（可为负值）。
+    pub x: i8,
+    /// 矩形左上角相对建筑左上角的本地 Y 偏移（可为负值）。
+    pub y: i8,
+    /// 矩形覆盖宽度（格数）。
+    pub width: u8,
+    /// 矩形覆盖高度（格数）。
+    pub height: u8,
+}
+
+/// 空间覆盖范围与目标对象的几何判定方式。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RangeMatch {
+    /// 与目标建筑占地任意一格相交即命中。
+    Intersects,
+    /// 目标建筑占地完整落入范围内才命中。
+    Contains,
+    /// 匹配落入该矩形内的地面传送带格槽。
+    BeltCells,
+}
+
+/// 空间覆盖范围承载的功能效果。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RangeEffect {
+    /// 电网供电范围。
+    PowerGrid,
+    /// 气体扩散环境范围。
+    GasField,
+    /// 明晦投影槽位（按建筑实例 `projections` 列表下标对应各侧投影区）。
+    LuminanceProjection {
+        /// 对应的投影相位配置槽位下标（0 为主投影侧，1 为副投影侧）。
+        slot: u8,
+    },
+}
+
+/// 建筑的声明式空间影响范围。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct BuildingRange {
+    /// 旋转角 `0°` 下的本地覆盖矩形。
+    pub rect: LocalRect,
+    /// 与目标对象之间的几何命中判定方式。
+    pub match_rule: RangeMatch,
+    /// 该范围承载的功能效果。
+    pub effect: RangeEffect,
+}
+
+/// 1×1 物流通道组件的功能类型。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LogisticsKind {
+    /// 普通传送带或管道路径段。
+    Path,
+    /// 1 进 3 出分流器。
+    Splitter,
+    /// 3 进 1 出汇流器。
+    Converger,
+    /// 十字正交双通道桥接器。
+    Connector,
+    /// 1 进 1 出准入口（过滤/限流/定量通行）。
+    Admission,
+}
+
+/// 暗管端点的流向角色。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConduitFlow {
+    /// 暗管入口（收料送往配对出口或向外排污）。
+    Inlet,
+    /// 暗管出口（从配对入口收料或从基地外注料）。
+    Outlet,
+}
+
+/// 仓库存取类建筑的接口角色。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WarehouseRole {
+    /// 基地核心总仓与常驻基础供电源。
+    Core,
+    /// 共享总仓出货口。
+    Unloader,
+    /// 共享总仓入货口。
+    Loader,
+    /// 本地多槽缓冲箱，无线开启时按固定周期上传滞留物品。
+    Stash {
+        /// 独立缓存槽位格数。
+        slot_count: u8,
+        /// 单槽堆叠上限。
+        slot_cap: u32,
+        /// 无线传输模式下的周期性上传间隔（秒）。
+        upload_interval_secs: u16,
+    },
+    /// 终极产物交付端口。
+    RebuildingSupply,
+}
+
+/// 建筑的核心功能原型。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BuildingRole {
+    /// 纯结构或基建设施，不参与物品搬运。
+    Infrastructure,
+    /// 1×1 物流通道组件。
+    Logistics {
+        /// 所属物流通道类型（传送带或管道）。
+        channel: PortKind,
+        /// 具体功能件类型。
+        kind: LogisticsKind,
+    },
+    /// 常规单通道生产设备，拥有独立输入与输出缓存。
+    Machine {
+        /// 单格缓存最大堆叠数。
+        slot_cap: u32,
+        /// 输入缓存最大独立物品槽数。
+        max_input_slots: u8,
+        /// 输出缓存最大独立物品槽数。
+        max_output_slots: u8,
+    },
+    /// 共享缓存多通道反应设备，可并发执行多条配方并在达到阻塞通道阈值时清槽。
+    Reactor {
+        /// 单格缓存最大堆叠数。
+        slot_cap: u32,
+        /// 共享缓冲槽数兼最大并发配方通道数。
+        max_channels: u8,
+        /// 输出阻塞通道数达到该阈值时清空缓冲槽；`None` 表示不清槽。
+        auto_clear_blocked_channels: Option<u8>,
+    },
+    /// 燃料热能发电设备。
+    ThermalGenerator {
+        /// 燃料输入缓存单槽最大堆叠数。
+        slot_cap: u32,
+    },
+    /// 区域环境发射器。
+    EnvironmentEmitter {
+        /// 静态规划时的默认参考覆盖台数。
+        planning_capacity: u8,
+        /// 静态规划时的默认环境维持配方。
+        default_maintenance_recipe: RecipeId,
+    },
+    /// 共享总仓接口。
+    Warehouse(WarehouseRole),
+    /// 流体/气体暗管端点。
+    Conduit {
+        /// 暗管端点的流向角色（入口或出口）。
+        flow: ConduitFlow,
+    },
+    /// 源头资源开采设备。
+    Extractor,
+    /// 抽象阵列转化虚拟节点。
+    VirtualFormation,
 }
 
 /// 建筑或物流组件静态定义。
@@ -133,21 +363,57 @@ pub struct BuildingDef {
     pub width: u8,
     /// 占地高度（格数）。
     pub height: u8,
-    /// 额定耗电功率（不含发电量）。
-    pub power_usage: u32,
-    /// 额定发电功率（非发电设备为 0）。
-    pub power_output: u32,
+    /// 电力与手动开关特性。
+    pub power: PowerProfile,
+    /// 放置网格层与高架管道跨越权限。
+    pub layer: PlacementLayer,
+    /// 建筑核心功能原型。
+    pub role: BuildingRole,
     /// 物理端口列表（坐标位于 `0..width` × `0..height` 范围内）。
     pub ports: &'static [PortDef],
-    /// 若为环境覆盖设备，则提供其覆盖范围与维持配方元数据。
-    pub coverage: Option<EnvironmentCoverage>,
-    /// 输出满时的阻塞策略。
-    pub overflow: OverflowPolicy,
+    /// 声明式空间覆盖范围列表。
+    pub ranges: &'static [BuildingRange],
 }
 
 impl BuildingDef {
     /// 返回设备的默认运行模式（即支持列表首项）。
     pub const fn default_mode(&self) -> BuildingMode {
         self.modes[0]
+    }
+
+    /// 额定耗电功率（W）。
+    pub const fn power_demand(&self) -> u32 {
+        self.power.demand_w()
+    }
+
+    /// 恒定基础发电功率（W，非协议核心为 0）。
+    pub const fn base_power_output(&self) -> u32 {
+        self.power.base_output_w()
+    }
+
+    /// 是否支持手动关闭开关（`disabled`）。
+    pub const fn can_disable(&self) -> bool {
+        self.power.can_disable()
+    }
+
+    /// 是否位于高架管道层。
+    pub const fn is_pipe_layer(&self) -> bool {
+        self.layer.is_pipe_layer()
+    }
+
+    /// 是否允许高架管道从上方跨越。
+    pub const fn allows_pipe_overhead(&self) -> bool {
+        self.layer.allows_pipe_overhead()
+    }
+
+    /// 若为环境域发射器，返回 `(规划参考覆盖台数, 默认维持配方)`。
+    pub const fn planning_emitter_info(&self) -> Option<(u8, RecipeId)> {
+        match self.role {
+            BuildingRole::EnvironmentEmitter {
+                planning_capacity,
+                default_maintenance_recipe,
+            } => Some((planning_capacity, default_maintenance_recipe)),
+            _ => None,
+        }
     }
 }

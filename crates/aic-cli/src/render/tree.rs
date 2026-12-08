@@ -369,7 +369,7 @@ fn push_tree_rows(
     } else {
         let is_formation = node
             .recipe
-            .is_some_and(|rid| aic_data::CATALOG.recipe(rid).kind == aic_data::RecipeKind::Formation);
+            .is_some_and(|rid| aic_data::CATALOG.recipe(rid).kind.is_formation());
         match (&node.building_name, node.machines) {
             (Some(b), Some(m)) if is_formation => format!("{b} · {} 带", fmt_num(m / 5.0)),
             (Some(b), Some(m)) => format!("{b} x{}", fmt_num(m)),

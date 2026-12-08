@@ -1,0 +1,483 @@
+//! Phase B：按逆拓扑推拉分层调度表推进全网物流与设备端口收发。
+
+use aic_data::{CATALOG, ItemId, ItemMatter, PortFlow, PortKind};
+
+use crate::compiler::{ChannelKind, DeviceBehavior, Endpoint, TransferAction};
+use crate::world::{CONDUIT_BUFFER_CAP, FullWarehousePolicy, SimWorld};
+
+/// 按预编译的逆拓扑推拉分层调度表执行单拍全网物流搬运。
+///
+/// 执行步骤：
+/// 1. 若满仓策略为 `OutBeforeIn`，先推一轮仓库取货口，为同拍后续入仓腾出边界空位；
+/// 2. 顺序执行逆拓扑推拉分层主调度表（先下游后上游，同层内按阻尼/放置序竞争）；
+/// 3. 执行纯物流闭环回边补偿表，防止紧环管道因单向扫描掉速；
+/// 4. 若满仓策略为 `MultiPassConverge`，再重扫一轮主调度表以收敛边界交互。
+pub(super) fn tick_transfer(world: &mut SimWorld<'_>) {
+    if world.options.warehouse_policy == FullWarehousePolicy::OutBeforeIn {
+        for i in 0..world.compiled.unloader_devices.len() {
+            let dev_idx = world.compiled.unloader_devices[i];
+            transfer_push_device(world, dev_idx);
+        }
+    }
+
+    let sched_len = world.compiled.transfer_schedule.len();
+    for i in 0..sched_len {
+        let action = world.compiled.transfer_schedule[i];
+        execute_transfer_action(world, action);
+    }
+
+    let cyc_len = world.compiled.cycle_followup_actions.len();
+    for i in 0..cyc_len {
+        let action = world.compiled.cycle_followup_actions[i];
+        execute_transfer_action(world, action);
+    }
+
+    if world.options.warehouse_policy == FullWarehousePolicy::MultiPassConverge {
+        for i in 0..sched_len {
+            let action = world.compiled.transfer_schedule[i];
+            execute_transfer_action(world, action);
+        }
+    }
+}
+
+/// 分发执行单条物流搬运调度原语。
+#[inline]
+fn execute_transfer_action(world: &mut SimWorld<'_>, action: TransferAction) {
+    match action {
+        TransferAction::NodeStep(nid) => {
+            transfer_step_node(world, nid);
+        }
+        TransferAction::ConvergerPull(nid) => {
+            transfer_pull_converger(world, nid);
+        }
+        TransferAction::DevicePush(dev_idx) => {
+            transfer_push_device(world, dev_idx);
+        }
+    }
+}
+
+/// 推进单个物流节点：将尾格推送至非汇流下游，并将多格路径段内部格槽从尾向头整体顺移。
+fn transfer_step_node(world: &mut SimWorld<'_>, nid: usize) -> bool {
+    let cnode = &world.compiled.nodes[nid];
+    let head = cnode.cell_offset;
+    let len = cnode.cell_len;
+    let tail = head + len - 1;
+    let period = cnode.channel.period_ticks();
+    let mut moved = false;
+
+    // 1. 尾格冷却归零时，按输出轮询游标尝试向非汇流下游推送。
+    if world.cells[tail].cooldown == 0
+        && let Some(item) = world.cells[tail].item
+    {
+        let out_len = cnode.outputs.len();
+        if out_len > 0 {
+            let cursor = world.nodes[nid].out_cursor % out_len;
+            for offset in 0..out_len {
+                let idx = (cursor + offset) % out_len;
+                let target = world.compiled.nodes[nid].outputs[idx];
+                if let Endpoint::Node(dst_nid) = target
+                    && world.compiled.nodes[dst_nid].kind.is_converger()
+                {
+                    continue;
+                }
+                if deliver_endpoint(world, target, item) {
+                    world.cells[tail].item = None;
+                    world.nodes[nid].out_cursor = (idx + 1) % out_len;
+                    moved = true;
+                    break;
+                }
+            }
+        }
+    }
+
+    // 2. 对多格连续路径段，从尾向头逐格推进冷却到期的物品。
+    if len > 1 {
+        for cell_idx in (head..tail).rev() {
+            if world.cells[cell_idx].cooldown == 0
+                && world.cells[cell_idx + 1].item.is_none()
+                && let Some(item) = world.cells[cell_idx].item
+            {
+                world.cells[cell_idx].item = None;
+                world.cells[cell_idx + 1].item = Some(item);
+                world.cells[cell_idx + 1].cooldown = period;
+                moved = true;
+            }
+        }
+    }
+
+    moved
+}
+
+/// 汇流器按轮询游标主动从上游输入口拉取 1 件物品进入空闲格槽。
+fn transfer_pull_converger(world: &mut SimWorld<'_>, dst_nid: usize) -> bool {
+    let dst_cell = world.compiled.nodes[dst_nid].cell_offset;
+    if world.cells[dst_cell].item.is_some() {
+        return false;
+    }
+    let n = world.compiled.nodes[dst_nid].inputs.len();
+    if n == 0 {
+        return false;
+    }
+    let cursor = world.nodes[dst_nid].in_cursor % n;
+
+    for offset in 0..n {
+        let idx = (cursor + offset) % n;
+        let src = world.compiled.nodes[dst_nid].inputs[idx];
+        if transfer_pull_endpoint(world, src, dst_nid) {
+            world.nodes[dst_nid].in_cursor = (idx + 1) % n;
+            return true;
+        }
+    }
+    false
+}
+
+/// 尝试令汇流器从指定上游端点（物流节点尾格或设备输出口）拉取 1 件可接收物品。
+fn transfer_pull_endpoint(world: &mut SimWorld<'_>, src: Endpoint, dst_nid: usize) -> bool {
+    let dst_period = world.compiled.nodes[dst_nid].channel.period_ticks();
+    match src {
+        Endpoint::Node(src_nid) => {
+            let src_node = &world.compiled.nodes[src_nid];
+            let src_tail = src_node.cell_offset + src_node.cell_len - 1;
+            if world.cells[src_tail].cooldown > 0 {
+                return false;
+            }
+            let Some(item) = world.cells[src_tail].item else {
+                return false;
+            };
+            if !node_can_accept(world, dst_nid, item) {
+                return false;
+            }
+            world.cells[src_tail].item = None;
+            node_accept(world, dst_nid, item, dst_period);
+            true
+        }
+        Endpoint::DevicePort { device, port } => {
+            if world.devices[device].port_cooldowns[port] > 0 {
+                return false;
+            }
+            let Some(item) = device_output_peek(world, device, port) else {
+                return false;
+            };
+            if !node_can_accept(world, dst_nid, item) {
+                return false;
+            }
+            device_output_take(world, device, port, item);
+            node_accept(world, dst_nid, item, dst_period);
+            let pkind = world.compiled.devices[device].ports[port].kind;
+            world.devices[device].port_cooldowns[port] = port_period_ticks(pkind);
+            true
+        }
+    }
+}
+
+/// 状态设备向非汇流输出口推送物品（按 `out_cursor` 轮询起点，多口有货时同拍并行）。
+fn transfer_push_device(world: &mut SimWorld<'_>, dev_idx: usize) -> bool {
+    let port_len = world.compiled.devices[dev_idx].ports.len();
+    if port_len == 0 {
+        return false;
+    }
+    let start = world.devices[dev_idx].out_cursor % port_len;
+    let mut moved = false;
+    let mut next_cursor = start;
+
+    for offset in 0..port_len {
+        let port_idx = (start + offset) % port_len;
+        let port = &world.compiled.devices[dev_idx].ports[port_idx];
+        if port.flow != PortFlow::Output {
+            continue;
+        }
+        let Some(target) = port.link else { continue };
+        if world.devices[dev_idx].port_cooldowns[port_idx] > 0 {
+            continue;
+        }
+        if let Endpoint::Node(dst_nid) = target
+            && world.compiled.nodes[dst_nid].kind.is_converger()
+        {
+            continue;
+        }
+        let Some(item) = device_output_peek(world, dev_idx, port_idx) else {
+            continue;
+        };
+        let pkind = port.kind;
+        if deliver_endpoint(world, target, item) {
+            device_output_take(world, dev_idx, port_idx, item);
+            world.devices[dev_idx].port_cooldowns[port_idx] = port_period_ticks(pkind);
+            next_cursor = (port_idx + 1) % port_len;
+            moved = true;
+        }
+    }
+    if moved {
+        world.devices[dev_idx].out_cursor = next_cursor;
+    }
+    moved
+}
+
+/// 探查设备指定输出口当前可送出的首件合法物品（不扣减库存）。
+///
+/// 会同时检查输出口可选的 `item_filter` 以及端口物理形态约束（传送带仅固态、管道仅液/气态）。
+fn device_output_peek(world: &SimWorld<'_>, dev_idx: usize, port_idx: usize) -> Option<ItemId> {
+    let dev = &world.compiled.devices[dev_idx];
+    let port = &dev.ports[port_idx];
+    let filter = port.item_filter;
+    let match_matter = |it: ItemId| -> bool {
+        if let Some(f) = filter
+            && it != f
+        {
+            return false;
+        }
+        let m = CATALOG.item(it).matter();
+        match port.kind {
+            PortKind::Belt => m == ItemMatter::Solid,
+            PortKind::Pipe => matches!(m, ItemMatter::Liquid | ItemMatter::Gas),
+        }
+    };
+
+    match &dev.behavior {
+        DeviceBehavior::WarehouseUnloader { item } => {
+            if world.warehouse[item.index()] > 0 && match_matter(*item) {
+                Some(*item)
+            } else {
+                None
+            }
+        }
+        DeviceBehavior::Machine { .. } => world.devices[dev_idx]
+            .outputs
+            .slots
+            .iter()
+            .find(|&&(it, c)| c > 0 && match_matter(it))
+            .map(|&(it, _)| it),
+        DeviceBehavior::Reactor {
+            candidate_recipes, ..
+        } => world.devices[dev_idx]
+            .inputs
+            .slots
+            .iter()
+            .find(|&&(it, c)| {
+                if c == 0 || !match_matter(it) {
+                    return false;
+                }
+                if filter.is_some() {
+                    return true;
+                }
+                candidate_recipes
+                    .iter()
+                    .any(|&rid| CATALOG.recipe(rid).outputs.iter().any(|o| o.item == it))
+            })
+            .map(|&(it, _)| it),
+        DeviceBehavior::ProtocolStash { .. } | DeviceBehavior::ConduitOutlet { .. } => {
+            world.devices[dev_idx]
+                .inputs
+                .slots
+                .iter()
+                .find(|&&(it, c)| c > 0 && match_matter(it))
+                .map(|&(it, _)| it)
+        }
+        _ => None,
+    }
+}
+
+/// 在下游确认接收后，从设备对应缓存或地区总仓中正式扣减 1 件已送出物品。
+fn device_output_take(world: &mut SimWorld<'_>, dev_idx: usize, _port_idx: usize, item: ItemId) {
+    match world.compiled.devices[dev_idx].behavior {
+        DeviceBehavior::WarehouseUnloader { .. } => {
+            world.warehouse[item.index()] -= 1;
+            if world.in_measure_window() {
+                world.metrics.warehouse_out[item.index()] += 1;
+            }
+        }
+        DeviceBehavior::Machine { .. } => {
+            world.devices[dev_idx].outputs.remove(item, 1);
+        }
+        DeviceBehavior::Reactor { .. }
+        | DeviceBehavior::ProtocolStash { .. }
+        | DeviceBehavior::ConduitOutlet { .. } => {
+            world.devices[dev_idx].inputs.remove(item, 1);
+        }
+        _ => {}
+    }
+}
+
+/// 向目标端点（物流节点头格或设备输入口）投递 1 件物品，返回是否成功接收。
+fn deliver_endpoint(world: &mut SimWorld<'_>, target: Endpoint, item: ItemId) -> bool {
+    match target {
+        Endpoint::Node(nid) => {
+            if !node_can_accept(world, nid, item) {
+                return false;
+            }
+            let period = world.compiled.nodes[nid].channel.period_ticks();
+            node_accept(world, nid, item, period);
+            true
+        }
+        Endpoint::DevicePort { device, port } => deliver_device(world, device, port, item),
+    }
+}
+
+/// 判定物流节点头格是否空闲，且满足准入口的物品过滤、10s 限流配额与定量上限约束。
+fn node_can_accept(world: &SimWorld<'_>, nid: usize, item: ItemId) -> bool {
+    let cnode = &world.compiled.nodes[nid];
+    let head = cnode.cell_offset;
+    if world.cells[head].item.is_some() {
+        return false;
+    }
+    if let Some(f) = cnode.item_filter
+        && item != f
+    {
+        return false;
+    }
+    let st = &world.nodes[nid];
+    if cnode.rate_limit_per_min.is_some() && st.window_quota == 0 {
+        return false;
+    }
+    if let Some(lim) = cnode.total_limit
+        && st.total_passed >= lim
+    {
+        return false;
+    }
+    true
+}
+
+/// 将物品正式写入物流节点头格、设置冷却周期，并扣减准入口限流/定量计数器。
+fn node_accept(world: &mut SimWorld<'_>, nid: usize, item: ItemId, period: u8) {
+    let cnode = &world.compiled.nodes[nid];
+    let head = cnode.cell_offset;
+    world.cells[head].item = Some(item);
+    world.cells[head].cooldown = period;
+    let st = &mut world.nodes[nid];
+    if cnode.rate_limit_per_min.is_some() {
+        st.window_quota = st.window_quota.saturating_sub(1);
+    }
+    if cnode.total_limit.is_some() {
+        st.total_passed = st.total_passed.saturating_add(1);
+    }
+}
+
+/// 尝试将 1 件物品投递至状态设备的指定输入口，按 `DeviceBehavior` 执行白名单与容量校验。
+///
+/// 特殊行为：
+/// - 反应池传送带输入口接收任意固态物品（不限于配方原料），管道输入口则按配方流体白名单过滤；
+/// - 协议储存箱采用多槽共用堆叠（`try_add_slotted`），即便电源关闭仍允许正常收料与出料。
+fn deliver_device(
+    world: &mut SimWorld<'_>,
+    dev_idx: usize,
+    port_idx: usize,
+    item: ItemId,
+) -> bool {
+    let dev = &world.compiled.devices[dev_idx];
+    let port = &dev.ports[port_idx];
+    if world.devices[dev_idx].port_cooldowns[port_idx] > 0 {
+        return false;
+    }
+    let measure = world.in_measure_window();
+    let cd = port_period_ticks(port.kind);
+
+    let accepted = match &dev.behavior {
+        DeviceBehavior::WarehouseLoader => {
+            let idx = item.index();
+            if world.warehouse[idx] < world.warehouse_cap {
+                world.warehouse[idx] += 1;
+                if measure {
+                    world.metrics.warehouse_in[idx] += 1;
+                }
+                true
+            } else {
+                if measure {
+                    world.metrics.warehouse_full_rejects[idx] += 1;
+                }
+                false
+            }
+        }
+        DeviceBehavior::RebuildingSupplyPort => {
+            if measure {
+                world.metrics.rebuilding_delivered[item.index()] += 1;
+            }
+            true
+        }
+        DeviceBehavior::ProtocolStash {
+            slot_count,
+            slot_cap,
+            ..
+        } => world.devices[dev_idx]
+            .inputs
+            .try_add_slotted(item, 1, *slot_cap, *slot_count),
+        DeviceBehavior::ConduitInlet { sink } => {
+            if *sink {
+                if measure {
+                    world.metrics.external_sunk[item.index()] += 1;
+                }
+                true
+            } else {
+                world.devices[dev_idx]
+                    .inputs
+                    .try_add(item, 1, CONDUIT_BUFFER_CAP, 8)
+            }
+        }
+        DeviceBehavior::EnvironmentEmitter {
+            accepted_gases,
+            slot_cap,
+            ..
+        } => {
+            accepted_gases[item.index()]
+                && world.devices[dev_idx]
+                    .activation
+                    .try_add(item, 1, *slot_cap, 2)
+        }
+        DeviceBehavior::ThermalGenerator {
+            accepted_fuels,
+            slot_cap,
+            ..
+        } => {
+            accepted_fuels[item.index()]
+                && world.devices[dev_idx]
+                    .inputs
+                    .try_add(item, 1, *slot_cap, 4)
+        }
+        DeviceBehavior::Reactor {
+            accepted_pipe_inputs,
+            slot_cap,
+            max_channels,
+            ..
+        } => {
+            let valid = match port.kind {
+                PortKind::Belt => CATALOG.item(item).form.is_solid(),
+                PortKind::Pipe => accepted_pipe_inputs[item.index()],
+            };
+            valid
+                && world.devices[dev_idx]
+                    .inputs
+                    .try_add(item, 1, *slot_cap, *max_channels)
+        }
+        DeviceBehavior::Machine {
+            accepted_inputs,
+            activation,
+            slot_cap,
+            max_input_slots,
+            ..
+        } => {
+            if port.flow == PortFlow::ActivationInput {
+                activation.is_some_and(|(act_item, _)| act_item == item)
+                    && world.devices[dev_idx]
+                        .activation
+                        .try_add(item, 1, *slot_cap, 1)
+            } else {
+                accepted_inputs[item.index()]
+                    && world.devices[dev_idx]
+                        .inputs
+                        .try_add(item, 1, *slot_cap, *max_input_slots)
+            }
+        }
+        _ => false,
+    };
+
+    if accepted {
+        world.devices[dev_idx].port_cooldowns[port_idx] = cd;
+    }
+    accepted
+}
+
+/// 返回指定物理端口类型的单件收发冷却周期（tick 数）。
+const fn port_period_ticks(kind: PortKind) -> u8 {
+    match kind {
+        PortKind::Belt => ChannelKind::Belt.period_ticks(),
+        PortKind::Pipe => ChannelKind::Pipe.period_ticks(),
+    }
+}

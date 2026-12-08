@@ -1,7 +1,7 @@
 //! 官方物品分类：工业产物（按四号谷地低→高，再武陵 v1.0 → v1.7 任务引入顺序排列）。
 
+use crate::items::presets::{gas, liquid, solid};
 use crate::items::{ItemCategory, ItemDef, ItemId};
-use crate::items::{gas, liquid, solid};
 
 /// 工业产物物品列表（各类中间材料、液体/气体产物、明晦产物、装备原件与工业组件）。
 pub const ITEMS: &[ItemDef] = &[

@@ -1,14 +1,16 @@
 use crate::buildings::{BuildingId, BuildingMode};
 use crate::common::{GameVersion, ItemAmount};
 use crate::items::ItemId;
-use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
+use crate::recipes::{EnvironmentEmission, EnvironmentKind, RecipeDef, RecipeId, RecipeKind};
 
 /// 气体散布机运行配方
 pub const RECIPES: &[RecipeDef] = &[
     RecipeDef {
         id: RecipeId::DisperseInergen,
         name: "气体散布（惰气）",
-        kind: RecipeKind::EnvironmentMaintenance,
+        kind: RecipeKind::EnvironmentMaintenance {
+            emits: EnvironmentEmission::Gas(EnvironmentKind::InertGas),
+        },
         introduced_in: GameVersion::V1_4,
         buildings: &[BuildingId::GasDispersingUnit],
         building_mode: Some(BuildingMode::Gas),
@@ -24,7 +26,9 @@ pub const RECIPES: &[RecipeDef] = &[
     RecipeDef {
         id: RecipeId::DisperseAcridgen,
         name: "气体散布（酸气）",
-        kind: RecipeKind::EnvironmentMaintenance,
+        kind: RecipeKind::EnvironmentMaintenance {
+            emits: EnvironmentEmission::Gas(EnvironmentKind::AcidGas),
+        },
         introduced_in: GameVersion::V1_4,
         buildings: &[BuildingId::GasDispersingUnit],
         building_mode: Some(BuildingMode::Gas),

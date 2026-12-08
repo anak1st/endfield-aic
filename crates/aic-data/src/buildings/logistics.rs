@@ -1,5 +1,11 @@
-use crate::buildings::{MODES_LIQUID_GAS, MODES_NORMAL, belt_in, belt_out, pipe_in, pipe_out};
-use crate::buildings::{BuildingCategory, BuildingDef, BuildingId, OverflowPolicy, PortDef};
+use crate::buildings::presets::{
+    LAYER_GROUND_PASSABLE, LAYER_PIPE, MODES_LIQUID_GAS, MODES_NORMAL, belt_in, belt_out, pipe_in,
+    pipe_out,
+};
+use crate::buildings::{
+    BuildingCategory, BuildingDef, BuildingId, BuildingRole, LogisticsKind, PortDef, PortKind,
+    PowerProfile,
+};
 use crate::common::{Direction, GameVersion};
 
 const PORTS_1X1_BELT: &[PortDef] = &[
@@ -72,11 +78,14 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_NORMAL,
         width: 1,
         height: 1,
-        power_usage: 0,
-        power_output: 0,
+        power: PowerProfile::Passive,
+        layer: LAYER_GROUND_PASSABLE,
+        role: BuildingRole::Logistics {
+            channel: PortKind::Belt,
+            kind: LogisticsKind::Path,
+        },
         ports: PORTS_1X1_BELT,
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
     BuildingDef {
         id: BuildingId::BeltSplitter,
@@ -86,11 +95,14 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_NORMAL,
         width: 1,
         height: 1,
-        power_usage: 0,
-        power_output: 0,
+        power: PowerProfile::Passive,
+        layer: LAYER_GROUND_PASSABLE,
+        role: BuildingRole::Logistics {
+            channel: PortKind::Belt,
+            kind: LogisticsKind::Splitter,
+        },
         ports: PORTS_1X1_BELT_SPLITTER,
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
     BuildingDef {
         id: BuildingId::BeltConverger,
@@ -100,11 +112,14 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_NORMAL,
         width: 1,
         height: 1,
-        power_usage: 0,
-        power_output: 0,
+        power: PowerProfile::Passive,
+        layer: LAYER_GROUND_PASSABLE,
+        role: BuildingRole::Logistics {
+            channel: PortKind::Belt,
+            kind: LogisticsKind::Converger,
+        },
         ports: PORTS_1X1_BELT_CONVERGER,
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
     BuildingDef {
         id: BuildingId::BeltConnector,
@@ -114,11 +129,14 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_NORMAL,
         width: 1,
         height: 1,
-        power_usage: 0,
-        power_output: 0,
+        power: PowerProfile::Passive,
+        layer: LAYER_GROUND_PASSABLE,
+        role: BuildingRole::Logistics {
+            channel: PortKind::Belt,
+            kind: LogisticsKind::Connector,
+        },
         ports: PORTS_1X1_BELT_CONNECTOR,
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
     BuildingDef {
         id: BuildingId::BeltAdmission,
@@ -128,11 +146,14 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_NORMAL,
         width: 1,
         height: 1,
-        power_usage: 0,
-        power_output: 0,
+        power: PowerProfile::Passive,
+        layer: LAYER_GROUND_PASSABLE,
+        role: BuildingRole::Logistics {
+            channel: PortKind::Belt,
+            kind: LogisticsKind::Admission,
+        },
         ports: PORTS_1X1_BELT,
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
     BuildingDef {
         id: BuildingId::Pipe,
@@ -142,11 +163,14 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_LIQUID_GAS,
         width: 1,
         height: 1,
-        power_usage: 0,
-        power_output: 0,
+        power: PowerProfile::Passive,
+        layer: LAYER_PIPE,
+        role: BuildingRole::Logistics {
+            channel: PortKind::Pipe,
+            kind: LogisticsKind::Path,
+        },
         ports: PORTS_1X1_PIPE,
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
     BuildingDef {
         id: BuildingId::PipeSplitter,
@@ -156,11 +180,14 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_LIQUID_GAS,
         width: 1,
         height: 1,
-        power_usage: 0,
-        power_output: 0,
+        power: PowerProfile::Passive,
+        layer: LAYER_PIPE,
+        role: BuildingRole::Logistics {
+            channel: PortKind::Pipe,
+            kind: LogisticsKind::Splitter,
+        },
         ports: PORTS_1X1_PIPE_SPLITTER,
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
     BuildingDef {
         id: BuildingId::PipeConverger,
@@ -170,11 +197,14 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_LIQUID_GAS,
         width: 1,
         height: 1,
-        power_usage: 0,
-        power_output: 0,
+        power: PowerProfile::Passive,
+        layer: LAYER_PIPE,
+        role: BuildingRole::Logistics {
+            channel: PortKind::Pipe,
+            kind: LogisticsKind::Converger,
+        },
         ports: PORTS_1X1_PIPE_CONVERGER,
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
     BuildingDef {
         id: BuildingId::PipeConnector,
@@ -184,11 +214,14 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_LIQUID_GAS,
         width: 1,
         height: 1,
-        power_usage: 0,
-        power_output: 0,
+        power: PowerProfile::Passive,
+        layer: LAYER_PIPE,
+        role: BuildingRole::Logistics {
+            channel: PortKind::Pipe,
+            kind: LogisticsKind::Connector,
+        },
         ports: PORTS_1X1_PIPE_CONNECTOR,
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
     BuildingDef {
         id: BuildingId::PipeAdmission,
@@ -198,10 +231,13 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_LIQUID_GAS,
         width: 1,
         height: 1,
-        power_usage: 0,
-        power_output: 0,
+        power: PowerProfile::Passive,
+        layer: LAYER_PIPE,
+        role: BuildingRole::Logistics {
+            channel: PortKind::Pipe,
+            kind: LogisticsKind::Admission,
+        },
         ports: PORTS_1X1_PIPE,
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
 ];

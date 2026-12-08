@@ -1,11 +1,11 @@
-use crate::buildings::{
-    MODES_GAS, MODES_LIQUID, MODES_LIQUID_GAS, MODES_NORMAL, MODES_NORMAL_LIQUID,
-    MODES_SOLID_GAS, belt_in, belt_out, pipe_activate, pipe_in, pipe_in_mode, pipe_out,
-    pipe_out_mode,
+use crate::buildings::presets::{
+    LAYER_GROUND, MODES_GAS, MODES_LIQUID, MODES_LIQUID_GAS, MODES_NORMAL, MODES_NORMAL_LIQUID,
+    MODES_SOLID_GAS, ROLE_MACHINE, belt_in, belt_out, belt_out_tagged, pipe_activate, pipe_in,
+    pipe_in_mode, pipe_out, pipe_out_mode, pipe_out_tagged,
 };
 use crate::buildings::{
-    BuildingCategory, BuildingDef, BuildingId, BuildingMode, OverflowPolicy, PortDef,
-    PortFlow, PortKind,
+    BuildingCategory, BuildingDef, BuildingId, BuildingMode, BuildingRole, PortDef, PortFlow,
+    PortKind, PortTag, PowerProfile,
 };
 use crate::common::{Direction, GameVersion};
 
@@ -18,6 +18,7 @@ const fn belt_in_mode(x: u8, y: u8, dir: Direction, mode: BuildingMode) -> PortD
         kind: PortKind::Belt,
         flow: PortFlow::Input,
         mode: Some(mode),
+        tag: None,
     }
 }
 
@@ -30,6 +31,7 @@ const fn belt_out_mode(x: u8, y: u8, dir: Direction, mode: BuildingMode) -> Port
         kind: PortKind::Belt,
         flow: PortFlow::Output,
         mode: Some(mode),
+        tag: None,
     }
 }
 
@@ -95,19 +97,19 @@ const PORTS_5X5_FORGE: &[PortDef] = &[
     belt_out(4, 4, Direction::South),
 ];
 
-/// 反应池（5×5）：北 2 带入 `(1,0),(3,0)`、南 2 带出 `(1,4),(3,4)` + 西 2 管入 `(0,1),(0,3)` + 东 2 管出 `(4,1),(4,3)`。
+/// 反应池（5×5）：北 2 带入、南 2 带出（`Solid`）+ 西 2 管入 + 东 2 管出（`FluidB` / `FluidA`）。
 const PORTS_5X5_REACTOR: &[PortDef] = &[
     belt_in(1, 0, Direction::North),
     belt_in(3, 0, Direction::North),
     pipe_in(0, 1, Direction::West),
     pipe_in(0, 3, Direction::West),
-    belt_out(1, 4, Direction::South),
-    belt_out(3, 4, Direction::South),
-    pipe_out(4, 1, Direction::East),
-    pipe_out(4, 3, Direction::East),
+    belt_out_tagged(1, 4, Direction::South, PortTag::Solid),
+    belt_out_tagged(3, 4, Direction::South, PortTag::Solid),
+    pipe_out_tagged(4, 1, Direction::East, PortTag::FluidB),
+    pipe_out_tagged(4, 3, Direction::East, PortTag::FluidA),
 ];
 
-/// 扩容反应池（6×5）：北 4 带入 `(1..=4, 0)`、南 4 带出 `(1..=4, 4)` + 西 2 管入 `(0,1),(0,3)` + 东 2 管出 `(5,1),(5,3)`。
+/// 扩容反应池（6×5）：北 4 带入、南 4 带出（`Solid`）+ 西 2 管入 + 东 2 管出（`FluidB` / `FluidA`）。
 const PORTS_6X5_EXPANDED_CRUCIBLE: &[PortDef] = &[
     belt_in(1, 0, Direction::North),
     belt_in(2, 0, Direction::North),
@@ -115,18 +117,15 @@ const PORTS_6X5_EXPANDED_CRUCIBLE: &[PortDef] = &[
     belt_in(4, 0, Direction::North),
     pipe_in(0, 1, Direction::West),
     pipe_in(0, 3, Direction::West),
-    belt_out(1, 4, Direction::South),
-    belt_out(2, 4, Direction::South),
-    belt_out(3, 4, Direction::South),
-    belt_out(4, 4, Direction::South),
-    pipe_out(5, 1, Direction::East),
-    pipe_out(5, 3, Direction::East),
+    belt_out_tagged(1, 4, Direction::South, PortTag::Solid),
+    belt_out_tagged(2, 4, Direction::South, PortTag::Solid),
+    belt_out_tagged(3, 4, Direction::South, PortTag::Solid),
+    belt_out_tagged(4, 4, Direction::South, PortTag::Solid),
+    pipe_out_tagged(5, 1, Direction::East, PortTag::FluidB),
+    pipe_out_tagged(5, 3, Direction::East, PortTag::FluidA),
 ];
 
-/// 提纯机（5×5）：
-/// - 东侧双管出 `(4,1),(4,3) E` 全模式通用
-/// - 液体模式：西 2 管入 `(0,1),(0,3) W`
-/// - 气体模式：北 5 带入 `(0..=4,0) N`（进分离芯）+ 西 1 管入 `(0,2) W`
+/// 提纯机（5×5）：东 2 管出；液体模式西 2 管入；气体模式北 5 带入 + 西 1 管入。
 const PORTS_5X5_PURIFIER: &[PortDef] = &[
     pipe_in_mode(0, 1, Direction::West, BuildingMode::Liquid),
     pipe_in_mode(0, 3, Direction::West, BuildingMode::Liquid),
@@ -140,7 +139,7 @@ const PORTS_5X5_PURIFIER: &[PortDef] = &[
     pipe_out(4, 3, Direction::East),
 ];
 
-/// 液气转化机（5×5）：北中 `(2,0) N` 管激（液化息壤）+ 西 2 管入 `(0,1),(0,3)` + 东 2 管出 `(4,1),(4,3)`。
+/// 液气转化机（5×5）：北中管激 + 西 2 管入 + 东 2 管出。
 const PORTS_5X5_FLUID_GAS_TRANSMUTING: &[PortDef] = &[
     pipe_activate(2, 0, Direction::North),
     pipe_in(0, 1, Direction::West),
@@ -149,10 +148,7 @@ const PORTS_5X5_FLUID_GAS_TRANSMUTING: &[PortDef] = &[
     pipe_out(4, 3, Direction::East),
 ];
 
-/// 固气转化机（5×5）：
-/// - 北中 `(2,0) N` 管激（息壤气）
-/// - 固体模式（气转固）：西 2 管入 `(0,1),(0,3)` + 南 2 带出 `(1,4),(3,4)`
-/// - 气体模式（固转气）：北 2 带入 `(1,0),(3,0)` + 东 2 管出 `(4,1),(4,3)`
+/// 固气转化机（5×5）：北中管激；固体模式西 2 管入 + 南 2 带出；气体模式北 2 带入 + 东 2 管出。
 const PORTS_5X5_SOLID_GAS_TRANSMUTING: &[PortDef] = &[
     pipe_activate(2, 0, Direction::North),
     pipe_in_mode(0, 1, Direction::West, BuildingMode::Solid),
@@ -165,7 +161,7 @@ const PORTS_5X5_SOLID_GAS_TRANSMUTING: &[PortDef] = &[
     pipe_out_mode(4, 3, Direction::East, BuildingMode::Gas),
 ];
 
-/// 气体反应炉（5×5）：西 2 管入 `(0,1),(0,3)` + 东 2 管出 `(4,1),(4,3)`。
+/// 气体反应炉（5×5）：西 2 管入 + 东 2 管出。
 const PORTS_5X5_GAS_IO: &[PortDef] = &[
     pipe_in(0, 1, Direction::West),
     pipe_in(0, 3, Direction::West),
@@ -183,11 +179,11 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_NORMAL,
         width: 6,
         height: 4,
-        power_usage: 10,
-        power_output: 0,
+        power: PowerProfile::Consumer { demand_w: 10 },
+        layer: LAYER_GROUND,
+        role: ROLE_MACHINE,
         ports: PORTS_6X4_BELT_IO,
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
     BuildingDef {
         id: BuildingId::FillingUnit,
@@ -197,11 +193,11 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_NORMAL_LIQUID,
         width: 6,
         height: 4,
-        power_usage: 20,
-        power_output: 0,
+        power: PowerProfile::Consumer { demand_w: 20 },
+        layer: LAYER_GROUND,
+        role: ROLE_MACHINE,
         ports: PORTS_6X4_FILLING,
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
     BuildingDef {
         id: BuildingId::PackagingUnit,
@@ -211,11 +207,11 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_NORMAL,
         width: 6,
         height: 4,
-        power_usage: 20,
-        power_output: 0,
+        power: PowerProfile::Consumer { demand_w: 20 },
+        layer: LAYER_GROUND,
+        role: ROLE_MACHINE,
         ports: PORTS_6X4_BELT_IO,
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
     BuildingDef {
         id: BuildingId::GrindingUnit,
@@ -225,11 +221,11 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_NORMAL,
         width: 6,
         height: 4,
-        power_usage: 50,
-        power_output: 0,
+        power: PowerProfile::Consumer { demand_w: 50 },
+        layer: LAYER_GROUND,
+        role: ROLE_MACHINE,
         ports: PORTS_6X4_BELT_IO,
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
     BuildingDef {
         id: BuildingId::ReactorCrucible,
@@ -239,11 +235,15 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_LIQUID,
         width: 5,
         height: 5,
-        power_usage: 50,
-        power_output: 0,
+        power: PowerProfile::Consumer { demand_w: 50 },
+        layer: LAYER_GROUND,
+        role: BuildingRole::Reactor {
+            slot_cap: 50,
+            max_channels: 5,
+            auto_clear_blocked_channels: None,
+        },
         ports: PORTS_5X5_REACTOR,
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
     BuildingDef {
         id: BuildingId::ForgeOfTheSky,
@@ -253,11 +253,11 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_LIQUID,
         width: 5,
         height: 5,
-        power_usage: 50,
-        power_output: 0,
+        power: PowerProfile::Consumer { demand_w: 50 },
+        layer: LAYER_GROUND,
+        role: ROLE_MACHINE,
         ports: PORTS_5X5_FORGE,
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
     BuildingDef {
         id: BuildingId::ReactorCrucibleExpanded,
@@ -267,11 +267,15 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_LIQUID,
         width: 6,
         height: 5,
-        power_usage: 100,
-        power_output: 0,
+        power: PowerProfile::Consumer { demand_w: 100 },
+        layer: LAYER_GROUND,
+        role: BuildingRole::Reactor {
+            slot_cap: 50,
+            max_channels: 8,
+            auto_clear_blocked_channels: Some(2),
+        },
         ports: PORTS_6X5_EXPANDED_CRUCIBLE,
-        coverage: None,
-        overflow: OverflowPolicy::AutoClear,
+        ranges: &[],
     },
     BuildingDef {
         id: BuildingId::PurificationUnit,
@@ -281,11 +285,11 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_LIQUID_GAS,
         width: 5,
         height: 5,
-        power_usage: 50,
-        power_output: 0,
+        power: PowerProfile::Consumer { demand_w: 50 },
+        layer: LAYER_GROUND,
+        role: ROLE_MACHINE,
         ports: PORTS_5X5_PURIFIER,
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
     BuildingDef {
         id: BuildingId::TransmutingUnitSolidGas,
@@ -295,11 +299,11 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_SOLID_GAS,
         width: 5,
         height: 5,
-        power_usage: 50,
-        power_output: 0,
+        power: PowerProfile::Consumer { demand_w: 50 },
+        layer: LAYER_GROUND,
+        role: ROLE_MACHINE,
         ports: PORTS_5X5_SOLID_GAS_TRANSMUTING,
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
     BuildingDef {
         id: BuildingId::GasReactor,
@@ -309,11 +313,11 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_GAS,
         width: 5,
         height: 5,
-        power_usage: 50,
-        power_output: 0,
+        power: PowerProfile::Consumer { demand_w: 50 },
+        layer: LAYER_GROUND,
+        role: ROLE_MACHINE,
         ports: PORTS_5X5_GAS_IO,
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
     BuildingDef {
         id: BuildingId::TransmutingUnitFluidGas,
@@ -323,11 +327,11 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_LIQUID_GAS,
         width: 5,
         height: 5,
-        power_usage: 50,
-        power_output: 0,
+        power: PowerProfile::Consumer { demand_w: 50 },
+        layer: LAYER_GROUND,
+        role: ROLE_MACHINE,
         ports: PORTS_5X5_FLUID_GAS_TRANSMUTING,
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
     BuildingDef {
         id: BuildingId::ForgeOfEquilibrium,
@@ -337,10 +341,10 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_NORMAL,
         width: 5,
         height: 5,
-        power_usage: 50,
-        power_output: 0,
+        power: PowerProfile::Consumer { demand_w: 50 },
+        layer: LAYER_GROUND,
+        role: ROLE_MACHINE,
         ports: PORTS_5X5_BELT_IO,
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
 ];

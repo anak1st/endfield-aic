@@ -1,6 +1,6 @@
 //! 官方物品分类：可用道具（按四号谷地低→高，再武陵 v1.0 → v1.7 任务引入顺序排列）。
 
-use crate::items::solid;
+use crate::items::presets::{solid, solid_fuel};
 use crate::items::{ItemCategory, ItemDef, ItemId};
 
 /// 可用道具物品列表（爆炸物、药剂、食品、软饮、针剂与电池）。
@@ -17,10 +17,12 @@ pub const ITEMS: &[ItemDef] = &[
         "柑实罐头",
         ItemCategory::UsableItem,
     ),
-    solid(
+    solid_fuel(
         ItemId::BatteryValleyLc,
         "低容谷地电池",
         ItemCategory::UsableItem,
+        220,
+        40,
     ),
     solid(
         ItemId::BuckCapsuleB,
@@ -32,10 +34,12 @@ pub const ITEMS: &[ItemDef] = &[
         "优质柑实罐头",
         ItemCategory::UsableItem,
     ),
-    solid(
+    solid_fuel(
         ItemId::BatteryValleySc,
         "中容谷地电池",
         ItemCategory::UsableItem,
+        420,
+        40,
     ),
     solid(
         ItemId::BuckCapsuleA,
@@ -47,10 +51,12 @@ pub const ITEMS: &[ItemDef] = &[
         "精选柑实罐头",
         ItemCategory::UsableItem,
     ),
-    solid(
+    solid_fuel(
         ItemId::BatteryValleyHc,
         "高容谷地电池",
         ItemCategory::UsableItem,
+        1100,
+        40,
     ),
     // 武陵可用道具（v1.0 → v1.7）
     solid(
@@ -63,10 +69,12 @@ pub const ITEMS: &[ItemDef] = &[
         "芽针针剂",
         ItemCategory::UsableItem,
     ),
-    solid(
+    solid_fuel(
         ItemId::BatteryWulingLc,
         "低容武陵电池",
         ItemCategory::UsableItem,
+        1600,
+        40,
     ),
     solid(
         ItemId::JincaoTea,
@@ -78,14 +86,18 @@ pub const ITEMS: &[ItemDef] = &[
         "优质芽针针剂",
         ItemCategory::UsableItem,
     ),
-    solid(
+    solid_fuel(
         ItemId::BatteryWulingSc,
         "中容武陵电池",
         ItemCategory::UsableItem,
+        3200,
+        40,
     ),
-    solid(
+    solid_fuel(
         ItemId::BatteryWulingHc,
         "高容武陵电池",
         ItemCategory::UsableItem,
+        6400,
+        40,
     ),
 ];

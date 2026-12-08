@@ -11,6 +11,7 @@ use crate::world::{SimWorld, TICKS_PER_MIN, TICKS_PER_SEC};
 /// 单种物品在稳态统计窗口内的实测流量汇总（单位：个/分钟）。
 #[derive(Debug, Clone, Serialize)]
 pub struct ItemFlowStat {
+    /// 物品强类型标识。
     pub item: ItemId,
     /// 总产出速率（生产机 + 阵列转化 + 矿机 + 外部泵）。
     pub produced_per_min: f64,
@@ -24,7 +25,7 @@ pub struct ItemFlowStat {
     pub mined_per_min: f64,
     /// 基地外圈泵/气矿注入速率。
     pub external_in_per_min: f64,
-    /// 未配对暗管外排速率（如污水外排）。
+    /// 未配对暗管外排速率。
     pub external_sunk_per_min: f64,
     /// 重建供应端口交付速率。
     pub rebuilding_per_min: f64,
@@ -41,7 +42,9 @@ pub struct ItemFlowStat {
 /// 按建筑类型聚合的稳态利用率与阻塞统计。
 #[derive(Debug, Clone, Serialize)]
 pub struct MachineUtilization {
+    /// 建筑类型标识。
     pub building: BuildingId,
+    /// 全地区该类型设备的实建总台数。
     pub count: u32,
     /// 平均开工率（`0.0..=100.0`）。
     pub avg_utilization_pct: f64,
@@ -54,15 +57,24 @@ pub struct MachineUtilization {
 /// 全地区多基地离散仿真综合报告。
 #[derive(Debug, Clone, Serialize)]
 pub struct SimReport {
+    /// 所属地区标识。
     pub region: RegionId,
+    /// 实际运行的仿真总时长（秒；若因断电提前终止则小于设定时长）。
     pub duration_secs: u64,
+    /// 设定的预热时长（秒）。
     pub warmup_secs: u64,
+    /// 实际计入稳态统计的观测窗口时长（秒）。
     pub measure_secs: u64,
+    /// 参与本次联合仿真的各座基地摘要。
     pub bases: Vec<BaseSummary>,
     /// 全地区设备额定耗电（W）。
     pub power_demand: u32,
-    /// 窗口内平均发电功率（W，含协议核心 200W）。
+    /// 窗口内平均发电功率（W，含基础供电与热能发电）。
     pub avg_power_generation: f64,
+    /// 窗口内全区断电停机时长（秒）。
+    pub blackout_secs: u64,
+    /// 是否因无法恢复的电网断电提前终止了仿真。
+    pub terminated_by_blackout: bool,
     /// 稳态活跃物品流量表（仅保留有流量的物品）。
     pub item_flows: Vec<ItemFlowStat>,
     /// 按设备类型聚合的利用率表。
@@ -74,17 +86,29 @@ pub struct SimReport {
 /// 报告中的单基地摘要信息。
 #[derive(Debug, Clone, Serialize)]
 pub struct BaseSummary {
+    /// 基地所在区域标识。
     pub zone: String,
+    /// 区域中文名。
     pub zone_name: String,
+    /// 基地中文名。
     pub base_name: String,
+    /// 基地网格宽度。
     pub width: u16,
+    /// 基地网格高度。
     pub height: u16,
+    /// 本基地额定耗电功率（W）。
     pub power_demand: u32,
+    /// 本基地实建建筑总数。
     pub building_count: u32,
 }
 
 impl SimReport {
     /// 从完成推演的 `SimWorld` 汇总完整稳态报表。
+    ///
+    /// 汇总步骤：
+    /// 1. 逐物品折算每分钟产/消/入仓/出仓/开采/外排/重建交付速率与库存变化，收集满仓拒收告警；
+    /// 2. 按设备类型聚合平均开工率、输出阻塞率与自动清槽件数；
+    /// 3. 核算全区平均发电功率、断电时长与异常诊断告警。
     pub fn from_world(world: &SimWorld<'_>) -> Self {
         let m = &world.metrics;
         let minutes = if m.ticks == 0 {
@@ -155,9 +179,9 @@ impl SimReport {
         for (dev_idx, dev) in world.compiled.devices.iter().enumerate() {
             if !matches!(
                 dev.behavior,
-                DeviceBehavior::Production { .. }
-                    | DeviceBehavior::Crucible { .. }
-                    | DeviceBehavior::ThermalBank { .. }
+                DeviceBehavior::Machine { .. }
+                    | DeviceBehavior::Reactor { .. }
+                    | DeviceBehavior::ThermalGenerator { .. }
             ) {
                 continue;
             }
@@ -186,9 +210,21 @@ impl SimReport {
 
         let power_demand = world.total_power_demand();
         let avg_power_generation = m.total_power_gen_ticks as f64 / measure_ticks as f64;
-        if avg_power_generation + 1.0 < power_demand as f64 {
+        let blackout_secs = m.blackout_ticks / TICKS_PER_SEC;
+        if world.terminated_by_blackout {
             warnings.push(format!(
-                "全区平均发电 {:.0}W 低于额定总耗电 {}W（可能存在电网欠压风险）",
+                "全区电网断电且无法通过热能池自恢复，仿真已在第 {}s 提前中止（额定耗电 {}W，当前发电 {}W）",
+                world.tick / TICKS_PER_SEC,
+                power_demand,
+                world.current_power_generation()
+            ));
+        } else if blackout_secs > 0 {
+            warnings.push(format!(
+                "稳态窗口内全区发生 {blackout_secs}s 电网断电停机（额定耗电 {power_demand}W，平均发电 {avg_power_generation:.0}W）"
+            ));
+        } else if avg_power_generation + 1.0 < power_demand as f64 {
+            warnings.push(format!(
+                "全区平均发电 {:.0}W 低于额定总耗电 {}W（存在电网欠压风险）",
                 avg_power_generation, power_demand
             ));
         }
@@ -208,6 +244,8 @@ impl SimReport {
             bases,
             power_demand,
             avg_power_generation,
+            blackout_secs,
+            terminated_by_blackout: world.terminated_by_blackout,
             item_flows,
             machine_stats,
             warnings,
@@ -221,6 +259,7 @@ impl SimReport {
 }
 
 impl BaseSummary {
+    /// 从编译期基地摘要转换为报告展示摘要。
     fn from_compiled(info: &CompiledBaseInfo) -> Self {
         Self {
             zone: info.zone.clone(),

@@ -8,7 +8,7 @@ pub const RECIPES: &[RecipeDef] = &[
     RecipeDef {
         id: RecipeId::BurnOriginiumOre,
         name: "发电（源矿）",
-        kind: RecipeKind::PowerGeneration,
+        kind: RecipeKind::PowerGeneration { power_w: 50 },
         introduced_in: GameVersion::V1_0,
         buildings: &[BuildingId::ThermalBank],
         building_mode: Some(BuildingMode::Normal),
@@ -24,7 +24,7 @@ pub const RECIPES: &[RecipeDef] = &[
     RecipeDef {
         id: RecipeId::BurnLcValleyBattery,
         name: "发电（低容谷地电池）",
-        kind: RecipeKind::PowerGeneration,
+        kind: RecipeKind::PowerGeneration { power_w: 220 },
         introduced_in: GameVersion::V1_0,
         buildings: &[BuildingId::ThermalBank],
         building_mode: Some(BuildingMode::Normal),
@@ -40,7 +40,7 @@ pub const RECIPES: &[RecipeDef] = &[
     RecipeDef {
         id: RecipeId::BurnScValleyBattery,
         name: "发电（中容谷地电池）",
-        kind: RecipeKind::PowerGeneration,
+        kind: RecipeKind::PowerGeneration { power_w: 420 },
         introduced_in: GameVersion::V1_0,
         buildings: &[BuildingId::ThermalBank],
         building_mode: Some(BuildingMode::Normal),
@@ -56,7 +56,7 @@ pub const RECIPES: &[RecipeDef] = &[
     RecipeDef {
         id: RecipeId::BurnHcValleyBattery,
         name: "发电（高容谷地电池）",
-        kind: RecipeKind::PowerGeneration,
+        kind: RecipeKind::PowerGeneration { power_w: 1100 },
         introduced_in: GameVersion::V1_0,
         buildings: &[BuildingId::ThermalBank],
         building_mode: Some(BuildingMode::Normal),
@@ -72,7 +72,7 @@ pub const RECIPES: &[RecipeDef] = &[
     RecipeDef {
         id: RecipeId::BurnLcWulingBattery,
         name: "发电（低容武陵电池）",
-        kind: RecipeKind::PowerGeneration,
+        kind: RecipeKind::PowerGeneration { power_w: 1600 },
         introduced_in: GameVersion::V1_0,
         buildings: &[BuildingId::ThermalBank],
         building_mode: Some(BuildingMode::Normal),
@@ -88,7 +88,7 @@ pub const RECIPES: &[RecipeDef] = &[
     RecipeDef {
         id: RecipeId::BurnScWulingBattery,
         name: "发电（中容武陵电池）",
-        kind: RecipeKind::PowerGeneration,
+        kind: RecipeKind::PowerGeneration { power_w: 3200 },
         introduced_in: GameVersion::V1_1,
         buildings: &[BuildingId::ThermalBank],
         building_mode: Some(BuildingMode::Normal),
@@ -104,7 +104,7 @@ pub const RECIPES: &[RecipeDef] = &[
     RecipeDef {
         id: RecipeId::BurnHcWulingBattery,
         name: "发电（高容武陵电池）",
-        kind: RecipeKind::PowerGeneration,
+        kind: RecipeKind::PowerGeneration { power_w: 6400 },
         introduced_in: GameVersion::V1_7,
         buildings: &[BuildingId::ThermalBank],
         building_mode: Some(BuildingMode::Normal),

@@ -75,6 +75,10 @@ pub struct SimRunArgs {
     #[arg(long, default_value = "out-before-in")]
     pub policy: String,
 
+    /// 电力仿真模式（strict：严格电网欠电停机 | infinite：无限电力调试）
+    #[arg(long, default_value = "strict")]
+    pub power_mode: String,
+
     /// 可选：将仿真报告写入指定文件
     #[arg(short, long)]
     pub out: Option<PathBuf>,

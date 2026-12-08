@@ -4,15 +4,18 @@
 //! 以及按具体执行设备拆分的 24 份配方表（`machines`）。
 
 pub mod composites;
+pub mod formations;
 pub mod id;
 pub mod machines;
 pub mod priorities;
 pub mod schema;
 
 pub use composites::{COMPOSITE_RECIPES, CompositeMember, CompositeRecipeDef};
+pub use formations::{FORMATION_RULES, formation_rule};
 pub use id::RecipeId;
 pub use machines::RECIPE_GROUPS;
 pub use priorities::DEFAULT_PRIORITIES;
 pub use schema::{
-    EnvironmentKind, EnvironmentRequirement, PriorityRule, RecipeDef, RecipeKind,
+    EnvironmentEmission, EnvironmentKind, EnvironmentRequirement, FormationPhase,
+    FormationPhaseRule, PriorityRule, RecipeDef, RecipeKind,
 };

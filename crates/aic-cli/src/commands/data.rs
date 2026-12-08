@@ -198,9 +198,9 @@ fn print_items(query: Option<&str>) -> Result<()> {
         table.add_row(vec![
             item.id.as_str().into(),
             item.name.into(),
-            matter_zh(item.matter).into(),
+            matter_zh(item.matter()).into(),
             category_zh(item.category).into(),
-            item.stack
+            item.stack()
                 .map_or_else(|| "-".into(), |s| s.to_string()),
         ]);
     }
@@ -239,7 +239,7 @@ fn print_buildings(query: Option<&str>) -> Result<()> {
             b.introduced_in.as_str().into(),
             modes_summary(b.modes),
             format!("{}x{}", b.width, b.height),
-            b.power_usage.to_string(),
+            b.power_demand().to_string(),
             port_summary(b),
         ]);
     }

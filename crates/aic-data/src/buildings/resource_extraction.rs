@@ -1,5 +1,7 @@
-use crate::buildings::{MODES_GAS, MODES_LIQUID, MODES_NORMAL, pipe_out};
-use crate::buildings::{BuildingCategory, BuildingDef, BuildingId, OverflowPolicy, PortDef};
+use crate::buildings::presets::{LAYER_GROUND, MODES_GAS, MODES_LIQUID, MODES_NORMAL, pipe_out};
+use crate::buildings::{
+    BuildingCategory, BuildingDef, BuildingId, BuildingRole, PortDef, PowerProfile,
+};
 use crate::common::{Direction, GameVersion};
 
 /// 3×3 泵类设备东侧单管出口（水泵、二型耐酸水泵、气体收集泵）。
@@ -15,11 +17,11 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_NORMAL,
         width: 3,
         height: 3,
-        power_usage: 5,
-        power_output: 0,
+        power: PowerProfile::Consumer { demand_w: 5 },
+        layer: LAYER_GROUND,
+        role: BuildingRole::Extractor,
         ports: &[],
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
     BuildingDef {
         id: BuildingId::MiningRigElectricMk2,
@@ -29,11 +31,11 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_NORMAL,
         width: 3,
         height: 3,
-        power_usage: 10,
-        power_output: 0,
+        power: PowerProfile::Consumer { demand_w: 10 },
+        layer: LAYER_GROUND,
+        role: BuildingRole::Extractor,
         ports: &[],
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
     BuildingDef {
         id: BuildingId::PumpFluid,
@@ -43,11 +45,11 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_LIQUID,
         width: 3,
         height: 3,
-        power_usage: 10,
-        power_output: 0,
+        power: PowerProfile::Consumer { demand_w: 10 },
+        layer: LAYER_GROUND,
+        role: BuildingRole::Extractor,
         ports: PORTS_3X3_PIPE_OUT_EAST,
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
     BuildingDef {
         id: BuildingId::MiningRigHydro,
@@ -57,11 +59,11 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_LIQUID,
         width: 3,
         height: 3,
-        power_usage: 0,
-        power_output: 0,
+        power: PowerProfile::Passive,
+        layer: LAYER_GROUND,
+        role: BuildingRole::Extractor,
         ports: &[],
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
     BuildingDef {
         id: BuildingId::PumpAcidMk2,
@@ -71,11 +73,11 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_LIQUID,
         width: 3,
         height: 3,
-        power_usage: 20,
-        power_output: 0,
+        power: PowerProfile::Consumer { demand_w: 20 },
+        layer: LAYER_GROUND,
+        role: BuildingRole::Extractor,
         ports: PORTS_3X3_PIPE_OUT_EAST,
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
     BuildingDef {
         id: BuildingId::PumpGas,
@@ -85,10 +87,10 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_GAS,
         width: 3,
         height: 3,
-        power_usage: 0,
-        power_output: 0,
+        power: PowerProfile::Passive,
+        layer: LAYER_GROUND,
+        role: BuildingRole::Extractor,
         ports: PORTS_3X3_PIPE_OUT_EAST,
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
 ];

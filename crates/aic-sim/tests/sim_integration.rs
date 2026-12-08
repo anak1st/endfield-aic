@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use aic_data::{CATALOG, ItemId, RegionId};
 use aic_sim::{
-    BaseLayout, FullWarehousePolicy, SimOptions, region_simulate, layout_validate,
+    BaseLayout, FullWarehousePolicy, SimOptions, layout_validate, region_simulate,
 };
 
 fn layout_path(zone: &str) -> PathBuf {
@@ -161,12 +161,13 @@ fn simulate_wuling_graduation_full_warehouse_overflow_destroys_without_stall() {
     let pairs: Vec<_> = layouts.iter().map(|(b, l)| (*b, l)).collect();
 
     // 调低单物品总仓上限至 250（高于单次 10s 采矿批次 100，不影响正常采矿），
-    // 迫使电池、重息壤与灼铜零件迅速满仓并填满溢流器节点 2（300 格），压测 6 组溢流销毁器全自动防堵能力
+    // 迫使电池、重息壤与灼铜零件迅速满仓并填满溢流器节点 2（300 格），压测 6 组溢流销毁器全自动防堵能力；
+    // 稳态窗口取 4 小时（240m..480m），平滑反应池 102s 整批清槽边界离散波动
     let report = region_simulate(
         RegionId::Wuling,
         &pairs,
         SimOptions {
-            duration_secs: 300 * 60,
+            duration_secs: 480 * 60,
             warmup_secs: 240 * 60,
             warehouse_cap_override: Some(250),
             warehouse_policy: FullWarehousePolicy::OutBeforeIn,
@@ -202,10 +203,11 @@ fn simulate_wuling_graduation_full_warehouse_overflow_destroys_without_stall() {
         (ItemId::XiraniteHeavy, 60.0),
         (ItemId::CupriumScorchedPart, 18.0),
     ] {
-        let actual = report.item_stat(item).map_or(0.0, |s| s.consumed_per_min);
+        let st = report.item_stat(item);
+        let actual = st.map_or(0.0, |s| s.consumed_per_min);
         assert!(
             (actual - expected_cons).abs() < 0.3,
-            "满仓压测下「{}」消耗/销毁 {:.2}/min 未达到满额 {:.2}/min",
+            "满仓压测下「{}」消耗/销毁 {:.2}/min 未达到满额 {:.2}/min（详情：{st:?}）",
             CATALOG.item(item).name,
             actual,
             expected_cons

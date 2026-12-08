@@ -1,13 +1,15 @@
 use crate::buildings::{BuildingId, BuildingMode};
 use crate::common::{GameVersion, ItemAmount};
 use crate::items::ItemId;
-use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
+use crate::recipes::{EnvironmentEmission, RecipeDef, RecipeId, RecipeKind};
 
 /// 分影明晦炉运行配方
 pub const RECIPES: &[RecipeDef] = &[RecipeDef {
     id: RecipeId::RunForgeOfLuminance,
     name: "分影明晦炉投影维持",
-    kind: RecipeKind::EnvironmentMaintenance,
+    kind: RecipeKind::EnvironmentMaintenance {
+        emits: EnvironmentEmission::LuminanceProjection,
+    },
     introduced_in: GameVersion::V1_7,
     buildings: &[
         BuildingId::ForgeOfLuminanceBipolar,

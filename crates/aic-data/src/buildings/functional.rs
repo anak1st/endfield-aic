@@ -1,15 +1,68 @@
-use crate::buildings::{MODES_GAS, MODES_NORMAL, belt_in, belt_out, pipe_activate};
-use crate::buildings::{BuildingCategory, BuildingDef, BuildingId, EnvironmentCoverage, OverflowPolicy, PortDef};
+use crate::buildings::presets::{
+    LAYER_GROUND, MODES_GAS, MODES_NORMAL, belt_in, belt_out, pipe_activate,
+};
+use crate::buildings::{
+    BuildingCategory, BuildingDef, BuildingId, BuildingRange, BuildingRole, LocalRect, PortDef,
+    PowerProfile, RangeEffect, RangeMatch,
+};
 use crate::common::{Direction, GameVersion};
 use crate::recipes::RecipeId;
 
 /// 气体散布机（3×3）：西侧 `(0,1) W` 气体激活口。
 const PORTS_3X3_PIPE_ACTIVATE_WEST: &[PortDef] = &[pipe_activate(0, 1, Direction::West)];
-/// 分影明晦炉（5×5）：北中 `(2,0) N` 息壤气激活口。
+/// 明晦炉 / 分影明晦炉（5×5）：北中 `(2,0) N` 息壤气激活口。
 const PORTS_5X5_PIPE_ACTIVATE_NORTH: &[PortDef] = &[pipe_activate(2, 0, Direction::North)];
 const PORTS_1X1_BELT: &[PortDef] = &[
     belt_in(0, 0, Direction::North),
     belt_out(0, 0, Direction::South),
+];
+
+/// 气体散布机 13×13 气体覆盖区（要求目标建筑完整落入）。
+const RANGES_GAS_DISPERSER: &[BuildingRange] = &[BuildingRange {
+    rect: LocalRect {
+        x: -5,
+        y: -5,
+        width: 13,
+        height: 13,
+    },
+    match_rule: RangeMatch::Contains,
+    effect: RangeEffect::GasField,
+}];
+
+/// 明晦炉单侧 5×5 投影区（东侧槽 0）。
+const RANGES_FORGE_SINGLE: &[BuildingRange] = &[BuildingRange {
+    rect: LocalRect {
+        x: 9,
+        y: 0,
+        width: 5,
+        height: 5,
+    },
+    match_rule: RangeMatch::BeltCells,
+    effect: RangeEffect::LuminanceProjection { slot: 0 },
+}];
+
+/// 分影明晦炉双侧 5×5 投影区（东侧槽 0、南侧槽 1）。
+const RANGES_FORGE_BIPOLAR: &[BuildingRange] = &[
+    BuildingRange {
+        rect: LocalRect {
+            x: 9,
+            y: 0,
+            width: 5,
+            height: 5,
+        },
+        match_rule: RangeMatch::BeltCells,
+        effect: RangeEffect::LuminanceProjection { slot: 0 },
+    },
+    BuildingRange {
+        rect: LocalRect {
+            x: 0,
+            y: 9,
+            width: 5,
+            height: 5,
+        },
+        match_rule: RangeMatch::BeltCells,
+        effect: RangeEffect::LuminanceProjection { slot: 1 },
+    },
 ];
 
 /// 官方分类：功能设备（含环境散布、明晦投影设备及阵列区域）
@@ -22,16 +75,14 @@ pub const FUNCTIONAL_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_GAS,
         width: 3,
         height: 3,
-        power_usage: 0,
-        power_output: 0,
-        ports: PORTS_3X3_PIPE_ACTIVATE_WEST,
-        coverage: Some(EnvironmentCoverage {
-            reach_x: 5,
-            reach_y: 5,
+        power: PowerProfile::SwitchablePassive,
+        layer: LAYER_GROUND,
+        role: BuildingRole::EnvironmentEmitter {
             planning_capacity: 4,
-            maintenance_recipe: RecipeId::DisperseInergen,
-        }),
-        overflow: OverflowPolicy::Block,
+            default_maintenance_recipe: RecipeId::DisperseInergen,
+        },
+        ports: PORTS_3X3_PIPE_ACTIVATE_WEST,
+        ranges: RANGES_GAS_DISPERSER,
     },
     BuildingDef {
         id: BuildingId::ForgeOfLuminance,
@@ -41,16 +92,14 @@ pub const FUNCTIONAL_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_GAS,
         width: 5,
         height: 5,
-        power_usage: 0,
-        power_output: 0,
-        ports: PORTS_5X5_PIPE_ACTIVATE_NORTH,
-        coverage: Some(EnvironmentCoverage {
-            reach_x: 5,
-            reach_y: 5,
+        power: PowerProfile::SwitchablePassive,
+        layer: LAYER_GROUND,
+        role: BuildingRole::EnvironmentEmitter {
             planning_capacity: 1,
-            maintenance_recipe: RecipeId::RunForgeOfLuminance,
-        }),
-        overflow: OverflowPolicy::Block,
+            default_maintenance_recipe: RecipeId::RunForgeOfLuminance,
+        },
+        ports: PORTS_5X5_PIPE_ACTIVATE_NORTH,
+        ranges: RANGES_FORGE_SINGLE,
     },
     BuildingDef {
         id: BuildingId::ForgeOfLuminanceBipolar,
@@ -60,16 +109,14 @@ pub const FUNCTIONAL_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_GAS,
         width: 5,
         height: 5,
-        power_usage: 0,
-        power_output: 0,
-        ports: PORTS_5X5_PIPE_ACTIVATE_NORTH,
-        coverage: Some(EnvironmentCoverage {
-            reach_x: 5,
-            reach_y: 5,
+        power: PowerProfile::SwitchablePassive,
+        layer: LAYER_GROUND,
+        role: BuildingRole::EnvironmentEmitter {
             planning_capacity: 2,
-            maintenance_recipe: RecipeId::RunForgeOfLuminance,
-        }),
-        overflow: OverflowPolicy::Block,
+            default_maintenance_recipe: RecipeId::RunForgeOfLuminance,
+        },
+        ports: PORTS_5X5_PIPE_ACTIVATE_NORTH,
+        ranges: RANGES_FORGE_BIPOLAR,
     },
     BuildingDef {
         id: BuildingId::ArrayLightT4,
@@ -79,11 +126,11 @@ pub const FUNCTIONAL_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_NORMAL,
         width: 1,
         height: 1,
-        power_usage: 0,
-        power_output: 0,
+        power: PowerProfile::Passive,
+        layer: LAYER_GROUND,
+        role: BuildingRole::VirtualFormation,
         ports: PORTS_1X1_BELT,
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
     BuildingDef {
         id: BuildingId::ArrayDarkT4,
@@ -93,11 +140,11 @@ pub const FUNCTIONAL_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_NORMAL,
         width: 1,
         height: 1,
-        power_usage: 0,
-        power_output: 0,
+        power: PowerProfile::Passive,
+        layer: LAYER_GROUND,
+        role: BuildingRole::VirtualFormation,
         ports: PORTS_1X1_BELT,
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
     BuildingDef {
         id: BuildingId::ArrayEquilibriumT1,
@@ -107,10 +154,10 @@ pub const FUNCTIONAL_BUILDINGS: &[BuildingDef] = &[
         modes: MODES_NORMAL,
         width: 1,
         height: 1,
-        power_usage: 0,
-        power_output: 0,
+        power: PowerProfile::Passive,
+        layer: LAYER_GROUND,
+        role: BuildingRole::VirtualFormation,
         ports: PORTS_1X1_BELT,
-        coverage: None,
-        overflow: OverflowPolicy::Block,
+        ranges: &[],
     },
 ];

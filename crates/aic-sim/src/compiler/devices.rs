@@ -1,0 +1,325 @@
+//! 常规建筑与状态设备的编译期实例化、行为原型映射与配方白名单构建。
+
+use aic_data::{
+    BuildingDef, BuildingId, BuildingMode, BuildingRole, CATALOG, ConduitFlow, ItemId, PortFlow,
+    PortKind, PortTag, RangeEffect, RecipeId, WarehouseRole,
+};
+
+use crate::compiler::schema::{CompiledDevice, CompiledPort, DeviceBehavior, Endpoint};
+use crate::compiler::wiring::BaseWireContext;
+use crate::layout::{
+    BuildingPlacement, ReactorOutputs, WorldRect, range_matches_footprint, range_world_rect,
+    rotate_footprint, rotate_point,
+};
+use crate::world::TICKS_PER_SEC;
+
+/// 编译单个非物流功能件建筑：展开物理端口、判定供电覆盖并生成设备行为原型。
+#[allow(clippy::too_many_arguments)]
+pub(super) fn compile_device(
+    base_idx: usize,
+    placement: &BuildingPlacement,
+    def: &BuildingDef,
+    mode: BuildingMode,
+    power_ranges: &[(WorldRect, aic_data::RangeMatch)],
+    devices: &mut Vec<CompiledDevice>,
+    ctx: &mut BaseWireContext,
+) {
+    let dev_idx = devices.len();
+    let [x0, y0] = placement.pos;
+
+    // 1. 展开当前运行模式下生效的物理端口，并按通道与流向登记到基地端口索引表。
+    let mut ports = Vec::new();
+    for port in def.ports {
+        if let Some(req_mode) = port.mode
+            && req_mode != mode
+        {
+            continue;
+        }
+        let (rx, ry) = rotate_point(
+            port.x as u16,
+            port.y as u16,
+            def.width as u16,
+            def.height as u16,
+            placement.rot,
+        );
+        let rd = port.dir.rotate_cw(placement.rot);
+        let item_filter =
+            resolve_port_output_filter(port.flow, port.tag, placement.outputs.as_ref());
+        let port_idx = ports.len();
+        ports.push(CompiledPort {
+            kind: port.kind,
+            flow: port.flow,
+            item_filter,
+            link: None,
+        });
+
+        let ep = Endpoint::DevicePort {
+            device: dev_idx,
+            port: port_idx,
+        };
+        let key = ((x0 + rx) as i32, (y0 + ry) as i32, rd);
+        match (port.kind, port.flow) {
+            (PortKind::Belt, PortFlow::Input | PortFlow::ActivationInput) => {
+                ctx.belt_in.insert(key, ep);
+            }
+            (PortKind::Belt, PortFlow::Output) => {
+                ctx.belt_out.insert(key, ep);
+            }
+            (PortKind::Pipe, PortFlow::Input | PortFlow::ActivationInput) => {
+                ctx.pipe_in.insert(key, ep);
+            }
+            (PortKind::Pipe, PortFlow::Output) => {
+                ctx.pipe_out.insert(key, ep);
+            }
+        }
+    }
+
+    // 2. 结合旋转后占地判断该设备是否落入本基地任一供电覆盖范围。
+    let (fw, fh) = rotate_footprint(def.width as u16, def.height as u16, placement.rot);
+    let in_power_range = power_ranges.is_empty()
+        || power_ranges
+            .iter()
+            .any(|&(rect, rule)| range_matches_footprint(rect, rule, placement.pos, fw, fh));
+
+    // 3. 按建筑原型构建运行态行为，并收集空间场/暗管索引供后续绑定。
+    let behavior = compile_device_behavior(
+        dev_idx,
+        placement,
+        def,
+        mode,
+        fw,
+        fh,
+        in_power_range,
+        ctx,
+    );
+    let initial_items: Vec<(ItemId, u32)> = placement
+        .initial_items
+        .iter()
+        .map(|(&it, &cnt)| (it, cnt))
+        .collect();
+
+    devices.push(CompiledDevice {
+        base_idx,
+        kind: placement.kind,
+        pos: placement.pos,
+        rot: placement.rot,
+        disabled: placement.disabled,
+        requires_grid: def.power.requires_grid(),
+        in_power_range,
+        initial_items,
+        ports,
+        behavior,
+    });
+}
+
+/// 根据建筑静态原型 `BuildingRole` 生成运行态 `DeviceBehavior`，并登记其空间覆盖或暗管位置。
+#[allow(clippy::too_many_arguments)]
+fn compile_device_behavior(
+    dev_idx: usize,
+    b: &BuildingPlacement,
+    def: &BuildingDef,
+    mode: BuildingMode,
+    fw: u16,
+    fh: u16,
+    in_power_range: bool,
+    ctx: &mut BaseWireContext,
+) -> DeviceBehavior {
+    match def.role {
+        BuildingRole::Warehouse(WarehouseRole::Unloader) => DeviceBehavior::WarehouseUnloader {
+            item: b.item.unwrap_or(ItemId::OriginiumOre),
+        },
+        BuildingRole::Warehouse(WarehouseRole::Loader) => DeviceBehavior::WarehouseLoader,
+        BuildingRole::Warehouse(WarehouseRole::Stash {
+            slot_count,
+            slot_cap,
+            upload_interval_secs,
+        }) => DeviceBehavior::ProtocolStash {
+            has_connected_output: false,
+            can_upload: in_power_range && !b.disabled && !b.storage_mode,
+            slot_count: usize::from(slot_count),
+            slot_cap,
+            upload_interval_ticks: u64::from(upload_interval_secs) * TICKS_PER_SEC,
+        },
+        BuildingRole::Warehouse(WarehouseRole::RebuildingSupply) => {
+            DeviceBehavior::RebuildingSupplyPort
+        }
+        BuildingRole::Warehouse(WarehouseRole::Core)
+        | BuildingRole::Infrastructure
+        | BuildingRole::Extractor
+        | BuildingRole::VirtualFormation
+        | BuildingRole::Logistics { .. } => DeviceBehavior::Passive,
+        BuildingRole::Conduit {
+            flow: ConduitFlow::Inlet,
+        } => {
+            ctx.conduit_dev_by_pos.insert(b.pos, dev_idx);
+            DeviceBehavior::ConduitInlet { sink: b.sink }
+        }
+        BuildingRole::Conduit {
+            flow: ConduitFlow::Outlet,
+        } => {
+            ctx.conduit_dev_by_pos.insert(b.pos, dev_idx);
+            DeviceBehavior::ConduitOutlet { source: b.source }
+        }
+        BuildingRole::EnvironmentEmitter { .. } => {
+            // 将该发射器声明的气体场与投影区转换至世界坐标并登记到基地上下文。
+            for range in def.ranges {
+                let world_rect = range_world_rect(b.pos, def.width, def.height, b.rot, range.rect);
+                match range.effect {
+                    RangeEffect::GasField => {
+                        ctx.gas_emitters.push((dev_idx, world_rect, range.match_rule));
+                    }
+                    RangeEffect::LuminanceProjection { slot } => {
+                        if let Some(&proj) = b.projections.get(usize::from(slot))
+                            && world_rect.0 >= 0
+                            && world_rect.1 >= 0
+                        {
+                            ctx.projection_boxes
+                                .entry((
+                                    world_rect.0 as u16,
+                                    world_rect.1 as u16,
+                                    world_rect.2 as u16,
+                                    world_rect.3 as u16,
+                                ))
+                                .or_default()
+                                .push((dev_idx, proj));
+                        }
+                    }
+                    RangeEffect::PowerGrid => {}
+                }
+            }
+            let maintenance_recipes = maintenance_recipes_for_device(b.kind, mode);
+            let accepted_gases = input_whitelist(&maintenance_recipes);
+            DeviceBehavior::EnvironmentEmitter {
+                maintenance_recipes,
+                accepted_gases,
+                projections: b.projections.clone(),
+                slot_cap: 50,
+            }
+        }
+        BuildingRole::ThermalGenerator { slot_cap } => {
+            let candidate_recipes = recipes_for_device(b.kind, mode);
+            let accepted_fuels = input_whitelist(&candidate_recipes);
+            DeviceBehavior::ThermalGenerator {
+                candidate_recipes,
+                accepted_fuels,
+                slot_cap,
+            }
+        }
+        BuildingRole::Reactor {
+            slot_cap,
+            max_channels,
+            auto_clear_blocked_channels,
+        } => {
+            let candidate_recipes = recipes_for_device(b.kind, mode);
+            let accepted_pipe_inputs = input_whitelist(&candidate_recipes);
+            let threshold = auto_clear_blocked_channels
+                .map(usize::from)
+                .or_else(|| b.auto_clear.then_some(2));
+            DeviceBehavior::Reactor {
+                candidate_recipes,
+                accepted_pipe_inputs,
+                slot_cap,
+                max_channels: usize::from(max_channels),
+                auto_clear_blocked_channels: threshold,
+            }
+        }
+        BuildingRole::Machine {
+            slot_cap,
+            max_input_slots,
+            max_output_slots,
+        } => {
+            let candidate_recipes = recipes_for_device(b.kind, mode);
+            if candidate_recipes.is_empty() {
+                DeviceBehavior::Passive
+            } else {
+                let accepted_inputs = input_whitelist(&candidate_recipes);
+                let activation = candidate_recipes.iter().find_map(|&rid| {
+                    let r = CATALOG.recipe(rid);
+                    r.activation_inputs.first().map(|a| {
+                        let secs = (60.0 / a.per_min).round().max(1.0) as u32;
+                        (a.item, secs * TICKS_PER_SEC as u32)
+                    })
+                });
+                ctx.machine_rects.push((dev_idx, b.pos, fw, fh));
+                DeviceBehavior::Machine {
+                    mode,
+                    candidate_recipes,
+                    accepted_inputs,
+                    activation,
+                    covering_emitters: Vec::new(),
+                    slot_cap,
+                    max_input_slots: usize::from(max_input_slots),
+                    max_output_slots: usize::from(max_output_slots),
+                }
+            }
+        }
+    }
+}
+
+/// 查询设备在指定运行模式下可自动执行的常规/发电配方列表。
+///
+/// 排序规则：依赖特定环境的配方优先于无环境配方，多原料配方优先于少原料配方，
+/// 避免高阶配方原料齐全时被低阶子集配方抢占开机。
+fn recipes_for_device(kind: BuildingId, mode: BuildingMode) -> Vec<RecipeId> {
+    let mut list: Vec<RecipeId> = CATALOG
+        .recipes()
+        .filter(|r| {
+            r.buildings.contains(&kind)
+                && r.building_mode.is_none_or(|req| req == mode)
+                && !r.kind.is_extraction()
+                && !r.kind.is_formation()
+                && !r.kind.is_environment_maintenance()
+        })
+        .map(|r| r.id)
+        .collect();
+    list.sort_by(|&a, &b| {
+        let ra = CATALOG.recipe(a);
+        let rb = CATALOG.recipe(b);
+        rb.environment
+            .is_some()
+            .cmp(&ra.environment.is_some())
+            .then_with(|| rb.inputs.len().cmp(&ra.inputs.len()))
+    });
+    list
+}
+
+/// 查询环境发射器在指定运行模式下可执行的环境维持配方列表。
+fn maintenance_recipes_for_device(kind: BuildingId, mode: BuildingMode) -> Vec<RecipeId> {
+    CATALOG
+        .recipes()
+        .filter(|r| {
+            r.buildings.contains(&kind)
+                && r.building_mode.is_none_or(|req| req == mode)
+                && r.kind.is_environment_maintenance()
+        })
+        .map(|r| r.id)
+        .collect()
+}
+
+/// 根据候选配方列表汇总允许送入设备的原料白名单位图。
+fn input_whitelist(recipes: &[RecipeId]) -> [bool; ItemId::COUNT] {
+    let mut mask = [false; ItemId::COUNT];
+    for &rid in recipes {
+        for input in CATALOG.recipe(rid).inputs {
+            mask[input.item.index()] = true;
+        }
+    }
+    mask
+}
+
+/// 根据端口流向、端口逻辑标签与布局分口配置解析该输出口的物品过滤项。
+fn resolve_port_output_filter(
+    flow: PortFlow,
+    tag: Option<PortTag>,
+    outputs: Option<&ReactorOutputs>,
+) -> Option<ItemId> {
+    if flow != PortFlow::Output {
+        return None;
+    }
+    let ro = outputs?;
+    match tag? {
+        PortTag::FluidA => ro.fluid_a,
+        PortTag::FluidB => ro.fluid_b,
+        PortTag::Solid => ro.solid,
+    }
+}

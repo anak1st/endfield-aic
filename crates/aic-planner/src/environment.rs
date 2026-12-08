@@ -1,12 +1,13 @@
 //! 终末地特有附加机制核算器：固定激活消耗与区域覆盖环境设备。
 //!
 //! 统一基于 `aic-data` 的通用元数据（`RecipeDef::activation_inputs`、
-//! `RecipeDef::environment`、`BuildingDef::coverage`）进行核算，不针对特定配方写死特判。
+//! `RecipeDef::environment`、`BuildingDef::ranges` 与 `BuildingRole::EnvironmentEmitter`）进行核算，
+//! 不针对特定配方写死特判。
 
 use std::collections::BTreeMap;
 
 use aic_data::{
-    BuildingId, CATALOG, EnvironmentKind, ItemId, RecipeDef, RecipeId, RecipeKind,
+    BuildingId, CATALOG, EnvironmentKind, ItemId, RecipeDef, RecipeId,
 };
 use serde::{Deserialize, Serialize};
 
@@ -94,7 +95,7 @@ pub(crate) fn compute_auxiliary_demands(
         let Some(env) = recipe.environment else {
             continue;
         };
-        if recipe.kind == RecipeKind::Formation {
+        if recipe.kind.is_formation() {
             let entry = formation_belts
                 .entry((env.emitter, env.kind))
                 .or_insert((0, 0));
@@ -107,12 +108,14 @@ pub(crate) fn compute_auxiliary_demands(
         }
     }
 
-    // 将阵列总整带数按单片 5×5 极限并行带宽（reach_x 条带）折算为环境投影片数。
+    // 将阵列总整带数按单片 5×5 极限并行带宽（投影区宽度）折算为环境投影片数。
     for ((emitter, kind), (belts, max_layers)) in formation_belts {
         let building = CATALOG.building(emitter);
         let lanes_per_zone = building
-            .coverage
-            .map(|c| u32::from(c.reach_x))
+            .ranges
+            .iter()
+            .find(|r| matches!(r.effect, aic_data::RangeEffect::LuminanceProjection { .. }))
+            .map(|r| u32::from(r.rect.width))
             .unwrap_or(5)
             .max(1);
         let zones = belts.div_ceil(lanes_per_zone);
@@ -130,10 +133,10 @@ pub(crate) fn compute_auxiliary_demands(
 
     for (emitter, reqs) in by_emitter {
         let building = CATALOG.building(emitter);
-        let Some(cov) = building.coverage else {
+        let Some((planning_capacity, default_maint)) = building.planning_emitter_info() else {
             continue;
         };
-        let capacity = u32::from(cov.planning_capacity).max(1);
+        let capacity = u32::from(planning_capacity).max(1);
 
         // 检查是否包含明/晦/双侧投影（双侧发射设备可一炉同时覆盖 1 侧明 + 1 侧晦）。
         let mut light_sides = 0u32;
@@ -155,7 +158,7 @@ pub(crate) fn compute_auxiliary_demands(
         // 气体散布类按气种独立配置设备台数（惰气与酸气不能由同一台散布机同时散布）。
         for (kind, units) in gas_reqs {
             let count = units.div_ceil(capacity);
-            let maint_recipe = maintenance_recipe_for(emitter, kind, cov.maintenance_recipe);
+            let maint_recipe = maintenance_recipe_for(emitter, kind, default_maint);
             push_env_allocation(
                 &mut summary,
                 emitter,
@@ -172,31 +175,23 @@ pub(crate) fn compute_auxiliary_demands(
         if total_projections > 0 {
             let count = total_projections.div_ceil(capacity);
             let label = format!("明{total_light}/晦{total_dark}");
-            push_env_allocation(&mut summary, emitter, label, cov.maintenance_recipe, count);
+            push_env_allocation(&mut summary, emitter, label, default_maint, count);
         }
     }
 
     summary
 }
 
-/// 根据发射设备与环境类别选择对应的维持配方。
+/// 根据发射设备与环境类别从数据目录自动匹配对应的环境维持配方。
 fn maintenance_recipe_for(
     emitter: BuildingId,
     kind: EnvironmentKind,
     default_recipe: RecipeId,
 ) -> RecipeId {
-    let preferred_item = match kind {
-        EnvironmentKind::InertGas => Some(ItemId::Inergen),
-        EnvironmentKind::AcidGas => Some(ItemId::Acridgen),
-        _ => None,
-    };
-    if let Some(target_gas) = preferred_item
-        && let Some(found) = CATALOG.recipes().find(|r| {
-            r.kind == RecipeKind::EnvironmentMaintenance
-                && r.buildings.contains(&emitter)
-                && r.inputs.iter().any(|i| i.item == target_gas)
-        })
-    {
+    if let Some(found) = CATALOG.recipes().find(|r| {
+        r.buildings.contains(&emitter)
+            && r.kind.emitted_environment() == Some(aic_data::EnvironmentEmission::Gas(kind))
+    }) {
         return found.id;
     }
     default_recipe
@@ -236,6 +231,7 @@ fn push_env_allocation(
     });
 }
 
+/// 返回环境域类别对应的中文简短标签。
 fn env_kind_label(kind: EnvironmentKind) -> &'static str {
     match kind {
         EnvironmentKind::InertGas => "惰气",

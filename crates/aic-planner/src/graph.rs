@@ -193,7 +193,7 @@ pub(crate) fn build_graph(solved: &SolvedFlows, _rules: &EffectiveRules) -> Depe
         let building = recipe.default_building();
         let kind = match recipe.kind {
             RecipeKind::Extraction => GraphNodeKind::Extraction,
-            RecipeKind::EnvironmentMaintenance => GraphNodeKind::EnvironmentMaintenance,
+            RecipeKind::EnvironmentMaintenance { .. } => GraphNodeKind::EnvironmentMaintenance,
             _ => GraphNodeKind::Crafting,
         };
         let id = nodes.len();
@@ -332,7 +332,7 @@ pub(crate) fn build_graph(solved: &SolvedFlows, _rules: &EffectiveRules) -> Depe
             continue;
         };
         let recipe = CATALOG.recipe(rid);
-        let base_kind = if recipe.kind == RecipeKind::EnvironmentMaintenance {
+        let base_kind = if recipe.kind.is_environment_maintenance() {
             GraphEdgeKind::EnvironmentMaintenance
         } else {
             GraphEdgeKind::CraftInput
@@ -590,7 +590,7 @@ fn expand_item_node(
             item: Some(item),
             label,
             rate_per_min: Some(branch_rate),
-            matter: Some(item_def.matter),
+            matter: Some(item_def.matter()),
             recipe: None,
             recipe_name: None,
             building: None,
@@ -610,7 +610,7 @@ fn expand_item_node(
             item: Some(item),
             label,
             rate_per_min: Some(branch_rate),
-            matter: Some(item_def.matter),
+            matter: Some(item_def.matter()),
             recipe: None,
             recipe_name: None,
             building: None,
@@ -651,7 +651,7 @@ fn expand_item_node(
             item: Some(item),
             label,
             rate_per_min: Some(branch_rate),
-            matter: Some(item_def.matter),
+            matter: Some(item_def.matter()),
             recipe: None,
             recipe_name: None,
             building: None,
@@ -681,7 +681,7 @@ fn expand_item_node(
             item: Some(item),
             label,
             rate_per_min: Some(branch_rate),
-            matter: Some(item_def.matter),
+            matter: Some(item_def.matter()),
             recipe: None,
             recipe_name: Some(if is_ext { "外部直供" } else { "供给缺口" }.to_string()),
             building: None,
@@ -704,7 +704,7 @@ fn expand_item_node(
             item: Some(item),
             label,
             rate_per_min: Some(branch_rate),
-            matter: Some(item_def.matter),
+            matter: Some(item_def.matter()),
             recipe: None,
             recipe_name: Some("副产物抵扣".to_string()),
             building: None,
@@ -757,7 +757,7 @@ fn expand_item_node(
             item: Some(item),
             label: format!("{} [副产抵扣]", item_def.name),
             rate_per_min: Some(byp_used * ratio),
-            matter: Some(item_def.matter),
+            matter: Some(item_def.matter()),
             recipe: None,
             recipe_name: Some("副产物抵扣".to_string()),
             building: None,
@@ -797,7 +797,7 @@ fn expand_item_node(
             item: Some(item),
             label: format!("{} [外部直供]", item_def.name),
             rate_per_min: Some(ext_sup * ratio),
-            matter: Some(item_def.matter),
+            matter: Some(item_def.matter()),
             recipe: None,
             recipe_name: Some("外部直供".to_string()),
             building: None,
@@ -817,7 +817,7 @@ fn expand_item_node(
             item: Some(item),
             label: format!("{} [缺口]", item_def.name),
             rate_per_min: Some(unmet * ratio),
-            matter: Some(item_def.matter),
+            matter: Some(item_def.matter()),
             recipe: None,
             recipe_name: Some(
                 if is_ctrl_shortfall {
@@ -851,7 +851,7 @@ fn expand_item_node(
         item: Some(item),
         label,
         rate_per_min: Some(branch_rate),
-        matter: Some(item_def.matter),
+        matter: Some(item_def.matter()),
         recipe: None,
         recipe_name: Some("多路线合并".to_string()),
         building: None,
@@ -952,7 +952,7 @@ fn build_process_tree_node(
         item: Some(item),
         label,
         rate_per_min: Some(branch_rate),
-        matter: Some(item_def.matter),
+        matter: Some(item_def.matter()),
         recipe,
         recipe_name: Some(proc_def.name.clone()),
         building,

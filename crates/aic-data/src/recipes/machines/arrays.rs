@@ -1,14 +1,18 @@
 use crate::buildings::{BuildingId, BuildingMode};
 use crate::common::{GameVersion, ItemAmount};
 use crate::items::ItemId;
-use crate::recipes::{EnvironmentKind, EnvironmentRequirement, RecipeDef, RecipeId, RecipeKind};
+use crate::recipes::{
+    EnvironmentKind, EnvironmentRequirement, FormationPhase, RecipeDef, RecipeId, RecipeKind,
+};
 
 /// 明/晦/衡阵列直穿转化配方（4阶明/晦 100% 转化，1阶衡 40% 转化 + 60% 原材料返料）。
 pub const RECIPES: &[RecipeDef] = &[
     RecipeDef {
         id: RecipeId::FormLuminariteT4,
         name: "明状息壤（4阶阵列·明）",
-        kind: RecipeKind::Formation,
+        kind: RecipeKind::Formation {
+            phase: FormationPhase::Light,
+        },
         introduced_in: GameVersion::V1_7,
         buildings: &[BuildingId::ArrayLightT4],
         building_mode: Some(BuildingMode::Normal),
@@ -31,7 +35,9 @@ pub const RECIPES: &[RecipeDef] = &[
     RecipeDef {
         id: RecipeId::FormTurbidariteT4,
         name: "晦状息壤（4阶阵列·晦）",
-        kind: RecipeKind::Formation,
+        kind: RecipeKind::Formation {
+            phase: FormationPhase::Dark,
+        },
         introduced_in: GameVersion::V1_7,
         buildings: &[BuildingId::ArrayDarkT4],
         building_mode: Some(BuildingMode::Normal),
@@ -54,7 +60,9 @@ pub const RECIPES: &[RecipeDef] = &[
     RecipeDef {
         id: RecipeId::FormEquiraniteT1,
         name: "衡息壤（1阶阵列·衡 40%）",
-        kind: RecipeKind::Formation,
+        kind: RecipeKind::Formation {
+            phase: FormationPhase::Equilibrium,
+        },
         introduced_in: GameVersion::V1_7,
         buildings: &[BuildingId::ArrayEquilibriumT1],
         building_mode: Some(BuildingMode::Normal),
@@ -83,7 +91,9 @@ pub const RECIPES: &[RecipeDef] = &[
     RecipeDef {
         id: RecipeId::FormCupriumLuminT4,
         name: "明状赤铜（4阶阵列·明）",
-        kind: RecipeKind::Formation,
+        kind: RecipeKind::Formation {
+            phase: FormationPhase::Light,
+        },
         introduced_in: GameVersion::V1_7,
         buildings: &[BuildingId::ArrayLightT4],
         building_mode: Some(BuildingMode::Normal),
@@ -106,7 +116,9 @@ pub const RECIPES: &[RecipeDef] = &[
     RecipeDef {
         id: RecipeId::FormCupriumTurbidT4,
         name: "晦状赤铜（4阶阵列·晦）",
-        kind: RecipeKind::Formation,
+        kind: RecipeKind::Formation {
+            phase: FormationPhase::Dark,
+        },
         introduced_in: GameVersion::V1_7,
         buildings: &[BuildingId::ArrayDarkT4],
         building_mode: Some(BuildingMode::Normal),
@@ -129,7 +141,9 @@ pub const RECIPES: &[RecipeDef] = &[
     RecipeDef {
         id: RecipeId::FormEqupriumT1,
         name: "衡铜（1阶阵列·衡 40%）",
-        kind: RecipeKind::Formation,
+        kind: RecipeKind::Formation {
+            phase: FormationPhase::Equilibrium,
+        },
         introduced_in: GameVersion::V1_7,
         buildings: &[BuildingId::ArrayEquilibriumT1],
         building_mode: Some(BuildingMode::Normal),

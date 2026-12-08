@@ -554,7 +554,7 @@ fn is_recipe_allowed_in_region(recipe: &RecipeDef, supports_pipes: bool) -> bool
         .chain(recipe.activation_inputs.iter().map(|x| x.item))
         .any(|id| {
             matches!(
-                CATALOG.item(id).matter,
+                CATALOG.item(id).matter(),
                 ItemMatter::Liquid | ItemMatter::Gas
             )
         });

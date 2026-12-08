@@ -1,36 +1,45 @@
 //! 离散仿真运行态世界与共享资源池。
 //!
-//! 全量运行态采用紧凑扁平数组（按节点索引、设备索引与 `ItemId::index()` 直接寻址），
-//! 在 2Hz 热循环中零哈希查找、零堆分配。
+//! 全量运行态采用紧凑扁平数组（按格槽索引、节点索引、设备索引与 `ItemId::index()` 直接寻址），
+//! 所有冷启动仓库库存与设备预装物料均来自布局配置或运行参数，引擎内部零硬编码底料。
 
-use aic_data::{BuildingId, CATALOG, ItemId, ItemMatter, RecipeId, RegionDef};
+use std::collections::BTreeMap;
+
+use aic_data::{BuildingId, CATALOG, EnvironmentEmission, ItemId, RecipeId, RegionDef};
 
 use crate::compiler::{CompiledRegion, DeviceBehavior};
 
-/// 单格默认缓冲槽容量（对应实机生产设备 50 格堆栈上限）。
-pub const MACHINE_SLOT_CAP: u32 = 50;
-/// 暗管端点的流体缓冲容量（保持与单机槽位一致，加快稳态收敛且不影响 120/240/min 满速吞吐）。
+/// 暗管端点的流体缓冲容量（保持与单机槽位一致，加快稳态收敛且不影响满速吞吐）。
 pub const CONDUIT_BUFFER_CAP: u32 = 50;
-/// 协议储存箱单物品缓冲上限（6 槽 × 50）。
-pub const STASH_ITEM_CAP: u32 = 300;
 /// 2Hz 固定步长下的每秒 tick 数。
 pub const TICKS_PER_SEC: u64 = 2;
 /// 周期性结算边界（10 秒 = 20 ticks）。
 pub const PERIOD_10S_TICKS: u64 = 20;
-/// 协议储存箱周期性远程上传间隔（3 秒 = 6 ticks）。
-pub const STASH_UPLOAD_PERIOD_TICKS: u64 = 6;
 /// 每分钟 tick 数（60 秒 = 120 ticks）。
 pub const TICKS_PER_MIN: u64 = 120;
+/// 严格电网模式下允许冷启动等待燃料到达热能池的最大连续断电时长（10 分钟）。
+pub const MAX_COLD_START_BLACKOUT_TICKS: u64 = 10 * 60 * TICKS_PER_SEC;
 
-/// 共享总仓在满仓临界点上的判定策略（用于压测不同服务端实现下的防堵鲁棒性）。
+/// 电力仿真模式。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PowerMode {
+    /// 真实电网模式：实时核算发电与耗电，欠电即全区断电停机（无按比例降速）；
+    /// 若全区无可用热能发电供料链路或连续断电超时，则提前中止仿真并汇报断电诊断。
+    #[default]
+    Strict,
+    /// 无限电力模式：忽略电网发电缺口（仅统计额定耗电与实际发电），用于局部产线调试。
+    Infinite,
+}
+
+/// 共享总仓在满仓临界点上的进出顺序策略。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum FullWarehousePolicy {
-    /// 先执行出仓再执行入仓，减少满仓边界顿挫。
+    /// 先执行出仓再执行入仓。
     #[default]
     OutBeforeIn,
-    /// 多轮收敛重扫（单 tick 内只要有出仓腾出空位，同拍入仓即可补入）。
+    /// 单拍内按调度表额外重扫一轮，吸收同拍出仓腾出的空位。
     MultiPassConverge,
-    /// 严格单轮按实体顺序扫描（最严苛压测模式）。
+    /// 严格单轮按调度表顺序扫描。
     SinglePassStrict,
 }
 
@@ -41,12 +50,14 @@ pub struct SimOptions {
     pub duration_secs: u64,
     /// 预热时长（秒），稳态速率仅统计 `[warmup_secs, duration_secs)` 窗口，默认 3600 秒（1 小时）。
     pub warmup_secs: u64,
+    /// 电力仿真模式（默认 `PowerMode::Strict`）。
+    pub power_mode: PowerMode,
     /// 满仓边界策略开关。
     pub warehouse_policy: FullWarehousePolicy,
     /// 地区共享仓库单物品上限（默认取 `RegionDef::warehouse_cap_per_item`）。
     pub warehouse_cap_override: Option<u64>,
-    /// 是否为农作种子/原植物与矿物预置启动底料（避免零库存冷启动卡死正增益种植闭环）。
-    pub seed_initial_stock: bool,
+    /// 额外覆盖/注入的地区总仓冷启动初始库存（合并于布局声明的 `initial_warehouse` 之上）。
+    pub initial_warehouse_override: BTreeMap<ItemId, u64>,
 }
 
 impl Default for SimOptions {
@@ -54,20 +65,26 @@ impl Default for SimOptions {
         Self {
             duration_secs: 24 * 3600,
             warmup_secs: 3600,
+            power_mode: PowerMode::Strict,
             warehouse_policy: FullWarehousePolicy::OutBeforeIn,
             warehouse_cap_override: None,
-            seed_initial_stock: true,
+            initial_warehouse_override: BTreeMap::new(),
         }
     }
 }
 
-/// 1 槽物流节点运行态。
-#[derive(Debug, Clone, Default)]
-pub struct NodeState {
+/// 单个 1×1 物流格槽运行态（路径段由连续多个 `CellSlot` 组成，1×1 功能件占 1 格）。
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CellSlot {
     /// 当前槽内物品。
     pub item: Option<ItemId>,
-    /// 距可移出的剩余冷却 tick（进入时设为周期：传送带 4、管道 1）。
+    /// 距可移出的剩余冷却 tick（进入时设为通道周期：传送带 4、管道 1）。
     pub cooldown: u8,
+}
+
+/// 物流节点级控制态（轮询游标与准入口限流/定量计数器）。
+#[derive(Debug, Clone, Default)]
+pub struct NodeState {
     /// 分流器多出口轮询游标。
     pub out_cursor: usize,
     /// 汇流器多入口轮询游标。
@@ -80,17 +97,19 @@ pub struct NodeState {
     pub total_passed: u32,
 }
 
-/// 生产通道运行态（常规机 1 条，反应池 5 条，扩容反应池 8 条）。
+/// 单个生产或发电通道的运行态。
 #[derive(Debug, Clone, Copy)]
 pub struct ActiveChannel {
+    /// 当前正在执行或等待输出清空的配方标识。
     pub recipe: RecipeId,
     /// 剩余加工 tick 数；为 0 表示加工完成但输出槽满（阻塞等待）。
     pub remaining_ticks: u32,
 }
 
-/// 紧凑多槽物品存储（零堆分配热路径操作）。
+/// 紧凑多槽物品存储（零哈希查找热路径操作）。
 #[derive(Debug, Clone, Default)]
 pub struct ItemBuffer {
+    /// 非空物品槽列表：每项为 `(物品标识, 当前数量)`。
     pub slots: Vec<(ItemId, u32)>,
 }
 
@@ -108,7 +127,7 @@ impl ItemBuffer {
         self.slots.iter().map(|&(_, c)| c).sum()
     }
 
-    /// 尝试存入 `amount` 件物品（受 `cap_per_item` 与 `max_distinct` 限制）。
+    /// 按“每格最多堆叠 `slot_cap`、总格数不超过 `max_slots`、每种物品独占 1 格”尝试存入。
     pub fn try_add(
         &mut self,
         item: ItemId,
@@ -131,19 +150,35 @@ impl ItemBuffer {
         }
     }
 
-    /// 存入最多不超过 `cap_per_item` 的数量，返回被溢出丢弃的数量（用于 `auto_clear`）。
-    pub fn add_clamped(&mut self, item: ItemId, amount: u32, cap_per_item: u32) -> u32 {
+    /// 按多槽共享堆叠规则尝试存入（同一物品可跨槽堆叠，总占格数不超过 `slot_count`）。
+    pub fn try_add_slotted(
+        &mut self,
+        item: ItemId,
+        amount: u32,
+        slot_cap: u32,
+        slot_count: usize,
+    ) -> bool {
+        let cap = slot_cap.max(1);
+        let used_slots: usize = self
+            .slots
+            .iter()
+            .map(|&(_, c)| c.div_ceil(cap) as usize)
+            .sum();
         if let Some((_, c)) = self.slots.iter_mut().find(|(id, _)| *id == item) {
-            let space = cap_per_item.saturating_sub(*c);
-            let added = amount.min(space);
-            *c += added;
-            amount - added
-        } else {
-            let added = amount.min(cap_per_item);
-            if added > 0 {
-                self.slots.push((item, added));
+            let old_s = (*c).div_ceil(cap) as usize;
+            let new_s = (*c + amount).div_ceil(cap) as usize;
+            if used_slots - old_s + new_s > slot_count {
+                return false;
             }
-            amount - added
+            *c += amount;
+            true
+        } else {
+            let need_s = amount.div_ceil(cap) as usize;
+            if used_slots + need_s > slot_count {
+                return false;
+            }
+            self.slots.push((item, amount));
+            true
         }
     }
 
@@ -162,49 +197,34 @@ impl ItemBuffer {
             false
         }
     }
-
-    /// 取出 1 件满足条件的物品（用于设备输出口拉料）。
-    pub fn take_one_matching<F>(&mut self, mut predicate: F) -> Option<ItemId>
-    where
-        F: FnMut(ItemId) -> bool,
-    {
-        let pos = self
-            .slots
-            .iter()
-            .position(|&(id, count)| count > 0 && predicate(id))?;
-        let item = self.slots[pos].0;
-        self.slots[pos].1 -= 1;
-        if self.slots[pos].1 == 0 {
-            self.slots.swap_remove(pos);
-        }
-        Some(item)
-    }
 }
 
 /// 单个状态设备的运行态。
 #[derive(Debug, Clone, Default)]
 pub struct DeviceState {
-    /// 输入缓存（对于反应池/扩容反应池/协议储存箱/暗管，亦为主共享缓存）。
+    /// 输入缓存（对于反应池/协议储存箱/暗管，亦为主共享缓存）。
     pub inputs: ItemBuffer,
-    /// 输出缓存（常规生产机独立于输入缓存）。
+    /// 输出缓存（常规单通道生产机独立于输入缓存）。
     pub outputs: ItemBuffer,
-    /// 激活口专用缓存（息壤气 / 液化息壤 / 惰气 / 酸气）。
+    /// 激活口专用缓存。
     pub activation: ItemBuffer,
     /// 当前激活状态剩余 tick（>0 表示已激活）。
     pub active_ticks: u32,
-    /// 气体散布机当前生效的气体类型。
-    pub active_gas: Option<ItemId>,
+    /// 环境发射器当前生效的环境域类型（由维持配方数据驱动）。
+    pub active_emission: Option<EnvironmentEmission>,
     /// 正在运行或输出阻塞中的配方通道。
     pub channels: Vec<ActiveChannel>,
+    /// 多非汇流输出口轮询游标（保证多路输出共享优先级时公平交替）。
+    pub out_cursor: usize,
     /// 统计窗口内的工作 tick 计数。
     pub working_ticks: u64,
     /// 统计窗口内的输出阻塞 tick 计数。
     pub blocked_ticks: u64,
     /// 统计窗口内完成的制作周期数。
     pub completed_cycles: u64,
-    /// 统计窗口内自动溢流清理件数。
+    /// 统计窗口内因阻塞自动清槽清理的总件数。
     pub overflow_cleared: u64,
-    /// 端口级传送带冷却计时器（确保每个物理带口严格不超过 1 件 / 4 tick = 30/min）。
+    /// 端口级传送带/管道冷却计时器（确保每个物理口严格遵循通道速率上限）。
     pub port_cooldowns: Vec<u8>,
 }
 
@@ -228,7 +248,7 @@ pub struct WindowMetrics {
     pub ticks: u64,
     /// 各物品由生产/阵列/外部产出的总件数。
     pub produced: Vec<u64>,
-    /// 各物品被生产/激活/燃烧/处理消耗的总件数。
+    /// 各物品被生产/激活/燃烧/处理/清槽销毁消耗的总件数。
     pub consumed: Vec<u64>,
     /// 各物品存入共享总仓（存货口 + 协议储存箱）的总件数。
     pub warehouse_in: Vec<u64>,
@@ -242,13 +262,16 @@ pub struct WindowMetrics {
     pub external_sunk: Vec<u64>,
     /// 各物品交付至重建供应端口的总件数。
     pub rebuilding_delivered: Vec<u64>,
-    /// 各物品因满仓拒收的次数（用于诊断爆仓风险）。
+    /// 地区总仓满仓拒收计数。
     pub warehouse_full_rejects: Vec<u64>,
     /// 窗口内总发电量积分（W × tick）。
     pub total_power_gen_ticks: u64,
+    /// 窗口内全区断电停机的 tick 数。
+    pub blackout_ticks: u64,
 }
 
 impl WindowMetrics {
+    /// 初始化全零稳态统计窗口。
     pub fn new() -> Self {
         let n = ItemId::COUNT;
         Self {
@@ -263,9 +286,11 @@ impl WindowMetrics {
             rebuilding_delivered: vec![0; n],
             warehouse_full_rejects: vec![0; n],
             total_power_gen_ticks: 0,
+            blackout_ticks: 0,
         }
     }
 
+    /// 在预热窗口结束时清零全部累计统计，进入正式稳态观测期。
     pub fn reset(&mut self) {
         self.ticks = 0;
         self.produced.fill(0);
@@ -278,6 +303,7 @@ impl WindowMetrics {
         self.rebuilding_delivered.fill(0);
         self.warehouse_full_rejects.fill(0);
         self.total_power_gen_ticks = 0;
+        self.blackout_ticks = 0;
     }
 }
 
@@ -289,30 +315,54 @@ impl Default for WindowMetrics {
 
 /// 离散仿真运行态世界。
 pub struct SimWorld<'a> {
+    /// 预编译的全地区静态拓扑与调度表只读引用。
     pub compiled: &'a CompiledRegion,
+    /// 所属地区的静态规格定义（仓库上限、资源限额等）。
     pub region_def: &'static RegionDef,
+    /// 本次仿真的运行参数配置。
     pub options: SimOptions,
+    /// 当前已推进的离散拍号（从 0 开始，每拍 0.5 秒）。
     pub tick: u64,
+    /// 预热结束对应的拍号边界（`tick >= warmup_ticks` 起计入稳态统计）。
     pub warmup_ticks: u64,
+    /// 地区共享总仓单种物品的最大存储上限。
     pub warehouse_cap: u64,
+    /// 协议核心提供的常驻基础供电功率（W）。
+    pub base_power_supply_w: u32,
+    /// 全区额定总耗电功率（W）。
+    pub total_power_demand_w: u32,
+    /// 当前拍是否处于全区断电停机状态。
+    pub power_outage: bool,
+    /// 连续断电累计 tick 数。
+    pub consecutive_blackout_ticks: u64,
+    /// 是否因不可恢复的断电提前终止仿真。
+    pub terminated_by_blackout: bool,
     /// 地区共享总仓库存（按 `ItemId::index()` 索引）。
     pub warehouse: Vec<u64>,
     /// 各有限自然资源的 `1/6` 余数配额池（按 `ItemId::index()` 索引）。
     pub quotas: Vec<ResourceQuota>,
-    /// 所有 1 槽物流节点运行态。
+    /// 全局扁平物流格槽数组。
+    pub cells: Vec<CellSlot>,
+    /// 所有物流节点的控制态。
     pub nodes: Vec<NodeState>,
-    /// 所有状态设备运行态。
+    /// 所有状态设备的运行态。
     pub devices: Vec<DeviceState>,
-    /// 阵列转化确定性配额累加器（按 `formations` 索引）。
+    /// 阵列转化确定性百分比余数累加器。
     pub formation_accum: Vec<u64>,
     /// 稳态统计窗口数据。
     pub metrics: WindowMetrics,
-    /// 预热结束时的仓库快照，用于核算稳态净库存变化趋势。
+    /// 预热结束时的共享总仓库存快照。
     pub warehouse_at_warmup: Vec<u64>,
 }
 
 impl<'a> SimWorld<'a> {
-    /// 根据编译拓扑与运行选项初始化仿真世界。
+    /// 根据编译拓扑与运行选项初始化仿真世界（冷启动库存完全来自布局配置与选项覆盖）。
+    ///
+    /// 初始化步骤：
+    /// 1. 按地区静态规格初始化有限自然资源的 `1/6` 余数配额池；
+    /// 2. 注入布局声明的 `initial_warehouse` 与运行参数覆盖的冷启动总仓库存；
+    /// 3. 为全局物流格槽、节点状态与状态设备分配扁平数组，并装填各设备显式预装物料；
+    /// 4. 读取协议核心常驻基础供电功率与全区额定总耗电。
     pub fn new(compiled: &'a CompiledRegion, options: SimOptions) -> Self {
         let region_def = CATALOG.region(compiled.region);
         let warehouse_cap = options
@@ -333,35 +383,15 @@ impl<'a> SimWorld<'a> {
             };
         }
 
-        // 启动底料：给农作植物与可开采原矿预置少量启动库存，防止正增益种植环与多基地初始冷启动死锁
-        if options.seed_initial_stock {
-            for &item in &[
-                ItemId::OriginiumOre,
-                ItemId::CupriumOre,
-                ItemId::FerriumOre,
-                ItemId::Sandleaf,
-                ItemId::Jincao,
-                ItemId::Yazhen,
-                ItemId::Xiranite,
-                ItemId::Cuprium,
-            ] {
-                let idx = item.index();
-                if CATALOG.item(item).matter == ItemMatter::Solid {
-                    // 仅对本地区未禁采或合法存在的物品注入启动库存
-                    let banned = quotas[idx].is_limited && quotas[idx].per_min == 0;
-                    if !banned {
-                        warehouse[idx] = 2_000.min(warehouse_cap);
-                    }
-                }
-            }
-            // 给有限气体预充 10 秒配额
-            for q in &mut quotas {
-                if q.is_limited && q.per_min > 0 {
-                    q.available = q.per_min / 6;
-                }
-            }
+        // 加载布局声明的冷启动仓库库存，再用运行参数覆盖
+        for (&item, &count) in &compiled.initial_warehouse {
+            warehouse[item.index()] = count.min(warehouse_cap);
+        }
+        for (&item, &count) in &options.initial_warehouse_override {
+            warehouse[item.index()] = count.min(warehouse_cap);
         }
 
+        let cells = vec![CellSlot::default(); compiled.total_cells];
         let nodes = vec![NodeState::default(); compiled.nodes.len()];
         let devices = compiled
             .devices
@@ -371,21 +401,37 @@ impl<'a> SimWorld<'a> {
                     port_cooldowns: vec![0; d.ports.len()],
                     ..DeviceState::default()
                 };
-                if options.seed_initial_stock {
+                for &(item, count) in &d.initial_items {
+                    if count == 0 {
+                        continue;
+                    }
                     match d.behavior {
-                        DeviceBehavior::Production {
-                            seed_item: Some(seed),
-                            ..
-                        } => {
-                            st.inputs
-                                .try_add(seed, MACHINE_SLOT_CAP, MACHINE_SLOT_CAP, 6);
-                        }
                         DeviceBehavior::ProtocolStash {
-                            seed_item: Some(seed),
+                            slot_count,
+                            slot_cap,
                             ..
                         } => {
-                            // 植物初始化启动箱默认预装 200 件启动原植物（4 组）
-                            st.inputs.try_add(seed, 200, STASH_ITEM_CAP, 6);
+                            st.inputs.try_add_slotted(item, count, slot_cap, slot_count);
+                        }
+                        DeviceBehavior::Machine {
+                            slot_cap,
+                            max_input_slots,
+                            ..
+                        } => {
+                            st.inputs.try_add(item, count, slot_cap, max_input_slots);
+                        }
+                        DeviceBehavior::Reactor {
+                            slot_cap,
+                            max_channels,
+                            ..
+                        } => {
+                            st.inputs.try_add(item, count, slot_cap, max_channels);
+                        }
+                        DeviceBehavior::ThermalGenerator { slot_cap, .. } => {
+                            st.inputs.try_add(item, count, slot_cap, 4);
+                        }
+                        DeviceBehavior::EnvironmentEmitter { slot_cap, .. } => {
+                            st.activation.try_add(item, count, slot_cap, 2);
                         }
                         _ => {}
                     }
@@ -394,6 +440,8 @@ impl<'a> SimWorld<'a> {
             })
             .collect();
         let formation_accum = vec![0u64; compiled.formations.len()];
+        let base_power_supply_w = CATALOG.building(BuildingId::ProtocolCore).base_power_output();
+        let total_power_demand_w = compiled.bases.iter().map(|b| b.power_demand).sum();
 
         Self {
             compiled,
@@ -402,9 +450,15 @@ impl<'a> SimWorld<'a> {
             tick: 0,
             warmup_ticks,
             warehouse_cap,
+            base_power_supply_w,
+            total_power_demand_w,
+            power_outage: false,
+            consecutive_blackout_ticks: 0,
+            terminated_by_blackout: false,
             warehouse_at_warmup: warehouse.clone(),
             warehouse,
             quotas,
+            cells,
             nodes,
             devices,
             formation_accum,
@@ -418,42 +472,79 @@ impl<'a> SimWorld<'a> {
         self.tick >= self.warmup_ticks
     }
 
-    /// 计算全地区当前总发电功率（协议核心自带 200W + 所有正在燃烧的热能池）。
+    /// 计算全地区当前实时总发电功率（协议核心常驻基础供电 + 所有运行中热能池配方发电）。
     pub fn current_power_generation(&self) -> u32 {
-        let mut total_gen = 200u32; // 地区协议核心基础供电
-        for (idx, dev) in self.compiled.devices.iter().enumerate() {
-            if dev.kind == BuildingId::ThermalBank && !self.devices[idx].channels.is_empty() {
-                let recipe = self.devices[idx].channels[0].recipe;
-                total_gen += thermal_bank_power_for_recipe(recipe);
+        let mut total_gen = self.base_power_supply_w;
+        for &idx in &self.compiled.thermal_generators {
+            if let Some(ch) = self.devices[idx].channels.first() {
+                total_gen += CATALOG.recipe(ch.recipe).kind.power_output_w();
             }
         }
         total_gen
     }
 
-    /// 计算全地区实建设备额定总耗电。
+    /// 返回全地区实建设备额定总耗电（W）。
+    #[inline]
     pub fn total_power_demand(&self) -> u32 {
-        self.compiled.bases.iter().map(|b| b.power_demand).sum()
+        self.total_power_demand_w
     }
 
-    /// 判断设备是否为反应池/扩容反应池等共享缓冲型设备。
-    pub fn is_crucible(&self, dev_idx: usize) -> bool {
-        matches!(
-            self.compiled.devices[dev_idx].behavior,
-            DeviceBehavior::Crucible { .. }
-        )
+    /// 判断指定设备当前拍是否处于可工作状态（未手动关闭，且若需电网供电则未断电并在供电区内）。
+    #[inline]
+    pub fn device_can_operate(&self, dev_idx: usize) -> bool {
+        let dev = &self.compiled.devices[dev_idx];
+        if dev.disabled {
+            return false;
+        }
+        if dev.requires_grid && (!dev.in_power_range || self.power_outage) {
+            return false;
+        }
+        true
     }
 }
 
-/// 不同燃料在热能池中的额定发电功率（W）。
-pub const fn thermal_bank_power_for_recipe(recipe: RecipeId) -> u32 {
-    match recipe {
-        RecipeId::BurnOriginiumOre => 50,
-        RecipeId::BurnLcValleyBattery => 220,
-        RecipeId::BurnScValleyBattery => 420,
-        RecipeId::BurnHcValleyBattery => 1100,
-        RecipeId::BurnLcWulingBattery => 1600,
-        RecipeId::BurnScWulingBattery => 3200,
-        RecipeId::BurnHcWulingBattery => 6400,
-        _ => 1100,
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 校验单物品独占槽位缓存（`try_add` / `remove`）的堆叠上限、槽数上限与清空回收。
+    #[test]
+    fn item_buffer_try_add_enforces_distinct_slots_and_cap() {
+        let mut buf = ItemBuffer::default();
+        assert!(buf.try_add(ItemId::OriginiumOre, 30, 50, 2));
+        assert!(buf.try_add(ItemId::OriginiumOre, 20, 50, 2));
+        assert!(!buf.try_add(ItemId::OriginiumOre, 1, 50, 2), "超出单槽上限 50 时应拒收");
+
+        assert!(buf.try_add(ItemId::CupriumOre, 10, 50, 2));
+        assert!(
+            !buf.try_add(ItemId::Carbon, 1, 50, 2),
+            "已占满 2 个独立物品槽时应拒绝第 3 种物品"
+        );
+        assert_eq!(buf.total_count(), 60);
+
+        assert!(!buf.remove(ItemId::CupriumOre, 11), "库存不足时扣除应失败");
+        assert!(buf.remove(ItemId::CupriumOre, 10));
+        assert_eq!(buf.count(ItemId::CupriumOre), 0);
+        // 清空后应释放槽位，允许新物品进入
+        assert!(buf.try_add(ItemId::Carbon, 5, 50, 2));
+        assert_eq!(buf.count(ItemId::Carbon), 5);
+    }
+
+    /// 校验多槽共享堆叠缓存（`try_add_slotted`）在跨槽边界与混装时的准确占格计算。
+    #[test]
+    fn item_buffer_try_add_slotted_tracks_multi_slot_capacity() {
+        let mut buf = ItemBuffer::default();
+        // 6 槽 × 50 堆叠：同物品可存满 300 件，第 301 件被拒
+        assert!(buf.try_add_slotted(ItemId::OriginiumOre, 50, 50, 6));
+        assert!(buf.try_add_slotted(ItemId::OriginiumOre, 250, 50, 6));
+        assert!(!buf.try_add_slotted(ItemId::OriginiumOre, 1, 50, 6));
+
+        // 取出 51 件后剩余 249 件（占 5 槽），允许混装 1 槽其他物品（最多 50 件）
+        assert!(buf.remove(ItemId::OriginiumOre, 51));
+        assert!(buf.try_add_slotted(ItemId::CupriumOre, 50, 50, 6));
+        assert!(
+            !buf.try_add_slotted(ItemId::CupriumOre, 1, 50, 6),
+            "总占格已达 6 槽时应拒收跨入第 7 槽的物品"
+        );
     }
 }

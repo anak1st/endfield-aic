@@ -371,14 +371,14 @@ pub(crate) fn build_report(
             ItemFlowRole::Intermediate
         };
         let throughput = prod.max(cons) + self_ret;
-        let line_cap = match item_def.matter {
+        let line_cap = match item_def.matter() {
             ItemMatter::Solid => 30.0,
             ItemMatter::Liquid | ItemMatter::Gas => 120.0,
         };
         items.push(ItemFlowSummary {
             item,
             item_name: item_def.name.to_string(),
-            matter: item_def.matter,
+            matter: item_def.matter(),
             role,
             production_per_min: prod,
             internal_consumption_per_min: cons,
@@ -394,7 +394,7 @@ pub(crate) fn build_report(
     let mut bom_map: BTreeMap<BuildingId, (f64, u32)> = BTreeMap::new();
     let mut formation_map: BTreeMap<BuildingId, (Vec<FormationItemLane>, u32)> = BTreeMap::new();
     for rs in &recipes {
-        if rs.kind == RecipeKind::Formation {
+        if rs.kind.is_formation() {
             let r = CATALOG.recipe(rs.recipe);
             let input_item = r.inputs.first().map(|i| i.item).unwrap_or(ItemId::Xiranite);
             let output_item = rs.outputs.first().map(|o| o.0).unwrap_or(input_item);
@@ -451,7 +451,7 @@ pub(crate) fn build_report(
     let mut total_power_usage = 0u32;
     for (building, (exact_count, actual_count)) in bom_map {
         let b_def = CATALOG.building(building);
-        let power_total = actual_count.saturating_mul(b_def.power_usage);
+        let power_total = actual_count.saturating_mul(b_def.power_demand());
         total_power_usage = total_power_usage.saturating_add(power_total);
         let region_limit = rules.building_limits.get(&building).copied();
         let at_or_over_limit = region_limit.is_some_and(|lim| actual_count >= lim);
@@ -460,7 +460,7 @@ pub(crate) fn build_report(
             building_name: b_def.name.to_string(),
             exact_count,
             actual_count,
-            power_per_unit: b_def.power_usage,
+            power_per_unit: b_def.power_demand(),
             total_power_usage: power_total,
             region_limit,
             at_or_over_limit,
@@ -497,7 +497,7 @@ pub(crate) fn build_report(
         resources.push(ResourceUsage {
             item,
             item_name: item_def.name.to_string(),
-            matter: item_def.matter,
+            matter: item_def.matter(),
             rate_per_min,
             region_limit,
             utilization_pct,
@@ -514,14 +514,14 @@ pub(crate) fn build_report(
             ByproductSurplus {
                 item,
                 item_name: item_def.name.to_string(),
-                matter: item_def.matter,
+                matter: item_def.matter(),
                 rate_per_min,
             }
         })
         .collect();
 
     // 5. 汇总电网功耗（协议核心基础供电 200）。
-    let protocol_core_base_output = CATALOG.building(BuildingId::ProtocolCore).power_output;
+    let protocol_core_base_output = CATALOG.building(BuildingId::ProtocolCore).base_power_output();
     let power = PowerSummary {
         total_power_usage,
         protocol_core_base_output,

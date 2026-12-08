@@ -22,7 +22,7 @@ pub use layout::{
     layout_validate,
 };
 pub use metrics::{BaseSummary, ItemFlowStat, MachineUtilization, SimReport};
-pub use world::{FullWarehousePolicy, SimOptions, SimWorld, TICKS_PER_SEC};
+pub use world::{FullWarehousePolicy, PowerMode, SimOptions, SimWorld, TICKS_PER_SEC};
 
 /// 编译并运行整套地区多基地离散仿真，返回稳态诊断报表。
 pub fn region_simulate(
@@ -50,7 +50,11 @@ where
 
     on_progress(0, total_ticks);
     for done in 1..=total_ticks {
-        tick::tick_step(&mut world);
+        let keep_running = tick::tick_step(&mut world);
+        if !keep_running {
+            on_progress(done, total_ticks);
+            break;
+        }
         if done % report_step == 0 || done == total_ticks {
             on_progress(done, total_ticks);
         }

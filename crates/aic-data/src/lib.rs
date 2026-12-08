@@ -22,14 +22,16 @@ pub mod regions;
 mod tests;
 
 pub use buildings::{
-    BuildingCategory, BuildingDef, BuildingId, BuildingMode, EnvironmentCoverage, OverflowPolicy,
-    PortDef, PortFlow, PortKind, ProjectionKind,
+    BuildingCategory, BuildingDef, BuildingId, BuildingMode, BuildingRange, BuildingRole,
+    ConduitFlow, LocalRect, LogisticsKind, PlacementLayer, PortDef, PortFlow, PortKind, PortTag,
+    PowerProfile, ProjectionKind, RangeEffect, RangeMatch, WarehouseRole,
 };
 pub use catalog::{CATALOG, Catalog};
 pub use common::{Direction, GameVersion, ItemAmount, RateAmount};
-pub use items::{ItemCategory, ItemDef, ItemId, ItemMatter};
+pub use items::{FuelSpec, ItemCategory, ItemDef, ItemForm, ItemId, ItemMatter};
 pub use recipes::{
-    CompositeMember, CompositeRecipeDef, EnvironmentKind, EnvironmentRequirement, PriorityRule,
-    RecipeDef, RecipeId, RecipeKind,
+    CompositeMember, CompositeRecipeDef, EnvironmentEmission, EnvironmentKind,
+    EnvironmentRequirement, FORMATION_RULES, FormationPhase, FormationPhaseRule, PriorityRule,
+    RecipeDef, RecipeId, RecipeKind, formation_rule,
 };
 pub use regions::{BaseAreaDef, BaseKind, RegionDef, RegionId, WarehouseBusSpec};
