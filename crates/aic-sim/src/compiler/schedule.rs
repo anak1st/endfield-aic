@@ -245,6 +245,8 @@ mod tests {
             base_idx: 0,
             channel: ChannelKind::Belt,
             kind,
+            start_pos: [0, 0],
+            end_pos: [0, 0],
             cell_offset: order,
             cell_len: 1,
             placement_order: order,

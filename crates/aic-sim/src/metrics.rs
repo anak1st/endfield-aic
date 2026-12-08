@@ -59,9 +59,11 @@ pub struct MachineUtilization {
 pub struct SimReport {
     /// 所属地区标识。
     pub region: RegionId,
-    /// 实际运行的仿真总时长（秒；若因断电提前终止则小于设定时长）。
+    /// 本次仿真实际推进的时长（秒；若因断电提前终止则小于设定时长）。
     pub duration_secs: u64,
-    /// 设定的预热时长（秒）。
+    /// 本次仿真结束时的世界累计运行总时刻（秒；断点续跑时持续递增）。
+    pub world_secs: u64,
+    /// 本次报告检测剔除的预热时长（秒，仅用于稳态观测窗口切分）。
     pub warmup_secs: u64,
     /// 实际计入稳态统计的观测窗口时长（秒）。
     pub measure_secs: u64,
@@ -109,7 +111,7 @@ impl SimReport {
     /// 1. 逐物品折算每分钟产/消/入仓/出仓/开采/外排/重建交付速率与库存变化，收集满仓拒收告警；
     /// 2. 按设备类型聚合平均开工率、输出阻塞率与自动清槽件数；
     /// 3. 核算全区平均发电功率、断电时长与异常诊断告警。
-    pub fn from_world(world: &SimWorld<'_>) -> Self {
+    pub fn from_world(world: &SimWorld<'_>, run_ticks: u64, warmup_secs: u64) -> Self {
         let m = &world.metrics;
         let minutes = if m.ticks == 0 {
             1.0
@@ -119,7 +121,7 @@ impl SimReport {
         let to_rate = |count: u64| count as f64 / minutes;
 
         let mut item_flows = Vec::new();
-        let mut warnings = Vec::new();
+        let mut warnings = world.restore_warnings.clone();
 
         for &item in ItemId::ALL {
             let idx = item.index();
@@ -146,7 +148,7 @@ impl SimReport {
             }
 
             let final_stock = world.warehouse[idx];
-            let stock_delta = final_stock as i64 - world.warehouse_at_warmup[idx] as i64;
+            let stock_delta = final_stock as i64 - world.warehouse_at_measure_start[idx] as i64;
             let net_wh = (wh_in as f64 - wh_out as f64 + mined as f64 + rebuild as f64) / minutes;
 
             if rejects > 0 {
@@ -185,12 +187,12 @@ impl SimReport {
             ) {
                 continue;
             }
-            let st = &world.devices[dev_idx];
+            let dm = &world.metrics.devices[dev_idx];
             let e = by_kind.entry(dev.kind).or_insert((0, 0, 0, 0));
             e.0 += 1;
-            e.1 += st.working_ticks;
-            e.2 += st.blocked_ticks;
-            e.3 += st.overflow_cleared;
+            e.1 += dm.working_ticks;
+            e.2 += dm.blocked_ticks;
+            e.3 += dm.overflow_cleared;
         }
 
         let measure_ticks = m.ticks.max(1);
@@ -238,8 +240,9 @@ impl SimReport {
 
         Self {
             region: world.compiled.region,
-            duration_secs: world.tick / TICKS_PER_SEC,
-            warmup_secs: world.warmup_ticks / TICKS_PER_SEC,
+            duration_secs: run_ticks / TICKS_PER_SEC,
+            world_secs: world.tick / TICKS_PER_SEC,
+            warmup_secs,
             measure_secs: m.ticks / TICKS_PER_SEC,
             bases,
             power_demand,

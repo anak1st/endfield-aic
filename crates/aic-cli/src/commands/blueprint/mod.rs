@@ -1,23 +1,49 @@
-//! `aic blueprint`（短别名 `bp`）子命令路由模块。
+//! `aic blueprint`（短别名 `bp`）蓝图插件子命令薄调度模块。
 //!
-//! 职责拆分：
-//! - `check`：蓝图落位静态校验与空间汇总；
-//! - `preview`：逐张纵向终端蓝图预览（含高架管道时默认分出地面与管道两张图）；
-//! - `sim`：将蓝图落位至基地实景后调用 `aic-sim` 内核执行 2Hz 离散仿真验厂。
+//! 职责边界：仅负责通过 `aic-blueprint` 读取蓝图并落位装配为初始地区存档（`RegionSave`），
+//! 后续的校验、终端预览与 2Hz 离散仿真全部委托给 `commands::sim` 统一存档流水线执行。
 
-mod check;
-mod preview;
-mod sim;
-
+use aic_blueprint::load_region_blueprints;
+use aic_sim::RegionSave;
 use anyhow::Result;
 
-use crate::cli::BlueprintAction;
+use crate::cli::{BlueprintAction, BlueprintTargetArgs};
+use crate::commands::sim;
 
 /// 调度执行 `aic blueprint` 子命令。
 pub fn run(action: BlueprintAction) -> Result<()> {
     match action {
-        BlueprintAction::Check(target) => check::run(&target),
-        BlueprintAction::Preview(args) => preview::run(&args),
-        BlueprintAction::Sim(args) => sim::run(args),
+        BlueprintAction::Check { target, common } => {
+            let save = load_blueprint_as_save(&target)?;
+            sim::check::run_on_save(&save, "蓝图静态校验", &common)
+        }
+        BlueprintAction::Preview { target, common } => {
+            let save = load_blueprint_as_save(&target)?;
+            sim::preview::run_on_save(&save, "蓝图终端预览", &common)
+        }
+        BlueprintAction::ToSave { target, out } => {
+            let save = load_blueprint_as_save(&target)?;
+            save.save_to_file(&out)?;
+            println!(
+                "已由蓝图生成初始地区存档（{} 座基地）：{}",
+                save.bases.len(),
+                out.display()
+            );
+            Ok(())
+        }
+        BlueprintAction::Sim { target, common } => {
+            let save = load_blueprint_as_save(&target)?;
+            sim::run::run_on_save(&save, &common)
+        }
     }
+}
+
+/// 加载单个蓝图文件或整区蓝图目录，并将其原位落位装配为初始地区存档。
+fn load_blueprint_as_save(target: &BlueprintTargetArgs) -> Result<RegionSave> {
+    let loaded = load_region_blueprints(
+        &target.path,
+        target.region.as_deref(),
+        target.zone.as_deref(),
+    )?;
+    Ok(loaded.to_save())
 }

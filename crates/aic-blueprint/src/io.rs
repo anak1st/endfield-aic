@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use aic_data::{BaseAreaDef, CATALOG, RegionId};
-use aic_sim::BaseFactory;
+use aic_sim::{BaseFactory, RegionSave};
 
 use crate::error::BlueprintError;
 use crate::schema::Blueprint;
@@ -25,6 +25,13 @@ impl LoadedRegionBlueprints {
             .iter()
             .map(|(base, bp)| (*base, bp.to_factory()))
             .collect()
+    }
+
+    /// 将整组蓝图原位落位并装配为一份初始地区存档（`runtime = None`，自动合并冷启动仓库配置）。
+    pub fn to_save(&self) -> RegionSave {
+        let factories = self.to_factories();
+        let pairs: Vec<_> = factories.iter().map(|(base, factory)| (*base, factory)).collect();
+        RegionSave::from_bases(self.region, &pairs)
     }
 }
 

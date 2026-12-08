@@ -316,6 +316,7 @@ fn compile_logistics_fitting(
                 base_idx,
                 channel,
                 LogisticsNodeKind::Splitter,
+                b.pos,
                 ctx.placement_seq,
                 None,
                 None,
@@ -335,6 +336,7 @@ fn compile_logistics_fitting(
                 base_idx,
                 channel,
                 LogisticsNodeKind::Converger,
+                b.pos,
                 ctx.placement_seq,
                 None,
                 None,
@@ -354,6 +356,7 @@ fn compile_logistics_fitting(
                 base_idx,
                 channel,
                 LogisticsNodeKind::Admission,
+                b.pos,
                 ctx.placement_seq,
                 b.item,
                 b.rate,
@@ -374,6 +377,7 @@ fn compile_logistics_fitting(
                 base_idx,
                 channel,
                 LogisticsNodeKind::ConnectorNs,
+                b.pos,
                 ctx.placement_seq,
                 None,
                 None,
@@ -387,6 +391,7 @@ fn compile_logistics_fitting(
                 base_idx,
                 channel,
                 LogisticsNodeKind::ConnectorEw,
+                b.pos,
                 ctx.placement_seq,
                 None,
                 None,
@@ -438,11 +443,15 @@ fn compile_path_segments(
             }
         }
 
+        let start_pos = cells[0];
+        let end_pos = *cells.last().unwrap();
         let nid = nodes.len();
         nodes.push(CompiledNode {
             base_idx,
             channel,
             kind,
+            start_pos,
+            end_pos,
             cell_offset,
             cell_len,
             placement_order: ctx.placement_seq,
@@ -455,8 +464,8 @@ fn compile_path_segments(
         });
         ctx.placement_seq += 1;
 
-        let [sx, sy] = cells[0];
-        let [ex, ey] = *cells.last().unwrap();
+        let [sx, sy] = start_pos;
+        let [ex, ey] = end_pos;
         let (imap, omap) = if channel == ChannelKind::Belt {
             (&mut ctx.belt_in, &mut ctx.belt_out)
         } else {
@@ -554,6 +563,7 @@ fn push_single_cell_node(
     base_idx: usize,
     channel: ChannelKind,
     kind: LogisticsNodeKind,
+    pos: [u16; 2],
     placement_order: usize,
     item_filter: Option<ItemId>,
     rate_limit_per_min: Option<u32>,
@@ -567,6 +577,8 @@ fn push_single_cell_node(
         base_idx,
         channel,
         kind,
+        start_pos: pos,
+        end_pos: pos,
         cell_offset,
         cell_len: 1,
         placement_order,

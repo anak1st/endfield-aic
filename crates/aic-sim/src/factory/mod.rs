@@ -12,12 +12,13 @@ pub mod schema;
 pub mod validate;
 
 pub use geometry::{
-    WorldRect, collect_power_ranges, expand_path, range_matches_footprint, range_world_rect,
-    resolve_building_mode, rotate_footprint, rotate_point, rotate_rect,
+    WorldRect, building_has_pipe_port, collect_power_ranges, expand_path, is_building_powered,
+    is_building_unpowered, range_matches_footprint, range_world_rect, resolve_building_mode,
+    rotate_footprint, rotate_point, rotate_rect,
 };
 pub use grid::{
     BaseGrid, DIR_EAST, DIR_NORTH, DIR_SOUTH, DIR_WEST, GridBuilding, GroundCell, PipeCell,
-    dir_bit,
+    dir_bit, factory_inspect,
 };
 pub use schema::{BaseFactory, BuildingPlacement, PathSegment, ValidationReport};
 pub use validate::factory_validate;

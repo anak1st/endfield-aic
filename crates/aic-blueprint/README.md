@@ -9,7 +9,7 @@
 - **基地桥接操作**：
   - `stamp`：将蓝图旋转并平移后粘贴落位到目标 `BaseFactory`（支持多张局部蓝图拼装）；
   - `capture` / `from_factory`：从 `BaseFactory` 框选矩形区域或整座基地提取为相对坐标 `Blueprint`。
-- **目录与文件加载（`io`）**：提供单文件与整区蓝图目录的自动发现、地区/基地推断、显式覆写与按内置基地顺序排序。
+- **目录加载与存档落位（`io`）**：提供单文件与整区蓝图目录的自动发现、地区/基地推断、排序，以及一步落位装配为初始地区存档（`LoadedRegionBlueprints::to_save -> aic_sim::RegionSave`）。
 
 ## 目录结构
 

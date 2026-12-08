@@ -8,9 +8,11 @@ use aic_data::{
     BuildingId, BuildingMode, EnvironmentEmission, EnvironmentKind, ItemId, PortFlow, PortKind,
     ProjectionKind, RecipeId, RegionId,
 };
+use serde::{Deserialize, Serialize};
 
 /// 物流通道类型（决定单格移动周期与所属网格层）。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ChannelKind {
     /// 传送带通道：单格移动周期 4 tick（2.0s，即 30/min）。
     Belt,
@@ -51,7 +53,8 @@ pub enum Endpoint {
 }
 
 /// 物流节点类别。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum LogisticsNodeKind {
     /// 连续传送带段（内部包含多格格槽，在拓扑分层中整体计为 1 个元件）。
     BeltSegment,
@@ -90,6 +93,10 @@ pub struct CompiledNode {
     pub channel: ChannelKind,
     /// 物流节点功能类别。
     pub kind: LogisticsNodeKind,
+    /// 节点起点网格坐标（1×1 功能件与终点相同，路径段为首格坐标）。
+    pub start_pos: [u16; 2],
+    /// 节点终点网格坐标（1×1 功能件与起点相同，路径段为尾格坐标）。
+    pub end_pos: [u16; 2],
     /// 起始格槽下标。
     pub cell_offset: usize,
     /// 占用的连续格槽数（功能件为 1，路径段为展开格数）。

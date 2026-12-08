@@ -4,16 +4,15 @@
 
 use std::collections::HashSet;
 
-use aic_data::{
-    BaseAreaDef, BuildingId, BuildingRole, CATALOG, Direction, PortKind, WarehouseRole,
-};
+use aic_data::{BaseAreaDef, BuildingId, CATALOG, Direction};
 
 use crate::error::SimError;
 use crate::factory::geometry::{
-    collect_power_ranges, expand_path, range_matches_footprint, resolve_building_mode,
-    rotate_footprint,
+    building_has_pipe_port, collect_power_ranges, expand_path, is_building_powered,
+    is_building_unpowered, resolve_building_mode, rotate_footprint,
 };
-use crate::factory::schema::{BaseFactory, PathSegment};
+use crate::factory::schema::{BaseFactory, PathSegment, ValidationReport};
+use crate::factory::validate::factory_validate;
 
 /// 四方向连通位掩码常量：北 / 东 / 南 / 西。
 pub const DIR_NORTH: u8 = 0b0001;
@@ -167,19 +166,9 @@ impl BaseGrid {
             let def = CATALOG.building(b.kind);
             let (fw, fh) = rotate_footprint(def.width as u16, def.height as u16, b.rot);
             let is_pipe_fitting = def.is_pipe_layer();
-            let has_pipe_port = matches!(def.role, BuildingRole::Conduit { .. })
-                || def.ports.iter().any(|p| {
-                    p.kind == PortKind::Pipe && (p.mode.is_none() || p.mode == Some(mode))
-                });
-            let powered = power_ranges.is_empty()
-                || power_ranges
-                    .iter()
-                    .any(|&(rect, rule)| range_matches_footprint(rect, rule, b.pos, fw, fh));
-            let unpowered = !b.disabled
-                && !power_ranges.is_empty()
-                && def.power.requires_grid()
-                && !matches!(def.role, BuildingRole::Warehouse(WarehouseRole::Stash { .. }))
-                && !powered;
+            let has_pipe_port = building_has_pipe_port(def, mode);
+            let powered = is_building_powered(&power_ranges, b.pos, fw, fh);
+            let unpowered = is_building_unpowered(b, def, &power_ranges, powered);
 
             buildings.push(GridBuilding {
                 index,
@@ -313,6 +302,16 @@ impl BaseGrid {
     pub fn has_error(&self, x: u16, y: u16) -> bool {
         self.error_cells.contains(&(x, y))
     }
+}
+
+/// 联合产出单座基地的 2D 双层空间快照与静态校验报告（复用同源几何与供电判定规则）。
+pub fn factory_inspect(
+    base: &BaseAreaDef,
+    factory: &BaseFactory,
+) -> Result<(BaseGrid, ValidationReport), SimError> {
+    let report = factory_validate(base, factory)?;
+    let grid = BaseGrid::from_base(base, factory)?;
+    Ok((grid, report))
 }
 
 /// 将二维坐标 `(x, y)` 转为行优先一维数组下标。

@@ -1,6 +1,9 @@
 //! 2D 基地网格几何变换、正交路径展开与声明式覆盖范围匹配工具。
 
-use aic_data::{BuildingMode, CATALOG, LocalRect, RangeEffect, RangeMatch};
+use aic_data::{
+    BuildingDef, BuildingMode, BuildingRole, CATALOG, LocalRect, PortKind, RangeEffect, RangeMatch,
+    WarehouseRole,
+};
 
 use crate::error::SimError;
 use crate::factory::schema::{BaseFactory, BuildingPlacement};
@@ -196,6 +199,42 @@ pub fn collect_power_ranges(factory: &BaseFactory) -> Vec<(WorldRect, RangeMatch
         }
     }
     power_ranges
+}
+
+/// 判定单个建筑实例是否处于本基地有效供电覆盖范围内（若基地无任何供电设施则视为不受供电区限制）。
+pub fn is_building_powered(
+    power_ranges: &[(WorldRect, RangeMatch)],
+    pos: [u16; 2],
+    fw: u16,
+    fh: u16,
+) -> bool {
+    power_ranges.is_empty()
+        || power_ranges
+            .iter()
+            .any(|&(rect, rule)| range_matches_footprint(rect, rule, pos, fw, fh))
+}
+
+/// 判定建筑实例是否因未落入供电覆盖区而处于异常断电状态（协议储存箱支持无电直通，不判为断电错误）。
+pub fn is_building_unpowered(
+    b: &BuildingPlacement,
+    def: &BuildingDef,
+    power_ranges: &[(WorldRect, RangeMatch)],
+    powered: bool,
+) -> bool {
+    !b.disabled
+        && !power_ranges.is_empty()
+        && def.power.requires_grid()
+        && !matches!(def.role, BuildingRole::Warehouse(WarehouseRole::Stash { .. }))
+        && !powered
+}
+
+/// 判定建筑在指定运行模式下是否带有管道端口或属于暗管端点。
+pub fn building_has_pipe_port(def: &BuildingDef, mode: BuildingMode) -> bool {
+    matches!(def.role, BuildingRole::Conduit { .. })
+        || def
+            .ports
+            .iter()
+            .any(|p| p.kind == PortKind::Pipe && (p.mode.is_none() || p.mode == Some(mode)))
 }
 
 #[cfg(test)]

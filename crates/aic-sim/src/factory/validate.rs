@@ -10,8 +10,8 @@ use aic_data::{
 
 use crate::error::SimError;
 use crate::factory::geometry::{
-    collect_power_ranges, expand_path, range_matches_footprint, resolve_building_mode,
-    rotate_footprint, rotate_point,
+    collect_power_ranges, expand_path, is_building_powered, is_building_unpowered,
+    resolve_building_mode, rotate_footprint, rotate_point,
 };
 use crate::factory::schema::{BaseFactory, BuildingPlacement, ValidationReport};
 
@@ -71,20 +71,12 @@ pub fn factory_validate(
         validate_building_config(b, def, mode, &mut errors);
 
         let (fw, fh) = rotate_footprint(def.width as u16, def.height as u16, b.rot);
-        let powered = power_ranges.is_empty()
-            || power_ranges
-                .iter()
-                .any(|&(rect, rule)| range_matches_footprint(rect, rule, b.pos, fw, fh));
+        let powered = is_building_powered(&power_ranges, b.pos, fw, fh);
 
         if !b.disabled && powered {
             power_demand += def.power_demand();
         }
-        if !b.disabled
-            && !power_ranges.is_empty()
-            && def.power.requires_grid()
-            && !matches!(def.role, BuildingRole::Warehouse(WarehouseRole::Stash { .. }))
-            && !powered
-        {
+        if is_building_unpowered(b, def, &power_ranges, powered) {
             errors.push(format!(
                 "{}({},{}) 耗电 {}W 但未处于任何供电范围内",
                 def.name,

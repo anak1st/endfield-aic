@@ -1,11 +1,12 @@
 //! `aic-cli` 命令行程序入口。
 //!
 //! 负责初始化结构化日志（`tracing`）、解析 `clap` 命令行参数并分发到对应子命令；
-//! 所有核心计算与仿真逻辑均下沉至底层库 crate，本入口仅做薄调度。
+//! 所有核心求解、蓝图操作与离散仿真逻辑均下沉至底层库 crate，本入口仅做薄调度。
 
 mod cli;
 mod commands;
 mod config;
+mod output;
 mod render;
 
 use anyhow::Result;
@@ -27,5 +28,6 @@ fn main() -> Result<()> {
         Commands::Data { action } => commands::data::run(action),
         Commands::Plan(args) => commands::plan::run(args),
         Commands::Blueprint { action } => commands::blueprint::run(action),
+        Commands::Sim { action } => commands::sim::dispatch(action),
     }
 }

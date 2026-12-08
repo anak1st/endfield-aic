@@ -199,7 +199,7 @@ impl ItemBuffer {
     }
 }
 
-/// 单个状态设备的运行态。
+/// 单个状态设备的纯物理运行态（不含窗口期统计计数，支持直接序列化进存档）。
 #[derive(Debug, Clone, Default)]
 pub struct DeviceState {
     /// 输入缓存（对于反应池/协议储存箱/暗管，亦为主共享缓存）。
@@ -216,6 +216,13 @@ pub struct DeviceState {
     pub channels: Vec<ActiveChannel>,
     /// 多非汇流输出口轮询游标（保证多路输出共享优先级时公平交替）。
     pub out_cursor: usize,
+    /// 端口级传送带/管道冷却计时器（确保每个物理口严格遵循通道速率上限）。
+    pub port_cooldowns: Vec<u8>,
+}
+
+/// 单个设备在观测窗口内的统计计数（仅用于生成稳态报告，不影响物理演化也不写入存档）。
+#[derive(Debug, Clone, Copy, Default)]
+pub struct DeviceMetrics {
     /// 统计窗口内的工作 tick 计数。
     pub working_ticks: u64,
     /// 统计窗口内的输出阻塞 tick 计数。
@@ -224,8 +231,6 @@ pub struct DeviceState {
     pub completed_cycles: u64,
     /// 统计窗口内因阻塞自动清槽清理的总件数。
     pub overflow_cleared: u64,
-    /// 端口级传送带/管道冷却计时器（确保每个物理口严格遵循通道速率上限）。
-    pub port_cooldowns: Vec<u8>,
 }
 
 /// 单个地区有限自然资源的精确 `1/6` 余数累加池。
@@ -268,11 +273,13 @@ pub struct WindowMetrics {
     pub total_power_gen_ticks: u64,
     /// 窗口内全区断电停机的 tick 数。
     pub blackout_ticks: u64,
+    /// 各设备在观测窗口内的工作/阻塞/清槽计数（按设备索引排列）。
+    pub devices: Vec<DeviceMetrics>,
 }
 
 impl WindowMetrics {
     /// 初始化全零稳态统计窗口。
-    pub fn new() -> Self {
+    pub fn new(device_count: usize) -> Self {
         let n = ItemId::COUNT;
         Self {
             ticks: 0,
@@ -287,10 +294,11 @@ impl WindowMetrics {
             warehouse_full_rejects: vec![0; n],
             total_power_gen_ticks: 0,
             blackout_ticks: 0,
+            devices: vec![DeviceMetrics::default(); device_count],
         }
     }
 
-    /// 在预热窗口结束时清零全部累计统计，进入正式稳态观测期。
+    /// 清零全部累计统计，进入正式稳态观测窗口。
     pub fn reset(&mut self) {
         self.ticks = 0;
         self.produced.fill(0);
@@ -304,12 +312,13 @@ impl WindowMetrics {
         self.warehouse_full_rejects.fill(0);
         self.total_power_gen_ticks = 0;
         self.blackout_ticks = 0;
+        self.devices.fill(DeviceMetrics::default());
     }
 }
 
 impl Default for WindowMetrics {
     fn default() -> Self {
-        Self::new()
+        Self::new(0)
     }
 }
 
@@ -321,10 +330,10 @@ pub struct SimWorld<'a> {
     pub region_def: &'static RegionDef,
     /// 本次仿真的运行参数配置。
     pub options: SimOptions,
-    /// 当前已推进的离散拍号（从 0 开始，每拍 0.5 秒）。
+    /// 当前已推进的世界累计离散拍号（从 0 开始，每拍 0.5 秒；断点续跑时递增延续）。
     pub tick: u64,
-    /// 预热结束对应的拍号边界（`tick >= warmup_ticks` 起计入稳态统计）。
-    pub warmup_ticks: u64,
+    /// 当前是否开启稳态指标采样（仅控制观测统计，不影响物理世界演化）。
+    pub measuring: bool,
     /// 地区共享总仓单种物品的最大存储上限。
     pub warehouse_cap: u64,
     /// 协议核心提供的常驻基础供电功率（W）。
@@ -345,14 +354,16 @@ pub struct SimWorld<'a> {
     pub cells: Vec<CellSlot>,
     /// 所有物流节点的控制态。
     pub nodes: Vec<NodeState>,
-    /// 所有状态设备的运行态。
+    /// 所有状态设备的物理运行态。
     pub devices: Vec<DeviceState>,
     /// 阵列转化确定性百分比余数累加器。
     pub formation_accum: Vec<u64>,
-    /// 稳态统计窗口数据。
+    /// 稳态统计窗口数据（与物理运行态解耦）。
     pub metrics: WindowMetrics,
-    /// 预热结束时的共享总仓库存快照。
-    pub warehouse_at_warmup: Vec<u64>,
+    /// 开启观测窗口时的共享总仓库存快照。
+    pub warehouse_at_measure_start: Vec<u64>,
+    /// 从存档鲁棒恢复运行态期间收集的诊断告警（如溢出裁剪、非法物品清理等）。
+    pub restore_warnings: Vec<String>,
 }
 
 impl<'a> SimWorld<'a> {
@@ -368,7 +379,6 @@ impl<'a> SimWorld<'a> {
         let warehouse_cap = options
             .warehouse_cap_override
             .unwrap_or(region_def.warehouse_cap_per_item as u64);
-        let warmup_ticks = options.warmup_secs * TICKS_PER_SEC;
 
         let mut warehouse = vec![0u64; ItemId::COUNT];
         let mut quotas = vec![ResourceQuota::default(); ItemId::COUNT];
@@ -393,7 +403,7 @@ impl<'a> SimWorld<'a> {
 
         let cells = vec![CellSlot::default(); compiled.total_cells];
         let nodes = vec![NodeState::default(); compiled.nodes.len()];
-        let devices = compiled
+        let devices: Vec<DeviceState> = compiled
             .devices
             .iter()
             .map(|d| {
@@ -442,34 +452,43 @@ impl<'a> SimWorld<'a> {
         let formation_accum = vec![0u64; compiled.formations.len()];
         let base_power_supply_w = CATALOG.building(BuildingId::ProtocolCore).base_power_output();
         let total_power_demand_w = compiled.bases.iter().map(|b| b.power_demand).sum();
+        let device_count = devices.len();
 
         Self {
             compiled,
             region_def,
             options,
             tick: 0,
-            warmup_ticks,
+            measuring: true,
             warehouse_cap,
             base_power_supply_w,
             total_power_demand_w,
             power_outage: false,
             consecutive_blackout_ticks: 0,
             terminated_by_blackout: false,
-            warehouse_at_warmup: warehouse.clone(),
+            warehouse_at_measure_start: warehouse.clone(),
             warehouse,
             quotas,
             cells,
             nodes,
             devices,
             formation_accum,
-            metrics: WindowMetrics::new(),
+            metrics: WindowMetrics::new(device_count),
+            restore_warnings: Vec::new(),
         }
     }
 
-    /// 当前 tick 是否处于稳态统计窗口内。
+    /// 重置并开启稳态指标观测窗口（仅影响最终报告统计，不改变任何物理运行态）。
+    pub fn begin_measure_window(&mut self) {
+        self.metrics.reset();
+        self.warehouse_at_measure_start.clone_from(&self.warehouse);
+        self.measuring = true;
+    }
+
+    /// 当前拍是否计入稳态指标统计窗口。
     #[inline]
     pub fn in_measure_window(&self) -> bool {
-        self.tick >= self.warmup_ticks
+        self.measuring
     }
 
     /// 计算全地区当前实时总发电功率（协议核心常驻基础供电 + 所有运行中热能池配方发电）。

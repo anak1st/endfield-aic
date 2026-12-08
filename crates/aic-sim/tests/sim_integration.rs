@@ -1,10 +1,10 @@
 //! 武陵与四号谷地毕业基建多基地联合校验与 2Hz 离散仿真集成测试。
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use aic_data::{CATALOG, ItemId, RegionId};
 use aic_sim::{
-    BaseFactory, FullWarehousePolicy, SimOptions, factory_validate, region_simulate,
+    BaseFactory, FullWarehousePolicy, RegionSave, SimOptions, factory_validate, region_simulate,
 };
 
 fn blueprint_path(region: &str, zone: &str) -> PathBuf {
@@ -322,4 +322,105 @@ fn simulate_valley_iv_four_bases_hits_steady_targets() {
         "稳态发电应为 6800W（200W 核心 + 6×1100W 高容谷地电池热能池），实测 {:.0}W",
         report.avg_power_generation
     );
+}
+
+#[test]
+fn save_checkpoint_resume_matches_continuous_run_exactly() {
+    let zones = ["city", "yinglongguan", "old_dam"];
+    let loaded: Vec<_> = zones
+        .iter()
+        .map(|&z| {
+            (
+                CATALOG.base(RegionId::Wuling, z).unwrap(),
+                BaseFactory::from_file(&blueprint_path("wuling", z)).unwrap(),
+            )
+        })
+        .collect();
+    let pairs: Vec<_> = loaded.iter().map(|(b, f)| (*b, f)).collect();
+    let initial_save = RegionSave::from_bases(RegionId::Wuling, &pairs);
+
+    // 路线 A：直接连续推进 20 分钟
+    let (_rep_full, save_full) = initial_save
+        .simulate(SimOptions {
+            duration_secs: 20 * 60,
+            warmup_secs: 0,
+            warehouse_policy: FullWarehousePolicy::OutBeforeIn,
+            ..SimOptions::default()
+        })
+        .expect("连续仿真应成功");
+
+    // 路线 B：先推进 8 分钟，经 JSON 序列化/反序列化落盘往返后再续跑 12 分钟
+    let (_rep_p1, save_mid) = initial_save
+        .simulate(SimOptions {
+            duration_secs: 8 * 60,
+            warmup_secs: 0,
+            warehouse_policy: FullWarehousePolicy::OutBeforeIn,
+            ..SimOptions::default()
+        })
+        .expect("第一段仿真应成功");
+    let json = save_mid
+        .to_json_pretty(Path::new("mid.save.json"))
+        .expect("序列化中间存档应成功");
+    let reloaded = RegionSave::from_json_str(&json, Path::new("mid.save.json"))
+        .expect("反序列化中间存档应成功");
+    let (rep_p2, save_resumed) = reloaded
+        .simulate(SimOptions {
+            duration_secs: 12 * 60,
+            warmup_secs: 0,
+            warehouse_policy: FullWarehousePolicy::OutBeforeIn,
+            ..SimOptions::default()
+        })
+        .expect("第二段续跑仿真应成功");
+
+    assert!(
+        rep_p2.warnings.is_empty(),
+        "无编辑存档续跑不应产生任何恢复告警：{:?}",
+        rep_p2.warnings
+    );
+    assert_eq!(rep_p2.duration_secs, 12 * 60);
+    assert_eq!(rep_p2.world_secs, 20 * 60);
+    assert_eq!(
+        save_full.warehouse, save_resumed.warehouse,
+        "分段存档续跑后的共享总仓库存应与连续推进 100% 一致"
+    );
+    assert_eq!(
+        save_full.runtime, save_resumed.runtime,
+        "分段存档续跑后的完整世界运行态快照应与连续推进 100% 逐字段等价"
+    );
+}
+
+#[test]
+fn warmup_only_affects_report_window_not_world_state() {
+    let zones = ["hub", "pass", "originium_park", "power_plateau"];
+    let loaded: Vec<_> = zones
+        .iter()
+        .map(|&z| {
+            (
+                CATALOG.base(RegionId::ValleyIv, z).unwrap(),
+                BaseFactory::from_file(&blueprint_path("valley_iv", z)).unwrap(),
+            )
+        })
+        .collect();
+    let pairs: Vec<_> = loaded.iter().map(|(b, f)| (*b, f)).collect();
+    let initial_save = RegionSave::from_bases(RegionId::ValleyIv, &pairs);
+
+    let (rep_no_warmup, save_no_warmup) = initial_save
+        .simulate(SimOptions {
+            duration_secs: 15 * 60,
+            warmup_secs: 0,
+            ..SimOptions::default()
+        })
+        .expect("无预热仿真应成功");
+    let (rep_with_warmup, save_with_warmup) = initial_save
+        .simulate(SimOptions {
+            duration_secs: 15 * 60,
+            warmup_secs: 5 * 60,
+            ..SimOptions::default()
+        })
+        .expect("带预热仿真应成功");
+
+    assert_eq!(rep_no_warmup.measure_secs, 15 * 60);
+    assert_eq!(rep_with_warmup.measure_secs, 10 * 60);
+    assert_eq!(save_no_warmup.warehouse, save_with_warmup.warehouse);
+    assert_eq!(save_no_warmup.runtime, save_with_warmup.runtime);
 }

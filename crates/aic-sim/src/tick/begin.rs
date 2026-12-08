@@ -200,10 +200,11 @@ fn advance_and_settle_devices(world: &mut SimWorld<'_>, measure: bool) {
             }
         }
         if measure {
+            let dm = &mut world.metrics.devices[dev_idx];
             if any_working {
-                st.working_ticks += 1;
+                dm.working_ticks += 1;
             } else if any_blocked {
-                st.blocked_ticks += 1;
+                dm.blocked_ticks += 1;
             }
         }
 
@@ -236,7 +237,7 @@ fn advance_and_settle_devices(world: &mut SimWorld<'_>, measure: bool) {
                         }
                         st.channels.remove(i);
                         if measure {
-                            st.completed_cycles += 1;
+                            world.metrics.devices[dev_idx].completed_cycles += 1;
                         }
                     } else {
                         i += 1;
@@ -262,7 +263,7 @@ fn advance_and_settle_devices(world: &mut SimWorld<'_>, measure: bool) {
                         }
                         st.channels.remove(i);
                         if measure {
-                            st.completed_cycles += 1;
+                            world.metrics.devices[dev_idx].completed_cycles += 1;
                         }
                     } else {
                         i += 1;
@@ -271,7 +272,7 @@ fn advance_and_settle_devices(world: &mut SimWorld<'_>, measure: bool) {
                 DeviceBehavior::ThermalGenerator { .. } => {
                     st.channels.remove(i);
                     if measure {
-                        st.completed_cycles += 1;
+                        world.metrics.devices[dev_idx].completed_cycles += 1;
                     }
                 }
                 _ => {
@@ -319,7 +320,7 @@ fn apply_reactor_blockage_auto_clear(world: &mut SimWorld<'_>, measure: bool) {
             }
         }
         if measure {
-            world.devices[dev_idx].overflow_cleared += total_cleared;
+            world.metrics.devices[dev_idx].overflow_cleared += total_cleared;
         }
     }
 }

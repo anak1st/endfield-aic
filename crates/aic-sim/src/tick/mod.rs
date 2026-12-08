@@ -13,24 +13,13 @@ use crate::world::SimWorld;
 
 /// 推进一个离散 tick（0.5 秒）；返回 `false` 表示因不可恢复的电网断电提前终止仿真。
 ///
-/// 执行顺序：
-/// 1. 若恰到达预热边界，重置统计窗口并拍摄总仓快照；
-/// 2. Phase A（`begin`）：资源补给、电网校验、暗管搬运、冷却递减、配方到期结算与反应池阻塞清槽；
-/// 3. Phase B（`transfer`）：按逆拓扑推拉调度表执行全网物流与设备端口收发；
-/// 4. Phase C（`finish`）：激活续期、空转开机、协议储存箱周期上传与阵列原地转化；
-/// 5. 若处于统计窗口内则记录功率与断电样本，并递增全局拍号。
+/// 本函数仅负责纯粹的物理世界推进，不感知外部预热边界；若外部已开启观测窗口（`world.measuring`），
+/// 则同步累加统计样本。执行顺序：
+/// 1. Phase A（`begin`）：资源补给、电网校验、暗管搬运、冷却递减、配方到期结算与反应池阻塞清槽；
+/// 2. Phase B（`transfer`）：按逆拓扑推拉调度表执行全网物流与设备端口收发；
+/// 3. Phase C（`finish`）：激活续期、空转开机、协议储存箱周期上传与阵列原地转化；
+/// 4. 若处于观测窗口内则记录功率与断电样本，并递增全局拍号。
 pub fn tick_step(world: &mut SimWorld<'_>) -> bool {
-    if world.tick == world.warmup_ticks {
-        world.metrics.reset();
-        for d in &mut world.devices {
-            d.working_ticks = 0;
-            d.blocked_ticks = 0;
-            d.completed_cycles = 0;
-            d.overflow_cleared = 0;
-        }
-        world.warehouse_at_warmup.clone_from(&world.warehouse);
-    }
-
     begin::tick_begin(world);
     if world.terminated_by_blackout {
         return false;
