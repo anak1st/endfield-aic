@@ -91,32 +91,18 @@ pub struct BuildingPlacement {
     /// 明晦投影相位配置（单侧投影 1 项，双侧投影 `[东侧, 南侧]` 2 项）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub projections: Vec<ProjectionKind>,
-    /// 输出阻塞时自动清理缓存开关（兼容保留；以建筑原型阻塞通道阈值为准）。
+    /// 复数配方输出阻塞自动清槽开关（仅支持该机制的反应池有效，默认关闭）。
     #[serde(default, skip_serializing_if = "is_false")]
     pub auto_clear: bool,
-    /// 反应池多产物输出口物品过滤配置。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub outputs: Option<ReactorOutputs>,
+    /// 多路输出口选品配置（键须匹配建筑端口声明的 `slot` 名称）。
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub outputs: BTreeMap<String, ItemId>,
     /// 外部边界流体/气体供料声明（未配对暗管出口或边界准入口）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<ItemId>,
     /// 外部边界排污/泄洪声明（未配对暗管入口）。
     #[serde(default, skip_serializing_if = "is_false")]
     pub sink: bool,
-}
-
-/// 反应池多产物输出口过滤配置。
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct ReactorOutputs {
-    /// 第一路流体输出口（`PortTag::FluidA`）指定产物。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub fluid_a: Option<ItemId>,
-    /// 第二路流体输出口（`PortTag::FluidB`）指定产物。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub fluid_b: Option<ItemId>,
-    /// 固体输出口（`PortTag::Solid`）指定产物。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub solid: Option<ItemId>,
 }
 
 /// 传送带或管道的正交折线段。

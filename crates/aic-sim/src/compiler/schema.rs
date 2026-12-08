@@ -178,10 +178,12 @@ pub enum DeviceBehavior {
         /// 燃料输入单槽堆叠上限。
         slot_cap: u32,
     },
-    /// 仓库取货口（从地区共享总仓持续拉取指定固态物品）。
+    /// 协议核心（14 路传送带输入直存入总仓，6 路传送带输出按端口配置物品从总仓出货）。
+    ProtocolCore,
+    /// 仓库取货口（配置物品时从地区共享总仓持续拉取该固态物品；未配置时为空闲不出货）。
     WarehouseUnloader {
-        /// 指定的出货物品标识。
-        item: ItemId,
+        /// 可选的出货物品标识；`None` 表示空置不出货。
+        item: Option<ItemId>,
     },
     /// 仓库存货口（将输入的固态物品直接写入地区共享总仓）。
     WarehouseLoader,

@@ -1,6 +1,6 @@
 use crate::buildings::presets::{
     LAYER_GROUND, LAYER_GROUND_PASSABLE, MODES_LIQUID_GAS, MODES_NORMAL, belt_in, belt_out,
-    pipe_in, pipe_out,
+    belt_out_slotted, pipe_in, pipe_out,
 };
 use crate::buildings::{
     BuildingCategory, BuildingDef, BuildingId, BuildingRole, ConduitFlow, PortDef, PowerProfile,
@@ -11,8 +11,8 @@ use crate::common::{Direction, GameVersion};
 /// 协议核心（9×9）精确物理端口：
 /// - 北侧 7 个传送带输入（`x = 1..=7, y = 0`）
 /// - 南侧 7 个传送带输入（`x = 1..=7, y = 8`）
-/// - 西侧 3 个传送带输出（`x = 0, y = 1, 4, 7`）
-/// - 东侧 3 个传送带输出（`x = 8, y = 1, 4, 7`）
+/// - 西侧 3 个传送带输出（`w1..w3`，`x = 0, y = 1, 4, 7`）
+/// - 东侧 3 个传送带输出（`e1..e3`，`x = 8, y = 1, 4, 7`）
 const PORTS_9X9_PROTOCOL_CORE: &[PortDef] = &[
     belt_in(1, 0, Direction::North),
     belt_in(2, 0, Direction::North),
@@ -28,12 +28,12 @@ const PORTS_9X9_PROTOCOL_CORE: &[PortDef] = &[
     belt_in(5, 8, Direction::South),
     belt_in(6, 8, Direction::South),
     belt_in(7, 8, Direction::South),
-    belt_out(0, 1, Direction::West),
-    belt_out(0, 4, Direction::West),
-    belt_out(0, 7, Direction::West),
-    belt_out(8, 1, Direction::East),
-    belt_out(8, 4, Direction::East),
-    belt_out(8, 7, Direction::East),
+    belt_out_slotted(0, 1, Direction::West, "w1"),
+    belt_out_slotted(0, 4, Direction::West, "w2"),
+    belt_out_slotted(0, 7, Direction::West, "w3"),
+    belt_out_slotted(8, 1, Direction::East, "e1"),
+    belt_out_slotted(8, 4, Direction::East, "e2"),
+    belt_out_slotted(8, 7, Direction::East, "e3"),
 ];
 
 /// 协议储存箱（3×3）：北 3 带入、南 3 带出。

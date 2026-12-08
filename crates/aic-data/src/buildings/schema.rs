@@ -66,18 +66,6 @@ pub enum PortFlow {
     Output,
 }
 
-/// 物理端口的可选逻辑槽位标签，用于标识多产物输出口的对应通道。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum PortTag {
-    /// 第一路流体输出口。
-    FluidA,
-    /// 第二路流体输出口。
-    FluidB,
-    /// 固体输出口。
-    Solid,
-}
-
 /// 建筑本地坐标系 `(0..width, 0..height)` 内的单个物理端口定义。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct PortDef {
@@ -93,8 +81,8 @@ pub struct PortDef {
     pub flow: PortFlow,
     /// 若为 `Some(mode)`，表示该端口仅在该运行模式下启用；`None` 表示全模式通用。
     pub mode: Option<BuildingMode>,
-    /// 可选逻辑槽位标签。
-    pub tag: Option<PortTag>,
+    /// 可选的输出口可配置槽位名（仅支持按口选品的建筑在输出口声明）。
+    pub slot: Option<&'static str>,
 }
 
 /// 明晦投影相位类型。

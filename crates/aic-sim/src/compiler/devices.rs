@@ -1,15 +1,17 @@
 //! 常规建筑与状态设备的编译期实例化、行为原型映射与配方白名单构建。
 
+use std::collections::BTreeMap;
+
 use aic_data::{
     BuildingDef, BuildingId, BuildingMode, BuildingRole, CATALOG, ConduitFlow, ItemId, PortFlow,
-    PortKind, PortTag, RangeEffect, RecipeId, WarehouseRole,
+    PortKind, RangeEffect, RecipeId, WarehouseRole,
 };
 
 use crate::compiler::schema::{CompiledDevice, CompiledPort, DeviceBehavior, Endpoint};
 use crate::compiler::wiring::BaseWireContext;
 use crate::layout::{
-    BuildingPlacement, ReactorOutputs, WorldRect, range_matches_footprint, range_world_rect,
-    rotate_footprint, rotate_point,
+    BuildingPlacement, WorldRect, range_matches_footprint, range_world_rect, rotate_footprint,
+    rotate_point,
 };
 use crate::world::TICKS_PER_SEC;
 
@@ -44,7 +46,7 @@ pub(super) fn compile_device(
         );
         let rd = port.dir.rotate_cw(placement.rot);
         let item_filter =
-            resolve_port_output_filter(port.flow, port.tag, placement.outputs.as_ref());
+            resolve_port_output_filter(port.flow, port.slot, &placement.outputs);
         let port_idx = ports.len();
         ports.push(CompiledPort {
             kind: port.kind,
@@ -125,9 +127,9 @@ fn compile_device_behavior(
     ctx: &mut BaseWireContext,
 ) -> DeviceBehavior {
     match def.role {
-        BuildingRole::Warehouse(WarehouseRole::Unloader) => DeviceBehavior::WarehouseUnloader {
-            item: b.item.unwrap_or(ItemId::OriginiumOre),
-        },
+        BuildingRole::Warehouse(WarehouseRole::Unloader) => {
+            DeviceBehavior::WarehouseUnloader { item: b.item }
+        }
         BuildingRole::Warehouse(WarehouseRole::Loader) => DeviceBehavior::WarehouseLoader,
         BuildingRole::Warehouse(WarehouseRole::Stash {
             slot_count,
@@ -143,8 +145,8 @@ fn compile_device_behavior(
         BuildingRole::Warehouse(WarehouseRole::RebuildingSupply) => {
             DeviceBehavior::RebuildingSupplyPort
         }
-        BuildingRole::Warehouse(WarehouseRole::Core)
-        | BuildingRole::Infrastructure
+        BuildingRole::Warehouse(WarehouseRole::Core) => DeviceBehavior::ProtocolCore,
+        BuildingRole::Infrastructure
         | BuildingRole::Extractor
         | BuildingRole::VirtualFormation
         | BuildingRole::Logistics { .. } => DeviceBehavior::Passive,
@@ -212,15 +214,16 @@ fn compile_device_behavior(
         } => {
             let candidate_recipes = recipes_for_device(b.kind, mode);
             let accepted_pipe_inputs = input_whitelist(&candidate_recipes);
-            let threshold = auto_clear_blocked_channels
-                .map(usize::from)
-                .or_else(|| b.auto_clear.then_some(2));
             DeviceBehavior::Reactor {
                 candidate_recipes,
                 accepted_pipe_inputs,
                 slot_cap,
                 max_channels: usize::from(max_channels),
-                auto_clear_blocked_channels: threshold,
+                auto_clear_blocked_channels: b
+                    .auto_clear
+                    .then_some(auto_clear_blocked_channels)
+                    .flatten()
+                    .map(usize::from),
             }
         }
         BuildingRole::Machine {
@@ -307,19 +310,14 @@ fn input_whitelist(recipes: &[RecipeId]) -> [bool; ItemId::COUNT] {
     mask
 }
 
-/// 根据端口流向、端口逻辑标签与布局分口配置解析该输出口的物品过滤项。
+/// 根据端口流向、端口槽位名与布局分口配置解析该输出口的物品过滤项。
 fn resolve_port_output_filter(
     flow: PortFlow,
-    tag: Option<PortTag>,
-    outputs: Option<&ReactorOutputs>,
+    slot: Option<&'static str>,
+    outputs: &BTreeMap<String, ItemId>,
 ) -> Option<ItemId> {
     if flow != PortFlow::Output {
         return None;
     }
-    let ro = outputs?;
-    match tag? {
-        PortTag::FluidA => ro.fluid_a,
-        PortTag::FluidB => ro.fluid_b,
-        PortTag::Solid => ro.solid,
-    }
+    outputs.get(slot?).copied()
 }

@@ -23,7 +23,7 @@ mod tests;
 
 pub use buildings::{
     BuildingCategory, BuildingDef, BuildingId, BuildingMode, BuildingRange, BuildingRole,
-    ConduitFlow, LocalRect, LogisticsKind, PlacementLayer, PortDef, PortFlow, PortKind, PortTag,
+    ConduitFlow, LocalRect, LogisticsKind, PlacementLayer, PortDef, PortFlow, PortKind,
     PowerProfile, ProjectionKind, RangeEffect, RangeMatch, WarehouseRole,
 };
 pub use catalog::{CATALOG, Catalog};

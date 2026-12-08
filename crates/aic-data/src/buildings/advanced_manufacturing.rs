@@ -1,11 +1,11 @@
 use crate::buildings::presets::{
     LAYER_GROUND, MODES_GAS, MODES_LIQUID, MODES_LIQUID_GAS, MODES_NORMAL, MODES_NORMAL_LIQUID,
-    MODES_SOLID_GAS, ROLE_MACHINE, belt_in, belt_out, belt_out_tagged, pipe_activate, pipe_in,
-    pipe_in_mode, pipe_out, pipe_out_mode, pipe_out_tagged,
+    MODES_SOLID_GAS, ROLE_MACHINE, belt_in, belt_out, belt_out_slotted, pipe_activate, pipe_in,
+    pipe_in_mode, pipe_out, pipe_out_mode, pipe_out_slotted,
 };
 use crate::buildings::{
     BuildingCategory, BuildingDef, BuildingId, BuildingMode, BuildingRole, PortDef, PortFlow,
-    PortKind, PortTag, PowerProfile,
+    PortKind, PowerProfile,
 };
 use crate::common::{Direction, GameVersion};
 
@@ -18,7 +18,7 @@ const fn belt_in_mode(x: u8, y: u8, dir: Direction, mode: BuildingMode) -> PortD
         kind: PortKind::Belt,
         flow: PortFlow::Input,
         mode: Some(mode),
-        tag: None,
+        slot: None,
     }
 }
 
@@ -31,7 +31,7 @@ const fn belt_out_mode(x: u8, y: u8, dir: Direction, mode: BuildingMode) -> Port
         kind: PortKind::Belt,
         flow: PortFlow::Output,
         mode: Some(mode),
-        tag: None,
+        slot: None,
     }
 }
 
@@ -97,19 +97,19 @@ const PORTS_5X5_FORGE: &[PortDef] = &[
     belt_out(4, 4, Direction::South),
 ];
 
-/// 反应池（5×5）：北 2 带入、南 2 带出（`Solid`）+ 西 2 管入 + 东 2 管出（`FluidB` / `FluidA`）。
+/// 反应池（5×5）：北 2 带入、南 2 带出（`solid`）+ 西 2 管入 + 东 2 管出（`fluid_b` / `fluid_a`）。
 const PORTS_5X5_REACTOR: &[PortDef] = &[
     belt_in(1, 0, Direction::North),
     belt_in(3, 0, Direction::North),
     pipe_in(0, 1, Direction::West),
     pipe_in(0, 3, Direction::West),
-    belt_out_tagged(1, 4, Direction::South, PortTag::Solid),
-    belt_out_tagged(3, 4, Direction::South, PortTag::Solid),
-    pipe_out_tagged(4, 1, Direction::East, PortTag::FluidB),
-    pipe_out_tagged(4, 3, Direction::East, PortTag::FluidA),
+    belt_out_slotted(1, 4, Direction::South, "solid"),
+    belt_out_slotted(3, 4, Direction::South, "solid"),
+    pipe_out_slotted(4, 1, Direction::East, "fluid_b"),
+    pipe_out_slotted(4, 3, Direction::East, "fluid_a"),
 ];
 
-/// 扩容反应池（6×5）：北 4 带入、南 4 带出（`Solid`）+ 西 2 管入 + 东 2 管出（`FluidB` / `FluidA`）。
+/// 扩容反应池（6×5）：北 4 带入、南 4 带出（`solid`）+ 西 2 管入 + 东 2 管出（`fluid_b` / `fluid_a`）。
 const PORTS_6X5_EXPANDED_CRUCIBLE: &[PortDef] = &[
     belt_in(1, 0, Direction::North),
     belt_in(2, 0, Direction::North),
@@ -117,12 +117,12 @@ const PORTS_6X5_EXPANDED_CRUCIBLE: &[PortDef] = &[
     belt_in(4, 0, Direction::North),
     pipe_in(0, 1, Direction::West),
     pipe_in(0, 3, Direction::West),
-    belt_out_tagged(1, 4, Direction::South, PortTag::Solid),
-    belt_out_tagged(2, 4, Direction::South, PortTag::Solid),
-    belt_out_tagged(3, 4, Direction::South, PortTag::Solid),
-    belt_out_tagged(4, 4, Direction::South, PortTag::Solid),
-    pipe_out_tagged(5, 1, Direction::East, PortTag::FluidB),
-    pipe_out_tagged(5, 3, Direction::East, PortTag::FluidA),
+    belt_out_slotted(1, 4, Direction::South, "solid"),
+    belt_out_slotted(2, 4, Direction::South, "solid"),
+    belt_out_slotted(3, 4, Direction::South, "solid"),
+    belt_out_slotted(4, 4, Direction::South, "solid"),
+    pipe_out_slotted(5, 1, Direction::East, "fluid_b"),
+    pipe_out_slotted(5, 3, Direction::East, "fluid_a"),
 ];
 
 /// 提纯机（5×5）：东 2 管出；液体模式西 2 管入；气体模式北 5 带入 + 西 1 管入。

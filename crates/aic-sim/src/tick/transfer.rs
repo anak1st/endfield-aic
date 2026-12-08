@@ -234,11 +234,12 @@ fn device_output_peek(world: &SimWorld<'_>, dev_idx: usize, port_idx: usize) -> 
 
     match &dev.behavior {
         DeviceBehavior::WarehouseUnloader { item } => {
-            if world.warehouse[item.index()] > 0 && match_matter(*item) {
-                Some(*item)
-            } else {
-                None
-            }
+            let item = (*item)?;
+            (world.warehouse[item.index()] > 0 && match_matter(item)).then_some(item)
+        }
+        DeviceBehavior::ProtocolCore => {
+            let item = filter?;
+            (world.warehouse[item.index()] > 0 && match_matter(item)).then_some(item)
         }
         DeviceBehavior::Machine { .. } => world.devices[dev_idx]
             .outputs
@@ -279,7 +280,7 @@ fn device_output_peek(world: &SimWorld<'_>, dev_idx: usize, port_idx: usize) -> 
 /// 在下游确认接收后，从设备对应缓存或地区总仓中正式扣减 1 件已送出物品。
 fn device_output_take(world: &mut SimWorld<'_>, dev_idx: usize, _port_idx: usize, item: ItemId) {
     match world.compiled.devices[dev_idx].behavior {
-        DeviceBehavior::WarehouseUnloader { .. } => {
+        DeviceBehavior::WarehouseUnloader { .. } | DeviceBehavior::ProtocolCore => {
             world.warehouse[item.index()] -= 1;
             if world.in_measure_window() {
                 world.metrics.warehouse_out[item.index()] += 1;
@@ -371,7 +372,7 @@ fn deliver_device(
     let cd = port_period_ticks(port.kind);
 
     let accepted = match &dev.behavior {
-        DeviceBehavior::WarehouseLoader => {
+        DeviceBehavior::WarehouseLoader | DeviceBehavior::ProtocolCore => {
             let idx = item.index();
             if world.warehouse[idx] < world.warehouse_cap {
                 world.warehouse[idx] += 1;

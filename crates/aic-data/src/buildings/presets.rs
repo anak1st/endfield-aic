@@ -1,8 +1,6 @@
 //! 建筑静态表的编译期模式切片、常用原型与物理端口辅助构造器。
 
-use crate::buildings::{
-    BuildingMode, BuildingRole, PlacementLayer, PortDef, PortFlow, PortKind, PortTag,
-};
+use crate::buildings::{BuildingMode, BuildingRole, PlacementLayer, PortDef, PortFlow, PortKind};
 use crate::common::Direction;
 
 /// 标准不可跨越地面建筑放置层。
@@ -48,7 +46,7 @@ pub(crate) const fn belt_in(x: u8, y: u8, dir: Direction) -> PortDef {
         kind: PortKind::Belt,
         flow: PortFlow::Input,
         mode: None,
-        tag: None,
+        slot: None,
     }
 }
 
@@ -61,12 +59,17 @@ pub(crate) const fn belt_out(x: u8, y: u8, dir: Direction) -> PortDef {
         kind: PortKind::Belt,
         flow: PortFlow::Output,
         mode: None,
-        tag: None,
+        slot: None,
     }
 }
 
-/// 构造带逻辑槽位标签的传送带输出口。
-pub(crate) const fn belt_out_tagged(x: u8, y: u8, dir: Direction, tag: PortTag) -> PortDef {
+/// 构造支持独立选品配置的传送带输出口。
+pub(crate) const fn belt_out_slotted(
+    x: u8,
+    y: u8,
+    dir: Direction,
+    slot: &'static str,
+) -> PortDef {
     PortDef {
         x,
         y,
@@ -74,7 +77,7 @@ pub(crate) const fn belt_out_tagged(x: u8, y: u8, dir: Direction, tag: PortTag) 
         kind: PortKind::Belt,
         flow: PortFlow::Output,
         mode: None,
-        tag: Some(tag),
+        slot: Some(slot),
     }
 }
 
@@ -87,7 +90,7 @@ pub(crate) const fn pipe_in(x: u8, y: u8, dir: Direction) -> PortDef {
         kind: PortKind::Pipe,
         flow: PortFlow::Input,
         mode: None,
-        tag: None,
+        slot: None,
     }
 }
 
@@ -100,7 +103,7 @@ pub(crate) const fn pipe_activate(x: u8, y: u8, dir: Direction) -> PortDef {
         kind: PortKind::Pipe,
         flow: PortFlow::ActivationInput,
         mode: None,
-        tag: None,
+        slot: None,
     }
 }
 
@@ -113,12 +116,17 @@ pub(crate) const fn pipe_out(x: u8, y: u8, dir: Direction) -> PortDef {
         kind: PortKind::Pipe,
         flow: PortFlow::Output,
         mode: None,
-        tag: None,
+        slot: None,
     }
 }
 
-/// 构造带逻辑槽位标签的管道输出口。
-pub(crate) const fn pipe_out_tagged(x: u8, y: u8, dir: Direction, tag: PortTag) -> PortDef {
+/// 构造支持独立选品配置的管道输出口。
+pub(crate) const fn pipe_out_slotted(
+    x: u8,
+    y: u8,
+    dir: Direction,
+    slot: &'static str,
+) -> PortDef {
     PortDef {
         x,
         y,
@@ -126,7 +134,7 @@ pub(crate) const fn pipe_out_tagged(x: u8, y: u8, dir: Direction, tag: PortTag) 
         kind: PortKind::Pipe,
         flow: PortFlow::Output,
         mode: None,
-        tag: Some(tag),
+        slot: Some(slot),
     }
 }
 
@@ -139,7 +147,7 @@ pub(crate) const fn pipe_in_mode(x: u8, y: u8, dir: Direction, mode: BuildingMod
         kind: PortKind::Pipe,
         flow: PortFlow::Input,
         mode: Some(mode),
-        tag: None,
+        slot: None,
     }
 }
 
@@ -152,6 +160,6 @@ pub(crate) const fn pipe_out_mode(x: u8, y: u8, dir: Direction, mode: BuildingMo
         kind: PortKind::Pipe,
         flow: PortFlow::Output,
         mode: Some(mode),
-        tag: None,
+        slot: None,
     }
 }

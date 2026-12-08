@@ -1,4 +1,4 @@
-//! 武陵毕业基建（武陵城 + 应龙关 + 旧水坝）三基地联合校验与 2Hz 离散仿真集成测试。
+//! 武陵与四号谷地毕业基建多基地联合校验与 2Hz 离散仿真集成测试。
 
 use std::path::PathBuf;
 
@@ -7,10 +7,10 @@ use aic_sim::{
     BaseLayout, FullWarehousePolicy, SimOptions, layout_validate, region_simulate,
 };
 
-fn layout_path(zone: &str) -> PathBuf {
+fn layout_path(region: &str, zone: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("layouts")
-        .join("wuling")
+        .join(region)
         .join(format!("{zone}.json"))
 }
 
@@ -20,7 +20,7 @@ fn validate_all_three_wuling_graduation_bases() {
         let base = CATALOG
             .base(RegionId::Wuling, zone)
             .unwrap_or_else(|| panic!("未找到武陵基地：{zone}"));
-        let layout = BaseLayout::from_file(&layout_path(zone))
+        let layout = BaseLayout::from_file(&layout_path("wuling", zone))
             .unwrap_or_else(|e| panic!("解析 {zone}.json 失败：{e}"));
         let report = layout_validate(base, &layout)
             .unwrap_or_else(|e| panic!("校验 {zone}.json 失败：{e}"));
@@ -46,7 +46,7 @@ fn simulate_wuling_graduation_hits_full_theoretical_targets() {
         .map(|&z| {
             (
                 CATALOG.base(RegionId::Wuling, z).unwrap(),
-                BaseLayout::from_file(&layout_path(z)).unwrap(),
+                BaseLayout::from_file(&layout_path("wuling", z)).unwrap(),
             )
         })
         .collect();
@@ -154,7 +154,7 @@ fn simulate_wuling_graduation_full_warehouse_overflow_destroys_without_stall() {
         .map(|&z| {
             (
                 CATALOG.base(RegionId::Wuling, z).unwrap(),
-                BaseLayout::from_file(&layout_path(z)).unwrap(),
+                BaseLayout::from_file(&layout_path("wuling", z)).unwrap(),
             )
         })
         .collect();
@@ -216,6 +216,107 @@ fn simulate_wuling_graduation_full_warehouse_overflow_destroys_without_stall() {
     assert!(
         (report.avg_power_generation - 38_600.0).abs() < 200.0,
         "满仓时双电池溢流热能池全开后发电应达 ~38600W，实测 {:.0}W",
+        report.avg_power_generation
+    );
+}
+
+#[test]
+fn validate_all_four_valley_iv_bases() {
+    for zone in ["hub", "pass", "originium_park", "power_plateau"] {
+        let base = CATALOG
+            .base(RegionId::ValleyIv, zone)
+            .unwrap_or_else(|| panic!("未找到四号谷地基地：{zone}"));
+        let layout = BaseLayout::from_file(&layout_path("valley_iv", zone))
+            .unwrap_or_else(|e| panic!("解析 {zone}.json 失败：{e}"));
+        let report = layout_validate(base, &layout)
+            .unwrap_or_else(|e| panic!("校验 {zone}.json 失败：{e}"));
+
+        assert!(
+            report.is_valid(),
+            "基地 {zone} 静态校验存在错误：{:?}",
+            report.errors
+        );
+        assert!(
+            report.warnings.is_empty(),
+            "基地 {zone} 静态校验存在未预期告警：{:?}",
+            report.warnings
+        );
+    }
+}
+
+#[test]
+fn simulate_valley_iv_four_bases_hits_steady_targets() {
+    let zones = ["hub", "pass", "originium_park", "power_plateau"];
+    let layouts: Vec<_> = zones
+        .iter()
+        .map(|&z| {
+            (
+                CATALOG.base(RegionId::ValleyIv, z).unwrap(),
+                BaseLayout::from_file(&layout_path("valley_iv", z)).unwrap(),
+            )
+        })
+        .collect();
+    let pairs: Vec<_> = layouts.iter().map(|(b, l)| (*b, l)).collect();
+
+    let report = region_simulate(
+        RegionId::ValleyIv,
+        &pairs,
+        SimOptions {
+            duration_secs: 100 * 60,
+            warmup_secs: 40 * 60,
+            warehouse_policy: FullWarehousePolicy::OutBeforeIn,
+            ..SimOptions::default()
+        },
+    )
+    .expect("四号谷地四基地联合仿真应成功完成");
+
+    assert!(
+        report.warnings.is_empty(),
+        "四号谷地稳态运行不应产生告警：{:?}",
+        report.warnings
+    );
+
+    // 核验全部成品与基建零件净入仓稳态速率
+    for (item, target_net) in [
+        (ItemId::CitromeCannedA, 18.0),
+        (ItemId::CitromeCanned, 18.0),
+        (ItemId::BatteryValleyHc, 6.0),
+        (ItemId::IndustrialExplosive, 6.0),
+        (ItemId::Origocrust, 30.0),
+        (ItemId::FerriumPart, 30.0),
+        (ItemId::CrystonPart, 15.0),
+        (ItemId::SteelPart, 15.0),
+    ] {
+        let actual = report
+            .item_stat(item)
+            .map_or(0.0, |s| s.net_warehouse_per_min);
+        assert!(
+            (actual - target_net).abs() < 0.2,
+            "「{}」稳态净入仓 {:.2}/min 偏离目标 {:.2}/min",
+            CATALOG.item(item).name,
+            actual,
+            target_net
+        );
+    }
+
+    // 核验紫晶矿与蓝铁矿均 100% 吃满，源矿消耗 480/min，6 座热能池满载发电 6800W
+    for (item, expected_cons) in [
+        (ItemId::OriginiumOre, 480.0),
+        (ItemId::AmethystOre, 240.0),
+        (ItemId::FerriumOre, 1080.0),
+    ] {
+        let actual = report.item_stat(item).map_or(0.0, |s| s.consumed_per_min);
+        assert!(
+            (actual - expected_cons).abs() < 0.2,
+            "资源「{}」实测消耗 {:.2}/min 偏离理论值 {:.2}/min",
+            CATALOG.item(item).name,
+            actual,
+            expected_cons
+        );
+    }
+    assert!(
+        (report.avg_power_generation - 6800.0).abs() < 50.0,
+        "稳态发电应为 6800W（200W 核心 + 6×1100W 高容谷地电池热能池），实测 {:.0}W",
         report.avg_power_generation
     );
 }

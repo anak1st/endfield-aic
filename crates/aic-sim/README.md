@@ -60,13 +60,18 @@ src/
     ├── transfer.rs   # Phase B：逆拓扑推拉分层物流调度、路径段内移、汇流 Pull 与设备 Push
     └── finish.rs     # Phase C：激活续期、设备锁料开机、10s 储存箱积压上传与 5×5 阵列转化
 layouts/              # 按 <region>/<zone>.json 组织的基地布局文件
+├── valley_iv/
+│   ├── hub.json          # 四号谷地 · 枢纽区
+│   ├── pass.json         # 四号谷地 · 谷地通道
+│   ├── originium_park.json # 四号谷地 · 源石研究园
+│   └── power_plateau.json  # 四号谷地 · 供能高地
 └── wuling/
     ├── city.json         # 武陵 · 武陵城（含冷启动初始库存与预装底料）
     ├── yinglongguan.json # 武陵 · 应龙关
     └── old_dam.json      # 武陵 · 旧水坝
 tests/
-├── mechanics.rs        # 引擎核心机制独立场景测试（静态校验、桥接、阻尼优先、储存箱、反应池清槽、严格电网）
-└── sim_integration.rs  # 武陵三基地毕业蓝图联合校验、理论满产稳态与满仓防堵集成测试
+├── mechanics.rs        # 引擎核心机制独立场景测试（静态校验、桥接、阻尼优先、储存箱、反应池清槽、协议核心端口、严格电网）
+└── sim_integration.rs  # 武陵与四号谷地毕业蓝图联合校验、理论满产稳态与满仓防堵集成测试
 ```
 
 ## 常用校验

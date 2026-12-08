@@ -6,8 +6,8 @@
 use std::collections::HashSet;
 
 use crate::{
-    BuildingId, CATALOG, FORMATION_RULES, FormationPhase, ItemId, RecipeId, RecipeKind, RegionId,
-    WarehouseBusSpec, buildings, recipes,
+    BuildingId, CATALOG, FORMATION_RULES, FormationPhase, ItemId, PortFlow, RecipeId, RecipeKind,
+    RegionId, WarehouseBusSpec, buildings, recipes,
 };
 
 /// 校验所有 ItemId 枚举项与 ITEM_GROUPS 表一一对应且无重复。
@@ -51,6 +51,24 @@ fn all_buildings_exist_with_valid_ports() {
                     "建筑 {:?} 的端口模式 {:?} 未在设备支持的模式列表中声明",
                     b.id,
                     m
+                );
+            }
+            if let Some(slot) = port.slot {
+                assert!(
+                    !slot.is_empty()
+                        && slot
+                            .chars()
+                            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_'),
+                    "建筑 {:?} 的端口槽位名 {:?} 必须为非空 snake_case",
+                    b.id,
+                    slot
+                );
+                assert_eq!(
+                    port.flow,
+                    PortFlow::Output,
+                    "建筑 {:?} 的可配置槽位 {:?} 仅允许声明在输出端口上",
+                    b.id,
+                    slot
                 );
             }
         }

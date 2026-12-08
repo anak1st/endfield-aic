@@ -31,7 +31,7 @@ fn place(kind: BuildingId, pos: [u16; 2]) -> BuildingPlacement {
         initial_items: BTreeMap::new(),
         projections: Vec::new(),
         auto_clear: false,
-        outputs: None,
+        outputs: BTreeMap::new(),
         source: None,
         sink: false,
     }
@@ -382,7 +382,7 @@ fn reactor_accepts_any_solid_and_clears_only_when_two_channels_blocked() {
     // - 北带口 1 (11, 10) N 接非配方固态物（赤铜矿）取货口；
     // - 北带口 2 (12, 10) N 接芽针粉末取货口（与清水产出芽针溶液，无出口很快阻塞形成第 1 条阻塞通道）；
     // - 北带口 3 (13, 10) N 可选接锦草粉末取货口（与清水产出锦草溶液，形成第 2 条阻塞通道）。
-    let run_reactor_case = |with_second_powder: bool| {
+    let run_reactor_case = |with_second_powder: bool, auto_clear: bool| {
         let mut water_src = place(BuildingId::ConduitOutlet, [6, 10]);
         water_src.source = Some(ItemId::WaterClean);
 
@@ -392,12 +392,9 @@ fn reactor_accepts_any_solid_and_clears_only_when_two_channels_blocked() {
         let mut u_yazhen = place(BuildingId::WarehouseUnloader, [11, 5]);
         u_yazhen.item = Some(ItemId::YazhenPowder); // 输出 (12, 5) S -> 经 (12,6)->(12,9) 进 (12,10) N
 
-        let mut buildings = vec![
-            place(BuildingId::ReactorCrucibleExpanded, [10, 10]),
-            water_src,
-            u_solid,
-            u_yazhen,
-        ];
+        let mut reactor = place(BuildingId::ReactorCrucibleExpanded, [10, 10]);
+        reactor.auto_clear = auto_clear;
+        let mut buildings = vec![reactor, water_src, u_solid, u_yazhen];
         let mut belts = vec![
             path(
                 Direction::North,
@@ -444,8 +441,8 @@ fn reactor_accepts_any_solid_and_clears_only_when_two_channels_blocked() {
         .unwrap()
     };
 
-    // 仅 1 条通道阻塞：缓冲槽装满 50 个赤铜矿后即停滞，不触发清槽（消耗 = 0）
-    let single_blocked = run_reactor_case(false);
+    // 仅 1 条通道阻塞（即使开启开关）：缓冲槽装满 50 个赤铜矿后即停滞，不触发清槽
+    let single_blocked = run_reactor_case(false, true);
     let cleared_single = single_blocked
         .machine_stats
         .iter()
@@ -453,8 +450,17 @@ fn reactor_accepts_any_solid_and_clears_only_when_two_channels_blocked() {
         .map_or(0, |m| m.overflow_cleared);
     assert_eq!(cleared_single, 0, "仅 1 条通道阻塞时不应触发自动清槽");
 
-    // 2 条通道同时阻塞：触发周期性自动清槽，持续清空传入的非配方固态赤铜矿
-    let dual_blocked = run_reactor_case(true);
+    // 2 条通道同时阻塞但未开启 auto_clear 开关：不应触发清槽
+    let dual_switch_off = run_reactor_case(true, false);
+    let cleared_off = dual_switch_off
+        .machine_stats
+        .iter()
+        .find(|m| m.building == BuildingId::ReactorCrucibleExpanded)
+        .map_or(0, |m| m.overflow_cleared);
+    assert_eq!(cleared_off, 0, "关闭 auto_clear 开关时即使双通道阻塞也不应清槽");
+
+    // 2 条通道同时阻塞且开启 auto_clear 开关：触发周期性自动清槽，持续清空传入的非配方固态赤铜矿
+    let dual_blocked = run_reactor_case(true, true);
     let cleared_dual = dual_blocked
         .machine_stats
         .iter()
@@ -549,5 +555,228 @@ fn power_mode_strict_handles_blackout_termination_and_thermal_recovery() {
         (strict_ok.avg_power_generation - 3400.0).abs() < 50.0,
         "稳态发电应为 200W 核心 + 3200W 中容武陵电池 = 3400W，实测 {:.0}W",
         strict_ok.avg_power_generation
+    );
+}
+
+/// 校验协议核心通过 `PortTag` 分口出货并将输入端口来料直存入地区共享总仓。
+#[test]
+fn protocol_core_port_io_reads_and_writes_shared_warehouse() {
+    let base = CATALOG.base(RegionId::ValleyIv, "hub").unwrap();
+
+    // 协议核心置于 (2, 2)：
+    // - 东侧第 1 路输出口 E1 位于 (10, 3) E，配置出货紫晶矿
+    // - 经精炼炉 (12, 2)（北 3 入 / 南 3 出，旋转 90° 后西 3 出 / 东 3 入；旋转 270° 后西 3 入 / 东 3 出）
+    //   这里使用不旋转精炼炉 (11, 5) 北入 (12, 5) N、南出 (12, 7) S，再绕回协议核心南侧输入口 (9, 10) S
+    let mut core = place(BuildingId::ProtocolCore, [2, 2]);
+    core.outputs
+        .insert("e1".to_string(), ItemId::AmethystOre);
+    let mut furnace = place(BuildingId::RefiningUnit, [11, 5]);
+    furnace.rot = 0;
+
+    let layout = BaseLayout {
+        buildings: vec![core, furnace],
+        belts: vec![
+            // 协议核心 E1 (10, 3) E -> (11, 3) -> (12, 3) -> (12, 4) -> 精炼炉北口 (12, 5) N
+            path(
+                Direction::West,
+                Direction::South,
+                vec![[11, 3], [12, 3], [12, 4]],
+            ),
+            // 精炼炉南口 (12, 7) S -> (12, 8) -> (12, 11) -> (9, 11) -> 协议核心南口 (9, 10) S
+            path(
+                Direction::North,
+                Direction::North,
+                vec![[12, 8], [12, 11], [9, 11]],
+            ),
+        ],
+        initial_warehouse: BTreeMap::from([(ItemId::AmethystOre, 500)]),
+        ..BaseLayout::default()
+    };
+
+    let v = layout_validate(base, &layout).unwrap();
+    assert!(v.is_valid(), "协议核心测试布局静态校验失败：{:?}", v.errors);
+    assert!(
+        v.warnings.is_empty(),
+        "协议核心测试布局不应存在悬空端口告警：{:?}",
+        v.warnings
+    );
+
+    let report = region_simulate(
+        RegionId::ValleyIv,
+        &[(base, &layout)],
+        SimOptions {
+            duration_secs: 600,
+            warmup_secs: 120,
+            ..SimOptions::default()
+        },
+    )
+    .unwrap();
+
+    let fiber = report
+        .item_stat(ItemId::AmethystFiber)
+        .expect("应统计紫晶纤维入仓产出");
+    assert!(
+        (fiber.produced_per_min - 30.0).abs() < 0.2
+            && (fiber.net_warehouse_per_min - 30.0).abs() < 0.2,
+        "协议核心 E1 出料并由南口回收应达 30/min 满速：产出={:.2}，净入仓={:.2}",
+        fiber.produced_per_min,
+        fiber.net_warehouse_per_min
+    );
+}
+
+/// 校验未配置物品的仓库取货口处于合法空置态：静态校验通过且仿真期间不出货。
+#[test]
+fn unconfigured_warehouse_unloader_stays_idle_without_default_item() {
+    let base = CATALOG.base(RegionId::ValleyIv, "pass").unwrap();
+    // 贴合北侧固定存取线，但不设置 item（空置态），接两段首尾直连传送带至粉碎机北口
+    let layout = BaseLayout {
+        buildings: vec![
+            place(BuildingId::WarehouseUnloader, [10, 0]), // (11, 0) S
+            place(BuildingId::ShreddingUnit, [10, 4]),     // 北输入 (10..=12, 4) N
+        ],
+        belts: vec![
+            // 两段首尾直连传送带，顺带验证静态校验与编译器对连续路径段首尾互认的一致性
+            path(Direction::North, Direction::South, vec![[11, 1], [11, 2]]),
+            path(Direction::North, Direction::South, vec![[11, 3]]),
+        ],
+        initial_warehouse: BTreeMap::from([(ItemId::OriginiumOre, 500)]),
+        ..BaseLayout::default()
+    };
+
+    let v = layout_validate(base, &layout).unwrap();
+    assert!(v.is_valid(), "空置取货口应合法：{:?}", v.errors);
+    assert!(
+        v.warnings.is_empty(),
+        "首尾直连的两段传送带不应触发悬空端口告警：{:?}",
+        v.warnings
+    );
+
+    let report = region_simulate(
+        RegionId::ValleyIv,
+        &[(base, &layout)],
+        SimOptions {
+            duration_secs: 120,
+            warmup_secs: 30,
+            ..SimOptions::default()
+        },
+    )
+    .unwrap();
+    let ore_cons = report
+        .item_stat(ItemId::OriginiumOre)
+        .map_or(0.0, |s| s.consumed_per_min);
+    let powder_prod = report
+        .item_stat(ItemId::OriginiumPowder)
+        .map_or(0.0, |s| s.produced_per_min);
+    assert_eq!(ore_cons, 0.0, "未配置物品的取货口不应静默出货源矿");
+    assert_eq!(powder_prod, 0.0, "下游粉碎机不应收到空置取货口的任何来料");
+}
+
+/// 校验端口槽位白名单、字段与原型兼容性以及地区/基地存取线与管道硬规则。
+#[test]
+fn validate_enforces_port_slots_field_roles_and_region_bus_rules() {
+    // 1. 端口槽位错配与不支持字段拦截
+    let wuling = CATALOG.base(RegionId::Wuling, "yinglongguan").unwrap();
+    let mut bad_core = place(BuildingId::ProtocolCore, [0, 0]);
+    bad_core
+        .outputs
+        .insert("fluid_a".to_string(), ItemId::OriginiumOre);
+    let mut bad_reactor = place(BuildingId::ReactorCrucible, [12, 0]);
+    bad_reactor
+        .outputs
+        .insert("e1".to_string(), ItemId::WaterClean);
+    bad_reactor.auto_clear = true;
+    let mut bad_furnace = place(BuildingId::RefiningUnit, [20, 0]);
+    bad_furnace.item = Some(ItemId::OriginiumOre);
+    bad_furnace.sink = true;
+
+    let v1 = layout_validate(
+        wuling,
+        &BaseLayout {
+            buildings: vec![bad_core, bad_reactor, bad_furnace],
+            ..BaseLayout::default()
+        },
+    )
+    .unwrap();
+    assert!(
+        v1.errors.iter().any(|e| e.contains("不存在可配置输出口「fluid_a」")),
+        "协议核心误填反应池槽位应报错：{:?}",
+        v1.errors
+    );
+    assert!(
+        v1.errors.iter().any(|e| e.contains("不存在可配置输出口「e1」")),
+        "反应池误填核心槽位应报错：{:?}",
+        v1.errors
+    );
+    assert!(
+        v1.errors
+            .iter()
+            .any(|e| e.contains("不支持复数配方阻塞自动清槽开关")),
+        "普通反应池开启 auto_clear 开关应报错：{:?}",
+        v1.errors
+    );
+    assert!(
+        v1.errors.iter().any(|e| e.contains("不支持物品配置")),
+        "精炼炉误填 item 应报错：{:?}",
+        v1.errors
+    );
+    assert!(
+        v1.errors.iter().any(|e| e.contains("不支持外部排放配置")),
+        "精炼炉误填 sink 应报错：{:?}",
+        v1.errors
+    );
+
+    // 2. 四号谷地：禁止管道、禁止自建存取线、取货口须贴合北/西固定存取线
+    let valley = CATALOG.base(RegionId::ValleyIv, "pass").unwrap();
+    let v2 = layout_validate(
+        valley,
+        &BaseLayout {
+            buildings: vec![
+                place(BuildingId::WarehouseUnloader, [10, 10]), // 未贴合北侧边界
+                place(BuildingId::WarehouseBusSource, [0, 10]), // 禁止自建源桩
+                place(BuildingId::PipeSplitter, [20, 10]),      // 地区不支持管道
+            ],
+            pipes: vec![path(Direction::West, Direction::East, vec![[21, 10]])],
+            ..BaseLayout::default()
+        },
+    )
+    .unwrap();
+    assert!(
+        v2.errors.iter().any(|e| e.contains("未贴合并朝内对接基地固定存取线边界")),
+        "四号谷地悬空取货口应报错：{:?}",
+        v2.errors
+    );
+    assert!(
+        v2.errors.iter().any(|e| e.contains("固定外沿存取线基地禁止摆放")),
+        "四号谷地自建源桩应报错：{:?}",
+        v2.errors
+    );
+    assert!(
+        v2.errors.iter().any(|e| e.contains("不支持管道物流")),
+        "四号谷地铺设管道应报错：{:?}",
+        v2.errors
+    );
+
+    // 3. 武陵自建存取线：断链基段与未贴合取货口均应报错
+    let v3 = layout_validate(
+        wuling,
+        &BaseLayout {
+            buildings: vec![
+                place(BuildingId::WarehouseBusSource, [0, 0]),
+                place(BuildingId::WarehouseBusSegment, [10, 0]), // 与源桩断开
+                place(BuildingId::WarehouseUnloader, [20, 20]),  // 未贴合任何存取线
+            ],
+            ..BaseLayout::default()
+        },
+    )
+    .unwrap();
+    assert!(
+        v3.errors.iter().any(|e| e.contains("未与任何存取线源桩连通")),
+        "断开的存取线基段应报错：{:?}",
+        v3.errors
+    );
+    assert!(
+        v3.errors.iter().any(|e| e.contains("未贴合已连通的仓库存取线")),
+        "未贴合存取线的取货口应报错：{:?}",
+        v3.errors
     );
 }

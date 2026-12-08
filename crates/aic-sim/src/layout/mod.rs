@@ -13,7 +13,5 @@ pub use geometry::{
     WorldRect, collect_power_ranges, expand_path, range_matches_footprint, range_world_rect,
     resolve_building_mode, rotate_footprint, rotate_point, rotate_rect,
 };
-pub use schema::{
-    BaseLayout, BuildingPlacement, PathSegment, ReactorOutputs, ValidationReport,
-};
+pub use schema::{BaseLayout, BuildingPlacement, PathSegment, ValidationReport};
 pub use validate::layout_validate;

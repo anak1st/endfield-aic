@@ -150,7 +150,11 @@ pub fn region_compile(
         .iter()
         .enumerate()
         .filter_map(|(i, d)| {
-            matches!(d.behavior, DeviceBehavior::WarehouseUnloader { .. }).then_some(i)
+            matches!(
+                d.behavior,
+                DeviceBehavior::WarehouseUnloader { .. } | DeviceBehavior::ProtocolCore
+            )
+            .then_some(i)
         })
         .collect();
     let thermal_generators: Vec<usize> = devices

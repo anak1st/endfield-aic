@@ -18,8 +18,7 @@ use aic_data::{BaseAreaDef, RegionId};
 pub use compiler::{CompiledRegion, region_compile};
 pub use error::SimError;
 pub use layout::{
-    BaseLayout, BuildingPlacement, PathSegment, ReactorOutputs, ValidationReport,
-    layout_validate,
+    BaseLayout, BuildingPlacement, PathSegment, ValidationReport, layout_validate,
 };
 pub use metrics::{BaseSummary, ItemFlowStat, MachineUtilization, SimReport};
 pub use world::{FullWarehousePolicy, PowerMode, SimOptions, SimWorld, TICKS_PER_SEC};

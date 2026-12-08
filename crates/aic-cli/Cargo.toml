@@ -10,7 +10,6 @@ aic-planner = { version = "0.1.0", path = "../aic-planner" }
 aic-sim = { version = "0.1.0", path = "../aic-sim" }
 anyhow = "1.0.105"
 clap = { version = "4.6.10", features = ["derive"] }
-ratatui = "0.30.2"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 toml = "1.2.3"
