@@ -1,7 +1,7 @@
 # endfield-aic 项目路线图、技术选型与实施进度
 
 > **协作方式与当前约定**：见仓库根目录 [AGENTS.md](../AGENTS.md)。  
-> **各子包详细文件树与流水线**：见 [design/01-crate-architecture-and-pipeline.md](./design/01-crate-architecture-and-pipeline.md)。
+> **各子包详细文件树与流水线**：见 [design/01-architecture.md](./design/01-architecture.md)。
 
 ---
 
