@@ -67,51 +67,54 @@ crates/aic-planner/src/
 
 ---
 
-### 3. `crates/aic-sim`（⏳ Phase 2 · 2D 网格摆放与离散仿真内核，依赖 `aic-data` / `serde` / `thiserror` / `tracing`）
+### 3. `crates/aic-sim`（✅ 核心已打通 · 2D 蓝图校验与离散仿真内核，依赖 `aic-data` / `serde` / `serde_json` / `thiserror` / `tracing`）
 职责：**真实空间校验 + 固定步长离散仿真**。与 CLI/TUI/Web 展示完全解耦。
 
 ```text
 crates/aic-sim/src/
-├── lib.rs              # 仿真入口：布局校验 → 拓扑编译 → 推进运行 → 产出诊断报告
-├── error.rs            # 布局与仿真错误类型（越界、碰撞、端口不匹配、非法参数等）
-├── layout/             # 声明式布局模型（与 TOML/JSON 布局文件一一对应）
-│   ├── mod.rs          # 多基地布局顶层描述（基地列表、共享仓库初值、地区规则引用）
-│   ├── placement.rs    # 建筑摆放实例（坐标、朝向、绑定配方、限流器等设备参数）
-│   ├── routing.rs      # 物流线路径描述（传送带/管道/分合流/跨线桥，支持折线展开为逐格槽位）
-│   └── validate.rs     # 静态校验器（碰撞越界、外圈端口/数量限制、物流端口对接、供电覆盖、空间利用率）
-├── compiler.rs         # 拓扑编译器：将 2D 网格拍平为紧凑整数索引表，预计算端口连线与环境覆盖目标清单
-├── world.rs            # 运行态世界（扁平数组存储：机器状态机、槽位内容、轮询游标、共享总仓、精确余数资源池）
-├── tick/               # 固定步长离散步进引擎
-│   ├── mod.rs          # Tick 调度器与可配置满仓边界策略开关
-│   ├── begin.rs        # Phase A：周期性有限资源注入、准入口限流窗口刷新、配方进度推进与激活消耗扣除
-│   ├── transfer.rs     # 物流搬运引擎：处理优先级分组仲裁、同组轮询均分与背压溢出
-│   ├── finish.rs       # Phase B：空转设备锁料开机、输出阻塞与溢流销毁类机制、周期性环境扫描与原地转化类机制
-│   └── power.rs        # 电网供需核算、发电消耗与欠压/跳闸判定
-└── metrics.rs          # 滑动窗口稳态速率统计、仓库水位追踪、堵料/死锁诊断及与规划理论值的对比 diff
+├── lib.rs              # 仿真入口：蓝图校验 → 拓扑编译 → 推进运行 → 产出诊断报告
+├── error.rs            # 蓝图与仿真错误类型（越界、碰撞、端口不匹配、非法参数等）
+├── blueprint/          # 声明式基地蓝图模型与静态校验（与 blueprints/<region>/<zone>.json 对应）
+│   ├── mod.rs          # 模块路由与公开导出
+│   ├── schema.rs       # 纯内部 ID 声明式蓝图结构（BaseBlueprint / BuildingPlacement / PathSegment）与校验报告
+│   ├── geometry.rs     # 2D 网格旋转变换、正交路径展开与声明式覆盖范围几何匹配
+│   └── validate.rs     # 双层空间碰撞、供电覆盖、开关合法性、端口对接与地区规格静态校验
+├── compiler/           # 多基地网格拓扑编译器（冷路径一次性拍平为紧凑整数索引表）
+│   ├── mod.rs          # 模块路由与公开导出
+│   ├── schema.rs       # 编译后扁平拓扑数据结构（节点、设备、暗管、投影区、调度动作）
+│   ├── devices.rs      # 常规建筑与状态设备的端口展开、行为原型编译及配方白名单构建
+│   ├── wiring.rs       # 地区/基地编译编排、路径段与桥接解析、端口面贴合连线与空间绑定
+│   └── schedule.rs     # 逆拓扑推拉分层调度表（Kahn 下游优先分层与闭环回边补偿）
+├── world.rs            # 运行态世界（扁平数组存储：机器状态机、槽位内容、轮询游标、共享总仓、1/6 余数配额池）
+├── tick/               # 2Hz 固定步长三阶段离散步进引擎
+│   ├── mod.rs          # Tick 三阶段调度器与满仓边界策略编排
+│   ├── begin.rs        # Phase A：资源配额、实时电网校验、暗管传输、冷却与配方结算、反应池阻塞清槽
+│   ├── transfer.rs     # Phase B：逆拓扑推拉分层物流调度、路径段内移、汇流 Pull 与设备 Push
+│   └── finish.rs       # Phase C：激活续期、空转锁料开机、10s 储存箱积压上传与 5×5 阵列转化
+└── metrics.rs          # 稳态窗口速率统计、设备利用率与断电/爆仓诊断报告
 ```
 
 ---
 
-### 4. `crates/aic-cli`（🚧 Phase 1b 已完成 `data` 与 `plan` · 命令行与后续 TUI 交互层）
-职责：**参数解析、TOML 场景加载、无框线多列排版与终端展示**，不包含核心计算逻辑。
+### 4. `crates/aic-cli`（✅ 已实现 `data` / `plan` / `blueprint` / `sim` · 命令行与后续 TUI 交互层）
+职责：**参数解析、配置/蓝图加载、无框线多列排版与终端展示**，不包含核心计算逻辑。
 
 ```text
 crates/aic-cli/src/
 ├── main.rs             # 程序入口：初始化日志、解析 CLI 参数并分发命令
-├── cli.rs              # clap 子命令与参数定义（当前已实现 data / plan；后续扩展 layout / sim / tui）
-├── config.rs           # TOML 场景配置解析（支持中英文名称混写，统一转为强类型 PlanRequest）
+├── cli.rs              # clap 子命令与参数定义（data / plan / blueprint(bp) / sim）
+├── config.rs           # TOML 规划配置解析（支持中英文名称混写，统一转为强类型 PlanRequest）
 ├── commands/           # 各子命令调度器
 │   ├── mod.rs
 │   ├── data.rs         # ✅ aic data：查询内置物品、建筑、配方与地区预设
 │   ├── plan.rs         # ✅ aic plan <CONFIG>：读取场景文件，渲染统一多树与稳态报表
-│   ├── layout.rs       # ⏳ Phase 2：静态校验布局并输出 2D 终端字符画预览
-│   └── sim.rs          # ⏳ Phase 2：运行离散仿真压测并与规划理论值对照
+│   ├── blueprint.rs    # ✅ aic blueprint check <PATH>（短别名 bp）：静态校验蓝图并复用蓝图加载器
+│   └── sim.rs          # ✅ aic sim <PATH>：运行 2Hz 多基地离散仿真压测并输出稳态验厂报告
 ├── render/             # 无框线多列输出层
 │   ├── mod.rs
 │   ├── columns.rs      # ✅ 基于 unicode-width 的无框线多列对齐排版器
-│   ├── tree.rs         # ✅ 统一多列对齐依赖树与底部稳态/BOM/资源/功耗/告警报表渲染
-│   └── ascii_map.rs    # ⏳ Phase 2：2D 网格布局终端字符画预览
-└── tui/                # ⏳ Phase 1c / 2：ratatui 交互式终端界面
+│   └── tree.rs         # ✅ 统一多列对齐依赖树与底部稳态/BOM/资源/功耗/告警报表渲染
+└── tui/                # ⏳ Phase 1c / 2：ratatui 交互式终端界面（规划中）
 ```
 
 ---
@@ -153,8 +156,8 @@ crates/aic-cli/src/
 ### 流水线 B：真实摆放与离散仿真验厂
 
 ```text
-1. 布局加载与静态校验 (aic-sim::layout)
-   解析声明式布局 → 展开物流路径 → 校验空间碰撞、边界与外圈约束、港口/端口对接及供电覆盖，并统计空间利用率
+1. 蓝图加载与静态校验 (aic-sim::blueprint)
+   解析声明式蓝图 → 展开物流路径 → 校验空间碰撞、边界与存取线约束、端口对接及供电覆盖，并统计空间利用率
        │
        ▼
 2. 网格拓扑编译 · 冷路径一次执行 (aic-sim::compiler)
@@ -185,11 +188,11 @@ crates/aic-cli/src/
 ### 两条流水线的闭环联动
 
 ```text
-规划 (aic plan <场景.toml>) → 产出统一依赖多树、稳态速率与设备 BOM
+规划 (aic plan plans/<场景>.toml)     → 产出统一依赖多树、稳态速率与设备 BOM
         ↓
-摆放 (layout.toml)          → 按 BOM 将建筑与物流线实际落位到基地网格
+摆放 (blueprints/<地区>/<区域>.json)   → 按 BOM 将建筑与物流线实际落位到基地网格
         ↓
-校验 (aic layout)           → 静态检查空间冲突、端口错接、供电覆盖与空间压缩率
+校验 (aic blueprint check <路径>)     → 静态检查空间冲突、端口错接、供电覆盖与空间占用率
         ↓
-验厂 (aic sim run)          → 快进压测背压/限流/爆仓，核验稳态吞吐与瓶颈
+验厂 (aic sim <路径>)                 → 快进压测背压/限流/爆仓，核验稳态吞吐与瓶颈
 ```

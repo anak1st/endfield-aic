@@ -1,6 +1,6 @@
 //! 编译后的扁平整数索引拓扑结构定义。
 //!
-//! 编译阶段将声明式坐标布局转换为紧凑整数索引图，使热路径仿真无需查哈希表或做坐标运算。
+//! 编译阶段将声明式坐标蓝图转换为紧凑整数索引图，使热路径仿真无需查哈希表或做坐标运算。
 
 use std::collections::BTreeMap;
 
@@ -233,7 +233,7 @@ pub struct CompiledDevice {
     pub requires_grid: bool,
     /// 是否处于本基地供电覆盖范围内。
     pub in_power_range: bool,
-    /// 布局中显式声明的预装启动物料列表。
+    /// 蓝图中显式声明的预装启动物料列表。
     pub initial_items: Vec<(ItemId, u32)>,
     /// 该实例启用的物理端口列表。
     pub ports: Vec<CompiledPort>,
@@ -312,7 +312,7 @@ pub struct CompiledRegion {
     pub conduit_links: Vec<CompiledConduitLink>,
     /// 全地区阵列投影区列表。
     pub formations: Vec<CompiledFormationZone>,
-    /// 由各基地布局合并出的冷启动共享总仓初始库存。
+    /// 由各基地蓝图合并出的冷启动共享总仓初始库存。
     pub initial_warehouse: BTreeMap<ItemId, u64>,
     /// 逆拓扑推拉分层主调度表。
     pub transfer_schedule: Vec<TransferAction>,

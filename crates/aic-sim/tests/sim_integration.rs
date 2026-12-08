@@ -4,12 +4,15 @@ use std::path::PathBuf;
 
 use aic_data::{CATALOG, ItemId, RegionId};
 use aic_sim::{
-    BaseLayout, FullWarehousePolicy, SimOptions, layout_validate, region_simulate,
+    BaseBlueprint, FullWarehousePolicy, SimOptions, blueprint_validate, region_simulate,
 };
 
-fn layout_path(region: &str, zone: &str) -> PathBuf {
+fn blueprint_path(region: &str, zone: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("layouts")
+        .parent()
+        .and_then(|p| p.parent())
+        .expect("无法定位工作区根目录")
+        .join("blueprints")
         .join(region)
         .join(format!("{zone}.json"))
 }
@@ -20,9 +23,9 @@ fn validate_all_three_wuling_graduation_bases() {
         let base = CATALOG
             .base(RegionId::Wuling, zone)
             .unwrap_or_else(|| panic!("未找到武陵基地：{zone}"));
-        let layout = BaseLayout::from_file(&layout_path("wuling", zone))
+        let blueprint = BaseBlueprint::from_file(&blueprint_path("wuling", zone))
             .unwrap_or_else(|e| panic!("解析 {zone}.json 失败：{e}"));
-        let report = layout_validate(base, &layout)
+        let report = blueprint_validate(base, &blueprint)
             .unwrap_or_else(|e| panic!("校验 {zone}.json 失败：{e}"));
 
         assert!(
@@ -41,16 +44,16 @@ fn validate_all_three_wuling_graduation_bases() {
 #[test]
 fn simulate_wuling_graduation_hits_full_theoretical_targets() {
     let zones = ["city", "yinglongguan", "old_dam"];
-    let layouts: Vec<_> = zones
+    let blueprints: Vec<_> = zones
         .iter()
         .map(|&z| {
             (
                 CATALOG.base(RegionId::Wuling, z).unwrap(),
-                BaseLayout::from_file(&layout_path("wuling", z)).unwrap(),
+                BaseBlueprint::from_file(&blueprint_path("wuling", z)).unwrap(),
             )
         })
         .collect();
-    let pairs: Vec<_> = layouts.iter().map(|(b, l)| (*b, l)).collect();
+    let pairs: Vec<_> = blueprints.iter().map(|(b, bp)| (*b, bp)).collect();
 
     // 预热 40min（等待上区中容电池限量启动阀与高容热能池缓冲槽完全收敛）后统计 60min 稳态
     let report = region_simulate(
@@ -149,16 +152,16 @@ fn simulate_wuling_graduation_hits_full_theoretical_targets() {
 #[test]
 fn simulate_wuling_graduation_full_warehouse_overflow_destroys_without_stall() {
     let zones = ["city", "yinglongguan", "old_dam"];
-    let layouts: Vec<_> = zones
+    let blueprints: Vec<_> = zones
         .iter()
         .map(|&z| {
             (
                 CATALOG.base(RegionId::Wuling, z).unwrap(),
-                BaseLayout::from_file(&layout_path("wuling", z)).unwrap(),
+                BaseBlueprint::from_file(&blueprint_path("wuling", z)).unwrap(),
             )
         })
         .collect();
-    let pairs: Vec<_> = layouts.iter().map(|(b, l)| (*b, l)).collect();
+    let pairs: Vec<_> = blueprints.iter().map(|(b, bp)| (*b, bp)).collect();
 
     // 调低单物品总仓上限至 250（高于单次 10s 采矿批次 100，不影响正常采矿），
     // 迫使电池、重息壤与灼铜零件迅速满仓并填满溢流器节点 2（300 格），压测 6 组溢流销毁器全自动防堵能力；
@@ -226,9 +229,9 @@ fn validate_all_four_valley_iv_bases() {
         let base = CATALOG
             .base(RegionId::ValleyIv, zone)
             .unwrap_or_else(|| panic!("未找到四号谷地基地：{zone}"));
-        let layout = BaseLayout::from_file(&layout_path("valley_iv", zone))
+        let blueprint = BaseBlueprint::from_file(&blueprint_path("valley_iv", zone))
             .unwrap_or_else(|e| panic!("解析 {zone}.json 失败：{e}"));
-        let report = layout_validate(base, &layout)
+        let report = blueprint_validate(base, &blueprint)
             .unwrap_or_else(|e| panic!("校验 {zone}.json 失败：{e}"));
 
         assert!(
@@ -247,16 +250,16 @@ fn validate_all_four_valley_iv_bases() {
 #[test]
 fn simulate_valley_iv_four_bases_hits_steady_targets() {
     let zones = ["hub", "pass", "originium_park", "power_plateau"];
-    let layouts: Vec<_> = zones
+    let blueprints: Vec<_> = zones
         .iter()
         .map(|&z| {
             (
                 CATALOG.base(RegionId::ValleyIv, z).unwrap(),
-                BaseLayout::from_file(&layout_path("valley_iv", z)).unwrap(),
+                BaseBlueprint::from_file(&blueprint_path("valley_iv", z)).unwrap(),
             )
         })
         .collect();
-    let pairs: Vec<_> = layouts.iter().map(|(b, l)| (*b, l)).collect();
+    let pairs: Vec<_> = blueprints.iter().map(|(b, bp)| (*b, bp)).collect();
 
     let report = region_simulate(
         RegionId::ValleyIv,

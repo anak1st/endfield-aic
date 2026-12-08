@@ -1,7 +1,7 @@
 //! 离散仿真运行态世界与共享资源池。
 //!
 //! 全量运行态采用紧凑扁平数组（按格槽索引、节点索引、设备索引与 `ItemId::index()` 直接寻址），
-//! 所有冷启动仓库库存与设备预装物料均来自布局配置或运行参数，引擎内部零硬编码底料。
+//! 所有冷启动仓库库存与设备预装物料均来自蓝图配置或运行参数，引擎内部零硬编码底料。
 
 use std::collections::BTreeMap;
 
@@ -56,7 +56,7 @@ pub struct SimOptions {
     pub warehouse_policy: FullWarehousePolicy,
     /// 地区共享仓库单物品上限（默认取 `RegionDef::warehouse_cap_per_item`）。
     pub warehouse_cap_override: Option<u64>,
-    /// 额外覆盖/注入的地区总仓冷启动初始库存（合并于布局声明的 `initial_warehouse` 之上）。
+    /// 额外覆盖/注入的地区总仓冷启动初始库存（合并于蓝图声明的 `initial_warehouse` 之上）。
     pub initial_warehouse_override: BTreeMap<ItemId, u64>,
 }
 
@@ -356,11 +356,11 @@ pub struct SimWorld<'a> {
 }
 
 impl<'a> SimWorld<'a> {
-    /// 根据编译拓扑与运行选项初始化仿真世界（冷启动库存完全来自布局配置与选项覆盖）。
+    /// 根据编译拓扑与运行选项初始化仿真世界（冷启动库存完全来自蓝图配置与选项覆盖）。
     ///
     /// 初始化步骤：
     /// 1. 按地区静态规格初始化有限自然资源的 `1/6` 余数配额池；
-    /// 2. 注入布局声明的 `initial_warehouse` 与运行参数覆盖的冷启动总仓库存；
+    /// 2. 注入蓝图声明的 `initial_warehouse` 与运行参数覆盖的冷启动总仓库存；
     /// 3. 为全局物流格槽、节点状态与状态设备分配扁平数组，并装填各设备显式预装物料；
     /// 4. 读取协议核心常驻基础供电功率与全区额定总耗电。
     pub fn new(compiled: &'a CompiledRegion, options: SimOptions) -> Self {
@@ -383,7 +383,7 @@ impl<'a> SimWorld<'a> {
             };
         }
 
-        // 加载布局声明的冷启动仓库库存，再用运行参数覆盖
+        // 加载蓝图声明的冷启动仓库库存，再用运行参数覆盖
         for (&item, &count) in &compiled.initial_warehouse {
             warehouse[item.index()] = count.min(warehouse_cap);
         }

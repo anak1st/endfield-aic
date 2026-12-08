@@ -1,6 +1,6 @@
 # 武陵 v1.7 毕业产线场景配置
 # 源矿 600/600 (100%) + 赤铜矿 600/600 (100%) + 天有洪炉 16/16 + 息壤气 249/340 (73.2%)
-# 运行命令：cargo run -p aic-cli -- plan crates/aic-planner/plans/wuling_graduation.toml
+# 运行命令：cargo run -p aic-cli -- plan plans/wuling_graduation.toml
 
 region = "wuling"
 

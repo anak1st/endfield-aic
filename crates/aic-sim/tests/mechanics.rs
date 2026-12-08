@@ -1,6 +1,6 @@
 //! 仿真引擎核心机制的独立场景测试。
 //!
-//! 本测试集通过最小化合成布局直接检验引擎自身的核心机制与边界条件：
+//! 本测试集通过最小化合成蓝图直接检验引擎自身的核心机制与边界条件：
 //! - 静态校验（开关合法性、仓储模式、双层占地与高架管道跨越权限、供电覆盖）；
 //! - 十字桥接双通道流向自动推导与互不串料；
 //! - 逆拓扑推拉分层下的阻尼优先级（短阻尼优先并在阻塞时自动溢流）；
@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 
 use aic_data::{BuildingId, CATALOG, Direction, ItemId, RegionId};
 use aic_sim::{
-    BaseLayout, BuildingPlacement, PathSegment, PowerMode, SimOptions, layout_validate,
+    BaseBlueprint, BuildingPlacement, PathSegment, PowerMode, SimOptions, blueprint_validate,
     region_simulate,
 };
 
@@ -61,9 +61,9 @@ fn validate_checks_switches_overlaps_overhead_pipes_and_power_coverage() {
     ] {
         let mut b = place(kind, [10, 10]);
         b.disabled = true;
-        let report = layout_validate(base, &BaseLayout {
+        let report = blueprint_validate(base, &BaseBlueprint {
             buildings: vec![b],
-            ..BaseLayout::default()
+            ..BaseBlueprint::default()
         })
         .unwrap();
         assert!(!report.is_valid(), "不支持开关的 {:?} 禁用时应报错", kind);
@@ -78,9 +78,9 @@ fn validate_checks_switches_overlaps_overhead_pipes_and_power_coverage() {
     ] {
         let mut b = place(kind, [10, 10]);
         b.disabled = true;
-        let report = layout_validate(base, &BaseLayout {
+        let report = blueprint_validate(base, &BaseBlueprint {
             buildings: vec![b],
-            ..BaseLayout::default()
+            ..BaseBlueprint::default()
         })
         .unwrap();
         assert!(
@@ -95,18 +95,18 @@ fn validate_checks_switches_overlaps_overhead_pipes_and_power_coverage() {
     // 2. 非协议储存箱设置 storage_mode=true 必须报错。
     let mut bad_storage = place(BuildingId::RefiningUnit, [10, 10]);
     bad_storage.storage_mode = true;
-    let report = layout_validate(base, &BaseLayout {
+    let report = blueprint_validate(base, &BaseBlueprint {
         buildings: vec![bad_storage],
-        ..BaseLayout::default()
+        ..BaseBlueprint::default()
     })
     .unwrap();
     assert!(!report.is_valid(), "非协议储存箱启用仓储模式应报错");
 
     // 3. 高架管道可跨越地面传送带，但不能跨越普通不可跨越地面建筑（如精炼炉）。
-    let ok_overhead = layout_validate(base, &BaseLayout {
+    let ok_overhead = blueprint_validate(base, &BaseBlueprint {
         belts: vec![path(Direction::North, Direction::South, vec![[10, 10]])],
         pipes: vec![path(Direction::West, Direction::East, vec![[10, 10]])],
-        ..BaseLayout::default()
+        ..BaseBlueprint::default()
     })
     .unwrap();
     assert!(
@@ -115,31 +115,31 @@ fn validate_checks_switches_overlaps_overhead_pipes_and_power_coverage() {
         ok_overhead.errors
     );
 
-    let bad_overhead = layout_validate(base, &BaseLayout {
+    let bad_overhead = blueprint_validate(base, &BaseBlueprint {
         buildings: vec![place(BuildingId::RefiningUnit, [10, 10])],
         pipes: vec![path(Direction::West, Direction::East, vec![[11, 11]])],
-        ..BaseLayout::default()
+        ..BaseBlueprint::default()
     })
     .unwrap();
     assert!(!bad_overhead.is_valid(), "高架管道跨越普通生产建筑应报错");
 
     // 4. 存在供电桩时，超出供电范围的耗电生产机应报错，而协议储存箱在供电范围外合法（仅停用无线上传）。
-    let report_unpowered = layout_validate(base, &BaseLayout {
+    let report_unpowered = blueprint_validate(base, &BaseBlueprint {
         buildings: vec![
             place(BuildingId::RelayTower, [0, 0]),
             place(BuildingId::RefiningUnit, [30, 30]),
         ],
-        ..BaseLayout::default()
+        ..BaseBlueprint::default()
     })
     .unwrap();
     assert!(!report_unpowered.is_valid(), "供电范围外的耗电生产机应报错");
 
-    let report_stash_unpowered = layout_validate(base, &BaseLayout {
+    let report_stash_unpowered = blueprint_validate(base, &BaseBlueprint {
         buildings: vec![
             place(BuildingId::RelayTower, [0, 0]),
             place(BuildingId::ProtocolStash, [30, 30]),
         ],
-        ..BaseLayout::default()
+        ..BaseBlueprint::default()
     })
     .unwrap();
     assert!(
@@ -169,7 +169,7 @@ fn connector_dual_channel_crossing_keeps_streams_isolated() {
 
     let supply_ns = place(BuildingId::RebuildingSupplyPort, [9, 10]); // 3×3，北输入含 (10, 10) North
 
-    let layout = BaseLayout {
+    let layout = BaseBlueprint {
         buildings: vec![
             unloader_ns,
             unloader_ew,
@@ -187,7 +187,7 @@ fn connector_dual_channel_crossing_keeps_streams_isolated() {
             (ItemId::OriginiumOre, 500),
             (ItemId::CupriumOre, 500),
         ]),
-        ..BaseLayout::default()
+        ..BaseBlueprint::default()
     };
 
     let report = region_simulate(
@@ -230,7 +230,7 @@ fn damping_priority_shorter_converger_path_wins_over_longer_belt_path() {
     let mut stash = place(BuildingId::ProtocolStash, [10, 5]);
     stash.storage_mode = true; // 关闭无线上传，仅作多出口中继
 
-    let layout = BaseLayout {
+    let layout = BaseBlueprint {
         buildings: vec![
             unloader,
             stash,
@@ -245,7 +245,7 @@ fn damping_priority_shorter_converger_path_wins_over_longer_belt_path() {
             path(Direction::North, Direction::South, vec![[12, 10]]),
         ],
         initial_warehouse: BTreeMap::from([(ItemId::OriginiumOre, 500)]),
-        ..BaseLayout::default()
+        ..BaseBlueprint::default()
     };
 
     let report = region_simulate(
@@ -277,7 +277,7 @@ fn protocol_stash_uploads_only_backlog_and_passes_through_when_disabled() {
     // 场景 A：开启无线上传，但下游畅通直连重建供应端口 -> 物品直通离开，上传入仓应为 0。
     let mut unloader_a = place(BuildingId::WarehouseUnloader, [10, 2]);
     unloader_a.item = Some(ItemId::OriginiumOre);
-    let layout_passthrough = BaseLayout {
+    let layout_passthrough = BaseBlueprint {
         buildings: vec![
             unloader_a,
             place(BuildingId::ProtocolStash, [10, 4]),
@@ -288,7 +288,7 @@ fn protocol_stash_uploads_only_backlog_and_passes_through_when_disabled() {
             path(Direction::North, Direction::South, vec![[11, 7]]),
         ],
         initial_warehouse: BTreeMap::from([(ItemId::OriginiumOre, 500)]),
-        ..BaseLayout::default()
+        ..BaseBlueprint::default()
     };
     let report_a = region_simulate(
         RegionId::Wuling,
@@ -310,11 +310,11 @@ fn protocol_stash_uploads_only_backlog_and_passes_through_when_disabled() {
     // 场景 B：开启无线上传且无下游输出（全部积压在箱内）-> 每 10s 上传总仓，速率达 30/min。
     let mut unloader_b = place(BuildingId::WarehouseUnloader, [10, 2]);
     unloader_b.item = Some(ItemId::OriginiumOre);
-    let layout_backlog = BaseLayout {
+    let layout_backlog = BaseBlueprint {
         buildings: vec![unloader_b, place(BuildingId::ProtocolStash, [10, 4])],
         belts: vec![path(Direction::North, Direction::South, vec![[11, 3]])],
         initial_warehouse: BTreeMap::from([(ItemId::OriginiumOre, 500)]),
-        ..BaseLayout::default()
+        ..BaseBlueprint::default()
     };
     let report_b = region_simulate(
         RegionId::Wuling,
@@ -338,7 +338,7 @@ fn protocol_stash_uploads_only_backlog_and_passes_through_when_disabled() {
     unloader_c.item = Some(ItemId::OriginiumOre);
     let mut disabled_stash = place(BuildingId::ProtocolStash, [10, 4]);
     disabled_stash.disabled = true;
-    let layout_disabled = BaseLayout {
+    let layout_disabled = BaseBlueprint {
         buildings: vec![
             unloader_c,
             disabled_stash,
@@ -349,7 +349,7 @@ fn protocol_stash_uploads_only_backlog_and_passes_through_when_disabled() {
             path(Direction::North, Direction::South, vec![[11, 7]]),
         ],
         initial_warehouse: BTreeMap::from([(ItemId::OriginiumOre, 500)]),
-        ..BaseLayout::default()
+        ..BaseBlueprint::default()
     };
     let report_c = region_simulate(
         RegionId::Wuling,
@@ -420,12 +420,12 @@ fn reactor_accepts_any_solid_and_clears_only_when_two_channels_blocked() {
             init_wh.insert(ItemId::JincaoPowder, 2000);
         }
 
-        let layout = BaseLayout {
+        let layout = BaseBlueprint {
             buildings,
             belts,
             pipes: vec![path(Direction::West, Direction::East, vec![[9, 11]])],
             initial_warehouse: init_wh,
-            ..BaseLayout::default()
+            ..BaseBlueprint::default()
         };
 
         region_simulate(
@@ -483,13 +483,13 @@ fn power_mode_strict_handles_blackout_termination_and_thermal_recovery() {
     let base = CATALOG.base(RegionId::Wuling, "yinglongguan").unwrap();
 
     // 1. 3 台扩容反应池（300W > 200W 协议核心）且无热能池：严格模式立即中止，无限模式正常跑完。
-    let overloaded = BaseLayout {
+    let overloaded = BaseBlueprint {
         buildings: vec![
             place(BuildingId::ReactorCrucibleExpanded, [0, 0]),
             place(BuildingId::ReactorCrucibleExpanded, [7, 0]),
             place(BuildingId::ReactorCrucibleExpanded, [14, 0]),
         ],
-        ..BaseLayout::default()
+        ..BaseBlueprint::default()
     };
     let strict_fail = region_simulate(
         RegionId::Wuling,
@@ -522,7 +522,7 @@ fn power_mode_strict_handles_blackout_termination_and_thermal_recovery() {
     // 2. 接入一台带电池供料的热能池：冷启动短暂断电后燃料送达自动点亮电网并零断电稳态运行。
     let mut fuel_unloader = place(BuildingId::WarehouseUnloader, [22, 0]);
     fuel_unloader.item = Some(ItemId::BatteryWulingSc); // (23, 0) S
-    let recoverable = BaseLayout {
+    let recoverable = BaseBlueprint {
         buildings: vec![
             place(BuildingId::ReactorCrucibleExpanded, [0, 0]),
             place(BuildingId::ReactorCrucibleExpanded, [7, 0]),
@@ -532,7 +532,7 @@ fn power_mode_strict_handles_blackout_termination_and_thermal_recovery() {
         ],
         belts: vec![path(Direction::North, Direction::South, vec![[23, 1]])],
         initial_warehouse: BTreeMap::from([(ItemId::BatteryWulingSc, 50)]),
-        ..BaseLayout::default()
+        ..BaseBlueprint::default()
     };
     let strict_ok = region_simulate(
         RegionId::Wuling,
@@ -573,7 +573,7 @@ fn protocol_core_port_io_reads_and_writes_shared_warehouse() {
     let mut furnace = place(BuildingId::RefiningUnit, [11, 5]);
     furnace.rot = 0;
 
-    let layout = BaseLayout {
+    let layout = BaseBlueprint {
         buildings: vec![core, furnace],
         belts: vec![
             // 协议核心 E1 (10, 3) E -> (11, 3) -> (12, 3) -> (12, 4) -> 精炼炉北口 (12, 5) N
@@ -590,14 +590,14 @@ fn protocol_core_port_io_reads_and_writes_shared_warehouse() {
             ),
         ],
         initial_warehouse: BTreeMap::from([(ItemId::AmethystOre, 500)]),
-        ..BaseLayout::default()
+        ..BaseBlueprint::default()
     };
 
-    let v = layout_validate(base, &layout).unwrap();
-    assert!(v.is_valid(), "协议核心测试布局静态校验失败：{:?}", v.errors);
+    let v = blueprint_validate(base, &layout).unwrap();
+    assert!(v.is_valid(), "协议核心测试蓝图静态校验失败：{:?}", v.errors);
     assert!(
         v.warnings.is_empty(),
-        "协议核心测试布局不应存在悬空端口告警：{:?}",
+        "协议核心测试蓝图不应存在悬空端口告警：{:?}",
         v.warnings
     );
 
@@ -629,7 +629,7 @@ fn protocol_core_port_io_reads_and_writes_shared_warehouse() {
 fn unconfigured_warehouse_unloader_stays_idle_without_default_item() {
     let base = CATALOG.base(RegionId::ValleyIv, "pass").unwrap();
     // 贴合北侧固定存取线，但不设置 item（空置态），接两段首尾直连传送带至粉碎机北口
-    let layout = BaseLayout {
+    let layout = BaseBlueprint {
         buildings: vec![
             place(BuildingId::WarehouseUnloader, [10, 0]), // (11, 0) S
             place(BuildingId::ShreddingUnit, [10, 4]),     // 北输入 (10..=12, 4) N
@@ -640,10 +640,10 @@ fn unconfigured_warehouse_unloader_stays_idle_without_default_item() {
             path(Direction::North, Direction::South, vec![[11, 3]]),
         ],
         initial_warehouse: BTreeMap::from([(ItemId::OriginiumOre, 500)]),
-        ..BaseLayout::default()
+        ..BaseBlueprint::default()
     };
 
-    let v = layout_validate(base, &layout).unwrap();
+    let v = blueprint_validate(base, &layout).unwrap();
     assert!(v.is_valid(), "空置取货口应合法：{:?}", v.errors);
     assert!(
         v.warnings.is_empty(),
@@ -689,11 +689,11 @@ fn validate_enforces_port_slots_field_roles_and_region_bus_rules() {
     bad_furnace.item = Some(ItemId::OriginiumOre);
     bad_furnace.sink = true;
 
-    let v1 = layout_validate(
+    let v1 = blueprint_validate(
         wuling,
-        &BaseLayout {
+        &BaseBlueprint {
             buildings: vec![bad_core, bad_reactor, bad_furnace],
-            ..BaseLayout::default()
+            ..BaseBlueprint::default()
         },
     )
     .unwrap();
@@ -727,16 +727,16 @@ fn validate_enforces_port_slots_field_roles_and_region_bus_rules() {
 
     // 2. 四号谷地：禁止管道、禁止自建存取线、取货口须贴合北/西固定存取线
     let valley = CATALOG.base(RegionId::ValleyIv, "pass").unwrap();
-    let v2 = layout_validate(
+    let v2 = blueprint_validate(
         valley,
-        &BaseLayout {
+        &BaseBlueprint {
             buildings: vec![
                 place(BuildingId::WarehouseUnloader, [10, 10]), // 未贴合北侧边界
                 place(BuildingId::WarehouseBusSource, [0, 10]), // 禁止自建源桩
                 place(BuildingId::PipeSplitter, [20, 10]),      // 地区不支持管道
             ],
             pipes: vec![path(Direction::West, Direction::East, vec![[21, 10]])],
-            ..BaseLayout::default()
+            ..BaseBlueprint::default()
         },
     )
     .unwrap();
@@ -757,15 +757,15 @@ fn validate_enforces_port_slots_field_roles_and_region_bus_rules() {
     );
 
     // 3. 武陵自建存取线：断链基段与未贴合取货口均应报错
-    let v3 = layout_validate(
+    let v3 = blueprint_validate(
         wuling,
-        &BaseLayout {
+        &BaseBlueprint {
             buildings: vec![
                 place(BuildingId::WarehouseBusSource, [0, 0]),
                 place(BuildingId::WarehouseBusSegment, [10, 0]), // 与源桩断开
                 place(BuildingId::WarehouseUnloader, [20, 20]),  // 未贴合任何存取线
             ],
-            ..BaseLayout::default()
+            ..BaseBlueprint::default()
         },
     )
     .unwrap();

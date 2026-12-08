@@ -12,17 +12,11 @@ use aic_sim::{
 };
 use anyhow::{Context, Result, bail};
 
-use crate::cli::{SimAction, SimRunArgs};
-use crate::commands::layout::load_region_layouts;
+use crate::cli::SimArgs;
+use crate::commands::blueprint::load_region_blueprints;
 use crate::render::columns::{Align, ColumnTable};
 
-pub fn run(action: SimAction) -> Result<()> {
-    match action {
-        SimAction::Run(args) => run_sim(args),
-    }
-}
-
-fn run_sim(args: SimRunArgs) -> Result<()> {
+pub fn run(args: SimArgs) -> Result<()> {
     let duration_secs = parse_duration_secs(&args.duration)?;
     let warmup_secs = parse_duration_secs(&args.warmup)?;
     if warmup_secs >= duration_secs {
@@ -40,7 +34,11 @@ fn run_sim(args: SimRunArgs) -> Result<()> {
         other => bail!("未知电力仿真模式：{other}（可选：strict | infinite）"),
     };
 
-    let (region_id, entries) = load_region_layouts(&args.path, args.region.as_deref(), None)?;
+    let (region_id, entries) = load_region_blueprints(
+        &args.target.path,
+        args.target.region.as_deref(),
+        args.target.zone.as_deref(),
+    )?;
     let pairs: Vec<_> = entries.iter().map(|(b, l)| (*b, l)).collect();
 
     let t0 = Instant::now();

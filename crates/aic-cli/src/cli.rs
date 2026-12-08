@@ -20,48 +20,43 @@ pub enum Commands {
     },
     /// 读取 TOML 场景配置，生成多列依赖树与稳态配平报告
     Plan(PlanArgs),
-    /// 静态校验基地 2D 网格布局文件或地区布局目录
-    Layout {
+    /// 蓝图工具集（静态校验等，短别名 `bp`）
+    #[command(visible_alias = "bp")]
+    Blueprint {
         #[command(subcommand)]
-        action: LayoutAction,
+        action: BlueprintAction,
     },
-    /// 运行 2Hz 多基地离散仿真验厂
-    Sim {
-        #[command(subcommand)]
-        action: SimAction,
-    },
+    /// 运行 2Hz 多基地离散仿真并输出稳态验厂报告
+    Sim(SimArgs),
 }
 
-#[derive(Debug, Subcommand)]
-pub enum LayoutAction {
-    /// 校验单个布局 JSON 文件或整个地区布局目录
-    Validate {
-        /// 布局 JSON 文件或地区布局目录（如 crates/aic-sim/layouts/wuling）
-        path: PathBuf,
-        /// 可选：显式指定地区标识（默认从父目录名推断）
-        #[arg(long)]
-        region: Option<String>,
-        /// 可选：显式指定区域标识（单文件模式默认从文件名推断）
-        #[arg(long)]
-        zone: Option<String>,
-    },
-}
-
-#[derive(Debug, Subcommand)]
-pub enum SimAction {
-    /// 执行 2Hz 固定步长离散仿真并输出稳态验厂报表
-    Run(SimRunArgs),
-}
-
-/// `aic sim run` 子命令参数。
+/// 蓝图文件或地区蓝图目录定位参数（供蓝图与仿真子命令共用）。
 #[derive(Debug, Args)]
-pub struct SimRunArgs {
-    /// 地区布局目录或单个布局 JSON 文件路径
+pub struct BlueprintTargetArgs {
+    /// 蓝图 JSON 文件或地区蓝图目录路径（如 blueprints/wuling）
     pub path: PathBuf,
 
-    /// 可选：显式指定地区标识（默认从路径推断）
+    /// 可选：显式指定地区标识（默认从目录或父目录名推断）
     #[arg(long)]
     pub region: Option<String>,
+
+    /// 可选：显式指定区域标识（单文件模式默认从文件名推断）
+    #[arg(long)]
+    pub zone: Option<String>,
+}
+
+/// `aic blueprint` 子命令集合。
+#[derive(Debug, Subcommand)]
+pub enum BlueprintAction {
+    /// 静态校验单个蓝图 JSON 文件或整个地区蓝图目录
+    Check(BlueprintTargetArgs),
+}
+
+/// `aic sim` 子命令参数。
+#[derive(Debug, Args)]
+pub struct SimArgs {
+    #[command(flatten)]
+    pub target: BlueprintTargetArgs,
 
     /// 总仿真时长（支持如 `24h`、`60m`、`3600s` 或纯秒数，默认 `24h`）
     #[arg(long, default_value = "24h")]
@@ -108,7 +103,7 @@ pub enum DataAction {
 /// `aic plan` 子命令参数。
 #[derive(Debug, Args)]
 pub struct PlanArgs {
-    /// TOML 场景配置文件路径
+    /// TOML 场景配置文件路径（如 plans/wuling_graduation.toml）
     pub config: PathBuf,
 
     /// 依赖树改用纯 ASCII 线条连接符（兼容老旧终端字体）

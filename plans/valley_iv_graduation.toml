@@ -1,5 +1,5 @@
 # 四号谷地毕业产线场景配置（三矿近 100% 利用 + 电力自足 + 全品类胶囊/罐头 + 2,235 净谷地调度券/min）
-# 运行命令：cargo run -p aic-cli -- plan crates/aic-planner/plans/valley_iv_graduation.toml
+# 运行命令：cargo run -p aic-cli -- plan plans/valley_iv_graduation.toml
 
 region = "valley_iv"
 

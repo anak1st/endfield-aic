@@ -1,15 +1,15 @@
-//! 布局校验与离散仿真错误类型定义。
+//! 蓝图校验与离散仿真错误类型定义。
 
 use std::path::PathBuf;
 
 use aic_data::{BuildingId, BuildingMode, RegionId};
 use thiserror::Error;
 
-/// 布局解析、静态校验或拓扑编译阶段的错误。
+/// 蓝图解析、静态校验或拓扑编译阶段的错误。
 #[derive(Debug, Error)]
 pub enum SimError {
-    /// 读取布局文件失败。
-    #[error("无法读取布局文件 {path}：{source}")]
+    /// 读取蓝图文件失败。
+    #[error("无法读取蓝图文件 {path}：{source}")]
     Io {
         /// 发生错误的文件路径。
         path: PathBuf,
@@ -18,10 +18,10 @@ pub enum SimError {
         source: std::io::Error,
     },
 
-    /// 解析布局 JSON 失败。
-    #[error("解析布局文件 {path} 的 JSON 失败：{source}")]
+    /// 解析蓝图 JSON 失败。
+    #[error("解析蓝图文件 {path} 的 JSON 失败：{source}")]
     Json {
-        /// 发生解析错误的布局文件路径。
+        /// 发生解析错误的蓝图文件路径。
         path: PathBuf,
         /// 底层 JSON 解析错误。
         #[source]
@@ -41,9 +41,9 @@ pub enum SimError {
         zone: String,
     },
 
-    /// 至少需要加载一座基地布局。
-    #[error("至少需要提供一座基地布局才能启动仿真")]
-    EmptyRegionLayout,
+    /// 至少需要加载一座基地蓝图。
+    #[error("至少需要提供一座基地蓝图才能启动仿真")]
+    EmptyRegionBlueprint,
 
     /// 建筑旋转角非法（仅支持 0/90/180/270）。
     #[error("基地 {zone} 中位于 ({x}, {y}) 的 {building} 旋转角 {rot}° 非法，仅支持 0/90/180/270")]
@@ -71,7 +71,7 @@ pub enum SimError {
         x: u16,
         /// 建筑左上角 Y 坐标。
         y: u16,
-        /// 布局中指定的非法运行模式。
+        /// 蓝图中指定的非法运行模式。
         mode: BuildingMode,
     },
 
