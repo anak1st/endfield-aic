@@ -52,12 +52,13 @@ fn simulate_wuling_graduation_hits_full_theoretical_targets() {
         .collect();
     let pairs: Vec<_> = layouts.iter().map(|(b, l)| (*b, l)).collect();
 
+    // 预热 40min（等待上区中容电池限量启动阀与高容热能池缓冲槽完全收敛）后统计 60min 稳态
     let report = region_simulate(
         RegionId::Wuling,
         &pairs,
         SimOptions {
-            duration_secs: 3600,
-            warmup_secs: 600,
+            duration_secs: 100 * 60,
+            warmup_secs: 40 * 60,
             warehouse_policy: FullWarehousePolicy::OutBeforeIn,
             ..SimOptions::default()
         },
@@ -92,6 +93,41 @@ fn simulate_wuling_graduation_hits_full_theoretical_targets() {
         );
     }
 
+    // 核验未爆仓时 6 组溢流销毁器均不误触发：电池、重息壤与灼铜零件净盈余全部进入共享总仓
+    let sc = report.item_stat(ItemId::BatteryWulingSc).unwrap();
+    assert!(
+        sc.consumed_per_min < 0.05 && (sc.net_warehouse_per_min - 6.0).abs() < 0.2,
+        "未爆仓时中容武陵电池不应进入溢流热能池：消耗={:.2}, 净入仓={:.2}",
+        sc.consumed_per_min,
+        sc.net_warehouse_per_min
+    );
+    let hc = report.item_stat(ItemId::BatteryWulingHc).unwrap();
+    assert!(
+        (hc.consumed_per_min - 3.0).abs() < 0.1 && (hc.net_warehouse_per_min - 3.0).abs() < 0.2,
+        "未爆仓时高容武陵电池应仅由上区 2 台常驻热能池消耗 3/min：消耗={:.2}, 净入仓={:.2}",
+        hc.consumed_per_min,
+        hc.net_warehouse_per_min
+    );
+    assert!(
+        (report.avg_power_generation - 13_000.0).abs() < 50.0,
+        "未爆仓稳态发电应为 13000W（200W 核心 + 2×6400W 高容热能池），实测 {:.0}W",
+        report.avg_power_generation
+    );
+    let xh = report.item_stat(ItemId::XiraniteHeavy).unwrap();
+    assert!(
+        (xh.consumed_per_min - 24.0).abs() < 0.2 && (xh.net_warehouse_per_min - 36.0).abs() < 0.2,
+        "未爆仓时重息壤不应误入销毁反应池：消耗={:.2}, 净入仓={:.2}",
+        xh.consumed_per_min,
+        xh.net_warehouse_per_min
+    );
+    let csp = report.item_stat(ItemId::CupriumScorchedPart).unwrap();
+    assert!(
+        (csp.consumed_per_min - 6.0).abs() < 0.2 && (csp.net_warehouse_per_min - 12.0).abs() < 0.2,
+        "未爆仓时灼铜零件不应误入销毁反应池：消耗={:.2}, 净入仓={:.2}",
+        csp.consumed_per_min,
+        csp.net_warehouse_per_min
+    );
+
     // 核验源矿与赤铜矿均精确吃满 600/min，惰气精确 39/min，沉积酸精确 6/min
     for (item, expected_cons) in [
         (ItemId::OriginiumOre, 600.0),
@@ -108,4 +144,76 @@ fn simulate_wuling_graduation_hits_full_theoretical_targets() {
             expected_cons
         );
     }
+}
+
+#[test]
+fn simulate_wuling_graduation_full_warehouse_overflow_destroys_without_stall() {
+    let zones = ["city", "yinglongguan", "old_dam"];
+    let layouts: Vec<_> = zones
+        .iter()
+        .map(|&z| {
+            (
+                CATALOG.base(RegionId::Wuling, z).unwrap(),
+                BaseLayout::from_file(&layout_path(z)).unwrap(),
+            )
+        })
+        .collect();
+    let pairs: Vec<_> = layouts.iter().map(|(b, l)| (*b, l)).collect();
+
+    // 调低单物品总仓上限至 250（高于单次 10s 采矿批次 100，不影响正常采矿），
+    // 迫使电池、重息壤与灼铜零件迅速满仓并填满溢流器节点 2（300 格），压测 6 组溢流销毁器全自动防堵能力
+    let report = region_simulate(
+        RegionId::Wuling,
+        &pairs,
+        SimOptions {
+            duration_secs: 300 * 60,
+            warmup_secs: 240 * 60,
+            warehouse_cap_override: Some(250),
+            warehouse_policy: FullWarehousePolicy::OutBeforeIn,
+            ..SimOptions::default()
+        },
+    )
+    .expect("满仓溢流压测应成功完成");
+
+    // 满仓溢流状态下核心产线仍应保持 100% 理论满产，不发生死锁降产
+    for (item, target) in [
+        (ItemId::CupriumBrightCube, 60.0),
+        (ItemId::CupkgLuminariteComponent, 30.0),
+        (ItemId::CupkgHeavyIc, 30.0),
+        (ItemId::BatteryWulingHc, 6.0),
+        (ItemId::BatteryWulingSc, 6.0),
+        (ItemId::XiraniteHeavy, 60.0),
+        (ItemId::CupriumScorchedPart, 18.0),
+    ] {
+        let actual = report.item_stat(item).map_or(0.0, |s| s.produced_per_min);
+        assert!(
+            (actual - target).abs() < 0.3,
+            "满仓压测下「{}」产出 {:.2}/min 偏离满产目标 {:.2}/min（存在爆仓卡线）",
+            CATALOG.item(item).name,
+            actual,
+            target
+        );
+    }
+
+    // 核验溢流销毁器已自动接管：电池满仓后被下区热能池全额烧掉，重息壤与灼铜零件被自动清空反应池全额销毁
+    for (item, expected_cons) in [
+        (ItemId::BatteryWulingHc, 6.0),
+        (ItemId::BatteryWulingSc, 6.0),
+        (ItemId::XiraniteHeavy, 60.0),
+        (ItemId::CupriumScorchedPart, 18.0),
+    ] {
+        let actual = report.item_stat(item).map_or(0.0, |s| s.consumed_per_min);
+        assert!(
+            (actual - expected_cons).abs() < 0.3,
+            "满仓压测下「{}」消耗/销毁 {:.2}/min 未达到满额 {:.2}/min",
+            CATALOG.item(item).name,
+            actual,
+            expected_cons
+        );
+    }
+    assert!(
+        (report.avg_power_generation - 38_600.0).abs() < 200.0,
+        "满仓时双电池溢流热能池全开后发电应达 ~38600W，实测 {:.0}W",
+        report.avg_power_generation
+    );
 }

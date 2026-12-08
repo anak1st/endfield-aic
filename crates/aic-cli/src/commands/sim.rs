@@ -1,16 +1,18 @@
-//! `aic sim` 子命令：运行 2Hz 多基地离散仿真验厂并可选对照 `aic-planner` 理论解。
+//! `aic sim` 子命令：运行 2Hz 多基地离散仿真并输出稳态验厂报告。
 
 use std::fmt::Write as _;
 use std::fs;
-use std::time::Instant;
+use std::io::{self, IsTerminal, Write as _};
+use std::time::{Duration, Instant};
 
 use aic_data::{CATALOG, ItemMatter};
-use aic_sim::{FullWarehousePolicy, SimOptions, SimReport, region_simulate};
+use aic_sim::{
+    FullWarehousePolicy, SimOptions, SimReport, TICKS_PER_SEC, region_simulate_with_progress,
+};
 use anyhow::{Context, Result, bail};
 
 use crate::cli::{SimAction, SimRunArgs};
 use crate::commands::layout::load_region_layouts;
-use crate::config::load_plan_scenario;
 use crate::render::columns::{Align, ColumnTable};
 
 pub fn run(action: SimAction) -> Result<()> {
@@ -36,7 +38,9 @@ fn run_sim(args: SimRunArgs) -> Result<()> {
     let pairs: Vec<_> = entries.iter().map(|(b, l)| (*b, l)).collect();
 
     let t0 = Instant::now();
-    let report = region_simulate(
+    let show_progress = io::stderr().is_terminal();
+    let mut last_draw: Option<Instant> = None;
+    let result = region_simulate_with_progress(
         region_id,
         &pairs,
         SimOptions {
@@ -45,18 +49,29 @@ fn run_sim(args: SimRunArgs) -> Result<()> {
             warehouse_policy,
             ..SimOptions::default()
         },
-    )?;
+        |done, total| {
+            if !show_progress {
+                return;
+            }
+            let now = Instant::now();
+            if done > 0
+                && done < total
+                && let Some(prev) = last_draw
+                && now.duration_since(prev) < Duration::from_millis(80)
+            {
+                return;
+            }
+            last_draw = Some(now);
+            draw_progress(done, total, now.duration_since(t0));
+        },
+    );
+    if show_progress {
+        clear_progress_line();
+    }
+    let report = result?;
     let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
 
-    let plan_result = match &args.compare {
-        Some(plan_path) => {
-            let req = load_plan_scenario(plan_path)?;
-            Some(aic_planner::plan(&req).context("规划对照求解失败")?)
-        }
-        None => None,
-    };
-
-    let rendered = render_sim_report(&report, plan_result.as_ref(), elapsed_ms);
+    let rendered = render_sim_report(&report, elapsed_ms);
     if let Some(out_path) = &args.out {
         fs::write(out_path, &rendered)
             .with_context(|| format!("写入仿真报告失败：{}", out_path.display()))?;
@@ -65,6 +80,68 @@ fn run_sim(args: SimRunArgs) -> Result<()> {
         print!("{rendered}");
     }
     Ok(())
+}
+
+fn draw_progress(done: u64, total: u64, elapsed: Duration) {
+    const BAR_WIDTH: usize = 24;
+    let ratio = if total == 0 {
+        1.0
+    } else {
+        (done as f64 / total as f64).clamp(0.0, 1.0)
+    };
+    let filled = (ratio * BAR_WIDTH as f64).round() as usize;
+    let bar = format!("{}{}", "█".repeat(filled), "░".repeat(BAR_WIDTH - filled));
+
+    let done_secs = done / TICKS_PER_SEC;
+    let total_secs = total / TICKS_PER_SEC;
+    let sim_span = format_sim_progress(done_secs, total_secs);
+    let elapsed_secs = elapsed.as_secs_f64();
+    let eta = if done == 0 || elapsed_secs < 0.2 {
+        "--".to_string()
+    } else if done >= total {
+        "0.0s".to_string()
+    } else {
+        let rem = elapsed_secs * (total - done) as f64 / done as f64;
+        format_wall_secs(rem)
+    };
+
+    let mut stderr = io::stderr().lock();
+    let _ = write!(
+        stderr,
+        "\r\x1b[2K仿真进度 [{bar}] {:5.1}% | {sim_span} | 已耗时 {} | 剩余 {eta}",
+        ratio * 100.0,
+        format_wall_secs(elapsed_secs)
+    );
+    let _ = stderr.flush();
+}
+
+fn clear_progress_line() {
+    let mut stderr = io::stderr().lock();
+    let _ = write!(stderr, "\r\x1b[2K");
+    let _ = stderr.flush();
+}
+
+fn format_sim_progress(done_secs: u64, total_secs: u64) -> String {
+    if total_secs >= 3600 {
+        format!(
+            "{:.1}h/{:.1}h",
+            done_secs as f64 / 3600.0,
+            total_secs as f64 / 3600.0
+        )
+    } else if total_secs >= 60 {
+        format!("{}m/{}m", done_secs / 60, total_secs / 60)
+    } else {
+        format!("{done_secs}s/{total_secs}s")
+    }
+}
+
+fn format_wall_secs(secs: f64) -> String {
+    if secs >= 60.0 {
+        let total = secs.round() as u64;
+        format!("{}m{:02}s", total / 60, total % 60)
+    } else {
+        format!("{secs:.1}s")
+    }
 }
 
 fn parse_duration_secs(raw: &str) -> Result<u64> {
@@ -82,11 +159,7 @@ fn parse_duration_secs(raw: &str) -> Result<u64> {
     }
 }
 
-fn render_sim_report(
-    report: &SimReport,
-    plan: Option<&aic_planner::PlanResult>,
-    elapsed_ms: f64,
-) -> String {
+fn render_sim_report(report: &SimReport, elapsed_ms: f64) -> String {
     let mut out = String::new();
     let region_def = CATALOG.region(report.region);
     let base_names: Vec<String> = report
@@ -114,47 +187,6 @@ fn render_sim_report(
         "全区耗电：{}W | 平均发电：{:.0}W\n",
         report.power_demand, report.avg_power_generation
     );
-
-    // 若提供规划对照，先展示目标/控产产物实测 vs 理论对照表
-    if let Some(plan) = plan {
-        let _ = writeln!(out, "【规划理论 vs 仿真稳态对照】");
-        let mut cmp = ColumnTable::new(
-            &["物品", "角色", "规划总产/min", "仿真总产/min", "仿真净余/交付", "达成率"],
-            &[
-                Align::Left,
-                Align::Left,
-                Align::Right,
-                Align::Right,
-                Align::Right,
-                Align::Right,
-            ],
-        );
-        for flow in &plan.items {
-            let role = match flow.role {
-                aic_planner::ItemFlowRole::Target => "最终目标",
-                aic_planner::ItemFlowRole::Controlled => "控产中间",
-                _ => continue,
-            };
-            let sim_stat = report.item_stat(flow.item);
-            let sim_prod = sim_stat.map_or(0.0, |s| s.produced_per_min);
-            let sim_net = sim_stat.map_or(0.0, |s| s.net_warehouse_per_min);
-            let ratio = if flow.production_per_min > 1e-6 {
-                sim_prod * 100.0 / flow.production_per_min
-            } else {
-                100.0
-            };
-            cmp.add_row(vec![
-                CATALOG.item(flow.item).name.to_string(),
-                role.to_string(),
-                format!("{:.2}", flow.production_per_min),
-                format!("{:.2}", sim_prod),
-                format!("{:.2}", sim_net),
-                format!("{:.1}%", ratio),
-            ]);
-        }
-        out.push_str(&cmp.render());
-        out.push('\n');
-    }
 
     // 源头自然资源消耗与地区上限占比
     let _ = writeln!(out, "【源头自然资源实测】");

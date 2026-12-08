@@ -81,7 +81,7 @@ aic tui
 aic layout validate crates/aic-sim/layouts/wuling
 
 # 5. 真实离散仿真与验厂压测（✅ 已实现）
-aic sim run crates/aic-sim/layouts/wuling --duration 60m --warmup 10m --policy out-before-in --compare crates/aic-planner/plans/wuling_graduation.toml
+aic sim run crates/aic-sim/layouts/wuling --duration 60m --warmup 10m --policy out-before-in
 
 # 6. 启动 API 与前端服务（⏳ Phase 3）
 aic serve --port 3001
@@ -115,7 +115,7 @@ aic serve --port 3001
 ### Phase 2：真实 2D 摆放布局与离散仿真验厂（✅ 核心已打通）
 - [x] 补齐 54 项建筑与精确物理端口定义（含倒置后缀命名规范），重构武陵城/应龙关/旧水坝为纯内部 ID 极简 JSON 布局。
 - [x] 实现 `aic-sim`（双层空间碰撞校验、多基地网格拓扑编译、桥接器双通道/分合流仲裁/10s 限流窗/多通道反应池/明晦衡阵列与 2Hz 两阶段离散 Tick）。
-- [x] 实现 `aic layout validate` 与 `aic sim run --compare`，完成武陵毕业基建 60 分钟三基地联合仿真验厂（全目标 100.0% 对齐 `wuling_graduation.toml`）。
+- [x] 实现 `aic layout validate` 与 `aic sim run`，完成武陵毕业基建 60 分钟三基地联合仿真验厂。
 
 ### Phase 3：API 联调与 Web 可视化沙盒（⏳ 规划中）
 - [ ] 在 `aic-server` 中接入 `axum` + `sqlx`（内置 SQLite）暴露 REST / WebSocket 接口。

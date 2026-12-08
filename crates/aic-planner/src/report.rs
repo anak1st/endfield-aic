@@ -205,7 +205,7 @@ pub struct PlanWarning {
     pub message: String,
 }
 
-/// 完整静态产线规划结果（可序列化为 JSON 供后续 `aic sim --compare` 理论对照）。
+/// 完整静态产线规划结果（可序列化为 JSON）。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlanResult {
     /// 目标地区标识。

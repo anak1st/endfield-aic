@@ -30,11 +30,30 @@ pub fn region_simulate(
     bases: &[(&BaseAreaDef, &BaseLayout)],
     options: SimOptions,
 ) -> Result<SimReport, SimError> {
+    region_simulate_with_progress(region, bases, options, |_, _| {})
+}
+
+/// 编译并运行整套地区多基地离散仿真，并通过回调持续汇报 `(已完成步数, 总步数)`。
+pub fn region_simulate_with_progress<F>(
+    region: RegionId,
+    bases: &[(&BaseAreaDef, &BaseLayout)],
+    options: SimOptions,
+    mut on_progress: F,
+) -> Result<SimReport, SimError>
+where
+    F: FnMut(u64, u64),
+{
     let compiled = region_compile(region, bases)?;
     let total_ticks = options.duration_secs * TICKS_PER_SEC;
     let mut world = SimWorld::new(&compiled, options);
-    for _ in 0..total_ticks {
+    let report_step = (total_ticks / 200).clamp(1, 1200);
+
+    on_progress(0, total_ticks);
+    for done in 1..=total_ticks {
         tick::tick_step(&mut world);
+        if done % report_step == 0 || done == total_ticks {
+            on_progress(done, total_ticks);
+        }
     }
     Ok(SimReport::from_world(&world))
 }

@@ -14,8 +14,8 @@ use aic_data::{
 
 use crate::error::SimError;
 use crate::layout::{
-    BaseLayout, ReactorOutputs, expand_path, resolve_building_mode, rotate_point,
-    rotate_rect, rotate_footprint, layout_validate,
+    BaseLayout, ReactorOutputs, expand_path, layout_validate, relay_covers_footprint,
+    resolve_building_mode, rotate_footprint, rotate_point, rotate_rect,
 };
 
 /// 物流通道类型（决定移动周期与层）。
@@ -78,6 +78,8 @@ pub struct CompiledNode {
     pub item_filter: Option<ItemId>,
     /// 限流速率（个/分钟，准入口可选）。
     pub rate_limit_per_min: Option<u32>,
+    /// 定量通行上限（累计放行满该数量后自动关阀，物品准入口可选）。
+    pub total_limit: Option<u32>,
     /// 边界外部供料物品（仅基地边界无上游管道的准入口使用）。
     pub external_source: Option<ItemId>,
     /// 上游连入边列表（用于汇流器多入轮询）。
@@ -116,6 +118,8 @@ pub enum DeviceBehavior {
         candidate_recipes: Vec<RecipeId>,
         max_channels: usize,
         auto_clear: bool,
+        /// 是否存在已连接的输出端口（无输出口且开启 `auto_clear` 时，全阻塞清空会一并销毁池内非配方固体）。
+        has_connected_output: bool,
     },
     /// 气体散布机（10s 周期消耗惰气/酸气并向 13×13 范围提供气体环境）。
     GasDisperser,
@@ -131,8 +135,16 @@ pub enum DeviceBehavior {
     WarehouseUnloader { item: ItemId },
     /// 仓库存货口（将固体直接写入地区共享总仓）。
     WarehouseLoader,
-    /// 协议储存箱（带本地 6×50 缓冲；既可经南口直通出货，也每 10s 将余料提交至地区总仓）。
-    ProtocolStash { has_connected_output: bool },
+    /// 协议储存箱（带本地 6×50 缓冲；无线传输模式下通电且开启时自动上传总仓，仓储模式或关闭时不上传）。
+    ProtocolStash {
+        has_connected_output: bool,
+        /// 是否允许周期性无线上传至地区总仓（通电、未关闭且非仓储模式）。
+        can_upload: bool,
+        /// 任一出口直连汇流器时触发的出口阻尼优先级顺序（从高优到低优的端口索引）。
+        damping_priority_ports: Vec<usize>,
+        /// 手动预装启动物料（用于仓储模式植物初始化启动箱）。
+        seed_item: Option<ItemId>,
+    },
     /// 重建供应端口（将终极产物交付至地区重建仓并计入净产出）。
     RebuildingSupplyPort,
     /// 暗管入口（配对时向对应暗管出口传送；未配对且标记 `sink` 时向外排污/泄洪）。
@@ -150,6 +162,10 @@ pub struct CompiledDevice {
     pub kind: BuildingId,
     pub pos: [u16; 2],
     pub rot: u16,
+    /// 是否处于手动关闭状态（所有设备通用：关闭后停机且不耗电）。
+    pub disabled: bool,
+    /// 是否接入基地电网（处于任一供电桩 12×12 覆盖区内；若基地未放供电桩则默认通电）。
+    pub powered: bool,
     pub ports: Vec<CompiledPort>,
     pub behavior: DeviceBehavior,
 }
@@ -294,6 +310,12 @@ fn base_compile(
     let mut prod_device_rects: Vec<(usize, i32, i32, i32, i32)> = Vec::new();
     let mut forge_boxes: ForgeProjectionMap = BTreeMap::new();
     let base_node_start = nodes.len();
+    let relays: Vec<[u16; 2]> = layout
+        .buildings
+        .iter()
+        .filter(|b| b.kind == BuildingId::RelayTower)
+        .map(|b| b.pos)
+        .collect();
 
     // 1. 实例化所有建筑与 1×1 物流功能件
     for b in &layout.buildings {
@@ -317,6 +339,7 @@ fn base_compile(
                     kind: LogisticsNodeKind::Splitter,
                     item_filter: None,
                     rate_limit_per_min: None,
+                    total_limit: None,
                     external_source: None,
                     inputs: Vec::new(),
                     outputs: Vec::new(),
@@ -352,6 +375,7 @@ fn base_compile(
                     kind: LogisticsNodeKind::Converger,
                     item_filter: None,
                     rate_limit_per_min: None,
+                    total_limit: None,
                     external_source: None,
                     inputs: Vec::new(),
                     outputs: Vec::new(),
@@ -387,6 +411,7 @@ fn base_compile(
                     kind: LogisticsNodeKind::Admission,
                     item_filter: b.item,
                     rate_limit_per_min: b.rate,
+                    total_limit: b.limit,
                     external_source: b.source,
                     inputs: Vec::new(),
                     outputs: Vec::new(),
@@ -420,6 +445,7 @@ fn base_compile(
                     kind: LogisticsNodeKind::ConnectorNs,
                     item_filter: None,
                     rate_limit_per_min: None,
+                    total_limit: None,
                     external_source: None,
                     inputs: Vec::new(),
                     outputs: Vec::new(),
@@ -432,6 +458,7 @@ fn base_compile(
                     kind: LogisticsNodeKind::ConnectorEw,
                     item_filter: None,
                     rate_limit_per_min: None,
+                    total_limit: None,
                     external_source: None,
                     inputs: Vec::new(),
                     outputs: Vec::new(),
@@ -493,6 +520,12 @@ fn base_compile(
             }
         }
 
+        let (fw, fh) = rotate_footprint(def.width as u16, def.height as u16, b.rot);
+        let powered = relays.is_empty()
+            || relays
+                .iter()
+                .any(|&rp| relay_covers_footprint(rp, b.pos, fw, fh));
+
         let behavior = match b.kind {
             BuildingId::WarehouseUnloader => DeviceBehavior::WarehouseUnloader {
                 item: b.item.unwrap_or(ItemId::OriginiumOre),
@@ -500,6 +533,9 @@ fn base_compile(
             BuildingId::WarehouseLoader => DeviceBehavior::WarehouseLoader,
             BuildingId::ProtocolStash => DeviceBehavior::ProtocolStash {
                 has_connected_output: false,
+                can_upload: powered && !b.disabled && !b.storage_mode,
+                damping_priority_ports: Vec::new(),
+                seed_item: b.item,
             },
             BuildingId::RebuildingSupplyPort => DeviceBehavior::RebuildingSupplyPort,
             BuildingId::ConduitInlet | BuildingId::ConduitInletManifold => {
@@ -550,6 +586,7 @@ fn base_compile(
                     candidate_recipes,
                     max_channels,
                     auto_clear: b.auto_clear || def.overflow == aic_data::OverflowPolicy::AutoClear,
+                    has_connected_output: false,
                 }
             }
             BuildingId::ProtocolCore
@@ -582,6 +619,8 @@ fn base_compile(
             kind: b.kind,
             pos: b.pos,
             rot: b.rot,
+            disabled: b.disabled,
+            powered,
             ports,
             behavior,
         });
@@ -599,6 +638,7 @@ fn base_compile(
                 kind: LogisticsNodeKind::BeltTile,
                 item_filter: None,
                 rate_limit_per_min: None,
+                total_limit: None,
                 external_source: None,
                 inputs: Vec::new(),
                 outputs: Vec::new(),
@@ -637,6 +677,7 @@ fn base_compile(
                 kind: LogisticsNodeKind::PipeTile,
                 item_filter: None,
                 rate_limit_per_min: None,
+                total_limit: None,
                 external_source: None,
                 inputs: Vec::new(),
                 outputs: Vec::new(),
@@ -671,29 +712,62 @@ fn base_compile(
     wire_layer_edges(&belt_out, &belt_in, nodes, devices);
     wire_layer_edges(&pipe_out, &pipe_in, nodes, devices);
 
-    // 5. 标记协议储存箱是否有已连接的输出端口，并校准输出到汇流器的高优先级
+    // 5. 校准协议储存箱出口阻尼优先级与反应池输出口连接状态
     for dev in devices.iter_mut() {
         if dev.base_idx != base_idx {
             continue;
         }
-        if let DeviceBehavior::ProtocolStash {
-            has_connected_output,
-        } = &mut dev.behavior
-        {
-            let mut connected = false;
-            for port in &mut dev.ports {
-                if port.flow == PortFlow::Output
-                    && let Some(edge) = &mut port.link
-                {
-                    connected = true;
-                    if let Endpoint::Node(nid) = edge.target
-                        && nodes[nid].kind == LogisticsNodeKind::Converger
+        match &mut dev.behavior {
+            DeviceBehavior::ProtocolStash {
+                has_connected_output,
+                damping_priority_ports,
+                ..
+            } => {
+                let mut connected_ports: Vec<(usize, Endpoint)> = Vec::new();
+                let mut triggers_priority = false;
+                for (port_idx, port) in dev.ports.iter().enumerate() {
+                    if port.flow == PortFlow::Output
+                        && let Some(edge) = port.link
                     {
-                        edge.priority = 9;
+                        connected_ports.push((port_idx, edge.target));
+                        if let Endpoint::Node(nid) = edge.target
+                            && nodes[nid].kind == LogisticsNodeKind::Converger
+                        {
+                            triggers_priority = true;
+                        }
                     }
                 }
+                *has_connected_output = !connected_ports.is_empty();
+                // 只要有任一输出口直连汇流器，即按「线路物流元件数（阻尼）→ 先放元件优先于后拉传送带 → 节点序」排序
+                if triggers_priority && connected_ports.len() > 1 {
+                    connected_ports.sort_by_key(|&(_, target)| {
+                        let damping = compute_path_damping(target, nodes);
+                        let (is_tile, order) = match target {
+                            Endpoint::Node(nid) => {
+                                let tile = matches!(
+                                    nodes[nid].kind,
+                                    LogisticsNodeKind::BeltTile | LogisticsNodeKind::PipeTile
+                                );
+                                (tile, nid)
+                            }
+                            Endpoint::DevicePort { device, .. } => (false, device),
+                        };
+                        (damping, is_tile, order)
+                    });
+                    *damping_priority_ports =
+                        connected_ports.into_iter().map(|(p, _)| p).collect();
+                }
             }
-            *has_connected_output = connected;
+            DeviceBehavior::Crucible {
+                has_connected_output,
+                ..
+            } => {
+                *has_connected_output = dev
+                    .ports
+                    .iter()
+                    .any(|p| p.flow == PortFlow::Output && p.link.is_some());
+            }
+            _ => {}
         }
     }
 
@@ -909,6 +983,34 @@ fn recipes_for_device(kind: BuildingId, mode: BuildingMode) -> Vec<RecipeId> {
             .then_with(|| rb.inputs.len().cmp(&ra.inputs.len()))
     });
     list
+}
+
+/// 计算从设备某输出口出发，沿单链到达下一个非物流建筑所经过的物流元件数（阻尼值）。
+///
+/// 普通传送带/管道格不计入阻尼；汇流器、分流器、桥接器与准入口各计 1 点阻尼。
+fn compute_path_damping(start: Endpoint, nodes: &[CompiledNode]) -> u32 {
+    let mut cur = match start {
+        Endpoint::Node(nid) => nid,
+        Endpoint::DevicePort { .. } => return 0,
+    };
+    let mut damping = 0u32;
+    for _ in 0..256 {
+        let n = &nodes[cur];
+        if !matches!(
+            n.kind,
+            LogisticsNodeKind::BeltTile | LogisticsNodeKind::PipeTile
+        ) {
+            damping += 1;
+        }
+        if n.outputs.len() != 1 {
+            break;
+        }
+        match n.outputs[0].target {
+            Endpoint::Node(next) => cur = next,
+            Endpoint::DevicePort { .. } => break,
+        }
+    }
+    damping
 }
 
 /// 映射反应池/扩容反应池输出口的指定产物过滤器（本地 `y=1` 为 `fluid_b`，`y=3` 为 `fluid_a`）。

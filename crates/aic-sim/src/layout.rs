@@ -58,6 +58,15 @@ pub struct BuildingPlacement {
     /// 限流速率（个/分钟，仅准入口有效）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rate: Option<u32>,
+    /// 定量通行上限（累计放行满该数量后自动关阀，仅物品准入口有效）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<u32>,
+    /// 设备关闭开关（所有设备通用：`true` 表示手动关闭停机且不耗电，默认开启）。
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub disabled: bool,
+    /// 仓储模式开关（仅协议储存箱有效：关闭无线传输，默认无线传输模式）。
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub storage_mode: bool,
     /// 明晦投影相位配置（明晦炉为 1 项，分影明晦炉为 `[东侧, 南侧]` 2 项）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub projections: Vec<ProjectionKind>,
@@ -261,6 +270,19 @@ pub const fn allows_pipe_overhead(kind: BuildingId) -> bool {
         )
 }
 
+/// 判断位于 `relay_pos` 的 2×2 供电桩（12×12 覆盖区）是否覆盖指定建筑占地矩形。
+pub fn relay_covers_footprint(relay_pos: [u16; 2], pos: [u16; 2], fw: u16, fh: u16) -> bool {
+    let rx0 = relay_pos[0] as i32 - 5;
+    let ry0 = relay_pos[1] as i32 - 5;
+    let rx1 = relay_pos[0] as i32 + 6;
+    let ry1 = relay_pos[1] as i32 + 6;
+    let bx0 = pos[0] as i32;
+    let by0 = pos[1] as i32;
+    let bx1 = bx0 + fw as i32 - 1;
+    let by1 = by0 + fh as i32 - 1;
+    bx0 <= rx1 && bx1 >= rx0 && by0 <= ry1 && by1 >= ry0
+}
+
 /// 解析建筑实际生效的运行模式，并校验其合法性。
 pub fn resolve_building_mode(
     zone: &str,
@@ -344,6 +366,14 @@ pub fn layout_validate(
     let mut belt_ports: HashMap<(i32, i32, Direction), (bool, bool)> = HashMap::new();
     let mut pipe_ports: HashMap<(i32, i32, Direction), (bool, bool)> = HashMap::new();
 
+    // 预先收集供电桩坐标，用于统计耗电（仓储模式/无电的协议储存箱省电 0W）与校验供电覆盖
+    let relays: Vec<[u16; 2]> = layout
+        .buildings
+        .iter()
+        .filter(|b| b.kind == BuildingId::RelayTower)
+        .map(|b| b.pos)
+        .collect();
+
     for b in &layout.buildings {
         if !matches!(b.rot, 0 | 90 | 180 | 270) {
             return Err(SimError::InvalidRotation {
@@ -357,9 +387,27 @@ pub fn layout_validate(
         let mode = resolve_building_mode(base.zone, b)?;
         let def = CATALOG.building(b.kind);
         *building_counts.entry(b.kind).or_insert(0) += 1;
-        power_demand += def.power_usage;
 
         let (fw, fh) = rotate_footprint(def.width as u16, def.height as u16, b.rot);
+        let powered = relays.is_empty()
+            || relays
+                .iter()
+                .any(|&rp| relay_covers_footprint(rp, b.pos, fw, fh));
+        // 只要接入电网且未手动关闭，即恒定消耗额定功率（与是否在生产、仓储/无线传输模式无关）
+        if !b.disabled && powered {
+            power_demand += def.power_usage;
+        }
+        if !b.disabled
+            && !relays.is_empty()
+            && def.power_usage > 0
+            && b.kind != BuildingId::ProtocolStash
+            && !powered
+        {
+            errors.push(format!(
+                "{}({},{}) 耗电 {}W 但未处于任何供电桩 12×12 供电范围内",
+                def.name, b.pos[0], b.pos[1], def.power_usage
+            ));
+        }
         let [x0, y0] = b.pos;
         if x0 + fw > bw || y0 + fh > bh {
             errors.push(format!(

@@ -25,7 +25,7 @@ pub enum Commands {
         #[command(subcommand)]
         action: LayoutAction,
     },
-    /// 运行 2Hz 多基地离散仿真验厂并可选对照规划理论解
+    /// 运行 2Hz 多基地离散仿真验厂
     Sim {
         #[command(subcommand)]
         action: SimAction,
@@ -63,21 +63,17 @@ pub struct SimRunArgs {
     #[arg(long)]
     pub region: Option<String>,
 
-    /// 总仿真时长（支持如 `60m`、`3600s` 或纯秒数，默认 `60m`）
-    #[arg(long, default_value = "60m")]
+    /// 总仿真时长（支持如 `24h`、`60m`、`3600s` 或纯秒数，默认 `24h`）
+    #[arg(long, default_value = "24h")]
     pub duration: String,
 
-    /// 预热时长（稳态速率仅统计预热之后窗口，默认 `10m`）
-    #[arg(long, default_value = "10m")]
+    /// 预热时长（稳态速率仅统计预热之后窗口，默认 `1h`）
+    #[arg(long, default_value = "1h")]
     pub warmup: String,
 
     /// 满仓边界策略：`out-before-in`（先出后进）| `converge`（多轮收敛）| `strict`（单轮严格）
     #[arg(long, default_value = "out-before-in")]
     pub policy: String,
-
-    /// 可选：对照指定的 TOML 规划场景配置文件，输出理论 vs 实测偏差表
-    #[arg(long)]
-    pub compare: Option<PathBuf>,
 
     /// 可选：将仿真报告写入指定文件
     #[arg(short, long)]

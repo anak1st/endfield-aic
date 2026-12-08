@@ -191,5 +191,5 @@ crates/aic-cli/src/
         ↓
 校验 (aic layout)           → 静态检查空间冲突、端口错接、供电覆盖与空间压缩率
         ↓
-验厂 (aic sim --compare)    → 快进压测背压/限流/爆仓，并与规划理论解 diff 定位瓶颈
+验厂 (aic sim run)          → 快进压测背压/限流/爆仓，核验稳态吞吐与瓶颈
 ```

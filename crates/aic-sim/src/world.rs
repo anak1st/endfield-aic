@@ -17,6 +17,8 @@ pub const STASH_ITEM_CAP: u32 = 300;
 pub const TICKS_PER_SEC: u64 = 2;
 /// 周期性结算边界（10 秒 = 20 ticks）。
 pub const PERIOD_10S_TICKS: u64 = 20;
+/// 协议储存箱周期性远程上传间隔（3 秒 = 6 ticks）。
+pub const STASH_UPLOAD_PERIOD_TICKS: u64 = 6;
 /// 每分钟 tick 数（60 秒 = 120 ticks）。
 pub const TICKS_PER_MIN: u64 = 120;
 
@@ -35,9 +37,9 @@ pub enum FullWarehousePolicy {
 /// 仿真运行参数配置。
 #[derive(Debug, Clone)]
 pub struct SimOptions {
-    /// 总仿真时长（秒），默认 3600 秒（60 分钟）。
+    /// 总仿真时长（秒），默认 86400 秒（24 小时）。
     pub duration_secs: u64,
-    /// 预热时长（秒），稳态速率仅统计 `[warmup_secs, duration_secs)` 窗口，默认 600 秒（10 分钟）。
+    /// 预热时长（秒），稳态速率仅统计 `[warmup_secs, duration_secs)` 窗口，默认 3600 秒（1 小时）。
     pub warmup_secs: u64,
     /// 满仓边界策略开关。
     pub warehouse_policy: FullWarehousePolicy,
@@ -50,8 +52,8 @@ pub struct SimOptions {
 impl Default for SimOptions {
     fn default() -> Self {
         Self {
-            duration_secs: 3600,
-            warmup_secs: 600,
+            duration_secs: 24 * 3600,
+            warmup_secs: 3600,
             warehouse_policy: FullWarehousePolicy::OutBeforeIn,
             warehouse_cap_override: None,
             seed_initial_stock: true,
@@ -74,6 +76,8 @@ pub struct NodeState {
     pub window_quota: u32,
     /// 准入口 `1/6` 余数累加器（支持非 6 倍数限流速率精确无漂移）。
     pub window_rem: u32,
+    /// 准入口定量通行累计已放行件数。
+    pub total_passed: u32,
 }
 
 /// 生产通道运行态（常规机 1 条，反应池 5 条，扩容反应池 8 条）。
@@ -97,6 +101,11 @@ impl ItemBuffer {
             .iter()
             .find(|(id, _)| *id == item)
             .map_or(0, |(_, c)| *c)
+    }
+
+    /// 统计缓冲内所有物品总件数。
+    pub fn total_count(&self) -> u32 {
+        self.slots.iter().map(|&(_, c)| c).sum()
     }
 
     /// 尝试存入 `amount` 件物品（受 `cap_per_item` 与 `max_distinct` 限制）。
@@ -345,10 +354,6 @@ impl<'a> SimWorld<'a> {
                     }
                 }
             }
-            // 给热能池电池启动缓冲，避免开局前 20 秒无电
-            for &bat in &[ItemId::BatteryWulingHc, ItemId::BatteryWulingSc] {
-                warehouse[bat.index()] = 200.min(warehouse_cap);
-            }
             // 给有限气体预充 10 秒配额
             for q in &mut quotas {
                 if q.is_limited && q.per_min > 0 {
@@ -366,14 +371,24 @@ impl<'a> SimWorld<'a> {
                     port_cooldowns: vec![0; d.ports.len()],
                     ..DeviceState::default()
                 };
-                if options.seed_initial_stock
-                    && let DeviceBehavior::Production {
-                        seed_item: Some(seed),
-                        ..
-                    } = d.behavior
-                {
-                    st.inputs
-                        .try_add(seed, MACHINE_SLOT_CAP, MACHINE_SLOT_CAP, 6);
+                if options.seed_initial_stock {
+                    match d.behavior {
+                        DeviceBehavior::Production {
+                            seed_item: Some(seed),
+                            ..
+                        } => {
+                            st.inputs
+                                .try_add(seed, MACHINE_SLOT_CAP, MACHINE_SLOT_CAP, 6);
+                        }
+                        DeviceBehavior::ProtocolStash {
+                            seed_item: Some(seed),
+                            ..
+                        } => {
+                            // 植物初始化启动箱默认预装 200 件启动原植物（4 组）
+                            st.inputs.try_add(seed, 200, STASH_ITEM_CAP, 6);
+                        }
+                        _ => {}
+                    }
                 }
                 st
             })

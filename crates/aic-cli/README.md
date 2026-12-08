@@ -18,10 +18,9 @@ cargo run -p aic-cli -- plan crates/aic-planner/plans/wuling_graduation.toml
 # 3. 静态校验单基地布局 JSON 或整区布局目录
 cargo run -p aic-cli -- layout validate crates/aic-sim/layouts/wuling
 
-# 4. 运行 2Hz 多基地离散仿真验厂并对照规划理论解
+# 4. 运行 2Hz 多基地离散仿真验厂（默认 24h 总时长、1h 预热）
 cargo run --release -p aic-cli -- sim run crates/aic-sim/layouts/wuling \
-  --compare crates/aic-planner/plans/wuling_graduation.toml \
-  --duration 60m --warmup 10m --policy out-before-in
+  --duration 24h --warmup 1h --policy out-before-in
 ```
 
 ## 目录结构
