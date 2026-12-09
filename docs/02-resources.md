@@ -22,7 +22,7 @@
 - **地址**：<https://www.akedata.wiki/>
 - **关联开源库**：GitHub `NagiYume/AKEDatabase`
 - **说明**：
-  - 上游社区计算器（如 `temp/factoriolab`）的 `meta["game-data-source"]` 即标注源自 `"akedata"` 体系数据源。
+  - 上游社区计算器（如 FactorioLab）的 `meta["game-data-source"]` 即标注源自 `"akedata"` 体系数据源。
   - 提供全量道具、配方、设备、干员、敌人的解包检索与机制整理。
   - 站内还提供 **AKEBluePrint（跨服蓝图转换）** 等实用工具，可顺带用于研究游戏内官方蓝图码结构。
 
@@ -64,9 +64,8 @@
 
 ## 三、其他相关社区工具与资源（选看）
 
-- **FactorioLab（终末地分支，已本地克隆参考）**：<https://github.com/endfield-calc/factoriolab/>
-  - 已克隆置于本地 `temp/factoriolab/`（`.gitignore` 忽略，仅供人工/开发对照，不入库）。
-  - 其中 `src/app/helpers/environment-runs.ts` 补充定义了 `vaporizer_1`（气体散布机 `3×3`）和 `magic_spawner_2`（分影明晦炉 `5×5`）的衍生规则（注意：`息壤（碳块·惰气）` 与 `息壤（稳定碳块）` 的惰气环境要求已在 `crates/aic-data` 按实机纠偏）。
+- **FactorioLab（终末地分支）**：<https://github.com/endfield-calc/factoriolab/>
+  - 社区在线产线计算器，可参考其生产链求解与配置交互。
 - **EndfieldTools.DEV**：<https://endfieldtools.dev/>
   - 在线 AIC 蓝图编辑器与社区蓝图分享库，适合参考蓝图分类、UI 交互与社区常用产线结构。
 - **EnKAD Factory Planner**（Enka Network 团队）：CAD 风格网页规划器，可参考电力覆盖范围圈与网格辅助线交互。

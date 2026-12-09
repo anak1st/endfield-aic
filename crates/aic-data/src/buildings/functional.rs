@@ -29,7 +29,7 @@ const RANGES_GAS_DISPERSER: &[BuildingRange] = &[BuildingRange {
     effect: RangeEffect::GasField,
 }];
 
-/// 明晦炉单侧 5×5 投影区（东侧槽 0）。
+/// 明晦炉单侧 5×5 投影区（东侧槽 0；与 5×5 炉体边缘间隔 4 格）。
 const RANGES_FORGE_SINGLE: &[BuildingRange] = &[BuildingRange {
     rect: LocalRect {
         x: 9,
@@ -41,7 +41,7 @@ const RANGES_FORGE_SINGLE: &[BuildingRange] = &[BuildingRange {
     effect: RangeEffect::LuminanceProjection { slot: 0 },
 }];
 
-/// 分影明晦炉双侧 5×5 投影区（东侧槽 0、南侧槽 1）。
+/// 分影明晦炉双侧 5×5 投影区（东侧槽 0、南侧槽 1；各与炉体边缘间隔 4 格）。
 const RANGES_FORGE_BIPOLAR: &[BuildingRange] = &[
     BuildingRange {
         rect: LocalRect {
