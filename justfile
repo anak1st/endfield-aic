@@ -14,3 +14,9 @@ cli *args:
 
 build-release:
   cargo build --release -p aic-cli
+
+server *args:
+  cargo run -p aic-server -- {{args}}
+
+web:
+  cd web && pnpm dev

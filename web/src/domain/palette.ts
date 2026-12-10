@@ -1,0 +1,179 @@
+/**
+ * 终末地集成工业（AIC）单一亮色图纸视觉规范与极简方块色板。
+ *
+ * 所有颜色与符号均由前端本地维护，不依赖服务端下发任何图片或主题配置。
+ * 视觉原则：高克制亮灰纸底 + 锐利直角结构线 + 极细职能色条 + 工业信号黄聚焦点缀。
+ */
+
+import type { BuildingCategory, BuildingMode, Direction } from './types';
+
+export const CANVAS_PALETTE = {
+  /** 画布外围工作台背景（冷静浅灰纸白）。 */
+  viewportBg: 0xecedf0,
+  /** 基地可建区域纯白图纸底面。 */
+  baseSurface: 0xffffff,
+  /** 细网格线（1×1）。 */
+  gridMinor: 0xebeef2,
+  /** 辅助大格线（5×5）。 */
+  gridMajor: 0xd8dde5,
+  /** 基地边界外框。 */
+  baseBorder: 0x181b20,
+  /** 坐标轴刻度文字。 */
+  axisText: 0x6b7280,
+  /** 界外固定仓库存取线高亮条。 */
+  warehouseBus: 0x1f2937,
+  warehouseBusAccent: 0xf5c800,
+
+  /** 终末地标志性工业信号黄（选中框、活跃锚点）。 */
+  signalYellow: 0xffe100,
+  signalStroke: 0x141619,
+
+  /** 地面传送带（深炭灰实线 + 清晰流向箭头）。 */
+  beltBase: 0x3b424d,
+  beltBorder: 0x20242b,
+  beltArrow: 0xffffff,
+
+  /** 高架管道（工业理性青蓝，与地面炭灰瞬间拉开层级）。 */
+  pipeBase: 0x0284c7,
+  pipeCore: 0x38bdf8,
+  pipeArrow: 0xffffff,
+  /** 暗管配对虚线弧。 */
+  conduitArc: 0x0369a1,
+
+  /** 供电覆盖淡薄层。 */
+  powerFill: 0x0ea5e9,
+  powerBorder: 0x0284c7,
+
+  /** 气体扩散范围。 */
+  gasFill: 0x14b8a6,
+  gasBorder: 0x0f766e,
+
+  /** 明 / 晦 投影覆盖范围。 */
+  projectionLightFill: 0xfacc15,
+  projectionLightBorder: 0xca8a04,
+  projectionDarkFill: 0x6366f1,
+  projectionDarkBorder: 0x4338ca,
+
+  /** 物理端口色彩语义。 */
+  portInput: 0x16a34a,
+  portOutput: 0xd97706,
+  portActivation: 0x0284c7,
+  portUnconnected: 0x9ca3af,
+
+  /** 链路追踪高亮（上游青绿、下游琥珀橙）。 */
+  traceUpstream: 0x059669,
+  traceDownstream: 0xea580c,
+
+  /** 静态异常格与未供电警示红。 */
+  errorRed: 0xdc2626,
+  disabledFill: 0xe5e7eb,
+} as const;
+
+export interface CategoryStyle {
+  label: string;
+  /** 极简方块主体浅底色。 */
+  fill: number;
+  /** 方块描边色。 */
+  stroke: number;
+  /** 顶部/左侧极细职能识别色条（保持克制、拒绝花哨色块）。 */
+  accent: number;
+  /** CSS 十六进制，用于右侧图例与微标签。 */
+  accentCss: string;
+}
+
+export const CATEGORY_STYLES: Record<BuildingCategory, CategoryStyle> = {
+  logistics: {
+    label: '物流设备',
+    fill: 0xf4f5f7,
+    stroke: 0x64748b,
+    accent: 0x475569,
+    accentCss: '#475569',
+  },
+  resource_extraction: {
+    label: '资源开采',
+    fill: 0xfafaf9,
+    stroke: 0x57534e,
+    accent: 0x78716c,
+    accentCss: '#78716c',
+  },
+  warehouse: {
+    label: '仓库存取',
+    fill: 0xf8fafc,
+    stroke: 0x1e293b,
+    accent: 0x181b20,
+    accentCss: '#181b20',
+  },
+  basic_production: {
+    label: '基础生产',
+    fill: 0xfcfcfd,
+    stroke: 0x4b5563,
+    accent: 0x2563eb,
+    accentCss: '#2563eb',
+  },
+  advanced_manufacturing: {
+    label: '合成制造',
+    fill: 0xfcfcfd,
+    stroke: 0x4b5563,
+    accent: 0xd97706,
+    accentCss: '#d97706',
+  },
+  power: {
+    label: '电力供应',
+    fill: 0xfffef5,
+    stroke: 0x4b5563,
+    accent: 0xeab308,
+    accentCss: '#eab308',
+  },
+  functional: {
+    label: '功能设备',
+    fill: 0xf9fafb,
+    stroke: 0x4b5563,
+    accent: 0x0d9488,
+    accentCss: '#0d9488',
+  },
+  combat_support: {
+    label: '战斗辅助',
+    fill: 0xf9fafb,
+    stroke: 0x6b7280,
+    accent: 0x6b7280,
+    accentCss: '#6b7280',
+  },
+};
+
+export function directionZh(dir: Direction): string {
+  switch (dir) {
+    case 'north':
+      return '北 (N)';
+    case 'east':
+      return '东 (E)';
+    case 'south':
+      return '南 (S)';
+    case 'west':
+      return '西 (W)';
+  }
+}
+
+export function modeZh(mode: BuildingMode): string {
+  switch (mode) {
+    case 'normal':
+      return '基础';
+    case 'solid':
+      return '固体';
+    case 'liquid':
+      return '液体';
+    case 'gas':
+      return '气体';
+  }
+}
+
+/** 提炼极简方块内展示的紧凑中文短名，保证小尺寸方块也清晰可读。 */
+export function shortBuildingName(name: string): string {
+  if (name.length <= 4) return name;
+  return name
+    .replace(/^仓库存取线/, '存取')
+    .replace(/^协议/, '')
+    .replace(/^管道/, '管')
+    .replace(/^物品/, '')
+    .replace(/设备$/, '')
+    .slice(0, 5);
+}

@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-signal: var(--signal);
+  --color-signal-foreground: var(--signal-foreground);
+  --radius-sm: calc(var(--radius) - 1px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+}
+
+/* 终末地集成工业（AIC）单一亮色工程机能主题 */
+:root {
+  --background: #f3f4f6;
+  --foreground: #141619;
+  --card: #ffffff;
+  --card-foreground: #141619;
+  --popover: #ffffff;
+  --popover-foreground: #141619;
+  --primary: #181b20;
+  --primary-foreground: #ffffff;
+  --secondary: #ebedf0;
+  --secondary-foreground: #181b20;
+  --muted: #eceef1;
+  --muted-foreground: #666e7a;
+  --accent: #e5e8ec;
+  --accent-foreground: #141619;
+  --destructive: #d92d20;
+  --destructive-foreground: #ffffff;
+  --border: #d5d9e0;
+  --input: #d5d9e0;
+  --ring: #181b20;
+  /* 终末地标志性工业信号黄（克制点缀：仅用于激活指示与焦点高亮） */
+  --signal: #ffe100;
+  --signal-foreground: #141619;
+  --radius: 2px;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family:
+      "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui,
+      -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+}
+
+.font-mono-tech {
+  font-family:
+    "JetBrains Mono", "SFMono-Regular", ui-monospace, Menlo, Monaco, Consolas,
+    monospace;
+  font-variant-numeric: tabular-nums;
+}

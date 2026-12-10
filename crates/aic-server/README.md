@@ -1,9 +1,13 @@
 # aic-server
 
-面向前端可视化沙盒的 HTTP / WebSocket 服务层（Phase 3 启用，当前为占位骨架）。
+面向 Web 端可视化与后续实时仿真沙盒的极薄 HTTP 服务层。
 
-## 规划职责
+## 职责边界
 
-- 薄封装 `aic-data`、`aic-planner` 与 `aic-sim`，不重复实现核心规划或仿真逻辑。
-- 通过 REST 接口提供数据目录查询、静态产线规划、蓝图静态校验与批量仿真压测。
-- 通过 WebSocket 推送实时离散仿真快照与交互操作同步，并支持本地存档持久化。
+- 直接序列化并暴露 `aic-data`、`aic-blueprint` 与 `aic-sim` 的原生领域结构，不持有前端图片贴图，也不构建与视图强耦合的渲染快照。
+- 当前只读接口：
+  - `GET /api/health`：存活检查；
+  - `GET /api/catalog`：全量物品、建筑（含尺寸/模式/物理端口/覆盖范围）与地区基地预设；
+  - `GET /api/blueprints`：扫描蓝图目录返回可用地区与基地概要；
+  - `GET /api/blueprints/{region}`：加载指定地区目录并装配为原生 `RegionSave` 与 `ValidationReport`。
+- 后续将增量扩展 `WS /ws/sim`，推送紧凑的 2Hz 离散运行态帧供前端 2D / 3D 视图驱动动画。
