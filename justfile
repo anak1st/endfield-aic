@@ -1,5 +1,7 @@
 set windows-shell := ["pwsh.exe", "-NoLogo", "-Command"]
 
+python := if os_family() == "windows" { "python" } else { "python3" }
+
 # 默认列出全部可用任务
 default:
   @just --list
@@ -33,6 +35,19 @@ build-bins:
 # Release 编译随附可执行文件（aic-cli + aic-server）
 build-bins-release:
   cargo build --release -p aic-cli -p aic-server
+
+# ==================== 外部参考与静态素材 ====================
+
+# 下载或更新外部参考仓库至 refs/（不入 Git）
+fetch-refs *args:
+  {{python}} scripts/fetch_refs.py {{args}}
+
+# 从 refs/ 提取前端所需图标与参考俯视图至 web/public/assets/
+extract-assets *args:
+  {{python}} scripts/extract_assets.py {{args}}
+
+# 一键下载参考仓库并提取全部前端静态素材
+setup-assets: fetch-refs extract-assets
 
 # ==================== Web 前端（web/） ====================
 

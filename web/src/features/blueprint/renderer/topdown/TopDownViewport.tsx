@@ -20,21 +20,24 @@ import {
   screenToGridCell,
 } from './interaction';
 import { buildGroundBuildingsLayer, buildPortsLayer } from './layers/buildingLayer';
-import { buildGridLayer } from './layers/gridLayer';
+import { buildGridLayer, type GridLayerHandle } from './layers/gridLayer';
 import { buildBeltsLayer, buildPipesLayer } from './layers/logisticsLayer';
 import { buildOverlayLayer } from './layers/overlayLayer';
 import { CELL_SIZE } from './layers/primitives';
 import { buildEnvironmentLayer, buildPowerLayer } from './layers/zoneLayer';
 
-/** 按当前 props 重建静态底图、区域覆盖、建筑与双层物流图层。 */
+/** 按当前 props 重建静态底图、区域覆盖、建筑与双层物流图层，并返回动态网格控制句柄。 */
 function populateStaticLayers(
   staticRoot: Container,
   props: BaseViewportProps,
-): void {
+  currentScale: number,
+): GridLayerHandle {
   staticRoot.removeChildren().forEach((c) => c.destroy({ children: true }));
   const { layout, topology, itemMap, layers } = props;
 
-  staticRoot.addChild(buildGridLayer(layout));
+  const gridHandle = buildGridLayer(layout);
+  gridHandle.updateScale(currentScale);
+  staticRoot.addChild(gridHandle.container);
   if (layers.power) {
     staticRoot.addChild(buildPowerLayer(layout));
   }
@@ -53,6 +56,7 @@ function populateStaticLayers(
   if (layers.ports) {
     staticRoot.addChild(buildPortsLayer(layout, topology, layers));
   }
+  return gridHandle;
 }
 
 export function TopDownViewport(props: BaseViewportProps) {
@@ -70,6 +74,7 @@ export function TopDownViewport(props: BaseViewportProps) {
   const appRef = useRef<Application | null>(null);
   const worldRef = useRef<Container | null>(null);
   const staticRootRef = useRef<Container | null>(null);
+  const gridHandleRef = useRef<GridLayerHandle | null>(null);
   const overlayRootRef = useRef<Container | null>(null);
   const hoverCellRef = useRef<[number, number] | null>(null);
   const userMovedCameraRef = useRef(false);
@@ -103,6 +108,7 @@ export function TopDownViewport(props: BaseViewportProps) {
     const cam = computeFitCamera(rect.width, rect.height, propsRef.current.layout);
     world.scale.set(cam.scale);
     world.position.set(cam.x, cam.y);
+    gridHandleRef.current?.updateScale(cam.scale);
     userMovedCameraRef.current = false;
     propsRef.current.onZoomChange(Math.round(cam.scale * 100));
   };
@@ -117,6 +123,7 @@ export function TopDownViewport(props: BaseViewportProps) {
     const cam = computeFocusCamera(rect.width, rect.height, world.scale.x, gx, gy);
     world.scale.set(cam.scale);
     world.position.set(cam.x, cam.y);
+    gridHandleRef.current?.updateScale(cam.scale);
     userMovedCameraRef.current = true;
     propsRef.current.onZoomChange(Math.round(cam.scale * 100));
   };
@@ -245,6 +252,7 @@ export function TopDownViewport(props: BaseViewportProps) {
       const wy = (my - world.position.y) / oldScale;
       world.scale.set(newScale);
       world.position.set(mx - wx * newScale, my - wy * newScale);
+      gridHandleRef.current?.updateScale(newScale);
       userMovedCameraRef.current = true;
       propsRef.current.onZoomChange(Math.round(newScale * 100));
     };
@@ -315,7 +323,11 @@ export function TopDownViewport(props: BaseViewportProps) {
       host.addEventListener('wheel', onWheel, { passive: false });
       resizeObserver.observe(host);
 
-      populateStaticLayers(staticRoot, propsRef.current);
+      gridHandleRef.current = populateStaticLayers(
+        staticRoot,
+        propsRef.current,
+        world.scale.x,
+      );
       rebuildOverlay();
       fitView();
     })();
@@ -334,6 +346,7 @@ export function TopDownViewport(props: BaseViewportProps) {
       }
       worldRef.current = null;
       staticRootRef.current = null;
+      gridHandleRef.current = null;
       overlayRootRef.current = null;
     };
   }, []);
@@ -341,8 +354,13 @@ export function TopDownViewport(props: BaseViewportProps) {
   // 2. 场景或图层开关变更时重绘静态图层
   useEffect(() => {
     const staticRoot = staticRootRef.current;
-    if (!staticRoot) return;
-    populateStaticLayers(staticRoot, propsRef.current);
+    const world = worldRef.current;
+    if (!staticRoot || !world) return;
+    gridHandleRef.current = populateStaticLayers(
+      staticRoot,
+      propsRef.current,
+      world.scale.x,
+    );
   }, [layout, topology, itemMap, layers]);
 
   // 3. 选中态或链路追踪变更时重绘覆盖层

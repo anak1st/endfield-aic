@@ -7,7 +7,42 @@
  * - `topdown/reference/<building_id>.webp`：参考俯视贴图（供检视与后续自研重绘对照）。
  */
 
-import type { ItemCategory, ItemForm } from '@/domain/types';
+import type { BuildingCategory, ItemCategory, ItemForm } from '@/domain/types';
+
+/** 建筑官方分类排序（供顶栏筛选与图鉴共用）。 */
+export const BUILDING_CATEGORY_ORDER: BuildingCategory[] = [
+  'logistics',
+  'resource_extraction',
+  'warehouse',
+  'basic_production',
+  'advanced_manufacturing',
+  'power',
+  'functional',
+];
+
+/** 物品官方分类排序（供顶栏筛选与图鉴共用）。 */
+export const ITEM_CATEGORY_ORDER: ItemCategory[] = [
+  'natural_resource',
+  'industrial_product',
+  'usable_item',
+  'functional_item',
+];
+
+/** 不可通过建造栏摆放的固定设施或抽象占位实体（无面板图标，仅含俯视图与矢量重绘图）。 */
+export const UNBUILDABLE_BUILDING_IDS = new Set<string>([
+  'water_purifier_node',
+  'protocol_core',
+  'protocol_core_sub',
+  'rebuilding_supply_port',
+  'array_light_t4',
+  'array_dark_t4',
+  'array_equilibrium_t1',
+]);
+
+/** 判断建筑是否具备可建造 UI 面板图标。 */
+export function hasBuildingUiIcon(buildingId: string): boolean {
+  return !UNBUILDABLE_BUILDING_IDS.has(buildingId);
+}
 
 /** 返回物品原始 UI 图标 URL。 */
 export function itemIconUrl(itemId: string): string {

@@ -5,6 +5,7 @@ __pycache__/
 .pytest_cache/
 *.local
 temp/
+refs/
 target/
 *.db
 *.db-wal

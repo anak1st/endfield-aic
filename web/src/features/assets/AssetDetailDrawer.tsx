@@ -1,5 +1,6 @@
 /**
- * 素材图鉴右侧固定宽度的原寸细节检视面板（与蓝图检视面板同宽 312px，避免点击卡片导致网格跳动）。
+ * 素材图鉴右侧固定宽度检视面板（与蓝图检视面板同宽 312px）：
+ * 建筑严格展示「图标 / 俯视图 / 重绘图」三块原寸对照及基础参数。
  */
 
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -7,12 +8,14 @@ import {
   ITEM_CATEGORY_LABELS,
   buildingIconUrl,
   buildingTopDownRefUrl,
+  hasBuildingUiIcon,
   itemFormZh,
   itemIconUrl,
 } from '@/domain/assets';
 import { modeZh } from '@/domain/palette';
 import type { BuildingDef, ItemDef } from '@/domain/types';
 import { AssetImage, CHECKER_BG_STYLE } from './AssetImage';
+import { VectorPreviewImage } from './VectorPreviewImage';
 
 interface AssetDetailDrawerProps {
   building: BuildingDef | null;
@@ -43,29 +46,35 @@ export function AssetDetailDrawer({ building, item }: AssetDetailDrawerProps) {
         <div className="space-y-4 p-3.5">
           {building ? (
             <>
+              {/* 1. 图标 */}
               <div>
                 <div className="font-mono-tech mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  UI ICON // 原始面板图标 (256×256)
+                  ICON // 图标
                 </div>
                 <div
                   className="flex aspect-square items-center justify-center border border-border p-3"
                   style={CHECKER_BG_STYLE}
                 >
-                  <AssetImage
-                    key={`ui-${building.id}`}
-                    src={buildingIconUrl(building.id)}
-                    alt={building.name}
-                    className="h-full w-full object-contain"
-                  />
-                </div>
-                <div className="font-mono-tech mt-1 break-all text-[10px] text-muted-foreground">
-                  {buildingIconUrl(building.id)}
+                  {hasBuildingUiIcon(building.id) ? (
+                    <AssetImage
+                      key={`ui-${building.id}`}
+                      src={buildingIconUrl(building.id)}
+                      alt={`${building.name} 图标`}
+                      className="h-full w-full object-contain"
+                      fallbackText="暂无面板图标"
+                    />
+                  ) : (
+                    <span className="font-mono-tech text-xs text-muted-foreground">
+                      不可建造 · 无面板图标
+                    </span>
+                  )}
                 </div>
               </div>
 
+              {/* 2. 俯视图 */}
               <div>
                 <div className="font-mono-tech mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  TOP-DOWN REF // 参考俯视图
+                  TOP-DOWN // 俯视图
                 </div>
                 <div
                   className="flex aspect-square items-center justify-center border border-border p-3"
@@ -74,13 +83,24 @@ export function AssetDetailDrawer({ building, item }: AssetDetailDrawerProps) {
                   <AssetImage
                     key={`top-${building.id}`}
                     src={buildingTopDownRefUrl(building.id)}
-                    alt={`${building.name} 参考俯视图`}
+                    alt={`${building.name} 俯视图`}
                     className="h-full w-full object-contain"
-                    fallbackText="暂无参考俯视图"
+                    fallbackText="暂无原始俯视图"
                   />
                 </div>
-                <div className="font-mono-tech mt-1 break-all text-[10px] text-muted-foreground">
-                  {buildingTopDownRefUrl(building.id)}
+              </div>
+
+              {/* 3. 重绘图 */}
+              <div>
+                <div className="font-mono-tech mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  VECTOR // 重绘图
+                </div>
+                <div className="flex aspect-square items-center justify-center border border-border bg-white p-3">
+                  <VectorPreviewImage
+                    key={`vec-${building.id}`}
+                    building={building}
+                    className="h-full w-full object-contain"
+                  />
                 </div>
               </div>
 
@@ -115,7 +135,7 @@ export function AssetDetailDrawer({ building, item }: AssetDetailDrawerProps) {
             <>
               <div>
                 <div className="font-mono-tech mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  ITEM ICON // 原始物品图标 (256×256)
+                  ITEM ICON // 物品图标
                 </div>
                 <div
                   className="flex aspect-square items-center justify-center border border-border p-3"
@@ -127,9 +147,6 @@ export function AssetDetailDrawer({ building, item }: AssetDetailDrawerProps) {
                     alt={item.name}
                     className="h-full w-full object-contain"
                   />
-                </div>
-                <div className="font-mono-tech mt-1 break-all text-[10px] text-muted-foreground">
-                  {itemIconUrl(item.id)}
                 </div>
               </div>
               <div className="space-y-1 border-t border-border pt-2.5 text-xs">

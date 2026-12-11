@@ -13,9 +13,11 @@ export const CANVAS_PALETTE = {
   /** 基地可建区域纯白图纸底面。 */
   baseSurface: 0xffffff,
   /** 细网格线（1×1）。 */
-  gridMinor: 0xebeef2,
-  /** 辅助大格线（5×5）。 */
-  gridMajor: 0xd8dde5,
+  gridMinor: 0xe6eaf0,
+  /** 中级大格线（5×5）。 */
+  gridMajor: 0xcbd2dc,
+  /** 区块大格线（10×10，低缩放倍下保持清晰结构基准）。 */
+  gridSuper: 0x9aa4b2,
   /** 基地边界外框。 */
   baseBorder: 0x181b20,
   /** 坐标轴刻度文字。 */

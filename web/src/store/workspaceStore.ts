@@ -13,8 +13,10 @@ import { type ResolvedBaseLayout, resolveBaseLayout } from '@/domain/geometry';
 import { type StaticTopology, buildStaticTopology } from '@/domain/topology';
 import type {
   BlueprintRegionSummary,
+  BuildingCategory,
   BuildingDef,
   CatalogResponse,
+  ItemCategory,
   ItemDef,
   RegionBlueprintResponse,
   RegionDef,
@@ -46,6 +48,7 @@ export interface HoverInfo {
 }
 
 export type WorkspaceView = 'blueprint' | 'assets';
+export type AssetGalleryTab = 'buildings' | 'items';
 
 interface WorkspaceState {
   initialized: boolean;
@@ -53,6 +56,14 @@ interface WorkspaceState {
   error: string | null;
 
   activeView: WorkspaceView;
+
+  /** 素材图鉴筛选与选中状态（与顶栏和底栏共享，切换大标签时保持上下文）。 */
+  galleryTab: AssetGalleryTab;
+  galleryBuildingCat: 'all' | BuildingCategory;
+  galleryItemCat: 'all' | ItemCategory;
+  galleryQuery: string;
+  gallerySelectedBuildingId: string | null;
+  gallerySelectedItemId: string | null;
 
   catalog: CatalogResponse | null;
   itemMap: Map<string, ItemDef>;
@@ -79,6 +90,12 @@ interface WorkspaceState {
 
   bootstrap: () => Promise<void>;
   setActiveView: (view: WorkspaceView) => void;
+  setGalleryTab: (tab: AssetGalleryTab) => void;
+  setGalleryBuildingCat: (cat: 'all' | BuildingCategory) => void;
+  setGalleryItemCat: (cat: 'all' | ItemCategory) => void;
+  setGalleryQuery: (query: string) => void;
+  setGallerySelectedBuildingId: (id: string | null) => void;
+  setGallerySelectedItemId: (id: string | null) => void;
   selectRegion: (regionId: string) => Promise<void>;
   selectZone: (zone: string) => void;
   toggleLayer: (key: keyof LayerVisibility) => void;
@@ -116,6 +133,12 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   loading: false,
   error: null,
   activeView: 'blueprint',
+  galleryTab: 'buildings',
+  galleryBuildingCat: 'all',
+  galleryItemCat: 'all',
+  galleryQuery: '',
+  gallerySelectedBuildingId: null,
+  gallerySelectedItemId: null,
 
   catalog: null,
   itemMap: new Map(),
@@ -184,6 +207,19 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   },
 
   setActiveView: (activeView) => set({ activeView }),
+  setGalleryTab: (galleryTab) =>
+    set({
+      galleryTab,
+      gallerySelectedBuildingId: null,
+      gallerySelectedItemId: null,
+    }),
+  setGalleryBuildingCat: (galleryBuildingCat) => set({ galleryBuildingCat }),
+  setGalleryItemCat: (galleryItemCat) => set({ galleryItemCat }),
+  setGalleryQuery: (galleryQuery) => set({ galleryQuery }),
+  setGallerySelectedBuildingId: (gallerySelectedBuildingId) =>
+    set({ gallerySelectedBuildingId }),
+  setGallerySelectedItemId: (gallerySelectedItemId) =>
+    set({ gallerySelectedItemId }),
 
   selectRegion: async (regionId: string) => {
     set({ loading: true, error: null });

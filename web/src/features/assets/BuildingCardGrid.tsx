@@ -1,12 +1,17 @@
 /**
- * 建筑图标与参考俯视图双图并排卡片网格。
+ * 建筑素材三图对照卡片网格：图标、原始俯视图、2D 矢量重绘图。
  */
 
 import { Badge } from '@/components/ui/badge';
-import { buildingIconUrl, buildingTopDownRefUrl } from '@/domain/assets';
+import {
+  buildingIconUrl,
+  buildingTopDownRefUrl,
+  hasBuildingUiIcon,
+} from '@/domain/assets';
 import { CATEGORY_STYLES, modeZh } from '@/domain/palette';
 import type { BuildingDef } from '@/domain/types';
 import { AssetImage, CHECKER_BG_STYLE } from './AssetImage';
+import { VectorPreviewImage } from './VectorPreviewImage';
 
 interface BuildingCardGridProps {
   buildings: BuildingDef[];
@@ -20,10 +25,11 @@ export function BuildingCardGrid({
   onSelect,
 }: BuildingCardGridProps) {
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
       {buildings.map((b) => {
         const catStyle = CATEGORY_STYLES[b.category];
         const active = selectedId === b.id;
+        const buildableIcon = hasBuildingUiIcon(b.id);
         return (
           <button
             key={b.id}
@@ -58,36 +64,59 @@ export function BuildingCardGrid({
               </Badge>
             </div>
 
-            <div className="mt-2 grid grid-cols-2 gap-2">
+            {/* 三块对照：图标 / 俯视图 / 重绘图 */}
+            <div className="mt-2 grid grid-cols-3 gap-1.5">
               <div className="flex flex-col">
                 <div
-                  className="flex aspect-square items-center justify-center overflow-hidden border border-border/80 p-1.5"
+                  className="flex aspect-square items-center justify-center overflow-hidden border border-border/80 p-1"
                   style={CHECKER_BG_STYLE}
                 >
-                  <AssetImage
-                    src={buildingIconUrl(b.id)}
-                    alt={`${b.name} UI 图标`}
-                    className="h-full w-full object-contain"
-                  />
+                  {buildableIcon ? (
+                    <AssetImage
+                      src={buildingIconUrl(b.id)}
+                      alt={`${b.name} 图标`}
+                      className="h-full w-full object-contain"
+                      fallbackText="无图标"
+                    />
+                  ) : (
+                    <span className="font-mono-tech text-center text-[9px] text-muted-foreground">
+                      不可建造
+                    </span>
+                  )}
                 </div>
                 <span className="font-mono-tech mt-1 text-center text-[9px] text-muted-foreground">
-                  UI 图标
+                  图标
                 </span>
               </div>
+
               <div className="flex flex-col">
                 <div
-                  className="flex aspect-square items-center justify-center overflow-hidden border border-border/80 p-1.5"
+                  className="flex aspect-square items-center justify-center overflow-hidden border border-border/80 p-1"
                   style={CHECKER_BG_STYLE}
                 >
                   <AssetImage
                     src={buildingTopDownRefUrl(b.id)}
-                    alt={`${b.name} 参考俯视图`}
+                    alt={`${b.name} 俯视图`}
                     className="h-full w-full object-contain"
-                    fallbackText="暂无参考俯视图"
+                    fallbackText="暂无"
                   />
                 </div>
                 <span className="font-mono-tech mt-1 text-center text-[9px] text-muted-foreground">
-                  参考俯视图
+                  俯视图
+                </span>
+              </div>
+
+              <div className="flex flex-col">
+                <div
+                  className="flex aspect-square items-center justify-center overflow-hidden border border-border/80 bg-white p-1"
+                >
+                  <VectorPreviewImage
+                    building={b}
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+                <span className="font-mono-tech mt-1 text-center text-[9px] text-muted-foreground">
+                  重绘图
                 </span>
               </div>
             </div>

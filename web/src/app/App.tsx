@@ -59,7 +59,7 @@ export function App() {
           <BlueprintWorkspace visible={activeView === 'blueprint'} />
         </main>
 
-        {activeView === 'blueprint' && <StatusBar />}
+        <StatusBar />
       </div>
     </TooltipProvider>
   );
