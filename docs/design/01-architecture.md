@@ -195,6 +195,7 @@ web/src/
 desktop/
 ├── Cargo.toml / tauri.conf.json    # Tauri 2 独立工程与打包/资源/externalBin 配置
 ├── src/main.rs                     # 开发态直读仓库数据与前端；安装态初始化 app_data_dir 并内嵌启动 aic-server
+├── icons/                          # 应用图标：Windows/Linux 由根 scripts/make_icons.py 生成，macOS 沿用 1024 母版
 ├── scripts/stage-binaries.mjs      # 纯跨平台搬运脚本：按宿主 target triple 复制 aic-cli / aic-server 至 binaries/
 └── README.md                       # 各平台编译前置环境、just 编排命令、安装包路径与 data_dir 说明
 ```

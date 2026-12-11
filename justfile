@@ -77,6 +77,10 @@ desktop-stage-release: build-bins-release
 desktop-check:
   cargo clippy --manifest-path desktop/Cargo.toml --all-targets -- -D warnings
 
+# 由 cuprium_bright_cube 原画生成 Windows ICO 与 Linux hicolor PNG 图标（需 Pillow）
+icons:
+  {{python}} scripts/make_icons.py
+
 # 编排开发态完整流水线并启动桌面窗口（前端构建 + 二进制编译搬运 + Tauri Dev）
 desktop-dev: web-build desktop-stage
   cd desktop && pnpm dev
