@@ -133,7 +133,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   layers: {
     ground: true,
     pipe: true,
-    ports: true,
+    ports: false,
     power: false,
     environment: false,
     pipeFocus: false,

@@ -1,29 +1,35 @@
 /**
- * 地面层建筑主体绘制与物理端口刻度层。
+ * 地面层建筑主体绘制与可选物理端口诊断刻度层。
  *
- * 后续接入自研重绘俯视矢量/贴图表现时，主要在此文件内演进。
+ * 常规建筑使用 `sprites/` 提供的方案 A 纯矢量共享 `GraphicsContext`；
+ * 已完成独立核心机芯绘制的建筑不再叠加中文名称文字，未绘制建筑暂保留短名过渡。
  */
 
 import { Container, Graphics, Text } from 'pixi.js';
-import { type ResolvedBaseLayout, directionDelta } from '@/domain/geometry';
-import {
-  CANVAS_PALETTE,
-  CATEGORY_STYLES,
-  shortBuildingName,
-} from '@/domain/palette';
+import type { ResolvedBaseLayout } from '@/domain/geometry';
+import { CANVAS_PALETTE, shortBuildingName } from '@/domain/palette';
 import type { StaticTopology } from '@/domain/topology';
-import type { Direction, ItemDef } from '@/domain/types';
+import type { ItemDef } from '@/domain/types';
 import type { LayerVisibility } from '@/store/workspaceStore';
-import { CELL_SIZE, dirEdgeCenter, drawLogisticsFitting } from './primitives';
+import {
+  createBuildingSprite,
+  hasCustomBuildingSprite,
+} from '../sprites';
+import {
+  CELL_SIZE,
+  createLogisticsFittingSprite,
+  dirEdgeCenter,
+} from './primitives';
 
 /** 绘制地面层全部建筑与 1×1 地面物流件。 */
 export function buildGroundBuildingsLayer(
   layout: ResolvedBaseLayout,
-  itemMap: Map<string, ItemDef>,
+  _itemMap: Map<string, ItemDef>,
   pipeFocus: boolean,
 ): Container {
   const container = new Container();
-  const g = new Graphics();
+  const focusOverlay = new Graphics();
+  let hasFocusOverlay = false;
 
   for (const b of layout.buildings) {
     if (b.isPipeLayer) continue;
@@ -32,63 +38,43 @@ export function buildGroundBuildingsLayer(
     const alpha = dimmed ? 0.16 : 1;
 
     if (b.logisticsKind !== null) {
-      drawLogisticsFitting(g, b, false, alpha);
+      container.addChild(createLogisticsFittingSprite(b, false, alpha));
       continue;
     }
 
-    const style = CATEGORY_STYLES[b.def.category];
-    const x = b.x * CELL_SIZE + 1;
-    const y = b.y * CELL_SIZE + 1;
-    const w = b.width * CELL_SIZE - 2;
-    const h = b.height * CELL_SIZE - 2;
+    container.addChild(createBuildingSprite(b, alpha));
 
-    const fillColor = b.disabled ? CANVAS_PALETTE.disabledFill : style.fill;
-    const strokeColor = b.unpowered
-      ? CANVAS_PALETTE.errorRed
-      : pipeFocus && b.hasPipePort
-        ? CANVAS_PALETTE.pipeBase
-        : style.stroke;
-
-    g.rect(x, y, w, h)
-      .fill({ color: fillColor, alpha })
-      .stroke({ width: b.unpowered ? 2 : 1.2, color: strokeColor, alpha });
-
-    // 顶部 3px 极细职能识别色条
-    g.rect(x + 0.5, y + 0.5, w - 1, 3).fill({
-      color: b.disabled ? 0x9ca3af : style.accent,
-      alpha,
-    });
-
-    // 朝向微标识
-    const orientDir = (['north', 'east', 'south', 'west'] as Direction[])[
-      (((b.rot / 90) % 4) + 4) % 4
-    ];
-    const [odx, ody] = directionDelta(orientDir);
-    g.circle(
-      x + w / 2 + odx * (w / 2 - 4),
-      y + h / 2 + ody * (h / 2 - 4),
-      1.8,
-    ).fill({ color: strokeColor, alpha: alpha * 0.6 });
-
-    if (b.disabled) {
-      g.moveTo(x + 2, y + h - 2)
-        .lineTo(x + w - 2, y + 2)
-        .stroke({ width: 1, color: 0x9ca3af, alpha: alpha * 0.7 });
+    if (pipeFocus && b.hasPipePort) {
+      hasFocusOverlay = true;
+      focusOverlay
+        .roundRect(
+          b.x * CELL_SIZE + 1,
+          b.y * CELL_SIZE + 1,
+          b.width * CELL_SIZE - 2,
+          b.height * CELL_SIZE - 2,
+          3,
+        )
+        .stroke({ width: 1.6, color: CANVAS_PALETTE.pipeArrow, alpha: 0.9 });
     }
 
-    if (!dimmed && (b.width >= 2 || b.height >= 2)) {
+    // 已完成精绘核心机芯的建筑取消文字叠加；尚未精绘的建筑暂留短名过渡
+    if (
+      !dimmed &&
+      !hasCustomBuildingSprite(b.def.id) &&
+      (b.width >= 2 || b.height >= 2)
+    ) {
+      const w = b.width * CELL_SIZE - 2;
+      const h = b.height * CELL_SIZE - 2;
+      const x = b.x * CELL_SIZE + 1;
+      const y = b.y * CELL_SIZE + 1;
       const textRes = Math.max(2, Math.ceil(window.devicePixelRatio || 1));
       const minDim = Math.min(w, h);
       const isNarrow = minDim < 40;
       const logicalSize =
-        minDim >= 96 ? 12.5 : minDim >= 60 ? 11 : isNarrow ? 8.5 : 9.5;
+        minDim >= 96 ? 12 : minDim >= 60 ? 10.5 : isNarrow ? 8.5 : 9.5;
       const shortName = shortBuildingName(b.def.name);
       const displayTitle =
         b.width === 1 && b.height >= 2 ? shortName.slice(0, 2) : shortName;
-      const itemLabel = b.placement.item
-        ? itemMap.get(b.placement.item)?.name ?? b.placement.item
-        : null;
-      const showSub = Boolean(itemLabel && h >= 54 && w >= 54);
 
       const title = new Text({
         text: displayTitle,
@@ -96,39 +82,24 @@ export function buildGroundBuildingsLayer(
           fontFamily: 'Inter, PingFang SC, Microsoft YaHei, sans-serif',
           fontSize: logicalSize * 2,
           fontWeight: '600',
-          fill: b.disabled ? 0x6b7280 : 0x141619,
+          fill: b.disabled ? 0x6b7280 : 0x1e293b,
         },
         resolution: textRes,
       });
       title.scale.set(0.5);
       title.anchor.set(0.5, 0.5);
-      title.position.set(x + w / 2, y + h / 2 - (showSub ? 6.5 : 0));
+      title.position.set(x + w / 2, y + h / 2);
       container.addChild(title);
-
-      if (showSub && itemLabel) {
-        const sub = new Text({
-          text: itemLabel.slice(0, 6),
-          style: {
-            fontFamily: 'Inter, PingFang SC, Microsoft YaHei, sans-serif',
-            fontSize: 17,
-            fontWeight: '500',
-            fill: 0x4b5563,
-          },
-          resolution: textRes,
-        });
-        sub.scale.set(0.5);
-        sub.anchor.set(0.5, 0.5);
-        sub.position.set(x + w / 2, y + h / 2 + 8);
-        container.addChild(sub);
-      }
     }
   }
 
-  container.addChildAt(g, 0);
+  if (hasFocusOverlay) {
+    container.addChild(focusOverlay);
+  }
   return container;
 }
 
-/** 绘制物理端口刻度层（区分传送带方口/管道圆口、输入/输出/激活、已接通/悬空）。 */
+/** 绘制可选的物理端口诊断刻度层（区分传送带方口/管道圆口、输入/输出/激活、已接通/悬空）。 */
 export function buildPortsLayer(
   layout: ResolvedBaseLayout,
   topology: StaticTopology,

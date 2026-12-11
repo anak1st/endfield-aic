@@ -28,17 +28,45 @@ export const CANVAS_PALETTE = {
   signalYellow: 0xffe100,
   signalStroke: 0x141619,
 
-  /** 地面传送带（深炭灰实线 + 清晰流向箭头）。 */
-  beltBase: 0x3b424d,
-  beltBorder: 0x20242b,
-  beltArrow: 0xffffff,
+  /** 地面传送带（还原终末地暖橙光轨 + 通透浅暖带面 + 橙色箭头）。 */
+  beltBase: 0xf59e0b,
+  beltBorder: 0xd97706,
+  beltSurface: 0xfff7ed,
+  beltSurfaceTint: 0xfed7aa,
+  beltArrow: 0xea580c,
 
-  /** 高架管道（工业理性青蓝，与地面炭灰瞬间拉开层级）。 */
-  pipeBase: 0x0284c7,
-  pipeCore: 0x38bdf8,
-  pipeArrow: 0xffffff,
+  /** 高架管道静态空管态（极淡冰蓝透明玻璃壁 + 白色镜面高光）。 */
+  pipeBase: 0x38bdf8,
+  pipeCore: 0xbae6fd,
+  pipeHighlight: 0xffffff,
+  pipeArrow: 0x0284c7,
   /** 暗管配对虚线弧。 */
   conduitArc: 0x0369a1,
+
+  /** 方案 A · 终末地冷灰白甲建筑矢量核心色板。 */
+  chassisFill: 0xd6dce4,
+  chassisInner: 0xe7ecf2,
+  chassisStroke: 0x64748b,
+  cornerLight: 0xeab308,
+  cornerCore: 0x22c55e,
+  boltFill: 0x475569,
+  beltSlotBg: 0x334155,
+  beltInBar: 0xf8fafc,
+  beltOutBar: 0xfacc15,
+  beltArrowSlot: 0xf8fafc,
+  armorLight: 0xf8fafc,
+  armorMid: 0xcbd5e1,
+  armorDark: 0x475569,
+  mechDeep: 0x26303d,
+  mechStroke: 0x334155,
+  accentOrange: 0xf97316,
+  accentYellow: 0xeab308,
+  glowWarm: 0xfde68a,
+  glowCore: 0x86efac,
+  foliageDark: 0x3f6212,
+  foliageMid: 0x65a30d,
+  foliageLight: 0xa3e635,
+  soilDark: 0x57534e,
 
   /** 供电覆盖淡薄层。 */
   powerFill: 0x0ea5e9,

@@ -145,6 +145,7 @@ aic-cli sim run wuling_24h.save.json --duration 12h --save-out wuling_36h.save.j
 - [x] 实现极薄 HTTP 服务 `aic-server`（`axum` + `tokio` + `tower-http`），统一单一可读写 `data_dir` 与 `--web-dir` 静态托管，暴露 `/api/health`、`/api/catalog`、`/api/blueprints`、`/api/blueprints/{region}`。
 - [x] 搭建 `web/` 终末地亮色 2D 俯视蓝图检视器（React 19 + PixiJS 8 + Tailwind CSS 4 + Zustand），支持地区/基地切换、双层显隐、管道专注、选中检视、静态链路追踪与可替换视口契约。
 - [x] 搭建独立 Tauri 2 桌面交付壳 `desktop/`，进程内绑定随机端口启动 `aic-server`、安装态首次自动复制内置蓝图至 `data_dir` 并随包交付 `aic-cli` 与 `aic-server` 可执行文件。
-- [ ] 梳理并接入游戏物品图标与建筑视觉资源，提升 2D 画布、检视面板与目录界面的辨识度。
+- [ ] 梳理并接入游戏物品图标与自研 2D 纯矢量俯视图，区分不可建造物件（仅俯视图、无 Icon）与标准底座/显式管口表现（详见 [design/03-visual-and-map.md](./design/03-visual-and-map.md)）。
 - [ ] 接入 `WS /ws/sim` 实时 2Hz 离散仿真推演、60fps 物流动画与在画布内联动展示稳态统计/告警。
 - [ ] 扩展交互式蓝图编辑、产线规划工作台、本地持久化读写以及可选 3D 视口渲染器。
+- [ ] 远期：核实各基地周边水源/酸液/气井分布，在基地可建造生产区外围可视化呈现周边资源带与就近外置的净水节点对接区（详见 [design/03-visual-and-map.md](./design/03-visual-and-map.md)）。

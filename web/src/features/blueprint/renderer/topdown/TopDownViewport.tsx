@@ -42,10 +42,10 @@ function populateStaticLayers(
     staticRoot.addChild(buildEnvironmentLayer(layout));
   }
   if (layers.ground) {
+    staticRoot.addChild(buildBeltsLayer(layout, layers.pipeFocus));
     staticRoot.addChild(
       buildGroundBuildingsLayer(layout, itemMap, layers.pipeFocus),
     );
-    staticRoot.addChild(buildBeltsLayer(layout, layers.pipeFocus));
   }
   if (layers.pipe) {
     staticRoot.addChild(buildPipesLayer(layout, layers.pipeFocus));

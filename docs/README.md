@@ -16,6 +16,7 @@
 2. [02-resources.md](./02-resources.md) — 社区开源工具、解包数据与资产参考清单
 3. [design/01-architecture.md](./design/01-architecture.md) — 工作区子包架构与规划/仿真业务流水线
 4. [design/02-sim.md](./design/02-sim.md) — 离散仿真内核工程设计、压测策略与性能评估
+5. [design/03-visual-and-map.md](./design/03-visual-and-map.md) — 2D 俯视矢量重绘与基地外围资源区长期规划
 
 ---
 

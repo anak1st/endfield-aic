@@ -103,7 +103,7 @@ export function ViewportHud() {
       setLayers({
         ground: true,
         pipe: supportsPipes,
-        ports: true,
+        ports: false,
         power: false,
         environment: false,
         pipeFocus: false,

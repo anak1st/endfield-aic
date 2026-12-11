@@ -7,7 +7,7 @@ import type { ResolvedBaseLayout } from '@/domain/geometry';
 import { CANVAS_PALETTE } from '@/domain/palette';
 import {
   CELL_SIZE,
-  drawLogisticsFitting,
+  createLogisticsFittingSprite,
   drawPathSegment,
 } from './primitives';
 
@@ -18,11 +18,11 @@ export function buildBeltsLayer(
 ): Container {
   const container = new Container();
   const g = new Graphics();
-  const alpha = pipeFocus ? 0.14 : 0.92;
+  const alpha = pipeFocus ? 0.14 : 0.96;
   for (const seg of layout.belts) {
     drawPathSegment(g, seg, 'belt', alpha);
   }
-  container.addChild(g);
+  container.addChildAt(g, 0);
   return container;
 }
 
@@ -33,7 +33,7 @@ export function buildPipesLayer(
 ): Container {
   const container = new Container();
   const g = new Graphics();
-  const alpha = pipeFocus ? 1 : 0.88;
+  const alpha = pipeFocus ? 1 : 0.94;
 
   for (const seg of layout.pipes) {
     drawPathSegment(g, seg, 'pipe', alpha);
@@ -41,7 +41,7 @@ export function buildPipesLayer(
 
   for (const b of layout.buildings) {
     if (!b.isPipeLayer) continue;
-    drawLogisticsFitting(g, b, true, alpha);
+    container.addChild(createLogisticsFittingSprite(b, true, alpha));
   }
 
   for (const pair of layout.conduits) {
@@ -77,6 +77,6 @@ export function buildPipesLayer(
       .stroke({ width: 1.8, color: CANVAS_PALETTE.conduitArc, alpha: 0.95 });
   }
 
-  container.addChild(g);
+  container.addChildAt(g, 0);
   return container;
 }
