@@ -264,3 +264,30 @@ export type SelectionRef =
   | { type: 'building'; index: number }
   | { type: 'belt'; index: number }
   | { type: 'pipe'; index: number };
+
+/** 画布各图层的显示开关配置。 */
+export interface LayerVisibility {
+  ground: boolean;
+  pipe: boolean;
+  ports: boolean;
+  power: boolean;
+  environment: boolean;
+  pipeFocus: boolean;
+}
+
+/** 外部触发的视口相机控制指令。 */
+export interface CameraCommand {
+  id: number;
+  kind: 'fit' | 'focus_cell';
+  x?: number;
+  y?: number;
+}
+
+/** 画布指针悬停格的实体命中摘要。 */
+export interface HoverInfo {
+  x: number;
+  y: number;
+  buildingIndex: number | null;
+  beltIndex: number | null;
+  pipeIndex: number | null;
+}
