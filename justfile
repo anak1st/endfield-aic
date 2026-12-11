@@ -65,13 +65,13 @@ web-build:
 
 # ==================== 独立桌面壳（desktop/） ====================
 
-# 搬运 Debug 版可执行文件至 desktop/binaries/（供 Tauri externalBin 使用）
+# 搬运 Debug 版可执行文件至 desktop/bin/（供 Tauri externalBin 使用）
 desktop-stage: build-bins
-  node desktop/scripts/stage-binaries.mjs --debug
+  node desktop/scripts/stage-bin.mjs --debug
 
-# 搬运 Release 版可执行文件至 desktop/binaries/（供 Tauri externalBin 使用）
+# 搬运 Release 版可执行文件至 desktop/bin/（供 Tauri externalBin 使用）
 desktop-stage-release: build-bins-release
-  node desktop/scripts/stage-binaries.mjs --release
+  node desktop/scripts/stage-bin.mjs --release
 
 # 桌面壳 Rust 编译与 Clippy 检查
 desktop-check:

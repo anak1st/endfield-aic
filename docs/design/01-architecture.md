@@ -189,14 +189,14 @@ web/src/
 ---
 
 ### 8. `desktop/`（✅ 独立 Tauri 2 桌面交付壳，排除于主 Rust 工作区之外）
-职责：**将进程内 `aic-server` + `web/dist` 前端 + 随附 `aic-cli` / `aic-server` 可执行文件打包为跨平台桌面安装包**，通过根 `Cargo.toml` 的 `exclude = ["desktop"]` 避免将平台系统库依赖带入主工作区。跨子包构建顺序统一由根目录 `justfile` 编排，子包仅编译自身，`stage-binaries.mjs` 仅负责跨平台搬运二进制。
+职责：**将进程内 `aic-server` + `web/dist` 前端 + 随附 `aic-cli` / `aic-server` 可执行文件打包为跨平台桌面安装包**，通过根 `Cargo.toml` 的 `exclude = ["desktop"]` 避免将平台系统库依赖带入主工作区。跨子包构建顺序统一由根目录 `justfile` 编排，子包仅编译自身，`stage-bin.mjs` 仅负责跨平台搬运二进制。
 
 ```text
 desktop/
 ├── Cargo.toml / tauri.conf.json    # Tauri 2 独立工程与打包/资源/externalBin 配置
 ├── src/main.rs                     # 开发态直读仓库数据与前端；安装态初始化 app_data_dir 并内嵌启动 aic-server
 ├── icons/                          # 应用图标：Windows/Linux 由根 scripts/make_icons.py 生成，macOS 沿用 1024 母版
-├── scripts/stage-binaries.mjs      # 纯跨平台搬运脚本：按宿主 target triple 复制 aic-cli / aic-server 至 binaries/
+├── scripts/stage-bin.mjs           # 纯跨平台搬运脚本：按宿主 target triple 复制 aic-cli / aic-server 至 bin/
 └── README.md                       # 各平台编译前置环境、just 编排命令、安装包路径与 data_dir 说明
 ```
 

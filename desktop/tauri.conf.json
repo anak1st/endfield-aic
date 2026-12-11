@@ -29,8 +29,8 @@
       "icons/icon.ico"
     ],
     "externalBin": [
-      "binaries/aic-cli",
-      "binaries/aic-server"
+      "bin/aic-cli",
+      "bin/aic-server"
     ],
     "resources": {
       "../blueprints": "blueprints",

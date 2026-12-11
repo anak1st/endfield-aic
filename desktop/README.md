@@ -38,7 +38,7 @@ just desktop-dev
 just desktop-build
 ```
 
-> 说明：`desktop/package.json` 仅负责调用 `tauri dev` / `tauri build`，`desktop/scripts/stage-binaries.mjs` 仅负责跨平台搬运已编译好的二进制至 `desktop/binaries/`，完整跨子包构建顺序统一由仓库根目录 `justfile` 编排。
+> 说明：`desktop/package.json` 仅负责调用 `tauri dev` / `tauri build`，`desktop/scripts/stage-bin.mjs` 仅负责跨平台搬运已编译好的二进制至 `desktop/bin/`，完整跨子包构建顺序统一由仓库根目录 `justfile` 编排。
 
 ### 3. 各平台产物位置与安装方法
 
