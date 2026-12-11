@@ -42,11 +42,11 @@ build-bins-release:
 fetch-refs *args:
   {{python}} scripts/fetch_refs.py {{args}}
 
-# 从 refs/ 提取前端所需图标与参考俯视图至 web/public/assets/
+# 从 refs/ 提取建筑参考俯视图至 web/public/assets/topdown/reference/
 extract-assets *args:
   {{python}} scripts/extract_assets.py {{args}}
 
-# 一键下载参考仓库并提取全部前端静态素材
+# 一键下载参考仓库并提取建筑参考俯视图
 setup-assets: fetch-refs extract-assets
 
 # ==================== Web 前端（web/） ====================
