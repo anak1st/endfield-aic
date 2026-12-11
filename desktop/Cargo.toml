@@ -1,0 +1,20 @@
+# 独立于主 Rust 工作区的最终桌面交付壳（不参与主仓库测试，避免给核心库引入平台系统依赖）。
+[workspace]
+
+[package]
+name = "endfield-aic-desktop"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "终末地集成工业（AIC）跨平台桌面交付壳（内嵌 aic-server、Web 前端与随附 aic-cli）"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+aic-server = { path = "../crates/aic-server" }
+axum = "0.8"
+tauri = { version = "2", features = [] }
+tokio = { version = "1", features = ["net", "rt-multi-thread"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }

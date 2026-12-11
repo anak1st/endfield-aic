@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 use axum::Router;
 use tower_http::cors::CorsLayer;
+use tower_http::services::{ServeDir, ServeFile};
 use tower_http::trace::TraceLayer;
 
 /// 服务端共享配置态。
@@ -20,13 +21,23 @@ pub struct AppState {
     pub blueprints_dir: PathBuf,
 }
 
-/// 构建带跨域与请求日志中间件的完整 Axum 路由。
+/// 构建带跨域与请求日志中间件的纯 API Axum 路由。
 pub fn build_router(state: AppState) -> Router {
+    build_router_with_web(state, None)
+}
+
+/// 构建完整 Axum 路由；若提供前端构建产物目录，则同时托管静态文件并启用 SPA 回退。
+pub fn build_router_with_web(state: AppState, web_dir: Option<PathBuf>) -> Router {
     let shared = Arc::new(state);
-    routes::api_router()
+    let mut router = routes::api_router().with_state(shared);
+    if let Some(dir) = web_dir {
+        let index_file = dir.join("index.html");
+        let serve = ServeDir::new(dir).not_found_service(ServeFile::new(index_file));
+        router = router.fallback_service(serve);
+    }
+    router
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())
-        .with_state(shared)
 }
 
 #[cfg(test)]

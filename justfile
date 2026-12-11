@@ -20,3 +20,9 @@ server *args:
 
 web:
   cd web && pnpm dev
+
+desktop-dev:
+  cd desktop && pnpm dev
+
+desktop-build:
+  cd desktop && pnpm build

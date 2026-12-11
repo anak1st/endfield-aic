@@ -3,7 +3,7 @@
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
-use aic_server::{AppState, build_router};
+use aic_server::{AppState, build_router_with_web};
 use clap::Parser;
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
@@ -21,6 +21,9 @@ struct Args {
     /// 地区蓝图根目录（默认读取当前工作区 `blueprints`）。
     #[arg(long, default_value = "blueprints")]
     blueprints_dir: PathBuf,
+    /// 可选：前端构建产物目录（传入后由本服务同时托管静态页面，如 `web/dist`）。
+    #[arg(long)]
+    web_dir: Option<PathBuf>,
 }
 
 #[tokio::main]
@@ -37,16 +40,22 @@ async fn main() {
         .parse()
         .expect("监听地址格式非法");
 
-    let app = build_router(AppState {
-        blueprints_dir: args.blueprints_dir.clone(),
-    });
+    let app = build_router_with_web(
+        AppState {
+            blueprints_dir: args.blueprints_dir.clone(),
+        },
+        args.web_dir.clone(),
+    );
 
     let listener = TcpListener::bind(addr)
         .await
         .expect("绑定 TCP 监听端口失败");
     tracing::info!(
-        "aic-server 已启动：http://{addr}（蓝图目录：{}）",
-        args.blueprints_dir.display()
+        "aic-server 已启动：http://{addr}（蓝图目录：{}，静态目录：{}）",
+        args.blueprints_dir.display(),
+        args.web_dir
+            .as_ref()
+            .map_or_else(|| "未启用".to_string(), |p| p.display().to_string())
     );
 
     axum::serve(listener, app)
