@@ -82,6 +82,7 @@ interface WorkspaceState {
   selectRegion: (regionId: string) => Promise<void>;
   selectZone: (zone: string) => void;
   toggleLayer: (key: keyof LayerVisibility) => void;
+  setLayers: (layers: LayerVisibility) => void;
   setSelection: (ref: SelectionRef | null) => void;
   toggleTrace: () => void;
   setHover: (info: HoverInfo | null) => void;
@@ -248,6 +249,8 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       return { layers: next };
     });
   },
+
+  setLayers: (layers) => set({ layers }),
 
   setSelection: (ref) => set({ selection: ref }),
 

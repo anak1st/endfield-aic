@@ -4,10 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "prepare:assets": "node ./scripts/prepare.mjs",
     "tauri": "tauri",
-    "dev": "node ./scripts/prepare.mjs --debug && tauri dev",
-    "build": "node ./scripts/prepare.mjs && tauri build"
+    "dev": "tauri dev",
+    "build": "tauri build"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.5.0"

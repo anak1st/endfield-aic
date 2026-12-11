@@ -170,38 +170,33 @@ crates/aic-server/src/
 
 ---
 
-### 7. `web/`（✅ 2D 俯视蓝图检视器已落地 · React 19 + PixiJS 8 前端）
-职责：**纯客户端领域几何推导、静态拓扑追踪与可视化交互工作台**，通过统一的 `BaseViewportProps` 视口契约隔离底层渲染引擎。
+### 7. `web/`（✅ 2D 俯视蓝图检视器与素材图鉴已落地 · React 19 + PixiJS 8 前端）
+职责：**纯客户端领域几何推导、静态拓扑追踪与按功能模块分层的工作台前端**，通过统一的 `BaseViewportProps` 视口契约隔离底层渲染引擎。
 
 ```text
 web/src/
-├── main.tsx / App.tsx          # 应用入口、键盘快捷键（F 归位 / Esc 取消 / P 管道专注）与主布局
+├── main.tsx                    # 挂载入口
+├── app/                        # 应用壳层（App 快捷键与视图路由 / TopBar 极简导航 / StatusBar 底部状态）
 ├── api/client.ts               # `/api/*` 请求封装（开发态由 Vite 代理至本地 aic-server）
-├── domain/                     # 与视口引擎无关的纯领域推导层
-│   ├── types.ts                # 与 aic-server 原生领域 JSON 对齐的 TypeScript 类型定义
-│   ├── geometry.ts             # 建筑旋转、物理端口坐标、双层网格、电力与环境覆盖解析
-│   ├── topology.ts             # 静态物流连接图与选中链路上下游追踪
-│   └── palette.ts              # 终末地亮色工业画布配色与建筑分类样式表
-├── store/
-│   ├── workspaceStore.ts       # 全局工作台 Zustand 状态（目录缓存、地区/基地切换、图层显隐、选检与聚焦）
-│   └── simBuffer.ts            # 面向后续 2Hz 实时推演的非响应式高频帧缓冲区（绕过 React 重渲染）
-├── renderer/
-│   ├── types.ts                # 可替换视口契约 `BaseViewportProps`（2D / 未来 3D 共用）
-│   └── topdown/                # PixiJS 8 2D 工程俯视渲染器（TopDownViewport + drawHelpers）
-└── components/                 # 顶部栏（TopBar）、右侧检视面板（InspectorPanel）、底部状态栏（StatusBar）与基础 UI
+├── domain/                     # 与视口引擎无关的纯领域推导层（types / geometry / topology / palette / assets）
+├── store/                      # 全局状态（workspaceStore）与面向 2Hz 实时推演的高频帧缓冲（simBuffer）
+├── components/ui/              # 无业务基础 UI 原语（统一 h-7 工具栏 / h-6 面板两档尺寸规范）
+└── features/                   # 按业务功能内聚的独立模块
+    ├── blueprint/              # 蓝图检视（BlueprintWorkspace / ViewportHud / inspector/ / renderer/topdown/layers/）
+    └── assets/                 # 素材图鉴（AssetGalleryView / BuildingCardGrid / ItemCardGrid / AssetDetailDrawer）
 ```
 
 ---
 
 ### 8. `desktop/`（✅ 独立 Tauri 2 桌面交付壳，排除于主 Rust 工作区之外）
-职责：**将进程内 `aic-server` + `web/dist` 前端 + 随附 `aic-cli` / `aic-server` 可执行文件打包为跨平台桌面安装包**，通过根 `Cargo.toml` 的 `exclude = ["desktop"]` 避免将平台系统库依赖带入主工作区。
+职责：**将进程内 `aic-server` + `web/dist` 前端 + 随附 `aic-cli` / `aic-server` 可执行文件打包为跨平台桌面安装包**，通过根 `Cargo.toml` 的 `exclude = ["desktop"]` 避免将平台系统库依赖带入主工作区。跨子包构建顺序统一由根目录 `justfile` 编排，子包仅编译自身，`stage-binaries.mjs` 仅负责跨平台搬运二进制。
 
 ```text
 desktop/
-├── Cargo.toml / tauri.conf.json  # Tauri 2 独立工程与打包/资源/externalBin 配置
-├── src/main.rs                   # 解析统一 data_dir（安装态首次拷贝默认蓝图种子）→ 绑定 127.0.0.1:0 运行 aic-server → 打开原生窗口
-├── scripts/prepare.mjs           # 构建前自动同步 web/dist 与对应平台目标三元组的 aic-cli / aic-server 二进制
-└── README.md                     # 各平台编译前置环境、构建命令、安装包路径与 data_dir 说明
+├── Cargo.toml / tauri.conf.json    # Tauri 2 独立工程与打包/资源/externalBin 配置
+├── src/main.rs                     # 开发态直读仓库数据与前端；安装态初始化 app_data_dir 并内嵌启动 aic-server
+├── scripts/stage-binaries.mjs      # 纯跨平台搬运脚本：按宿主 target triple 复制 aic-cli / aic-server 至 binaries/
+└── README.md                       # 各平台编译前置环境、just 编排命令、安装包路径与 data_dir 说明
 ```
 
 ---

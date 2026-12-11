@@ -35,41 +35,56 @@ fn seed_dir_if_missing(src: &Path, dst: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// 定位前端静态构建产物目录（安装态取随包 `web_dist`，开发态回退至仓库 `web/dist`）。
+/// 判断目录是否不存在或为空目录（兼容旧版曾预建空 `blueprints/` 目录的场景）。
+fn is_missing_or_empty_dir(path: &Path) -> bool {
+    match fs::read_dir(path) {
+        Ok(mut entries) => entries.next().is_none(),
+        Err(_) => true,
+    }
+}
+
+/// 定位前端静态构建产物目录（开发态固定直读仓库 `web/dist`，安装态优先随包 `web_dist`）。
 fn resolve_web_dir(resource_dir: Option<&Path>) -> PathBuf {
+    let repo_web_dist = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../web/dist");
+    if cfg!(debug_assertions) {
+        return repo_web_dist;
+    }
     if let Some(res) = resource_dir {
         let bundled = res.join("web_dist");
         if bundled.is_dir() {
             return bundled;
         }
     }
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../web/dist")
+    repo_web_dist
 }
 
-/// 解析统一的可读写数据根目录 `data_dir`，并在安装态首次启动时初始化内置蓝图种子。
+/// 解析统一的可读写数据根目录 `data_dir`，并在安装态首次启动（或目录为空）时初始化内置蓝图种子。
 fn resolve_data_dir(resource_dir: Option<&Path>, app_data_dir: Option<&Path>) -> PathBuf {
+    let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
     let bundled_blueprints = resource_dir
         .map(|r| r.join("blueprints"))
         .filter(|p| p.is_dir());
 
     let data_dir = if let Ok(override_dir) = env::var("AIC_DATA_DIR") {
         PathBuf::from(override_dir)
-    } else if bundled_blueprints.is_some()
-        && let Some(dir) = app_data_dir
-    {
+    } else if cfg!(debug_assertions) {
+        repo_root
+    } else if let Some(dir) = app_data_dir {
         dir.to_path_buf()
     } else {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
+        repo_root
     };
 
     if let Err(err) = fs::create_dir_all(&data_dir) {
         tracing::warn!("创建数据目录失败（{}）：{err}", data_dir.display());
     }
 
-    // 安装态首次启动且目标目录下尚无 blueprints 时，从随包默认资源初始化一份可写副本。
-    if let Some(src_blueprints) = bundled_blueprints {
+    // 安装态首次启动（或目标 blueprints 为空目录）时，从随包默认资源初始化一份可写副本。
+    if !cfg!(debug_assertions)
+        && let Some(src_blueprints) = bundled_blueprints
+    {
         let dst_blueprints = data_dir.join("blueprints");
-        if !dst_blueprints.exists()
+        if is_missing_or_empty_dir(&dst_blueprints)
             && let Err(err) = seed_dir_if_missing(&src_blueprints, &dst_blueprints)
         {
             tracing::warn!(

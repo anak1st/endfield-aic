@@ -26,19 +26,19 @@ cd ../desktop && pnpm install
 
 ## 二、测试运行与构建安装包
 
-### 1. 本地桌面壳试运行（Debug，自动编译 `web/dist` + `aic-cli` + `aic-server`）
+### 1. 本地桌面壳试运行（由根 `justfile` 统一编排：构建 `web/dist` + 编译并搬运 `aic-cli` / `aic-server` + 启动 `tauri dev`）
 
 ```bash
 just desktop-dev
-# 等价于：cd desktop && pnpm dev
 ```
 
-### 2. 构建正式安装包（Release，自动产出安装包并内置 `aic-cli` 与 `aic-server`）
+### 2. 构建正式安装包（由根 `justfile` 统一编排：构建 `web/dist` + Release 编译搬运 + 执行 `tauri build`）
 
 ```bash
 just desktop-build
-# 等价于：cd desktop && pnpm build
 ```
+
+> 说明：`desktop/package.json` 仅负责调用 `tauri dev` / `tauri build`，`desktop/scripts/stage-binaries.mjs` 仅负责跨平台搬运已编译好的二进制至 `desktop/binaries/`，完整跨子包构建顺序统一由仓库根目录 `justfile` 编排。
 
 ### 3. 各平台产物位置与安装方法
 

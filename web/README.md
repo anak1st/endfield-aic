@@ -12,17 +12,20 @@
 
 ```text
 public/
-└── assets/
+└── assets/                 # 本地检视素材（暂由 .gitignore 忽略，不入库）
     ├── icons/items/        # 128 项物品原始 256×256 .webp 图标（按内部 ID 命名）
     ├── icons/buildings/    # 60 项建筑原始 256×256 .webp 面板图标（按内部 ID 命名）
     └── topdown/reference/  # 建筑参考俯视贴图（供检视与后续自研重绘对照）
 src/
-├── main.tsx / App.tsx      # 入口、主布局与快捷键（F 归位 / Esc 取消 / P 管道专注）
-├── api/client.ts           # `/api/*` HTTP 客户端
-├── domain/                 # 领域类型、静态资源路径（assets）、旋转几何与覆盖解析（geometry）、静态链路（topology）与配色（palette）
-├── store/                  # 全局工作台状态（workspaceStore）与非响应式仿真帧缓冲（simBuffer）
-├── renderer/               # 视口契约（types）与 PixiJS 8 2D 俯视实现（topdown/）
-└── components/             # 顶部栏（TopBar）、检视面板（InspectorPanel）、素材图鉴（AssetGalleryView）、状态栏（StatusBar）与基础 UI
+├── main.tsx                # 挂载入口
+├── app/                    # 应用壳层（App / TopBar / StatusBar）
+├── api/                    # `/api/*` HTTP 客户端
+├── domain/                 # 纯 TS 领域层（types / geometry / topology / palette / assets）
+├── store/                  # 全局工作台状态（workspaceStore）与高频仿真帧缓冲（simBuffer）
+├── components/ui/          # 无业务基础 UI 原语（Button / Tabs / Badge / Tooltip 等）
+└── features/               # 按业务功能内聚的独立模块
+    ├── blueprint/          # 蓝图工作区（BlueprintWorkspace / ViewportHud / inspector/ / renderer/topdown/）
+    └── assets/             # 素材图鉴（AssetGalleryView / BuildingCardGrid / ItemCardGrid / AssetDetailDrawer）
 ```
 
 ## 本地开发与构建

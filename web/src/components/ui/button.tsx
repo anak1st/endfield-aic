@@ -4,23 +4,26 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45 cursor-pointer',
+  'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] border border-transparent text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45 cursor-pointer',
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary/90',
+        default:
+          'border-primary bg-primary text-primary-foreground hover:bg-primary/90',
         signal:
-          'bg-signal text-signal-foreground border border-foreground/20 hover:bg-signal/90 font-semibold',
+          'border-foreground/25 bg-signal text-signal-foreground hover:bg-signal/90',
         outline:
-          'border border-border bg-card text-foreground hover:bg-accent hover:text-accent-foreground',
-        ghost: 'text-muted-foreground hover:bg-accent hover:text-foreground',
+          'border-border bg-card text-foreground hover:bg-accent hover:text-accent-foreground',
+        ghost:
+          'border-transparent text-muted-foreground hover:bg-accent hover:text-foreground',
         destructive:
-          'bg-destructive text-destructive-foreground hover:bg-destructive/90',
+          'border-destructive bg-destructive text-destructive-foreground hover:bg-destructive/90',
       },
       size: {
-        default: 'h-7 px-2.5 py-1',
+        default: 'h-7 px-2.5 text-xs',
         sm: 'h-6 px-2 text-[11px]',
         icon: 'h-7 w-7',
+        'icon-sm': 'h-6 w-6',
       },
     },
     defaultVariants: {
