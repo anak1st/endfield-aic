@@ -80,7 +80,6 @@ export function TopBar() {
       availableRegions.map((r) => ({
         value: r.region,
         label: r.name,
-        meta: `${r.bases.length} 基地`,
       })),
     [availableRegions],
   );
@@ -96,30 +95,28 @@ export function TopBar() {
     [activeRegionData],
   );
 
-  const buildingCategoryOptions = useMemo<SelectOption[]>(() => {
-    const list = catalog?.buildings ?? [];
-    return [
-      { value: 'all', label: '全部分类', meta: String(list.length) },
+  const buildingCategoryOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: 'all', label: '全部分类' },
       ...BUILDING_CATEGORY_ORDER.map((cat) => ({
         value: cat,
         label: CATEGORY_STYLES[cat].label,
         swatchCss: CATEGORY_STYLES[cat].accentCss,
-        meta: String(list.filter((b) => b.category === cat).length),
       })),
-    ];
-  }, [catalog]);
+    ],
+    [],
+  );
 
-  const itemCategoryOptions = useMemo<SelectOption[]>(() => {
-    const list = catalog?.items ?? [];
-    return [
-      { value: 'all', label: '全部分类', meta: String(list.length) },
+  const itemCategoryOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: 'all', label: '全部分类' },
       ...ITEM_CATEGORY_ORDER.map((cat) => ({
         value: cat,
         label: ITEM_CATEGORY_LABELS[cat],
-        meta: String(list.filter((i) => i.category === cat).length),
       })),
-    ];
-  }, [catalog]);
+    ],
+    [],
+  );
 
   return (
     <header className="relative z-30 flex h-11 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-3">
@@ -157,16 +154,14 @@ export function TopBar() {
           activeRegionId && (
             <>
               <ToolbarDivider />
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <Select
-                  prefix="地区"
                   value={activeRegionId}
                   options={regionOptions}
                   onValueChange={(val) => void selectRegion(val)}
                 />
                 {zoneOptions.length > 0 && activeZone && (
                   <Select
-                    prefix="基地"
                     value={activeZone}
                     options={zoneOptions}
                     onValueChange={selectZone}
@@ -207,7 +202,6 @@ export function TopBar() {
 
             {galleryTab === 'buildings' ? (
               <Select
-                prefix="分类"
                 value={galleryBuildingCat}
                 options={buildingCategoryOptions}
                 onValueChange={(val) =>
@@ -216,7 +210,6 @@ export function TopBar() {
               />
             ) : (
               <Select
-                prefix="分类"
                 value={galleryItemCat}
                 options={itemCategoryOptions}
                 onValueChange={(val) =>

@@ -14,9 +14,11 @@
 from __future__ import annotations
 
 import argparse
+import importlib
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import sys
 
 
@@ -83,7 +85,16 @@ BUILDING_ICON_MAP: dict[str, str] = {
     "warehouse_loader": "item_port_loader_1.webp",
     "warehouse_unloader": "item_port_unloader_1.webp",
     "waste_treatment_unit": "item_liquid_cleaner_1.webp",
-    "water_purifier_node": "item_water_purifier_node_1.webp",
+}
+
+# 游戏内无 256×256 面板图标的不可建造固定节点
+NO_UI_ICON_BUILDINGS: frozenset[str] = frozenset({"water_purifier_node"})
+
+# 更上游 data.akedata.wiki 256×256 高清图标补全（替代上游低清 30×30 或复用旧图）
+AKEDATA_BUILDING_ICON_MAP: dict[str, str] = {
+    "belt_admission": "item_log_conditioner.png",
+    "pipe_admission": "item_log_pipe_conditioner.png",
+    "pump_acid_mk2": "item_port_pump_2.png",
 }
 
 # 56 项参考俯视图映射：aic-data BuildingId -> refs/IndustrialPlanner/public/3d-top-view/sprites/<file>
@@ -301,8 +312,9 @@ def verify_catalog_coverage() -> list[str]:
     building_ids = read_rust_enum_ids(REPO_ROOT / "crates/aic-data/src/buildings/id.rs")
     item_ids = read_rust_enum_ids(REPO_ROOT / "crates/aic-data/src/items/id.rs")
 
-    missing_bld_icons = sorted(building_ids - set(BUILDING_ICON_MAP))
-    extra_bld_icons = sorted(set(BUILDING_ICON_MAP) - building_ids)
+    expected_bld_icons = building_ids - NO_UI_ICON_BUILDINGS
+    missing_bld_icons = sorted(expected_bld_icons - set(BUILDING_ICON_MAP))
+    extra_bld_icons = sorted(set(BUILDING_ICON_MAP) - expected_bld_icons)
     if missing_bld_icons:
         errors.append(f"建筑图标映射缺失：{', '.join(missing_bld_icons)}")
     if extra_bld_icons:
@@ -326,24 +338,86 @@ def verify_catalog_coverage() -> list[str]:
     return errors
 
 
+def copy_or_convert_to_webp(src_path: Path, dest_path: Path) -> None:
+    """将源文件输出为目标 WebP 文件：若为 `.webp` 直接拷贝，若为 `.png` 优先无损转码为 WebP。"""
+    if src_path.suffix.lower() == ".webp":
+        shutil.copy2(src_path, dest_path)
+        return
+
+    cwebp_bin = shutil.which("cwebp")
+    if cwebp_bin:
+        res = subprocess.run(
+            [cwebp_bin, "-quiet", "-lossless", str(src_path), "-o", str(dest_path)],
+            check=False,
+        )
+        if res.returncode == 0:
+            return
+
+    try:
+        pil_image = importlib.import_module("PIL.Image")
+        with pil_image.open(src_path) as img:
+            img.save(dest_path, format="WEBP", lossless=True)
+        return
+    except Exception:
+        pass
+
+    ffmpeg_bin = shutil.which("ffmpeg")
+    if ffmpeg_bin:
+        res = subprocess.run(
+            [
+                ffmpeg_bin,
+                "-y",
+                "-loglevel",
+                "error",
+                "-i",
+                str(src_path),
+                "-lossless",
+                "1",
+                str(dest_path),
+            ],
+            check=False,
+        )
+        if res.returncode == 0:
+            return
+
+    print(
+        f"[提示] 未检测到 cwebp / Pillow / ffmpeg，直接拷贝 PNG 内容至 {dest_path.name}",
+        file=sys.stderr,
+    )
+    shutil.copy2(src_path, dest_path)
+
+
 def extract_group(
     label: str,
     mapping: dict[str, str],
-    src_dir: Path,
+    src_dirs: list[Path],
     dest_dir: Path,
     clean: bool,
     dry_run: bool,
+    override_dir: Path | None = None,
+    override_map: dict[str, str] | None = None,
 ) -> tuple[int, list[str]]:
-    """按映射表提取单组素材，返回成功数量与缺失文件列表。"""
+    """按优先级依次从候选源目录提取单组素材，返回成功数量与缺失文件列表。"""
     missing: list[str] = []
     pairs: list[tuple[Path, Path]] = []
 
     for target_id, src_name in sorted(mapping.items()):
-        src_path = src_dir / src_name
-        if not src_path.is_file():
-            missing.append(f"{label} {target_id} -> {src_path}")
+        found_path: Path | None = None
+        if override_dir and override_map and target_id in override_map:
+            override_candidate = override_dir / override_map[target_id]
+            if override_candidate.is_file():
+                found_path = override_candidate
+
+        if found_path is None:
+            for src_dir in src_dirs:
+                candidate = src_dir / src_name
+                if candidate.is_file():
+                    found_path = candidate
+                    break
+        if found_path is None:
+            missing.append(f"{label} {target_id} -> {src_dirs[-1] / src_name}")
             continue
-        pairs.append((src_path, dest_dir / f"{target_id}.webp"))
+        pairs.append((found_path, dest_dir / f"{target_id}.webp"))
 
     if missing or dry_run:
         return len(pairs), missing
@@ -353,7 +427,7 @@ def extract_group(
     dest_dir.mkdir(parents=True, exist_ok=True)
 
     for src_path, dest_path in pairs:
-        shutil.copy2(src_path, dest_path)
+        copy_or_convert_to_webp(src_path, dest_path)
 
     return len(pairs), missing
 
@@ -399,7 +473,10 @@ def main() -> int:
 
     refs_dir: Path = args.refs_dir.resolve()
     out_dir: Path = args.out_dir.resolve()
-    planner_public = refs_dir / "IndustrialPlanner/public"
+    planner_root = refs_dir / "IndustrialPlanner"
+    planner_public = planner_root / "public"
+    planner_topdown_hd = planner_root / "resources/device-sprite-original/v15"
+    akedata_icons = refs_dir / "akedata/device-icons"
 
     if not planner_public.is_dir():
         print(
@@ -413,33 +490,41 @@ def main() -> int:
         (
             "建筑图标",
             BUILDING_ICON_MAP,
-            planner_public / "device-icons",
+            [planner_public / "device-icons"],
             out_dir / "icons/buildings",
+            akedata_icons,
+            AKEDATA_BUILDING_ICON_MAP,
         ),
         (
             "参考俯视图",
             BUILDING_TOPDOWN_MAP,
-            planner_public / "3d-top-view/sprites",
+            [planner_topdown_hd, planner_public / "3d-top-view/sprites"],
             out_dir / "topdown/reference",
+            None,
+            None,
         ),
         (
             "物品图标",
             ITEM_ICON_MAP,
-            planner_public / "item-icons",
+            [planner_public / "item-icons"],
             out_dir / "icons/items",
+            None,
+            None,
         ),
     ]
 
     all_missing: list[str] = []
     summaries: list[str] = []
-    for label, mapping, src_dir, dest_dir in groups:
+    for label, mapping, src_dirs, dest_dir, override_dir, override_map in groups:
         count, missing = extract_group(
             label=label,
             mapping=mapping,
-            src_dir=src_dir,
+            src_dirs=src_dirs,
             dest_dir=dest_dir,
             clean=args.clean,
             dry_run=args.check,
+            override_dir=override_dir,
+            override_map=override_map,
         )
         all_missing.extend(missing)
         summaries.append(f"{label} {count}/{len(mapping)}")

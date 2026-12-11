@@ -58,11 +58,17 @@ export function BuildingDetail({
       <div className="border-b border-border px-3.5 py-2.5">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5">
-            <img
-              src={buildingIconUrl(b.def.id)}
-              alt={b.def.name}
-              className="h-9 w-9 shrink-0 border border-border bg-muted/40 object-contain p-0.5"
-            />
+            {b.def.id !== 'water_purifier_node' ? (
+              <img
+                src={buildingIconUrl(b.def.id)}
+                alt={b.def.name}
+                className="h-9 w-9 shrink-0 border border-border bg-muted/40 object-contain p-0.5"
+              />
+            ) : (
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center border border-border bg-muted/40 font-mono-tech text-[10px] font-medium text-muted-foreground">
+                {b.def.width}×{b.def.height}
+              </div>
+            )}
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <span

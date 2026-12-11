@@ -33,7 +33,6 @@ export const UNBUILDABLE_BUILDING_IDS = new Set<string>([
   'water_purifier_node',
   'protocol_core',
   'protocol_core_sub',
-  'rebuilding_supply_port',
   'array_light_t4',
   'array_dark_t4',
   'array_equilibrium_t1',
