@@ -3,7 +3,7 @@ use crate::common::{GameVersion, ItemAmount};
 use crate::items::ItemId;
 use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
 
-/// 塑型机配方（共 7 条，按版本 v1.0 → v1.7 顺序排列）。
+/// 塑形机配方（共 7 条，按版本 v1.0 → v1.7 顺序排列）。
 pub const RECIPES: &[RecipeDef] = &[
     RecipeDef {
         id: RecipeId::MouldAmethystBottle,

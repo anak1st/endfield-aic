@@ -68,6 +68,23 @@ const PORTS_6X4_FILLING: &[PortDef] = &[
     belt_out(5, 3, Direction::South),
 ];
 
+/// 拆解机（6×4）：北 6 带入、南 6 带出 + 东侧 `(5,1) E` 单管输出（液/气）。
+const PORTS_6X4_DISMANTLING: &[PortDef] = &[
+    belt_in(0, 0, Direction::North),
+    belt_in(1, 0, Direction::North),
+    belt_in(2, 0, Direction::North),
+    belt_in(3, 0, Direction::North),
+    belt_in(4, 0, Direction::North),
+    belt_in(5, 0, Direction::North),
+    belt_out(0, 3, Direction::South),
+    belt_out(1, 3, Direction::South),
+    belt_out(2, 3, Direction::South),
+    belt_out(3, 3, Direction::South),
+    belt_out(4, 3, Direction::South),
+    belt_out(5, 3, Direction::South),
+    pipe_out(5, 1, Direction::East),
+];
+
 /// 平衡炉（5×5）：北 5 带入、南 5 带出。
 const PORTS_5X5_BELT_IO: &[PortDef] = &[
     belt_in(0, 0, Direction::North),
@@ -225,6 +242,20 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         layer: LAYER_GROUND,
         role: ROLE_MACHINE,
         ports: PORTS_6X4_BELT_IO,
+        ranges: &[],
+    },
+    BuildingDef {
+        id: BuildingId::DismantlingUnit,
+        name: "拆解机",
+        category: BuildingCategory::AdvancedManufacturing,
+        introduced_in: GameVersion::V1_0,
+        modes: MODES_LIQUID_GAS,
+        width: 6,
+        height: 4,
+        power: PowerProfile::Consumer { demand_w: 20 },
+        layer: LAYER_GROUND,
+        role: ROLE_MACHINE,
+        ports: PORTS_6X4_DISMANTLING,
         ranges: &[],
     },
     BuildingDef {

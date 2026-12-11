@@ -1,7 +1,8 @@
 /**
  * 桌面端构建前置准备脚本（跨 macOS / Windows / Linux 通用）：
  * 1. 构建 `web/dist` 静态前端产物；
- * 2. 构建 `aic-cli` 可执行文件，并按当前宿主 Rust target triple 复制至 `desktop/binaries/aic-<triple>[.exe]`，
+ * 2. 构建 `aic-cli` 与 `aic-server` 可执行文件，并按当前宿主 Rust target triple 复制至
+ *    `desktop/binaries/aic-cli-<triple>[.exe]` 与 `desktop/binaries/aic-server-<triple>[.exe]`，
  *    供 Tauri `bundle.externalBin` 随安装包一并封装。
  */
 
@@ -36,25 +37,37 @@ function detectHostTriple() {
 // 1. 构建前端静态资源（web/dist）
 run('pnpm build', webDir);
 
-// 2. 构建 aic-cli 并放置到 Tauri externalBin 规定路径
+// 2. 构建 aic-cli 与 aic-server 并放置到 Tauri externalBin 规定路径
 const cargoCmd = isDebug
-  ? 'cargo build -p aic-cli'
-  : 'cargo build --release -p aic-cli';
+  ? 'cargo build -p aic-cli -p aic-server'
+  : 'cargo build --release -p aic-cli -p aic-server';
 run(cargoCmd, repoRoot);
 
 const triple = detectHostTriple();
 const exeSuffix = process.platform === 'win32' ? '.exe' : '';
-const srcBin = path.join(repoRoot, 'target', profile, `aic-cli${exeSuffix}`);
-const dstBin = path.join(binariesDir, `aic-${triple}${exeSuffix}`);
-
-if (!fs.existsSync(srcBin)) {
-  throw new Error(`未找到编译产物：${srcBin}`);
-}
 
 fs.mkdirSync(binariesDir, { recursive: true });
-fs.copyFileSync(srcBin, dstBin);
-if (process.platform !== 'win32') {
-  fs.chmodSync(dstBin, 0o755);
+
+// 清理旧版未区分名称的残留二进制 `aic-<triple>[.exe]`
+const legacyBin = path.join(binariesDir, `aic-${triple}${exeSuffix}`);
+if (fs.existsSync(legacyBin)) {
+  fs.rmSync(legacyBin);
 }
 
-console.log(`[desktop/prepare] 已就绪：web/dist 与随附 CLI -> ${dstBin}`);
+const exportedBins = [];
+for (const binName of ['aic-cli', 'aic-server']) {
+  const srcBin = path.join(repoRoot, 'target', profile, `${binName}${exeSuffix}`);
+  const dstBin = path.join(binariesDir, `${binName}-${triple}${exeSuffix}`);
+  if (!fs.existsSync(srcBin)) {
+    throw new Error(`未找到编译产物：${srcBin}`);
+  }
+  fs.copyFileSync(srcBin, dstBin);
+  if (process.platform !== 'win32') {
+    fs.chmodSync(dstBin, 0o755);
+  }
+  exportedBins.push(dstBin);
+}
+
+console.log(
+  `[desktop/prepare] 已就绪：web/dist 与随附可执行文件 -> ${exportedBins.join(', ')}`,
+);

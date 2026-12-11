@@ -78,7 +78,8 @@ export type WarehouseRole =
   | 'unloader'
   | 'loader'
   | 'rebuilding_supply'
-  | { stash: { slot_count: number; slot_cap: number; upload_interval_secs: number } };
+  | { stash: { slot_count: number; slot_cap: number; upload_interval_secs: number } }
+  | { tank: { capacity: number } };
 
 export type BuildingRole =
   | 'infrastructure'

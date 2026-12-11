@@ -17,16 +17,19 @@ define_id_enum! {
         PipeConnector => "pipe_connector",
         PipeAdmission => "pipe_admission",
 
-        // 资源开采（四号谷地矿机 → 武陵水泵/水驱/耐酸泵/气泵）
+        // 资源开采（四号谷地矿机 → 武陵水泵/给水器/水驱/耐酸泵/气泵/净水节点）
         MiningRigElectric => "mining_rig_electric",
         MiningRigElectricMk2 => "mining_rig_electric_mk2",
         PumpFluid => "pump_fluid",
+        FluidDumper => "fluid_dumper",
         MiningRigHydro => "mining_rig_hydro",
         PumpAcidMk2 => "pump_acid_mk2",
         PumpGas => "pump_gas",
+        WaterPurifierNode => "water_purifier_node",
 
         // 仓库存取
         ProtocolCore => "protocol_core",
+        ProtocolCoreSub => "protocol_core_sub",
         ProtocolStash => "protocol_stash",
         WarehouseBusSource => "warehouse_bus_source",
         WarehouseBusSegment => "warehouse_bus_segment",
@@ -36,6 +39,8 @@ define_id_enum! {
         ConduitOutlet => "conduit_outlet",
         ConduitInletManifold => "conduit_inlet_manifold",
         ConduitOutletManifold => "conduit_outlet_manifold",
+        TankLiquid => "tank_liquid",
+        TankGas => "tank_gas",
         RebuildingSupplyPort => "rebuilding_supply_port",
 
         // 基础生产（四号谷地低→高 → 武陵废料处理机）
@@ -52,6 +57,7 @@ define_id_enum! {
         FillingUnit => "filling_unit",
         PackagingUnit => "packaging_unit",
         GrindingUnit => "grinding_unit",
+        DismantlingUnit => "dismantling_unit",
         ReactorCrucible => "reactor_crucible",
         ForgeOfTheSky => "forge_of_the_sky",
         ReactorCrucibleExpanded => "reactor_crucible_expanded",

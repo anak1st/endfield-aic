@@ -9,7 +9,7 @@ use crate::render::factory_map::{CropRect, PreviewLayer};
 
 /// 命令行根入口。
 #[derive(Debug, Parser)]
-#[command(name = "aic", about = "明日方舟：终末地工业区规划、蓝图工具与离散仿真验厂工具")]
+#[command(name = "aic-cli", about = "明日方舟：终末地工业区规划、蓝图工具与离散仿真验厂工具")]
 pub struct Cli {
     #[command(subcommand)]
     pub command: Commands,

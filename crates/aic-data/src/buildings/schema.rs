@@ -274,6 +274,11 @@ pub enum WarehouseRole {
         /// 无线传输模式下的周期性上传间隔（秒）。
         upload_interval_secs: u16,
     },
+    /// 本地单槽流体或气体缓冲罐（不接入无线总仓上传）。
+    Tank {
+        /// 单槽最大储量上限。
+        capacity: u32,
+    },
     /// 终极产物交付端口。
     RebuildingSupply,
 }

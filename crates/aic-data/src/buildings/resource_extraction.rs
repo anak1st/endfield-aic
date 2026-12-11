@@ -1,4 +1,6 @@
-use crate::buildings::presets::{LAYER_GROUND, MODES_GAS, MODES_LIQUID, MODES_NORMAL, pipe_out};
+use crate::buildings::presets::{
+    LAYER_GROUND, MODES_GAS, MODES_LIQUID, MODES_NORMAL, ROLE_MACHINE, pipe_in, pipe_out,
+};
 use crate::buildings::{
     BuildingCategory, BuildingDef, BuildingId, BuildingRole, PortDef, PowerProfile,
 };
@@ -6,6 +8,15 @@ use crate::common::{Direction, GameVersion};
 
 /// 3×3 泵类设备东侧单管出口（水泵、二型耐酸水泵、气体收集泵）。
 const PORTS_3X3_PIPE_OUT_EAST: &[PortDef] = &[pipe_out(2, 1, Direction::East)];
+/// 3×3 给水器西侧单管入口。
+const PORTS_3X3_PIPE_IN_WEST: &[PortDef] = &[pipe_in(0, 1, Direction::West)];
+/// 27×3 净水节点南侧端口：3 个污水管道输入（`x = 1, 9, 17`）+ 1 个清水管道输出（`x = 25`）。
+const PORTS_27X3_WATER_PURIFIER_NODE: &[PortDef] = &[
+    pipe_in(1, 2, Direction::South),
+    pipe_in(9, 2, Direction::South),
+    pipe_in(17, 2, Direction::South),
+    pipe_out(25, 2, Direction::South),
+];
 
 /// 官方分类：资源开采（按四号谷地 → 武陵与任务解锁顺序排列）。
 pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
@@ -52,6 +63,20 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         ranges: &[],
     },
     BuildingDef {
+        id: BuildingId::FluidDumper,
+        name: "给水器",
+        category: BuildingCategory::ResourceExtraction,
+        introduced_in: GameVersion::V1_0,
+        modes: MODES_LIQUID,
+        width: 3,
+        height: 3,
+        power: PowerProfile::Consumer { demand_w: 10 },
+        layer: LAYER_GROUND,
+        role: ROLE_MACHINE,
+        ports: PORTS_3X3_PIPE_IN_WEST,
+        ranges: &[],
+    },
+    BuildingDef {
         id: BuildingId::MiningRigHydro,
         name: "水驱矿机",
         category: BuildingCategory::ResourceExtraction,
@@ -91,6 +116,20 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         layer: LAYER_GROUND,
         role: BuildingRole::Extractor,
         ports: PORTS_3X3_PIPE_OUT_EAST,
+        ranges: &[],
+    },
+    BuildingDef {
+        id: BuildingId::WaterPurifierNode,
+        name: "净水节点",
+        category: BuildingCategory::ResourceExtraction,
+        introduced_in: GameVersion::V1_4,
+        modes: MODES_LIQUID,
+        width: 27,
+        height: 3,
+        power: PowerProfile::Passive,
+        layer: LAYER_GROUND,
+        role: ROLE_MACHINE,
+        ports: PORTS_27X3_WATER_PURIFIER_NODE,
         ranges: &[],
     },
 ];

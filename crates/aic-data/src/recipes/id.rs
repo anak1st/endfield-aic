@@ -91,7 +91,7 @@ define_id_enum! {
         FitTurbidCupriumPart => "fit_turbid_cuprium_part",
         FitBrightCupriumPart => "fit_bright_cuprium_part",
 
-        // 塑型机
+        // 塑形机
         MouldAmethystBottle => "mould_amethyst_bottle",
         MouldCrystonBottle => "mould_cryston_bottle",
         MouldFerriumBottle => "mould_ferrium_bottle",

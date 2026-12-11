@@ -69,7 +69,7 @@
 - **EndfieldTools.DEV**：<https://endfieldtools.dev/>
   - 在线 AIC 蓝图编辑器与社区蓝图分享库，适合参考蓝图分类、UI 交互与社区常用产线结构。
 - **EnKAD Factory Planner**（Enka Network 团队）：CAD 风格网页规划器，可参考电力覆盖范围圈与网格辅助线交互。
-- **EIHRTeam/icon**（GitHub）：终末地游戏内矢量化图标集合，阶段 3 做 Web UI 时可参考对接。
+- **EIHRTeam/icon**（GitHub）：终末地游戏内矢量化图标集合，可用于 Web UI 图标接入参考。
 - **StarryReverie/aepc**（GitHub）：Rust 编写的终端产线计算器，擅长处理多产物循环管线与副产物回流计算，可作配平校验参考。
 
 ---

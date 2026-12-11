@@ -425,7 +425,9 @@ fn validate_building_config(
                 | BuildingRole::Reactor { .. }
                 | BuildingRole::ThermalGenerator { .. }
                 | BuildingRole::EnvironmentEmitter { .. }
-                | BuildingRole::Warehouse(WarehouseRole::Stash { .. })
+                | BuildingRole::Warehouse(
+                    WarehouseRole::Stash { .. } | WarehouseRole::Tank { .. },
+                )
         )
     {
         errors.push(format!(

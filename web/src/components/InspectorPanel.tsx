@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
+import { buildingIconUrl, itemIconUrl } from '@/domain/assets';
 import {
   CATEGORY_STYLES,
   directionZh,
@@ -39,22 +40,31 @@ function KVRow({
   label,
   value,
   mono = false,
+  iconSrc,
 }: {
   label: string;
   value: string;
   mono?: boolean;
+  iconSrc?: string;
 }) {
   return (
     <div className="flex items-center justify-between gap-2 py-1 text-xs">
-      <span className="text-muted-foreground">{label}</span>
+      <span className="shrink-0 text-muted-foreground">{label}</span>
       <span
         className={
           mono
-            ? 'font-mono-tech text-right font-medium text-foreground'
-            : 'text-right font-medium text-foreground'
+            ? 'font-mono-tech flex items-center justify-end gap-1.5 text-right font-medium text-foreground'
+            : 'flex items-center justify-end gap-1.5 text-right font-medium text-foreground'
         }
       >
-        {value}
+        {iconSrc && (
+          <img
+            src={iconSrc}
+            alt=""
+            className="h-4 w-4 shrink-0 object-contain"
+          />
+        )}
+        <span>{value}</span>
       </span>
     </div>
   );
@@ -136,19 +146,26 @@ export function InspectorPanel() {
         <aside className="flex w-[312px] shrink-0 flex-col border-l border-border bg-card">
           <div className="border-b border-border px-3.5 py-2.5">
             <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className="h-2.5 w-2.5 shrink-0"
-                    style={{ backgroundColor: catStyle.accentCss }}
-                  />
-                  <h2 className="truncate text-sm font-semibold text-foreground">
-                    {b.def.name}
-                  </h2>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <img
+                  src={buildingIconUrl(b.def.id)}
+                  alt={b.def.name}
+                  className="h-9 w-9 shrink-0 border border-border bg-muted/40 object-contain p-0.5"
+                />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className="h-2.5 w-2.5 shrink-0"
+                      style={{ backgroundColor: catStyle.accentCss }}
+                    />
+                    <h2 className="truncate text-sm font-semibold text-foreground">
+                      {b.def.name}
+                    </h2>
+                  </div>
+                  <p className="font-mono-tech mt-0.5 truncate text-[11px] text-muted-foreground">
+                    {b.def.id} · #{b.index}
+                  </p>
                 </div>
-                <p className="font-mono-tech mt-0.5 truncate text-[11px] text-muted-foreground">
-                  {b.def.id} · #{b.index}
-                </p>
               </div>
               <Button
                 size="icon"
@@ -199,6 +216,7 @@ export function InspectorPanel() {
                       value={
                         itemMap.get(b.placement.item)?.name ?? b.placement.item
                       }
+                      iconSrc={itemIconUrl(b.placement.item)}
                     />
                   )}
                   {b.placement.rate !== undefined && (
@@ -222,6 +240,7 @@ export function InspectorPanel() {
                         itemMap.get(b.placement.source)?.name ??
                         b.placement.source
                       }
+                      iconSrc={itemIconUrl(b.placement.source)}
                     />
                   )}
                   {b.placement.sink && <KVRow label="外部排污口" value="启用" />}
@@ -241,6 +260,7 @@ export function InspectorPanel() {
                         key={slot}
                         label={`输出槽 ${slot}`}
                         value={itemMap.get(item)?.name ?? item}
+                        iconSrc={itemIconUrl(item)}
                       />
                     ))}
                 </div>
@@ -638,6 +658,11 @@ export function InspectorPanel() {
                     className="flex items-center justify-between gap-2 py-1 text-xs"
                   >
                     <div className="flex min-w-0 items-center gap-1.5">
+                      <img
+                        src={buildingIconUrl(id)}
+                        alt=""
+                        className="h-4 w-4 shrink-0 object-contain"
+                      />
                       <span
                         className="h-2 w-2 shrink-0"
                         style={{ backgroundColor: catStyle.accentCss }}

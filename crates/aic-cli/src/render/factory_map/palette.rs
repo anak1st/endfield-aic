@@ -26,7 +26,7 @@ impl Rgb {
 pub(super) fn building_color(kind: BuildingId, instance_idx: usize) -> Rgb {
     let def = CATALOG.building(kind);
     let base = match kind {
-        BuildingId::ProtocolCore => Rgb(250, 204, 21),
+        BuildingId::ProtocolCore | BuildingId::ProtocolCoreSub => Rgb(250, 204, 21),
         BuildingId::ConduitInlet | BuildingId::ConduitOutlet => Rgb(244, 114, 182),
         _ => match def.role {
             BuildingRole::Logistics {
@@ -68,7 +68,12 @@ pub(super) fn cell_color(grid: &BaseGrid, x: u16, y: u16, layer: PreviewLayer) -
             if b.unpowered {
                 return Rgb(239, 68, 68);
             }
-            if def.category == BuildingCategory::Power || kind == BuildingId::ProtocolCore {
+            if def.category == BuildingCategory::Power
+                || matches!(
+                    kind,
+                    BuildingId::ProtocolCore | BuildingId::ProtocolCoreSub
+                )
+            {
                 return Rgb(250, 204, 21);
             }
             if def.power.requires_grid() {
@@ -124,7 +129,12 @@ pub(super) fn cell_ascii(grid: &BaseGrid, x: u16, y: u16, layer: PreviewLayer) -
                 return '!';
             }
             let def = CATALOG.building(kind);
-            if def.category == BuildingCategory::Power || kind == BuildingId::ProtocolCore {
+            if def.category == BuildingCategory::Power
+                || matches!(
+                    kind,
+                    BuildingId::ProtocolCore | BuildingId::ProtocolCoreSub
+                )
+            {
                 return 'P';
             }
             return if def.power.requires_grid() { '#' } else { 'o' };
@@ -167,7 +177,7 @@ pub(super) fn cell_ascii(grid: &BaseGrid, x: u16, y: u16, layer: PreviewLayer) -
 /// 返回建筑在纯 ASCII 预览中的分类代号字符。
 fn building_ascii_char(kind: BuildingId) -> char {
     match kind {
-        BuildingId::ProtocolCore => 'C',
+        BuildingId::ProtocolCore | BuildingId::ProtocolCoreSub => 'C',
         BuildingId::ConduitInlet | BuildingId::ConduitOutlet => 'D',
         _ => match CATALOG.building(kind).category {
             BuildingCategory::Warehouse => 'W',
@@ -222,7 +232,7 @@ pub(super) fn building_cell_label(
 pub(super) fn single_cell_label(kind: BuildingId, ascii: bool) -> &'static str {
     if ascii {
         return match kind {
-            BuildingId::ProtocolCore => "CO",
+            BuildingId::ProtocolCore | BuildingId::ProtocolCoreSub => "CO",
             BuildingId::WarehouseUnloader => "WU",
             BuildingId::WarehouseLoader => "WL",
             BuildingId::WarehouseBusSource => "BS",
@@ -247,7 +257,7 @@ pub(super) fn single_cell_label(kind: BuildingId, ascii: bool) -> &'static str {
     }
 
     match kind {
-        BuildingId::ProtocolCore => "核",
+        BuildingId::ProtocolCore | BuildingId::ProtocolCoreSub => "核",
         BuildingId::ProtocolStash => "储",
         BuildingId::WarehouseUnloader => "取",
         BuildingId::WarehouseLoader => "存",

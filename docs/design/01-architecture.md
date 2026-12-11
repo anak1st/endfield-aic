@@ -19,6 +19,7 @@ crates/aic-data/src/
 │   ├── mod.rs                    # 汇总 `ITEM_GROUPS` 与内部构造辅助
 │   ├── id.rs                     # `ItemId` 强类型枚举
 │   ├── schema.rs                 # `ItemDef`、`ItemMatter`、`ItemCategory`
+│   ├── presets.rs                # 通用物品构造预设与燃料常量
 │   ├── natural_resource.rs       # 自然资源
 │   ├── industrial_product.rs     # 工业产物
 │   ├── usable_item.rs            # 可用道具
@@ -27,6 +28,7 @@ crates/aic-data/src/
 │   ├── mod.rs                    # 汇总 `BUILDING_GROUPS` 与端口/模式构造辅助
 │   ├── id.rs                     # `BuildingId` 强类型枚举
 │   ├── schema.rs                 # `BuildingDef`、`BuildingCategory`、`BuildingMode`、`PortDef`、`OverflowPolicy`、`EnvironmentCoverage`
+│   ├── presets.rs                # 通用建筑端口/覆盖/运行模式预设构造辅助
 │   ├── logistics.rs              # 物流设备
 │   ├── resource_extraction.rs    # 资源开采
 │   ├── warehouse.rs              # 仓库存取
@@ -38,6 +40,8 @@ crates/aic-data/src/
 │   ├── mod.rs                    # 汇总 `RECIPE_GROUPS` 与公开重导出
 │   ├── id.rs                     # `RecipeId` 强类型枚举
 │   ├── schema.rs                 # `RecipeDef`、`RecipeKind`、`EnvironmentKind`、`EnvironmentRequirement`、`PriorityRule`
+│   ├── composites.rs             # 内置标准组合配方表（如旱地/水培作物自循环、明晦衡阵列组合）
+│   ├── formations.rs             # 5×5 明/晦/衡阵列原地转化静态映射表
 │   ├── priorities.rs             # 显式默认配方优先级链（运行时可被用户配置覆盖）
 │   └── machines/                 # 按具体设备本身拆分的配方静态表（一设备一文件）
 └── regions/                      # 【地区与基地领域】内聚 ID、Schema 与各地区独立预设
@@ -146,13 +150,59 @@ crates/aic-cli/src/
 │   ├── check_report.rs # ✅ 静态校验汇总表与诊断报告渲染
 │   ├── sim_report.rs   # ✅ 离散仿真验厂报告与存档概览渲染
 │   └── factory_map/    # ✅ 基地 2D 双层网格终端预览（mod / palette / full / crop）
-└── tui/                # ⏳ Phase 1c / 2：ratatui 交互式终端界面（规划中）
 ```
 
 ---
 
-### 6. `crates/aic-server`（阶段 3 启用，当前空占位）
-- 后期按 `routes/`（Axum REST）、`ws/`（实时仿真推送）、`db/`（SQLx 内置 SQLite 存档）组织，薄封装上述 3 个核心 crate，不重复实现业务逻辑。
+### 6. `crates/aic-server`（✅ 只读领域接口已落地 · 极薄 HTTP 服务层，依赖 `aic-data` / `aic-blueprint` / `aic-sim` / `axum`）
+职责：**将核心 crate 的原生领域结构直接序列化并暴露为 HTTP 接口**，围绕单一可读写根目录 `data_dir` 工作，并可选通过 `--web-dir` 托管前端静态产物；不持有前端贴图资源，也不构造与视图强耦合的渲染快照。
+
+```text
+crates/aic-server/src/
+├── main.rs             # 命令行启动入口（--host / --port / --data-dir / --web-dir 与优雅停机）
+├── lib.rs              # AppState、纯 API 路由与带 SPA 回退的静态托管装配及接口单测
+├── error.rs            # HTTP 语义错误类型（400 / 404 / 500 JSON 响应）
+└── routes/
+    ├── mod.rs          # `/api/*` 路由表与 `/api/health` 存活探针
+    ├── catalog.rs      # `GET /api/catalog`：全量物品、建筑与地区静态定义
+    └── blueprints.rs   # `GET /api/blueprints` 与 `GET /api/blueprints/{region}`
+```
+
+---
+
+### 7. `web/`（✅ 2D 俯视蓝图检视器已落地 · React 19 + PixiJS 8 前端）
+职责：**纯客户端领域几何推导、静态拓扑追踪与可视化交互工作台**，通过统一的 `BaseViewportProps` 视口契约隔离底层渲染引擎。
+
+```text
+web/src/
+├── main.tsx / App.tsx          # 应用入口、键盘快捷键（F 归位 / Esc 取消 / P 管道专注）与主布局
+├── api/client.ts               # `/api/*` 请求封装（开发态由 Vite 代理至本地 aic-server）
+├── domain/                     # 与视口引擎无关的纯领域推导层
+│   ├── types.ts                # 与 aic-server 原生领域 JSON 对齐的 TypeScript 类型定义
+│   ├── geometry.ts             # 建筑旋转、物理端口坐标、双层网格、电力与环境覆盖解析
+│   ├── topology.ts             # 静态物流连接图与选中链路上下游追踪
+│   └── palette.ts              # 终末地亮色工业画布配色与建筑分类样式表
+├── store/
+│   ├── workspaceStore.ts       # 全局工作台 Zustand 状态（目录缓存、地区/基地切换、图层显隐、选检与聚焦）
+│   └── simBuffer.ts            # 面向后续 2Hz 实时推演的非响应式高频帧缓冲区（绕过 React 重渲染）
+├── renderer/
+│   ├── types.ts                # 可替换视口契约 `BaseViewportProps`（2D / 未来 3D 共用）
+│   └── topdown/                # PixiJS 8 2D 工程俯视渲染器（TopDownViewport + drawHelpers）
+└── components/                 # 顶部栏（TopBar）、右侧检视面板（InspectorPanel）、底部状态栏（StatusBar）与基础 UI
+```
+
+---
+
+### 8. `desktop/`（✅ 独立 Tauri 2 桌面交付壳，排除于主 Rust 工作区之外）
+职责：**将进程内 `aic-server` + `web/dist` 前端 + 随附 `aic-cli` / `aic-server` 可执行文件打包为跨平台桌面安装包**，通过根 `Cargo.toml` 的 `exclude = ["desktop"]` 避免将平台系统库依赖带入主工作区。
+
+```text
+desktop/
+├── Cargo.toml / tauri.conf.json  # Tauri 2 独立工程与打包/资源/externalBin 配置
+├── src/main.rs                   # 解析统一 data_dir（安装态首次拷贝默认蓝图种子）→ 绑定 127.0.0.1:0 运行 aic-server → 打开原生窗口
+├── scripts/prepare.mjs           # 构建前自动同步 web/dist 与对应平台目标三元组的 aic-cli / aic-server 二进制
+└── README.md                     # 各平台编译前置环境、构建命令、安装包路径与 data_dir 说明
+```
 
 ---
 
@@ -213,14 +263,36 @@ crates/aic-cli/src/
 
 ---
 
-### 两条流水线的闭环联动
+### 流水线 C：Web 2D 蓝图检视与独立桌面零双轨交付
+
+```text
+1. 服务启动 (aic-server 独立进程 或 desktop 进程内 127.0.0.1:0)
+   绑定统一可读写 data_dir（安装态首次自动从随包蓝图初始化），暴露 `/api/*` 并可选托管 `web/dist`
+       │
+       ▼
+2. 领域拉取 (web/src/api/client.ts → workspaceStore)
+   拉取原生静态目录 `/api/catalog` 与地区装配存档 `/api/blueprints/{region}`（含 `ValidationReport`）
+       │
+       ▼
+3. 前端领域解析 (web/src/domain/geometry.ts + topology.ts)
+   依据原生建筑尺寸、旋转、端口、覆盖范围与折线段构建 `ResolvedBaseLayout` 与 `StaticTopology`
+       │
+       ▼
+4. 可替换视口渲染 (renderer/types.ts → renderer/topdown/TopDownViewport)
+   PixiJS 8 分层绘制地面/管道/端口/电力/环境与链路高亮，并预留 `dynamicLayer` + `simFrameBuffer` 承接后续 2Hz 实时推演
+```
+
+---
+
+### 三条流水线的闭环联动
 
 ```text
 规划 (aic plan plans/<场景>.toml)         → 产出统一依赖多树、稳态速率与设备 BOM
         ↓
 摆放 (blueprints/<地区>/<区域>.json)       → 按 BOM 将建筑与物流线落位为可复用蓝图
         ↓
-校验/预览 (aic bp check / preview <路径>) → 静态检查冲突与供电；逐张纵向预览（含管道自动分两张图）
+检视/校验 (aic bp check/preview 或 Web/Desktop 2D 俯视检视器)
+                                          → 静态检查冲突与供电；终端分图预览或浏览器/桌面端交互检视
         ↓
 建档 (aic bp to-save <路径> -o init.json) → 将蓝图落位生成初始地区存档（tick = 0）
         ↓

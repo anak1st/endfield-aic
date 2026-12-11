@@ -45,10 +45,14 @@ export interface HoverInfo {
   pipeIndex: number | null;
 }
 
+export type WorkspaceView = 'blueprint' | 'assets';
+
 interface WorkspaceState {
   initialized: boolean;
   loading: boolean;
   error: string | null;
+
+  activeView: WorkspaceView;
 
   catalog: CatalogResponse | null;
   itemMap: Map<string, ItemDef>;
@@ -74,6 +78,7 @@ interface WorkspaceState {
   cameraCommand: CameraCommand | null;
 
   bootstrap: () => Promise<void>;
+  setActiveView: (view: WorkspaceView) => void;
   selectRegion: (regionId: string) => Promise<void>;
   selectZone: (zone: string) => void;
   toggleLayer: (key: keyof LayerVisibility) => void;
@@ -109,6 +114,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   initialized: false,
   loading: false,
   error: null,
+  activeView: 'blueprint',
 
   catalog: null,
   itemMap: new Map(),
@@ -175,6 +181,8 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       });
     }
   },
+
+  setActiveView: (activeView) => set({ activeView }),
 
   selectRegion: async (regionId: string) => {
     set({ loading: true, error: null });

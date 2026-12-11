@@ -1,6 +1,6 @@
 use crate::buildings::presets::{
-    LAYER_GROUND, LAYER_GROUND_PASSABLE, MODES_LIQUID_GAS, MODES_NORMAL, belt_in, belt_out,
-    belt_out_slotted, pipe_in, pipe_out,
+    LAYER_GROUND, LAYER_GROUND_PASSABLE, MODES_GAS, MODES_LIQUID, MODES_LIQUID_GAS, MODES_NORMAL,
+    belt_in, belt_out, belt_out_slotted, pipe_in, pipe_out,
 };
 use crate::buildings::{
     BuildingCategory, BuildingDef, BuildingId, BuildingRole, ConduitFlow, PortDef, PowerProfile,
@@ -66,6 +66,12 @@ const PORTS_3X5_CONDUIT_OUT: &[PortDef] = &[
     pipe_out(2, 3, Direction::East),
 ];
 
+/// 储液罐 / 储气罐（3×3）：西中 `(0, 1) W` 单管入、东中 `(2, 1) E` 单管出。
+const PORTS_3X3_TANK_IO: &[PortDef] = &[
+    pipe_in(0, 1, Direction::West),
+    pipe_out(2, 1, Direction::East),
+];
+
 /// 重建供应端口（3×3）：北 3 带入。
 const PORTS_3X3_SUPPLY_PORT: &[PortDef] = &[
     belt_in(0, 0, Direction::North),
@@ -84,6 +90,20 @@ pub const WAREHOUSE_BUILDINGS: &[BuildingDef] = &[
         width: 9,
         height: 9,
         power: PowerProfile::BaseSupply { output_w: 200 },
+        layer: LAYER_GROUND,
+        role: BuildingRole::Warehouse(WarehouseRole::Core),
+        ports: PORTS_9X9_PROTOCOL_CORE,
+        ranges: &[],
+    },
+    BuildingDef {
+        id: BuildingId::ProtocolCoreSub,
+        name: "次级协议核心",
+        category: BuildingCategory::Warehouse,
+        introduced_in: GameVersion::V1_0,
+        modes: MODES_NORMAL,
+        width: 9,
+        height: 9,
+        power: PowerProfile::Passive,
         layer: LAYER_GROUND,
         role: BuildingRole::Warehouse(WarehouseRole::Core),
         ports: PORTS_9X9_PROTOCOL_CORE,
@@ -225,6 +245,34 @@ pub const WAREHOUSE_BUILDINGS: &[BuildingDef] = &[
             flow: ConduitFlow::Outlet,
         },
         ports: PORTS_3X5_CONDUIT_OUT,
+        ranges: &[],
+    },
+    BuildingDef {
+        id: BuildingId::TankLiquid,
+        name: "储液罐",
+        category: BuildingCategory::Warehouse,
+        introduced_in: GameVersion::V1_1,
+        modes: MODES_LIQUID,
+        width: 3,
+        height: 3,
+        power: PowerProfile::Passive,
+        layer: LAYER_GROUND,
+        role: BuildingRole::Warehouse(WarehouseRole::Tank { capacity: 500 }),
+        ports: PORTS_3X3_TANK_IO,
+        ranges: &[],
+    },
+    BuildingDef {
+        id: BuildingId::TankGas,
+        name: "储气罐",
+        category: BuildingCategory::Warehouse,
+        introduced_in: GameVersion::V1_4,
+        modes: MODES_GAS,
+        width: 3,
+        height: 3,
+        power: PowerProfile::Passive,
+        layer: LAYER_GROUND,
+        role: BuildingRole::Warehouse(WarehouseRole::Tank { capacity: 500 }),
+        ports: PORTS_3X3_TANK_IO,
         ranges: &[],
     },
     BuildingDef {

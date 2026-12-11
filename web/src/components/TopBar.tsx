@@ -6,7 +6,9 @@ import {
   Crosshair,
   Eye,
   Focus,
+  Images,
   Layers,
+  Map as MapIcon,
   PanelRightClose,
   PanelRightOpen,
   Plug,
@@ -53,6 +55,8 @@ function ToolbarDivider() {
 }
 
 export function TopBar() {
+  const activeView = useWorkspaceStore((s) => s.activeView);
+  const setActiveView = useWorkspaceStore((s) => s.setActiveView);
   const availableRegions = useWorkspaceStore((s) => s.availableRegions);
   const regionCache = useWorkspaceStore((s) => s.regionCache);
   const activeRegionId = useWorkspaceStore((s) => s.activeRegionId);
@@ -92,23 +96,57 @@ export function TopBar() {
 
         <ToolbarDivider />
 
-        {availableRegions.length > 0 && activeRegionId && (
-          <Tabs
-            className="shrink-0"
-            value={activeRegionId}
-            onValueChange={(val) => void selectRegion(val)}
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            size="default"
+            variant="outline"
+            onClick={() => setActiveView('blueprint')}
+            className={cn(
+              'h-7 px-2 text-[11px]',
+              activeView === 'blueprint'
+                ? 'border-foreground/40 bg-primary text-primary-foreground hover:bg-primary/90'
+                : 'bg-card text-muted-foreground hover:text-foreground',
+            )}
           >
-            <TabsList className="h-7">
-              {availableRegions.map((r) => (
-                <TabsTrigger key={r.region} value={r.region}>
-                  {r.name}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
+            <MapIcon className="h-3.5 w-3.5" />
+            <span>蓝图</span>
+          </Button>
+          <Button
+            size="default"
+            variant="outline"
+            onClick={() => setActiveView('assets')}
+            className={cn(
+              'h-7 px-2 text-[11px]',
+              activeView === 'assets'
+                ? 'border-foreground/40 bg-signal text-signal-foreground font-semibold hover:bg-signal/90'
+                : 'bg-card text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <Images className="h-3.5 w-3.5" />
+            <span>素材图鉴</span>
+          </Button>
+        </div>
+
+        {activeView === 'blueprint' && availableRegions.length > 0 && activeRegionId && (
+          <>
+            <ToolbarDivider />
+            <Tabs
+              className="shrink-0"
+              value={activeRegionId}
+              onValueChange={(val) => void selectRegion(val)}
+            >
+              <TabsList className="h-7">
+                {availableRegions.map((r) => (
+                  <TabsTrigger key={r.region} value={r.region}>
+                    {r.name}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+          </>
         )}
 
-        {activeRegionData && activeZone && (
+        {activeView === 'blueprint' && activeRegionData && activeZone && (
           <>
             <ToolbarDivider />
             <div className="flex min-w-0 flex-1 items-center overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -136,7 +174,8 @@ export function TopBar() {
         )}
       </div>
 
-      {/* 右侧：图层显隐控制与视角操作（全部严格统一 h-7 = 28px） */}
+      {/* 右侧：图层显隐控制与视角操作（全部严格统一 h-7 = 28px，仅蓝图视图显示） */}
+      {activeView === 'blueprint' && (
       <div className="flex shrink-0 items-center gap-2">
         <div className="flex items-center gap-1">
           {LAYER_TOGGLES.map((item) => {
@@ -211,6 +250,7 @@ export function TopBar() {
           </Tooltip>
         </div>
       </div>
+      )}
     </header>
   );
 }

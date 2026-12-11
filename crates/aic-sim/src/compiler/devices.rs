@@ -142,6 +142,15 @@ fn compile_device_behavior(
             slot_cap,
             upload_interval_ticks: u64::from(upload_interval_secs) * TICKS_PER_SEC,
         },
+        BuildingRole::Warehouse(WarehouseRole::Tank { capacity }) => {
+            DeviceBehavior::ProtocolStash {
+                has_connected_output: false,
+                can_upload: false,
+                slot_count: 1,
+                slot_cap: capacity,
+                upload_interval_ticks: 0,
+            }
+        }
         BuildingRole::Warehouse(WarehouseRole::RebuildingSupply) => {
             DeviceBehavior::RebuildingSupplyPort
         }

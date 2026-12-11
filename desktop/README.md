@@ -1,6 +1,6 @@
 # Endfield AIC Desktop（独立交付壳）
 
-`desktop/` 是独立于主 Rust 工作区的最终桌面交付壳（基于 Tauri 2），将 **进程内 `aic-server` + `web/dist` 前端 + 随附 `aic` CLI** 封装为单安装包产品。
+`desktop/` 是独立于主 Rust 工作区的最终桌面交付壳（基于 Tauri 2），将 **进程内 `aic-server` + `web/dist` 前端 + 随附 `aic-cli` / `aic-server` 独立可执行文件** 封装为单安装包产品。
 
 - **隔离边界**：根目录 `Cargo.toml` 已通过 `exclude = ["desktop"]` 隔离，主仓库 `cargo test --workspace` 与 `cargo clippy --workspace` 不受平台系统库依赖影响；日常前端开发与测试仍在浏览器中进行（`just server` + `just web`）。
 - **零双轨前端**：启动时在进程内绑定 `127.0.0.1:0` 随机空闲端口运行 `aic-server` 并托管静态前端，窗口直接加载该回环地址，与浏览器版共用 100% 同一套 `/api/*`（及后续 `/ws/*`）接口。
@@ -26,14 +26,14 @@ cd ../desktop && pnpm install
 
 ## 二、测试运行与构建安装包
 
-### 1. 本地桌面壳试运行（Debug，自动编译 `web/dist` + `aic-cli`）
+### 1. 本地桌面壳试运行（Debug，自动编译 `web/dist` + `aic-cli` + `aic-server`）
 
 ```bash
 just desktop-dev
 # 等价于：cd desktop && pnpm dev
 ```
 
-### 2. 构建正式安装包（Release，自动产出安装包并内置 `aic` CLI）
+### 2. 构建正式安装包（Release，自动产出安装包并内置 `aic-cli` 与 `aic-server`）
 
 ```bash
 just desktop-build
@@ -52,7 +52,7 @@ just desktop-build
 
 ---
 
-## 三、随附 `aic` CLI 与统一数据目录（`data_dir`）
+## 三、随附可执行文件（`aic-cli` / `aic-server`）与统一数据目录（`data_dir`）
 
 应用标识符为 `io.endfield.aic`。服务端与桌面端统一围绕**单一可读写数据根目录 `data_dir`** 工作：
 
@@ -68,12 +68,17 @@ just desktop-build
 | **Windows** | `%APPDATA%\io.endfield.aic\`（即 `C:\Users\<用户名>\AppData\Roaming\io.endfield.aic\`） |
 | **Linux** | `$XDG_DATA_HOME/io.endfield.aic/`（默认 `~/.local/share/io.endfield.aic/`） |
 
-### 2. 随附 `aic` CLI 位置
+### 2. 随附 `aic-cli` 与 `aic-server` 路径
 
-| 平台 | 随附 `aic` CLI 路径 |
-| :--- | :--- |
-| **macOS** | `Endfield AIC.app/Contents/MacOS/aic` |
-| **Windows (NSIS)** | `%LOCALAPPDATA%\Endfield AIC\aic.exe` |
-| **Linux (.deb/.rpm)** | `/usr/bin/aic`（或应用二进制同级目录） |
+安装包同时随附命令行工具 `aic-cli` 与独立 HTTP 服务 `aic-server`，保持与 crate 同名以便区分：
 
-> macOS 终端可直接软链：`ln -sf "/Applications/Endfield AIC.app/Contents/MacOS/aic" /usr/local/bin/aic`；Windows 可将安装目录加入用户 `PATH`。
+| 平台 | 随附 `aic-cli` 路径 | 随附 `aic-server` 路径 |
+| :--- | :--- | :--- |
+| **macOS** | `Endfield AIC.app/Contents/MacOS/aic-cli` | `Endfield AIC.app/Contents/MacOS/aic-server` |
+| **Windows (NSIS)** | `%LOCALAPPDATA%\Endfield AIC\aic-cli.exe` | `%LOCALAPPDATA%\Endfield AIC\aic-server.exe` |
+| **Linux (.deb/.rpm)** | `/usr/bin/aic-cli`（或应用二进制同级目录） | `/usr/bin/aic-server`（或应用二进制同级目录） |
+
+> macOS 终端可直接软链至 PATH：
+> `ln -sf "/Applications/Endfield AIC.app/Contents/MacOS/aic-cli" /usr/local/bin/aic-cli`
+> `ln -sf "/Applications/Endfield AIC.app/Contents/MacOS/aic-server" /usr/local/bin/aic-server`
+> Windows 可将安装目录加入用户 `PATH`。

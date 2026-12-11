@@ -1,6 +1,6 @@
 # endfield-aic
 
-《明日方舟：终末地》（Arknights: Endfield）工业区（AIC）**产线规划与 2D 摆放离散仿真工具**（纯 Rust 工作区）。
+《明日方舟：终末地》（Arknights: Endfield）工业区（AIC）**产线规划、2D 蓝图检视与多基地离散仿真工具**（Rust 核心/CLI/服务 + React/PixiJS 前端 + Tauri 2 独立桌面壳）。
 
 ---
 
@@ -18,6 +18,10 @@
    - **蓝图一键验厂（`sim`）**：从蓝图装配初始存档并驱动 `aic-sim` 执行 2Hz 离散仿真，可选通过 `--save-out` 导出推进后的存档。
 4. **地区存档与离散仿真引擎（`aic sim`）**：
    - 不依赖蓝图插件，直接围绕地区存档（`RegionSave`）执行 `run`（存档 → 仿真 → 新存档，支持断点续跑与手工编辑后鲁棒恢复）、`check`、`preview` 与 `info`。
+5. **Web 2D 蓝图检视器与独立桌面壳（`aic-server` + `web/` + `desktop/`）**：
+   - `aic-server` 作为极薄 HTTP 领域接口服务，统一围绕单一可读写根目录 `data_dir` 工作，直接暴露原生静态目录、蓝图装配存档与静态校验报告，并可选托管前端静态产物；
+   - `web/` 基于 React + PixiJS 8 提供终末地亮色 2D 俯视蓝图检视器，支持地区/基地切换、双层图层显隐、管道专注模式、建筑/物流选检与静态链路高亮，并抽象统一视口契约与高频帧缓冲区以平滑衔接后续实时仿真与 3D 视图；
+   - `desktop/` 基于 Tauri 2 提供隔离于主工作区的独立桌面交付壳，进程内运行 `aic-server` 并随包交付 `web/dist` 与 `aic-cli` / `aic-server` 独立可执行文件。
 
 ---
 
@@ -48,6 +52,14 @@ cargo run --release -p aic-cli -- bp sim blueprints/wuling --duration 24h --save
 cargo run -p aic-cli -- sim info wuling_24h.save.json
 cargo run -p aic-cli -- sim preview wuling_24h.save.json
 cargo run --release -p aic-cli -- sim run wuling_24h.save.json --duration 12h --save-out wuling_36h.save.json
+
+# 6. 启动本地 Web 2D 蓝图检视器（两个终端分别运行，或用 just）
+just server                                          # http://127.0.0.1:3001
+just web                                             # 首次需先 cd web && pnpm install
+
+# 7. 运行或打包独立 Tauri 2 桌面端（详情见 desktop/README.md）
+just desktop-dev
+just desktop-build
 ```
 
 ### TOML 场景配置结构示例
@@ -87,7 +99,9 @@ endfield-aic/
 │   ├── aic-sim/        # 地区存档、基地实体校验、双层空间快照与 2Hz 离散仿真内核
 │   ├── aic-blueprint/  # 独立蓝图插件层（相对坐标模板、旋转/框选提取/落位成存档）
 │   ├── aic-cli/        # 命令行入口（data / plan / blueprint(bp) / sim）
-│   └── aic-server/     # REST / WebSocket + SQLite 服务（Phase 3）
+│   └── aic-server/     # 极薄 HTTP 领域接口与可选静态托管服务（统一 data_dir）
+├── web/            # React + PixiJS 8 前端 2D 俯视蓝图检视器
+├── desktop/        # 独立 Tauri 2 桌面交付壳（排除于主工作区之外，内嵌 aic-server + 前端，并随附 aic-cli / aic-server）
 └── docs/           # 路线图、架构设计、机制分析与人工维护的游戏参考表
 ```
 

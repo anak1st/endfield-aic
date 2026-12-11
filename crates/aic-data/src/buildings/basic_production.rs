@@ -28,7 +28,7 @@ const PORTS_3X3_REFINING: &[PortDef] = &[
     belt_out(2, 2, Direction::South),
 ];
 
-/// 塑型机（3×3）：北 3 带入、南 3 带出；气体模式额外西侧 `(0,1) W` 管入。
+/// 塑形机（3×3）：北 3 带入、南 3 带出；气体模式额外西侧 `(0,1) W` 管入。
 const PORTS_3X3_MOULDING: &[PortDef] = &[
     belt_in(0, 0, Direction::North),
     belt_in(1, 0, Direction::North),
@@ -116,7 +116,7 @@ pub const BASIC_PRODUCTION_BUILDINGS: &[BuildingDef] = &[
     },
     BuildingDef {
         id: BuildingId::MouldingUnit,
-        name: "塑型机",
+        name: "塑形机",
         category: BuildingCategory::BasicProduction,
         introduced_in: GameVersion::V1_0,
         modes: MODES_NORMAL_GAS,
