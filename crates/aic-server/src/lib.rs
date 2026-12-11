@@ -17,8 +17,15 @@ use tower_http::trace::TraceLayer;
 /// 服务端共享配置态。
 #[derive(Debug, Clone)]
 pub struct AppState {
-    /// 蓝图根目录路径（下辖 `<region>/<zone>.json`）。
-    pub blueprints_dir: PathBuf,
+    /// 可读写数据根目录（内部蓝图默认位于 `<data_dir>/blueprints/<region>/`）。
+    pub data_dir: PathBuf,
+}
+
+impl AppState {
+    /// 返回数据目录下的蓝图子目录路径。
+    pub fn blueprints_dir(&self) -> PathBuf {
+        self.data_dir.join("blueprints")
+    }
 }
 
 /// 构建带跨域与请求日志中间件的纯 API Axum 路由。
@@ -51,16 +58,15 @@ mod tests {
 
     use super::{AppState, build_router};
 
-    fn workspace_blueprints_dir() -> PathBuf {
+    fn workspace_root() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("..")
             .join("..")
-            .join("blueprints")
     }
 
     async fn get_json(uri: &str) -> (StatusCode, Value) {
         let app = build_router(AppState {
-            blueprints_dir: workspace_blueprints_dir(),
+            data_dir: workspace_root(),
         });
         let resp = app
             .oneshot(

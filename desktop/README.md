@@ -52,26 +52,28 @@ just desktop-build
 
 ---
 
-## 三、随附 `aic` CLI 与两类数据目录位置
+## 三、随附 `aic` CLI 与统一数据目录（`data_dir`）
 
-应用标识符为 `io.endfield.aic`，严格区分**随包内置只读资源**与**用户可写数据目录**：
+应用标识符为 `io.endfield.aic`。服务端与桌面端统一围绕**单一可读写数据根目录 `data_dir`** 工作：
 
-### 1. 随包内置只读资源与随附 `aic` CLI（安装目录，升级时覆盖，切勿手改）
+### 1. 可读写数据目录 `data_dir`（所有蓝图与后续持久化数据统一读写此处）
 
-| 平台 | 随附 `aic` CLI 位置 | 内置蓝图（`blueprints/`）与前端（`web_dist/`） |
-| :--- | :--- | :--- |
-| **macOS** | `Endfield AIC.app/Contents/MacOS/aic` | `Endfield AIC.app/Contents/Resources/{blueprints,web_dist}` |
-| **Windows (NSIS)** | `%LOCALAPPDATA%\Endfield AIC\aic.exe` | `%LOCALAPPDATA%\Endfield AIC\{blueprints,web_dist}` |
-| **Linux (.deb/.rpm)** | `/usr/bin/aic`（或应用二进制同级目录） | `/usr/lib/Endfield AIC/{blueprints,web_dist}` |
+- **打包安装运行**：默认使用各平台标准应用数据目录；首次启动时若目录下尚无 `blueprints/`，会自动将随安装包携带的默认蓝图拷贝一份进来作为初始可写数据（升级与重装不会覆盖已修改内容）；
+- **开发源码运行**（`just desktop-dev`）：默认直接使用仓库根目录；
+- **自定义覆写**：支持通过环境变量 `AIC_DATA_DIR` 指定任意可读写目录。
 
-> macOS 终端可直接软链：`ln -sf "/Applications/Endfield AIC.app/Contents/MacOS/aic" /usr/local/bin/aic`；Windows 可将安装目录加入用户 `PATH`。
-
-### 2. 用户可写数据目录（由 Tauri `app_data_dir` 自动创建，升级保留）
-
-首次启动时会自动初始化 `saves/`（地区存档）、`blueprints/`（用户自定义蓝图）、`textures/`（本地贴图包）三个子目录：
-
-| 平台 | 用户数据根目录（`app_data_dir`） |
+| 平台 | 默认 `data_dir` 位置（安装态） |
 | :--- | :--- |
 | **macOS** | `~/Library/Application Support/io.endfield.aic/` |
 | **Windows** | `%APPDATA%\io.endfield.aic\`（即 `C:\Users\<用户名>\AppData\Roaming\io.endfield.aic\`） |
 | **Linux** | `$XDG_DATA_HOME/io.endfield.aic/`（默认 `~/.local/share/io.endfield.aic/`） |
+
+### 2. 随附 `aic` CLI 位置
+
+| 平台 | 随附 `aic` CLI 路径 |
+| :--- | :--- |
+| **macOS** | `Endfield AIC.app/Contents/MacOS/aic` |
+| **Windows (NSIS)** | `%LOCALAPPDATA%\Endfield AIC\aic.exe` |
+| **Linux (.deb/.rpm)** | `/usr/bin/aic`（或应用二进制同级目录） |
+
+> macOS 终端可直接软链：`ln -sf "/Applications/Endfield AIC.app/Contents/MacOS/aic" /usr/local/bin/aic`；Windows 可将安装目录加入用户 `PATH`。

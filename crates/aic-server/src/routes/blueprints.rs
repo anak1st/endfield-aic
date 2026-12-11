@@ -75,7 +75,7 @@ pub async fn list_blueprints(
 ) -> Result<Json<Vec<BlueprintRegionSummary>>, ApiError> {
     let mut regions = Vec::new();
     for region_def in CATALOG.regions() {
-        let dir = state.blueprints_dir.join(region_def.id.as_str());
+        let dir = state.blueprints_dir().join(region_def.id.as_str());
         if !dir.is_dir() {
             continue;
         }
@@ -126,7 +126,7 @@ pub async fn get_region_blueprint(
 ) -> Result<Json<RegionBlueprintResponse>, ApiError> {
     let region = RegionId::from_slug(&region_slug)
         .ok_or_else(|| ApiError::BadRequest(format!("未知地区标识：{region_slug}")))?;
-    let dir = state.blueprints_dir.join(region.as_str());
+    let dir = state.blueprints_dir().join(region.as_str());
     if !dir.is_dir() {
         return Err(ApiError::NotFound(format!(
             "未找到地区 {} 的蓝图目录：{}",
