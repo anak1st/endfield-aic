@@ -76,11 +76,11 @@ export function Select({
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          'inline-flex h-7 items-center justify-between gap-2 rounded-[2px] border border-border bg-background/70 px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent/80 cursor-pointer',
+          'inline-flex h-7 items-center justify-between gap-2 rounded-[2px] border border-border bg-background/70 px-2 text-xs font-medium text-foreground transition-colors hover:bg-accent/80 cursor-pointer',
           open && 'border-foreground/45 bg-card',
         )}
       >
-        <span className="flex min-w-0 items-center gap-1.5">
+        <span className="flex min-w-0 items-center gap-2">
           {selected?.swatchCss && (
             <span
               className="h-1.5 w-1.5 shrink-0"
@@ -121,7 +121,7 @@ export function Select({
                   setOpen(false);
                 }}
                 className={cn(
-                  'flex w-full items-center justify-between gap-5 rounded-[1px] px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer',
+                  'flex w-full items-center justify-between gap-4 rounded-[1px] px-2 py-2 text-left text-xs transition-colors cursor-pointer',
                   active
                     ? 'bg-accent font-medium text-foreground'
                     : 'text-foreground/80 hover:bg-muted/80 hover:text-foreground',
@@ -139,7 +139,7 @@ export function Select({
                     <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-destructive" />
                   )}
                 </span>
-                <span className="flex shrink-0 items-center gap-1.5">
+                <span className="flex shrink-0 items-center gap-2">
                   {opt.meta && (
                     <span className="font-mono-tech text-3xs text-muted-foreground">
                       {opt.meta}

@@ -3,9 +3,9 @@
  */
 
 import { ArrowDownLeft, ArrowUpRight, GitBranch, X } from 'lucide-react';
-import { Badge } from '@/ui/badge';
-import { Button } from '@/ui/button';
-import { ScrollArea } from '@/ui/scroll-area';
+import { Badge } from '@/ui/Badge';
+import { Button } from '@/ui/Button';
+import { ScrollArea } from '@/ui/ScrollArea';
 import { buildingIconUrl, itemIconUrl } from '@/domain/catalog';
 import type { ResolvedBaseLayout, ResolvedBuilding } from '@/domain/geometry';
 import { CATEGORY_STYLES, directionZh, modeZh } from '@/domain/palette';
@@ -15,7 +15,7 @@ import {
   traceConnectedChain,
 } from '@/domain/topology';
 import type { ItemDef, SelectionRef } from '@/domain/types';
-import { KVRow, describeSelectionRef } from './shared';
+import { KVRow, describeSelectionRef } from './Shared';
 
 interface BuildingDetailProps {
   building: ResolvedBuilding;
@@ -54,10 +54,10 @@ export function BuildingDetail({
           : '0 W';
 
   return (
-    <aside className="flex w-[312px] shrink-0 flex-col border-l border-border bg-card">
-      <div className="border-b border-border px-3.5 py-2.5">
+    <aside className="flex h-full w-full flex-col">
+      <div className="border-b border-border px-3 py-2">
         <div className="flex items-start justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-2">
             {b.def.id !== 'water_purifier_node' ? (
               <img
                 src={buildingIconUrl(b.def.id)}
@@ -70,7 +70,7 @@ export function BuildingDetail({
               </div>
             )}
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2">
                 <span
                   className="h-2.5 w-2.5 shrink-0"
                   style={{ backgroundColor: catStyle.accentCss }}
@@ -88,7 +88,7 @@ export function BuildingDetail({
             <X className="h-3.5 w-3.5" />
           </Button>
         </div>
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        <div className="mt-2 flex flex-wrap items-center gap-2">
           <Badge variant="secondary">{catStyle.label}</Badge>
           <Badge variant="outline">{modeZh(b.mode)}模式</Badge>
           {b.disabled && <Badge variant="secondary">手动停机</Badge>}
@@ -97,7 +97,7 @@ export function BuildingDetail({
       </div>
 
       <ScrollArea className="flex-1">
-        <div className="space-y-4 p-3.5">
+        <div className="space-y-4 p-3">
           {/* 几何与运行参数 */}
           <section>
             <div className="mb-1 flex items-center justify-between">
@@ -164,7 +164,7 @@ export function BuildingDetail({
           {/* 物理端口连通明细 */}
           {b.ports.length > 0 && (
             <section>
-              <div className="mb-1.5 flex items-center justify-between">
+              <div className="mb-2 flex items-center justify-between">
                 <span className="font-mono-tech text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
                   PORTS // 物理端口 ({b.ports.length})
                 </span>
@@ -185,9 +185,9 @@ export function BuildingDetail({
                   return (
                     <div
                       key={`${p.portIndex}-${p.x}-${p.y}-${p.dir}`}
-                      className="flex items-center justify-between gap-2 rounded-[2px] border border-border bg-background/60 px-2 py-1.5 text-2xs"
+                      className="flex items-center justify-between gap-2 rounded-[2px] border border-border bg-background/60 px-2 py-2 text-2xs"
                     >
-                      <div className="flex min-w-0 items-center gap-1.5">
+                      <div className="flex min-w-0 items-center gap-2">
                         <Badge
                           variant={p.kind === 'pipe' ? 'secondary' : 'outline'}
                           className="px-1 py-0 text-3xs"
@@ -221,7 +221,7 @@ export function BuildingDetail({
           {/* 邻接链路摘要 */}
           {(chain.upstream.size > 0 || chain.downstream.size > 0) && (
             <section>
-              <span className="font-mono-tech mb-1.5 block text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <span className="font-mono-tech mb-2 block text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
                 TRACE // 邻接链路
               </span>
               <div className="space-y-2 text-2xs">
@@ -241,7 +241,7 @@ export function BuildingDetail({
                               key={k}
                               type="button"
                               onClick={() => onJumpTo(ref)}
-                              className="rounded-[2px] border border-emerald-700/25 bg-emerald-50 px-1.5 py-0.5 text-3xs text-emerald-900 hover:bg-emerald-100 cursor-pointer"
+                              className="rounded-[2px] border border-emerald-700/25 bg-emerald-50 px-2 py-0.5 text-3xs text-emerald-900 hover:bg-emerald-100 cursor-pointer"
                             >
                               {describeSelectionRef(layout, ref)}
                             </button>
@@ -266,7 +266,7 @@ export function BuildingDetail({
                               key={k}
                               type="button"
                               onClick={() => onJumpTo(ref)}
-                              className="rounded-[2px] border border-orange-700/25 bg-orange-50 px-1.5 py-0.5 text-3xs text-orange-900 hover:bg-orange-100 cursor-pointer"
+                              className="rounded-[2px] border border-orange-700/25 bg-orange-50 px-2 py-0.5 text-3xs text-orange-900 hover:bg-orange-100 cursor-pointer"
                             >
                               {describeSelectionRef(layout, ref)}
                             </button>

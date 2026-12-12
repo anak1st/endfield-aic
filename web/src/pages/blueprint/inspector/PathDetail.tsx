@@ -3,13 +3,13 @@
  */
 
 import { ArrowDownLeft, ArrowUpRight, GitBranch, X } from 'lucide-react';
-import { Button } from '@/ui/button';
-import { ScrollArea } from '@/ui/scroll-area';
+import { Button } from '@/ui/Button';
+import { ScrollArea } from '@/ui/ScrollArea';
 import type { ResolvedBaseLayout, ResolvedPath } from '@/domain/geometry';
 import { directionZh } from '@/domain/palette';
 import type { PathConnectionInfo } from '@/domain/topology';
 import type { SelectionRef } from '@/domain/types';
-import { KVRow, describeSelectionRef } from './shared';
+import { KVRow, describeSelectionRef } from './Shared';
 
 interface PathDetailProps {
   isPipe: boolean;
@@ -36,8 +36,8 @@ export function PathDetail({
   const last = seg.cells[seg.cells.length - 1];
 
   return (
-    <aside className="flex w-[312px] shrink-0 flex-col border-l border-border bg-card">
-      <div className="border-b border-border px-3.5 py-2.5">
+    <aside className="flex h-full w-full flex-col">
+      <div className="border-b border-border px-3 py-2">
         <div className="flex items-start justify-between gap-2">
           <div>
             <h2 className="text-sm font-semibold text-foreground">
@@ -54,7 +54,7 @@ export function PathDetail({
       </div>
 
       <ScrollArea className="flex-1">
-        <div className="space-y-4 p-3.5">
+        <div className="space-y-4 p-3">
           <div className="flex items-center justify-between">
             <span className="font-mono-tech text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
               PATH // 路径几何与对接

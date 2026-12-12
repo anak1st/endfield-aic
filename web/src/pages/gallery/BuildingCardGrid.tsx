@@ -2,7 +2,7 @@
  * 建筑素材三图对照卡片网格：图标、原始俯视图、2D 矢量重绘图。
  */
 
-import { Badge } from '@/ui/badge';
+import { Badge } from '@/ui/Badge';
 import {
   buildingIconUrl,
   buildingTopDownRefUrl,
@@ -35,7 +35,7 @@ export function BuildingCardGrid({
             key={b.id}
             type="button"
             onClick={() => onSelect(b)}
-            className={`flex flex-col border bg-card p-2.5 text-left transition-colors cursor-pointer ${
+            className={`flex flex-col border bg-card p-2 text-left transition-colors cursor-pointer ${
               active
                 ? 'border-foreground shadow-[inset_0_0_0_1.5px_var(--signal)]'
                 : 'border-border hover:border-foreground/40'
@@ -43,7 +43,7 @@ export function BuildingCardGrid({
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-2">
                   <span
                     className="h-2 w-2 shrink-0"
                     style={{ backgroundColor: catStyle.accentCss }}
@@ -65,7 +65,7 @@ export function BuildingCardGrid({
             </div>
 
             {/* 三块对照：图标 / 俯视图 / 重绘图 */}
-            <div className="mt-2 grid grid-cols-3 gap-1.5">
+            <div className="mt-2 grid grid-cols-3 gap-2">
               <div className="flex flex-col">
                 <div
                   className="flex aspect-square items-center justify-center overflow-hidden border border-border/80 p-1"
@@ -121,7 +121,7 @@ export function BuildingCardGrid({
               </div>
             </div>
 
-            <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-border/60 pt-1.5 text-3xs text-muted-foreground">
+            <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-border/60 pt-2 text-3xs text-muted-foreground">
               <span>{catStyle.label}</span>
               <span>·</span>
               <span>{b.modes.map(modeZh).join('/')}</span>

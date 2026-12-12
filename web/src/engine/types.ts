@@ -22,6 +22,8 @@ export interface BaseViewportProps {
   layers: LayerVisibility;
   selection: SelectionRef | null;
   traceEnabled: boolean;
+  /** 视图旋转角（度，90° 整数倍）；几何数据本身不旋转。 */
+  viewRotation: number;
   cameraCommand: CameraCommand | null;
   onSelect: (ref: SelectionRef | null) => void;
   onHover: (info: HoverInfo | null) => void;

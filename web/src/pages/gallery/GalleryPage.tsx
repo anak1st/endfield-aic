@@ -1,11 +1,12 @@
 /**
- * 素材图鉴主视图：与蓝图工作区保持完全一致的“左侧主内容区 + 右侧可收起 312px 检视面板”双栏骨架。
+ * 素材图鉴主视图：与蓝图工作区保持完全一致的“左侧主内容区 + 右侧可收起检视面板”双栏骨架。
  *
  * 分类切换与关键词检索已上提至全局 `TopBar`，消除两个一级标签页之间的顶部结构割裂感。
  */
 
 import { useMemo } from 'react';
-import { ScrollArea } from '@/ui/scroll-area';
+import { ScrollArea } from '@/ui/ScrollArea';
+import { SidePanel } from '@/ui/SidePanel';
 import { useWorkspaceStore } from '@/shell/workspaceStore';
 import { AssetDetailDrawer } from './AssetDetailDrawer';
 import { BuildingCardGrid } from './BuildingCardGrid';
@@ -55,7 +56,7 @@ export function GalleryPage() {
     });
   }, [catalog, itemCat, normalizedQuery]);
 
-  // 默认选中当前筛选列表第一项，右侧固定宽度 312px 检视面板不会因点击卡片引起网格重排
+  // 默认选中当前筛选列表第一项；右侧检视面板宽度由 `--layout-inspector` 统一提供，点击卡片不会引起网格重排
   const activeBuilding =
     tab === 'buildings'
       ? (filteredBuildings.find((b) => b.id === selectedBuildingId) ??
@@ -81,7 +82,7 @@ export function GalleryPage() {
   return (
     <div className="flex h-full min-h-0 flex-1 overflow-hidden bg-background">
       <ScrollArea className="flex-1">
-        <div className="p-4">
+        <div key={tab} className="aic-fade-swap p-4">
           {tab === 'buildings' ? (
             <BuildingCardGrid
               buildings={filteredBuildings}
@@ -98,9 +99,12 @@ export function GalleryPage() {
         </div>
       </ScrollArea>
 
-      {inspectorOpen && (
+      <SidePanel
+        open={inspectorOpen}
+        contentKey={activeItem?.id ?? activeBuilding?.id ?? 'none'}
+      >
         <AssetDetailDrawer building={activeBuilding} item={activeItem} />
-      )}
+      </SidePanel>
     </div>
   );
 }

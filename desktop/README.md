@@ -93,12 +93,12 @@ just desktop-build
 just icons      # 等价于 python3 scripts/make_icons.py，需先 pip install Pillow
 ```
 
-脚本从 `web/public/assets/icons/items/cuprium_bright_cube.webp` 取立方体原画（保留原画柔和投影），按 macOS 母版的白底配方（竖向近白渐变 + 22.5% 圆角半径，对齐 Apple 824 网格的 185.4/824）重新绘制底板，再按各平台外壳的渲染方式分别产出：
+脚本从 `web/public/assets/icons/items/cuprium_bright_cube.webp` 取立方体原画（保留原画柔和投影），按 macOS 母版的白底配方（近白渐变底板 + 圆角留白）重新绘制，再按各平台外壳的渲染方式分别产出：
 
 | 产物 | 用途与说明 |
 | :--- | :--- |
-| `icon.ico` | Windows 可执行文件与窗口图标来源；16/20/24/32/40/48/64/96/128/256 共 10 帧，覆盖 100%~400% 缩放下的标题栏、任务栏与资源管理器；≤64px 用 32 位 BMP 帧（自带透明掩码）并做一次预乘空间轻锐化，128/256 用 PNG 帧压缩体积 |
-| `16x16.png` ~ `256x256.png` / `128x128@2x.png` / `icon.png` | Linux hicolor 主题按尺寸取用（Tauri 按 PNG 实际尺寸安装到 `hicolor/{宽}x{高}/apps/`）；`icon.png` 放在 `bundle.icon` 首位，因为 Tauri 取列表里**第一个 `.png`** 作为 Unix 默认窗口图标，512px 的这份最合适 |
-| `app-icon.png` / `icon.icns` | macOS 应用图标及其 1024 母版：已符合 Apple 规范（1024 画布、824 圆角底板、圆角半径 185.4），且为 1024 原生清晰度，脚本不再重采样 |
+| `icon.ico` | Windows 可执行文件与窗口图标来源；内嵌从 16px 到 256px 的多档帧，覆盖标题栏、任务栏与资源管理器在不同缩放下的取用；小尺寸帧用位图格式、大尺寸帧用 PNG 压缩体积 |
+| `16x16.png` ~ `256x256.png` / `128x128@2x.png` / `icon.png` | Linux hicolor 主题按尺寸取用（Tauri 按 PNG 实际尺寸安装到 `hicolor/{宽}x{高}/apps/`）；`icon.png` 放在 `bundle.icon` 首位，因为 Tauri 取列表里第一个 `.png` 作为 Unix 默认窗口图标 |
+| `app-icon.png` / `icon.icns` | macOS 应用图标及其母版：已符合 Apple 规范（保留留白网格与圆角底板），且为原生清晰度，脚本不再重采样 |
 
-平台差异说明：macOS 要求图标自带 824/1024 的留白网格，而 Windows 任务栏、标题栏与资源管理器都按整块画布铺满渲染，因此 Windows/Linux 的底板贴满画布、立方体占底板 82%，小尺寸帧也不会退化成带灰色投影边距的白方块。重新生成后需重新打包安装，Windows 图标缓存不会立即刷新。
+平台差异说明：macOS 要求图标自带留白网格，而 Windows 任务栏、标题栏与资源管理器都按整块画布铺满渲染，因此 Windows/Linux 的底板贴满画布，小尺寸帧也不会退化成带灰色投影边距的白方块。重新生成后需重新打包安装，Windows 图标缓存不会立即刷新。

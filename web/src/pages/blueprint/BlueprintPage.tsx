@@ -2,17 +2,14 @@
  * 蓝图检视工作区装配：承载可替换视口渲染器、悬浮 HUD、右侧检视面板及连接错误/加载态。
  */
 
-import { Button } from '@/ui/button';
+import { Button } from '@/ui/Button';
+import { SidePanel } from '@/ui/SidePanel';
 import { ViewportHud } from '@/pages/blueprint/ViewportHud';
 import { InspectorPanel } from '@/pages/blueprint/inspector/InspectorPanel';
 import { TopDownViewport } from '@/engine/TopDownViewport';
 import { useWorkspaceStore } from '@/shell/workspaceStore';
 
-interface BlueprintPageProps {
-  visible: boolean;
-}
-
-export function BlueprintPage({ visible }: BlueprintPageProps) {
+export function BlueprintPage() {
   const loading = useWorkspaceStore((s) => s.loading);
   const error = useWorkspaceStore((s) => s.error);
   const layout = useWorkspaceStore((s) => s.activeLayout);
@@ -21,6 +18,7 @@ export function BlueprintPage({ visible }: BlueprintPageProps) {
   const layers = useWorkspaceStore((s) => s.layers);
   const selection = useWorkspaceStore((s) => s.selection);
   const traceEnabled = useWorkspaceStore((s) => s.traceEnabled);
+  const viewRotation = useWorkspaceStore((s) => s.viewRotation);
   const inspectorOpen = useWorkspaceStore((s) => s.inspectorOpen);
   const cameraCommand = useWorkspaceStore((s) => s.cameraCommand);
 
@@ -29,20 +27,16 @@ export function BlueprintPage({ visible }: BlueprintPageProps) {
   const setZoomPercent = useWorkspaceStore((s) => s.setZoomPercent);
 
   return (
-    <div
-      className={
-        visible ? 'flex min-h-0 min-w-0 flex-1 overflow-hidden' : 'hidden'
-      }
-    >
+    <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
       <div className="relative min-w-0 flex-1">
         {error ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-            <div className="max-w-md border border-border bg-card p-5 text-left">
+            <div className="max-w-md border border-border bg-card p-4 text-left">
               <div className="font-mono-tech text-2xs font-semibold uppercase tracking-wider text-destructive">
                 CONNECTION ERROR // 接口连接失败
               </div>
               <p className="mt-2 text-xs text-muted-foreground">{error}</p>
-              <p className="font-mono-tech mt-3 bg-muted px-2.5 py-1.5 text-2xs text-foreground">
+              <p className="font-mono-tech mt-3 bg-muted px-2 py-2 text-2xs text-foreground">
                 just server
               </p>
               <div className="mt-3">
@@ -65,6 +59,7 @@ export function BlueprintPage({ visible }: BlueprintPageProps) {
               layers={layers}
               selection={selection}
               traceEnabled={traceEnabled}
+              viewRotation={viewRotation}
               cameraCommand={cameraCommand}
               onSelect={setSelection}
               onHover={setHover}
@@ -79,7 +74,12 @@ export function BlueprintPage({ visible }: BlueprintPageProps) {
         )}
       </div>
 
-      {inspectorOpen && <InspectorPanel />}
+      <SidePanel
+        open={inspectorOpen}
+        contentKey={selection ? `${selection.type}:${selection.index}` : 'overview'}
+      >
+        <InspectorPanel />
+      </SidePanel>
     </div>
   );
 }

@@ -1,30 +1,47 @@
 /**
  * PixiJS 8 2D 工程俯视画布组件。
  *
- * 专注 PixiJS 生命周期、分层挂载与指针/滚轮事件桥接；
- * 具体图层绘制见 `layers/`，几何换算与命中检测见 `interaction.ts`。
+ * 专注 PixiJS 生命周期、分层挂载与指针 / 滚轮事件桥接；
+ * 图层绘制见 `layers/`，相机与坐标换算见 `camera.ts`，命中检测见 `interaction.ts`。
+ *
+ * 渲染层次：`world`（平移 + 缩放）→ `rotator`（轴心 = 当前视图中心，旋转）→ 各几何图层。
+ * 视图旋转只在 90° 整数倍之间切换，过渡期间锁定指针与滚轮操作，终态严格轴对齐；
+ * 旋转层内的文字统一反向旋转保持正立，避免 90° / 180° 时出现侧躺或倒立。
  */
 
-import { Application, Container, Graphics } from 'pixi.js';
+import { Application, Container, Graphics, Text } from 'pixi.js';
 import { useEffect, useRef } from 'react';
 import { CANVAS_PALETTE } from '@/domain/palette';
 import type { BaseViewportProps } from '@/engine/types';
 import { simFrameBuffer } from '@/domain/simBuffer';
 import {
+  type Camera,
   MAX_SCALE,
   MIN_SCALE,
-  buildHoverInfo,
-  computeFitCamera,
-  computeFocusCamera,
-  hitTestCell,
-  screenToGridCell,
-} from './interaction';
+  fitCamera,
+  focusCamera,
+  panCamera,
+  screenToGrid,
+  shortestAngleDelta,
+  worldPosition,
+  zoomCameraAt,
+} from './camera';
+import { buildHoverInfo, hitTestCell } from './interaction';
 import { buildGroundBuildingsLayer, buildPortsLayer } from './layers/buildingLayer';
 import { buildGridLayer, type GridLayerHandle } from './layers/gridLayer';
 import { buildBeltsLayer, buildPipesLayer } from './layers/logisticsLayer';
 import { buildOverlayLayer } from './layers/overlayLayer';
 import { CELL_SIZE } from './layers/primitives';
 import { buildEnvironmentLayer, buildPowerLayer } from './layers/zoneLayer';
+import { createTween, easeOutCubic } from './tween';
+
+const DEG = Math.PI / 180;
+
+/** 视图旋转过渡时长（毫秒）。 */
+const ROTATION_DURATION = 320;
+
+/** 面板收放等尺寸变化后，自动适配相机的去抖等待时长（毫秒）。 */
+const RESIZE_FIT_DELAY = 180;
 
 /** 按当前 props 重建静态底图、区域覆盖、建筑与双层物流图层，并返回动态网格控制句柄。 */
 function populateStaticLayers(
@@ -59,6 +76,19 @@ function populateStaticLayers(
   return gridHandle;
 }
 
+/** 递归收集容器内的全部文字节点，供视图旋转时统一反向旋转。 */
+function collectTexts(container: Container, out: Text[]): void {
+  for (const child of container.children) {
+    if (child instanceof Text) {
+      out.push(child);
+      continue;
+    }
+    if (child instanceof Container) {
+      collectTexts(child, out);
+    }
+  }
+}
+
 export function TopDownViewport(props: BaseViewportProps) {
   const {
     layout,
@@ -68,19 +98,145 @@ export function TopDownViewport(props: BaseViewportProps) {
     selection,
     traceEnabled,
     cameraCommand,
+    viewRotation,
   } = props;
 
   const hostRef = useRef<HTMLDivElement | null>(null);
   const appRef = useRef<Application | null>(null);
   const worldRef = useRef<Container | null>(null);
+  const rotatorRef = useRef<Container | null>(null);
   const staticRootRef = useRef<Container | null>(null);
   const gridHandleRef = useRef<GridLayerHandle | null>(null);
   const overlayRootRef = useRef<Container | null>(null);
   const hoverCellRef = useRef<[number, number] | null>(null);
   const userMovedCameraRef = useRef(false);
+  const animatingRef = useRef(false);
+  const uprightTextsRef = useRef<Text[]>([]);
+  const resizeFitTimerRef = useRef<number | null>(null);
+  const tweenRef = useRef(createTween());
+  const cameraTweenRef = useRef(createTween());
+  const cameraRef = useRef<Camera | null>(null);
 
   const propsRef = useRef(props);
   propsRef.current = props;
+
+  /** 读取当前相机状态；尚未初始化时回退到基地中心与当前视图角度。 */
+  const readCamera = (): Camera => {
+    if (cameraRef.current) return cameraRef.current;
+    return {
+      centerX: (layout.width * CELL_SIZE) / 2,
+      centerY: (layout.height * CELL_SIZE) / 2,
+      scale: 1,
+      rotation: viewRotation,
+    };
+  };
+
+  /** 刷新文字集合：静态图层重建后调用。 */
+  const refreshUprightTexts = () => {
+    const staticRoot = staticRootRef.current;
+    if (!staticRoot) return;
+    const texts: Text[] = [];
+    collectTexts(staticRoot, texts);
+    uprightTextsRef.current = texts;
+    const rotator = rotatorRef.current;
+    if (rotator) {
+      for (const text of texts) text.rotation = -rotator.rotation;
+    }
+  };
+
+  /** 将相机状态应用到渲染容器，并同步网格线宽补偿、文字正立与缩放读数。 */
+  const applyCamera = (camera: Camera, notifyZoom = true) => {
+    const host = hostRef.current;
+    const world = worldRef.current;
+    const rotator = rotatorRef.current;
+    if (!host || !world || !rotator) return;
+    const rect = host.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    cameraRef.current = camera;
+    const [px, py] = worldPosition(camera, rect.width, rect.height);
+    world.position.set(px, py);
+    world.scale.set(camera.scale);
+    // 旋转轴心取当前视图中心：平移、缩放之后转动视图仍绕用户正在看的位置旋转
+    rotator.position.set(camera.centerX, camera.centerY);
+    rotator.pivot.set(camera.centerX, camera.centerY);
+    rotator.rotation = camera.rotation * DEG;
+    for (const text of uprightTextsRef.current) {
+      text.rotation = -rotator.rotation;
+    }
+    gridHandleRef.current?.updateScale(camera.scale);
+    if (notifyZoom) {
+      propsRef.current.onZoomChange(Math.round(camera.scale * 100));
+    }
+  };
+
+  /** 平滑过渡到目标相机状态（归位、聚焦、面板收放后的重适配共用）。 */
+  const animateCamera = (target: Camera, duration = 220) => {
+    const from = readCamera();
+    if (
+      Math.abs(from.centerX - target.centerX) < 0.01 &&
+      Math.abs(from.centerY - target.centerY) < 0.01 &&
+      Math.abs(from.scale - target.scale) < 1e-4 &&
+      Math.abs(from.rotation - target.rotation) < 1e-4
+    ) {
+      applyCamera(target);
+      return;
+    }
+    cameraTweenRef.current.start({
+      duration,
+      easing: easeOutCubic,
+      onUpdate: (t) => {
+        applyCamera(
+          {
+            centerX: from.centerX + (target.centerX - from.centerX) * t,
+            centerY: from.centerY + (target.centerY - from.centerY) * t,
+            scale: from.scale + (target.scale - from.scale) * t,
+            rotation: target.rotation,
+          },
+          false,
+        );
+      },
+      onDone: () => applyCamera(target),
+    });
+  };
+
+  /** 按当前视口尺寸与视图角度重新适配完整基地。 */
+  const fitView = (animated = true) => {
+    const host = hostRef.current;
+    if (!host) return;
+    const rect = host.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    const camera = fitCamera(
+      rect.width,
+      rect.height,
+      propsRef.current.layout,
+      readCamera().rotation,
+    );
+    if (animated) {
+      animateCamera(camera);
+    } else {
+      applyCamera(camera);
+    }
+    userMovedCameraRef.current = false;
+  };
+
+  /** 聚焦到指定网格坐标，并保持当前视图角度与缩放下限。 */
+  const focusOnCell = (gx: number, gy: number) => {
+    const host = hostRef.current;
+    if (!host) return;
+    const rect = host.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    const camera = focusCamera(
+      readCamera().scale,
+      gx,
+      gy,
+      readCamera().rotation,
+    );
+    animateCamera(camera);
+    userMovedCameraRef.current = true;
+  };
 
   const rebuildOverlay = () => {
     const overlayRoot = overlayRootRef.current;
@@ -98,37 +254,7 @@ export function TopDownViewport(props: BaseViewportProps) {
     );
   };
 
-  const fitView = () => {
-    const host = hostRef.current;
-    const world = worldRef.current;
-    if (!host || !world) return;
-    const rect = host.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-
-    const cam = computeFitCamera(rect.width, rect.height, propsRef.current.layout);
-    world.scale.set(cam.scale);
-    world.position.set(cam.x, cam.y);
-    gridHandleRef.current?.updateScale(cam.scale);
-    userMovedCameraRef.current = false;
-    propsRef.current.onZoomChange(Math.round(cam.scale * 100));
-  };
-
-  const focusOnCell = (gx: number, gy: number) => {
-    const host = hostRef.current;
-    const world = worldRef.current;
-    if (!host || !world) return;
-    const rect = host.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-
-    const cam = computeFocusCamera(rect.width, rect.height, world.scale.x, gx, gy);
-    world.scale.set(cam.scale);
-    world.position.set(cam.x, cam.y);
-    gridHandleRef.current?.updateScale(cam.scale);
-    userMovedCameraRef.current = true;
-    propsRef.current.onZoomChange(Math.round(cam.scale * 100));
-  };
-
-  // 1. 初始化 PixiJS 8 Application 与原生指针/滚轮交互
+  // 1. 初始化 PixiJS 8 Application 与原生指针 / 滚轮交互
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
@@ -141,25 +267,24 @@ export function TopDownViewport(props: BaseViewportProps) {
     let moved = false;
     let startX = 0;
     let startY = 0;
-    let originWorldX = 0;
-    let originWorldY = 0;
+    let dragStartCamera: Camera | null = null;
+
+    // 视图旋转过渡期间锁定全部画布操作，保证动画与命中检测的一致性
+    const locked = () => animatingRef.current;
 
     const onPointerDown = (e: PointerEvent) => {
+      if (locked()) return;
       if (e.button !== 0 && e.button !== 1) return;
-      const world = worldRef.current;
-      if (!world) return;
       dragging = true;
       moved = false;
       startX = e.clientX;
       startY = e.clientY;
-      originWorldX = world.position.x;
-      originWorldY = world.position.y;
+      dragStartCamera = readCamera();
       host.setPointerCapture(e.pointerId);
     };
 
     const onPointerMove = (e: PointerEvent) => {
-      const world = worldRef.current;
-      if (!world) return;
+      if (locked()) return;
 
       if (dragging) {
         const dx = e.clientX - startX;
@@ -168,15 +293,18 @@ export function TopDownViewport(props: BaseViewportProps) {
           moved = true;
           userMovedCameraRef.current = true;
         }
-        world.position.set(originWorldX + dx, originWorldY + dy);
+        if (dragStartCamera) {
+          cameraTweenRef.current.cancel();
+          applyCamera(panCamera(dragStartCamera, dx, dy), false);
+        }
         return;
       }
 
-      const cell = screenToGridCell(
+      const cell = screenToGrid(
         e.clientX,
         e.clientY,
         host.getBoundingClientRect(),
-        world,
+        readCamera(),
         propsRef.current.layout,
       );
       const prev = hoverCellRef.current;
@@ -196,28 +324,28 @@ export function TopDownViewport(props: BaseViewportProps) {
     const onPointerUp = (e: PointerEvent) => {
       if (!dragging) return;
       dragging = false;
+      dragStartCamera = null;
       if (host.hasPointerCapture(e.pointerId)) {
         host.releasePointerCapture(e.pointerId);
       }
-      if (!moved && e.button === 0 && worldRef.current) {
-        const cell = screenToGridCell(
-          e.clientX,
-          e.clientY,
-          host.getBoundingClientRect(),
-          worldRef.current,
-          propsRef.current.layout,
-        );
-        propsRef.current.onSelect(
-          cell
-            ? hitTestCell(
-                propsRef.current.layout,
-                propsRef.current.layers,
-                cell[0],
-                cell[1],
-              )
-            : null,
-        );
-      }
+      if (moved || locked() || e.button !== 0) return;
+      const cell = screenToGrid(
+        e.clientX,
+        e.clientY,
+        host.getBoundingClientRect(),
+        readCamera(),
+        propsRef.current.layout,
+      );
+      propsRef.current.onSelect(
+        cell
+          ? hitTestCell(
+              propsRef.current.layout,
+              propsRef.current.layers,
+              cell[0],
+              cell[1],
+            )
+          : null,
+      );
     };
 
     const onPointerLeave = () => {
@@ -229,41 +357,54 @@ export function TopDownViewport(props: BaseViewportProps) {
     };
 
     const onWheel = (e: WheelEvent) => {
+      if (locked()) return;
       e.preventDefault();
-      const world = worldRef.current;
-      if (!world) return;
       const rect = host.getBoundingClientRect();
-      const mx = e.clientX - rect.left;
-      const my = e.clientY - rect.top;
-      const oldScale = world.scale.x;
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const current = readCamera();
 
       let dy = e.deltaY;
       if (e.deltaMode === 1) dy *= 16;
       else if (e.deltaMode === 2) dy *= 100;
       dy = Math.max(-100, Math.min(100, dy));
       const sensitivity = e.ctrlKey ? 0.0075 : 0.0016;
-      const newScale = Math.max(
+      const nextScale = Math.max(
         MIN_SCALE,
-        Math.min(MAX_SCALE, oldScale * Math.exp(-dy * sensitivity)),
+        Math.min(MAX_SCALE, current.scale * Math.exp(-dy * sensitivity)),
       );
-      if (Math.abs(newScale - oldScale) < 1e-5) return;
+      if (Math.abs(nextScale - current.scale) < 1e-5) return;
 
-      const wx = (mx - world.position.x) / oldScale;
-      const wy = (my - world.position.y) / oldScale;
-      world.scale.set(newScale);
-      world.position.set(mx - wx * newScale, my - wy * newScale);
-      gridHandleRef.current?.updateScale(newScale);
+      cameraTweenRef.current.cancel();
+      applyCamera(
+        zoomCameraAt(
+          current,
+          e.clientX - rect.left,
+          e.clientY - rect.top,
+          rect.width,
+          rect.height,
+          nextScale,
+        ),
+        false,
+      );
       userMovedCameraRef.current = true;
-      propsRef.current.onZoomChange(Math.round(newScale * 100));
+      propsRef.current.onZoomChange(Math.round(nextScale * 100));
     };
 
     const resizeObserver = new ResizeObserver(() => {
-      if (appRef.current && host.clientWidth > 0 && host.clientHeight > 0) {
-        appRef.current.renderer.resize(host.clientWidth, host.clientHeight);
-        if (!userMovedCameraRef.current) {
-          fitView();
-        }
+      const currentApp = appRef.current;
+      if (!currentApp || host.clientWidth <= 0 || host.clientHeight <= 0) return;
+      currentApp.renderer.resize(host.clientWidth, host.clientHeight);
+      // 视口尺寸变化后按新尺寸重新落位相机，内容保持居中不跳动
+      applyCamera(readCamera(), false);
+      currentApp.render();
+      if (userMovedCameraRef.current || animatingRef.current) return;
+      if (resizeFitTimerRef.current !== null) {
+        window.clearTimeout(resizeFitTimerRef.current);
       }
+      resizeFitTimerRef.current = window.setTimeout(() => {
+        resizeFitTimerRef.current = null;
+        fitView();
+      }, RESIZE_FIT_DELAY);
     });
 
     (async () => {
@@ -286,15 +427,18 @@ export function TopDownViewport(props: BaseViewportProps) {
       appRef.current = app;
 
       const world = new Container();
+      const rotator = new Container();
       const staticRoot = new Container();
       const dynamicLayer = new Container();
       const overlayRoot = new Container();
       dynamicLayer.addChild(dynamicGraphics);
 
-      world.addChild(staticRoot, dynamicLayer, overlayRoot);
+      rotator.addChild(staticRoot, dynamicLayer, overlayRoot);
+      world.addChild(rotator);
       app.stage.addChild(world);
 
       worldRef.current = world;
+      rotatorRef.current = rotator;
       staticRootRef.current = staticRoot;
       overlayRootRef.current = overlayRoot;
 
@@ -316,6 +460,13 @@ export function TopDownViewport(props: BaseViewportProps) {
         }
       });
 
+      // 相机与视图旋转共用同一帧驱动
+      app.ticker.add(() => {
+        const now = performance.now();
+        tweenRef.current.update(now);
+        cameraTweenRef.current.update(now);
+      });
+
       host.addEventListener('pointerdown', onPointerDown);
       host.addEventListener('pointermove', onPointerMove);
       host.addEventListener('pointerup', onPointerUp);
@@ -328,13 +479,20 @@ export function TopDownViewport(props: BaseViewportProps) {
         propsRef.current,
         world.scale.x,
       );
+      refreshUprightTexts();
       rebuildOverlay();
-      fitView();
+      fitView(false);
     })();
 
     return () => {
       disposed = true;
+      tweenRef.current.cancel();
+      cameraTweenRef.current.cancel();
       resizeObserver.disconnect();
+      if (resizeFitTimerRef.current !== null) {
+        window.clearTimeout(resizeFitTimerRef.current);
+        resizeFitTimerRef.current = null;
+      }
       host.removeEventListener('pointerdown', onPointerDown);
       host.removeEventListener('pointermove', onPointerMove);
       host.removeEventListener('pointerup', onPointerUp);
@@ -345,9 +503,12 @@ export function TopDownViewport(props: BaseViewportProps) {
         appRef.current = null;
       }
       worldRef.current = null;
+      rotatorRef.current = null;
       staticRootRef.current = null;
       gridHandleRef.current = null;
       overlayRootRef.current = null;
+      uprightTextsRef.current = [];
+      cameraRef.current = null;
     };
   }, []);
 
@@ -361,6 +522,7 @@ export function TopDownViewport(props: BaseViewportProps) {
       propsRef.current,
       world.scale.x,
     );
+    refreshUprightTexts();
   }, [layout, topology, itemMap, layers]);
 
   // 3. 选中态或链路追踪变更时重绘覆盖层
@@ -368,9 +530,9 @@ export function TopDownViewport(props: BaseViewportProps) {
     rebuildOverlay();
   }, [layout, topology, selection, traceEnabled]);
 
-  // 4. 响应外部相机聚焦/归位指令
+  // 4. 响应外部相机聚焦 / 归位指令
   useEffect(() => {
-    if (!cameraCommand) return;
+    if (!cameraCommand || animatingRef.current) return;
     if (cameraCommand.kind === 'fit') {
       fitView();
     } else if (
@@ -381,6 +543,49 @@ export function TopDownViewport(props: BaseViewportProps) {
       focusOnCell(cameraCommand.x, cameraCommand.y);
     }
   }, [cameraCommand]);
+
+  // 5. 视图旋转：绕当前视图中心做 90° 步进过渡，结束后吸附到精确角度
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host || !cameraRef.current) return;
+    if (host.clientWidth <= 0 || host.clientHeight <= 0) return;
+
+    const current = readCamera();
+    const delta = shortestAngleDelta(current.rotation * DEG, viewRotation * DEG);
+    if (Math.abs(delta) < 1e-4) return;
+
+    const target = userMovedCameraRef.current
+      ? { ...current, rotation: viewRotation }
+      : fitCamera(
+          host.clientWidth,
+          host.clientHeight,
+          propsRef.current.layout,
+          viewRotation,
+        );
+
+    animatingRef.current = true;
+    cameraTweenRef.current.cancel();
+    tweenRef.current.start({
+      duration: ROTATION_DURATION,
+      easing: easeOutCubic,
+      onUpdate: (t) => {
+        applyCamera(
+          {
+            centerX: current.centerX + (target.centerX - current.centerX) * t,
+            centerY: current.centerY + (target.centerY - current.centerY) * t,
+            scale: current.scale + (target.scale - current.scale) * t,
+            rotation: (current.rotation * DEG + delta * t) / DEG,
+          },
+          false,
+        );
+      },
+      onDone: () => {
+        cameraRef.current = target;
+        applyCamera(target);
+        animatingRef.current = false;
+      },
+    });
+  }, [viewRotation]);
 
   return (
     <div

@@ -64,6 +64,8 @@ interface WorkspaceState {
   layers: LayerVisibility;
   selection: SelectionRef | null;
   traceEnabled: boolean;
+  /** 视图旋转角（度，90° 整数倍）；只影响画布视角，不改变蓝图数据。 */
+  viewRotation: number;
   hover: HoverInfo | null;
   zoomPercent: number;
   inspectorOpen: boolean;
@@ -82,6 +84,8 @@ interface WorkspaceState {
   toggleLayer: (key: keyof LayerVisibility) => void;
   setLayers: (layers: LayerVisibility) => void;
   setSelection: (ref: SelectionRef | null) => void;
+  /** 按 90° 步进旋转视图角度（正数为顺时针）。 */
+  rotateView: (delta: number) => void;
   toggleTrace: () => void;
   setHover: (info: HoverInfo | null) => void;
   setZoomPercent: (percent: number) => void;
@@ -144,6 +148,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   },
   selection: null,
   traceEnabled: true,
+  viewRotation: 0,
   hover: null,
   zoomPercent: 100,
   inspectorOpen: true,
@@ -270,6 +275,11 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   setLayers: (layers) => set({ layers }),
 
   setSelection: (ref) => set({ selection: ref }),
+
+  rotateView: (delta) =>
+    set((s) => ({
+      viewRotation: (((s.viewRotation + delta * 90) % 360) + 360) % 360,
+    })),
 
   toggleTrace: () => set((s) => ({ traceEnabled: !s.traceEnabled })),
 

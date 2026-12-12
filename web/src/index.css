@@ -27,8 +27,8 @@
   --radius-lg: calc(var(--radius) + 2px);
 }
 
-/* 界面字号阶梯：正文/控件 13px、辅助信息 12px、微型标注 11px、小节标题 15px。
- * 桌面端密集工程界面下仍保持四级可辨差异，同时避免 9~10px 的过小字号。 */
+/* 界面字号阶梯：正文与控件、辅助信息、微型标注、小节标题四级语义档位。
+ * 具体数值在此统一声明，界面只引用档位名，后续调整优先改这里。 */
 @theme {
   --text-3xs: 0.6875rem;
   --text-3xs--line-height: 0.9375rem;
@@ -65,6 +65,8 @@
   --signal: #ffe100;
   --signal-foreground: #141619;
   --radius: 2px;
+  /* 右侧检视面板宽度（供容器宽度与内部布局共用） */
+  --layout-inspector: 312px;
 }
 
 @layer base {
@@ -95,4 +97,26 @@
     "JetBrains Mono", "SFMono-Regular", ui-monospace, Menlo, Monaco, Consolas,
     monospace;
   font-variant-numeric: tabular-nums;
+}
+
+/* 内容换页的轻量入场：标签切换、检视对象切换时使用，避免瞬间硬切 */
+@keyframes aic-fade-swap {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.aic-fade-swap {
+  animation: aic-fade-swap 160ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aic-fade-swap {
+    animation: none;
+  }
 }

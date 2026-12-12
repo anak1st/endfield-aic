@@ -3,14 +3,14 @@
  */
 
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
-import { Badge } from '@/ui/badge';
-import { ScrollArea } from '@/ui/scroll-area';
-import { Separator } from '@/ui/separator';
+import { Badge } from '@/ui/Badge';
+import { ScrollArea } from '@/ui/ScrollArea';
+import { Separator } from '@/ui/Separator';
 import { buildingIconUrl } from '@/domain/catalog';
 import type { ResolvedBaseLayout } from '@/domain/geometry';
 import { CATEGORY_STYLES, CANVAS_PALETTE, cssHex } from '@/domain/palette';
 import type { BuildingDef, ValidationReport } from '@/domain/types';
-import { extractCoord } from './shared';
+import { extractCoord } from './Shared';
 
 interface BaseOverviewProps {
   layout: ResolvedBaseLayout;
@@ -38,7 +38,7 @@ function LegendSwatch({
         ? 'h-2 w-2'
         : 'h-2 w-2 rounded-full';
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex items-center gap-2">
       <span
         className={`${shapeClass} shrink-0${bordered ? ' border border-foreground/40' : ''}`}
         style={{ backgroundColor: cssHex(color) }}
@@ -63,8 +63,8 @@ export function BaseOverview({
     : [];
 
   return (
-    <aside className="flex w-[312px] shrink-0 flex-col border-l border-border bg-card">
-      <div className="border-b border-border px-3.5 py-2.5">
+    <aside className="flex h-full w-full flex-col">
+      <div className="border-b border-border px-3 py-2">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <h2 className="truncate text-sm font-semibold text-foreground">
@@ -87,14 +87,14 @@ export function BaseOverview({
       </div>
 
       <ScrollArea className="flex-1">
-        <div className="space-y-4 p-3.5">
+        <div className="space-y-4 p-3">
           {/* 基地核心指标 */}
           {validation && (
             <section>
-              <span className="font-mono-tech mb-1.5 block text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <span className="font-mono-tech mb-2 block text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
                 METRICS // 基地规格
               </span>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-2 gap-2">
                 <div className="border border-border bg-background/50 p-2">
                   <div className="text-3xs text-muted-foreground">网格尺寸</div>
                   <div className="font-mono-tech mt-0.5 text-sm font-semibold">
@@ -126,16 +126,16 @@ export function BaseOverview({
           {/* 静态校验报告 */}
           {validation && (
             <section>
-              <span className="font-mono-tech mb-1.5 block text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <span className="font-mono-tech mb-2 block text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
                 DIAGNOSTICS // 静态校验
               </span>
               {validation.errors.length === 0 && validation.warnings.length === 0 ? (
-                <div className="flex items-center gap-2 border border-emerald-700/20 bg-emerald-50/70 px-2.5 py-2 text-xs text-emerald-900">
+                <div className="flex items-center gap-2 border border-emerald-700/20 bg-emerald-50/70 px-2 py-2 text-xs text-emerald-900">
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
                   <span>空间占位、双层跨越、供电与端口全部合法</span>
                 </div>
               ) : (
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   {validation.errors.map((err, i) => {
                     const coord = extractCoord(err);
                     return (
@@ -144,7 +144,7 @@ export function BaseOverview({
                         type="button"
                         disabled={!coord}
                         onClick={() => coord && onFocusCell(coord[0], coord[1])}
-                        className="flex w-full items-start gap-1.5 border border-destructive/30 bg-destructive/5 px-2 py-1.5 text-left text-2xs text-destructive hover:bg-destructive/10 disabled:cursor-default cursor-pointer"
+                        className="flex w-full items-start gap-2 border border-destructive/30 bg-destructive/5 px-2 py-2 text-left text-2xs text-destructive hover:bg-destructive/10 disabled:cursor-default cursor-pointer"
                       >
                         <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                         <span>{err}</span>
@@ -159,7 +159,7 @@ export function BaseOverview({
                         type="button"
                         disabled={!coord}
                         onClick={() => coord && onFocusCell(coord[0], coord[1])}
-                        className="flex w-full items-start gap-1.5 border border-amber-600/30 bg-amber-50 px-2 py-1.5 text-left text-2xs text-amber-900 hover:bg-amber-100/70 disabled:cursor-default cursor-pointer"
+                        className="flex w-full items-start gap-2 border border-amber-600/30 bg-amber-50 px-2 py-2 text-left text-2xs text-amber-900 hover:bg-amber-100/70 disabled:cursor-default cursor-pointer"
                       >
                         <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
                         <span>{warn}</span>
@@ -173,7 +173,7 @@ export function BaseOverview({
 
           {/* 设备 BOM 统计 */}
           <section>
-            <div className="mb-1.5 flex items-center justify-between">
+            <div className="mb-2 flex items-center justify-between">
               <span className="font-mono-tech text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
                 BOM // 实建设备 ({layout.buildings.length})
               </span>
@@ -189,7 +189,7 @@ export function BaseOverview({
                     key={id}
                     className="flex items-center justify-between gap-2 py-1 text-xs"
                   >
-                    <div className="flex min-w-0 items-center gap-1.5">
+                    <div className="flex min-w-0 items-center gap-2">
                       <img
                         src={buildingIconUrl(id)}
                         alt=""
@@ -216,7 +216,7 @@ export function BaseOverview({
 
           {/* 精简工程图例 */}
           <section>
-            <span className="font-mono-tech mb-1.5 block text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <span className="font-mono-tech mb-2 block text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
               LEGEND // 符号图例
             </span>
             <div className="grid grid-cols-2 gap-y-1.5 text-2xs text-muted-foreground">

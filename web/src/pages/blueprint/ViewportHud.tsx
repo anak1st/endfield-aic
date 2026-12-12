@@ -1,32 +1,33 @@
 /**
  * 蓝图画布左下角极简悬浮控制栏（Viewport HUD）。
  *
- * 将原本堆在顶栏的 7 个图层与视角按钮收纳为：
- * - 「图层」弹出面板（含 3 组快速视图预设 + 5 项独立图层开关）；
- * - 高频快捷按钮「管道专注 (P)」（仅支持管道地区显示）；
- * - 「归位 (F)」按钮。
+ * 将原本堆在顶栏的图层与视角按钮收纳为：
+ * - 「图层」弹出面板（含 3 组快速视图预设 + 5 项独立图层开关，管道专注即其「管道」预设）；
+ * - 「归位 (F)」按钮与视图旋转按钮组（逆时针 Q / 顺时针 E，仅 90° 步进，角度读数在底部状态栏）。
  *
- * 全部按钮严格统一 `h-7`（28px）与 `text-xs`。
+ * 按钮沿用工具栏控件高度与正文字号档位。
  */
 
 import {
   Check,
   Crosshair,
   Eye,
-  Focus,
   Layers,
   Plug,
+  RotateCcw,
+  RotateCw,
   Sparkles,
   Zap,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Button } from '@/ui/button';
+import { Button } from '@/ui/Button';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from '@/ui/tooltip';
+} from '@/ui/Tooltip';
 import { cn } from '@/ui/cn';
+import { ToolbarDivider } from '@/ui/ToolbarDivider';
 import {
   type LayerVisibility,
   useWorkspaceStore,
@@ -67,6 +68,7 @@ export function ViewportHud() {
   const activeRegionId = useWorkspaceStore((s) => s.activeRegionId);
   const layers = useWorkspaceStore((s) => s.layers);
   const toggleLayer = useWorkspaceStore((s) => s.toggleLayer);
+  const rotateView = useWorkspaceStore((s) => s.rotateView);
   const setLayers = useWorkspaceStore((s) => s.setLayers);
   const requestFit = useWorkspaceStore((s) => s.requestFit);
 
@@ -132,11 +134,11 @@ export function ViewportHud() {
   return (
     <div
       ref={rootRef}
-      className="pointer-events-none absolute bottom-3 left-3 z-20 flex flex-col items-start gap-2"
+      className="pointer-events-none absolute bottom-4 left-4 z-20 flex flex-col items-start gap-2"
     >
       {/* 向上展开的图层浮层卡片 */}
       {open && (
-        <div className="pointer-events-auto w-60 rounded-[2px] border border-border bg-card/95 p-2.5 shadow-md backdrop-blur-xs">
+        <div className="pointer-events-auto w-60 rounded-[2px] border border-border bg-card/95 p-3 shadow-md backdrop-blur-xs">
           <div className="mb-2 flex items-center justify-between">
             <span className="font-mono-tech text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
               LAYERS // 显示图层
@@ -147,11 +149,11 @@ export function ViewportHud() {
           </div>
 
           {/* 快捷预设（3 个等高 h-7 按钮） */}
-          <div className="mb-2.5 grid grid-cols-3 gap-1">
+          <div className="mb-2 grid grid-cols-3 gap-1">
             <Button
               size="default"
               variant="outline"
-              className="px-1.5"
+              className="px-2"
               onClick={() => applyPreset('default')}
             >
               默认
@@ -160,7 +162,7 @@ export function ViewportHud() {
               size="default"
               variant="outline"
               disabled={!supportsPipes}
-              className="px-1.5"
+              className="px-2"
               onClick={() => applyPreset('pipe')}
             >
               管道
@@ -168,7 +170,7 @@ export function ViewportHud() {
             <Button
               size="default"
               variant="outline"
-              className="px-1.5"
+              className="px-2"
               onClick={() => applyPreset('power')}
             >
               供电
@@ -188,7 +190,7 @@ export function ViewportHud() {
                   disabled={disabled}
                   onClick={() => toggleLayer(row.key)}
                   className={cn(
-                    'flex w-full items-center justify-between gap-2 rounded-[2px] px-2 py-1.5 text-left text-xs transition-colors cursor-pointer disabled:pointer-events-none disabled:opacity-40',
+                    'flex w-full items-center justify-between gap-2 rounded-[2px] px-2 py-2 text-left text-xs transition-colors cursor-pointer disabled:pointer-events-none disabled:opacity-40',
                     active
                       ? 'bg-accent text-foreground'
                       : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
@@ -216,7 +218,7 @@ export function ViewportHud() {
       )}
 
       {/* 底部极简悬浮操作条（全部统一 h-7 = 28px） */}
-      <div className="pointer-events-auto flex items-center gap-1 rounded-[2px] border border-border bg-card/95 p-1 shadow-sm backdrop-blur-xs">
+      <div className="pointer-events-auto flex items-center gap-2 rounded-[2px] border border-border bg-card/95 px-2 py-1 shadow-sm backdrop-blur-xs">
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -231,26 +233,8 @@ export function ViewportHud() {
               </span>
             </Button>
           </TooltipTrigger>
-          <TooltipContent>展开图层显示与快速视图预设</TooltipContent>
+          <TooltipContent>显示图层与视图预设</TooltipContent>
         </Tooltip>
-
-        {supportsPipes && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                size="default"
-                variant={layers.pipeFocus ? 'signal' : 'outline'}
-                onClick={() => toggleLayer('pipeFocus')}
-              >
-                <Focus className="h-3.5 w-3.5" />
-                <span>管道专注</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>
-              压暗无管道地面建筑，专注检视高架管线 (快捷键 P)
-            </TooltipContent>
-          </Tooltip>
-        )}
 
         <Tooltip>
           <TooltipTrigger asChild>
@@ -259,7 +243,37 @@ export function ViewportHud() {
               <span>归位</span>
             </Button>
           </TooltipTrigger>
-          <TooltipContent>居中适配完整基地视图 (快捷键 F)</TooltipContent>
+          <TooltipContent>适配完整基地 (F)</TooltipContent>
+        </Tooltip>
+
+        <ToolbarDivider />
+
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              size="icon"
+              variant="outline"
+              aria-label="逆时针旋转视图 90 度"
+              onClick={() => rotateView(-1)}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>逆时针转 90° (Q)</TooltipContent>
+        </Tooltip>
+
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              size="icon"
+              variant="outline"
+              aria-label="顺时针旋转视图 90 度"
+              onClick={() => rotateView(1)}
+            >
+              <RotateCw className="h-3.5 w-3.5" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>顺时针转 90° (E)</TooltipContent>
         </Tooltip>
       </div>
     </div>

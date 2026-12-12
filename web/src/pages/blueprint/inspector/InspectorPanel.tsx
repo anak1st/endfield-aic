@@ -7,7 +7,7 @@ import { useWorkspaceStore } from '@/shell/workspaceStore';
 import { BaseOverview } from './BaseOverview';
 import { BuildingDetail } from './BuildingDetail';
 import { PathDetail } from './PathDetail';
-import { getSelectionFocusCell } from './shared';
+import { getSelectionFocusCell } from './Shared';
 
 export function InspectorPanel() {
   const activeRegionId = useWorkspaceStore((s) => s.activeRegionId);
@@ -25,7 +25,7 @@ export function InspectorPanel() {
 
   if (!layout || !topology) {
     return (
-      <aside className="flex w-[312px] shrink-0 items-center justify-center border-l border-border bg-card text-xs text-muted-foreground">
+      <aside className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
         等待加载基地数据...
       </aside>
     );

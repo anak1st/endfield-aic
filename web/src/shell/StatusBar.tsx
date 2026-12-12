@@ -1,6 +1,6 @@
 /**
  * 底部统一工程状态条：
- * - 蓝图模式：坐标读数、悬停格简报、当前视口模式与缩放倍率；
+ * - 蓝图模式：坐标读数、悬停格简报、视图旋转角、当前视口模式与缩放倍率；
  * - 素材图鉴模式：当前选中素材标识、筛选统计与资源打包状态提示。
  */
 
@@ -11,6 +11,7 @@ export function StatusBar() {
   const hover = useWorkspaceStore((s) => s.hover);
   const layout = useWorkspaceStore((s) => s.activeLayout);
   const zoomPercent = useWorkspaceStore((s) => s.zoomPercent);
+  const viewRotation = useWorkspaceStore((s) => s.viewRotation);
 
   const catalog = useWorkspaceStore((s) => s.catalog);
   const galleryTab = useWorkspaceStore((s) => s.galleryTab);
@@ -56,7 +57,7 @@ export function StatusBar() {
           filteredList[0]);
 
     return (
-      <footer className="flex h-7 shrink-0 items-center justify-between border-t border-border bg-card px-3 text-2xs text-muted-foreground">
+      <footer className="flex h-7 shrink-0 items-center justify-between border-t border-border bg-card px-4 text-2xs text-muted-foreground">
         <div className="flex min-w-0 items-center gap-3">
           <span className="font-mono-tech shrink-0 font-medium text-foreground">
             {filteredList.length} / {totalCount}
@@ -69,7 +70,7 @@ export function StatusBar() {
         </div>
 
         <div className="flex shrink-0 items-center gap-3 font-mono-tech">
-          <span className="text-3xs uppercase tracking-wider">
+          <span className="uppercase tracking-wider">
             ASSET GALLERY ·{' '}
             {galleryTab === 'buildings' ? 'ICON / TOP-DOWN / VECTOR' : 'ITEMS'}
           </span>
@@ -95,7 +96,7 @@ export function StatusBar() {
   }
 
   return (
-    <footer className="flex h-7 shrink-0 items-center justify-between border-t border-border bg-card px-3 text-2xs text-muted-foreground">
+    <footer className="flex h-7 shrink-0 items-center justify-between border-t border-border bg-card px-4 text-2xs text-muted-foreground">
       <div className="flex min-w-0 items-center gap-3">
         <span className="font-mono-tech shrink-0 font-medium text-foreground">
           {hover
@@ -106,10 +107,12 @@ export function StatusBar() {
       </div>
 
       <div className="flex shrink-0 items-center gap-3 font-mono-tech">
-        <span className="text-3xs uppercase tracking-wider">
+        <span className="uppercase tracking-wider">
           STATIC INSPECT · PIXI 2D
         </span>
         <span className="font-medium text-foreground">{zoomPercent}%</span>
+        <span className="text-muted-foreground">ROT</span>
+        <span className="font-medium text-foreground">{viewRotation}°</span>
       </div>
     </footer>
   );

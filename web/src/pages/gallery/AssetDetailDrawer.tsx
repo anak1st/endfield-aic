@@ -1,9 +1,9 @@
 /**
- * 素材图鉴右侧固定宽度检视面板（与蓝图检视面板同宽 312px）：
+ * 素材图鉴右侧检视面板（宽度由 `--layout-inspector` 统一提供）：
  * 建筑严格展示「图标 / 俯视图 / 重绘图」三块原寸对照及基础参数。
  */
 
-import { ScrollArea } from '@/ui/scroll-area';
+import { ScrollArea } from '@/ui/ScrollArea';
 import {
   ITEM_CATEGORY_LABELS,
   buildingIconUrl,
@@ -25,15 +25,15 @@ interface AssetDetailDrawerProps {
 export function AssetDetailDrawer({ building, item }: AssetDetailDrawerProps) {
   if (!building && !item) {
     return (
-      <aside className="flex w-[312px] shrink-0 items-center justify-center border-l border-border bg-card px-4 text-center text-xs text-muted-foreground">
+      <aside className="flex h-full w-full items-center justify-center px-4 text-center text-xs text-muted-foreground">
         未匹配到符合条件的素材
       </aside>
     );
   }
 
   return (
-    <aside className="flex w-[312px] shrink-0 flex-col border-l border-border bg-card">
-      <div className="border-b border-border px-3.5 py-2.5">
+    <aside className="flex h-full w-full flex-col">
+      <div className="border-b border-border px-3 py-2">
         <h3 className="truncate text-sm font-semibold text-foreground">
           {building?.name ?? item?.name}
         </h3>
@@ -43,7 +43,7 @@ export function AssetDetailDrawer({ building, item }: AssetDetailDrawerProps) {
       </div>
 
       <ScrollArea className="flex-1">
-        <div className="space-y-4 p-3.5">
+        <div className="space-y-4 p-3">
           {building ? (
             <>
               {/* 1. 图标 */}
@@ -104,7 +104,7 @@ export function AssetDetailDrawer({ building, item }: AssetDetailDrawerProps) {
                 </div>
               </div>
 
-              <div className="space-y-1 border-t border-border pt-2.5 text-xs">
+              <div className="space-y-1 border-t border-border pt-2 text-xs">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">碰撞占地</span>
                   <span className="font-mono-tech font-medium">
@@ -149,7 +149,7 @@ export function AssetDetailDrawer({ building, item }: AssetDetailDrawerProps) {
                   />
                 </div>
               </div>
-              <div className="space-y-1 border-t border-border pt-2.5 text-xs">
+              <div className="space-y-1 border-t border-border pt-2 text-xs">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">官方分类</span>
                   <span className="font-medium">

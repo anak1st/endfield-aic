@@ -175,16 +175,16 @@ crates/aic-server/src/
 
 ```text
 web/src/
-├── main.tsx                    # 挂载入口
-├── app/                        # 应用壳层（App 快捷键与视图路由 / TopBar 极简导航 / StatusBar 底部状态）
-├── api/client.ts               # `/api/*` 请求封装（开发态由 Vite 代理至本地 aic-server）
-├── domain/                     # 与视口引擎无关的纯领域推导层（types / geometry / topology / palette / assets）
-├── store/                      # 全局状态（workspaceStore）与面向 2Hz 实时推演的高频帧缓冲（simBuffer）
-├── components/ui/              # 无业务基础 UI 原语（统一 h-7 工具栏 / h-6 面板两档尺寸规范）
-└── features/                   # 按业务功能内聚的独立模块
-    ├── blueprint/              # 蓝图检视（BlueprintWorkspace / ViewportHud / inspector/ / renderer/topdown/layers/）
-    └── assets/                 # 素材图鉴（AssetGalleryView / BuildingCardGrid / ItemCardGrid / AssetDetailDrawer）
+├── Main.tsx                    # 挂载入口
+├── App.tsx                     # 应用壳层（一级视图交叉淡入与全局快捷键）
+├── engine/                     # PixiJS 视口渲染（camera / interaction / tween / layers / sprites / preview）
+├── domain/                     # 与视口引擎无关的纯领域推导层（types / geometry / topology / palette / catalog / api / simBuffer）
+├── shell/                      # 顶栏、底栏与全局工作台状态（workspaceStore）
+├── pages/                      # 一级视图页面（blueprint/ 蓝图检视、gallery/ 素材图鉴）
+└── ui/                         # 无业务基础 UI 原语（控件尺寸、间距与交互档位在此统一提供）
 ```
+
+命名约定：组件文件当前采用 PascalCase 并与导出组件同名，纯逻辑模块采用 camelCase；如需调整，先对齐口径再统一替换。
 
 ---
 
