@@ -182,7 +182,7 @@ export function TopBar() {
                 <TabsTrigger value="buildings" className="gap-1.5">
                   <span>建筑</span>
                   {catalog && (
-                    <span className="font-mono-tech text-[10px] text-muted-foreground">
+                    <span className="font-mono-tech text-3xs text-muted-foreground">
                       {catalog.buildings.length}
                     </span>
                   )}
@@ -190,7 +190,7 @@ export function TopBar() {
                 <TabsTrigger value="items" className="gap-1.5">
                   <span>物品</span>
                   {catalog && (
-                    <span className="font-mono-tech text-[10px] text-muted-foreground">
+                    <span className="font-mono-tech text-3xs text-muted-foreground">
                       {catalog.items.length}
                     </span>
                   )}

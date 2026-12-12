@@ -179,6 +179,9 @@ pub struct TreeNode {
 }
 
 /// 根据底层原子配方稳态解构建完整依赖图（含 Kahn 拓扑分层）。
+///
+/// `_rules` 暂未参与构图：节点建筑当前直接取配方的默认建筑；保留该入参以便后续按
+/// 有效工艺的建筑权重校正节点建筑与标签（`build_tree` 已按规则展开候选工艺）。
 pub(crate) fn build_graph(solved: &SolvedFlows, _rules: &EffectiveRules) -> DependencyGraph {
     let mut nodes: Vec<GraphNode> = Vec::new();
     let mut recipe_to_node: BTreeMap<RecipeId, usize> = BTreeMap::new();

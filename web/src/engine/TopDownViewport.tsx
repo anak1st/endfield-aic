@@ -33,7 +33,7 @@ function populateStaticLayers(
   currentScale: number,
 ): GridLayerHandle {
   staticRoot.removeChildren().forEach((c) => c.destroy({ children: true }));
-  const { layout, topology, itemMap, layers } = props;
+  const { layout, topology, layers } = props;
 
   const gridHandle = buildGridLayer(layout);
   gridHandle.updateScale(currentScale);
@@ -47,7 +47,7 @@ function populateStaticLayers(
   if (layers.ground) {
     staticRoot.addChild(buildBeltsLayer(layout, layers.pipeFocus));
     staticRoot.addChild(
-      buildGroundBuildingsLayer(layout, itemMap, layers.pipeFocus),
+      buildGroundBuildingsLayer(layout, layers.pipeFocus),
     );
   }
   if (layers.pipe) {

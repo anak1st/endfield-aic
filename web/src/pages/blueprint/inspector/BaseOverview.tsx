@@ -8,7 +8,7 @@ import { ScrollArea } from '@/ui/scroll-area';
 import { Separator } from '@/ui/separator';
 import { buildingIconUrl } from '@/domain/catalog';
 import type { ResolvedBaseLayout } from '@/domain/geometry';
-import { CATEGORY_STYLES } from '@/domain/palette';
+import { CATEGORY_STYLES, CANVAS_PALETTE, cssHex } from '@/domain/palette';
 import type { BuildingDef, ValidationReport } from '@/domain/types';
 import { extractCoord } from './shared';
 
@@ -17,6 +17,35 @@ interface BaseOverviewProps {
   validation: ValidationReport | undefined;
   buildingMap: Map<string, BuildingDef>;
   onFocusCell: (x: number, y: number) => void;
+}
+
+/** 图例色块：颜色统一取自画布色板，避免与画布真实渲染结果漂移。 */
+function LegendSwatch({
+  color,
+  label,
+  shape = 'bar',
+  bordered = false,
+}: {
+  color: number;
+  label: string;
+  shape?: 'bar' | 'dot' | 'round';
+  bordered?: boolean;
+}) {
+  const shapeClass =
+    shape === 'bar'
+      ? 'h-2 w-4'
+      : shape === 'dot'
+        ? 'h-2 w-2'
+        : 'h-2 w-2 rounded-full';
+  return (
+    <div className="flex items-center gap-1.5">
+      <span
+        className={`${shapeClass} shrink-0${bordered ? ' border border-foreground/40' : ''}`}
+        style={{ backgroundColor: cssHex(color) }}
+      />
+      <span>{label}</span>
+    </div>
+  );
 }
 
 export function BaseOverview({
@@ -41,7 +70,7 @@ export function BaseOverview({
             <h2 className="truncate text-sm font-semibold text-foreground">
               {layout.baseDef.zone_name} · {layout.baseDef.name}
             </h2>
-            <p className="font-mono-tech mt-0.5 text-[11px] text-muted-foreground">
+            <p className="font-mono-tech mt-0.5 text-2xs text-muted-foreground">
               {layout.baseDef.region} / {layout.baseDef.zone}
             </p>
           </div>
@@ -62,30 +91,30 @@ export function BaseOverview({
           {/* 基地核心指标 */}
           {validation && (
             <section>
-              <span className="font-mono-tech mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <span className="font-mono-tech mb-1.5 block text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
                 METRICS // 基地规格
               </span>
               <div className="grid grid-cols-2 gap-1.5">
                 <div className="border border-border bg-background/50 p-2">
-                  <div className="text-[10px] text-muted-foreground">网格尺寸</div>
+                  <div className="text-3xs text-muted-foreground">网格尺寸</div>
                   <div className="font-mono-tech mt-0.5 text-sm font-semibold">
                     {validation.width} × {validation.height}
                   </div>
                 </div>
                 <div className="border border-border bg-background/50 p-2">
-                  <div className="text-[10px] text-muted-foreground">地面占用率</div>
+                  <div className="text-3xs text-muted-foreground">地面占用率</div>
                   <div className="font-mono-tech mt-0.5 text-sm font-semibold">
                     {occPct}%
                   </div>
                 </div>
                 <div className="border border-border bg-background/50 p-2">
-                  <div className="text-[10px] text-muted-foreground">传送带 / 管道</div>
+                  <div className="text-3xs text-muted-foreground">传送带 / 管道</div>
                   <div className="font-mono-tech mt-0.5 text-sm font-semibold">
                     {validation.belt_cells} / {validation.pipe_cells}
                   </div>
                 </div>
                 <div className="border border-border bg-background/50 p-2">
-                  <div className="text-[10px] text-muted-foreground">额定耗电</div>
+                  <div className="text-3xs text-muted-foreground">额定耗电</div>
                   <div className="font-mono-tech mt-0.5 text-sm font-semibold">
                     {validation.power_demand} W
                   </div>
@@ -97,7 +126,7 @@ export function BaseOverview({
           {/* 静态校验报告 */}
           {validation && (
             <section>
-              <span className="font-mono-tech mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <span className="font-mono-tech mb-1.5 block text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
                 DIAGNOSTICS // 静态校验
               </span>
               {validation.errors.length === 0 && validation.warnings.length === 0 ? (
@@ -115,7 +144,7 @@ export function BaseOverview({
                         type="button"
                         disabled={!coord}
                         onClick={() => coord && onFocusCell(coord[0], coord[1])}
-                        className="flex w-full items-start gap-1.5 border border-destructive/30 bg-destructive/5 px-2 py-1.5 text-left text-[11px] text-destructive hover:bg-destructive/10 disabled:cursor-default cursor-pointer"
+                        className="flex w-full items-start gap-1.5 border border-destructive/30 bg-destructive/5 px-2 py-1.5 text-left text-2xs text-destructive hover:bg-destructive/10 disabled:cursor-default cursor-pointer"
                       >
                         <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                         <span>{err}</span>
@@ -130,7 +159,7 @@ export function BaseOverview({
                         type="button"
                         disabled={!coord}
                         onClick={() => coord && onFocusCell(coord[0], coord[1])}
-                        className="flex w-full items-start gap-1.5 border border-amber-600/30 bg-amber-50 px-2 py-1.5 text-left text-[11px] text-amber-900 hover:bg-amber-100/70 disabled:cursor-default cursor-pointer"
+                        className="flex w-full items-start gap-1.5 border border-amber-600/30 bg-amber-50 px-2 py-1.5 text-left text-2xs text-amber-900 hover:bg-amber-100/70 disabled:cursor-default cursor-pointer"
                       >
                         <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
                         <span>{warn}</span>
@@ -145,7 +174,7 @@ export function BaseOverview({
           {/* 设备 BOM 统计 */}
           <section>
             <div className="mb-1.5 flex items-center justify-between">
-              <span className="font-mono-tech text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <span className="font-mono-tech text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
                 BOM // 实建设备 ({layout.buildings.length})
               </span>
             </div>
@@ -187,34 +216,47 @@ export function BaseOverview({
 
           {/* 精简工程图例 */}
           <section>
-            <span className="font-mono-tech mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <span className="font-mono-tech mb-1.5 block text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
               LEGEND // 符号图例
             </span>
-            <div className="grid grid-cols-2 gap-y-1.5 text-[11px] text-muted-foreground">
-              <div className="flex items-center gap-1.5">
-                <span className="h-2 w-4 bg-[#3b424d]" />
-                <span>地面传送带</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="h-2 w-4 bg-[#0284c7]" />
-                <span>高架管道</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="h-2 w-2 bg-[#16a34a]" />
-                <span>输入口（实接/空悬）</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="h-2 w-2 bg-[#d97706]" />
-                <span>输出口（实接/空悬）</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-[#0284c7]" />
-                <span>管道/激活口</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="h-2 w-4 border border-foreground/40 bg-signal" />
-                <span>当前选中实体</span>
-              </div>
+            <div className="grid grid-cols-2 gap-y-1.5 text-2xs text-muted-foreground">
+              <LegendSwatch
+                color={CANVAS_PALETTE.beltBase}
+                label="地面传送带"
+              />
+              <LegendSwatch
+                color={CANVAS_PALETTE.pipeBase}
+                label="高架管道"
+              />
+              <LegendSwatch
+                color={CANVAS_PALETTE.portInput}
+                label="输入口（实接/空悬）"
+                shape="dot"
+              />
+              <LegendSwatch
+                color={CANVAS_PALETTE.portOutput}
+                label="输出口（实接/空悬）"
+                shape="dot"
+              />
+              <LegendSwatch
+                color={CANVAS_PALETTE.portActivation}
+                label="管道/激活口"
+                shape="round"
+              />
+              <LegendSwatch
+                color={CANVAS_PALETTE.signalYellow}
+                label="当前选中实体"
+                bordered
+              />
+              <LegendSwatch
+                color={CANVAS_PALETTE.powerBorder}
+                label="供电覆盖"
+              />
+              <LegendSwatch color={CANVAS_PALETTE.gasBorder} label="气体扩散" />
+              <LegendSwatch
+                color={CANVAS_PALETTE.projectionLightBorder}
+                label="明晦投影"
+              />
             </div>
           </section>
         </div>

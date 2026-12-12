@@ -52,6 +52,6 @@ where
     F: FnMut(u64, u64),
 {
     let save = RegionSave::from_bases(region, bases);
-    let (report, _next_save) = save.simulate_with_progress(options, on_progress)?;
+    let (report, _) = save.simulate_with_progress(options, on_progress)?;
     Ok(report)
 }

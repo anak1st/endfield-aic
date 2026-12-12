@@ -141,7 +141,7 @@ export function Select({
                 </span>
                 <span className="flex shrink-0 items-center gap-1.5">
                   {opt.meta && (
-                    <span className="font-mono-tech text-[10px] text-muted-foreground">
+                    <span className="font-mono-tech text-3xs text-muted-foreground">
                       {opt.meta}
                     </span>
                   )}

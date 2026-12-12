@@ -48,7 +48,7 @@ export function VectorPreviewImage({
 
   if (failed) {
     return (
-      <div className="flex h-full w-full items-center justify-center p-1 text-center font-mono-tech text-[10px] text-muted-foreground">
+      <div className="flex h-full w-full items-center justify-center p-1 text-center font-mono-tech text-3xs text-muted-foreground">
         矢量渲染失败
       </div>
     );
@@ -56,7 +56,7 @@ export function VectorPreviewImage({
 
   if (!src) {
     return (
-      <div className="flex h-full w-full items-center justify-center p-1 text-center font-mono-tech text-[9px] text-muted-foreground">
+      <div className="flex h-full w-full items-center justify-center p-1 text-center font-mono-tech text-3xs text-muted-foreground">
         ...
       </div>
     );

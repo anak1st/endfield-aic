@@ -99,6 +99,11 @@ export const CANVAS_PALETTE = {
   disabledFill: 0xe5e7eb,
 } as const;
 
+/** 将画布色板的 `0xRRGGBB` 数值转换为 CSS 十六进制色值，供 DOM 图例与色块复用。 */
+export function cssHex(value: number): string {
+  return `#${value.toString(16).padStart(6, '0')}`;
+}
+
 export interface CategoryStyle {
   label: string;
   /** 极简方块主体浅底色。 */

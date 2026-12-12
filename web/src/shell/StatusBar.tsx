@@ -56,7 +56,7 @@ export function StatusBar() {
           filteredList[0]);
 
     return (
-      <footer className="flex h-7 shrink-0 items-center justify-between border-t border-border bg-card px-3 text-[11px] text-muted-foreground">
+      <footer className="flex h-7 shrink-0 items-center justify-between border-t border-border bg-card px-3 text-2xs text-muted-foreground">
         <div className="flex min-w-0 items-center gap-3">
           <span className="font-mono-tech shrink-0 font-medium text-foreground">
             {filteredList.length} / {totalCount}
@@ -69,7 +69,7 @@ export function StatusBar() {
         </div>
 
         <div className="flex shrink-0 items-center gap-3 font-mono-tech">
-          <span className="text-[10px] uppercase tracking-wider">
+          <span className="text-3xs uppercase tracking-wider">
             ASSET GALLERY ·{' '}
             {galleryTab === 'buildings' ? 'ICON / TOP-DOWN / VECTOR' : 'ITEMS'}
           </span>
@@ -95,7 +95,7 @@ export function StatusBar() {
   }
 
   return (
-    <footer className="flex h-7 shrink-0 items-center justify-between border-t border-border bg-card px-3 text-[11px] text-muted-foreground">
+    <footer className="flex h-7 shrink-0 items-center justify-between border-t border-border bg-card px-3 text-2xs text-muted-foreground">
       <div className="flex min-w-0 items-center gap-3">
         <span className="font-mono-tech shrink-0 font-medium text-foreground">
           {hover
@@ -106,7 +106,7 @@ export function StatusBar() {
       </div>
 
       <div className="flex shrink-0 items-center gap-3 font-mono-tech">
-        <span className="text-[10px] uppercase tracking-wider">
+        <span className="text-3xs uppercase tracking-wider">
           STATIC INSPECT · PIXI 2D
         </span>
         <span className="font-medium text-foreground">{zoomPercent}%</span>

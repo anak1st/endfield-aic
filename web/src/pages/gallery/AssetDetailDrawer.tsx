@@ -37,7 +37,7 @@ export function AssetDetailDrawer({ building, item }: AssetDetailDrawerProps) {
         <h3 className="truncate text-sm font-semibold text-foreground">
           {building?.name ?? item?.name}
         </h3>
-        <p className="font-mono-tech mt-0.5 truncate text-[11px] text-muted-foreground">
+        <p className="font-mono-tech mt-0.5 truncate text-2xs text-muted-foreground">
           {building?.id ?? item?.id}
         </p>
       </div>
@@ -48,7 +48,7 @@ export function AssetDetailDrawer({ building, item }: AssetDetailDrawerProps) {
             <>
               {/* 1. 图标 */}
               <div>
-                <div className="font-mono-tech mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="font-mono-tech mb-1 text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
                   ICON // 图标
                 </div>
                 <div
@@ -73,7 +73,7 @@ export function AssetDetailDrawer({ building, item }: AssetDetailDrawerProps) {
 
               {/* 2. 俯视图 */}
               <div>
-                <div className="font-mono-tech mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="font-mono-tech mb-1 text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
                   TOP-DOWN // 俯视图
                 </div>
                 <div
@@ -92,7 +92,7 @@ export function AssetDetailDrawer({ building, item }: AssetDetailDrawerProps) {
 
               {/* 3. 重绘图 */}
               <div>
-                <div className="font-mono-tech mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="font-mono-tech mb-1 text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
                   VECTOR // 重绘图
                 </div>
                 <div className="flex aspect-square items-center justify-center border border-border bg-white p-3">
@@ -134,7 +134,7 @@ export function AssetDetailDrawer({ building, item }: AssetDetailDrawerProps) {
           ) : item ? (
             <>
               <div>
-                <div className="font-mono-tech mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="font-mono-tech mb-1 text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
                   ITEM ICON // 物品图标
                 </div>
                 <div

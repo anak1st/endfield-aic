@@ -37,7 +37,7 @@ export function BuildingCardGrid({
             onClick={() => onSelect(b)}
             className={`flex flex-col border bg-card p-2.5 text-left transition-colors cursor-pointer ${
               active
-                ? 'border-foreground ring-1 ring-signal'
+                ? 'border-foreground shadow-[inset_0_0_0_1.5px_var(--signal)]'
                 : 'border-border hover:border-foreground/40'
             }`}
           >
@@ -52,13 +52,13 @@ export function BuildingCardGrid({
                     {b.name}
                   </span>
                 </div>
-                <div className="font-mono-tech mt-0.5 truncate text-[10px] text-muted-foreground">
+                <div className="font-mono-tech mt-0.5 truncate text-3xs text-muted-foreground">
                   {b.id}
                 </div>
               </div>
               <Badge
                 variant="outline"
-                className="shrink-0 font-mono-tech text-[10px]"
+                className="shrink-0 font-mono-tech text-3xs"
               >
                 {b.width}×{b.height}
               </Badge>
@@ -79,12 +79,12 @@ export function BuildingCardGrid({
                       fallbackText="无图标"
                     />
                   ) : (
-                    <span className="font-mono-tech text-center text-[9px] text-muted-foreground">
+                    <span className="font-mono-tech text-center text-3xs text-muted-foreground">
                       不可建造
                     </span>
                   )}
                 </div>
-                <span className="font-mono-tech mt-1 text-center text-[9px] text-muted-foreground">
+                <span className="font-mono-tech mt-1 text-center text-3xs text-muted-foreground">
                   图标
                 </span>
               </div>
@@ -101,7 +101,7 @@ export function BuildingCardGrid({
                     fallbackText="暂无"
                   />
                 </div>
-                <span className="font-mono-tech mt-1 text-center text-[9px] text-muted-foreground">
+                <span className="font-mono-tech mt-1 text-center text-3xs text-muted-foreground">
                   俯视图
                 </span>
               </div>
@@ -115,13 +115,13 @@ export function BuildingCardGrid({
                     className="h-full w-full object-contain"
                   />
                 </div>
-                <span className="font-mono-tech mt-1 text-center text-[9px] text-muted-foreground">
+                <span className="font-mono-tech mt-1 text-center text-3xs text-muted-foreground">
                   重绘图
                 </span>
               </div>
             </div>
 
-            <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-border/60 pt-1.5 text-[10px] text-muted-foreground">
+            <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-border/60 pt-1.5 text-3xs text-muted-foreground">
               <span>{catStyle.label}</span>
               <span>·</span>
               <span>{b.modes.map(modeZh).join('/')}</span>

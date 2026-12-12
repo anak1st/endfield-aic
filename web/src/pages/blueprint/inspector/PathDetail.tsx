@@ -43,7 +43,7 @@ export function PathDetail({
             <h2 className="text-sm font-semibold text-foreground">
               {isPipe ? '高架管道段' : '地面传送带段'} #{seg.index}
             </h2>
-            <p className="font-mono-tech mt-0.5 text-[11px] text-muted-foreground">
+            <p className="font-mono-tech mt-0.5 text-2xs text-muted-foreground">
               {isPipe ? '120 / min · 1 tick/格' : '30 / min · 4 tick/格'}
             </p>
           </div>
@@ -56,7 +56,7 @@ export function PathDetail({
       <ScrollArea className="flex-1">
         <div className="space-y-4 p-3.5">
           <div className="flex items-center justify-between">
-            <span className="font-mono-tech text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <span className="font-mono-tech text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
               PATH // 路径几何与对接
             </span>
             <Button

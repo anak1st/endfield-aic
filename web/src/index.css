@@ -27,6 +27,19 @@
   --radius-lg: calc(var(--radius) + 2px);
 }
 
+/* 界面字号阶梯：正文/控件 13px、辅助信息 12px、微型标注 11px、小节标题 15px。
+ * 桌面端密集工程界面下仍保持四级可辨差异，同时避免 9~10px 的过小字号。 */
+@theme {
+  --text-3xs: 0.6875rem;
+  --text-3xs--line-height: 0.9375rem;
+  --text-2xs: 0.75rem;
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.25rem;
+}
+
 /* 终末地集成工业（AIC）单一亮色工程机能主题 */
 :root {
   --background: #f3f4f6;

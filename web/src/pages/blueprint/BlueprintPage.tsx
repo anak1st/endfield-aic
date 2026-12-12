@@ -38,11 +38,11 @@ export function BlueprintPage({ visible }: BlueprintPageProps) {
         {error ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
             <div className="max-w-md border border-border bg-card p-5 text-left">
-              <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-wider text-destructive">
+              <div className="font-mono-tech text-2xs font-semibold uppercase tracking-wider text-destructive">
                 CONNECTION ERROR // 接口连接失败
               </div>
               <p className="mt-2 text-xs text-muted-foreground">{error}</p>
-              <p className="font-mono-tech mt-3 bg-muted px-2.5 py-1.5 text-[11px] text-foreground">
+              <p className="font-mono-tech mt-3 bg-muted px-2.5 py-1.5 text-2xs text-foreground">
                 just server
               </p>
               <div className="mt-3">

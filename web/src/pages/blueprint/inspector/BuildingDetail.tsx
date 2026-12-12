@@ -65,7 +65,7 @@ export function BuildingDetail({
                 className="h-9 w-9 shrink-0 border border-border bg-muted/40 object-contain p-0.5"
               />
             ) : (
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center border border-border bg-muted/40 font-mono-tech text-[10px] font-medium text-muted-foreground">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center border border-border bg-muted/40 font-mono-tech text-3xs font-medium text-muted-foreground">
                 {b.def.width}×{b.def.height}
               </div>
             )}
@@ -79,7 +79,7 @@ export function BuildingDetail({
                   {b.def.name}
                 </h2>
               </div>
-              <p className="font-mono-tech mt-0.5 truncate text-[11px] text-muted-foreground">
+              <p className="font-mono-tech mt-0.5 truncate text-2xs text-muted-foreground">
                 {b.def.id} · #{b.index}
               </p>
             </div>
@@ -101,7 +101,7 @@ export function BuildingDetail({
           {/* 几何与运行参数 */}
           <section>
             <div className="mb-1 flex items-center justify-between">
-              <span className="font-mono-tech text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <span className="font-mono-tech text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
                 SPEC // 空间与配置
               </span>
               <Button
@@ -165,10 +165,10 @@ export function BuildingDetail({
           {b.ports.length > 0 && (
             <section>
               <div className="mb-1.5 flex items-center justify-between">
-                <span className="font-mono-tech text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <span className="font-mono-tech text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
                   PORTS // 物理端口 ({b.ports.length})
                 </span>
-                <span className="font-mono-tech text-[10px] text-muted-foreground">
+                <span className="font-mono-tech text-3xs text-muted-foreground">
                   已接 {portConns.filter((c) => c.connected).length}/
                   {b.ports.length}
                 </span>
@@ -185,16 +185,16 @@ export function BuildingDetail({
                   return (
                     <div
                       key={`${p.portIndex}-${p.x}-${p.y}-${p.dir}`}
-                      className="flex items-center justify-between gap-2 rounded-[2px] border border-border bg-background/60 px-2 py-1.5 text-[11px]"
+                      className="flex items-center justify-between gap-2 rounded-[2px] border border-border bg-background/60 px-2 py-1.5 text-2xs"
                     >
                       <div className="flex min-w-0 items-center gap-1.5">
                         <Badge
                           variant={p.kind === 'pipe' ? 'secondary' : 'outline'}
-                          className="px-1 py-0 text-[10px]"
+                          className="px-1 py-0 text-3xs"
                         >
                           {p.kind === 'pipe' ? '管' : '带'}·{flowText}
                         </Badge>
-                        <span className="font-mono-tech text-[10px] text-muted-foreground">
+                        <span className="font-mono-tech text-3xs text-muted-foreground">
                           ({p.x},{p.y}) {directionZh(p.dir)}
                         </span>
                       </div>
@@ -202,12 +202,12 @@ export function BuildingDetail({
                         <button
                           type="button"
                           onClick={() => onJumpTo(conn.peer!)}
-                          className="max-w-[120px] truncate text-right text-[11px] font-medium text-foreground underline decoration-border underline-offset-2 hover:decoration-foreground cursor-pointer"
+                          className="max-w-[120px] truncate text-right text-2xs font-medium text-foreground underline decoration-border underline-offset-2 hover:decoration-foreground cursor-pointer"
                         >
                           {conn.peerLabel}
                         </button>
                       ) : (
-                        <span className="font-mono-tech text-[10px] text-muted-foreground">
+                        <span className="font-mono-tech text-3xs text-muted-foreground">
                           悬空
                         </span>
                       )}
@@ -221,10 +221,10 @@ export function BuildingDetail({
           {/* 邻接链路摘要 */}
           {(chain.upstream.size > 0 || chain.downstream.size > 0) && (
             <section>
-              <span className="font-mono-tech mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <span className="font-mono-tech mb-1.5 block text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
                 TRACE // 邻接链路
               </span>
-              <div className="space-y-2 text-[11px]">
+              <div className="space-y-2 text-2xs">
                 {chain.upstream.size > 0 && (
                   <div>
                     <div className="mb-1 flex items-center gap-1 font-medium text-emerald-700">
@@ -241,7 +241,7 @@ export function BuildingDetail({
                               key={k}
                               type="button"
                               onClick={() => onJumpTo(ref)}
-                              className="rounded-[2px] border border-emerald-700/25 bg-emerald-50 px-1.5 py-0.5 text-[10px] text-emerald-900 hover:bg-emerald-100 cursor-pointer"
+                              className="rounded-[2px] border border-emerald-700/25 bg-emerald-50 px-1.5 py-0.5 text-3xs text-emerald-900 hover:bg-emerald-100 cursor-pointer"
                             >
                               {describeSelectionRef(layout, ref)}
                             </button>
@@ -266,7 +266,7 @@ export function BuildingDetail({
                               key={k}
                               type="button"
                               onClick={() => onJumpTo(ref)}
-                              className="rounded-[2px] border border-orange-700/25 bg-orange-50 px-1.5 py-0.5 text-[10px] text-orange-900 hover:bg-orange-100 cursor-pointer"
+                              className="rounded-[2px] border border-orange-700/25 bg-orange-50 px-1.5 py-0.5 text-3xs text-orange-900 hover:bg-orange-100 cursor-pointer"
                             >
                               {describeSelectionRef(layout, ref)}
                             </button>

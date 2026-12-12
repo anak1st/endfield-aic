@@ -9,7 +9,7 @@ import { Container, Graphics, Text } from 'pixi.js';
 import type { ResolvedBaseLayout } from '@/domain/geometry';
 import { CANVAS_PALETTE, shortBuildingName } from '@/domain/palette';
 import type { StaticTopology } from '@/domain/topology';
-import type { ItemDef, LayerVisibility } from '@/domain/types';
+import type { LayerVisibility } from '@/domain/types';
 import {
   createBuildingSprite,
   hasCustomBuildingSprite,
@@ -23,7 +23,6 @@ import {
 /** 绘制地面层全部建筑与 1×1 地面物流件。 */
 export function buildGroundBuildingsLayer(
   layout: ResolvedBaseLayout,
-  _itemMap: Map<string, ItemDef>,
   pipeFocus: boolean,
 ): Container {
   const container = new Container();

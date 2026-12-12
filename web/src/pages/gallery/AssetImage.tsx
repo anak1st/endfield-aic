@@ -28,7 +28,7 @@ export function AssetImage({
 
   if (failed) {
     return (
-      <div className="flex h-full w-full items-center justify-center bg-muted/60 font-mono-tech text-[10px] text-muted-foreground">
+      <div className="flex h-full w-full items-center justify-center bg-muted/60 font-mono-tech text-3xs text-muted-foreground">
         {fallbackText}
       </div>
     );

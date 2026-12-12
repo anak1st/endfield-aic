@@ -28,7 +28,7 @@ export function ItemCardGrid({
             onClick={() => onSelect(item)}
             className={`flex flex-col border bg-card p-2 text-left transition-colors cursor-pointer ${
               active
-                ? 'border-foreground ring-1 ring-signal'
+                ? 'border-foreground shadow-[inset_0_0_0_1.5px_var(--signal)]'
                 : 'border-border hover:border-foreground/40'
             }`}
           >
@@ -45,10 +45,10 @@ export function ItemCardGrid({
             <div className="mt-1.5 truncate text-xs font-medium text-foreground">
               {item.name}
             </div>
-            <div className="font-mono-tech truncate text-[10px] text-muted-foreground">
+            <div className="font-mono-tech truncate text-3xs text-muted-foreground">
               {item.id}
             </div>
-            <div className="mt-0.5 text-[10px] text-muted-foreground">
+            <div className="mt-0.5 text-3xs text-muted-foreground">
               {itemFormZh(item.form)}
             </div>
           </button>

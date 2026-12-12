@@ -107,7 +107,7 @@ pub(crate) fn solve(
     let mut extra_demands: BTreeMap<ItemId, f64> = BTreeMap::new();
     let mut auxiliary = AuxiliarySummary::default();
 
-    for _outer in 0..MAX_OUTER_ITERS {
+    for _ in 0..MAX_OUTER_ITERS {
         converge_inner(
             &target_demands,
             &production_targets,
@@ -185,7 +185,7 @@ fn converge_inner(
     alloc: &mut BTreeMap<(ItemId, ProcessId), f64>,
 ) -> Result<(), PlanError> {
     let mut converged = false;
-    for _iter in 0..MAX_INNER_ITERS {
+    for _ in 0..MAX_INNER_ITERS {
         let snap = single_pass(
             target_demands,
             production_targets,

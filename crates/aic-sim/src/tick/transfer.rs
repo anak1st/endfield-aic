@@ -161,7 +161,7 @@ fn transfer_pull_endpoint(world: &mut SimWorld<'_>, src: Endpoint, dst_nid: usiz
             if !node_can_accept(world, dst_nid, item) {
                 return false;
             }
-            device_output_take(world, device, port, item);
+            device_output_take(world, device, item);
             node_accept(world, dst_nid, item, dst_period);
             let pkind = world.compiled.devices[device].ports[port].kind;
             world.devices[device].port_cooldowns[port] = port_period_ticks(pkind);
@@ -200,7 +200,7 @@ fn transfer_push_device(world: &mut SimWorld<'_>, dev_idx: usize) -> bool {
         };
         let pkind = port.kind;
         if deliver_endpoint(world, target, item) {
-            device_output_take(world, dev_idx, port_idx, item);
+            device_output_take(world, dev_idx, item);
             world.devices[dev_idx].port_cooldowns[port_idx] = port_period_ticks(pkind);
             next_cursor = (port_idx + 1) % port_len;
             moved = true;
@@ -278,7 +278,7 @@ fn device_output_peek(world: &SimWorld<'_>, dev_idx: usize, port_idx: usize) -> 
 }
 
 /// 在下游确认接收后，从设备对应缓存或地区总仓中正式扣减 1 件已送出物品。
-fn device_output_take(world: &mut SimWorld<'_>, dev_idx: usize, _port_idx: usize, item: ItemId) {
+fn device_output_take(world: &mut SimWorld<'_>, dev_idx: usize, item: ItemId) {
     match world.compiled.devices[dev_idx].behavior {
         DeviceBehavior::WarehouseUnloader { .. } | DeviceBehavior::ProtocolCore => {
             world.warehouse[item.index()] -= 1;

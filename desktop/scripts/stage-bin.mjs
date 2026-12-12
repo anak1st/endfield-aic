@@ -4,8 +4,7 @@
  * 职责：
  * 1. 自动识别当前宿主 Rust target triple 与平台可执行文件后缀；
  * 2. 将主工作区已编好的 `target/<profile>/aic-cli` 与 `aic-server` 复制到
- *    `desktop/bin/<name>-<triple>[.exe]`，供 Tauri `bundle.externalBin` 打包；
- * 3. 清理历史上未区分名称的旧文件（如 `aic-<triple>`）。
+ *    `desktop/bin/<name>-<triple>[.exe]`，供 Tauri `bundle.externalBin` 打包。
  *
  * 用法（由根 `justfile` 编排调用）：
  *   node desktop/scripts/stage-bin.mjs --debug
@@ -17,8 +16,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const desktopDir = path.resolve(__dirname, '..');
+const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+const desktopDir = path.resolve(scriptDir, '..');
 const repoRoot = path.resolve(desktopDir, '..');
 const binDir = path.join(desktopDir, 'bin');
 
@@ -38,12 +37,6 @@ const triple = detectHostTriple();
 const exeSuffix = process.platform === 'win32' ? '.exe' : '';
 
 fs.mkdirSync(binDir, { recursive: true });
-
-// 清理旧版未区分名称的残留二进制
-const legacyBin = path.join(binDir, `aic-${triple}${exeSuffix}`);
-if (fs.existsSync(legacyBin)) {
-  fs.rmSync(legacyBin);
-}
 
 const staged = [];
 for (const binName of ['aic-cli', 'aic-server']) {

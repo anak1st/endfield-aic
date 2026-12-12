@@ -340,7 +340,7 @@ fn save_checkpoint_resume_matches_continuous_run_exactly() {
     let initial_save = RegionSave::from_bases(RegionId::Wuling, &pairs);
 
     // 路线 A：直接连续推进 20 分钟
-    let (_rep_full, save_full) = initial_save
+    let (_, save_full) = initial_save
         .simulate(SimOptions {
             duration_secs: 20 * 60,
             warmup_secs: 0,
@@ -350,7 +350,7 @@ fn save_checkpoint_resume_matches_continuous_run_exactly() {
         .expect("连续仿真应成功");
 
     // 路线 B：先推进 8 分钟，经 JSON 序列化/反序列化落盘往返后再续跑 12 分钟
-    let (_rep_p1, save_mid) = initial_save
+    let (_, save_mid) = initial_save
         .simulate(SimOptions {
             duration_secs: 8 * 60,
             warmup_secs: 0,
