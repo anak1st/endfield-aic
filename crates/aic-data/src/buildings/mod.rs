@@ -17,8 +17,8 @@ pub mod warehouse;
 pub use id::BuildingId;
 pub use schema::{
     BuildingCategory, BuildingDef, BuildingMode, BuildingRange, BuildingRole, ConduitFlow,
-    LocalRect, LogisticsKind, PlacementLayer, PortDef, PortFlow, PortKind, PowerProfile,
-    ProjectionKind, RangeEffect, RangeMatch, WarehouseRole,
+    LocalRect, LogisticsKind, PlacementLayer, PlacementScope, PortDef, PortFlow, PortKind,
+    PowerProfile, ProjectionKind, RangeEffect, RangeMatch, WarehouseRole,
 };
 
 /// 按游戏内官方建筑分类顺序汇总的全量建筑分组表。

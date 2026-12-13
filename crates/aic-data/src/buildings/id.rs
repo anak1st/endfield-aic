@@ -69,6 +69,9 @@ define_id_enum! {
 
         // 电力供应
         RelayTower => "relay_tower",
+        RelayTowerXiranite => "relay_tower_xiranite",
+        RelayPole => "relay_pole",
+        RelayPoleXiranite => "relay_pole_xiranite",
         ThermalBank => "thermal_bank",
 
         // 功能设备（武陵 v1.4 环境散布 → v1.7 明晦投影与阵列）

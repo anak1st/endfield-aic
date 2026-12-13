@@ -1,8 +1,8 @@
 /**
  * 2D 俯视纯矢量建筑渲染统一注册表与 `GraphicsContext` 共享缓存。
  *
- * 按游戏内官方建筑大类解耦组织，完整覆盖全部 50 座地面/固定建筑
- * （其余 10 项 1×1 物流通道与功能件由 `layers/primitives.ts` 渲染，合计 60/60 全量覆盖）。
+ * 按游戏内官方建筑大类解耦组织，完整覆盖全部 53 座地面/固定建筑
+ * （其余 10 项 1×1 物流通道与功能件由 `layers/primitives.ts` 渲染，合计 63/63 全量覆盖）。
  */
 
 import { Graphics, GraphicsContext } from 'pixi.js';

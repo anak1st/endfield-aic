@@ -1,3 +1,4 @@
+use crate::buildings::PlacementScope;
 use crate::buildings::presets::{
     LAYER_GROUND, MODES_GAS, MODES_NORMAL, belt_in, belt_out, pipe_activate,
 };
@@ -81,6 +82,7 @@ pub const FUNCTIONAL_BUILDINGS: &[BuildingDef] = &[
             planning_capacity: 4,
             default_maintenance_recipe: RecipeId::DisperseInergen,
         },
+        placement: PlacementScope::Base,
         ports: PORTS_3X3_PIPE_ACTIVATE_WEST,
         ranges: RANGES_GAS_DISPERSER,
     },
@@ -98,6 +100,7 @@ pub const FUNCTIONAL_BUILDINGS: &[BuildingDef] = &[
             planning_capacity: 1,
             default_maintenance_recipe: RecipeId::RunForgeOfLuminance,
         },
+        placement: PlacementScope::Base,
         ports: PORTS_5X5_PIPE_ACTIVATE_NORTH,
         ranges: RANGES_FORGE_SINGLE,
     },
@@ -115,6 +118,7 @@ pub const FUNCTIONAL_BUILDINGS: &[BuildingDef] = &[
             planning_capacity: 2,
             default_maintenance_recipe: RecipeId::RunForgeOfLuminance,
         },
+        placement: PlacementScope::Base,
         ports: PORTS_5X5_PIPE_ACTIVATE_NORTH,
         ranges: RANGES_FORGE_BIPOLAR,
     },
@@ -129,6 +133,7 @@ pub const FUNCTIONAL_BUILDINGS: &[BuildingDef] = &[
         power: PowerProfile::Passive,
         layer: LAYER_GROUND,
         role: BuildingRole::VirtualFormation,
+        placement: PlacementScope::Base,
         ports: PORTS_1X1_BELT,
         ranges: &[],
     },
@@ -143,6 +148,7 @@ pub const FUNCTIONAL_BUILDINGS: &[BuildingDef] = &[
         power: PowerProfile::Passive,
         layer: LAYER_GROUND,
         role: BuildingRole::VirtualFormation,
+        placement: PlacementScope::Base,
         ports: PORTS_1X1_BELT,
         ranges: &[],
     },
@@ -157,6 +163,7 @@ pub const FUNCTIONAL_BUILDINGS: &[BuildingDef] = &[
         power: PowerProfile::Passive,
         layer: LAYER_GROUND,
         role: BuildingRole::VirtualFormation,
+        placement: PlacementScope::Base,
         ports: PORTS_1X1_BELT,
         ranges: &[],
     },

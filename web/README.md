@@ -15,7 +15,7 @@
 public/
 ├── assets/                 # 静态素材（图标入库；字体不入库）
     ├── icons/items/        # 128 项物品原始 256×256 .webp 图标（按内部 ID 命名）
-    └── icons/buildings/    # 60 项建筑原始 256×256 .webp 面板图标（按内部 ID 命名）
+└── icons/buildings/    # 256×256 .webp 面板图标（按内部 ID 命名；净水节点等无建造图标）
 └── fonts/                  # 自托管字体（MiSans / JetBrains Mono，由 scripts/fetch_fonts.py 下载）
 src/
 ├── Main.tsx                # 挂载入口

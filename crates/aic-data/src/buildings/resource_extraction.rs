@@ -1,3 +1,4 @@
+use crate::buildings::PlacementScope;
 use crate::buildings::presets::{
     LAYER_GROUND, MODES_GAS, MODES_LIQUID, MODES_NORMAL, ROLE_MACHINE, pipe_in, pipe_out,
 };
@@ -8,7 +9,7 @@ use crate::common::{Direction, GameVersion};
 
 /// 3×3 泵类设备东侧单管出口（水泵、二型耐酸水泵、气体收集泵）。
 const PORTS_3X3_PIPE_OUT_EAST: &[PortDef] = &[pipe_out(2, 1, Direction::East)];
-/// 3×3 给水器西侧单管入口。
+/// 3×3 给水器 / 水驱矿机西侧单管入口。
 const PORTS_3X3_PIPE_IN_WEST: &[PortDef] = &[pipe_in(0, 1, Direction::West)];
 /// 27×3 净水节点南侧端口：3 个污水管道输入（`x = 1, 9, 17`）+ 1 个清水管道输出（`x = 25`）。
 const PORTS_27X3_WATER_PURIFIER_NODE: &[PortDef] = &[
@@ -31,6 +32,7 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         power: PowerProfile::Consumer { demand_w: 5 },
         layer: LAYER_GROUND,
         role: BuildingRole::Extractor,
+        placement: PlacementScope::Field,
         ports: &[],
         ranges: &[],
     },
@@ -45,6 +47,7 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         power: PowerProfile::Consumer { demand_w: 10 },
         layer: LAYER_GROUND,
         role: BuildingRole::Extractor,
+        placement: PlacementScope::Field,
         ports: &[],
         ranges: &[],
     },
@@ -59,6 +62,7 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         power: PowerProfile::Consumer { demand_w: 10 },
         layer: LAYER_GROUND,
         role: BuildingRole::Extractor,
+        placement: PlacementScope::Field,
         ports: PORTS_3X3_PIPE_OUT_EAST,
         ranges: &[],
     },
@@ -73,6 +77,7 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         power: PowerProfile::Consumer { demand_w: 10 },
         layer: LAYER_GROUND,
         role: ROLE_MACHINE,
+        placement: PlacementScope::Field,
         ports: PORTS_3X3_PIPE_IN_WEST,
         ranges: &[],
     },
@@ -87,7 +92,8 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         power: PowerProfile::Passive,
         layer: LAYER_GROUND,
         role: BuildingRole::Extractor,
-        ports: &[],
+        placement: PlacementScope::Field,
+        ports: PORTS_3X3_PIPE_IN_WEST,
         ranges: &[],
     },
     BuildingDef {
@@ -101,6 +107,7 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         power: PowerProfile::Consumer { demand_w: 20 },
         layer: LAYER_GROUND,
         role: BuildingRole::Extractor,
+        placement: PlacementScope::Field,
         ports: PORTS_3X3_PIPE_OUT_EAST,
         ranges: &[],
     },
@@ -115,6 +122,7 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         power: PowerProfile::Passive,
         layer: LAYER_GROUND,
         role: BuildingRole::Extractor,
+        placement: PlacementScope::Field,
         ports: PORTS_3X3_PIPE_OUT_EAST,
         ranges: &[],
     },
@@ -129,6 +137,7 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         power: PowerProfile::Passive,
         layer: LAYER_GROUND,
         role: ROLE_MACHINE,
+        placement: PlacementScope::Field,
         ports: PORTS_27X3_WATER_PURIFIER_NODE,
         ranges: &[],
     },

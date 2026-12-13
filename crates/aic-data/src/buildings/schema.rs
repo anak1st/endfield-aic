@@ -189,6 +189,22 @@ impl PlacementLayer {
     }
 }
 
+/// 建筑的可摆放范围。
+///
+/// 基地内部可建区与基地外的野外资源/设施带是两个独立区域：
+/// 常规生产、物流与仓储设备只在基地内摆放，矿机、水泵、暗管等野外设施只在基地外摆放，
+/// 供电桩等少量设备两边都能摆放。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlacementScope {
+    /// 仅基地内部可建区。
+    Base,
+    /// 仅基地外的野外资源/设施带。
+    Field,
+    /// 基地内与野外均可摆放。
+    Both,
+}
+
 /// 建筑本地坐标下的空间覆盖矩形（以建筑左上角 `(0, 0)`、旋转角 `0°` 为基准）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct LocalRect {
@@ -371,6 +387,8 @@ pub struct BuildingDef {
     pub power: PowerProfile,
     /// 放置网格层与高架管道跨越权限。
     pub layer: PlacementLayer,
+    /// 可摆放范围（基地内 / 野外 / 两者皆可）。
+    pub placement: PlacementScope,
     /// 建筑核心功能原型。
     pub role: BuildingRole,
     /// 物理端口列表（坐标位于 `0..width` × `0..height` 范围内）。

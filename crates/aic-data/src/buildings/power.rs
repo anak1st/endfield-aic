@@ -1,3 +1,4 @@
+use crate::buildings::PlacementScope;
 use crate::buildings::presets::{LAYER_GROUND, MODES_NORMAL, belt_in};
 use crate::buildings::{
     BuildingCategory, BuildingDef, BuildingId, BuildingRange, BuildingRole, LocalRect, PortDef,
@@ -23,6 +24,18 @@ const RANGES_RELAY_TOWER: &[BuildingRange] = &[BuildingRange {
     effect: RangeEffect::PowerGrid,
 }];
 
+/// 中继器 7×7 供电覆盖范围（相对 3×3 左上角偏移 `-2..+4`）。
+const RANGES_RELAY_POLE: &[BuildingRange] = &[BuildingRange {
+    rect: LocalRect {
+        x: -2,
+        y: -2,
+        width: 7,
+        height: 7,
+    },
+    match_rule: RangeMatch::Intersects,
+    effect: RangeEffect::PowerGrid,
+}];
+
 /// 官方分类：电力供应
 pub const POWER_BUILDINGS: &[BuildingDef] = &[
     BuildingDef {
@@ -36,8 +49,54 @@ pub const POWER_BUILDINGS: &[BuildingDef] = &[
         power: PowerProfile::Passive,
         layer: LAYER_GROUND,
         role: BuildingRole::Infrastructure,
+        placement: PlacementScope::Both,
         ports: &[],
         ranges: RANGES_RELAY_TOWER,
+    },
+    BuildingDef {
+        id: BuildingId::RelayTowerXiranite,
+        name: "息壤供电桩",
+        category: BuildingCategory::Power,
+        introduced_in: GameVersion::V1_0,
+        modes: MODES_NORMAL,
+        width: 2,
+        height: 2,
+        power: PowerProfile::Passive,
+        layer: LAYER_GROUND,
+        placement: PlacementScope::Both,
+        role: BuildingRole::Infrastructure,
+        ports: &[],
+        ranges: RANGES_RELAY_TOWER,
+    },
+    BuildingDef {
+        id: BuildingId::RelayPole,
+        name: "中继器",
+        category: BuildingCategory::Power,
+        introduced_in: GameVersion::V1_0,
+        modes: MODES_NORMAL,
+        width: 3,
+        height: 3,
+        power: PowerProfile::Passive,
+        layer: LAYER_GROUND,
+        placement: PlacementScope::Both,
+        role: BuildingRole::Infrastructure,
+        ports: &[],
+        ranges: RANGES_RELAY_POLE,
+    },
+    BuildingDef {
+        id: BuildingId::RelayPoleXiranite,
+        name: "息壤中继器",
+        category: BuildingCategory::Power,
+        introduced_in: GameVersion::V1_0,
+        modes: MODES_NORMAL,
+        width: 3,
+        height: 3,
+        power: PowerProfile::Passive,
+        layer: LAYER_GROUND,
+        placement: PlacementScope::Both,
+        role: BuildingRole::Infrastructure,
+        ports: &[],
+        ranges: RANGES_RELAY_POLE,
     },
     BuildingDef {
         id: BuildingId::ThermalBank,
@@ -50,6 +109,7 @@ pub const POWER_BUILDINGS: &[BuildingDef] = &[
         power: PowerProfile::Generator,
         layer: LAYER_GROUND,
         role: BuildingRole::ThermalGenerator { slot_cap: 50 },
+        placement: PlacementScope::Base,
         ports: PORTS_2X2_THERMAL_BANK,
         ranges: &[],
     },
