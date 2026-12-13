@@ -53,8 +53,8 @@ const RECIPE_LIMIT = 2;
 
 const PREVIEW_TABS: { key: PreviewTab; label: string }[] = [
   { key: 'icon', label: '图标' },
-  { key: 'topdown', label: '俯视' },
   { key: 'vector', label: '结构' },
+  { key: 'topdown', label: '俯视图参考' },
 ];
 
 export function AssetDetailDrawer({
@@ -67,7 +67,7 @@ export function AssetDetailDrawer({
   onOpenRecipe,
   onOpenBuilding,
 }: AssetDetailDrawerProps) {
-  const [tab, setTab] = useState<PreviewTab>('topdown');
+  const [tab, setTab] = useState<PreviewTab>('icon');
   const [zoomed, setZoomed] = useState(false);
 
   const buildingRecipes = building
@@ -85,16 +85,20 @@ export function AssetDetailDrawer({
   const buildingEntries: ZoomEntry[] = building
     ? [
         { key: 'icon', label: '图标', src: buildingIconUrl(building.id) },
-        { key: 'topdown', label: '原始俯视图', src: buildingTopDownRefUrl(building.id) },
         {
           key: 'vector',
-          label: '结构图',
+          label: '结构',
           node: (
             <VectorPreviewImage
               building={building}
               className="h-full w-full object-contain"
             />
           ),
+        },
+        {
+          key: 'topdown',
+          label: '俯视图参考',
+          src: buildingTopDownRefUrl(building.id),
         },
       ]
     : [];

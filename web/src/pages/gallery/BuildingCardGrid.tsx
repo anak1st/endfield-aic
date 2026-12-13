@@ -1,5 +1,5 @@
 /**
- * 建筑素材三图对照卡片网格：图标、原始俯视图、2D 结构图。
+ * 建筑素材三图对照卡片网格：图标、2D 结构图、原始俯视图参考。
  */
 
 import { Badge } from '@/ui/Badge';
@@ -64,12 +64,11 @@ export function BuildingCardGrid({
               </Badge>
             </div>
 
-            {/* 三块对照：图标 / 俯视图 / 结构图 */}
+            {/* 三块对照：图标 / 结构 / 俯视图参考 */}
             <div className="mt-2 grid grid-cols-3 gap-2">
               <div className="flex flex-col">
                 <div
-                  className="flex h-24 items-center justify-center overflow-hidden border border-border/80 p-1"
-                  style={CHECKER_BG_STYLE}
+                  className="flex h-24 items-center justify-center overflow-hidden border border-border/80 bg-white p-1"
                 >
                   {buildableIcon ? (
                     <AssetImage
@@ -94,6 +93,21 @@ export function BuildingCardGrid({
                   className="flex h-24 items-center justify-center overflow-hidden border border-border/80 p-1"
                   style={CHECKER_BG_STYLE}
                 >
+                  <VectorPreviewImage
+                    building={b}
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+                <span className="font-mono mt-1 text-center text-3xs text-muted-foreground">
+                  结构
+                </span>
+              </div>
+
+              <div className="flex flex-col">
+                <div
+                  className="flex h-24 items-center justify-center overflow-hidden border border-border/80 p-1"
+                  style={CHECKER_BG_STYLE}
+                >
                   <AssetImage
                     src={buildingTopDownRefUrl(b.id)}
                     alt={`${b.name} 俯视图`}
@@ -102,21 +116,7 @@ export function BuildingCardGrid({
                   />
                 </div>
                 <span className="font-mono mt-1 text-center text-3xs text-muted-foreground">
-                  俯视图
-                </span>
-              </div>
-
-              <div className="flex flex-col">
-                <div
-                  className="flex h-24 items-center justify-center overflow-hidden border border-border/80 bg-white p-1"
-                >
-                  <VectorPreviewImage
-                    building={b}
-                    className="h-full w-full object-contain"
-                  />
-                </div>
-                <span className="font-mono mt-1 text-center text-3xs text-muted-foreground">
-                  结构图
+                  俯视图参考
                 </span>
               </div>
             </div>

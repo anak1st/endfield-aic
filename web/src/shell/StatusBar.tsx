@@ -77,7 +77,7 @@ export function StatusBar() {
         <div className="flex shrink-0 items-center gap-3 font-mono">
           <span className="uppercase tracking-wider">
             ASSET GALLERY ·{' '}
-            {gallery.isBuildingTab ? 'ICON / TOP-DOWN / VECTOR' : 'ITEMS'}
+            {gallery.isBuildingTab ? 'ICON / STRUCTURE / TOP-DOWN' : 'ITEMS'}
           </span>
         </div>
       </footer>
