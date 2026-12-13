@@ -5,13 +5,6 @@
 import type { ResolvedBaseLayout } from '@/domain/geometry';
 import type { SelectionRef } from '@/domain/types';
 
-/** 从校验文本中提取形如 `(x, y)` 或 `[x, y]` 的坐标以便一键跳转。 */
-export function extractCoord(msg: string): [number, number] | null {
-  const m = msg.match(/[([（]\s*(\d+)\s*,\s*(\d+)\s*[)\]）]/);
-  if (!m) return null;
-  return [Number(m[1]), Number(m[2])];
-}
-
 /** 计算选中引用对应的基地聚焦格坐标。 */
 export function getSelectionFocusCell(
   layout: ResolvedBaseLayout,

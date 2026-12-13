@@ -11,14 +11,48 @@ import { Separator } from '@/ui/Separator';
 import { buildingIconUrl } from '@/domain/catalog';
 import type { ResolvedBaseLayout } from '@/domain/geometry';
 import { CATEGORY_STYLES, CANVAS_PALETTE, cssHex } from '@/domain/palette';
-import type { BuildingDef, ValidationReport } from '@/domain/types';
-import { extractCoord } from './Shared';
+import type {
+  BuildingDef,
+  IssueSeverity,
+  ValidationReport,
+} from '@/domain/types';
 
 interface BaseOverviewProps {
   layout: ResolvedBaseLayout;
   validation: ValidationReport | undefined;
   buildingMap: Map<string, BuildingDef>;
   onFocusCell: (x: number, y: number) => void;
+}
+
+/** 校验问题的统一展示形态；`cells` 为空时不可点击定位。 */
+interface Diagnostic {
+  severity: IssueSeverity;
+  message: string;
+  cells: [number, number][];
+}
+
+/** 优先使用结构化 issues；旧响应只有文本时退化为不可定位的列表。 */
+function toDiagnostics(validation: ValidationReport | undefined): Diagnostic[] {
+  if (!validation) return [];
+  if (validation.issues.length > 0) {
+    return validation.issues.map((issue) => ({
+      severity: issue.severity,
+      message: issue.message,
+      cells: issue.cells,
+    }));
+  }
+  return [
+    ...validation.errors.map((message) => ({
+      severity: 'error' as const,
+      message,
+      cells: [],
+    })),
+    ...validation.warnings.map((message) => ({
+      severity: 'warning' as const,
+      message,
+      cells: [],
+    })),
+  ];
 }
 
 /** 图例色块：颜色统一取自画布色板，避免与画布真实渲染结果漂移。 */
@@ -63,6 +97,7 @@ export function BaseOverview({
   const bomEntries = validation
     ? Object.entries(validation.building_counts).sort((a, b) => b[1] - a[1])
     : [];
+  const diagnostics = toDiagnostics(validation);
 
   return (
     <aside className="flex h-full w-full flex-col">
@@ -131,40 +166,39 @@ export function BaseOverview({
               <span className="font-mono mb-2 block text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
                 DIAGNOSTICS // 静态校验
               </span>
-              {validation.errors.length === 0 && validation.warnings.length === 0 ? (
+              {diagnostics.length === 0 ? (
                 <div className="flex items-center gap-2 border border-emerald-700/20 bg-emerald-50/70 px-2 py-2 text-xs text-emerald-900">
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
                   <span>空间占位、双层跨越、供电与端口全部合法</span>
                 </div>
               ) : (
                 <div className="space-y-2">
-                  {validation.errors.map((err, i) => {
-                    const coord = extractCoord(err);
+                  {diagnostics.map((item, i) => {
+                    const coord = item.cells[0];
+                    const isError = item.severity === 'error';
                     return (
                       <button
-                        key={`err-${i}`}
+                        key={`diag-${i}`}
                         type="button"
                         disabled={!coord}
                         onClick={() => coord && onFocusCell(coord[0], coord[1])}
-                        className="flex w-full items-start gap-2 border border-destructive/30 bg-destructive/5 px-2 py-2 text-left text-2xs text-destructive hover:bg-destructive/10 disabled:cursor-default cursor-pointer"
+                        className={
+                          isError
+                            ? 'flex w-full items-start gap-2 border border-destructive/30 bg-destructive/5 px-2 py-2 text-left text-2xs text-destructive hover:bg-destructive/10 disabled:cursor-default cursor-pointer'
+                            : 'flex w-full items-start gap-2 border border-amber-600/30 bg-amber-50 px-2 py-2 text-left text-2xs text-amber-900 hover:bg-amber-100/70 disabled:cursor-default cursor-pointer'
+                        }
                       >
-                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                        <span>{err}</span>
-                      </button>
-                    );
-                  })}
-                  {validation.warnings.map((warn, i) => {
-                    const coord = extractCoord(warn);
-                    return (
-                      <button
-                        key={`warn-${i}`}
-                        type="button"
-                        disabled={!coord}
-                        onClick={() => coord && onFocusCell(coord[0], coord[1])}
-                        className="flex w-full items-start gap-2 border border-amber-600/30 bg-amber-50 px-2 py-2 text-left text-2xs text-amber-900 hover:bg-amber-100/70 disabled:cursor-default cursor-pointer"
-                      >
-                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
-                        <span>{warn}</span>
+                        <AlertTriangle
+                          className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                            isError ? '' : 'text-amber-600'
+                          }`}
+                        />
+                        <span className="min-w-0 flex-1">{item.message}</span>
+                        {coord && (
+                          <span className="font-mono shrink-0 text-3xs opacity-70">
+                            {coord[0]},{coord[1]}
+                          </span>
+                        )}
                       </button>
                     );
                   })}
