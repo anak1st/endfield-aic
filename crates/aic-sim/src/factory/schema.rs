@@ -118,6 +118,52 @@ pub struct PathSegment {
     pub pts: Vec<[u16; 2]>,
 }
 
+/// 校验问题的严重级别。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IssueSeverity {
+    /// 阻塞性错误，存在时基地不可运行。
+    Error,
+    /// 非阻塞告警，仅提示可能不符合预期。
+    Warning,
+}
+
+/// 校验问题的类别，供前端按类型着色或筛选。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IssueCode {
+    /// 越出基地边界。
+    Boundary,
+    /// 同层或多层之间的占地冲突。
+    Overlap,
+    /// 供电覆盖缺失。
+    Power,
+    /// 端口、字段配置与建筑原型不匹配。
+    Port,
+    /// 路径、存取线连通性问题。
+    Path,
+    /// 资源或建筑数量超出地区上限。
+    Limit,
+    /// 其他配置不合法。
+    Config,
+}
+
+/// 一条结构化校验问题。
+///
+/// `cells` 为问题涉及的具体网格坐标（无明确位置时为空），供渲染层直接高亮；
+/// `message` 保留完整中文描述，用于列表展示。
+#[derive(Debug, Clone, Serialize)]
+pub struct ValidationIssue {
+    /// 严重级别。
+    pub severity: IssueSeverity,
+    /// 问题类别。
+    pub code: IssueCode,
+    /// 涉及网格坐标，可为空。
+    pub cells: Vec<[u16; 2]>,
+    /// 中文描述。
+    pub message: String,
+}
+
 /// 单座基地静态校验结果。
 #[derive(Debug, Clone, Serialize)]
 pub struct ValidationReport {
@@ -145,10 +191,12 @@ pub struct ValidationReport {
     pub building_counts: BTreeMap<BuildingId, u32>,
     /// 基地设备额定总耗电（不含发电）。
     pub power_demand: u32,
-    /// 阻塞性静态错误列表。
+    /// 阻塞性静态错误文本（`issues` 中 `Error` 项的投影，供终端与既有调用方使用）。
     pub errors: Vec<String>,
-    /// 非阻塞告警列表。
+    /// 非阻塞告警文本（`issues` 中 `Warning` 项的投影）。
     pub warnings: Vec<String>,
+    /// 结构化问题列表，带类别与网格坐标。
+    pub issues: Vec<ValidationIssue>,
 }
 
 impl ValidationReport {
