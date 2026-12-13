@@ -76,7 +76,7 @@ export function buildGridLayer(layout: ResolvedBaseLayout): GridLayerHandle {
   // 2. 顶部与左侧每 5 格坐标数字刻度（低倍率自动隐藏非 10 倍数刻度避免重叠）
   const textRes = Math.max(2, Math.ceil(window.devicePixelRatio || 1));
   const axisStyle = {
-    fontFamily: 'JetBrains Mono, ui-monospace, monospace',
+    fontFamily: '"JetBrains Mono", "MiSans VF", sans-serif',
     fontSize: 20,
     fontWeight: '500' as const,
     fill: CANVAS_PALETTE.axisText,

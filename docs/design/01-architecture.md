@@ -164,7 +164,7 @@ crates/aic-server/src/
 ├── error.rs            # HTTP 语义错误类型（400 / 404 / 500 JSON 响应）
 └── routes/
     ├── mod.rs          # `/api/*` 路由表与 `/api/health` 存活探针
-    ├── catalog.rs      # `GET /api/catalog`：全量物品、建筑与地区静态定义
+    ├── catalog.rs      # `GET /api/catalog`：全量物品、建筑、配方与地区静态定义
     └── blueprints.rs   # `GET /api/blueprints` 与 `GET /api/blueprints/{region}`
 ```
 
@@ -178,13 +178,16 @@ web/src/
 ├── Main.tsx                    # 挂载入口
 ├── App.tsx                     # 应用壳层（一级视图交叉淡入与全局快捷键）
 ├── engine/                     # PixiJS 视口渲染（camera / interaction / tween / layers / sprites / preview）
-├── domain/                     # 与视口引擎无关的纯领域推导层（types / geometry / topology / palette / catalog / api / simBuffer）
+├── domain/                     # 与视口引擎无关的纯领域推导层（types / geometry / topology / recipes / palette / catalog / api / simBuffer）
+├── features/                   # 跨页面复用的业务视图切片（当前 recipe/，准入规则见下）
 ├── shell/                      # 顶栏、底栏与全局工作台状态（workspaceStore）
 ├── pages/                      # 一级视图页面（blueprint/ 蓝图检视、gallery/ 素材图鉴）
 └── ui/                         # 无业务基础 UI 原语（控件尺寸、间距与交互档位在此统一提供）
 ```
 
 命名约定：组件文件当前采用 PascalCase 并与导出组件同名，纯逻辑模块采用 camelCase；如需调整，先对齐口径再统一替换。
+
+目录归属取向：`domain/` 只放不依赖 React 的纯逻辑；`features/<name>/` 优先在「两个及以上页面消费者 + 内部多组件或自身状态」同时成立时建立，依赖方向建议保持 `features → domain + ui`、`pages → features`；单页面专用视图留在对应 `pages/` 子目录，不预建空目录。以上为当前阶段取向，随演进可调整；候选切片（运行态控制、存档库、指标图表）与归档位置见 [04-runtime-boundary.md](./04-runtime-boundary.md)。
 
 ---
 
@@ -266,15 +269,15 @@ desktop/
    绑定统一可读写 data_dir（安装态首次自动从随包蓝图初始化），暴露 `/api/*` 并可选托管 `web/dist`
        │
        ▼
-2. 领域拉取 (web/src/api/client.ts → workspaceStore)
+2. 领域拉取 (web/src/domain/api.ts → workspaceStore)
    拉取原生静态目录 `/api/catalog` 与地区装配存档 `/api/blueprints/{region}`（含 `ValidationReport`）
        │
        ▼
-3. 前端领域解析 (web/src/domain/geometry.ts + topology.ts)
+3. 前端领域解析 (web/src/domain/geometry.ts + topology.ts + recipes.ts)
    依据原生建筑尺寸、旋转、端口、覆盖范围与折线段构建 `ResolvedBaseLayout` 与 `StaticTopology`
        │
        ▼
-4. 可替换视口渲染 (renderer/types.ts → renderer/topdown/TopDownViewport)
+4. 可替换视口渲染 (web/src/engine/types.ts → engine/TopDownViewport.tsx)
    PixiJS 8 分层绘制地面/管道/端口/电力/环境与链路高亮，并预留 `dynamicLayer` + `simFrameBuffer` 承接后续 2Hz 实时推演
 ```
 

@@ -59,7 +59,7 @@ export function StatusBar() {
     return (
       <footer className="flex h-7 shrink-0 items-center justify-between border-t border-border bg-card px-4 text-2xs text-muted-foreground">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="font-mono-tech shrink-0 font-medium text-foreground">
+          <span className="font-mono shrink-0 font-medium text-foreground">
             {filteredList.length} / {totalCount}
           </span>
           <span className="truncate">
@@ -69,7 +69,7 @@ export function StatusBar() {
           </span>
         </div>
 
-        <div className="flex shrink-0 items-center gap-3 font-mono-tech">
+        <div className="flex shrink-0 items-center gap-3 font-mono">
           <span className="uppercase tracking-wider">
             ASSET GALLERY ·{' '}
             {galleryTab === 'buildings' ? 'ICON / TOP-DOWN / VECTOR' : 'ITEMS'}
@@ -98,7 +98,7 @@ export function StatusBar() {
   return (
     <footer className="flex h-7 shrink-0 items-center justify-between border-t border-border bg-card px-4 text-2xs text-muted-foreground">
       <div className="flex min-w-0 items-center gap-3">
-        <span className="font-mono-tech shrink-0 font-medium text-foreground">
+        <span className="font-mono shrink-0 font-medium text-foreground">
           {hover
             ? `X:${String(hover.x).padStart(2, '0')} Y:${String(hover.y).padStart(2, '0')}`
             : 'X:-- Y:--'}
@@ -106,7 +106,7 @@ export function StatusBar() {
         <span className="truncate">{hoverSummary}</span>
       </div>
 
-      <div className="flex shrink-0 items-center gap-3 font-mono-tech">
+      <div className="flex shrink-0 items-center gap-3 font-mono">
         <span className="uppercase tracking-wider">
           STATIC INSPECT · PIXI 2D
         </span>

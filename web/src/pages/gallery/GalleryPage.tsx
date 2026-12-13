@@ -14,6 +14,9 @@ import { ItemCardGrid } from './ItemCardGrid';
 
 export function GalleryPage() {
   const catalog = useWorkspaceStore((s) => s.catalog);
+  const itemMap = useWorkspaceStore((s) => s.itemMap);
+  const buildingMap = useWorkspaceStore((s) => s.buildingMap);
+  const recipeIndex = useWorkspaceStore((s) => s.recipeIndex);
   const inspectorOpen = useWorkspaceStore((s) => s.inspectorOpen);
   const tab = useWorkspaceStore((s) => s.galleryTab);
   const bldCat = useWorkspaceStore((s) => s.galleryBuildingCat);
@@ -73,7 +76,7 @@ export function GalleryPage() {
 
   if (!catalog) {
     return (
-      <div className="flex h-full items-center justify-center font-mono-tech text-xs text-muted-foreground">
+      <div className="flex h-full items-center justify-center font-mono text-xs text-muted-foreground">
         LOADING CATALOG...
       </div>
     );
@@ -103,7 +106,14 @@ export function GalleryPage() {
         open={inspectorOpen}
         contentKey={activeItem?.id ?? activeBuilding?.id ?? 'none'}
       >
-        <AssetDetailDrawer building={activeBuilding} item={activeItem} />
+        <AssetDetailDrawer
+          building={activeBuilding}
+          item={activeItem}
+          recipeIndex={recipeIndex}
+          itemMap={itemMap}
+          buildingMap={buildingMap}
+          onPickItem={setSelectedItemId}
+        />
       </SidePanel>
     </div>
   );

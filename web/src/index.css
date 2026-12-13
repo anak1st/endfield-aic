@@ -28,16 +28,17 @@
 }
 
 /* 界面字号阶梯：正文与控件、辅助信息、微型标注、小节标题四级语义档位。
+ * 约定：同一行文本只使用同一档字号，靠字重与颜色区分层级；跨行才允许降一档。
  * 具体数值在此统一声明，界面只引用档位名，后续调整优先改这里。 */
 @theme {
   --text-3xs: 0.6875rem;
-  --text-3xs--line-height: 0.9375rem;
-  --text-2xs: 0.75rem;
+  --text-3xs--line-height: 0.875rem;
+  --text-2xs: 0.71875rem;
   --text-2xs--line-height: 1rem;
-  --text-xs: 0.8125rem;
-  --text-xs--line-height: 1.125rem;
-  --text-sm: 0.9375rem;
-  --text-sm--line-height: 1.25rem;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.0625rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.1875rem;
 }
 
 /* 终末地集成工业（AIC）单一亮色工程机能主题 */
@@ -65,8 +66,27 @@
   --signal: #ffe100;
   --signal-foreground: #141619;
   --radius: 2px;
-  /* 右侧检视面板宽度（供容器宽度与内部布局共用） */
-  --layout-inspector: 312px;
+  /* 右侧检视面板宽度：四档离散取值，均为 10 的整数倍，由下方媒体查询切换。
+     280px 为下限：两列键值各约 122px、配方条目可折行；再窄两列布局即失效。 */
+  --layout-inspector: 280px;
+}
+
+@media (min-width: 1440px) {
+  :root {
+    --layout-inspector: 300px;
+  }
+}
+
+@media (min-width: 1680px) {
+  :root {
+    --layout-inspector: 340px;
+  }
+}
+
+@media (min-width: 1920px) {
+  :root {
+    --layout-inspector: 380px;
+  }
 }
 
 @layer base {
@@ -85,17 +105,16 @@
     background-color: var(--background);
     color: var(--foreground);
     font-family:
-      "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui,
-      -apple-system, sans-serif;
+      "MiSans VF", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+      system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
     user-select: none;
   }
 }
 
-.font-mono-tech {
-  font-family:
-    "JetBrains Mono", "SFMono-Regular", ui-monospace, Menlo, Monaco, Consolas,
-    monospace;
+.font-mono {
+  font-family: "JetBrains Mono", "MiSans VF", "PingFang SC", "Microsoft YaHei",
+    system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
 }
 

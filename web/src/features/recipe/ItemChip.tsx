@@ -1,0 +1,86 @@
+/**
+ * 可点击物品条：图标 + 名称 + 可选数量/速率，是配方与链条视图的统一交互单元。
+ */
+
+import { itemIconUrl } from '@/domain/catalog';
+import type { ItemDef } from '@/domain/types';
+import { formatAmount, formatPerMin } from './format';
+
+interface ItemChipProps {
+  itemId: string;
+  item: ItemDef | undefined;
+  /** 单周期数量；省略时不展示数量。 */
+  amount?: number;
+  /** 每分钟速率，仅用于悬浮提示。 */
+  perMin?: number;
+  /** 点击回调；未提供时渲染为静态标签。 */
+  onPick?: (itemId: string) => void;
+  /** 视觉语义：配方输入、配方产出或普通物品。 */
+  tone?: 'input' | 'output' | 'plain';
+  /** 在链条中的弱化样式（更紧凑）。 */
+  dense?: boolean;
+}
+
+const TONE_CLASS: Record<'input' | 'output' | 'plain', string> = {
+  input: 'border-border bg-background/70 hover:bg-accent',
+  output: 'border-border bg-card hover:bg-accent',
+  plain: 'border-border bg-card hover:bg-accent',
+};
+
+export function ItemChip({
+  itemId,
+  item,
+  amount,
+  perMin,
+  onPick,
+  tone = 'plain',
+  dense = false,
+}: ItemChipProps) {
+  const name = item?.name ?? itemId;
+  const title = [
+    name,
+    amount !== undefined ? `单周期 ×${formatAmount(amount)}` : '',
+    perMin !== undefined ? `满载 ${formatPerMin(perMin)}/min` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  const content = (
+    <>
+      <img
+        src={itemIconUrl(itemId)}
+        alt=""
+        className={`${dense ? 'h-3.5 w-3.5' : 'h-4 w-4'} shrink-0 object-contain`}
+      />
+      <span className="max-w-[104px] truncate">{name}</span>
+      {amount !== undefined && (
+        <span className="font-mono shrink-0 text-3xs text-muted-foreground">
+          ×{formatAmount(amount)}
+        </span>
+      )}
+    </>
+  );
+
+  const className = `inline-flex max-w-full items-center gap-1 rounded-[2px] border px-1.5 text-3xs leading-5 text-foreground ${TONE_CLASS[tone]} ${
+    onPick ? 'cursor-pointer' : ''
+  }`;
+
+  if (!onPick) {
+    return (
+      <span className={className} title={title}>
+        {content}
+      </span>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      className={className}
+      title={`${title} · 点击查看物品`}
+      onClick={() => onPick(itemId)}
+    >
+      {content}
+    </button>
+  );
+}

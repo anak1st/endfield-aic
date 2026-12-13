@@ -77,7 +77,7 @@ export function buildGroundBuildingsLayer(
       const title = new Text({
         text: displayTitle,
         style: {
-          fontFamily: 'Inter, PingFang SC, Microsoft YaHei, sans-serif',
+    fontFamily: '"MiSans VF", "PingFang SC", "Microsoft YaHei", sans-serif',
           fontSize: logicalSize * 2,
           fontWeight: '600',
           fill: b.disabled ? 0x6b7280 : 0x1e293b,

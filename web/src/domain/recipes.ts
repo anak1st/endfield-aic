@@ -1,0 +1,150 @@
+/**
+ * 配方与物品的静态双向索引（纯领域逻辑，不依赖任何渲染与状态库）。
+ *
+ * 说明：
+ * - 服务端只暴露原生配方定义，索引在前端一次性构建，避免为派生查询新增接口；
+ * - 「产出 / 消耗」遵循配方本体声明，包含激活消耗，不做净产出过滤，
+ *   净产出优先级的判定属于规划器，不用于展示；
+ * - 设备的候选配方按运行模式过滤，模式为 `null` 的配方对全部模式生效。
+ */
+
+import type {
+  BuildingMode,
+  EnvironmentKind,
+  FormationPhase,
+  RecipeDef,
+  RecipeKind,
+} from './types';
+
+/** 配方静态索引：全量、按设备、按产出物品与按消耗物品四种查询入口。 */
+export interface RecipeIndex {
+  all: RecipeDef[];
+  byId: Map<string, RecipeDef>;
+  byBuilding: Map<string, RecipeDef[]>;
+  producing: Map<string, RecipeDef[]>;
+  consuming: Map<string, RecipeDef[]>;
+}
+
+/** 构建空索引（目录尚未加载时的占位值）。 */
+export function emptyRecipeIndex(): RecipeIndex {
+  return {
+    all: [],
+    byId: new Map(),
+    byBuilding: new Map(),
+    producing: new Map(),
+    consuming: new Map(),
+  };
+}
+
+/** 追加到多值映射的辅助函数。 */
+function pushTo(map: Map<string, RecipeDef[]>, key: string, recipe: RecipeDef): void {
+  const list = map.get(key);
+  if (list) {
+    list.push(recipe);
+  } else {
+    map.set(key, [recipe]);
+  }
+}
+
+/** 由全量配方定义构建双向索引。 */
+export function buildRecipeIndex(recipes: readonly RecipeDef[]): RecipeIndex {
+  const index = emptyRecipeIndex();
+  index.all = [...recipes];
+  for (const recipe of recipes) {
+    index.byId.set(recipe.id, recipe);
+    for (const building of recipe.buildings) {
+      pushTo(index.byBuilding, building, recipe);
+    }
+    for (const input of recipe.inputs) {
+      pushTo(index.consuming, input.item, recipe);
+    }
+    for (const activation of recipe.activation_inputs) {
+      pushTo(index.consuming, activation.item, recipe);
+    }
+    for (const output of recipe.outputs) {
+      pushTo(index.producing, output.item, recipe);
+    }
+  }
+  return index;
+}
+
+/** 单台设备满载时每分钟执行的周期数。 */
+export function cyclesPerMin(recipe: RecipeDef): number {
+  return recipe.duration_secs > 0 ? 60 / recipe.duration_secs : 0;
+}
+
+/** 单周期数量折算为每分钟速率。 */
+export function amountPerMin(recipe: RecipeDef, amount: number): number {
+  return amount * cyclesPerMin(recipe);
+}
+
+/** 判断配方是否可在指定运行模式下执行。 */
+export function recipeAllowsMode(recipe: RecipeDef, mode: BuildingMode): boolean {
+  return recipe.building_mode === null || recipe.building_mode === mode;
+}
+
+/** 查询指定设备（可限定运行模式）的候选配方列表。 */
+export function recipesForBuilding(
+  index: RecipeIndex,
+  buildingId: string,
+  mode?: BuildingMode,
+): RecipeDef[] {
+  const list = index.byBuilding.get(buildingId) ?? [];
+  return mode ? list.filter((recipe) => recipeAllowsMode(recipe, mode)) : list;
+}
+
+/** 查询会产出指定物品的全部配方。 */
+export function recipesProducing(index: RecipeIndex, itemId: string): RecipeDef[] {
+  return index.producing.get(itemId) ?? [];
+}
+
+/** 查询会消耗指定物品（含激活消耗）的全部配方。 */
+export function recipesConsuming(index: RecipeIndex, itemId: string): RecipeDef[] {
+  return index.consuming.get(itemId) ?? [];
+}
+
+/** 判断配方大类是否为阵列原地转化，并返回相位。 */
+export function formationPhaseOf(recipe: RecipeDef): FormationPhase | null {
+  return typeof recipe.kind === 'object' && 'formation' in recipe.kind
+    ? recipe.kind.formation.phase
+    : null;
+}
+
+/** 配方大类的中文短标签。 */
+export function recipeKindLabel(kind: RecipeKind): string {
+  if (kind === 'extraction') return '采集';
+  if (kind === 'crafting') return '加工';
+  if (kind === 'disposal') return '处理';
+  if ('formation' in kind) return '阵列转化';
+  if ('power_generation' in kind) return '发电';
+  return '环境维持';
+}
+
+/** 环境域类别的中文标签。 */
+export function environmentKindLabel(kind: EnvironmentKind): string {
+  switch (kind) {
+    case 'inert_gas':
+      return '惰气';
+    case 'acid_gas':
+      return '酸气';
+    case 'light_projection':
+      return '明投影';
+    case 'dark_projection':
+      return '晦投影';
+    case 'dual_projection':
+      return '明晦双投影';
+  }
+}
+
+/** 阵列相位的中文标签。 */
+export function formationPhaseLabel(phase: FormationPhase): string {
+  if (phase === 'light') return '明';
+  if (phase === 'dark') return '晦';
+  return '衡';
+}
+
+/** 配方展示用的完整中文名后缀（如「精炼炉 · 液态」）。 */
+export function recipeMetaSuffix(recipe: RecipeDef): string {
+  const mode = recipe.building_mode;
+  return mode && mode !== 'normal' ? mode : '';
+}

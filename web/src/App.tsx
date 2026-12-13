@@ -23,6 +23,8 @@ export function App() {
   const requestFit = useWorkspaceStore((s) => s.requestFit);
   const toggleLayer = useWorkspaceStore((s) => s.toggleLayer);
   const rotateView = useWorkspaceStore((s) => s.rotateView);
+  const itemDetailId = useWorkspaceStore((s) => s.itemDetailId);
+  const closeItemDetail = useWorkspaceStore((s) => s.closeItemDetail);
 
   useEffect(() => {
     void bootstrap();
@@ -41,7 +43,11 @@ export function App() {
       if (e.key === 'f' || e.key === 'F') {
         requestFit();
       } else if (e.key === 'Escape') {
-        setSelection(null);
+        if (itemDetailId) {
+          closeItemDetail();
+        } else {
+          setSelection(null);
+        }
       } else if (e.key === 'p' || e.key === 'P') {
         toggleLayer('pipeFocus');
       } else if (e.key === 'q' || e.key === 'Q') {
@@ -52,7 +58,15 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeView, requestFit, setSelection, toggleLayer, rotateView]);
+  }, [
+    activeView,
+    requestFit,
+    setSelection,
+    toggleLayer,
+    rotateView,
+    itemDetailId,
+    closeItemDetail,
+  ]);
 
   return (
     <TooltipProvider delayDuration={200}>

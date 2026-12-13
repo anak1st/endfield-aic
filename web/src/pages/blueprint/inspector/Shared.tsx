@@ -64,7 +64,7 @@ export function KVRow({
       <span
         className={
           mono
-            ? 'font-mono-tech flex items-center justify-end gap-2 text-right font-medium text-foreground'
+            ? 'font-mono flex items-center justify-end gap-2 text-right font-medium text-foreground'
             : 'flex items-center justify-end gap-2 text-right font-medium text-foreground'
         }
       >

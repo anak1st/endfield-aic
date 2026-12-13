@@ -57,6 +57,9 @@ cargo run --release -p aic-cli -- sim run wuling_24h.save.json --duration 12h --
 just server                                          # http://127.0.0.1:3001
 just web                                             # 首次需先 cd web && pnpm install
 
+# 说明：字体文件不入库，`just web` / `just web-build` 会自动执行 `just fonts`
+# 下载 MiSans / JetBrains Mono；离线环境需先联网完成一次。
+
 # 7. 运行或打包独立 Tauri 2 桌面端（详情见 desktop/README.md）
 just desktop-dev
 just desktop-build

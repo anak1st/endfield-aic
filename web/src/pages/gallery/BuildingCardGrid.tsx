@@ -48,17 +48,17 @@ export function BuildingCardGrid({
                     className="h-2 w-2 shrink-0"
                     style={{ backgroundColor: catStyle.accentCss }}
                   />
-                  <span className="truncate text-xs font-semibold text-foreground">
+                  <span className="truncate text-2xs font-semibold text-foreground">
                     {b.name}
                   </span>
                 </div>
-                <div className="font-mono-tech mt-0.5 truncate text-3xs text-muted-foreground">
+                <div className="font-mono mt-0.5 truncate text-3xs text-muted-foreground">
                   {b.id}
                 </div>
               </div>
               <Badge
                 variant="outline"
-                className="shrink-0 font-mono-tech text-3xs"
+                className="shrink-0 font-mono text-2xs"
               >
                 {b.width}×{b.height}
               </Badge>
@@ -68,7 +68,7 @@ export function BuildingCardGrid({
             <div className="mt-2 grid grid-cols-3 gap-2">
               <div className="flex flex-col">
                 <div
-                  className="flex aspect-square items-center justify-center overflow-hidden border border-border/80 p-1"
+                  className="flex h-24 items-center justify-center overflow-hidden border border-border/80 p-1"
                   style={CHECKER_BG_STYLE}
                 >
                   {buildableIcon ? (
@@ -79,19 +79,19 @@ export function BuildingCardGrid({
                       fallbackText="无图标"
                     />
                   ) : (
-                    <span className="font-mono-tech text-center text-3xs text-muted-foreground">
+                    <span className="font-mono text-center text-3xs text-muted-foreground">
                       不可建造
                     </span>
                   )}
                 </div>
-                <span className="font-mono-tech mt-1 text-center text-3xs text-muted-foreground">
+                <span className="font-mono mt-1 text-center text-3xs text-muted-foreground">
                   图标
                 </span>
               </div>
 
               <div className="flex flex-col">
                 <div
-                  className="flex aspect-square items-center justify-center overflow-hidden border border-border/80 p-1"
+                  className="flex h-24 items-center justify-center overflow-hidden border border-border/80 p-1"
                   style={CHECKER_BG_STYLE}
                 >
                   <AssetImage
@@ -101,21 +101,21 @@ export function BuildingCardGrid({
                     fallbackText="暂无"
                   />
                 </div>
-                <span className="font-mono-tech mt-1 text-center text-3xs text-muted-foreground">
+                <span className="font-mono mt-1 text-center text-3xs text-muted-foreground">
                   俯视图
                 </span>
               </div>
 
               <div className="flex flex-col">
                 <div
-                  className="flex aspect-square items-center justify-center overflow-hidden border border-border/80 bg-white p-1"
+                  className="flex h-24 items-center justify-center overflow-hidden border border-border/80 bg-white p-1"
                 >
                   <VectorPreviewImage
                     building={b}
                     className="h-full w-full object-contain"
                   />
                 </div>
-                <span className="font-mono-tech mt-1 text-center text-3xs text-muted-foreground">
+                <span className="font-mono mt-1 text-center text-3xs text-muted-foreground">
                   重绘图
                 </span>
               </div>
@@ -126,7 +126,7 @@ export function BuildingCardGrid({
               <span>·</span>
               <span>{b.modes.map(modeZh).join('/')}</span>
               <span>·</span>
-              <span className="font-mono-tech">{b.ports.length}口</span>
+              <span className="font-mono">{b.ports.length}口</span>
             </div>
           </button>
         );

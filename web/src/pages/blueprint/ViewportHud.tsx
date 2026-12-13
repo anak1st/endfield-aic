@@ -140,10 +140,10 @@ export function ViewportHud() {
       {open && (
         <div className="pointer-events-auto w-60 rounded-[2px] border border-border bg-card/95 p-3 shadow-md backdrop-blur-xs">
           <div className="mb-2 flex items-center justify-between">
-            <span className="font-mono-tech text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <span className="font-mono text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
               LAYERS // 显示图层
             </span>
-            <span className="font-mono-tech text-3xs text-muted-foreground">
+            <span className="font-mono text-3xs text-muted-foreground">
               已开 {activeLayerCount}
             </span>
           </div>
@@ -228,7 +228,7 @@ export function ViewportHud() {
             >
               <Layers className="h-3.5 w-3.5" />
               <span>图层</span>
-              <span className="font-mono-tech text-3xs opacity-75">
+              <span className="font-mono text-3xs opacity-75">
                 {activeLayerCount}
               </span>
             </Button>

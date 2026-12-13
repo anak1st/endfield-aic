@@ -168,9 +168,63 @@ export interface RegionDef {
   bases: BaseAreaDef[];
 }
 
+/** 单次制作周期内的物品数量（可为小数，用于概率转化类配方的期望值）。 */
+export interface ItemAmount {
+  item: string;
+  amount: number;
+}
+
+/** 配方所需的环境域类别。 */
+export type EnvironmentKind =
+  | 'inert_gas'
+  | 'acid_gas'
+  | 'light_projection'
+  | 'dark_projection'
+  | 'dual_projection';
+
+/** 阵列投影区的合成相位类型。 */
+export type FormationPhase = 'light' | 'dark' | 'equilibrium';
+
+/** 环境维持配方激活后向外提供的环境域。 */
+export type EnvironmentEmission =
+  | { gas: EnvironmentKind }
+  | 'luminance_projection';
+
+/** 配方的功能大类与语义载荷。 */
+export type RecipeKind =
+  | 'extraction'
+  | 'crafting'
+  | { formation: { phase: FormationPhase } }
+  | { power_generation: { power_w: number } }
+  | { environment_maintenance: { emits: EnvironmentEmission } }
+  | 'disposal';
+
+/** 配方对周边环境域的依赖描述。 */
+export interface EnvironmentRequirement {
+  kind: EnvironmentKind;
+  emitter: string;
+  units: number;
+}
+
+/** 配方静态定义（严格镜像 `aic-data::recipes::RecipeDef` 的序列化结果）。 */
+export interface RecipeDef {
+  id: string;
+  name: string;
+  kind: RecipeKind;
+  introduced_in: string;
+  buildings: string[];
+  building_mode: BuildingMode | null;
+  duration_secs: number;
+  inputs: ItemAmount[];
+  outputs: ItemAmount[];
+  activation_inputs: RateAmount[];
+  environment: EnvironmentRequirement | null;
+}
+
 export interface CatalogResponse {
   items: ItemDef[];
   buildings: BuildingDef[];
+  recipes: RecipeDef[];
   regions: RegionDef[];
 }
 

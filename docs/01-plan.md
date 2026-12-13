@@ -113,12 +113,13 @@ aic-cli sim run wuling_24h.save.json --duration 12h --save-out wuling_36h.save.j
 
 - **已实现只读接口**：
   - `GET /api/health`：存活检查
-  - `GET /api/catalog`：全量物品、建筑（含尺寸/模式/物理端口/覆盖范围）与地区基地预设
+   - `GET /api/catalog`：全量物品、建筑（含尺寸/模式/物理端口/覆盖范围）、配方与地区基地预设
   - `GET /api/blueprints`：扫描 `<data-dir>/blueprints` 返回可用地区与基地摘要
   - `GET /api/blueprints/{region}`：加载指定地区蓝图并装配为原生 `RegionSave` 与 `ValidationReport`
 - **后续增量扩展**：
-  - 蓝图/存档保存与编辑接口、`POST /api/plan`、`POST /api/sim/run`
-  - `WS /ws/sim`：推送紧凑的 2Hz 离散运行态帧至前端 `simFrameBuffer`，驱动 60fps 帧间插值动画
+   - 会话与编辑接口（`/api/session/*`）、蓝图/存档保存、`POST /api/plan`
+   - `WS /ws/session`：推送紧凑的 2Hz 离散运行态帧至前端 `simFrameBuffer`，驱动 60fps 帧间插值动画
+   - 边界划分、帧与命令的初始契约见 [design/04-runtime-boundary.md](./design/04-runtime-boundary.md)
 
 ---
 
@@ -146,6 +147,11 @@ aic-cli sim run wuling_24h.save.json --duration 12h --save-out wuling_36h.save.j
 - [x] 搭建 `web/` 终末地亮色 2D 俯视蓝图检视器（React 19 + PixiJS 8 + Tailwind CSS 4 + Zustand），支持地区/基地切换、双层显隐、管道专注、选中检视、静态链路追踪与可替换视口契约。
 - [x] 搭建独立 Tauri 2 桌面交付壳 `desktop/`，进程内绑定随机端口启动 `aic-server`、安装态首次自动复制内置蓝图至 `data_dir` 并随包交付 `aic-cli` 与 `aic-server` 可执行文件。
 - [ ] 梳理并接入游戏物品图标与自研 2D 纯矢量俯视图，区分不可建造物件（仅俯视图、无 Icon）与标准底座/显式管口表现（详见 [design/03-visual-and-map.md](./design/03-visual-and-map.md)）。
-- [ ] 接入 `WS /ws/sim` 实时 2Hz 离散仿真推演、60fps 物流动画与在画布内联动展示稳态统计/告警。
+- [x] 打通设备—配方—物品三向静态联动：建筑候选配方、物品产出/消耗反查、可切换上下游的合成链，物品条全链路可点击跳转。
+- [x] 侧栏信息密度重构：四档自适应宽度（280/300/340/380）、侧栏图片降为 128px 识别尺寸、端口/链路/BOM/图例折叠、配方限量展示。
+- [x] 统一视觉字体与字号：自托管 MiSans（全字重变量）+ JetBrains Mono，建立 11 / 11.5 / 14 三档字号并禁止同行混用；所有限量列表在末尾提供一次性「展开全部」，折叠后状态清零。
+- [ ] 接入 `WS /ws/session` 实时 2Hz 离散仿真推演、60fps 物流动画与在画布内联动展示稳态统计/告警。
+- [ ] 按 `features/` 准入取向逐步抽取运行态控制、存档库、指标图表等共享切片，并保持 `domain/` 纯逻辑边界（详见 [design/04-runtime-boundary.md](./design/04-runtime-boundary.md)）。
+- [ ] 落地独立工艺图工作区（合成链 / 全部配方 / 设备配方浏览），侧栏只保留一跳展示（详见 [design/04-runtime-boundary.md](./design/04-runtime-boundary.md)）。
 - [ ] 扩展交互式蓝图编辑、产线规划工作台、本地持久化读写以及可选 3D 视口渲染器。
 - [ ] 远期：核实各基地周边水源/酸液/气井分布，在基地可建造生产区外围可视化呈现周边资源带与就近外置的净水节点对接区（详见 [design/03-visual-and-map.md](./design/03-visual-and-map.md)）。

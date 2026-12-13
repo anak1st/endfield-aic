@@ -18,7 +18,7 @@ export function ItemCardGrid({
   onSelect,
 }: ItemCardGridProps) {
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 2xl:grid-cols-10">
       {items.map((item) => {
         const active = selectedId === item.id;
         return (
@@ -33,7 +33,7 @@ export function ItemCardGrid({
             }`}
           >
             <div
-              className="flex aspect-square items-center justify-center overflow-hidden border border-border/80 p-2"
+              className="flex h-28 items-center justify-center overflow-hidden border border-border/80 p-2"
               style={CHECKER_BG_STYLE}
             >
               <AssetImage
@@ -42,10 +42,10 @@ export function ItemCardGrid({
                 className="h-full w-full object-contain"
               />
             </div>
-            <div className="mt-2 truncate text-xs font-medium text-foreground">
+            <div className="mt-2 truncate text-2xs font-medium text-foreground">
               {item.name}
             </div>
-            <div className="font-mono-tech truncate text-3xs text-muted-foreground">
+            <div className="font-mono truncate text-3xs text-muted-foreground">
               {item.id}
             </div>
             <div className="mt-0.5 text-3xs text-muted-foreground">

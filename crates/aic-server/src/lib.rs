@@ -97,6 +97,24 @@ mod tests {
             body["buildings"].as_array().is_some_and(|a| !a.is_empty()),
             "目录应包含非空建筑列表"
         );
+        let recipes = body["recipes"].as_array().expect("目录应包含配方列表");
+        assert!(!recipes.is_empty(), "目录应包含非空配方列表");
+        assert!(
+            recipes.iter().all(|r| {
+                r["id"].is_string()
+                    && r["name"].is_string()
+                    && r["duration_secs"].is_number()
+                    && r["inputs"].is_array()
+                    && r["outputs"].is_array()
+            }),
+            "每条配方都应携带标识、名称、周期与输入输出数组"
+        );
+        assert!(
+            recipes
+                .iter()
+                .any(|r| r["id"] == "refine_origocrust_from_ore"),
+            "配方列表应包含精炼炉的晶体外壳（源矿）配方"
+        );
         assert_eq!(
             body["regions"].as_array().map(Vec::len),
             Some(2),

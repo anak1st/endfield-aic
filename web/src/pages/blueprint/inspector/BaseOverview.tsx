@@ -4,6 +4,8 @@
 
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { Badge } from '@/ui/Badge';
+import { CollapsibleSection } from '@/ui/CollapsibleSection';
+import { ExpandableList } from '@/ui/ExpandableList';
 import { ScrollArea } from '@/ui/ScrollArea';
 import { Separator } from '@/ui/Separator';
 import { buildingIconUrl } from '@/domain/catalog';
@@ -70,7 +72,7 @@ export function BaseOverview({
             <h2 className="truncate text-sm font-semibold text-foreground">
               {layout.baseDef.zone_name} · {layout.baseDef.name}
             </h2>
-            <p className="font-mono-tech mt-0.5 text-2xs text-muted-foreground">
+            <p className="font-mono mt-0.5 text-2xs text-muted-foreground">
               {layout.baseDef.region} / {layout.baseDef.zone}
             </p>
           </div>
@@ -91,31 +93,31 @@ export function BaseOverview({
           {/* 基地核心指标 */}
           {validation && (
             <section>
-              <span className="font-mono-tech mb-2 block text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <span className="font-mono mb-2 block text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
                 METRICS // 基地规格
               </span>
               <div className="grid grid-cols-2 gap-2">
                 <div className="border border-border bg-background/50 p-2">
                   <div className="text-3xs text-muted-foreground">网格尺寸</div>
-                  <div className="font-mono-tech mt-0.5 text-sm font-semibold">
+                  <div className="font-mono mt-0.5 text-sm font-semibold">
                     {validation.width} × {validation.height}
                   </div>
                 </div>
                 <div className="border border-border bg-background/50 p-2">
                   <div className="text-3xs text-muted-foreground">地面占用率</div>
-                  <div className="font-mono-tech mt-0.5 text-sm font-semibold">
+                  <div className="font-mono mt-0.5 text-sm font-semibold">
                     {occPct}%
                   </div>
                 </div>
                 <div className="border border-border bg-background/50 p-2">
                   <div className="text-3xs text-muted-foreground">传送带 / 管道</div>
-                  <div className="font-mono-tech mt-0.5 text-sm font-semibold">
+                  <div className="font-mono mt-0.5 text-sm font-semibold">
                     {validation.belt_cells} / {validation.pipe_cells}
                   </div>
                 </div>
                 <div className="border border-border bg-background/50 p-2">
                   <div className="text-3xs text-muted-foreground">额定耗电</div>
-                  <div className="font-mono-tech mt-0.5 text-sm font-semibold">
+                  <div className="font-mono mt-0.5 text-sm font-semibold">
                     {validation.power_demand} W
                   </div>
                 </div>
@@ -126,7 +128,7 @@ export function BaseOverview({
           {/* 静态校验报告 */}
           {validation && (
             <section>
-              <span className="font-mono-tech mb-2 block text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <span className="font-mono mb-2 block text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
                 DIAGNOSTICS // 静态校验
               </span>
               {validation.errors.length === 0 && validation.warnings.length === 0 ? (
@@ -171,24 +173,24 @@ export function BaseOverview({
             </section>
           )}
 
-          {/* 设备 BOM 统计 */}
-          <section>
-            <div className="mb-2 flex items-center justify-between">
-              <span className="font-mono-tech text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
-                BOM // 实建设备 ({layout.buildings.length})
-              </span>
-            </div>
-            <div className="divide-y divide-border/60 border-y border-border">
-              {bomEntries.map(([id, count]) => {
+          {/* 设备 BOM 统计：默认只列前若干类，避免长列表把面板撑长 */}
+          <CollapsibleSection
+            title="BOM // 实建设备"
+            hint={`${bomEntries.length} 类 / ${layout.buildings.length} 台`}
+            defaultOpen
+          >
+            <ExpandableList
+              items={bomEntries}
+              limit={8}
+              unit="类"
+              className="divide-y divide-border/60 border-y border-border"
+              renderItem={([id, count]) => {
                 const def = buildingMap.get(id);
                 const catStyle = def
                   ? CATEGORY_STYLES[def.category]
                   : CATEGORY_STYLES.functional;
                 return (
-                  <div
-                    key={id}
-                    className="flex items-center justify-between gap-2 py-1 text-xs"
-                  >
+                  <div className="flex items-center justify-between gap-2 py-1 text-2xs">
                     <div className="flex min-w-0 items-center gap-2">
                       <img
                         src={buildingIconUrl(id)}
@@ -203,22 +205,19 @@ export function BaseOverview({
                         {def?.name ?? id}
                       </span>
                     </div>
-                    <span className="font-mono-tech shrink-0 text-muted-foreground">
+                    <span className="font-mono shrink-0 text-2xs text-muted-foreground">
                       ×{count}
                     </span>
                   </div>
                 );
-              })}
-            </div>
-          </section>
+              }}
+            />
+          </CollapsibleSection>
 
           <Separator />
 
           {/* 精简工程图例 */}
-          <section>
-            <span className="font-mono-tech mb-2 block text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
-              LEGEND // 符号图例
-            </span>
+          <CollapsibleSection title="LEGEND // 符号图例" hint="9 项">
             <div className="grid grid-cols-2 gap-y-1.5 text-2xs text-muted-foreground">
               <LegendSwatch
                 color={CANVAS_PALETTE.beltBase}
@@ -258,7 +257,7 @@ export function BaseOverview({
                 label="明晦投影"
               />
             </div>
-          </section>
+          </CollapsibleSection>
         </div>
       </ScrollArea>
     </aside>

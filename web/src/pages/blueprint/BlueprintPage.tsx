@@ -32,11 +32,11 @@ export function BlueprintPage() {
         {error ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
             <div className="max-w-md border border-border bg-card p-4 text-left">
-              <div className="font-mono-tech text-2xs font-semibold uppercase tracking-wider text-destructive">
+              <div className="font-mono text-2xs font-semibold uppercase tracking-wider text-destructive">
                 CONNECTION ERROR // 接口连接失败
               </div>
               <p className="mt-2 text-xs text-muted-foreground">{error}</p>
-              <p className="font-mono-tech mt-3 bg-muted px-2 py-2 text-2xs text-foreground">
+              <p className="font-mono mt-3 bg-muted px-2 py-2 text-2xs text-foreground">
                 just server
               </p>
               <div className="mt-3">
@@ -68,7 +68,7 @@ export function BlueprintPage() {
             <ViewportHud />
           </>
         ) : (
-          <div className="flex h-full items-center justify-center font-mono-tech text-xs text-muted-foreground">
+          <div className="flex h-full items-center justify-center font-mono text-xs text-muted-foreground">
             {loading ? 'LOADING BLUEPRINTS...' : '暂无可用地区蓝图'}
           </div>
         )}

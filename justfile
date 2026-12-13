@@ -46,13 +46,17 @@ fetch-refs *args:
 extract-assets *args:
   {{python}} scripts/extract_assets.py {{args}}
 
+# 下载或刷新自托管字体（Noto Sans SC / Rajdhani）
+fonts:
+  {{python}} scripts/fetch_fonts.py
+
 # 一键下载参考仓库并提取建筑参考俯视图
 setup-assets: fetch-refs extract-assets
 
 # ==================== Web 前端（web/） ====================
 
 # 启动前端开发服务器（配合 just server 使用）
-web:
+web: fonts
   cd web && pnpm dev
 
 # 前端 TypeScript 类型检查
@@ -60,7 +64,7 @@ web-typecheck:
   cd web && pnpm typecheck
 
 # 构建前端生产静态产物（web/dist）
-web-build:
+web-build: fonts
   cd web && pnpm build
 
 # ==================== 独立桌面壳（desktop/） ====================

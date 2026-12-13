@@ -13,31 +13,48 @@
 
 ```text
 public/
-└── assets/                 # 本地检视素材（暂由 .gitignore 忽略，不入库）
+├── assets/                 # 本地检视素材（暂由 .gitignore 忽略，不入库）
     ├── icons/items/        # 128 项物品原始 256×256 .webp 图标（按内部 ID 命名）
     ├── icons/buildings/    # 60 项建筑原始 256×256 .webp 面板图标（按内部 ID 命名）
     └── topdown/reference/  # 建筑参考俯视贴图（供检视与后续自研重绘对照）
+└── fonts/                  # 自托管字体（MiSans / JetBrains Mono，由 scripts/fetch_fonts.py 下载）
 src/
 ├── Main.tsx                # 挂载入口
 ├── App.tsx                 # 应用壳层装配（一级视图交叉淡入、全局快捷键）
 ├── engine/                 # PixiJS 视口：camera / interaction / tween / layers / sprites / preview
-├── domain/                 # 纯 TS 领域层（types / geometry / topology / palette / catalog / api / simBuffer）
+├── domain/                 # 纯 TS 领域层（types / geometry / topology / recipes / palette / catalog / api / simBuffer）
+├── features/               # 跨页面复用的业务视图切片（当前 recipe/）
 ├── shell/                  # 顶栏、底栏与全局工作台状态（workspaceStore）
 ├── pages/                  # 一级视图页面（blueprint/ 蓝图工作区、gallery/ 素材图鉴）
 └── ui/                     # 无业务基础 UI 原语（Button / Tabs / SidePanel / Tooltip 等）
 ```
 
+## 目录归属与拆分取向（当前阶段，可随演进调整）
+
+1. **`domain/` 只放纯逻辑**：不 import React、不读写 DOM，可独立单测；几何展开、拓扑推导、配方索引与协议解码优先放这一层。
+2. **`features/<name>/` 是跨页面复用的业务视图切片**，优先在同时满足以下两条时建立：
+   - 有两个及以上页面消费者；
+   - 内部包含多个组件或自身交互状态。
+3. **依赖方向建议**：`features → domain + ui`、`pages → features`，避免反向依赖；若后续需要跨页面共享状态，允许新增轻量共享层，但先更新本节。
+4. **单页面专用视图留在 `pages/` 对应子目录**，不因「将来可能复用」提前搬进 `features/`，也不预建空目录。
+5. **体量取向**：组件文件明显变长或目录文件数明显增多时，按「容器 / 卡片 / 子视图 / 纯函数」拆分，保持一眼能看出入口；不机械卡行数与文件数。
+
+> 规划中的切片与各自归档位置见 [../docs/design/04-runtime-boundary.md](../docs/design/04-runtime-boundary.md)。
+
 ## 命名约定
 
 - 组件文件当前统一采用 **PascalCase** 且与导出组件同名（如 `SidePanel.tsx` 导出 `SidePanel`），纯逻辑模块使用 camelCase；如需调整先对齐再统一替换；
 - 纯逻辑模块 `.ts` 使用 **camelCase**（如 `camera.ts`、`workspaceStore.ts`、`buildingLayer.ts`）；
-- 目录按职责分层（`engine/` 渲染、`domain/` 领域、`shell/` 壳层、`pages/` 页面、`ui/` 基础原语），不按文件大小写分目录。
+- 目录按职责分层（`engine/` 渲染、`domain/` 领域、`features/` 共享业务视图、`shell/` 壳层、`pages/` 页面、`ui/` 基础原语），不按文件大小写分目录。
 
 ## 本地开发与构建
 
 ```bash
 # 首次安装依赖
 pnpm install
+
+# 首次（或字体文件缺失时）下载自托管字体；`just web` / `just web-build` 会自动执行
+just fonts
 
 # 启动本地开发（需在另一终端运行 `just server`）
 pnpm dev
@@ -46,3 +63,5 @@ pnpm dev
 pnpm typecheck
 pnpm build
 ```
+
+字体文件不纳入 Git：`web/public/fonts/` 由 `scripts/fetch_fonts.py` 下载生成（MiSans + JetBrains Mono），脚本与 `just fonts` 保留；换机器或清理后重新执行即可。

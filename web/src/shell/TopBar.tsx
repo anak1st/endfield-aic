@@ -115,7 +115,7 @@ export function TopBar() {
       <div className="flex min-w-0 items-center gap-2">
         <div className="flex shrink-0 items-center gap-2">
           <span className="h-3.5 w-1.5 bg-signal ring-1 ring-foreground/25" />
-          <span className="font-mono-tech text-xs font-semibold tracking-wider text-foreground">
+          <span className="font-mono text-xs font-semibold tracking-wider text-foreground">
             ENDFIELD // AIC
           </span>
         </div>
@@ -173,7 +173,7 @@ export function TopBar() {
                 <TabsTrigger value="buildings" className="gap-2">
                   <span>建筑</span>
                   {catalog && (
-                    <span className="font-mono-tech text-3xs text-muted-foreground">
+                    <span className="font-mono text-xs text-muted-foreground">
                       {catalog.buildings.length}
                     </span>
                   )}
@@ -181,7 +181,7 @@ export function TopBar() {
                 <TabsTrigger value="items" className="gap-2">
                   <span>物品</span>
                   {catalog && (
-                    <span className="font-mono-tech text-3xs text-muted-foreground">
+                    <span className="font-mono text-xs text-muted-foreground">
                       {catalog.items.length}
                     </span>
                   )}

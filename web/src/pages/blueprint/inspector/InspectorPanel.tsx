@@ -3,6 +3,7 @@
  */
 
 import type { SelectionRef } from '@/domain/types';
+import { ItemDetail } from '@/features/recipe/ItemDetail';
 import { useWorkspaceStore } from '@/shell/workspaceStore';
 import { BaseOverview } from './BaseOverview';
 import { BuildingDetail } from './BuildingDetail';
@@ -17,11 +18,32 @@ export function InspectorPanel() {
   const topology = useWorkspaceStore((s) => s.activeTopology);
   const itemMap = useWorkspaceStore((s) => s.itemMap);
   const buildingMap = useWorkspaceStore((s) => s.buildingMap);
+  const recipeIndex = useWorkspaceStore((s) => s.recipeIndex);
   const selection = useWorkspaceStore((s) => s.selection);
   const traceEnabled = useWorkspaceStore((s) => s.traceEnabled);
+  const itemDetailId = useWorkspaceStore((s) => s.itemDetailId);
+  const itemDetailHistory = useWorkspaceStore((s) => s.itemDetailHistory);
+  const openItemDetail = useWorkspaceStore((s) => s.openItemDetail);
+  const closeItemDetail = useWorkspaceStore((s) => s.closeItemDetail);
+  const backItemDetail = useWorkspaceStore((s) => s.backItemDetail);
   const setSelection = useWorkspaceStore((s) => s.setSelection);
   const toggleTrace = useWorkspaceStore((s) => s.toggleTrace);
   const focusCell = useWorkspaceStore((s) => s.focusCell);
+
+  const detailItem = itemDetailId ? itemMap.get(itemDetailId) : undefined;
+  if (detailItem) {
+    return (
+      <ItemDetail
+        item={detailItem}
+        index={recipeIndex}
+        itemMap={itemMap}
+        buildingMap={buildingMap}
+        onPickItem={openItemDetail}
+        onBack={itemDetailHistory.length > 0 ? backItemDetail : undefined}
+        onClose={closeItemDetail}
+      />
+    );
+  }
 
   if (!layout || !topology) {
     return (
@@ -42,15 +64,19 @@ export function InspectorPanel() {
     if (building) {
       return (
         <BuildingDetail
+          key={`building:${selection.index}`}
           building={building}
           layout={layout}
           topology={topology}
           itemMap={itemMap}
+          buildingMap={buildingMap}
+          recipeIndex={recipeIndex}
           selection={selection}
           traceEnabled={traceEnabled}
           onClose={() => setSelection(null)}
           onToggleTrace={toggleTrace}
           onJumpTo={jumpToRef}
+          onPickItem={openItemDetail}
         />
       );
     }
@@ -85,6 +111,7 @@ export function InspectorPanel() {
 
   return (
     <BaseOverview
+      key={activeZone ?? 'overview'}
       layout={layout}
       validation={validation}
       buildingMap={buildingMap}
