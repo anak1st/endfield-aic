@@ -13,7 +13,7 @@
 | `aic-data` | 游戏静态数据的唯一来源：物品、建筑、配方、地区与优先级；只依赖 `serde`，不含算法 | `CATALOG`、各 `*_GROUPS` |
 | `aic-planner` | 确定性静态规划：优先级展开、上限截断回退、副产抵扣、闭环收敛、环境维持 | `plan(&PlanRequest)` |
 | `aic-sim` | 地区存档、基地实体校验、拓扑编译与 2Hz 固步仿真；不依赖蓝图插件 | `RegionSave`、`region_simulate` |
-| `aic-blueprint` | 可复用蓝图模板：旋转落位、框选提取、单文件与整区加载 | `Blueprint`、`stamp`、`load_region_blueprints` |
+| `aic-blueprint` | 蓝图文档：`placement` / `info` / `requirements` 三段，落位、反向提取与地区种子装配 | `Blueprint`、`stamp`、`to_test_factory`、`load_region_blueprints` |
 | `aic-cli` | 参数解析、配置加载与终端渲染；不写业务计算 | `commands/*`、`render/*` |
 | `aic-server` | 极薄 HTTP 层：把原生领域结构序列化出去，可选托管前端静态产物 | `build_router_with_web` |
 | `web/` | 浏览器端：目录消费、几何展开、静态拓扑、PixiJS 渲染与实体导航 | `store/*`、`domain/*`、`engine/*` |

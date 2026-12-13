@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use aic_blueprint::Blueprint;
 use aic_data::{CATALOG, ItemId, RegionId};
 use aic_sim::{
     BaseFactory, FullWarehousePolicy, RegionSave, SimOptions, factory_validate, region_simulate,
@@ -17,14 +18,23 @@ fn blueprint_path(region: &str, zone: &str) -> PathBuf {
         .join(format!("{zone}.json"))
 }
 
+/// 按蓝图格式读取基地种子，并应用启动要求生成可仿真实体。
+fn load_factory(region: &str, zone: &str) -> BaseFactory {
+    let path = blueprint_path(region, zone);
+    let blueprint = Blueprint::from_file(&path)
+        .unwrap_or_else(|err| panic!("解析 {} 失败：{err}", path.display()));
+    blueprint
+        .to_test_factory()
+        .unwrap_or_else(|err| panic!("装配 {} 失败：{err}", path.display()))
+}
+
 #[test]
 fn validate_all_three_wuling_graduation_bases() {
     for zone in ["city", "yinglongguan", "old_dam"] {
         let base = CATALOG
             .base(RegionId::Wuling, zone)
             .unwrap_or_else(|| panic!("未找到武陵基地：{zone}"));
-        let blueprint = BaseFactory::from_file(&blueprint_path("wuling", zone))
-            .unwrap_or_else(|e| panic!("解析 {zone}.json 失败：{e}"));
+        let blueprint = load_factory("wuling", zone);
         let report = factory_validate(base, &blueprint)
             .unwrap_or_else(|e| panic!("校验 {zone}.json 失败：{e}"));
 
@@ -49,7 +59,7 @@ fn simulate_wuling_graduation_hits_full_theoretical_targets() {
         .map(|&z| {
             (
                 CATALOG.base(RegionId::Wuling, z).unwrap(),
-                BaseFactory::from_file(&blueprint_path("wuling", z)).unwrap(),
+                load_factory("wuling", z),
             )
         })
         .collect();
@@ -157,7 +167,7 @@ fn simulate_wuling_graduation_full_warehouse_overflow_destroys_without_stall() {
         .map(|&z| {
             (
                 CATALOG.base(RegionId::Wuling, z).unwrap(),
-                BaseFactory::from_file(&blueprint_path("wuling", z)).unwrap(),
+                load_factory("wuling", z),
             )
         })
         .collect();
@@ -229,8 +239,7 @@ fn validate_all_four_valley_iv_bases() {
         let base = CATALOG
             .base(RegionId::ValleyIv, zone)
             .unwrap_or_else(|| panic!("未找到四号谷地基地：{zone}"));
-        let blueprint = BaseFactory::from_file(&blueprint_path("valley_iv", zone))
-            .unwrap_or_else(|e| panic!("解析 {zone}.json 失败：{e}"));
+        let blueprint = load_factory("valley_iv", zone);
         let report = factory_validate(base, &blueprint)
             .unwrap_or_else(|e| panic!("校验 {zone}.json 失败：{e}"));
 
@@ -255,7 +264,7 @@ fn simulate_valley_iv_four_bases_hits_steady_targets() {
         .map(|&z| {
             (
                 CATALOG.base(RegionId::ValleyIv, z).unwrap(),
-                BaseFactory::from_file(&blueprint_path("valley_iv", z)).unwrap(),
+                load_factory("valley_iv", z),
             )
         })
         .collect();
@@ -332,7 +341,7 @@ fn save_checkpoint_resume_matches_continuous_run_exactly() {
         .map(|&z| {
             (
                 CATALOG.base(RegionId::Wuling, z).unwrap(),
-                BaseFactory::from_file(&blueprint_path("wuling", z)).unwrap(),
+                load_factory("wuling", z),
             )
         })
         .collect();
@@ -397,7 +406,7 @@ fn warmup_only_affects_report_window_not_world_state() {
         .map(|&z| {
             (
                 CATALOG.base(RegionId::ValleyIv, z).unwrap(),
-                BaseFactory::from_file(&blueprint_path("valley_iv", z)).unwrap(),
+                load_factory("valley_iv", z),
             )
         })
         .collect();

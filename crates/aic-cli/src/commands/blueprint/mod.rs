@@ -45,5 +45,5 @@ fn load_blueprint_as_save(target: &BlueprintTargetArgs) -> Result<RegionSave> {
         target.region.as_deref(),
         target.zone.as_deref(),
     )?;
-    Ok(loaded.to_save())
+    Ok(loaded.to_save()?)
 }

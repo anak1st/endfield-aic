@@ -1,756 +1,8871 @@
 {
-  "buildings": [
-    {"kind": "grinding_unit", "pos": [1, 1], "rot": 180},
-    {"kind": "grinding_unit", "pos": [7, 1], "rot": 180},
-    {"kind": "grinding_unit", "pos": [58, 1], "rot": 180},
-    {"kind": "grinding_unit", "pos": [64, 1], "rot": 180},
-    {"kind": "packaging_unit", "pos": [31, 2], "rot": 270},
-    {"kind": "packaging_unit", "pos": [36, 2], "rot": 90},
-    {"kind": "grinding_unit", "pos": [16, 3], "rot": 180},
-    {"kind": "grinding_unit", "pos": [22, 3], "rot": 180},
-    {"kind": "grinding_unit", "pos": [43, 3], "rot": 180},
-    {"kind": "grinding_unit", "pos": [49, 3], "rot": 180},
-    {"kind": "relay_tower", "pos": [14, 4]},
-    {"kind": "relay_tower", "pos": [55, 4]},
-    {"kind": "relay_tower", "pos": [2, 5]},
-    {"kind": "relay_tower", "pos": [28, 5]},
-    {"kind": "relay_tower", "pos": [41, 5]},
-    {"kind": "relay_tower", "pos": [67, 5]},
-    {"kind": "belt_connector", "pos": [1, 7], "rot": 90},
-    {"kind": "belt_connector", "pos": [4, 7], "rot": 90},
-    {"kind": "belt_connector", "pos": [6, 7], "rot": 90},
-    {"kind": "belt_connector", "pos": [7, 7], "rot": 90},
-    {"kind": "belt_connector", "pos": [9, 7], "rot": 90},
-    {"kind": "belt_connector", "pos": [12, 7], "rot": 90},
-    {"kind": "belt_connector", "pos": [16, 7], "rot": 90},
-    {"kind": "belt_connector", "pos": [19, 7], "rot": 90},
-    {"kind": "belt_connector", "pos": [21, 7], "rot": 90},
-    {"kind": "belt_connector", "pos": [22, 7], "rot": 90},
-    {"kind": "belt_connector", "pos": [25, 7], "rot": 90},
-    {"kind": "belt_connector", "pos": [27, 7], "rot": 90},
-    {"kind": "belt_connector", "pos": [30, 7], "rot": 90},
-    {"kind": "belt_converger", "pos": [35, 7]},
-    {"kind": "belt_connector", "pos": [40, 7], "rot": 90},
-    {"kind": "belt_connector", "pos": [43, 7], "rot": 90},
-    {"kind": "belt_connector", "pos": [45, 7], "rot": 90},
-    {"kind": "belt_connector", "pos": [48, 7], "rot": 90},
-    {"kind": "belt_connector", "pos": [49, 7], "rot": 90},
-    {"kind": "belt_connector", "pos": [51, 7], "rot": 90},
-    {"kind": "belt_connector", "pos": [54, 7], "rot": 90},
-    {"kind": "belt_connector", "pos": [58, 7], "rot": 90},
-    {"kind": "belt_connector", "pos": [61, 7], "rot": 90},
-    {"kind": "belt_connector", "pos": [63, 7], "rot": 90},
-    {"kind": "belt_connector", "pos": [64, 7], "rot": 90},
-    {"kind": "belt_connector", "pos": [66, 7], "rot": 90},
-    {"kind": "belt_connector", "pos": [69, 7], "rot": 90},
-    {"kind": "shredding_unit", "pos": [0, 8], "rot": 180},
-    {"kind": "shredding_unit", "pos": [3, 8], "rot": 180},
-    {"kind": "shredding_unit", "pos": [6, 8], "rot": 180},
-    {"kind": "shredding_unit", "pos": [9, 8], "rot": 180},
-    {"kind": "shredding_unit", "pos": [12, 8], "rot": 180},
-    {"kind": "shredding_unit", "pos": [15, 8], "rot": 180},
-    {"kind": "shredding_unit", "pos": [18, 8], "rot": 180},
-    {"kind": "shredding_unit", "pos": [21, 8], "rot": 180},
-    {"kind": "shredding_unit", "pos": [24, 8], "rot": 180},
-    {"kind": "shredding_unit", "pos": [27, 8], "rot": 180},
-    {"kind": "shredding_unit", "pos": [41, 8], "rot": 180},
-    {"kind": "shredding_unit", "pos": [44, 8], "rot": 180},
-    {"kind": "shredding_unit", "pos": [47, 8], "rot": 180},
-    {"kind": "shredding_unit", "pos": [50, 8], "rot": 180},
-    {"kind": "shredding_unit", "pos": [53, 8], "rot": 180},
-    {"kind": "shredding_unit", "pos": [56, 8], "rot": 180},
-    {"kind": "shredding_unit", "pos": [59, 8], "rot": 180},
-    {"kind": "shredding_unit", "pos": [62, 8], "rot": 180},
-    {"kind": "shredding_unit", "pos": [65, 8], "rot": 180},
-    {"kind": "shredding_unit", "pos": [68, 8], "rot": 180},
-    {"kind": "warehouse_unloader", "pos": [0, 12], "rot": 180, "item": "originium_ore"},
-    {"kind": "warehouse_unloader", "pos": [3, 12], "rot": 180, "item": "originium_ore"},
-    {"kind": "warehouse_unloader", "pos": [6, 12], "rot": 180, "item": "sandleaf"},
-    {"kind": "warehouse_unloader", "pos": [9, 12], "rot": 180, "item": "originium_ore"},
-    {"kind": "warehouse_unloader", "pos": [12, 12], "rot": 180, "item": "originium_ore"},
-    {"kind": "warehouse_unloader", "pos": [15, 12], "rot": 180, "item": "originium_ore"},
-    {"kind": "warehouse_unloader", "pos": [18, 12], "rot": 180, "item": "originium_ore"},
-    {"kind": "warehouse_unloader", "pos": [21, 12], "rot": 180, "item": "sandleaf"},
-    {"kind": "warehouse_unloader", "pos": [24, 12], "rot": 180, "item": "originium_ore"},
-    {"kind": "warehouse_unloader", "pos": [27, 12], "rot": 180, "item": "originium_ore"},
-    {"kind": "warehouse_unloader", "pos": [30, 12], "rot": 180, "item": "xircon"},
-    {"kind": "warehouse_loader", "pos": [34, 12]},
-    {"kind": "warehouse_unloader", "pos": [38, 12], "rot": 180, "item": "equiranite"},
-    {"kind": "warehouse_unloader", "pos": [41, 12], "rot": 180, "item": "originium_ore"},
-    {"kind": "warehouse_unloader", "pos": [44, 12], "rot": 180, "item": "originium_ore"},
-    {"kind": "warehouse_unloader", "pos": [47, 12], "rot": 180, "item": "sandleaf"},
-    {"kind": "warehouse_unloader", "pos": [50, 12], "rot": 180, "item": "originium_ore"},
-    {"kind": "warehouse_unloader", "pos": [53, 12], "rot": 180, "item": "originium_ore"},
-    {"kind": "warehouse_unloader", "pos": [56, 12], "rot": 180, "item": "originium_ore"},
-    {"kind": "warehouse_unloader", "pos": [59, 12], "rot": 180, "item": "originium_ore"},
-    {"kind": "warehouse_unloader", "pos": [62, 12], "rot": 180, "item": "sandleaf"},
-    {"kind": "warehouse_unloader", "pos": [65, 12], "rot": 180, "item": "originium_ore"},
-    {"kind": "warehouse_unloader", "pos": [68, 12], "rot": 180, "item": "originium_ore"},
-    {"kind": "warehouse_bus_source", "pos": [1, 13], "rot": 90},
-    {"kind": "warehouse_bus_segment", "pos": [5, 13], "rot": 270},
-    {"kind": "warehouse_bus_segment", "pos": [13, 13], "rot": 270},
-    {"kind": "warehouse_bus_segment", "pos": [21, 13], "rot": 270},
-    {"kind": "warehouse_bus_segment", "pos": [29, 13], "rot": 270},
-    {"kind": "warehouse_bus_segment", "pos": [37, 13], "rot": 270},
-    {"kind": "warehouse_bus_segment", "pos": [45, 13], "rot": 270},
-    {"kind": "warehouse_bus_segment", "pos": [53, 13], "rot": 270},
-    {"kind": "warehouse_bus_segment", "pos": [61, 13], "rot": 270},
-    {"kind": "warehouse_unloader", "pos": [0, 17], "item": "cuprium_ore"},
-    {"kind": "warehouse_unloader", "pos": [3, 17], "item": "cuprium_ore"},
-    {"kind": "warehouse_unloader", "pos": [6, 17], "item": "cuprium_ore"},
-    {"kind": "warehouse_unloader", "pos": [9, 17], "item": "cuprium_ore"},
-    {"kind": "warehouse_unloader", "pos": [12, 17], "item": "cuprium_ore"},
-    {"kind": "warehouse_unloader", "pos": [15, 17], "item": "cuprium_ore"},
-    {"kind": "warehouse_unloader", "pos": [18, 17], "item": "cuprium_ore"},
-    {"kind": "warehouse_unloader", "pos": [21, 17], "item": "cuprium_ore"},
-    {"kind": "warehouse_unloader", "pos": [24, 17], "item": "cuprium_ore"},
-    {"kind": "warehouse_unloader", "pos": [27, 17], "item": "cuprium_ore"},
-    {"kind": "warehouse_unloader", "pos": [30, 17], "item": "cuprium_ore"},
-    {"kind": "warehouse_unloader", "pos": [33, 17], "item": "cuprium_ore"},
-    {"kind": "warehouse_unloader", "pos": [36, 17], "item": "cuprium_ore"},
-    {"kind": "warehouse_unloader", "pos": [39, 17], "item": "cuprium_ore"},
-    {"kind": "warehouse_unloader", "pos": [43, 17], "item": "xiranite"},
-    {"kind": "warehouse_unloader", "pos": [46, 17], "item": "xiranite"},
-    {"kind": "warehouse_loader", "pos": [49, 17], "rot": 180},
-    {"kind": "warehouse_unloader", "pos": [52, 17], "item": "ferrium_ore"},
-    {"kind": "warehouse_unloader", "pos": [55, 17], "item": "cuprium_scorched_part"},
-    {"kind": "warehouse_unloader", "pos": [58, 17], "item": "xiranite_heavy"},
-    {"kind": "warehouse_loader", "pos": [61, 17], "rot": 180},
-    {"kind": "warehouse_unloader", "pos": [64, 17], "item": "battery_wuling_hc"},
-    {"kind": "warehouse_unloader", "pos": [67, 17], "item": "battery_wuling_sc"},
-    {"kind": "relay_tower", "pos": [51, 18]},
-    {"kind": "thermal_bank", "pos": [63, 18], "rot": 90},
-    {"kind": "thermal_bank", "pos": [66, 18], "rot": 90},
-    {"kind": "belt_admission", "pos": [68, 18], "item": "battery_wuling_sc", "limit": 12},
-    {"kind": "refining_unit", "pos": [2, 19], "mode": "liquid"},
-    {"kind": "refining_unit", "pos": [8, 19], "mode": "liquid"},
-    {"kind": "refining_unit", "pos": [14, 19], "mode": "liquid"},
-    {"kind": "refining_unit", "pos": [20, 19], "mode": "liquid"},
-    {"kind": "refining_unit", "pos": [26, 19], "mode": "liquid"},
-    {"kind": "refining_unit", "pos": [32, 19], "mode": "liquid"},
-    {"kind": "refining_unit", "pos": [38, 19], "mode": "liquid"},
-    {"kind": "reactor_crucible_expanded", "pos": [44, 19], "auto_clear": true, "outputs": {"fluid_a": "xircon_effluent_inert", "fluid_b": "xircon_effluent", "solid": "xiranite"}},
-    {"kind": "gear_assembly_unit", "pos": [55, 19]},
-    {"kind": "belt_splitter", "pos": [65, 19]},
-    {"kind": "belt_splitter", "pos": [68, 19]},
-    {"kind": "pipe_converger", "pos": [5, 20], "rot": 180},
-    {"kind": "pipe_converger", "pos": [11, 20]},
-    {"kind": "pipe_converger", "pos": [17, 20], "rot": 180},
-    {"kind": "pipe_converger", "pos": [23, 20]},
-    {"kind": "pipe_converger", "pos": [29, 20], "rot": 180},
-    {"kind": "pipe_converger", "pos": [35, 20]},
-    {"kind": "pipe_connector", "pos": [43, 20], "rot": 90},
-    {"kind": "refining_unit", "pos": [52, 20]},
-    {"kind": "thermal_bank", "pos": [63, 20], "rot": 90},
-    {"kind": "thermal_bank", "pos": [66, 20], "rot": 90},
-    {"kind": "belt_splitter", "pos": [68, 21]},
-    {"kind": "refining_unit", "pos": [1, 22], "mode": "liquid"},
-    {"kind": "refining_unit", "pos": [7, 22], "mode": "liquid"},
-    {"kind": "pipe_converger", "pos": [11, 22]},
-    {"kind": "refining_unit", "pos": [13, 22], "mode": "liquid"},
-    {"kind": "refining_unit", "pos": [19, 22], "mode": "liquid"},
-    {"kind": "pipe_converger", "pos": [23, 22]},
-    {"kind": "refining_unit", "pos": [25, 22], "mode": "liquid"},
-    {"kind": "refining_unit", "pos": [31, 22], "mode": "liquid"},
-    {"kind": "pipe_converger", "pos": [35, 22]},
-    {"kind": "refining_unit", "pos": [37, 22], "mode": "liquid"},
-    {"kind": "pipe_connector", "pos": [43, 22], "rot": 90},
-    {"kind": "thermal_bank", "pos": [66, 22], "rot": 90},
-    {"kind": "pipe_splitter", "pos": [0, 23], "rot": 180},
-    {"kind": "pipe_splitter", "pos": [6, 23], "rot": 180},
-    {"kind": "pipe_splitter", "pos": [12, 23], "rot": 180},
-    {"kind": "pipe_splitter", "pos": [18, 23], "rot": 180},
-    {"kind": "pipe_splitter", "pos": [24, 23], "rot": 180},
-    {"kind": "pipe_splitter", "pos": [30, 23], "rot": 180},
-    {"kind": "pipe_splitter", "pos": [36, 23], "rot": 180},
-    {"kind": "shredding_unit", "pos": [51, 23], "rot": 90},
-    {"kind": "pipe_connector", "pos": [11, 24], "rot": 90},
-    {"kind": "pipe_splitter", "pos": [12, 24], "rot": 270},
-    {"kind": "belt_connector", "pos": [50, 24], "rot": 90},
-    {"kind": "pipe_splitter", "pos": [28, 25], "rot": 180},
-    {"kind": "pipe_connector", "pos": [35, 25], "rot": 90},
-    {"kind": "pipe_splitter", "pos": [36, 25], "rot": 270},
-    {"kind": "pipe_connector", "pos": [41, 25], "rot": 90},
-    {"kind": "pipe_splitter", "pos": [42, 25], "rot": 270},
-    {"kind": "reactor_crucible_expanded", "pos": [44, 25], "auto_clear": true, "outputs": {"fluid_a": "xircon_effluent_inert", "solid": "xircon"}},
-    {"kind": "relay_tower", "pos": [1, 26]},
-    {"kind": "protocol_stash", "pos": [3, 26]},
-    {"kind": "conduit_outlet_manifold", "pos": [6, 26], "rot": 270, "source": "water_clean"},
-    {"kind": "relay_tower", "pos": [12, 26]},
-    {"kind": "protocol_stash", "pos": [14, 26]},
-    {"kind": "protocol_stash", "pos": [21, 26]},
-    {"kind": "relay_tower", "pos": [25, 26]},
-    {"kind": "conduit_outlet_manifold", "pos": [27, 26], "rot": 270, "source": "water_clean"},
-    {"kind": "protocol_stash", "pos": [32, 26]},
-    {"kind": "relay_tower", "pos": [36, 26]},
-    {"kind": "protocol_stash", "pos": [38, 26]},
-    {"kind": "waste_treatment_unit", "pos": [52, 26]},
-    {"kind": "waste_treatment_unit", "pos": [52, 29]},
-    {"kind": "conduit_inlet", "pos": [10, 30], "rot": 90, "sink": true},
-    {"kind": "conduit_inlet_manifold", "pos": [27, 30], "rot": 90, "sink": true},
-    {"kind": "waste_treatment_unit", "pos": [36, 30], "rot": 90},
-    {"kind": "relay_tower", "pos": [46, 30]},
-    {"kind": "warehouse_bus_source", "pos": [0, 33], "rot": 90},
-    {"kind": "warehouse_bus_segment", "pos": [4, 33], "rot": 270},
-    {"kind": "warehouse_bus_segment", "pos": [12, 33], "rot": 270},
-    {"kind": "warehouse_bus_segment", "pos": [20, 33], "rot": 270},
-    {"kind": "warehouse_bus_segment", "pos": [28, 33], "rot": 270},
-    {"kind": "warehouse_bus_segment", "pos": [36, 33], "rot": 270},
-    {"kind": "warehouse_unloader", "pos": [44, 33], "rot": 270, "item": "sandleaf"},
-    {"kind": "belt_admission", "pos": [45, 34], "rot": 270, "item": "sandleaf", "limit": 325},
-    {"kind": "seed_picking_unit", "pos": [52, 34], "rot": 90},
-    {"kind": "belt_splitter", "pos": [58, 34]},
-    {"kind": "planting_unit", "pos": [60, 34], "rot": 90, "initial_items": {"sandleaf_seed": 50}},
-    {"kind": "planting_unit", "pos": [46, 35], "initial_items": {"sandleaf_seed": 50}},
-    {"kind": "protocol_stash", "pos": [65, 35], "rot": 90},
-    {"kind": "relay_tower", "pos": [68, 36]},
-    {"kind": "warehouse_unloader", "pos": [1, 37], "item": "battery_wuling_hc"},
-    {"kind": "protocol_stash", "pos": [4, 37], "rot": 180},
-    {"kind": "warehouse_unloader", "pos": [7, 37], "item": "yazhen"},
-    {"kind": "protocol_stash", "pos": [10, 37], "rot": 180},
-    {"kind": "warehouse_unloader", "pos": [13, 37], "item": "cuprium_scorched_part"},
-    {"kind": "warehouse_unloader", "pos": [16, 37], "item": "xiranite_heavy"},
-    {"kind": "warehouse_unloader", "pos": [19, 37], "item": "xiranite_heavy"},
-    {"kind": "warehouse_unloader", "pos": [22, 37], "item": "cuprium"},
-    {"kind": "protocol_stash", "pos": [25, 37], "rot": 180},
-    {"kind": "warehouse_unloader", "pos": [28, 37], "item": "jincao"},
-    {"kind": "warehouse_unloader", "pos": [34, 37], "item": "battery_wuling_sc"},
-    {"kind": "warehouse_loader", "pos": [37, 37], "rot": 180},
-    {"kind": "warehouse_unloader", "pos": [40, 37], "item": "xiranite"},
-    {"kind": "warehouse_unloader", "pos": [43, 37], "item": "cuprium"},
-    {"kind": "belt_admission", "pos": [8, 38], "item": "yazhen", "limit": 50},
-    {"kind": "protocol_stash", "pos": [31, 38], "rot": 180},
-    {"kind": "relay_tower", "pos": [39, 38]},
-    {"kind": "planting_unit", "pos": [66, 38], "rot": 180, "initial_items": {"sandleaf_seed": 50}},
-    {"kind": "protocol_stash", "pos": [1, 39], "storage_mode": true, "disabled": true},
-    {"kind": "protocol_stash", "pos": [13, 39], "storage_mode": true, "disabled": true},
-    {"kind": "protocol_stash", "pos": [16, 39], "storage_mode": true, "disabled": true},
-    {"kind": "protocol_stash", "pos": [19, 39], "storage_mode": true, "disabled": true},
-    {"kind": "protocol_stash", "pos": [22, 39], "storage_mode": true, "disabled": true},
-    {"kind": "relay_tower", "pos": [29, 39]},
-    {"kind": "protocol_stash", "pos": [34, 39], "storage_mode": true, "disabled": true},
-    {"kind": "moulding_unit", "pos": [43, 39], "mode": "gas"},
-    {"kind": "planting_unit", "pos": [52, 39], "rot": 270, "initial_items": {"sandleaf_seed": 50}},
-    {"kind": "seed_picking_unit", "pos": [60, 39], "rot": 270},
-    {"kind": "relay_tower", "pos": [6, 40]},
-    {"kind": "belt_connector", "pos": [9, 40], "rot": 270},
-    {"kind": "relay_tower", "pos": [47, 40], "rot": 180},
-    {"kind": "protocol_stash", "pos": [49, 40], "rot": 270},
-    {"kind": "belt_converger", "pos": [9, 41], "rot": 270},
-    {"kind": "belt_admission", "pos": [30, 41], "rot": 270, "item": "jincao", "limit": 50},
-    {"kind": "belt_converger", "pos": [31, 41], "rot": 270},
-    {"kind": "belt_converger", "pos": [2, 42]},
-    {"kind": "planting_unit", "pos": [5, 42], "rot": 180, "mode": "liquid", "initial_items": {"yazhen_seed": 50}},
-    {"kind": "belt_converger", "pos": [13, 42], "rot": 90},
-    {"kind": "belt_converger", "pos": [18, 42]},
-    {"kind": "belt_converger", "pos": [19, 42]},
-    {"kind": "belt_converger", "pos": [23, 42]},
-    {"kind": "belt_converger", "pos": [24, 42], "rot": 270},
-    {"kind": "planting_unit", "pos": [27, 42], "rot": 180, "mode": "liquid", "initial_items": {"jincao_seed": 50}},
-    {"kind": "belt_converger", "pos": [35, 42]},
-    {"kind": "thermal_bank", "pos": [0, 43], "rot": 90},
-    {"kind": "belt_splitter", "pos": [2, 43]},
-    {"kind": "thermal_bank", "pos": [3, 43], "rot": 270},
-    {"kind": "shredding_unit", "pos": [11, 43]},
-    {"kind": "protocol_stash", "pos": [16, 43]},
-    {"kind": "protocol_stash", "pos": [19, 43]},
-    {"kind": "shredding_unit", "pos": [24, 43]},
-    {"kind": "thermal_bank", "pos": [33, 43], "rot": 90},
-    {"kind": "belt_splitter", "pos": [35, 43]},
-    {"kind": "thermal_bank", "pos": [36, 43], "rot": 270},
-    {"kind": "packaging_unit", "pos": [40, 43]},
-    {"kind": "seed_picking_unit", "pos": [52, 44], "rot": 90},
-    {"kind": "belt_splitter", "pos": [58, 44]},
-    {"kind": "planting_unit", "pos": [60, 44], "rot": 90, "initial_items": {"sandleaf_seed": 50}},
-    {"kind": "thermal_bank", "pos": [0, 45], "rot": 90},
-    {"kind": "belt_splitter", "pos": [2, 45]},
-    {"kind": "thermal_bank", "pos": [3, 45], "rot": 270},
-    {"kind": "thermal_bank", "pos": [33, 45], "rot": 90},
-    {"kind": "belt_splitter", "pos": [35, 45]},
-    {"kind": "thermal_bank", "pos": [36, 45], "rot": 270},
-    {"kind": "planting_unit", "pos": [46, 45], "initial_items": {"sandleaf_seed": 50}},
-    {"kind": "protocol_stash", "pos": [65, 45], "rot": 90},
-    {"kind": "belt_connector", "pos": [13, 46], "rot": 270},
-    {"kind": "belt_connector", "pos": [14, 46], "rot": 270},
-    {"kind": "belt_connector", "pos": [15, 46], "rot": 270},
-    {"kind": "relay_tower", "pos": [68, 46]},
-    {"kind": "seed_picking_unit", "pos": [6, 47]},
-    {"kind": "pipe_splitter", "pos": [11, 47], "rot": 90},
-    {"kind": "belt_connector", "pos": [21, 47], "rot": 180},
-    {"kind": "belt_connector", "pos": [22, 47], "rot": 180},
-    {"kind": "belt_connector", "pos": [23, 47], "rot": 180},
-    {"kind": "belt_connector", "pos": [24, 47], "rot": 180},
-    {"kind": "pipe_splitter", "pos": [26, 47], "rot": 90},
-    {"kind": "seed_picking_unit", "pos": [28, 47]},
-    {"kind": "conduit_outlet_manifold", "pos": [33, 47], "source": "water_clean"},
-    {"kind": "reactor_crucible_expanded", "pos": [12, 48], "auto_clear": true},
-    {"kind": "reactor_crucible_expanded", "pos": [20, 48], "auto_clear": true},
-    {"kind": "pipe_admission", "pos": [36, 48], "rot": 270, "item": "water_clean"},
-    {"kind": "conduit_outlet", "pos": [43, 48], "rot": 180, "source": "inergen"},
-    {"kind": "planting_unit", "pos": [66, 48], "rot": 180, "initial_items": {"sandleaf_seed": 50}},
-    {"kind": "relay_tower", "pos": [37, 49]},
-    {"kind": "pipe_splitter", "pos": [41, 49], "rot": 90},
-    {"kind": "planting_unit", "pos": [52, 49], "rot": 270, "initial_items": {"sandleaf_seed": 50}},
-    {"kind": "seed_picking_unit", "pos": [60, 49], "rot": 270},
-    {"kind": "relay_tower", "pos": [18, 50]},
-    {"kind": "pipe_admission", "pos": [41, 50], "item": "inergen", "rate": 24},
-    {"kind": "relay_tower", "pos": [47, 50], "rot": 180},
-    {"kind": "protocol_stash", "pos": [49, 50], "rot": 270},
-    {"kind": "relay_tower", "pos": [8, 52]},
-    {"kind": "pipe_splitter", "pos": [41, 53]},
-    {"kind": "forge_of_the_sky", "pos": [12, 54], "rot": 270},
-    {"kind": "forge_of_the_sky", "pos": [47, 54], "rot": 270},
-    {"kind": "seed_picking_unit", "pos": [0, 55], "rot": 180},
-    {"kind": "forge_of_the_sky", "pos": [20, 55], "rot": 90},
-    {"kind": "refining_unit", "pos": [25, 55]},
-    {"kind": "planting_unit", "pos": [29, 55], "rot": 270, "mode": "liquid", "initial_items": {"yazhen_seed": 50}},
-    {"kind": "seed_picking_unit", "pos": [35, 55], "rot": 180},
-    {"kind": "forge_of_the_sky", "pos": [55, 55], "rot": 90},
-    {"kind": "refining_unit", "pos": [60, 55]},
-    {"kind": "planting_unit", "pos": [64, 55], "rot": 270, "mode": "liquid", "initial_items": {"yazhen_seed": 50}},
-    {"kind": "protocol_stash", "pos": [17, 56]},
-    {"kind": "protocol_stash", "pos": [52, 56]},
-    {"kind": "belt_connector", "pos": [25, 58], "rot": 270},
-    {"kind": "pipe_splitter", "pos": [28, 58], "rot": 270},
-    {"kind": "belt_connector", "pos": [60, 58], "rot": 270},
-    {"kind": "pipe_splitter", "pos": [63, 58], "rot": 270},
-    {"kind": "pipe_splitter", "pos": [11, 59]},
-    {"kind": "pipe_connector", "pos": [14, 59], "rot": 90},
-    {"kind": "gas_dispersing_unit", "pos": [17, 59]},
-    {"kind": "relay_tower", "pos": [26, 59]},
-    {"kind": "pipe_splitter", "pos": [46, 59]},
-    {"kind": "pipe_connector", "pos": [49, 59], "rot": 90},
-    {"kind": "gas_dispersing_unit", "pos": [52, 59]},
-    {"kind": "relay_tower", "pos": [61, 59]},
-    {"kind": "belt_connector", "pos": [5, 60], "rot": 270},
-    {"kind": "pipe_connector", "pos": [11, 60], "rot": 270},
-    {"kind": "relay_tower", "pos": [20, 60]},
-    {"kind": "belt_connector", "pos": [40, 60], "rot": 270},
-    {"kind": "pipe_connector", "pos": [46, 60], "rot": 270},
-    {"kind": "relay_tower", "pos": [55, 60]},
-    {"kind": "planting_unit", "pos": [1, 61], "mode": "liquid", "initial_items": {"yazhen_seed": 50}},
-    {"kind": "pipe_splitter", "pos": [7, 61], "rot": 90},
-    {"kind": "forge_of_the_sky", "pos": [12, 61], "rot": 270},
-    {"kind": "pipe_splitter", "pos": [24, 61], "rot": 90},
-    {"kind": "conduit_outlet_manifold", "pos": [26, 61], "rot": 180, "source": "water_clean"},
-    {"kind": "seed_picking_unit", "pos": [29, 61], "rot": 180},
-    {"kind": "planting_unit", "pos": [36, 61], "mode": "liquid", "initial_items": {"yazhen_seed": 50}},
-    {"kind": "pipe_splitter", "pos": [42, 61], "rot": 90},
-    {"kind": "forge_of_the_sky", "pos": [47, 61], "rot": 270},
-    {"kind": "pipe_splitter", "pos": [59, 61], "rot": 90},
-    {"kind": "conduit_outlet_manifold", "pos": [61, 61], "rot": 180, "source": "water_clean"},
-    {"kind": "seed_picking_unit", "pos": [64, 61], "rot": 180},
-    {"kind": "relay_tower", "pos": [8, 62]},
-    {"kind": "protocol_stash", "pos": [17, 62], "rot": 180},
-    {"kind": "forge_of_the_sky", "pos": [20, 62], "rot": 90},
-    {"kind": "relay_tower", "pos": [43, 62]},
-    {"kind": "protocol_stash", "pos": [52, 62], "rot": 180},
-    {"kind": "forge_of_the_sky", "pos": [55, 62], "rot": 90},
-    {"kind": "refining_unit", "pos": [7, 64], "rot": 270},
-    {"kind": "refining_unit", "pos": [42, 64], "rot": 270},
-    {"kind": "belt_connector", "pos": [6, 66], "rot": 270},
-    {"kind": "pipe_splitter", "pos": [10, 66], "rot": 180},
-    {"kind": "pipe_connector", "pos": [11, 66], "rot": 270},
-    {"kind": "belt_connector", "pos": [41, 66], "rot": 270},
-    {"kind": "pipe_splitter", "pos": [45, 66], "rot": 180},
-    {"kind": "pipe_connector", "pos": [46, 66], "rot": 270},
-    {"kind": "belt_connector", "pos": [6, 67], "rot": 270},
-    {"kind": "refining_unit", "pos": [7, 67], "rot": 270},
-    {"kind": "forge_of_the_sky", "pos": [12, 67], "rot": 270},
-    {"kind": "belt_connector", "pos": [28, 67], "rot": 270},
-    {"kind": "belt_connector", "pos": [41, 67], "rot": 270},
-    {"kind": "refining_unit", "pos": [42, 67], "rot": 270},
-    {"kind": "forge_of_the_sky", "pos": [47, 67], "rot": 270},
-    {"kind": "belt_connector", "pos": [63, 67], "rot": 270},
-    {"kind": "planting_unit", "pos": [1, 68], "rot": 180, "mode": "liquid", "initial_items": {"yazhen_seed": 50}},
-    {"kind": "forge_of_the_sky", "pos": [20, 68], "rot": 90},
-    {"kind": "refining_unit", "pos": [25, 68]},
-    {"kind": "planting_unit", "pos": [29, 68], "rot": 270, "mode": "liquid", "initial_items": {"yazhen_seed": 50}},
-    {"kind": "planting_unit", "pos": [36, 68], "rot": 180, "mode": "liquid", "initial_items": {"yazhen_seed": 50}},
-    {"kind": "forge_of_the_sky", "pos": [55, 68], "rot": 90},
-    {"kind": "refining_unit", "pos": [60, 68]},
-    {"kind": "planting_unit", "pos": [64, 68], "rot": 270, "mode": "liquid", "initial_items": {"yazhen_seed": 50}},
-    {"kind": "protocol_stash", "pos": [17, 69]},
-    {"kind": "protocol_stash", "pos": [52, 69]},
-    {"kind": "relay_tower", "pos": [7, 70], "rot": 180},
-    {"kind": "relay_tower", "pos": [42, 70], "rot": 180},
-    {"kind": "belt_connector", "pos": [25, 71], "rot": 270},
-    {"kind": "belt_connector", "pos": [60, 71], "rot": 270},
-    {"kind": "conduit_outlet_manifold", "pos": [7, 72], "source": "water_clean"},
-    {"kind": "pipe_connector", "pos": [14, 72], "rot": 270},
-    {"kind": "gas_dispersing_unit", "pos": [17, 72]},
-    {"kind": "conduit_outlet_manifold", "pos": [42, 72], "source": "water_clean"},
-    {"kind": "pipe_connector", "pos": [49, 72], "rot": 270},
-    {"kind": "gas_dispersing_unit", "pos": [52, 72]},
-    {"kind": "relay_tower", "pos": [20, 73]},
-    {"kind": "pipe_splitter", "pos": [27, 73], "rot": 90},
-    {"kind": "pipe_splitter", "pos": [31, 73], "rot": 90},
-    {"kind": "relay_tower", "pos": [55, 73]},
-    {"kind": "pipe_splitter", "pos": [62, 73], "rot": 90},
-    {"kind": "pipe_splitter", "pos": [66, 73], "rot": 90},
-    {"kind": "seed_picking_unit", "pos": [1, 74], "rot": 180},
-    {"kind": "forge_of_the_sky", "pos": [12, 74], "rot": 270},
-    {"kind": "relay_tower", "pos": [27, 74]},
-    {"kind": "seed_picking_unit", "pos": [29, 74], "rot": 180},
-    {"kind": "seed_picking_unit", "pos": [36, 74], "rot": 180},
-    {"kind": "forge_of_the_sky", "pos": [47, 74], "rot": 270},
-    {"kind": "relay_tower", "pos": [62, 74]},
-    {"kind": "seed_picking_unit", "pos": [64, 74], "rot": 180},
-    {"kind": "pipe_splitter", "pos": [11, 75], "rot": 270},
-    {"kind": "protocol_stash", "pos": [17, 75], "rot": 180},
-    {"kind": "forge_of_the_sky", "pos": [20, 75], "rot": 90},
-    {"kind": "pipe_splitter", "pos": [46, 75], "rot": 270},
-    {"kind": "protocol_stash", "pos": [52, 75], "rot": 180},
-    {"kind": "forge_of_the_sky", "pos": [55, 75], "rot": 90},
-    {"kind": "protocol_stash", "pos": [8, 77], "rot": 90, "storage_mode": true, "disabled": true, "initial_items": {"yazhen": 200}},
-    {"kind": "protocol_stash", "pos": [25, 77], "rot": 180, "storage_mode": true, "disabled": true, "initial_items": {"yazhen": 200}},
-    {"kind": "protocol_stash", "pos": [43, 77], "rot": 90, "storage_mode": true, "disabled": true, "initial_items": {"yazhen": 200}},
-    {"kind": "protocol_stash", "pos": [60, 77], "rot": 180, "storage_mode": true, "disabled": true, "initial_items": {"yazhen": 200}}
-  ],
-  "belts": [
-    {"in": "south", "out": "east", "pts": [[1, 0], [0, 0], [0, 7]]},
-    {"in": "south", "out": "east", "pts": [[12, 0], [30, 0], [30, 2]]},
-    {"in": "south", "out": "west", "pts": [[58, 0], [40, 0], [40, 2]]},
-    {"in": "south", "out": "west", "pts": [[69, 0], [70, 0], [70, 7]]},
-    {"in": "south", "out": "east", "pts": [[21, 2], [21, 1], [29, 1], [29, 3], [30, 3]]},
-    {"in": "south", "out": "east", "pts": [[27, 2], [28, 2], [28, 4], [30, 4]]},
-    {"in": "south", "out": "west", "pts": [[43, 2], [42, 2], [42, 4], [40, 4]]},
-    {"in": "south", "out": "west", "pts": [[49, 2], [49, 1], [41, 1], [41, 3], [40, 3]]},
-    {"in": "south", "out": "north", "pts": [[1, 6], [1, 5]]},
-    {"in": "south", "out": "north", "pts": [[4, 6], [4, 5]]},
-    {"in": "south", "out": "north", "pts": [[6, 6], [6, 5]]},
-    {"in": "south", "out": "north", "pts": [[7, 6], [7, 5]]},
-    {"in": "south", "out": "north", "pts": [[9, 6], [9, 5]]},
-    {"in": "south", "out": "north", "pts": [[12, 6], [12, 5]]},
-    {"in": "south", "out": "east", "pts": [[30, 6]]},
-    {"in": "south", "out": "west", "pts": [[40, 6]]},
-    {"in": "south", "out": "north", "pts": [[58, 6], [58, 5]]},
-    {"in": "south", "out": "north", "pts": [[61, 6], [61, 5]]},
-    {"in": "south", "out": "north", "pts": [[63, 6], [63, 5]]},
-    {"in": "south", "out": "north", "pts": [[64, 6], [64, 5]]},
-    {"in": "south", "out": "north", "pts": [[66, 6], [66, 5]]},
-    {"in": "south", "out": "north", "pts": [[69, 6], [69, 5]]},
-    {"in": "west", "out": "east", "pts": [[2, 7], [3, 7]]},
-    {"in": "west", "out": "east", "pts": [[5, 7]]},
-    {"in": "west", "out": "east", "pts": [[8, 7]]},
-    {"in": "west", "out": "east", "pts": [[10, 7], [11, 7]]},
-    {"in": "west", "out": "east", "pts": [[13, 7], [15, 7]]},
-    {"in": "west", "out": "east", "pts": [[17, 7], [18, 7]]},
-    {"in": "west", "out": "east", "pts": [[20, 7]]},
-    {"in": "west", "out": "east", "pts": [[23, 7], [24, 7]]},
-    {"in": "west", "out": "east", "pts": [[26, 7]]},
-    {"in": "west", "out": "east", "pts": [[28, 7], [29, 7]]},
-    {"in": "east", "out": "west", "pts": [[42, 7], [41, 7]]},
-    {"in": "east", "out": "west", "pts": [[44, 7]]},
-    {"in": "east", "out": "west", "pts": [[47, 7], [46, 7]]},
-    {"in": "east", "out": "west", "pts": [[50, 7]]},
-    {"in": "east", "out": "west", "pts": [[53, 7], [52, 7]]},
-    {"in": "east", "out": "west", "pts": [[57, 7], [55, 7]]},
-    {"in": "east", "out": "west", "pts": [[60, 7], [59, 7]]},
-    {"in": "east", "out": "west", "pts": [[62, 7]]},
-    {"in": "east", "out": "west", "pts": [[65, 7]]},
-    {"in": "east", "out": "west", "pts": [[68, 7], [67, 7]]},
-    {"in": "north", "out": "south", "pts": [[35, 8], [35, 11]]},
-    {"in": "south", "out": "north", "pts": [[1, 11]]},
-    {"in": "south", "out": "north", "pts": [[4, 11]]},
-    {"in": "south", "out": "north", "pts": [[7, 11]]},
-    {"in": "south", "out": "north", "pts": [[10, 11]]},
-    {"in": "south", "out": "north", "pts": [[13, 11]]},
-    {"in": "south", "out": "north", "pts": [[16, 11]]},
-    {"in": "south", "out": "north", "pts": [[19, 11]]},
-    {"in": "south", "out": "north", "pts": [[22, 11]]},
-    {"in": "south", "out": "north", "pts": [[25, 11]]},
-    {"in": "south", "out": "north", "pts": [[28, 11]]},
-    {"in": "south", "out": "north", "pts": [[31, 11], [30, 11], [30, 8]]},
-    {"in": "south", "out": "north", "pts": [[39, 11], [40, 11], [40, 8]]},
-    {"in": "south", "out": "north", "pts": [[42, 11]]},
-    {"in": "south", "out": "north", "pts": [[45, 11]]},
-    {"in": "south", "out": "north", "pts": [[48, 11]]},
-    {"in": "south", "out": "north", "pts": [[51, 11]]},
-    {"in": "south", "out": "north", "pts": [[54, 11]]},
-    {"in": "south", "out": "north", "pts": [[57, 11]]},
-    {"in": "south", "out": "north", "pts": [[60, 11]]},
-    {"in": "south", "out": "north", "pts": [[63, 11]]},
-    {"in": "south", "out": "north", "pts": [[66, 11]]},
-    {"in": "south", "out": "north", "pts": [[69, 11]]},
-    {"in": "north", "out": "south", "pts": [[1, 18], [1, 21]]},
-    {"in": "north", "out": "south", "pts": [[4, 18]]},
-    {"in": "north", "out": "south", "pts": [[7, 18], [7, 21]]},
-    {"in": "north", "out": "south", "pts": [[10, 18]]},
-    {"in": "north", "out": "south", "pts": [[13, 18], [13, 21]]},
-    {"in": "north", "out": "south", "pts": [[16, 18]]},
-    {"in": "north", "out": "south", "pts": [[19, 18], [19, 21]]},
-    {"in": "north", "out": "south", "pts": [[22, 18]]},
-    {"in": "north", "out": "south", "pts": [[25, 18], [25, 21]]},
-    {"in": "north", "out": "south", "pts": [[28, 18]]},
-    {"in": "north", "out": "south", "pts": [[31, 18], [31, 21]]},
-    {"in": "north", "out": "south", "pts": [[34, 18]]},
-    {"in": "north", "out": "south", "pts": [[37, 18], [37, 21]]},
-    {"in": "north", "out": "south", "pts": [[40, 18]]},
-    {"in": "north", "out": "south", "pts": [[44, 18], [45, 18]]},
-    {"in": "north", "out": "south", "pts": [[47, 18]]},
-    {"in": "north", "out": "south", "pts": [[53, 18], [53, 19]]},
-    {"in": "north", "out": "south", "pts": [[56, 18]]},
-    {"in": "north", "out": "south", "pts": [[59, 18]]},
-    {"in": "north", "out": "south", "pts": [[65, 18]]},
-    {"in": "north", "out": "west", "pts": [[65, 20]]},
-    {"in": "north", "out": "south", "pts": [[68, 20]]},
-    {"in": "north", "out": "south", "pts": [[4, 22], [4, 25]]},
-    {"in": "north", "out": "south", "pts": [[10, 22], [10, 25], [14, 25]]},
-    {"in": "north", "out": "south", "pts": [[16, 22], [16, 25]]},
-    {"in": "north", "out": "south", "pts": [[22, 22], [22, 25]]},
-    {"in": "north", "out": "south", "pts": [[28, 22], [28, 24], [29, 24], [29, 25], [32, 25]]},
-    {"in": "north", "out": "south", "pts": [[34, 22], [34, 25]]},
-    {"in": "north", "out": "south", "pts": [[40, 22], [40, 25]]},
-    {"in": "north", "out": "west", "pts": [[68, 22]]},
-    {"in": "south", "out": "north", "pts": [[50, 23], [50, 18]]},
-    {"in": "north", "out": "west", "pts": [[54, 23]]},
-    {"in": "north", "out": "north", "pts": [[60, 23], [62, 23], [62, 18]]},
-    {"in": "north", "out": "south", "pts": [[45, 24]]},
-    {"in": "east", "out": "south", "pts": [[49, 24], [48, 24]]},
-    {"in": "north", "out": "south", "pts": [[3, 25]]},
-    {"in": "north", "out": "south", "pts": [[7, 25], [5, 25]]},
-    {"in": "north", "out": "south", "pts": [[15, 25]]},
-    {"in": "north", "out": "south", "pts": [[21, 25]]},
-    {"in": "north", "out": "south", "pts": [[25, 25], [23, 25]]},
-    {"in": "north", "out": "south", "pts": [[33, 25]]},
-    {"in": "north", "out": "south", "pts": [[39, 25]]},
-    {"in": "north", "out": "north", "pts": [[48, 30], [50, 30], [50, 25]]},
-    {"in": "west", "out": "south", "pts": [[46, 34], [46, 33], [58, 33]]},
-    {"in": "east", "out": "south", "pts": [[51, 34], [50, 34]]},
-    {"in": "east", "out": "west", "pts": [[57, 34]]},
-    {"in": "north", "out": "south", "pts": [[58, 35], [58, 43]]},
-    {"in": "south", "out": "west", "pts": [[70, 37], [70, 35], [68, 35]]},
-    {"in": "north", "out": "south", "pts": [[2, 38]]},
-    {"in": "north", "out": "south", "pts": [[14, 38]]},
-    {"in": "north", "out": "south", "pts": [[17, 38]]},
-    {"in": "north", "out": "south", "pts": [[20, 38]]},
-    {"in": "north", "out": "south", "pts": [[23, 38]]},
-    {"in": "north", "out": "east", "pts": [[29, 38], [28, 38], [28, 41], [29, 41]]},
-    {"in": "north", "out": "south", "pts": [[35, 38]]},
-    {"in": "north", "out": "south", "pts": [[41, 38], [42, 38], [42, 42]]},
-    {"in": "north", "out": "south", "pts": [[44, 38]]},
-    {"in": "east", "out": "east", "pts": [[51, 38], [51, 39]]},
-    {"in": "east", "out": "east", "pts": [[59, 38], [59, 39]]},
-    {"in": "north", "out": "south", "pts": [[8, 39], [9, 39]]},
-    {"in": "west", "out": "west", "pts": [[57, 39], [57, 38]]},
-    {"in": "west", "out": "west", "pts": [[65, 39], [65, 38]]},
-    {"in": "west", "out": "south", "pts": [[10, 40], [11, 40], [11, 42]]},
-    {"in": "north", "out": "east", "pts": [[46, 40], [46, 42], [48, 42]]},
-    {"in": "south", "out": "east", "pts": [[8, 41], [8, 40]]},
-    {"in": "west", "out": "south", "pts": [[10, 41], [10, 46]]},
-    {"in": "south", "out": "south", "pts": [[27, 41], [26, 41], [26, 42]]},
-    {"in": "west", "out": "south", "pts": [[32, 41], [32, 46]]},
-    {"in": "north", "out": "north", "pts": [[3, 42], [4, 42], [4, 40]]},
-    {"in": "east", "out": "north", "pts": [[12, 42], [12, 40]]},
-    {"in": "north", "out": "south", "pts": [[14, 42], [14, 45]]},
-    {"in": "north", "out": "south", "pts": [[16, 42], [15, 42], [15, 45]]},
-    {"in": "north", "out": "south", "pts": [[21, 42], [22, 42], [22, 46]]},
-    {"in": "west", "out": "north", "pts": [[25, 42], [25, 40]]},
-    {"in": "north", "out": "north", "pts": [[34, 42], [33, 42], [33, 41]]},
-    {"in": "north", "out": "south", "pts": [[44, 42]]},
-    {"in": "north", "out": "south", "pts": [[23, 43], [23, 46]]},
-    {"in": "west", "out": "north", "pts": [[65, 43], [66, 43]]},
-    {"in": "north", "out": "south", "pts": [[2, 44]]},
-    {"in": "north", "out": "south", "pts": [[35, 44]]},
-    {"in": "east", "out": "south", "pts": [[51, 44], [50, 44]]},
-    {"in": "east", "out": "west", "pts": [[57, 44]]},
-    {"in": "west", "out": "east", "pts": [[59, 44], [59, 43]]},
-    {"in": "north", "out": "east", "pts": [[58, 45], [58, 53], [59, 53]]},
-    {"in": "north", "out": "east", "pts": [[12, 46]]},
-    {"in": "west", "out": "south", "pts": [[16, 46], [21, 46]]},
-    {"in": "north", "out": "south", "pts": [[24, 46]]},
-    {"in": "north", "out": "west", "pts": [[25, 46], [25, 47]]},
-    {"in": "north", "out": "south", "pts": [[13, 47]]},
-    {"in": "north", "out": "south", "pts": [[14, 47]]},
-    {"in": "north", "out": "south", "pts": [[15, 47]]},
-    {"in": "east", "out": "south", "pts": [[20, 47], [16, 47]]},
-    {"in": "north", "out": "north", "pts": [[40, 47], [38, 47], [38, 38]]},
-    {"in": "south", "out": "west", "pts": [[70, 47], [70, 45], [68, 45]]},
-    {"in": "east", "out": "east", "pts": [[51, 48], [51, 49]]},
-    {"in": "east", "out": "east", "pts": [[59, 48], [59, 49]]},
-    {"in": "west", "out": "west", "pts": [[57, 49], [57, 48]]},
-    {"in": "west", "out": "west", "pts": [[65, 49], [65, 48]]},
-    {"in": "north", "out": "east", "pts": [[46, 50], [46, 52], [48, 52]]},
-    {"in": "north", "out": "north", "pts": [[6, 52], [5, 52], [5, 47]]},
-    {"in": "north", "out": "north", "pts": [[28, 52], [27, 52], [27, 47]]},
-    {"in": "west", "out": "north", "pts": [[65, 53], [66, 53]]},
-    {"in": "south", "out": "south", "pts": [[4, 54], [5, 54], [5, 59]]},
-    {"in": "south", "out": "south", "pts": [[39, 54], [40, 54], [40, 59]]},
-    {"in": "west", "out": "south", "pts": [[17, 55]]},
-    {"in": "east", "out": "south", "pts": [[19, 55]]},
-    {"in": "west", "out": "south", "pts": [[34, 55], [34, 54], [27, 54]]},
-    {"in": "west", "out": "south", "pts": [[52, 55]]},
-    {"in": "east", "out": "south", "pts": [[54, 55]]},
-    {"in": "west", "out": "south", "pts": [[69, 55], [69, 54], [62, 54]]},
-    {"in": "north", "out": "west", "pts": [[26, 58]]},
-    {"in": "north", "out": "west", "pts": [[61, 58]]},
-    {"in": "north", "out": "west", "pts": [[25, 59], [25, 62]]},
-    {"in": "west", "out": "north", "pts": [[34, 59], [34, 66], [33, 66]]},
-    {"in": "north", "out": "west", "pts": [[60, 59], [60, 62]]},
-    {"in": "west", "out": "north", "pts": [[69, 59], [69, 66], [68, 66]]},
-    {"in": "east", "out": "north", "pts": [[4, 60]]},
-    {"in": "south", "out": "east", "pts": [[29, 60], [28, 60], [28, 59]]},
-    {"in": "east", "out": "north", "pts": [[39, 60]]},
-    {"in": "south", "out": "east", "pts": [[64, 60], [63, 60], [63, 59]]},
-    {"in": "west", "out": "east", "pts": [[10, 64], [10, 58], [11, 58]]},
-    {"in": "west", "out": "east", "pts": [[45, 64], [45, 58], [46, 58]]},
-    {"in": "south", "out": "west", "pts": [[6, 65], [6, 60]]},
-    {"in": "west", "out": "east", "pts": [[10, 65], [11, 65]]},
-    {"in": "west", "out": "north", "pts": [[17, 65]]},
-    {"in": "east", "out": "north", "pts": [[19, 65]]},
-    {"in": "south", "out": "west", "pts": [[41, 65], [41, 60]]},
-    {"in": "west", "out": "east", "pts": [[45, 65], [46, 65]]},
-    {"in": "west", "out": "north", "pts": [[52, 65]]},
-    {"in": "east", "out": "north", "pts": [[54, 65]]},
-    {"in": "north", "out": "north", "pts": [[1, 66], [0, 66], [0, 60]]},
-    {"in": "north", "out": "east", "pts": [[5, 66]]},
-    {"in": "south", "out": "north", "pts": [[28, 66], [29, 66]]},
-    {"in": "north", "out": "north", "pts": [[36, 66], [35, 66], [35, 60]]},
-    {"in": "north", "out": "east", "pts": [[40, 66]]},
-    {"in": "south", "out": "north", "pts": [[63, 66], [64, 66]]},
-    {"in": "south", "out": "north", "pts": [[1, 67], [0, 67], [0, 79], [1, 79]]},
-    {"in": "south", "out": "east", "pts": [[5, 67]]},
-    {"in": "west", "out": "east", "pts": [[10, 67], [11, 67]]},
-    {"in": "east", "out": "south", "pts": [[27, 67]]},
-    {"in": "south", "out": "north", "pts": [[36, 67], [35, 67], [35, 79], [36, 79]]},
-    {"in": "south", "out": "east", "pts": [[40, 67]]},
-    {"in": "west", "out": "east", "pts": [[45, 67], [46, 67]]},
-    {"in": "east", "out": "south", "pts": [[62, 67]]},
-    {"in": "west", "out": "south", "pts": [[17, 68]]},
-    {"in": "east", "out": "south", "pts": [[19, 68]]},
-    {"in": "west", "out": "west", "pts": [[34, 68], [34, 67], [29, 67]]},
-    {"in": "west", "out": "south", "pts": [[52, 68]]},
-    {"in": "east", "out": "south", "pts": [[54, 68]]},
-    {"in": "west", "out": "west", "pts": [[69, 68], [69, 67], [64, 67]]},
-    {"in": "west", "out": "east", "pts": [[10, 69], [10, 76], [11, 76]]},
-    {"in": "west", "out": "east", "pts": [[45, 69], [45, 76], [46, 76]]},
-    {"in": "north", "out": "west", "pts": [[26, 71]]},
-    {"in": "north", "out": "west", "pts": [[61, 71]]},
-    {"in": "north", "out": "west", "pts": [[25, 72], [25, 75]]},
-    {"in": "west", "out": "north", "pts": [[34, 72], [34, 79], [33, 79]]},
-    {"in": "north", "out": "west", "pts": [[60, 72], [60, 75]]},
-    {"in": "west", "out": "north", "pts": [[69, 72], [69, 79], [68, 79]]},
-    {"in": "south", "out": "north", "pts": [[5, 73]]},
-    {"in": "south", "out": "east", "pts": [[29, 73], [28, 73], [28, 72]]},
-    {"in": "south", "out": "north", "pts": [[40, 73]]},
-    {"in": "south", "out": "east", "pts": [[64, 73], [63, 73], [63, 72]]},
-    {"in": "south", "out": "north", "pts": [[26, 76], [26, 72], [27, 72], [27, 71], [28, 71], [28, 68]]},
-    {"in": "south", "out": "north", "pts": [[27, 76], [28, 76], [28, 79], [29, 79]]},
-    {"in": "south", "out": "north", "pts": [[61, 76], [61, 72], [62, 72], [62, 71], [63, 71], [63, 68]]},
-    {"in": "south", "out": "north", "pts": [[62, 76], [63, 76], [63, 79], [64, 79]]},
-    {"in": "east", "out": "north", "pts": [[7, 78], [6, 78], [6, 68]]},
-    {"in": "west", "out": "north", "pts": [[17, 78]]},
-    {"in": "east", "out": "north", "pts": [[19, 78]]},
-    {"in": "east", "out": "north", "pts": [[42, 78], [41, 78], [41, 68]]},
-    {"in": "west", "out": "north", "pts": [[52, 78]]},
-    {"in": "east", "out": "north", "pts": [[54, 78]]},
-    {"in": "east", "out": "north", "pts": [[7, 79], [5, 79]]},
-    {"in": "east", "out": "north", "pts": [[42, 79], [40, 79]]}
-  ],
-  "pipes": [
-    {"in": "south", "out": "south", "pts": [[5, 19], [5, 18], [11, 18], [11, 19]]},
-    {"in": "south", "out": "south", "pts": [[17, 19], [17, 18], [23, 18], [23, 19]]},
-    {"in": "south", "out": "south", "pts": [[29, 19], [29, 18], [35, 18], [35, 19]]},
-    {"in": "west", "out": "east", "pts": [[41, 20], [42, 20]]},
-    {"in": "west", "out": "south", "pts": [[50, 20], [50, 18], [43, 18], [43, 19]]},
-    {"in": "north", "out": "south", "pts": [[11, 21]]},
-    {"in": "north", "out": "south", "pts": [[23, 21]]},
-    {"in": "north", "out": "south", "pts": [[35, 21]]},
-    {"in": "north", "out": "south", "pts": [[43, 21]]},
-    {"in": "south", "out": "east", "pts": [[0, 22], [0, 20], [1, 20]]},
-    {"in": "south", "out": "east", "pts": [[6, 22], [6, 20], [7, 20]]},
-    {"in": "south", "out": "east", "pts": [[12, 22], [12, 20], [13, 20]]},
-    {"in": "south", "out": "east", "pts": [[18, 22], [18, 20], [19, 20]]},
-    {"in": "south", "out": "east", "pts": [[24, 22], [24, 20], [25, 20]]},
-    {"in": "south", "out": "east", "pts": [[30, 22], [30, 20], [31, 20]]},
-    {"in": "south", "out": "east", "pts": [[36, 22], [36, 20], [37, 20]]},
-    {"in": "west", "out": "east", "pts": [[50, 22], [50, 27], [51, 27]]},
-    {"in": "west", "out": "north", "pts": [[4, 23], [4, 22], [5, 22], [5, 21]]},
-    {"in": "east", "out": "north", "pts": [[5, 23], [5, 25], [0, 25], [0, 24]]},
-    {"in": "west", "out": "east", "pts": [[10, 23], [10, 22]]},
-    {"in": "north", "out": "south", "pts": [[11, 23]]},
-    {"in": "west", "out": "north", "pts": [[16, 23], [17, 23], [17, 21]]},
-    {"in": "west", "out": "east", "pts": [[22, 23], [22, 22]]},
-    {"in": "north", "out": "south", "pts": [[23, 23], [23, 25], [20, 25], [20, 29], [28, 29]]},
-    {"in": "west", "out": "north", "pts": [[28, 23], [29, 23], [29, 21]]},
-    {"in": "west", "out": "east", "pts": [[34, 23], [34, 22]]},
-    {"in": "north", "out": "south", "pts": [[35, 23], [35, 24]]},
-    {"in": "west", "out": "south", "pts": [[40, 23], [41, 23], [41, 24]]},
-    {"in": "north", "out": "east", "pts": [[43, 23], [43, 26]]},
-    {"in": "south", "out": "north", "pts": [[28, 24], [30, 24]]},
-    {"in": "south", "out": "north", "pts": [[36, 24]]},
-    {"in": "south", "out": "east", "pts": [[42, 24], [42, 22]]},
-    {"in": "south", "out": "north", "pts": [[7, 25], [6, 25], [6, 24]]},
-    {"in": "south", "out": "east", "pts": [[9, 25], [10, 25], [10, 24]]},
-    {"in": "north", "out": "south", "pts": [[11, 25], [11, 29]]},
-    {"in": "north", "out": "north", "pts": [[12, 25], [18, 25], [18, 24]]},
-    {"in": "east", "out": "north", "pts": [[27, 25], [24, 25], [24, 24]]},
-    {"in": "south", "out": "east", "pts": [[30, 25], [34, 25]]},
-    {"in": "west", "out": "east", "pts": [[37, 25], [40, 25]]},
-    {"in": "north", "out": "south", "pts": [[35, 26], [35, 29], [30, 29]]},
-    {"in": "north", "out": "south", "pts": [[41, 26], [41, 29], [37, 29]]},
-    {"in": "north", "out": "east", "pts": [[42, 26], [42, 28], [43, 28]]},
-    {"in": "west", "out": "east", "pts": [[50, 28], [50, 30], [51, 30]]},
-    {"in": "south", "out": "west", "pts": [[11, 46], [10, 46], [10, 44]]},
-    {"in": "south", "out": "west", "pts": [[26, 46], [23, 46], [23, 42], [26, 42], [26, 41], [32, 41], [32, 44]]},
-    {"in": "east", "out": "east", "pts": [[25, 47], [19, 47], [19, 49]]},
-    {"in": "north", "out": "east", "pts": [[11, 48], [11, 49]]},
-    {"in": "west", "out": "west", "pts": [[37, 48], [38, 48], [38, 36], [9, 36], [9, 40], [12, 40], [12, 42], [14, 42], [14, 46], [12, 46], [12, 47]]},
-    {"in": "east", "out": "east", "pts": [[40, 49], [39, 49], [39, 40], [42, 40]]},
-    {"in": "east", "out": "west", "pts": [[42, 49]]},
-    {"in": "west", "out": "west", "pts": [[36, 50], [36, 52], [27, 52], [27, 47]]},
-    {"in": "north", "out": "south", "pts": [[41, 51], [41, 52]]},
-    {"in": "east", "out": "south", "pts": [[40, 53], [11, 53], [11, 58]]},
-    {"in": "west", "out": "south", "pts": [[42, 53], [46, 53], [46, 58]]},
-    {"in": "south", "out": "south", "pts": [[28, 57], [28, 54], [22, 54]]},
-    {"in": "south", "out": "south", "pts": [[63, 57], [63, 54], [57, 54]]},
-    {"in": "west", "out": "east", "pts": [[12, 59], [13, 59]]},
-    {"in": "west", "out": "east", "pts": [[15, 59], [16, 59], [16, 60]]},
-    {"in": "north", "out": "north", "pts": [[28, 59], [28, 60], [31, 60]]},
-    {"in": "west", "out": "east", "pts": [[47, 59], [48, 59]]},
-    {"in": "west", "out": "east", "pts": [[50, 59], [51, 59], [51, 60]]},
-    {"in": "north", "out": "north", "pts": [[63, 59], [63, 60], [66, 60]]},
-    {"in": "south", "out": "east", "pts": [[7, 60], [10, 60]]},
-    {"in": "west", "out": "north", "pts": [[12, 60], [14, 60]]},
-    {"in": "south", "out": "east", "pts": [[24, 60], [25, 60], [25, 58], [27, 58]]},
-    {"in": "south", "out": "east", "pts": [[42, 60], [45, 60]]},
-    {"in": "west", "out": "north", "pts": [[47, 60], [49, 60]]},
-    {"in": "south", "out": "east", "pts": [[59, 60], [60, 60], [60, 58], [62, 58]]},
-    {"in": "east", "out": "east", "pts": [[6, 61], [6, 60], [0, 60], [0, 63]]},
-    {"in": "north", "out": "south", "pts": [[11, 61], [11, 65]]},
-    {"in": "east", "out": "south", "pts": [[23, 61], [22, 61]]},
-    {"in": "east", "out": "east", "pts": [[41, 61], [41, 60], [35, 60], [35, 63]]},
-    {"in": "north", "out": "south", "pts": [[46, 61], [46, 65]]},
-    {"in": "east", "out": "south", "pts": [[58, 61], [57, 61]]},
-    {"in": "north", "out": "west", "pts": [[7, 62], [6, 62], [6, 70]]},
-    {"in": "east", "out": "west", "pts": [[25, 62], [25, 61]]},
-    {"in": "north", "out": "west", "pts": [[42, 62], [41, 62], [41, 70]]},
-    {"in": "east", "out": "west", "pts": [[60, 62], [60, 61]]},
-    {"in": "east", "out": "west", "pts": [[25, 64], [25, 66], [34, 66], [34, 73], [32, 73]]},
-    {"in": "east", "out": "west", "pts": [[60, 64], [60, 66], [69, 66], [69, 73], [67, 73]]},
-    {"in": "south", "out": "west", "pts": [[10, 65], [10, 61], [8, 61]]},
-    {"in": "south", "out": "west", "pts": [[45, 65], [45, 61], [43, 61]]},
-    {"in": "west", "out": "north", "pts": [[12, 66], [14, 66]]},
-    {"in": "west", "out": "north", "pts": [[47, 66], [49, 66]]},
-    {"in": "north", "out": "east", "pts": [[11, 67], [11, 72], [13, 72]]},
-    {"in": "north", "out": "east", "pts": [[46, 67], [46, 72], [48, 72]]},
-    {"in": "west", "out": "east", "pts": [[15, 72], [16, 72], [16, 73]]},
-    {"in": "south", "out": "south", "pts": [[27, 72], [28, 72], [28, 67], [22, 67]]},
-    {"in": "west", "out": "east", "pts": [[50, 72], [51, 72], [51, 73]]},
-    {"in": "south", "out": "south", "pts": [[62, 72], [63, 72], [63, 67], [57, 67]]},
-    {"in": "west", "out": "north", "pts": [[10, 73], [10, 67]]},
-    {"in": "east", "out": "south", "pts": [[26, 73], [22, 73], [22, 74]]},
-    {"in": "east", "out": "west", "pts": [[30, 73], [28, 73]]},
-    {"in": "west", "out": "north", "pts": [[45, 73], [45, 67]]},
-    {"in": "east", "out": "south", "pts": [[61, 73], [57, 73], [57, 74]]},
-    {"in": "east", "out": "west", "pts": [[65, 73], [63, 73]]},
-    {"in": "south", "out": "north", "pts": [[11, 74], [11, 73], [14, 73]]},
-    {"in": "south", "out": "north", "pts": [[46, 74], [46, 73], [49, 73]]},
-    {"in": "west", "out": "east", "pts": [[10, 75]]},
-    {"in": "west", "out": "east", "pts": [[45, 75]]},
-    {"in": "north", "out": "north", "pts": [[11, 76], [11, 79], [14, 79]]},
-    {"in": "north", "out": "north", "pts": [[46, 76], [46, 79], [49, 79]]}
-  ],
-  "initial_warehouse": {"originium_ore": 2000, "cuprium_ore": 2000, "ferrium_ore": 2000, "sandleaf": 500, "jincao": 200, "yazhen": 200, "xiranite": 500, "cuprium": 500, "battery_wuling_sc": 12}
+  "placement": {
+    "buildings": [
+      {
+        "id": "b0",
+        "kind": "grinding_unit",
+        "pos": [
+          1,
+          1
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b1",
+        "kind": "grinding_unit",
+        "pos": [
+          7,
+          1
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b2",
+        "kind": "grinding_unit",
+        "pos": [
+          58,
+          1
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b3",
+        "kind": "grinding_unit",
+        "pos": [
+          64,
+          1
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b4",
+        "kind": "packaging_unit",
+        "pos": [
+          31,
+          2
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b5",
+        "kind": "packaging_unit",
+        "pos": [
+          36,
+          2
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b6",
+        "kind": "grinding_unit",
+        "pos": [
+          16,
+          3
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b7",
+        "kind": "grinding_unit",
+        "pos": [
+          22,
+          3
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b8",
+        "kind": "grinding_unit",
+        "pos": [
+          43,
+          3
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b9",
+        "kind": "grinding_unit",
+        "pos": [
+          49,
+          3
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b10",
+        "kind": "relay_tower",
+        "pos": [
+          14,
+          4
+        ]
+      },
+      {
+        "id": "b11",
+        "kind": "relay_tower",
+        "pos": [
+          55,
+          4
+        ]
+      },
+      {
+        "id": "b12",
+        "kind": "relay_tower",
+        "pos": [
+          2,
+          5
+        ]
+      },
+      {
+        "id": "b13",
+        "kind": "relay_tower",
+        "pos": [
+          28,
+          5
+        ]
+      },
+      {
+        "id": "b14",
+        "kind": "relay_tower",
+        "pos": [
+          41,
+          5
+        ]
+      },
+      {
+        "id": "b15",
+        "kind": "relay_tower",
+        "pos": [
+          67,
+          5
+        ]
+      },
+      {
+        "id": "b16",
+        "kind": "belt_connector",
+        "pos": [
+          1,
+          7
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b17",
+        "kind": "belt_connector",
+        "pos": [
+          4,
+          7
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b18",
+        "kind": "belt_connector",
+        "pos": [
+          6,
+          7
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b19",
+        "kind": "belt_connector",
+        "pos": [
+          7,
+          7
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b20",
+        "kind": "belt_connector",
+        "pos": [
+          9,
+          7
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b21",
+        "kind": "belt_connector",
+        "pos": [
+          12,
+          7
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b22",
+        "kind": "belt_connector",
+        "pos": [
+          16,
+          7
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b23",
+        "kind": "belt_connector",
+        "pos": [
+          19,
+          7
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b24",
+        "kind": "belt_connector",
+        "pos": [
+          21,
+          7
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b25",
+        "kind": "belt_connector",
+        "pos": [
+          22,
+          7
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b26",
+        "kind": "belt_connector",
+        "pos": [
+          25,
+          7
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b27",
+        "kind": "belt_connector",
+        "pos": [
+          27,
+          7
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b28",
+        "kind": "belt_connector",
+        "pos": [
+          30,
+          7
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b29",
+        "kind": "belt_converger",
+        "pos": [
+          35,
+          7
+        ]
+      },
+      {
+        "id": "b30",
+        "kind": "belt_connector",
+        "pos": [
+          40,
+          7
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b31",
+        "kind": "belt_connector",
+        "pos": [
+          43,
+          7
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b32",
+        "kind": "belt_connector",
+        "pos": [
+          45,
+          7
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b33",
+        "kind": "belt_connector",
+        "pos": [
+          48,
+          7
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b34",
+        "kind": "belt_connector",
+        "pos": [
+          49,
+          7
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b35",
+        "kind": "belt_connector",
+        "pos": [
+          51,
+          7
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b36",
+        "kind": "belt_connector",
+        "pos": [
+          54,
+          7
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b37",
+        "kind": "belt_connector",
+        "pos": [
+          58,
+          7
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b38",
+        "kind": "belt_connector",
+        "pos": [
+          61,
+          7
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b39",
+        "kind": "belt_connector",
+        "pos": [
+          63,
+          7
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b40",
+        "kind": "belt_connector",
+        "pos": [
+          64,
+          7
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b41",
+        "kind": "belt_connector",
+        "pos": [
+          66,
+          7
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b42",
+        "kind": "belt_connector",
+        "pos": [
+          69,
+          7
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b43",
+        "kind": "shredding_unit",
+        "pos": [
+          0,
+          8
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b44",
+        "kind": "shredding_unit",
+        "pos": [
+          3,
+          8
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b45",
+        "kind": "shredding_unit",
+        "pos": [
+          6,
+          8
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b46",
+        "kind": "shredding_unit",
+        "pos": [
+          9,
+          8
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b47",
+        "kind": "shredding_unit",
+        "pos": [
+          12,
+          8
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b48",
+        "kind": "shredding_unit",
+        "pos": [
+          15,
+          8
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b49",
+        "kind": "shredding_unit",
+        "pos": [
+          18,
+          8
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b50",
+        "kind": "shredding_unit",
+        "pos": [
+          21,
+          8
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b51",
+        "kind": "shredding_unit",
+        "pos": [
+          24,
+          8
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b52",
+        "kind": "shredding_unit",
+        "pos": [
+          27,
+          8
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b53",
+        "kind": "shredding_unit",
+        "pos": [
+          41,
+          8
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b54",
+        "kind": "shredding_unit",
+        "pos": [
+          44,
+          8
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b55",
+        "kind": "shredding_unit",
+        "pos": [
+          47,
+          8
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b56",
+        "kind": "shredding_unit",
+        "pos": [
+          50,
+          8
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b57",
+        "kind": "shredding_unit",
+        "pos": [
+          53,
+          8
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b58",
+        "kind": "shredding_unit",
+        "pos": [
+          56,
+          8
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b59",
+        "kind": "shredding_unit",
+        "pos": [
+          59,
+          8
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b60",
+        "kind": "shredding_unit",
+        "pos": [
+          62,
+          8
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b61",
+        "kind": "shredding_unit",
+        "pos": [
+          65,
+          8
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b62",
+        "kind": "shredding_unit",
+        "pos": [
+          68,
+          8
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b63",
+        "kind": "warehouse_unloader",
+        "pos": [
+          0,
+          12
+        ],
+        "rot": 180,
+        "item": "originium_ore"
+      },
+      {
+        "id": "b64",
+        "kind": "warehouse_unloader",
+        "pos": [
+          3,
+          12
+        ],
+        "rot": 180,
+        "item": "originium_ore"
+      },
+      {
+        "id": "b65",
+        "kind": "warehouse_unloader",
+        "pos": [
+          6,
+          12
+        ],
+        "rot": 180,
+        "item": "sandleaf"
+      },
+      {
+        "id": "b66",
+        "kind": "warehouse_unloader",
+        "pos": [
+          9,
+          12
+        ],
+        "rot": 180,
+        "item": "originium_ore"
+      },
+      {
+        "id": "b67",
+        "kind": "warehouse_unloader",
+        "pos": [
+          12,
+          12
+        ],
+        "rot": 180,
+        "item": "originium_ore"
+      },
+      {
+        "id": "b68",
+        "kind": "warehouse_unloader",
+        "pos": [
+          15,
+          12
+        ],
+        "rot": 180,
+        "item": "originium_ore"
+      },
+      {
+        "id": "b69",
+        "kind": "warehouse_unloader",
+        "pos": [
+          18,
+          12
+        ],
+        "rot": 180,
+        "item": "originium_ore"
+      },
+      {
+        "id": "b70",
+        "kind": "warehouse_unloader",
+        "pos": [
+          21,
+          12
+        ],
+        "rot": 180,
+        "item": "sandleaf"
+      },
+      {
+        "id": "b71",
+        "kind": "warehouse_unloader",
+        "pos": [
+          24,
+          12
+        ],
+        "rot": 180,
+        "item": "originium_ore"
+      },
+      {
+        "id": "b72",
+        "kind": "warehouse_unloader",
+        "pos": [
+          27,
+          12
+        ],
+        "rot": 180,
+        "item": "originium_ore"
+      },
+      {
+        "id": "b73",
+        "kind": "warehouse_unloader",
+        "pos": [
+          30,
+          12
+        ],
+        "rot": 180,
+        "item": "xircon"
+      },
+      {
+        "id": "b74",
+        "kind": "warehouse_loader",
+        "pos": [
+          34,
+          12
+        ]
+      },
+      {
+        "id": "b75",
+        "kind": "warehouse_unloader",
+        "pos": [
+          38,
+          12
+        ],
+        "rot": 180,
+        "item": "equiranite"
+      },
+      {
+        "id": "b76",
+        "kind": "warehouse_unloader",
+        "pos": [
+          41,
+          12
+        ],
+        "rot": 180,
+        "item": "originium_ore"
+      },
+      {
+        "id": "b77",
+        "kind": "warehouse_unloader",
+        "pos": [
+          44,
+          12
+        ],
+        "rot": 180,
+        "item": "originium_ore"
+      },
+      {
+        "id": "b78",
+        "kind": "warehouse_unloader",
+        "pos": [
+          47,
+          12
+        ],
+        "rot": 180,
+        "item": "sandleaf"
+      },
+      {
+        "id": "b79",
+        "kind": "warehouse_unloader",
+        "pos": [
+          50,
+          12
+        ],
+        "rot": 180,
+        "item": "originium_ore"
+      },
+      {
+        "id": "b80",
+        "kind": "warehouse_unloader",
+        "pos": [
+          53,
+          12
+        ],
+        "rot": 180,
+        "item": "originium_ore"
+      },
+      {
+        "id": "b81",
+        "kind": "warehouse_unloader",
+        "pos": [
+          56,
+          12
+        ],
+        "rot": 180,
+        "item": "originium_ore"
+      },
+      {
+        "id": "b82",
+        "kind": "warehouse_unloader",
+        "pos": [
+          59,
+          12
+        ],
+        "rot": 180,
+        "item": "originium_ore"
+      },
+      {
+        "id": "b83",
+        "kind": "warehouse_unloader",
+        "pos": [
+          62,
+          12
+        ],
+        "rot": 180,
+        "item": "sandleaf"
+      },
+      {
+        "id": "b84",
+        "kind": "warehouse_unloader",
+        "pos": [
+          65,
+          12
+        ],
+        "rot": 180,
+        "item": "originium_ore"
+      },
+      {
+        "id": "b85",
+        "kind": "warehouse_unloader",
+        "pos": [
+          68,
+          12
+        ],
+        "rot": 180,
+        "item": "originium_ore"
+      },
+      {
+        "id": "b86",
+        "kind": "warehouse_bus_source",
+        "pos": [
+          1,
+          13
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b87",
+        "kind": "warehouse_bus_segment",
+        "pos": [
+          5,
+          13
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b88",
+        "kind": "warehouse_bus_segment",
+        "pos": [
+          13,
+          13
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b89",
+        "kind": "warehouse_bus_segment",
+        "pos": [
+          21,
+          13
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b90",
+        "kind": "warehouse_bus_segment",
+        "pos": [
+          29,
+          13
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b91",
+        "kind": "warehouse_bus_segment",
+        "pos": [
+          37,
+          13
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b92",
+        "kind": "warehouse_bus_segment",
+        "pos": [
+          45,
+          13
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b93",
+        "kind": "warehouse_bus_segment",
+        "pos": [
+          53,
+          13
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b94",
+        "kind": "warehouse_bus_segment",
+        "pos": [
+          61,
+          13
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b95",
+        "kind": "warehouse_unloader",
+        "pos": [
+          0,
+          17
+        ],
+        "item": "cuprium_ore"
+      },
+      {
+        "id": "b96",
+        "kind": "warehouse_unloader",
+        "pos": [
+          3,
+          17
+        ],
+        "item": "cuprium_ore"
+      },
+      {
+        "id": "b97",
+        "kind": "warehouse_unloader",
+        "pos": [
+          6,
+          17
+        ],
+        "item": "cuprium_ore"
+      },
+      {
+        "id": "b98",
+        "kind": "warehouse_unloader",
+        "pos": [
+          9,
+          17
+        ],
+        "item": "cuprium_ore"
+      },
+      {
+        "id": "b99",
+        "kind": "warehouse_unloader",
+        "pos": [
+          12,
+          17
+        ],
+        "item": "cuprium_ore"
+      },
+      {
+        "id": "b100",
+        "kind": "warehouse_unloader",
+        "pos": [
+          15,
+          17
+        ],
+        "item": "cuprium_ore"
+      },
+      {
+        "id": "b101",
+        "kind": "warehouse_unloader",
+        "pos": [
+          18,
+          17
+        ],
+        "item": "cuprium_ore"
+      },
+      {
+        "id": "b102",
+        "kind": "warehouse_unloader",
+        "pos": [
+          21,
+          17
+        ],
+        "item": "cuprium_ore"
+      },
+      {
+        "id": "b103",
+        "kind": "warehouse_unloader",
+        "pos": [
+          24,
+          17
+        ],
+        "item": "cuprium_ore"
+      },
+      {
+        "id": "b104",
+        "kind": "warehouse_unloader",
+        "pos": [
+          27,
+          17
+        ],
+        "item": "cuprium_ore"
+      },
+      {
+        "id": "b105",
+        "kind": "warehouse_unloader",
+        "pos": [
+          30,
+          17
+        ],
+        "item": "cuprium_ore"
+      },
+      {
+        "id": "b106",
+        "kind": "warehouse_unloader",
+        "pos": [
+          33,
+          17
+        ],
+        "item": "cuprium_ore"
+      },
+      {
+        "id": "b107",
+        "kind": "warehouse_unloader",
+        "pos": [
+          36,
+          17
+        ],
+        "item": "cuprium_ore"
+      },
+      {
+        "id": "b108",
+        "kind": "warehouse_unloader",
+        "pos": [
+          39,
+          17
+        ],
+        "item": "cuprium_ore"
+      },
+      {
+        "id": "b109",
+        "kind": "warehouse_unloader",
+        "pos": [
+          43,
+          17
+        ],
+        "item": "xiranite"
+      },
+      {
+        "id": "b110",
+        "kind": "warehouse_unloader",
+        "pos": [
+          46,
+          17
+        ],
+        "item": "xiranite"
+      },
+      {
+        "id": "b111",
+        "kind": "warehouse_loader",
+        "pos": [
+          49,
+          17
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b112",
+        "kind": "warehouse_unloader",
+        "pos": [
+          52,
+          17
+        ],
+        "item": "ferrium_ore"
+      },
+      {
+        "id": "b113",
+        "kind": "warehouse_unloader",
+        "pos": [
+          55,
+          17
+        ],
+        "item": "cuprium_scorched_part"
+      },
+      {
+        "id": "b114",
+        "kind": "warehouse_unloader",
+        "pos": [
+          58,
+          17
+        ],
+        "item": "xiranite_heavy"
+      },
+      {
+        "id": "b115",
+        "kind": "warehouse_loader",
+        "pos": [
+          61,
+          17
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b116",
+        "kind": "warehouse_unloader",
+        "pos": [
+          64,
+          17
+        ],
+        "item": "battery_wuling_hc"
+      },
+      {
+        "id": "b117",
+        "kind": "warehouse_unloader",
+        "pos": [
+          67,
+          17
+        ],
+        "item": "battery_wuling_sc"
+      },
+      {
+        "id": "b118",
+        "kind": "relay_tower",
+        "pos": [
+          51,
+          18
+        ]
+      },
+      {
+        "id": "b119",
+        "kind": "thermal_bank",
+        "pos": [
+          63,
+          18
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b120",
+        "kind": "thermal_bank",
+        "pos": [
+          66,
+          18
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b121",
+        "kind": "belt_admission",
+        "pos": [
+          68,
+          18
+        ],
+        "item": "battery_wuling_sc",
+        "limit": 12
+      },
+      {
+        "id": "b122",
+        "kind": "refining_unit",
+        "pos": [
+          2,
+          19
+        ],
+        "mode": "liquid"
+      },
+      {
+        "id": "b123",
+        "kind": "refining_unit",
+        "pos": [
+          8,
+          19
+        ],
+        "mode": "liquid"
+      },
+      {
+        "id": "b124",
+        "kind": "refining_unit",
+        "pos": [
+          14,
+          19
+        ],
+        "mode": "liquid"
+      },
+      {
+        "id": "b125",
+        "kind": "refining_unit",
+        "pos": [
+          20,
+          19
+        ],
+        "mode": "liquid"
+      },
+      {
+        "id": "b126",
+        "kind": "refining_unit",
+        "pos": [
+          26,
+          19
+        ],
+        "mode": "liquid"
+      },
+      {
+        "id": "b127",
+        "kind": "refining_unit",
+        "pos": [
+          32,
+          19
+        ],
+        "mode": "liquid"
+      },
+      {
+        "id": "b128",
+        "kind": "refining_unit",
+        "pos": [
+          38,
+          19
+        ],
+        "mode": "liquid"
+      },
+      {
+        "id": "b129",
+        "kind": "reactor_crucible_expanded",
+        "pos": [
+          44,
+          19
+        ],
+        "auto_clear": true,
+        "outputs": {
+          "fluid_a": "xircon_effluent_inert",
+          "fluid_b": "xircon_effluent",
+          "solid": "xiranite"
+        }
+      },
+      {
+        "id": "b130",
+        "kind": "gear_assembly_unit",
+        "pos": [
+          55,
+          19
+        ]
+      },
+      {
+        "id": "b131",
+        "kind": "belt_splitter",
+        "pos": [
+          65,
+          19
+        ]
+      },
+      {
+        "id": "b132",
+        "kind": "belt_splitter",
+        "pos": [
+          68,
+          19
+        ]
+      },
+      {
+        "id": "b133",
+        "kind": "pipe_converger",
+        "pos": [
+          5,
+          20
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b134",
+        "kind": "pipe_converger",
+        "pos": [
+          11,
+          20
+        ]
+      },
+      {
+        "id": "b135",
+        "kind": "pipe_converger",
+        "pos": [
+          17,
+          20
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b136",
+        "kind": "pipe_converger",
+        "pos": [
+          23,
+          20
+        ]
+      },
+      {
+        "id": "b137",
+        "kind": "pipe_converger",
+        "pos": [
+          29,
+          20
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b138",
+        "kind": "pipe_converger",
+        "pos": [
+          35,
+          20
+        ]
+      },
+      {
+        "id": "b139",
+        "kind": "pipe_connector",
+        "pos": [
+          43,
+          20
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b140",
+        "kind": "refining_unit",
+        "pos": [
+          52,
+          20
+        ]
+      },
+      {
+        "id": "b141",
+        "kind": "thermal_bank",
+        "pos": [
+          63,
+          20
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b142",
+        "kind": "thermal_bank",
+        "pos": [
+          66,
+          20
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b143",
+        "kind": "belt_splitter",
+        "pos": [
+          68,
+          21
+        ]
+      },
+      {
+        "id": "b144",
+        "kind": "refining_unit",
+        "pos": [
+          1,
+          22
+        ],
+        "mode": "liquid"
+      },
+      {
+        "id": "b145",
+        "kind": "refining_unit",
+        "pos": [
+          7,
+          22
+        ],
+        "mode": "liquid"
+      },
+      {
+        "id": "b146",
+        "kind": "pipe_converger",
+        "pos": [
+          11,
+          22
+        ]
+      },
+      {
+        "id": "b147",
+        "kind": "refining_unit",
+        "pos": [
+          13,
+          22
+        ],
+        "mode": "liquid"
+      },
+      {
+        "id": "b148",
+        "kind": "refining_unit",
+        "pos": [
+          19,
+          22
+        ],
+        "mode": "liquid"
+      },
+      {
+        "id": "b149",
+        "kind": "pipe_converger",
+        "pos": [
+          23,
+          22
+        ]
+      },
+      {
+        "id": "b150",
+        "kind": "refining_unit",
+        "pos": [
+          25,
+          22
+        ],
+        "mode": "liquid"
+      },
+      {
+        "id": "b151",
+        "kind": "refining_unit",
+        "pos": [
+          31,
+          22
+        ],
+        "mode": "liquid"
+      },
+      {
+        "id": "b152",
+        "kind": "pipe_converger",
+        "pos": [
+          35,
+          22
+        ]
+      },
+      {
+        "id": "b153",
+        "kind": "refining_unit",
+        "pos": [
+          37,
+          22
+        ],
+        "mode": "liquid"
+      },
+      {
+        "id": "b154",
+        "kind": "pipe_connector",
+        "pos": [
+          43,
+          22
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b155",
+        "kind": "thermal_bank",
+        "pos": [
+          66,
+          22
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b156",
+        "kind": "pipe_splitter",
+        "pos": [
+          0,
+          23
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b157",
+        "kind": "pipe_splitter",
+        "pos": [
+          6,
+          23
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b158",
+        "kind": "pipe_splitter",
+        "pos": [
+          12,
+          23
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b159",
+        "kind": "pipe_splitter",
+        "pos": [
+          18,
+          23
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b160",
+        "kind": "pipe_splitter",
+        "pos": [
+          24,
+          23
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b161",
+        "kind": "pipe_splitter",
+        "pos": [
+          30,
+          23
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b162",
+        "kind": "pipe_splitter",
+        "pos": [
+          36,
+          23
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b163",
+        "kind": "shredding_unit",
+        "pos": [
+          51,
+          23
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b164",
+        "kind": "pipe_connector",
+        "pos": [
+          11,
+          24
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b165",
+        "kind": "pipe_splitter",
+        "pos": [
+          12,
+          24
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b166",
+        "kind": "belt_connector",
+        "pos": [
+          50,
+          24
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b167",
+        "kind": "pipe_splitter",
+        "pos": [
+          28,
+          25
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b168",
+        "kind": "pipe_connector",
+        "pos": [
+          35,
+          25
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b169",
+        "kind": "pipe_splitter",
+        "pos": [
+          36,
+          25
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b170",
+        "kind": "pipe_connector",
+        "pos": [
+          41,
+          25
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b171",
+        "kind": "pipe_splitter",
+        "pos": [
+          42,
+          25
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b172",
+        "kind": "reactor_crucible_expanded",
+        "pos": [
+          44,
+          25
+        ],
+        "auto_clear": true,
+        "outputs": {
+          "fluid_a": "xircon_effluent_inert",
+          "solid": "xircon"
+        }
+      },
+      {
+        "id": "b173",
+        "kind": "relay_tower",
+        "pos": [
+          1,
+          26
+        ]
+      },
+      {
+        "id": "b174",
+        "kind": "protocol_stash",
+        "pos": [
+          3,
+          26
+        ]
+      },
+      {
+        "id": "b175",
+        "kind": "conduit_outlet_manifold",
+        "pos": [
+          6,
+          26
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b176",
+        "kind": "relay_tower",
+        "pos": [
+          12,
+          26
+        ]
+      },
+      {
+        "id": "b177",
+        "kind": "protocol_stash",
+        "pos": [
+          14,
+          26
+        ]
+      },
+      {
+        "id": "b178",
+        "kind": "protocol_stash",
+        "pos": [
+          21,
+          26
+        ]
+      },
+      {
+        "id": "b179",
+        "kind": "relay_tower",
+        "pos": [
+          25,
+          26
+        ]
+      },
+      {
+        "id": "b180",
+        "kind": "conduit_outlet_manifold",
+        "pos": [
+          27,
+          26
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b181",
+        "kind": "protocol_stash",
+        "pos": [
+          32,
+          26
+        ]
+      },
+      {
+        "id": "b182",
+        "kind": "relay_tower",
+        "pos": [
+          36,
+          26
+        ]
+      },
+      {
+        "id": "b183",
+        "kind": "protocol_stash",
+        "pos": [
+          38,
+          26
+        ]
+      },
+      {
+        "id": "b184",
+        "kind": "waste_treatment_unit",
+        "pos": [
+          52,
+          26
+        ]
+      },
+      {
+        "id": "b185",
+        "kind": "waste_treatment_unit",
+        "pos": [
+          52,
+          29
+        ]
+      },
+      {
+        "id": "b186",
+        "kind": "conduit_inlet",
+        "pos": [
+          10,
+          30
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b187",
+        "kind": "conduit_inlet_manifold",
+        "pos": [
+          27,
+          30
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b188",
+        "kind": "waste_treatment_unit",
+        "pos": [
+          36,
+          30
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b189",
+        "kind": "relay_tower",
+        "pos": [
+          46,
+          30
+        ]
+      },
+      {
+        "id": "b190",
+        "kind": "warehouse_bus_source",
+        "pos": [
+          0,
+          33
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b191",
+        "kind": "warehouse_bus_segment",
+        "pos": [
+          4,
+          33
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b192",
+        "kind": "warehouse_bus_segment",
+        "pos": [
+          12,
+          33
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b193",
+        "kind": "warehouse_bus_segment",
+        "pos": [
+          20,
+          33
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b194",
+        "kind": "warehouse_bus_segment",
+        "pos": [
+          28,
+          33
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b195",
+        "kind": "warehouse_bus_segment",
+        "pos": [
+          36,
+          33
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b196",
+        "kind": "warehouse_unloader",
+        "pos": [
+          44,
+          33
+        ],
+        "rot": 270,
+        "item": "sandleaf"
+      },
+      {
+        "id": "b197",
+        "kind": "belt_admission",
+        "pos": [
+          45,
+          34
+        ],
+        "rot": 270,
+        "item": "sandleaf",
+        "limit": 325
+      },
+      {
+        "id": "b198",
+        "kind": "seed_picking_unit",
+        "pos": [
+          52,
+          34
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b199",
+        "kind": "belt_splitter",
+        "pos": [
+          58,
+          34
+        ]
+      },
+      {
+        "id": "b200",
+        "kind": "planting_unit",
+        "pos": [
+          60,
+          34
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b201",
+        "kind": "planting_unit",
+        "pos": [
+          46,
+          35
+        ]
+      },
+      {
+        "id": "b202",
+        "kind": "protocol_stash",
+        "pos": [
+          65,
+          35
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b203",
+        "kind": "relay_tower",
+        "pos": [
+          68,
+          36
+        ]
+      },
+      {
+        "id": "b204",
+        "kind": "warehouse_unloader",
+        "pos": [
+          1,
+          37
+        ],
+        "item": "battery_wuling_hc"
+      },
+      {
+        "id": "b205",
+        "kind": "protocol_stash",
+        "pos": [
+          4,
+          37
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b206",
+        "kind": "warehouse_unloader",
+        "pos": [
+          7,
+          37
+        ],
+        "item": "yazhen"
+      },
+      {
+        "id": "b207",
+        "kind": "protocol_stash",
+        "pos": [
+          10,
+          37
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b208",
+        "kind": "warehouse_unloader",
+        "pos": [
+          13,
+          37
+        ],
+        "item": "cuprium_scorched_part"
+      },
+      {
+        "id": "b209",
+        "kind": "warehouse_unloader",
+        "pos": [
+          16,
+          37
+        ],
+        "item": "xiranite_heavy"
+      },
+      {
+        "id": "b210",
+        "kind": "warehouse_unloader",
+        "pos": [
+          19,
+          37
+        ],
+        "item": "xiranite_heavy"
+      },
+      {
+        "id": "b211",
+        "kind": "warehouse_unloader",
+        "pos": [
+          22,
+          37
+        ],
+        "item": "cuprium"
+      },
+      {
+        "id": "b212",
+        "kind": "protocol_stash",
+        "pos": [
+          25,
+          37
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b213",
+        "kind": "warehouse_unloader",
+        "pos": [
+          28,
+          37
+        ],
+        "item": "jincao"
+      },
+      {
+        "id": "b214",
+        "kind": "warehouse_unloader",
+        "pos": [
+          34,
+          37
+        ],
+        "item": "battery_wuling_sc"
+      },
+      {
+        "id": "b215",
+        "kind": "warehouse_loader",
+        "pos": [
+          37,
+          37
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b216",
+        "kind": "warehouse_unloader",
+        "pos": [
+          40,
+          37
+        ],
+        "item": "xiranite"
+      },
+      {
+        "id": "b217",
+        "kind": "warehouse_unloader",
+        "pos": [
+          43,
+          37
+        ],
+        "item": "cuprium"
+      },
+      {
+        "id": "b218",
+        "kind": "belt_admission",
+        "pos": [
+          8,
+          38
+        ],
+        "item": "yazhen",
+        "limit": 50
+      },
+      {
+        "id": "b219",
+        "kind": "protocol_stash",
+        "pos": [
+          31,
+          38
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b220",
+        "kind": "relay_tower",
+        "pos": [
+          39,
+          38
+        ]
+      },
+      {
+        "id": "b221",
+        "kind": "planting_unit",
+        "pos": [
+          66,
+          38
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b222",
+        "kind": "protocol_stash",
+        "pos": [
+          1,
+          39
+        ],
+        "storage_mode": true,
+        "disabled": true
+      },
+      {
+        "id": "b223",
+        "kind": "protocol_stash",
+        "pos": [
+          13,
+          39
+        ],
+        "storage_mode": true,
+        "disabled": true
+      },
+      {
+        "id": "b224",
+        "kind": "protocol_stash",
+        "pos": [
+          16,
+          39
+        ],
+        "storage_mode": true,
+        "disabled": true
+      },
+      {
+        "id": "b225",
+        "kind": "protocol_stash",
+        "pos": [
+          19,
+          39
+        ],
+        "storage_mode": true,
+        "disabled": true
+      },
+      {
+        "id": "b226",
+        "kind": "protocol_stash",
+        "pos": [
+          22,
+          39
+        ],
+        "storage_mode": true,
+        "disabled": true
+      },
+      {
+        "id": "b227",
+        "kind": "relay_tower",
+        "pos": [
+          29,
+          39
+        ]
+      },
+      {
+        "id": "b228",
+        "kind": "protocol_stash",
+        "pos": [
+          34,
+          39
+        ],
+        "storage_mode": true,
+        "disabled": true
+      },
+      {
+        "id": "b229",
+        "kind": "moulding_unit",
+        "pos": [
+          43,
+          39
+        ],
+        "mode": "gas"
+      },
+      {
+        "id": "b230",
+        "kind": "planting_unit",
+        "pos": [
+          52,
+          39
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b231",
+        "kind": "seed_picking_unit",
+        "pos": [
+          60,
+          39
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b232",
+        "kind": "relay_tower",
+        "pos": [
+          6,
+          40
+        ]
+      },
+      {
+        "id": "b233",
+        "kind": "belt_connector",
+        "pos": [
+          9,
+          40
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b234",
+        "kind": "relay_tower",
+        "pos": [
+          47,
+          40
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b235",
+        "kind": "protocol_stash",
+        "pos": [
+          49,
+          40
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b236",
+        "kind": "belt_converger",
+        "pos": [
+          9,
+          41
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b237",
+        "kind": "belt_admission",
+        "pos": [
+          30,
+          41
+        ],
+        "rot": 270,
+        "item": "jincao",
+        "limit": 50
+      },
+      {
+        "id": "b238",
+        "kind": "belt_converger",
+        "pos": [
+          31,
+          41
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b239",
+        "kind": "belt_converger",
+        "pos": [
+          2,
+          42
+        ]
+      },
+      {
+        "id": "b240",
+        "kind": "planting_unit",
+        "pos": [
+          5,
+          42
+        ],
+        "rot": 180,
+        "mode": "liquid"
+      },
+      {
+        "id": "b241",
+        "kind": "belt_converger",
+        "pos": [
+          13,
+          42
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b242",
+        "kind": "belt_converger",
+        "pos": [
+          18,
+          42
+        ]
+      },
+      {
+        "id": "b243",
+        "kind": "belt_converger",
+        "pos": [
+          19,
+          42
+        ]
+      },
+      {
+        "id": "b244",
+        "kind": "belt_converger",
+        "pos": [
+          23,
+          42
+        ]
+      },
+      {
+        "id": "b245",
+        "kind": "belt_converger",
+        "pos": [
+          24,
+          42
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b246",
+        "kind": "planting_unit",
+        "pos": [
+          27,
+          42
+        ],
+        "rot": 180,
+        "mode": "liquid"
+      },
+      {
+        "id": "b247",
+        "kind": "belt_converger",
+        "pos": [
+          35,
+          42
+        ]
+      },
+      {
+        "id": "b248",
+        "kind": "thermal_bank",
+        "pos": [
+          0,
+          43
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b249",
+        "kind": "belt_splitter",
+        "pos": [
+          2,
+          43
+        ]
+      },
+      {
+        "id": "b250",
+        "kind": "thermal_bank",
+        "pos": [
+          3,
+          43
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b251",
+        "kind": "shredding_unit",
+        "pos": [
+          11,
+          43
+        ]
+      },
+      {
+        "id": "b252",
+        "kind": "protocol_stash",
+        "pos": [
+          16,
+          43
+        ]
+      },
+      {
+        "id": "b253",
+        "kind": "protocol_stash",
+        "pos": [
+          19,
+          43
+        ]
+      },
+      {
+        "id": "b254",
+        "kind": "shredding_unit",
+        "pos": [
+          24,
+          43
+        ]
+      },
+      {
+        "id": "b255",
+        "kind": "thermal_bank",
+        "pos": [
+          33,
+          43
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b256",
+        "kind": "belt_splitter",
+        "pos": [
+          35,
+          43
+        ]
+      },
+      {
+        "id": "b257",
+        "kind": "thermal_bank",
+        "pos": [
+          36,
+          43
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b258",
+        "kind": "packaging_unit",
+        "pos": [
+          40,
+          43
+        ]
+      },
+      {
+        "id": "b259",
+        "kind": "seed_picking_unit",
+        "pos": [
+          52,
+          44
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b260",
+        "kind": "belt_splitter",
+        "pos": [
+          58,
+          44
+        ]
+      },
+      {
+        "id": "b261",
+        "kind": "planting_unit",
+        "pos": [
+          60,
+          44
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b262",
+        "kind": "thermal_bank",
+        "pos": [
+          0,
+          45
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b263",
+        "kind": "belt_splitter",
+        "pos": [
+          2,
+          45
+        ]
+      },
+      {
+        "id": "b264",
+        "kind": "thermal_bank",
+        "pos": [
+          3,
+          45
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b265",
+        "kind": "thermal_bank",
+        "pos": [
+          33,
+          45
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b266",
+        "kind": "belt_splitter",
+        "pos": [
+          35,
+          45
+        ]
+      },
+      {
+        "id": "b267",
+        "kind": "thermal_bank",
+        "pos": [
+          36,
+          45
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b268",
+        "kind": "planting_unit",
+        "pos": [
+          46,
+          45
+        ]
+      },
+      {
+        "id": "b269",
+        "kind": "protocol_stash",
+        "pos": [
+          65,
+          45
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b270",
+        "kind": "belt_connector",
+        "pos": [
+          13,
+          46
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b271",
+        "kind": "belt_connector",
+        "pos": [
+          14,
+          46
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b272",
+        "kind": "belt_connector",
+        "pos": [
+          15,
+          46
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b273",
+        "kind": "relay_tower",
+        "pos": [
+          68,
+          46
+        ]
+      },
+      {
+        "id": "b274",
+        "kind": "seed_picking_unit",
+        "pos": [
+          6,
+          47
+        ]
+      },
+      {
+        "id": "b275",
+        "kind": "pipe_splitter",
+        "pos": [
+          11,
+          47
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b276",
+        "kind": "belt_connector",
+        "pos": [
+          21,
+          47
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b277",
+        "kind": "belt_connector",
+        "pos": [
+          22,
+          47
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b278",
+        "kind": "belt_connector",
+        "pos": [
+          23,
+          47
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b279",
+        "kind": "belt_connector",
+        "pos": [
+          24,
+          47
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b280",
+        "kind": "pipe_splitter",
+        "pos": [
+          26,
+          47
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b281",
+        "kind": "seed_picking_unit",
+        "pos": [
+          28,
+          47
+        ]
+      },
+      {
+        "id": "b282",
+        "kind": "conduit_outlet_manifold",
+        "pos": [
+          33,
+          47
+        ]
+      },
+      {
+        "id": "b283",
+        "kind": "reactor_crucible_expanded",
+        "pos": [
+          12,
+          48
+        ],
+        "auto_clear": true
+      },
+      {
+        "id": "b284",
+        "kind": "reactor_crucible_expanded",
+        "pos": [
+          20,
+          48
+        ],
+        "auto_clear": true
+      },
+      {
+        "id": "b285",
+        "kind": "pipe_admission",
+        "pos": [
+          36,
+          48
+        ],
+        "rot": 270,
+        "item": "water_clean"
+      },
+      {
+        "id": "b286",
+        "kind": "conduit_outlet",
+        "pos": [
+          43,
+          48
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b287",
+        "kind": "planting_unit",
+        "pos": [
+          66,
+          48
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b288",
+        "kind": "relay_tower",
+        "pos": [
+          37,
+          49
+        ]
+      },
+      {
+        "id": "b289",
+        "kind": "pipe_splitter",
+        "pos": [
+          41,
+          49
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b290",
+        "kind": "planting_unit",
+        "pos": [
+          52,
+          49
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b291",
+        "kind": "seed_picking_unit",
+        "pos": [
+          60,
+          49
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b292",
+        "kind": "relay_tower",
+        "pos": [
+          18,
+          50
+        ]
+      },
+      {
+        "id": "b293",
+        "kind": "pipe_admission",
+        "pos": [
+          41,
+          50
+        ],
+        "item": "inergen",
+        "rate": 24
+      },
+      {
+        "id": "b294",
+        "kind": "relay_tower",
+        "pos": [
+          47,
+          50
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b295",
+        "kind": "protocol_stash",
+        "pos": [
+          49,
+          50
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b296",
+        "kind": "relay_tower",
+        "pos": [
+          8,
+          52
+        ]
+      },
+      {
+        "id": "b297",
+        "kind": "pipe_splitter",
+        "pos": [
+          41,
+          53
+        ]
+      },
+      {
+        "id": "b298",
+        "kind": "forge_of_the_sky",
+        "pos": [
+          12,
+          54
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b299",
+        "kind": "forge_of_the_sky",
+        "pos": [
+          47,
+          54
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b300",
+        "kind": "seed_picking_unit",
+        "pos": [
+          0,
+          55
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b301",
+        "kind": "forge_of_the_sky",
+        "pos": [
+          20,
+          55
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b302",
+        "kind": "refining_unit",
+        "pos": [
+          25,
+          55
+        ]
+      },
+      {
+        "id": "b303",
+        "kind": "planting_unit",
+        "pos": [
+          29,
+          55
+        ],
+        "rot": 270,
+        "mode": "liquid"
+      },
+      {
+        "id": "b304",
+        "kind": "seed_picking_unit",
+        "pos": [
+          35,
+          55
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b305",
+        "kind": "forge_of_the_sky",
+        "pos": [
+          55,
+          55
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b306",
+        "kind": "refining_unit",
+        "pos": [
+          60,
+          55
+        ]
+      },
+      {
+        "id": "b307",
+        "kind": "planting_unit",
+        "pos": [
+          64,
+          55
+        ],
+        "rot": 270,
+        "mode": "liquid"
+      },
+      {
+        "id": "b308",
+        "kind": "protocol_stash",
+        "pos": [
+          17,
+          56
+        ]
+      },
+      {
+        "id": "b309",
+        "kind": "protocol_stash",
+        "pos": [
+          52,
+          56
+        ]
+      },
+      {
+        "id": "b310",
+        "kind": "belt_connector",
+        "pos": [
+          25,
+          58
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b311",
+        "kind": "pipe_splitter",
+        "pos": [
+          28,
+          58
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b312",
+        "kind": "belt_connector",
+        "pos": [
+          60,
+          58
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b313",
+        "kind": "pipe_splitter",
+        "pos": [
+          63,
+          58
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b314",
+        "kind": "pipe_splitter",
+        "pos": [
+          11,
+          59
+        ]
+      },
+      {
+        "id": "b315",
+        "kind": "pipe_connector",
+        "pos": [
+          14,
+          59
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b316",
+        "kind": "gas_dispersing_unit",
+        "pos": [
+          17,
+          59
+        ]
+      },
+      {
+        "id": "b317",
+        "kind": "relay_tower",
+        "pos": [
+          26,
+          59
+        ]
+      },
+      {
+        "id": "b318",
+        "kind": "pipe_splitter",
+        "pos": [
+          46,
+          59
+        ]
+      },
+      {
+        "id": "b319",
+        "kind": "pipe_connector",
+        "pos": [
+          49,
+          59
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b320",
+        "kind": "gas_dispersing_unit",
+        "pos": [
+          52,
+          59
+        ]
+      },
+      {
+        "id": "b321",
+        "kind": "relay_tower",
+        "pos": [
+          61,
+          59
+        ]
+      },
+      {
+        "id": "b322",
+        "kind": "belt_connector",
+        "pos": [
+          5,
+          60
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b323",
+        "kind": "pipe_connector",
+        "pos": [
+          11,
+          60
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b324",
+        "kind": "relay_tower",
+        "pos": [
+          20,
+          60
+        ]
+      },
+      {
+        "id": "b325",
+        "kind": "belt_connector",
+        "pos": [
+          40,
+          60
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b326",
+        "kind": "pipe_connector",
+        "pos": [
+          46,
+          60
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b327",
+        "kind": "relay_tower",
+        "pos": [
+          55,
+          60
+        ]
+      },
+      {
+        "id": "b328",
+        "kind": "planting_unit",
+        "pos": [
+          1,
+          61
+        ],
+        "mode": "liquid"
+      },
+      {
+        "id": "b329",
+        "kind": "pipe_splitter",
+        "pos": [
+          7,
+          61
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b330",
+        "kind": "forge_of_the_sky",
+        "pos": [
+          12,
+          61
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b331",
+        "kind": "pipe_splitter",
+        "pos": [
+          24,
+          61
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b332",
+        "kind": "conduit_outlet_manifold",
+        "pos": [
+          26,
+          61
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b333",
+        "kind": "seed_picking_unit",
+        "pos": [
+          29,
+          61
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b334",
+        "kind": "planting_unit",
+        "pos": [
+          36,
+          61
+        ],
+        "mode": "liquid"
+      },
+      {
+        "id": "b335",
+        "kind": "pipe_splitter",
+        "pos": [
+          42,
+          61
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b336",
+        "kind": "forge_of_the_sky",
+        "pos": [
+          47,
+          61
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b337",
+        "kind": "pipe_splitter",
+        "pos": [
+          59,
+          61
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b338",
+        "kind": "conduit_outlet_manifold",
+        "pos": [
+          61,
+          61
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b339",
+        "kind": "seed_picking_unit",
+        "pos": [
+          64,
+          61
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b340",
+        "kind": "relay_tower",
+        "pos": [
+          8,
+          62
+        ]
+      },
+      {
+        "id": "b341",
+        "kind": "protocol_stash",
+        "pos": [
+          17,
+          62
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b342",
+        "kind": "forge_of_the_sky",
+        "pos": [
+          20,
+          62
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b343",
+        "kind": "relay_tower",
+        "pos": [
+          43,
+          62
+        ]
+      },
+      {
+        "id": "b344",
+        "kind": "protocol_stash",
+        "pos": [
+          52,
+          62
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b345",
+        "kind": "forge_of_the_sky",
+        "pos": [
+          55,
+          62
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b346",
+        "kind": "refining_unit",
+        "pos": [
+          7,
+          64
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b347",
+        "kind": "refining_unit",
+        "pos": [
+          42,
+          64
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b348",
+        "kind": "belt_connector",
+        "pos": [
+          6,
+          66
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b349",
+        "kind": "pipe_splitter",
+        "pos": [
+          10,
+          66
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b350",
+        "kind": "pipe_connector",
+        "pos": [
+          11,
+          66
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b351",
+        "kind": "belt_connector",
+        "pos": [
+          41,
+          66
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b352",
+        "kind": "pipe_splitter",
+        "pos": [
+          45,
+          66
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b353",
+        "kind": "pipe_connector",
+        "pos": [
+          46,
+          66
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b354",
+        "kind": "belt_connector",
+        "pos": [
+          6,
+          67
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b355",
+        "kind": "refining_unit",
+        "pos": [
+          7,
+          67
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b356",
+        "kind": "forge_of_the_sky",
+        "pos": [
+          12,
+          67
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b357",
+        "kind": "belt_connector",
+        "pos": [
+          28,
+          67
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b358",
+        "kind": "belt_connector",
+        "pos": [
+          41,
+          67
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b359",
+        "kind": "refining_unit",
+        "pos": [
+          42,
+          67
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b360",
+        "kind": "forge_of_the_sky",
+        "pos": [
+          47,
+          67
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b361",
+        "kind": "belt_connector",
+        "pos": [
+          63,
+          67
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b362",
+        "kind": "planting_unit",
+        "pos": [
+          1,
+          68
+        ],
+        "rot": 180,
+        "mode": "liquid"
+      },
+      {
+        "id": "b363",
+        "kind": "forge_of_the_sky",
+        "pos": [
+          20,
+          68
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b364",
+        "kind": "refining_unit",
+        "pos": [
+          25,
+          68
+        ]
+      },
+      {
+        "id": "b365",
+        "kind": "planting_unit",
+        "pos": [
+          29,
+          68
+        ],
+        "rot": 270,
+        "mode": "liquid"
+      },
+      {
+        "id": "b366",
+        "kind": "planting_unit",
+        "pos": [
+          36,
+          68
+        ],
+        "rot": 180,
+        "mode": "liquid"
+      },
+      {
+        "id": "b367",
+        "kind": "forge_of_the_sky",
+        "pos": [
+          55,
+          68
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b368",
+        "kind": "refining_unit",
+        "pos": [
+          60,
+          68
+        ]
+      },
+      {
+        "id": "b369",
+        "kind": "planting_unit",
+        "pos": [
+          64,
+          68
+        ],
+        "rot": 270,
+        "mode": "liquid"
+      },
+      {
+        "id": "b370",
+        "kind": "protocol_stash",
+        "pos": [
+          17,
+          69
+        ]
+      },
+      {
+        "id": "b371",
+        "kind": "protocol_stash",
+        "pos": [
+          52,
+          69
+        ]
+      },
+      {
+        "id": "b372",
+        "kind": "relay_tower",
+        "pos": [
+          7,
+          70
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b373",
+        "kind": "relay_tower",
+        "pos": [
+          42,
+          70
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b374",
+        "kind": "belt_connector",
+        "pos": [
+          25,
+          71
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b375",
+        "kind": "belt_connector",
+        "pos": [
+          60,
+          71
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b376",
+        "kind": "conduit_outlet_manifold",
+        "pos": [
+          7,
+          72
+        ]
+      },
+      {
+        "id": "b377",
+        "kind": "pipe_connector",
+        "pos": [
+          14,
+          72
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b378",
+        "kind": "gas_dispersing_unit",
+        "pos": [
+          17,
+          72
+        ]
+      },
+      {
+        "id": "b379",
+        "kind": "conduit_outlet_manifold",
+        "pos": [
+          42,
+          72
+        ]
+      },
+      {
+        "id": "b380",
+        "kind": "pipe_connector",
+        "pos": [
+          49,
+          72
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b381",
+        "kind": "gas_dispersing_unit",
+        "pos": [
+          52,
+          72
+        ]
+      },
+      {
+        "id": "b382",
+        "kind": "relay_tower",
+        "pos": [
+          20,
+          73
+        ]
+      },
+      {
+        "id": "b383",
+        "kind": "pipe_splitter",
+        "pos": [
+          27,
+          73
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b384",
+        "kind": "pipe_splitter",
+        "pos": [
+          31,
+          73
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b385",
+        "kind": "relay_tower",
+        "pos": [
+          55,
+          73
+        ]
+      },
+      {
+        "id": "b386",
+        "kind": "pipe_splitter",
+        "pos": [
+          62,
+          73
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b387",
+        "kind": "pipe_splitter",
+        "pos": [
+          66,
+          73
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b388",
+        "kind": "seed_picking_unit",
+        "pos": [
+          1,
+          74
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b389",
+        "kind": "forge_of_the_sky",
+        "pos": [
+          12,
+          74
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b390",
+        "kind": "relay_tower",
+        "pos": [
+          27,
+          74
+        ]
+      },
+      {
+        "id": "b391",
+        "kind": "seed_picking_unit",
+        "pos": [
+          29,
+          74
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b392",
+        "kind": "seed_picking_unit",
+        "pos": [
+          36,
+          74
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b393",
+        "kind": "forge_of_the_sky",
+        "pos": [
+          47,
+          74
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b394",
+        "kind": "relay_tower",
+        "pos": [
+          62,
+          74
+        ]
+      },
+      {
+        "id": "b395",
+        "kind": "seed_picking_unit",
+        "pos": [
+          64,
+          74
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b396",
+        "kind": "pipe_splitter",
+        "pos": [
+          11,
+          75
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b397",
+        "kind": "protocol_stash",
+        "pos": [
+          17,
+          75
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b398",
+        "kind": "forge_of_the_sky",
+        "pos": [
+          20,
+          75
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b399",
+        "kind": "pipe_splitter",
+        "pos": [
+          46,
+          75
+        ],
+        "rot": 270
+      },
+      {
+        "id": "b400",
+        "kind": "protocol_stash",
+        "pos": [
+          52,
+          75
+        ],
+        "rot": 180
+      },
+      {
+        "id": "b401",
+        "kind": "forge_of_the_sky",
+        "pos": [
+          55,
+          75
+        ],
+        "rot": 90
+      },
+      {
+        "id": "b402",
+        "kind": "protocol_stash",
+        "pos": [
+          8,
+          77
+        ],
+        "rot": 90,
+        "storage_mode": true,
+        "disabled": true
+      },
+      {
+        "id": "b403",
+        "kind": "protocol_stash",
+        "pos": [
+          25,
+          77
+        ],
+        "rot": 180,
+        "storage_mode": true,
+        "disabled": true
+      },
+      {
+        "id": "b404",
+        "kind": "protocol_stash",
+        "pos": [
+          43,
+          77
+        ],
+        "rot": 90,
+        "storage_mode": true,
+        "disabled": true
+      },
+      {
+        "id": "b405",
+        "kind": "protocol_stash",
+        "pos": [
+          60,
+          77
+        ],
+        "rot": 180,
+        "storage_mode": true,
+        "disabled": true
+      }
+    ],
+    "belts": [
+      {
+        "in": "south",
+        "out": "east",
+        "pts": [
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            7
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "east",
+        "pts": [
+          [
+            12,
+            0
+          ],
+          [
+            30,
+            0
+          ],
+          [
+            30,
+            2
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "west",
+        "pts": [
+          [
+            58,
+            0
+          ],
+          [
+            40,
+            0
+          ],
+          [
+            40,
+            2
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "west",
+        "pts": [
+          [
+            69,
+            0
+          ],
+          [
+            70,
+            0
+          ],
+          [
+            70,
+            7
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "east",
+        "pts": [
+          [
+            21,
+            2
+          ],
+          [
+            21,
+            1
+          ],
+          [
+            29,
+            1
+          ],
+          [
+            29,
+            3
+          ],
+          [
+            30,
+            3
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "east",
+        "pts": [
+          [
+            27,
+            2
+          ],
+          [
+            28,
+            2
+          ],
+          [
+            28,
+            4
+          ],
+          [
+            30,
+            4
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "west",
+        "pts": [
+          [
+            43,
+            2
+          ],
+          [
+            42,
+            2
+          ],
+          [
+            42,
+            4
+          ],
+          [
+            40,
+            4
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "west",
+        "pts": [
+          [
+            49,
+            2
+          ],
+          [
+            49,
+            1
+          ],
+          [
+            41,
+            1
+          ],
+          [
+            41,
+            3
+          ],
+          [
+            40,
+            3
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            1,
+            6
+          ],
+          [
+            1,
+            5
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            4,
+            6
+          ],
+          [
+            4,
+            5
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            6,
+            6
+          ],
+          [
+            6,
+            5
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            7,
+            6
+          ],
+          [
+            7,
+            5
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            9,
+            6
+          ],
+          [
+            9,
+            5
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            12,
+            6
+          ],
+          [
+            12,
+            5
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "east",
+        "pts": [
+          [
+            30,
+            6
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "west",
+        "pts": [
+          [
+            40,
+            6
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            58,
+            6
+          ],
+          [
+            58,
+            5
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            61,
+            6
+          ],
+          [
+            61,
+            5
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            63,
+            6
+          ],
+          [
+            63,
+            5
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            64,
+            6
+          ],
+          [
+            64,
+            5
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            66,
+            6
+          ],
+          [
+            66,
+            5
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            69,
+            6
+          ],
+          [
+            69,
+            5
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            2,
+            7
+          ],
+          [
+            3,
+            7
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            5,
+            7
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            8,
+            7
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            10,
+            7
+          ],
+          [
+            11,
+            7
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            13,
+            7
+          ],
+          [
+            15,
+            7
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            17,
+            7
+          ],
+          [
+            18,
+            7
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            20,
+            7
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            23,
+            7
+          ],
+          [
+            24,
+            7
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            26,
+            7
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            28,
+            7
+          ],
+          [
+            29,
+            7
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "west",
+        "pts": [
+          [
+            42,
+            7
+          ],
+          [
+            41,
+            7
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "west",
+        "pts": [
+          [
+            44,
+            7
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "west",
+        "pts": [
+          [
+            47,
+            7
+          ],
+          [
+            46,
+            7
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "west",
+        "pts": [
+          [
+            50,
+            7
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "west",
+        "pts": [
+          [
+            53,
+            7
+          ],
+          [
+            52,
+            7
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "west",
+        "pts": [
+          [
+            57,
+            7
+          ],
+          [
+            55,
+            7
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "west",
+        "pts": [
+          [
+            60,
+            7
+          ],
+          [
+            59,
+            7
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "west",
+        "pts": [
+          [
+            62,
+            7
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "west",
+        "pts": [
+          [
+            65,
+            7
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "west",
+        "pts": [
+          [
+            68,
+            7
+          ],
+          [
+            67,
+            7
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            35,
+            8
+          ],
+          [
+            35,
+            11
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            1,
+            11
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            4,
+            11
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            7,
+            11
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            10,
+            11
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            13,
+            11
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            16,
+            11
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            19,
+            11
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            22,
+            11
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            25,
+            11
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            28,
+            11
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            31,
+            11
+          ],
+          [
+            30,
+            11
+          ],
+          [
+            30,
+            8
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            39,
+            11
+          ],
+          [
+            40,
+            11
+          ],
+          [
+            40,
+            8
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            42,
+            11
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            45,
+            11
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            48,
+            11
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            51,
+            11
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            54,
+            11
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            57,
+            11
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            60,
+            11
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            63,
+            11
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            66,
+            11
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            69,
+            11
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            1,
+            18
+          ],
+          [
+            1,
+            21
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            4,
+            18
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            7,
+            18
+          ],
+          [
+            7,
+            21
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            10,
+            18
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            13,
+            18
+          ],
+          [
+            13,
+            21
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            16,
+            18
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            19,
+            18
+          ],
+          [
+            19,
+            21
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            22,
+            18
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            25,
+            18
+          ],
+          [
+            25,
+            21
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            28,
+            18
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            31,
+            18
+          ],
+          [
+            31,
+            21
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            34,
+            18
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            37,
+            18
+          ],
+          [
+            37,
+            21
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            40,
+            18
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            44,
+            18
+          ],
+          [
+            45,
+            18
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            47,
+            18
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            53,
+            18
+          ],
+          [
+            53,
+            19
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            56,
+            18
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            59,
+            18
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            65,
+            18
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "west",
+        "pts": [
+          [
+            65,
+            20
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            68,
+            20
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            4,
+            22
+          ],
+          [
+            4,
+            25
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            10,
+            22
+          ],
+          [
+            10,
+            25
+          ],
+          [
+            14,
+            25
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            16,
+            22
+          ],
+          [
+            16,
+            25
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            22,
+            22
+          ],
+          [
+            22,
+            25
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            28,
+            22
+          ],
+          [
+            28,
+            24
+          ],
+          [
+            29,
+            24
+          ],
+          [
+            29,
+            25
+          ],
+          [
+            32,
+            25
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            34,
+            22
+          ],
+          [
+            34,
+            25
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            40,
+            22
+          ],
+          [
+            40,
+            25
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "west",
+        "pts": [
+          [
+            68,
+            22
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            50,
+            23
+          ],
+          [
+            50,
+            18
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "west",
+        "pts": [
+          [
+            54,
+            23
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "north",
+        "pts": [
+          [
+            60,
+            23
+          ],
+          [
+            62,
+            23
+          ],
+          [
+            62,
+            18
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            45,
+            24
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "south",
+        "pts": [
+          [
+            49,
+            24
+          ],
+          [
+            48,
+            24
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            3,
+            25
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            7,
+            25
+          ],
+          [
+            5,
+            25
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            15,
+            25
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            21,
+            25
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            25,
+            25
+          ],
+          [
+            23,
+            25
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            33,
+            25
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            39,
+            25
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "north",
+        "pts": [
+          [
+            48,
+            30
+          ],
+          [
+            50,
+            30
+          ],
+          [
+            50,
+            25
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "south",
+        "pts": [
+          [
+            46,
+            34
+          ],
+          [
+            46,
+            33
+          ],
+          [
+            58,
+            33
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "south",
+        "pts": [
+          [
+            51,
+            34
+          ],
+          [
+            50,
+            34
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "west",
+        "pts": [
+          [
+            57,
+            34
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            58,
+            35
+          ],
+          [
+            58,
+            43
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "west",
+        "pts": [
+          [
+            70,
+            37
+          ],
+          [
+            70,
+            35
+          ],
+          [
+            68,
+            35
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            2,
+            38
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            14,
+            38
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            17,
+            38
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            20,
+            38
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            23,
+            38
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "east",
+        "pts": [
+          [
+            29,
+            38
+          ],
+          [
+            28,
+            38
+          ],
+          [
+            28,
+            41
+          ],
+          [
+            29,
+            41
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            35,
+            38
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            41,
+            38
+          ],
+          [
+            42,
+            38
+          ],
+          [
+            42,
+            42
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            44,
+            38
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "east",
+        "pts": [
+          [
+            51,
+            38
+          ],
+          [
+            51,
+            39
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "east",
+        "pts": [
+          [
+            59,
+            38
+          ],
+          [
+            59,
+            39
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            8,
+            39
+          ],
+          [
+            9,
+            39
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "west",
+        "pts": [
+          [
+            57,
+            39
+          ],
+          [
+            57,
+            38
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "west",
+        "pts": [
+          [
+            65,
+            39
+          ],
+          [
+            65,
+            38
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "south",
+        "pts": [
+          [
+            10,
+            40
+          ],
+          [
+            11,
+            40
+          ],
+          [
+            11,
+            42
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "east",
+        "pts": [
+          [
+            46,
+            40
+          ],
+          [
+            46,
+            42
+          ],
+          [
+            48,
+            42
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "east",
+        "pts": [
+          [
+            8,
+            41
+          ],
+          [
+            8,
+            40
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "south",
+        "pts": [
+          [
+            10,
+            41
+          ],
+          [
+            10,
+            46
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "south",
+        "pts": [
+          [
+            27,
+            41
+          ],
+          [
+            26,
+            41
+          ],
+          [
+            26,
+            42
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "south",
+        "pts": [
+          [
+            32,
+            41
+          ],
+          [
+            32,
+            46
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "north",
+        "pts": [
+          [
+            3,
+            42
+          ],
+          [
+            4,
+            42
+          ],
+          [
+            4,
+            40
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "north",
+        "pts": [
+          [
+            12,
+            42
+          ],
+          [
+            12,
+            40
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            14,
+            42
+          ],
+          [
+            14,
+            45
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            16,
+            42
+          ],
+          [
+            15,
+            42
+          ],
+          [
+            15,
+            45
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            21,
+            42
+          ],
+          [
+            22,
+            42
+          ],
+          [
+            22,
+            46
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "north",
+        "pts": [
+          [
+            25,
+            42
+          ],
+          [
+            25,
+            40
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "north",
+        "pts": [
+          [
+            34,
+            42
+          ],
+          [
+            33,
+            42
+          ],
+          [
+            33,
+            41
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            44,
+            42
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            23,
+            43
+          ],
+          [
+            23,
+            46
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "north",
+        "pts": [
+          [
+            65,
+            43
+          ],
+          [
+            66,
+            43
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            2,
+            44
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            35,
+            44
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "south",
+        "pts": [
+          [
+            51,
+            44
+          ],
+          [
+            50,
+            44
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "west",
+        "pts": [
+          [
+            57,
+            44
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            59,
+            44
+          ],
+          [
+            59,
+            43
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "east",
+        "pts": [
+          [
+            58,
+            45
+          ],
+          [
+            58,
+            53
+          ],
+          [
+            59,
+            53
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "east",
+        "pts": [
+          [
+            12,
+            46
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "south",
+        "pts": [
+          [
+            16,
+            46
+          ],
+          [
+            21,
+            46
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            24,
+            46
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "west",
+        "pts": [
+          [
+            25,
+            46
+          ],
+          [
+            25,
+            47
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            13,
+            47
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            14,
+            47
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            15,
+            47
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "south",
+        "pts": [
+          [
+            20,
+            47
+          ],
+          [
+            16,
+            47
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "north",
+        "pts": [
+          [
+            40,
+            47
+          ],
+          [
+            38,
+            47
+          ],
+          [
+            38,
+            38
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "west",
+        "pts": [
+          [
+            70,
+            47
+          ],
+          [
+            70,
+            45
+          ],
+          [
+            68,
+            45
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "east",
+        "pts": [
+          [
+            51,
+            48
+          ],
+          [
+            51,
+            49
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "east",
+        "pts": [
+          [
+            59,
+            48
+          ],
+          [
+            59,
+            49
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "west",
+        "pts": [
+          [
+            57,
+            49
+          ],
+          [
+            57,
+            48
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "west",
+        "pts": [
+          [
+            65,
+            49
+          ],
+          [
+            65,
+            48
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "east",
+        "pts": [
+          [
+            46,
+            50
+          ],
+          [
+            46,
+            52
+          ],
+          [
+            48,
+            52
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "north",
+        "pts": [
+          [
+            6,
+            52
+          ],
+          [
+            5,
+            52
+          ],
+          [
+            5,
+            47
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "north",
+        "pts": [
+          [
+            28,
+            52
+          ],
+          [
+            27,
+            52
+          ],
+          [
+            27,
+            47
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "north",
+        "pts": [
+          [
+            65,
+            53
+          ],
+          [
+            66,
+            53
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "south",
+        "pts": [
+          [
+            4,
+            54
+          ],
+          [
+            5,
+            54
+          ],
+          [
+            5,
+            59
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "south",
+        "pts": [
+          [
+            39,
+            54
+          ],
+          [
+            40,
+            54
+          ],
+          [
+            40,
+            59
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "south",
+        "pts": [
+          [
+            17,
+            55
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "south",
+        "pts": [
+          [
+            19,
+            55
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "south",
+        "pts": [
+          [
+            34,
+            55
+          ],
+          [
+            34,
+            54
+          ],
+          [
+            27,
+            54
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "south",
+        "pts": [
+          [
+            52,
+            55
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "south",
+        "pts": [
+          [
+            54,
+            55
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "south",
+        "pts": [
+          [
+            69,
+            55
+          ],
+          [
+            69,
+            54
+          ],
+          [
+            62,
+            54
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "west",
+        "pts": [
+          [
+            26,
+            58
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "west",
+        "pts": [
+          [
+            61,
+            58
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "west",
+        "pts": [
+          [
+            25,
+            59
+          ],
+          [
+            25,
+            62
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "north",
+        "pts": [
+          [
+            34,
+            59
+          ],
+          [
+            34,
+            66
+          ],
+          [
+            33,
+            66
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "west",
+        "pts": [
+          [
+            60,
+            59
+          ],
+          [
+            60,
+            62
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "north",
+        "pts": [
+          [
+            69,
+            59
+          ],
+          [
+            69,
+            66
+          ],
+          [
+            68,
+            66
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "north",
+        "pts": [
+          [
+            4,
+            60
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "east",
+        "pts": [
+          [
+            29,
+            60
+          ],
+          [
+            28,
+            60
+          ],
+          [
+            28,
+            59
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "north",
+        "pts": [
+          [
+            39,
+            60
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "east",
+        "pts": [
+          [
+            64,
+            60
+          ],
+          [
+            63,
+            60
+          ],
+          [
+            63,
+            59
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            10,
+            64
+          ],
+          [
+            10,
+            58
+          ],
+          [
+            11,
+            58
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            45,
+            64
+          ],
+          [
+            45,
+            58
+          ],
+          [
+            46,
+            58
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "west",
+        "pts": [
+          [
+            6,
+            65
+          ],
+          [
+            6,
+            60
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            10,
+            65
+          ],
+          [
+            11,
+            65
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "north",
+        "pts": [
+          [
+            17,
+            65
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "north",
+        "pts": [
+          [
+            19,
+            65
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "west",
+        "pts": [
+          [
+            41,
+            65
+          ],
+          [
+            41,
+            60
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            45,
+            65
+          ],
+          [
+            46,
+            65
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "north",
+        "pts": [
+          [
+            52,
+            65
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "north",
+        "pts": [
+          [
+            54,
+            65
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "north",
+        "pts": [
+          [
+            1,
+            66
+          ],
+          [
+            0,
+            66
+          ],
+          [
+            0,
+            60
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "east",
+        "pts": [
+          [
+            5,
+            66
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            28,
+            66
+          ],
+          [
+            29,
+            66
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "north",
+        "pts": [
+          [
+            36,
+            66
+          ],
+          [
+            35,
+            66
+          ],
+          [
+            35,
+            60
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "east",
+        "pts": [
+          [
+            40,
+            66
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            63,
+            66
+          ],
+          [
+            64,
+            66
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            1,
+            67
+          ],
+          [
+            0,
+            67
+          ],
+          [
+            0,
+            79
+          ],
+          [
+            1,
+            79
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "east",
+        "pts": [
+          [
+            5,
+            67
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            10,
+            67
+          ],
+          [
+            11,
+            67
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "south",
+        "pts": [
+          [
+            27,
+            67
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            36,
+            67
+          ],
+          [
+            35,
+            67
+          ],
+          [
+            35,
+            79
+          ],
+          [
+            36,
+            79
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "east",
+        "pts": [
+          [
+            40,
+            67
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            45,
+            67
+          ],
+          [
+            46,
+            67
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "south",
+        "pts": [
+          [
+            62,
+            67
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "south",
+        "pts": [
+          [
+            17,
+            68
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "south",
+        "pts": [
+          [
+            19,
+            68
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "west",
+        "pts": [
+          [
+            34,
+            68
+          ],
+          [
+            34,
+            67
+          ],
+          [
+            29,
+            67
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "south",
+        "pts": [
+          [
+            52,
+            68
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "south",
+        "pts": [
+          [
+            54,
+            68
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "west",
+        "pts": [
+          [
+            69,
+            68
+          ],
+          [
+            69,
+            67
+          ],
+          [
+            64,
+            67
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            10,
+            69
+          ],
+          [
+            10,
+            76
+          ],
+          [
+            11,
+            76
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            45,
+            69
+          ],
+          [
+            45,
+            76
+          ],
+          [
+            46,
+            76
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "west",
+        "pts": [
+          [
+            26,
+            71
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "west",
+        "pts": [
+          [
+            61,
+            71
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "west",
+        "pts": [
+          [
+            25,
+            72
+          ],
+          [
+            25,
+            75
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "north",
+        "pts": [
+          [
+            34,
+            72
+          ],
+          [
+            34,
+            79
+          ],
+          [
+            33,
+            79
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "west",
+        "pts": [
+          [
+            60,
+            72
+          ],
+          [
+            60,
+            75
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "north",
+        "pts": [
+          [
+            69,
+            72
+          ],
+          [
+            69,
+            79
+          ],
+          [
+            68,
+            79
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            5,
+            73
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "east",
+        "pts": [
+          [
+            29,
+            73
+          ],
+          [
+            28,
+            73
+          ],
+          [
+            28,
+            72
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            40,
+            73
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "east",
+        "pts": [
+          [
+            64,
+            73
+          ],
+          [
+            63,
+            73
+          ],
+          [
+            63,
+            72
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            26,
+            76
+          ],
+          [
+            26,
+            72
+          ],
+          [
+            27,
+            72
+          ],
+          [
+            27,
+            71
+          ],
+          [
+            28,
+            71
+          ],
+          [
+            28,
+            68
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            27,
+            76
+          ],
+          [
+            28,
+            76
+          ],
+          [
+            28,
+            79
+          ],
+          [
+            29,
+            79
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            61,
+            76
+          ],
+          [
+            61,
+            72
+          ],
+          [
+            62,
+            72
+          ],
+          [
+            62,
+            71
+          ],
+          [
+            63,
+            71
+          ],
+          [
+            63,
+            68
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            62,
+            76
+          ],
+          [
+            63,
+            76
+          ],
+          [
+            63,
+            79
+          ],
+          [
+            64,
+            79
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "north",
+        "pts": [
+          [
+            7,
+            78
+          ],
+          [
+            6,
+            78
+          ],
+          [
+            6,
+            68
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "north",
+        "pts": [
+          [
+            17,
+            78
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "north",
+        "pts": [
+          [
+            19,
+            78
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "north",
+        "pts": [
+          [
+            42,
+            78
+          ],
+          [
+            41,
+            78
+          ],
+          [
+            41,
+            68
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "north",
+        "pts": [
+          [
+            52,
+            78
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "north",
+        "pts": [
+          [
+            54,
+            78
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "north",
+        "pts": [
+          [
+            7,
+            79
+          ],
+          [
+            5,
+            79
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "north",
+        "pts": [
+          [
+            42,
+            79
+          ],
+          [
+            40,
+            79
+          ]
+        ]
+      }
+    ],
+    "pipes": [
+      {
+        "in": "south",
+        "out": "south",
+        "pts": [
+          [
+            5,
+            19
+          ],
+          [
+            5,
+            18
+          ],
+          [
+            11,
+            18
+          ],
+          [
+            11,
+            19
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "south",
+        "pts": [
+          [
+            17,
+            19
+          ],
+          [
+            17,
+            18
+          ],
+          [
+            23,
+            18
+          ],
+          [
+            23,
+            19
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "south",
+        "pts": [
+          [
+            29,
+            19
+          ],
+          [
+            29,
+            18
+          ],
+          [
+            35,
+            18
+          ],
+          [
+            35,
+            19
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            41,
+            20
+          ],
+          [
+            42,
+            20
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "south",
+        "pts": [
+          [
+            50,
+            20
+          ],
+          [
+            50,
+            18
+          ],
+          [
+            43,
+            18
+          ],
+          [
+            43,
+            19
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            11,
+            21
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            23,
+            21
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            35,
+            21
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            43,
+            21
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "east",
+        "pts": [
+          [
+            0,
+            22
+          ],
+          [
+            0,
+            20
+          ],
+          [
+            1,
+            20
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "east",
+        "pts": [
+          [
+            6,
+            22
+          ],
+          [
+            6,
+            20
+          ],
+          [
+            7,
+            20
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "east",
+        "pts": [
+          [
+            12,
+            22
+          ],
+          [
+            12,
+            20
+          ],
+          [
+            13,
+            20
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "east",
+        "pts": [
+          [
+            18,
+            22
+          ],
+          [
+            18,
+            20
+          ],
+          [
+            19,
+            20
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "east",
+        "pts": [
+          [
+            24,
+            22
+          ],
+          [
+            24,
+            20
+          ],
+          [
+            25,
+            20
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "east",
+        "pts": [
+          [
+            30,
+            22
+          ],
+          [
+            30,
+            20
+          ],
+          [
+            31,
+            20
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "east",
+        "pts": [
+          [
+            36,
+            22
+          ],
+          [
+            36,
+            20
+          ],
+          [
+            37,
+            20
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            50,
+            22
+          ],
+          [
+            50,
+            27
+          ],
+          [
+            51,
+            27
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "north",
+        "pts": [
+          [
+            4,
+            23
+          ],
+          [
+            4,
+            22
+          ],
+          [
+            5,
+            22
+          ],
+          [
+            5,
+            21
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "north",
+        "pts": [
+          [
+            5,
+            23
+          ],
+          [
+            5,
+            25
+          ],
+          [
+            0,
+            25
+          ],
+          [
+            0,
+            24
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            10,
+            23
+          ],
+          [
+            10,
+            22
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            11,
+            23
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "north",
+        "pts": [
+          [
+            16,
+            23
+          ],
+          [
+            17,
+            23
+          ],
+          [
+            17,
+            21
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            22,
+            23
+          ],
+          [
+            22,
+            22
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            23,
+            23
+          ],
+          [
+            23,
+            25
+          ],
+          [
+            20,
+            25
+          ],
+          [
+            20,
+            29
+          ],
+          [
+            28,
+            29
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "north",
+        "pts": [
+          [
+            28,
+            23
+          ],
+          [
+            29,
+            23
+          ],
+          [
+            29,
+            21
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            34,
+            23
+          ],
+          [
+            34,
+            22
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            35,
+            23
+          ],
+          [
+            35,
+            24
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "south",
+        "pts": [
+          [
+            40,
+            23
+          ],
+          [
+            41,
+            23
+          ],
+          [
+            41,
+            24
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "east",
+        "pts": [
+          [
+            43,
+            23
+          ],
+          [
+            43,
+            26
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            28,
+            24
+          ],
+          [
+            30,
+            24
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            36,
+            24
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "east",
+        "pts": [
+          [
+            42,
+            24
+          ],
+          [
+            42,
+            22
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            7,
+            25
+          ],
+          [
+            6,
+            25
+          ],
+          [
+            6,
+            24
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "east",
+        "pts": [
+          [
+            9,
+            25
+          ],
+          [
+            10,
+            25
+          ],
+          [
+            10,
+            24
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            11,
+            25
+          ],
+          [
+            11,
+            29
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "north",
+        "pts": [
+          [
+            12,
+            25
+          ],
+          [
+            18,
+            25
+          ],
+          [
+            18,
+            24
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "north",
+        "pts": [
+          [
+            27,
+            25
+          ],
+          [
+            24,
+            25
+          ],
+          [
+            24,
+            24
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "east",
+        "pts": [
+          [
+            30,
+            25
+          ],
+          [
+            34,
+            25
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            37,
+            25
+          ],
+          [
+            40,
+            25
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            35,
+            26
+          ],
+          [
+            35,
+            29
+          ],
+          [
+            30,
+            29
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            41,
+            26
+          ],
+          [
+            41,
+            29
+          ],
+          [
+            37,
+            29
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "east",
+        "pts": [
+          [
+            42,
+            26
+          ],
+          [
+            42,
+            28
+          ],
+          [
+            43,
+            28
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            50,
+            28
+          ],
+          [
+            50,
+            30
+          ],
+          [
+            51,
+            30
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "west",
+        "pts": [
+          [
+            11,
+            46
+          ],
+          [
+            10,
+            46
+          ],
+          [
+            10,
+            44
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "west",
+        "pts": [
+          [
+            26,
+            46
+          ],
+          [
+            23,
+            46
+          ],
+          [
+            23,
+            42
+          ],
+          [
+            26,
+            42
+          ],
+          [
+            26,
+            41
+          ],
+          [
+            32,
+            41
+          ],
+          [
+            32,
+            44
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "east",
+        "pts": [
+          [
+            25,
+            47
+          ],
+          [
+            19,
+            47
+          ],
+          [
+            19,
+            49
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "east",
+        "pts": [
+          [
+            11,
+            48
+          ],
+          [
+            11,
+            49
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "west",
+        "pts": [
+          [
+            37,
+            48
+          ],
+          [
+            38,
+            48
+          ],
+          [
+            38,
+            36
+          ],
+          [
+            9,
+            36
+          ],
+          [
+            9,
+            40
+          ],
+          [
+            12,
+            40
+          ],
+          [
+            12,
+            42
+          ],
+          [
+            14,
+            42
+          ],
+          [
+            14,
+            46
+          ],
+          [
+            12,
+            46
+          ],
+          [
+            12,
+            47
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "east",
+        "pts": [
+          [
+            40,
+            49
+          ],
+          [
+            39,
+            49
+          ],
+          [
+            39,
+            40
+          ],
+          [
+            42,
+            40
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "west",
+        "pts": [
+          [
+            42,
+            49
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "west",
+        "pts": [
+          [
+            36,
+            50
+          ],
+          [
+            36,
+            52
+          ],
+          [
+            27,
+            52
+          ],
+          [
+            27,
+            47
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            41,
+            51
+          ],
+          [
+            41,
+            52
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "south",
+        "pts": [
+          [
+            40,
+            53
+          ],
+          [
+            11,
+            53
+          ],
+          [
+            11,
+            58
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "south",
+        "pts": [
+          [
+            42,
+            53
+          ],
+          [
+            46,
+            53
+          ],
+          [
+            46,
+            58
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "south",
+        "pts": [
+          [
+            28,
+            57
+          ],
+          [
+            28,
+            54
+          ],
+          [
+            22,
+            54
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "south",
+        "pts": [
+          [
+            63,
+            57
+          ],
+          [
+            63,
+            54
+          ],
+          [
+            57,
+            54
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            12,
+            59
+          ],
+          [
+            13,
+            59
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            15,
+            59
+          ],
+          [
+            16,
+            59
+          ],
+          [
+            16,
+            60
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "north",
+        "pts": [
+          [
+            28,
+            59
+          ],
+          [
+            28,
+            60
+          ],
+          [
+            31,
+            60
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            47,
+            59
+          ],
+          [
+            48,
+            59
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            50,
+            59
+          ],
+          [
+            51,
+            59
+          ],
+          [
+            51,
+            60
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "north",
+        "pts": [
+          [
+            63,
+            59
+          ],
+          [
+            63,
+            60
+          ],
+          [
+            66,
+            60
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "east",
+        "pts": [
+          [
+            7,
+            60
+          ],
+          [
+            10,
+            60
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "north",
+        "pts": [
+          [
+            12,
+            60
+          ],
+          [
+            14,
+            60
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "east",
+        "pts": [
+          [
+            24,
+            60
+          ],
+          [
+            25,
+            60
+          ],
+          [
+            25,
+            58
+          ],
+          [
+            27,
+            58
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "east",
+        "pts": [
+          [
+            42,
+            60
+          ],
+          [
+            45,
+            60
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "north",
+        "pts": [
+          [
+            47,
+            60
+          ],
+          [
+            49,
+            60
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "east",
+        "pts": [
+          [
+            59,
+            60
+          ],
+          [
+            60,
+            60
+          ],
+          [
+            60,
+            58
+          ],
+          [
+            62,
+            58
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "east",
+        "pts": [
+          [
+            6,
+            61
+          ],
+          [
+            6,
+            60
+          ],
+          [
+            0,
+            60
+          ],
+          [
+            0,
+            63
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            11,
+            61
+          ],
+          [
+            11,
+            65
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "south",
+        "pts": [
+          [
+            23,
+            61
+          ],
+          [
+            22,
+            61
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "east",
+        "pts": [
+          [
+            41,
+            61
+          ],
+          [
+            41,
+            60
+          ],
+          [
+            35,
+            60
+          ],
+          [
+            35,
+            63
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "south",
+        "pts": [
+          [
+            46,
+            61
+          ],
+          [
+            46,
+            65
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "south",
+        "pts": [
+          [
+            58,
+            61
+          ],
+          [
+            57,
+            61
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "west",
+        "pts": [
+          [
+            7,
+            62
+          ],
+          [
+            6,
+            62
+          ],
+          [
+            6,
+            70
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "west",
+        "pts": [
+          [
+            25,
+            62
+          ],
+          [
+            25,
+            61
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "west",
+        "pts": [
+          [
+            42,
+            62
+          ],
+          [
+            41,
+            62
+          ],
+          [
+            41,
+            70
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "west",
+        "pts": [
+          [
+            60,
+            62
+          ],
+          [
+            60,
+            61
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "west",
+        "pts": [
+          [
+            25,
+            64
+          ],
+          [
+            25,
+            66
+          ],
+          [
+            34,
+            66
+          ],
+          [
+            34,
+            73
+          ],
+          [
+            32,
+            73
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "west",
+        "pts": [
+          [
+            60,
+            64
+          ],
+          [
+            60,
+            66
+          ],
+          [
+            69,
+            66
+          ],
+          [
+            69,
+            73
+          ],
+          [
+            67,
+            73
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "west",
+        "pts": [
+          [
+            10,
+            65
+          ],
+          [
+            10,
+            61
+          ],
+          [
+            8,
+            61
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "west",
+        "pts": [
+          [
+            45,
+            65
+          ],
+          [
+            45,
+            61
+          ],
+          [
+            43,
+            61
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "north",
+        "pts": [
+          [
+            12,
+            66
+          ],
+          [
+            14,
+            66
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "north",
+        "pts": [
+          [
+            47,
+            66
+          ],
+          [
+            49,
+            66
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "east",
+        "pts": [
+          [
+            11,
+            67
+          ],
+          [
+            11,
+            72
+          ],
+          [
+            13,
+            72
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "east",
+        "pts": [
+          [
+            46,
+            67
+          ],
+          [
+            46,
+            72
+          ],
+          [
+            48,
+            72
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            15,
+            72
+          ],
+          [
+            16,
+            72
+          ],
+          [
+            16,
+            73
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "south",
+        "pts": [
+          [
+            27,
+            72
+          ],
+          [
+            28,
+            72
+          ],
+          [
+            28,
+            67
+          ],
+          [
+            22,
+            67
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            50,
+            72
+          ],
+          [
+            51,
+            72
+          ],
+          [
+            51,
+            73
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "south",
+        "pts": [
+          [
+            62,
+            72
+          ],
+          [
+            63,
+            72
+          ],
+          [
+            63,
+            67
+          ],
+          [
+            57,
+            67
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "north",
+        "pts": [
+          [
+            10,
+            73
+          ],
+          [
+            10,
+            67
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "south",
+        "pts": [
+          [
+            26,
+            73
+          ],
+          [
+            22,
+            73
+          ],
+          [
+            22,
+            74
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "west",
+        "pts": [
+          [
+            30,
+            73
+          ],
+          [
+            28,
+            73
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "north",
+        "pts": [
+          [
+            45,
+            73
+          ],
+          [
+            45,
+            67
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "south",
+        "pts": [
+          [
+            61,
+            73
+          ],
+          [
+            57,
+            73
+          ],
+          [
+            57,
+            74
+          ]
+        ]
+      },
+      {
+        "in": "east",
+        "out": "west",
+        "pts": [
+          [
+            65,
+            73
+          ],
+          [
+            63,
+            73
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            11,
+            74
+          ],
+          [
+            11,
+            73
+          ],
+          [
+            14,
+            73
+          ]
+        ]
+      },
+      {
+        "in": "south",
+        "out": "north",
+        "pts": [
+          [
+            46,
+            74
+          ],
+          [
+            46,
+            73
+          ],
+          [
+            49,
+            73
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            10,
+            75
+          ]
+        ]
+      },
+      {
+        "in": "west",
+        "out": "east",
+        "pts": [
+          [
+            45,
+            75
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "north",
+        "pts": [
+          [
+            11,
+            76
+          ],
+          [
+            11,
+            79
+          ],
+          [
+            14,
+            79
+          ]
+        ]
+      },
+      {
+        "in": "north",
+        "out": "north",
+        "pts": [
+          [
+            46,
+            76
+          ],
+          [
+            46,
+            79
+          ],
+          [
+            49,
+            79
+          ]
+        ]
+      }
+    ],
+    "conduits": []
+  },
+  "info": {},
+  "requirements": {
+    "initial_stock": {
+      "originium_ore": 2000,
+      "cuprium_ore": 2000,
+      "ferrium_ore": 2000,
+      "sandleaf": 500,
+      "jincao": 200,
+      "yazhen": 200,
+      "xiranite": 500,
+      "cuprium": 500,
+      "battery_wuling_sc": 12
+    },
+    "stash": [
+      {
+        "building": "b200",
+        "items": {
+          "sandleaf_seed": 50
+        }
+      },
+      {
+        "building": "b201",
+        "items": {
+          "sandleaf_seed": 50
+        }
+      },
+      {
+        "building": "b221",
+        "items": {
+          "sandleaf_seed": 50
+        }
+      },
+      {
+        "building": "b230",
+        "items": {
+          "sandleaf_seed": 50
+        }
+      },
+      {
+        "building": "b240",
+        "items": {
+          "yazhen_seed": 50
+        }
+      },
+      {
+        "building": "b246",
+        "items": {
+          "jincao_seed": 50
+        }
+      },
+      {
+        "building": "b261",
+        "items": {
+          "sandleaf_seed": 50
+        }
+      },
+      {
+        "building": "b268",
+        "items": {
+          "sandleaf_seed": 50
+        }
+      },
+      {
+        "building": "b287",
+        "items": {
+          "sandleaf_seed": 50
+        }
+      },
+      {
+        "building": "b290",
+        "items": {
+          "sandleaf_seed": 50
+        }
+      },
+      {
+        "building": "b303",
+        "items": {
+          "yazhen_seed": 50
+        }
+      },
+      {
+        "building": "b307",
+        "items": {
+          "yazhen_seed": 50
+        }
+      },
+      {
+        "building": "b328",
+        "items": {
+          "yazhen_seed": 50
+        }
+      },
+      {
+        "building": "b334",
+        "items": {
+          "yazhen_seed": 50
+        }
+      },
+      {
+        "building": "b362",
+        "items": {
+          "yazhen_seed": 50
+        }
+      },
+      {
+        "building": "b365",
+        "items": {
+          "yazhen_seed": 50
+        }
+      },
+      {
+        "building": "b366",
+        "items": {
+          "yazhen_seed": 50
+        }
+      },
+      {
+        "building": "b369",
+        "items": {
+          "yazhen_seed": 50
+        }
+      },
+      {
+        "building": "b402",
+        "items": {
+          "yazhen": 200
+        }
+      },
+      {
+        "building": "b403",
+        "items": {
+          "yazhen": 200
+        }
+      },
+      {
+        "building": "b404",
+        "items": {
+          "yazhen": 200
+        }
+      },
+      {
+        "building": "b405",
+        "items": {
+          "yazhen": 200
+        }
+      }
+    ],
+    "boundary": [
+      {
+        "building": "b175",
+        "flow": "input",
+        "item": "water_clean"
+      },
+      {
+        "building": "b180",
+        "flow": "input",
+        "item": "water_clean"
+      },
+      {
+        "building": "b186",
+        "flow": "output"
+      },
+      {
+        "building": "b187",
+        "flow": "output"
+      },
+      {
+        "building": "b282",
+        "flow": "input",
+        "item": "water_clean"
+      },
+      {
+        "building": "b286",
+        "flow": "input",
+        "item": "inergen"
+      },
+      {
+        "building": "b332",
+        "flow": "input",
+        "item": "water_clean"
+      },
+      {
+        "building": "b338",
+        "flow": "input",
+        "item": "water_clean"
+      },
+      {
+        "building": "b376",
+        "flow": "input",
+        "item": "water_clean"
+      },
+      {
+        "building": "b379",
+        "flow": "input",
+        "item": "water_clean"
+      }
+    ]
+  }
 }

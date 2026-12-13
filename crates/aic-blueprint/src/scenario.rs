@@ -1,4 +1,6 @@
-//! 单文件与整区蓝图目录的发现、加载与按基地顺序整理。
+//! 地区种子装配：按目录或单文件加载蓝图，并落位成整区存档。
+//!
+//! 这一层处理“地区与基地”的组织关系，蓝图文档本身不关心自己会被放进哪个基地。
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -7,7 +9,7 @@ use aic_data::{BaseAreaDef, CATALOG, RegionId};
 use aic_sim::{BaseFactory, RegionSave};
 
 use crate::error::BlueprintError;
-use crate::schema::Blueprint;
+use crate::model::Blueprint;
 
 /// 从单文件或整区蓝图目录加载的一组基地蓝图集合。
 #[derive(Debug, Clone)]
@@ -19,19 +21,36 @@ pub struct LoadedRegionBlueprints {
 }
 
 impl LoadedRegionBlueprints {
-    /// 将整组蓝图逐一原位落位到对应基地，生成可供校验、预览与仿真使用的实体工厂列表。
-    pub fn to_factories(&self) -> Vec<(&'static BaseAreaDef, BaseFactory)> {
+    /// 将整组蓝图逐一原位落位，生成只含摆放本体的实体工厂列表。
+    pub fn to_factories(
+        &self,
+    ) -> Result<Vec<(&'static BaseAreaDef, BaseFactory)>, BlueprintError> {
         self.bases
             .iter()
-            .map(|(base, bp)| (*base, bp.to_factory()))
+            .map(|(base, blueprint)| Ok((*base, blueprint.to_factory()?)))
             .collect()
     }
 
-    /// 将整组蓝图原位落位并装配为一份初始地区存档（`runtime = None`，自动合并冷启动仓库配置）。
-    pub fn to_save(&self) -> RegionSave {
-        let factories = self.to_factories();
-        let pairs: Vec<_> = factories.iter().map(|(base, factory)| (*base, factory)).collect();
-        RegionSave::from_bases(self.region, &pairs)
+    /// 在摆放本体之上应用启动要求，生成供 CLI 测试与种子存档使用的工厂列表。
+    pub fn to_test_factories(
+        &self,
+    ) -> Result<Vec<(&'static BaseAreaDef, BaseFactory)>, BlueprintError> {
+        self.bases
+            .iter()
+            .map(|(base, blueprint)| Ok((*base, blueprint.to_test_factory()?)))
+            .collect()
+    }
+
+    /// 装配为一份初始地区存档（`runtime = None`）。
+    ///
+    /// 种子存档会应用蓝图声明的启动要求；游戏内单张放置则不会。
+    pub fn to_save(&self) -> Result<RegionSave, BlueprintError> {
+        let factories = self.to_test_factories()?;
+        let pairs: Vec<_> = factories
+            .iter()
+            .map(|(base, factory)| (*base, factory))
+            .collect();
+        Ok(RegionSave::from_bases(self.region, &pairs))
     }
 }
 
@@ -61,8 +80,8 @@ pub fn load_region_blueprints(
                 path: path.to_path_buf(),
                 source,
             })?
-            .filter_map(|e| e.ok().map(|x| x.path()))
-            .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("json"))
+            .filter_map(|entry| entry.ok().map(|item| item.path()))
+            .filter(|path| path.extension().and_then(|s| s.to_str()) == Some("json"))
             .collect();
         files.sort();
         if files.is_empty() {
@@ -86,11 +105,11 @@ pub fn load_region_blueprints(
         }
 
         let region_def = CATALOG.region(region);
-        bases.sort_by_key(|(b, _)| {
+        bases.sort_by_key(|(base, _)| {
             region_def
                 .bases
                 .iter()
-                .position(|x| x.zone == b.zone)
+                .position(|item| item.zone == base.zone)
                 .unwrap_or(usize::MAX)
         });
         Ok(LoadedRegionBlueprints { region, bases })

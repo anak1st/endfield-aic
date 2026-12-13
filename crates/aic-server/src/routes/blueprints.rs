@@ -81,7 +81,9 @@ pub async fn list_blueprints(
         }
         let loaded = load_region_blueprints(&dir, Some(region_def.id.as_str()), None)
             .map_err(|err| ApiError::Internal(format!("加载地区蓝图失败：{err}")))?;
-        let save = loaded.to_save();
+        let save = loaded
+            .to_save()
+            .map_err(|err| ApiError::Internal(format!("装配地区存档失败：{err}")))?;
         let reports = save
             .validate()
             .map_err(|err| ApiError::Internal(format!("校验地区蓝图失败：{err}")))?;
@@ -137,7 +139,9 @@ pub async fn get_region_blueprint(
 
     let loaded = load_region_blueprints(&dir, Some(region.as_str()), None)
         .map_err(|err| ApiError::Internal(format!("加载地区蓝图失败：{err}")))?;
-    let save = loaded.to_save();
+    let save = loaded
+        .to_save()
+        .map_err(|err| ApiError::Internal(format!("装配地区存档失败：{err}")))?;
     let validations = save
         .validate()
         .map_err(|err| ApiError::Internal(format!("校验地区蓝图失败：{err}")))?;

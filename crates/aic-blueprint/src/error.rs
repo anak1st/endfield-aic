@@ -65,4 +65,20 @@ pub enum BlueprintError {
         /// 落位偏移 Y。
         y: u16,
     },
+
+    /// 建筑缺少稳定 id。
+    #[error("蓝图建筑缺少 id")]
+    EmptyBuildingId,
+
+    /// 建筑 id 在蓝图内重复。
+    #[error("蓝图建筑 id 重复：{0}")]
+    DuplicateBuildingId(String),
+
+    /// 暗管或启动要求引用了不存在的建筑 id。
+    #[error("蓝图引用了不存在的建筑 id：{0}")]
+    DanglingReference(String),
+
+    /// `info.icon` 引用了目录中不存在的设备或物品。
+    #[error("蓝图图标引用了不存在的设备或物品")]
+    UnknownIcon,
 }
