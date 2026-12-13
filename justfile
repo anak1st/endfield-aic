@@ -63,6 +63,14 @@ web: fonts
 web-typecheck:
   cd web && pnpm typecheck
 
+# 前端 ESLint 静态检查
+web-lint:
+  cd web && pnpm lint
+
+# 前端纯函数单元测试（Vitest）
+web-test:
+  cd web && pnpm test
+
 # 构建前端生产静态产物（web/dist）
 web-build: fonts
   cd web && pnpm build
@@ -96,4 +104,4 @@ desktop-build: web-build desktop-stage-release
 # ==================== 全仓统一门禁 ====================
 
 # 提交前全仓校验（Rust Clippy/Test + 桌面壳检查 + 前端类型检查与构建）
-check-all: clippy test desktop-check web-typecheck web-build
+check-all: clippy test desktop-check web-typecheck web-lint web-test web-build

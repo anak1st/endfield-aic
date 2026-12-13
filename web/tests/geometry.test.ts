@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import {
+  expandPathCells,
+  resolveBaseLayout,
+  rotateFootprint,
+  rotatePoint,
+} from '../src/domain/geometry';
+import { makeBase, makeBuilding } from './fixtures';
+
+describe('几何旋转', () => {
+  it('旋转 90° 交换宽高，180° 与 360° 保持原尺寸', () => {
+    expect(rotateFootprint(2, 1, 0)).toEqual([2, 1]);
+    expect(rotateFootprint(2, 1, 90)).toEqual([1, 2]);
+    expect(rotateFootprint(2, 1, 180)).toEqual([2, 1]);
+    expect(rotateFootprint(2, 1, 270)).toEqual([1, 2]);
+  });
+
+  it('旋转 180° 两次回到原位，90° 按占地交换坐标', () => {
+    const start = rotatePoint(1, 0, 3, 2, 0);
+    expect(rotatePoint(start[0], start[1], 3, 2, 180)).toEqual([1, 1]);
+    expect(rotatePoint(1, 1, 3, 2, 180)).toEqual(start);
+    expect(rotatePoint(0, 0, 2, 1, 90)).toEqual([0, 0]);
+    expect(rotatePoint(1, 0, 2, 1, 90)).toEqual([0, 1]);
+  });
+});
+
+describe('路径展开', () => {
+  it('直线路径按端点展开为连续格', () => {
+    const cells = expandPathCells({ in: 'north', out: 'north', pts: [[3, 1], [3, 4]] });
+    expect(cells.map((c) => `${c.x},${c.y}`)).toEqual([
+      '3,1',
+      '3,2',
+      '3,3',
+      '3,4',
+    ]);
+  });
+
+  it('折线路径连接各段且不重复端点', () => {
+    const cells = expandPathCells({
+      in: 'north',
+      out: 'east',
+      pts: [[1, 1], [1, 3], [3, 3]],
+    });
+    expect(cells).toHaveLength(5);
+    expect(cells[0]).toMatchObject({ x: 1, y: 1 });
+    expect(cells[cells.length - 1]).toMatchObject({ x: 3, y: 3 });
+  });
+});
+
+describe('基地展开', () => {
+  const buildingMap = new Map([
+    ['furnace', makeBuilding('furnace', { name: '精炼炉', width: 2, height: 1 })],
+  ]);
+
+  it('建筑旋转后按实际占地写入地面反查表', () => {
+    const layout = resolveBaseLayout(
+      makeBase(8, 8),
+      { buildings: [{ kind: 'furnace', pos: [1, 1], rot: 90 }] },
+      buildingMap,
+    );
+    expect(layout.buildings).toHaveLength(1);
+    expect(layout.groundBuildingAt[1 * 8 + 1]).toBe(0);
+    expect(layout.groundBuildingAt[2 * 8 + 1]).toBe(0);
+    expect(layout.groundBuildingAt[1 * 8 + 2]).toBe(-1);
+  });
+
+  it('传送带写入地面链路反查表，且不与建筑混用', () => {
+    const layout = resolveBaseLayout(
+      makeBase(8, 8),
+      {
+        buildings: [{ kind: 'furnace', pos: [1, 1] }],
+        belts: [{ in: 'north', out: 'north', pts: [[3, 1], [3, 3]] }],
+      },
+      buildingMap,
+    );
+    expect(layout.belts).toHaveLength(1);
+    expect(layout.belts[0].cells.map((c) => `${c.x},${c.y}`)).toEqual([
+      '3,1',
+      '3,2',
+      '3,3',
+    ]);
+    expect(layout.groundBeltAt[1 * 8 + 3]).toBe(0);
+    expect(layout.groundBuildingAt[1 * 8 + 3]).toBe(-1);
+  });
+
+  it('建筑占地重叠进入错误格集合', () => {
+    const layout = resolveBaseLayout(
+      makeBase(8, 8),
+      {
+        buildings: [
+          { kind: 'furnace', pos: [2, 2] },
+          { kind: 'furnace', pos: [2, 2] },
+        ],
+      },
+      buildingMap,
+    );
+    expect(layout.errorCells.has('2,2')).toBe(true);
+  });
+});

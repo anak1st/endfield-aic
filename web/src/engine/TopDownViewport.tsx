@@ -12,6 +12,7 @@
 import { Application, Container, Graphics, Text } from 'pixi.js';
 import { useEffect, useRef } from 'react';
 import { CANVAS_PALETTE } from '@/domain/palette';
+import type { CameraCommand } from '@/domain/types';
 import type { BaseViewportProps } from '@/engine/types';
 import { simFrameBuffer } from '@/domain/simBuffer';
 import {
@@ -34,6 +35,8 @@ import { buildOverlayLayer } from './layers/overlayLayer';
 import { CELL_SIZE } from './layers/primitives';
 import { buildEnvironmentLayer, buildPowerLayer } from './layers/zoneLayer';
 import { createTween, easeOutCubic } from './tween';
+
+/* eslint-disable react-hooks/exhaustive-deps -- 命令式 Pixi 渲染器：相机与补间通过 ref 读写，effect 只应由显式指令触发，不能随渲染重建 */
 
 const DEG = Math.PI / 180;
 
@@ -116,6 +119,8 @@ export function TopDownViewport(props: BaseViewportProps) {
   const tweenRef = useRef(createTween());
   const cameraTweenRef = useRef(createTween());
   const cameraRef = useRef<Camera | null>(null);
+  /** 旋转过渡期间收到的相机指令，过渡结束后补执行。 */
+  const pendingCameraRef = useRef<CameraCommand | null>(null);
 
   const propsRef = useRef(props);
   propsRef.current = props;
@@ -530,18 +535,23 @@ export function TopDownViewport(props: BaseViewportProps) {
     rebuildOverlay();
   }, [layout, topology, selection, traceEnabled]);
 
+  /** 执行一条相机指令；旋转过渡中的指令不丢弃，留待过渡结束后补执行。 */
+  const applyCameraCommand = (command: CameraCommand) => {
+    if (command.kind === 'fit') {
+      fitView();
+    } else if (command.x !== undefined && command.y !== undefined) {
+      focusOnCell(command.x, command.y);
+    }
+  };
+
   // 4. 响应外部相机聚焦 / 归位指令
   useEffect(() => {
-    if (!cameraCommand || animatingRef.current) return;
-    if (cameraCommand.kind === 'fit') {
-      fitView();
-    } else if (
-      cameraCommand.kind === 'focus_cell' &&
-      cameraCommand.x !== undefined &&
-      cameraCommand.y !== undefined
-    ) {
-      focusOnCell(cameraCommand.x, cameraCommand.y);
+    if (!cameraCommand) return;
+    if (animatingRef.current) {
+      pendingCameraRef.current = cameraCommand;
+      return;
     }
+    applyCameraCommand(cameraCommand);
   }, [cameraCommand]);
 
   // 5. 视图旋转：绕当前视图中心做 90° 步进过渡，结束后吸附到精确角度
@@ -583,6 +593,11 @@ export function TopDownViewport(props: BaseViewportProps) {
         cameraRef.current = target;
         applyCamera(target);
         animatingRef.current = false;
+        const pending = pendingCameraRef.current;
+        if (pending) {
+          pendingCameraRef.current = null;
+          applyCameraCommand(pending);
+        }
       },
     });
   }, [viewRotation]);

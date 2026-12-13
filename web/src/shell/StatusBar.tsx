@@ -1,19 +1,22 @@
 /**
  * 底部统一工程状态条：
- * - 蓝图模式：坐标读数、悬停格简报、视图旋转角、当前视口模式与缩放倍率；
- * - 素材图鉴模式：当前选中素材标识、筛选统计与资源打包状态提示。
+ * - 蓝图模式：坐标读数、悬停格简报、视图旋转角与缩放倍率；
+ * - 素材图鉴模式：筛选计数、当前选中素材与当前视图提示。
  */
 
-import { useWorkspaceStore } from '@/shell/workspaceStore';
+import { useMemo } from 'react';
+import { filterBuildings, filterItems, pickActive } from '@/domain/gallery';
+import { useCatalogStore } from '@/store/catalogStore';
+import { useWorkspaceStore } from '@/store/workspaceStore';
 
 export function StatusBar() {
   const activeView = useWorkspaceStore((s) => s.activeView);
   const hover = useWorkspaceStore((s) => s.hover);
-  const layout = useWorkspaceStore((s) => s.activeLayout);
   const zoomPercent = useWorkspaceStore((s) => s.zoomPercent);
   const viewRotation = useWorkspaceStore((s) => s.viewRotation);
 
-  const catalog = useWorkspaceStore((s) => s.catalog);
+  const catalog = useCatalogStore((s) => s.catalog);
+  const layout = useCatalogStore((s) => s.activeLayout);
   const galleryTab = useWorkspaceStore((s) => s.galleryTab);
   const galleryBuildingCat = useWorkspaceStore((s) => s.galleryBuildingCat);
   const galleryItemCat = useWorkspaceStore((s) => s.galleryItemCat);
@@ -25,46 +28,48 @@ export function StatusBar() {
     (s) => s.gallerySelectedItemId,
   );
 
-  if (activeView === 'assets') {
-    const q = galleryQuery.trim().toLowerCase();
-    const totalCount =
-      galleryTab === 'buildings'
+  const gallery = useMemo(() => {
+    const buildings = filterBuildings(
+      catalog?.buildings ?? [],
+      galleryBuildingCat,
+      galleryQuery,
+    );
+    const items = filterItems(
+      catalog?.items ?? [],
+      galleryItemCat,
+      galleryQuery,
+    );
+    const isBuildingTab = galleryTab === 'buildings';
+    return {
+      isBuildingTab,
+      total: isBuildingTab
         ? (catalog?.buildings.length ?? 0)
-        : (catalog?.items.length ?? 0);
-    const filteredList =
-      galleryTab === 'buildings'
-        ? (catalog?.buildings ?? []).filter(
-            (b) =>
-              (galleryBuildingCat === 'all' ||
-                b.category === galleryBuildingCat) &&
-              (!q ||
-                b.name.toLowerCase().includes(q) ||
-                b.id.toLowerCase().includes(q)),
-          )
-        : (catalog?.items ?? []).filter(
-            (i) =>
-              (galleryItemCat === 'all' || i.category === galleryItemCat) &&
-              (!q ||
-                i.name.toLowerCase().includes(q) ||
-                i.id.toLowerCase().includes(q)),
-          );
+        : (catalog?.items.length ?? 0),
+      count: isBuildingTab ? buildings.length : items.length,
+      active: isBuildingTab
+        ? pickActive(buildings, gallerySelectedBuildingId)
+        : pickActive(items, gallerySelectedItemId),
+    };
+  }, [
+    catalog,
+    galleryBuildingCat,
+    galleryItemCat,
+    galleryQuery,
+    galleryTab,
+    gallerySelectedBuildingId,
+    gallerySelectedItemId,
+  ]);
 
-    const activeEntry =
-      galleryTab === 'buildings'
-        ? (catalog?.buildings.find((b) => b.id === gallerySelectedBuildingId) ??
-          filteredList[0])
-        : (catalog?.items.find((i) => i.id === gallerySelectedItemId) ??
-          filteredList[0]);
-
+  if (activeView === 'assets') {
     return (
       <footer className="flex h-7 shrink-0 items-center justify-between border-t border-border bg-card px-4 text-2xs text-muted-foreground">
         <div className="flex min-w-0 items-center gap-3">
           <span className="font-mono shrink-0 font-medium text-foreground">
-            {filteredList.length} / {totalCount}
+            {gallery.count} / {gallery.total}
           </span>
           <span className="truncate">
-            {activeEntry
-              ? `${activeEntry.name} (${activeEntry.id})`
+            {gallery.active
+              ? `${gallery.active.name} (${gallery.active.id})`
               : '未匹配到素材'}
           </span>
         </div>
@@ -72,7 +77,7 @@ export function StatusBar() {
         <div className="flex shrink-0 items-center gap-3 font-mono">
           <span className="uppercase tracking-wider">
             ASSET GALLERY ·{' '}
-            {galleryTab === 'buildings' ? 'ICON / TOP-DOWN / VECTOR' : 'ITEMS'}
+            {gallery.isBuildingTab ? 'ICON / TOP-DOWN / VECTOR' : 'ITEMS'}
           </span>
         </div>
       </footer>

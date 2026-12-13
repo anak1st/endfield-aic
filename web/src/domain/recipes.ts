@@ -142,9 +142,3 @@ export function formationPhaseLabel(phase: FormationPhase): string {
   if (phase === 'dark') return '晦';
   return '衡';
 }
-
-/** 配方展示用的完整中文名后缀（如「精炼炉 · 液态」）。 */
-export function recipeMetaSuffix(recipe: RecipeDef): string {
-  const mode = recipe.building_mode;
-  return mode && mode !== 'normal' ? mode : '';
-}

@@ -1,17 +1,20 @@
 /**
- * 设备实体视图：属性、模式、端口摘要与候选配方；带实例时可回定位到蓝图。
+ * 设备实体视图：属性、模式、端口摘要与候选配方；带实例时显示实例位置。
  */
 
 import { Badge } from '@/ui/Badge';
 import { KVGrid, type KVEntry } from '@/ui/KVGrid';
+import { Section } from '@/ui/Section';
 import { buildingIconUrl } from '@/domain/catalog';
 import type { EntityInstanceRef } from '@/domain/entity';
 import { CATEGORY_STYLES, directionZh, modeZh } from '@/domain/palette';
 import { recipesForBuilding } from '@/domain/recipes';
-import { pushEntity } from '@/shell/overlayStore';
-import { useWorkspaceStore } from '@/shell/workspaceStore';
-import { RecipeCard } from '@/features/recipe/RecipeCard';
-import { EntitySection } from './EntitySection';
+import { useCatalogStore } from '@/store/catalogStore';
+import { pushEntity } from '@/store/entityNavStore';
+import {
+  EMPTY_BUILDING_RECIPES,
+  RecipeList,
+} from '@/features/recipe/RecipeList';
 
 interface BuildingViewProps {
   buildingId: string;
@@ -19,9 +22,9 @@ interface BuildingViewProps {
 }
 
 export function BuildingView({ buildingId, instance }: BuildingViewProps) {
-  const itemMap = useWorkspaceStore((s) => s.itemMap);
-  const buildingMap = useWorkspaceStore((s) => s.buildingMap);
-  const recipeIndex = useWorkspaceStore((s) => s.recipeIndex);
+  const itemMap = useCatalogStore((s) => s.itemMap);
+  const buildingMap = useCatalogStore((s) => s.buildingMap);
+  const recipeIndex = useCatalogStore((s) => s.recipeIndex);
   const def = buildingMap.get(buildingId);
 
   if (!def) {
@@ -72,29 +75,20 @@ export function BuildingView({ buildingId, instance }: BuildingViewProps) {
 
       <KVGrid entries={specs} />
 
-      <EntitySection title="RECIPE // 可执行配方" count={recipes.length}>
-        {recipes.length > 0 ? (
-          <div className="grid grid-cols-2 items-start gap-2">
-            {recipes.map((recipe) => (
-              <RecipeCard
-                key={recipe.id}
-                recipe={recipe}
-                itemMap={itemMap}
-                buildingMap={buildingMap}
-                onPickItem={(id) => pushEntity({ kind: 'item', id })}
-                onOpenRecipe={(id) => pushEntity({ kind: 'recipe', id })}
-                onOpenBuilding={(id) => pushEntity({ kind: 'building', id })}
-              />
-            ))}
-          </div>
-        ) : (
-          <p className="text-3xs text-muted-foreground">
-            该设备没有配方类作业（物流、供电或仓储设备）。
-          </p>
-        )}
-      </EntitySection>
+      <Section title="RECIPE // 可执行配方" count={recipes.length}>
+        <RecipeList
+          recipes={recipes}
+          itemMap={itemMap}
+          buildingMap={buildingMap}
+          columns={2}
+          empty={EMPTY_BUILDING_RECIPES}
+          onPickItem={(id) => pushEntity({ kind: 'item', id })}
+          onOpenRecipe={(id) => pushEntity({ kind: 'recipe', id })}
+          onOpenBuilding={(id) => pushEntity({ kind: 'building', id })}
+        />
+      </Section>
 
-      <EntitySection title="PORTS // 物理端口" count={ports.length}>
+      <Section title="PORTS // 物理端口" count={ports.length}>
         <div className="mb-1 flex gap-2 text-3xs text-muted-foreground">
           <span>传送带 {beltPorts}</span>
           <span>管道 {pipePorts}</span>
@@ -119,7 +113,7 @@ export function BuildingView({ buildingId, instance }: BuildingViewProps) {
             <div className="text-3xs text-muted-foreground">另有 {ports.length - 8} 个端口未列出</div>
           )}
         </div>
-      </EntitySection>
+      </Section>
     </div>
   );
 }

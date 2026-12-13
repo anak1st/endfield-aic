@@ -8,9 +8,9 @@
 import { Maximize2 } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/ui/Button';
-import { ExpandableList } from '@/ui/ExpandableList';
 import { KVGrid, type KVEntry } from '@/ui/KVGrid';
 import { ScrollArea } from '@/ui/ScrollArea';
+import { Section } from '@/ui/Section';
 import {
   ITEM_CATEGORY_LABELS,
   buildingIconUrl,
@@ -22,8 +22,11 @@ import {
 import { modeZh } from '@/domain/palette';
 import { recipesForBuilding, type RecipeIndex } from '@/domain/recipes';
 import type { BuildingDef, ItemDef } from '@/domain/types';
-import { ItemRecipesPanel } from '@/features/recipe/ItemRecipesPanel';
-import { RecipeCard } from '@/features/recipe/RecipeCard';
+import { ItemRecipeSections } from '@/features/recipe/ItemRecipeSections';
+import {
+  EMPTY_BUILDING_RECIPES,
+  RecipeList,
+} from '@/features/recipe/RecipeList';
 import { AssetImage, CHECKER_BG_STYLE } from './AssetImage';
 import { AssetZoomOverlay, type ZoomEntry } from './AssetZoomOverlay';
 import { VectorPreviewImage } from './VectorPreviewImage';
@@ -189,38 +192,22 @@ export function AssetDetailDrawer({
 
               <KVGrid entries={buildingSpecs} />
 
-              <section>
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="font-mono text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    RECIPE // 可执行配方
-                  </span>
-                  <span className="font-mono text-3xs text-muted-foreground">
-                    {buildingRecipes.length}
-                  </span>
-                </div>
-                {buildingRecipes.length > 0 ? (
-                  <ExpandableList
-                    key={building.id}
-                    items={buildingRecipes}
-                    limit={RECIPE_LIMIT}
-                    className="space-y-2"
-                    renderItem={(recipe) => (
-                      <RecipeCard
-                        recipe={recipe}
-                        itemMap={itemMap}
-                        buildingMap={buildingMap}
-                        onPickItem={onPickItem}
-                        onOpenRecipe={onOpenRecipe}
-                        onOpenBuilding={onOpenBuilding}
-                      />
-                    )}
-                  />
-                ) : (
-                  <p className="text-3xs text-muted-foreground">
-                    该建筑不执行配方作业（物流、供电或仓储设备）。
-                  </p>
-                )}
-              </section>
+              <Section
+                title="RECIPE // 可执行配方"
+                count={buildingRecipes.length}
+              >
+                <RecipeList
+                  key={building.id}
+                  recipes={buildingRecipes}
+                  itemMap={itemMap}
+                  buildingMap={buildingMap}
+                  limit={RECIPE_LIMIT}
+                  empty={EMPTY_BUILDING_RECIPES}
+                  onPickItem={onPickItem}
+                  onOpenRecipe={onOpenRecipe}
+                  onOpenBuilding={onOpenBuilding}
+                />
+              </Section>
             </>
           ) : item ? (
             <>
@@ -239,7 +226,7 @@ export function AssetDetailDrawer({
 
               <KVGrid entries={itemSpecs} />
 
-              <ItemRecipesPanel
+              <ItemRecipeSections
                 key={item.id}
                 itemId={item.id}
                 index={recipeIndex}

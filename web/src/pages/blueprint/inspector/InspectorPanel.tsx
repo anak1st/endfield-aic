@@ -3,22 +3,23 @@
  */
 
 import type { SelectionRef } from '@/domain/types';
-import { openEntity } from '@/shell/overlayStore';
-import { useWorkspaceStore } from '@/shell/workspaceStore';
+import { useCatalogStore } from '@/store/catalogStore';
+import { openEntity } from '@/store/entityNavStore';
+import { useWorkspaceStore } from '@/store/workspaceStore';
 import { BaseOverview } from './BaseOverview';
 import { BuildingDetail } from './BuildingDetail';
 import { PathDetail } from './PathDetail';
 import { getSelectionFocusCell } from './Shared';
 
 export function InspectorPanel() {
-  const activeRegionId = useWorkspaceStore((s) => s.activeRegionId);
-  const activeZone = useWorkspaceStore((s) => s.activeZone);
-  const regionCache = useWorkspaceStore((s) => s.regionCache);
-  const layout = useWorkspaceStore((s) => s.activeLayout);
-  const topology = useWorkspaceStore((s) => s.activeTopology);
-  const itemMap = useWorkspaceStore((s) => s.itemMap);
-  const buildingMap = useWorkspaceStore((s) => s.buildingMap);
-  const recipeIndex = useWorkspaceStore((s) => s.recipeIndex);
+  const activeRegionId = useCatalogStore((s) => s.activeRegionId);
+  const activeZone = useCatalogStore((s) => s.activeZone);
+  const regionCache = useCatalogStore((s) => s.regionCache);
+  const layout = useCatalogStore((s) => s.activeLayout);
+  const topology = useCatalogStore((s) => s.activeTopology);
+  const itemMap = useCatalogStore((s) => s.itemMap);
+  const buildingMap = useCatalogStore((s) => s.buildingMap);
+  const recipeIndex = useCatalogStore((s) => s.recipeIndex);
   const selection = useWorkspaceStore((s) => s.selection);
   const traceEnabled = useWorkspaceStore((s) => s.traceEnabled);
   const setSelection = useWorkspaceStore((s) => s.setSelection);

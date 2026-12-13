@@ -6,43 +6,57 @@
  * - `Esc` 与 `Alt+←` 由 App 统一处理，避免多处监听冲突。
  */
 
+import { useMemo } from 'react';
 import { ChevronLeft, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { entityKey } from '@/domain/entity';
 import { Button } from '@/ui/Button';
-import { useOverlayStore, type EntityView } from '@/shell/overlayStore';
+import { useCatalogStore } from '@/store/catalogStore';
+import { useEntityNavStore } from '@/store/entityNavStore';
+import { type EntityView, resolveEntityView } from './resolveView';
 import { BuildingView } from './BuildingView';
 import { ItemView } from './ItemView';
 import { RecipeView } from './RecipeView';
 
 export function EntityDialog() {
-  const stack = useOverlayStore((state) => state.stack);
-  const pop = useOverlayStore((state) => state.pop);
-  const jumpTo = useOverlayStore((state) => state.jumpTo);
-  const close = useOverlayStore((state) => state.close);
+  const stack = useEntityNavStore((state) => state.stack);
+  const pop = useEntityNavStore((state) => state.pop);
+  const jumpTo = useEntityNavStore((state) => state.jumpTo);
+  const close = useEntityNavStore((state) => state.close);
+  const itemMap = useCatalogStore((state) => state.itemMap);
+  const buildingMap = useCatalogStore((state) => state.buildingMap);
+  const recipeIndex = useCatalogStore((state) => state.recipeIndex);
 
-  if (stack.length === 0) return null;
-  const current = stack[stack.length - 1];
+  const views = useMemo(
+    () =>
+      stack.map((ref) =>
+        resolveEntityView(ref, { itemMap, buildingMap, recipeIndex }),
+      ),
+    [stack, itemMap, buildingMap, recipeIndex],
+  );
+
+  if (views.length === 0) return null;
+  const current = views[views.length - 1];
 
   // 层级过深时只保留首两层与末两层，中间折叠为省略号。
   const crumbs: ({ kind: 'view'; view: EntityView; index: number } | { kind: 'ellipsis'; hidden: number })[] =
-    stack.length > 5
+    views.length > 5
       ? [
-          { kind: 'view', view: stack[0], index: 0 },
-          { kind: 'view', view: stack[1], index: 1 },
-          { kind: 'ellipsis', hidden: stack.length - 4 },
+          { kind: 'view', view: views[0], index: 0 },
+          { kind: 'view', view: views[1], index: 1 },
+          { kind: 'ellipsis', hidden: views.length - 4 },
           {
             kind: 'view',
-            view: stack[stack.length - 2],
-            index: stack.length - 2,
+            view: views[views.length - 2],
+            index: views.length - 2,
           },
           {
             kind: 'view',
-            view: stack[stack.length - 1],
-            index: stack.length - 1,
+            view: views[views.length - 1],
+            index: views.length - 1,
           },
         ]
-      : stack.map((view, index) => ({ kind: 'view' as const, view, index }));
+      : views.map((view, index) => ({ kind: 'view' as const, view, index }));
 
   return createPortal(
     <div
@@ -62,8 +76,8 @@ export function EntityDialog() {
             size="icon-sm"
             variant="ghost"
             className="shrink-0"
-            title={stack.length > 1 ? '返回上一层' : '关闭'}
-            onClick={stack.length > 1 ? pop : close}
+            title={views.length > 1 ? '返回上一层' : '关闭'}
+            onClick={views.length > 1 ? pop : close}
           >
             <ChevronLeft className="h-3.5 w-3.5" />
           </Button>
@@ -86,13 +100,13 @@ export function EntityDialog() {
                     type="button"
                     onClick={() => jumpTo(crumb.index)}
                     className={`max-w-[220px] truncate text-sm leading-none cursor-pointer hover:text-foreground ${
-                      crumb.index === stack.length - 1
+                      crumb.index === views.length - 1
                         ? 'font-semibold text-foreground'
                         : 'text-muted-foreground'
                     }`}
                     title={crumb.view.detail}
                     aria-current={
-                      crumb.index === stack.length - 1 ? 'page' : undefined
+                      crumb.index === views.length - 1 ? 'page' : undefined
                     }
                   >
                     {crumb.view.label}

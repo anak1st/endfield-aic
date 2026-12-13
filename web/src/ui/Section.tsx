@@ -1,16 +1,16 @@
 /**
- * 实体详情内的小节标题与计数。
+ * 详情面板中的小节标题与计数（无业务语义，供各视图复用）。
  */
 
 import type { ReactNode } from 'react';
 
-interface EntitySectionProps {
+interface SectionProps {
   title: string;
   count?: number;
   children: ReactNode;
 }
 
-export function EntitySection({ title, count, children }: EntitySectionProps) {
+export function Section({ title, count, children }: SectionProps) {
   return (
     <section>
       <div className="mb-2 flex items-center justify-between gap-2">

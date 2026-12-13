@@ -23,11 +23,12 @@ import {
 } from '@/domain/catalog';
 import { CATEGORY_STYLES } from '@/domain/palette';
 import type { BuildingCategory, ItemCategory } from '@/domain/types';
+import { useCatalogStore } from '@/store/catalogStore';
 import {
   type AssetGalleryTab,
   type WorkspaceView,
   useWorkspaceStore,
-} from '@/shell/workspaceStore';
+} from '@/store/workspaceStore';
 import { Button } from '@/ui/Button';
 import { Select, type SelectOption } from '@/ui/Select';
 import { Tabs, TabsList, TabsTrigger } from '@/ui/Tabs';
@@ -41,14 +42,14 @@ import {
 export function TopBar() {
   const activeView = useWorkspaceStore((s) => s.activeView);
   const setActiveView = useWorkspaceStore((s) => s.setActiveView);
-  const catalog = useWorkspaceStore((s) => s.catalog);
-  const availableRegions = useWorkspaceStore((s) => s.availableRegions);
-  const regionCache = useWorkspaceStore((s) => s.regionCache);
-  const activeRegionId = useWorkspaceStore((s) => s.activeRegionId);
-  const activeZone = useWorkspaceStore((s) => s.activeZone);
+  const catalog = useCatalogStore((s) => s.catalog);
+  const availableRegions = useCatalogStore((s) => s.availableRegions);
+  const regionCache = useCatalogStore((s) => s.regionCache);
+  const activeRegionId = useCatalogStore((s) => s.activeRegionId);
+  const activeZone = useCatalogStore((s) => s.activeZone);
   const inspectorOpen = useWorkspaceStore((s) => s.inspectorOpen);
-  const selectRegion = useWorkspaceStore((s) => s.selectRegion);
-  const selectZone = useWorkspaceStore((s) => s.selectZone);
+  const selectRegion = useCatalogStore((s) => s.selectRegion);
+  const selectZone = useCatalogStore((s) => s.selectZone);
   const setInspectorOpen = useWorkspaceStore((s) => s.setInspectorOpen);
 
   const galleryTab = useWorkspaceStore((s) => s.galleryTab);

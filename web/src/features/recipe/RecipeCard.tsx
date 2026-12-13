@@ -8,7 +8,6 @@
 
 import { Cog, Zap } from 'lucide-react';
 import { Badge } from '@/ui/Badge';
-import { buildingIconUrl, itemIconUrl } from '@/domain/catalog';
 import {
   amountPerMin,
   cyclesPerMin,
@@ -19,6 +18,7 @@ import {
 } from '@/domain/recipes';
 import { modeZh } from '@/domain/palette';
 import type { BuildingDef, ItemDef, RecipeDef } from '@/domain/types';
+import { BuildingChip } from './BuildingChip';
 import { ItemChip } from './ItemChip';
 import { formatAmount, formatPerMin } from './format';
 
@@ -90,49 +90,22 @@ export function RecipeCard({
         <span className={LABEL_CLASS}>设备</span>
         <div className="flex min-h-5 min-w-0 flex-wrap items-center gap-1">
           {recipe.buildings.length > 0 ? (
-            recipe.buildings.map((buildingId) => {
-              const def = buildingMap?.get(buildingId);
-              const label = def?.name ?? buildingId;
-              return onOpenBuilding ? (
-                <button
-                  key={buildingId}
-                  type="button"
-                  onClick={() => onOpenBuilding(buildingId)}
-                  className="inline-flex items-center gap-1 border border-border bg-background/70 px-1.5 text-3xs leading-5 hover:bg-accent cursor-pointer"
-                  title={`查看设备：${label}`}
-                >
-                  <img
-                    src={buildingIconUrl(buildingId)}
-                    alt=""
-                    className="h-3.5 w-3.5 object-contain"
-                  />
-                  <span>{label}</span>
-                </button>
-              ) : (
-                <span
-                  key={buildingId}
-                  className="inline-flex items-center gap-1 border border-border bg-background/70 px-1.5 text-3xs leading-5"
-                >
-                  <img
-                    src={buildingIconUrl(buildingId)}
-                    alt=""
-                    className="h-3.5 w-3.5 object-contain"
-                  />
-                  <span>{label}</span>
-                </span>
-              );
-            })
+            recipe.buildings.map((buildingId) => (
+              <BuildingChip
+                key={buildingId}
+                buildingId={buildingId}
+                building={buildingMap?.get(buildingId)}
+                onPick={onOpenBuilding}
+                dense
+                tone="muted"
+              />
+            ))
           ) : (
             <EmptySlot />
           )}
           {phase && (
             <Badge variant="outline" className="px-1 py-0 text-3xs">
               {formationPhaseLabel(phase)}阵列
-            </Badge>
-          )}
-          {recipe.building_mode && recipe.building_mode !== 'normal' && (
-            <Badge variant="outline" className="px-1 py-0 text-3xs">
-              {modeZh(recipe.building_mode)}
             </Badge>
           )}
         </div>
@@ -201,39 +174,17 @@ export function RecipeCard({
           {recipe.activation_inputs.length > 0 && (
             <div className="flex min-h-5 min-w-0 flex-wrap items-center gap-1">
               <span>激活</span>
-              {recipe.activation_inputs.map((input) => {
-                const name = itemMap.get(input.item)?.name ?? input.item;
-                const content = (
-                  <>
-                    <img
-                      src={itemIconUrl(input.item)}
-                      alt=""
-                      className="h-3.5 w-3.5 shrink-0 object-contain"
-                    />
-                    <span className="max-w-[104px] truncate">{name}</span>
-                    <span className="font-mono shrink-0">
-                      {formatPerMin(input.per_min)}/min
-                    </span>
-                  </>
-                );
-                const className =
-                  'inline-flex max-w-full items-center gap-1 rounded-[2px] border border-border bg-background/70 px-1.5 text-3xs leading-5 text-foreground';
-                return onPickItem ? (
-                  <button
-                    key={`act-${input.item}`}
-                    type="button"
-                    onClick={() => onPickItem(input.item)}
-                    className={`${className} hover:bg-accent cursor-pointer`}
-                    title={`${name} · 激活消耗 ${formatPerMin(input.per_min)}/min · 点击查看物品`}
-                  >
-                    {content}
-                  </button>
-                ) : (
-                  <span key={`act-${input.item}`} className={className}>
-                    {content}
-                  </span>
-                );
-              })}
+              {recipe.activation_inputs.map((input) => (
+                <ItemChip
+                  key={`act-${input.item}`}
+                  itemId={input.item}
+                  item={itemMap.get(input.item)}
+                  perMin={input.per_min}
+                  trailing="rate"
+                  dense
+                  onPick={onPickItem}
+                />
+              ))}
             </div>
           )}
         </div>
@@ -241,6 +192,14 @@ export function RecipeCard({
 
       <div className="mt-1.5">
         <div className="flex min-h-5 flex-wrap items-center gap-x-3 gap-y-0.5 border-t border-border/60 pt-1.5 text-3xs text-muted-foreground">
+          {recipe.building_mode && recipe.building_mode !== 'normal' && (
+            <span>
+              模式{' '}
+              <span className="font-mono text-foreground">
+                {modeZh(recipe.building_mode)}
+              </span>
+            </span>
+          )}
           <span>
             周期 <span className="font-mono text-foreground">{formatAmount(recipe.duration_secs)}s</span>
           </span>

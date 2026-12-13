@@ -1,23 +1,26 @@
 /**
- * 素材图鉴主视图：与蓝图工作区保持完全一致的“左侧主内容区 + 右侧可收起检视面板”双栏骨架。
+ * 素材图鉴主视图：左侧素材网格 + 右侧可收起检视面板。
  *
- * 分类切换与关键词检索已上提至全局 `TopBar`，消除两个一级标签页之间的顶部结构割裂感。
+ * 分类与关键词筛选在顶栏，这里只消费筛选结果；筛选与当前项选择由
+ * `domain/gallery` 提供，状态栏复用同一套函数。
  */
 
 import { useMemo } from 'react';
 import { ScrollArea } from '@/ui/ScrollArea';
 import { SidePanel } from '@/ui/SidePanel';
-import { openEntity } from '@/shell/overlayStore';
-import { useWorkspaceStore } from '@/shell/workspaceStore';
+import { filterBuildings, filterItems, pickActive } from '@/domain/gallery';
+import { useCatalogStore } from '@/store/catalogStore';
+import { openEntity } from '@/store/entityNavStore';
+import { useWorkspaceStore } from '@/store/workspaceStore';
 import { AssetDetailDrawer } from './AssetDetailDrawer';
 import { BuildingCardGrid } from './BuildingCardGrid';
 import { ItemCardGrid } from './ItemCardGrid';
 
 export function GalleryPage() {
-  const catalog = useWorkspaceStore((s) => s.catalog);
-  const itemMap = useWorkspaceStore((s) => s.itemMap);
-  const buildingMap = useWorkspaceStore((s) => s.buildingMap);
-  const recipeIndex = useWorkspaceStore((s) => s.recipeIndex);
+  const catalog = useCatalogStore((s) => s.catalog);
+  const itemMap = useCatalogStore((s) => s.itemMap);
+  const buildingMap = useCatalogStore((s) => s.buildingMap);
+  const recipeIndex = useCatalogStore((s) => s.recipeIndex);
   const inspectorOpen = useWorkspaceStore((s) => s.inspectorOpen);
   const tab = useWorkspaceStore((s) => s.galleryTab);
   const bldCat = useWorkspaceStore((s) => s.galleryBuildingCat);
@@ -35,46 +38,19 @@ export function GalleryPage() {
   );
   const setInspectorOpen = useWorkspaceStore((s) => s.setInspectorOpen);
 
-  const normalizedQuery = query.trim().toLowerCase();
+  const filteredBuildings = useMemo(
+    () => filterBuildings(catalog?.buildings ?? [], bldCat, query),
+    [catalog, bldCat, query],
+  );
+  const filteredItems = useMemo(
+    () => filterItems(catalog?.items ?? [], itemCat, query),
+    [catalog, itemCat, query],
+  );
 
-  const filteredBuildings = useMemo(() => {
-    const list = catalog?.buildings ?? [];
-    return list.filter((b) => {
-      if (bldCat !== 'all' && b.category !== bldCat) return false;
-      if (!normalizedQuery) return true;
-      return (
-        b.name.toLowerCase().includes(normalizedQuery) ||
-        b.id.toLowerCase().includes(normalizedQuery)
-      );
-    });
-  }, [catalog, bldCat, normalizedQuery]);
-
-  const filteredItems = useMemo(() => {
-    const list = catalog?.items ?? [];
-    return list.filter((i) => {
-      if (itemCat !== 'all' && i.category !== itemCat) return false;
-      if (!normalizedQuery) return true;
-      return (
-        i.name.toLowerCase().includes(normalizedQuery) ||
-        i.id.toLowerCase().includes(normalizedQuery)
-      );
-    });
-  }, [catalog, itemCat, normalizedQuery]);
-
-  // 默认选中当前筛选列表第一项；右侧检视面板宽度由 `--layout-inspector` 统一提供，点击卡片不会引起网格重排
   const activeBuilding =
-    tab === 'buildings'
-      ? (filteredBuildings.find((b) => b.id === selectedBuildingId) ??
-        filteredBuildings[0] ??
-        null)
-      : null;
-
+    tab === 'buildings' ? pickActive(filteredBuildings, selectedBuildingId) : null;
   const activeItem =
-    tab === 'items'
-      ? (filteredItems.find((i) => i.id === selectedItemId) ??
-        filteredItems[0] ??
-        null)
-      : null;
+    tab === 'items' ? pickActive(filteredItems, selectedItemId) : null;
 
   if (!catalog) {
     return (

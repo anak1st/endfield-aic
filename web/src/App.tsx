@@ -8,10 +8,11 @@ import { useEffect } from 'react';
 import { EntityDialog } from '@/features/entity/EntityDialog';
 import { BlueprintPage } from '@/pages/blueprint/BlueprintPage';
 import { GalleryPage } from '@/pages/gallery/GalleryPage';
-import { useOverlayStore } from '@/shell/overlayStore';
+import { useCatalogStore } from '@/store/catalogStore';
+import { useEntityNavStore } from '@/store/entityNavStore';
 import { StatusBar } from '@/shell/StatusBar';
 import { TopBar } from '@/shell/TopBar';
-import { useWorkspaceStore } from '@/shell/workspaceStore';
+import { useWorkspaceStore } from '@/store/workspaceStore';
 import { TooltipProvider } from '@/ui/Tooltip';
 
 /** 一级视图交叉淡入淡出时长（毫秒），与 CSS `duration-200` 保持一致。 */
@@ -20,13 +21,13 @@ const VIEW_SWITCH_CLASS =
 
 export function App() {
   const activeView = useWorkspaceStore((s) => s.activeView);
-  const bootstrap = useWorkspaceStore((s) => s.bootstrap);
+  const bootstrap = useCatalogStore((s) => s.bootstrap);
   const setSelection = useWorkspaceStore((s) => s.setSelection);
   const requestFit = useWorkspaceStore((s) => s.requestFit);
   const toggleLayer = useWorkspaceStore((s) => s.toggleLayer);
   const rotateView = useWorkspaceStore((s) => s.rotateView);
-  const overlayDepth = useOverlayStore((s) => s.stack.length);
-  const popEntity = useOverlayStore((s) => s.pop);
+  const overlayDepth = useEntityNavStore((s) => s.stack.length);
+  const popEntity = useEntityNavStore((s) => s.pop);
 
   useEffect(() => {
     void bootstrap();
@@ -52,6 +53,8 @@ export function App() {
           popEntity();
           return;
         }
+        // 弹窗打开时不把按键透给背后的画布
+        return;
       }
       if (activeView !== 'blueprint') return;
       if (e.key === 'f' || e.key === 'F') {

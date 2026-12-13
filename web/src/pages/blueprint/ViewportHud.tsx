@@ -29,9 +29,13 @@ import {
 import { cn } from '@/ui/cn';
 import { ToolbarDivider } from '@/ui/ToolbarDivider';
 import {
-  type LayerVisibility,
-  useWorkspaceStore,
-} from '@/shell/workspaceStore';
+  DEFAULT_LAYERS,
+  pipeFocusLayers,
+  powerFocusLayers,
+} from '@/domain/layers';
+import type { LayerVisibility } from '@/domain/types';
+import { useCatalogStore } from '@/store/catalogStore';
+import { useWorkspaceStore } from '@/store/workspaceStore';
 
 interface LayerRowDef {
   key: Exclude<keyof LayerVisibility, 'pipeFocus'>;
@@ -64,8 +68,8 @@ export function ViewportHud() {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
-  const availableRegions = useWorkspaceStore((s) => s.availableRegions);
-  const activeRegionId = useWorkspaceStore((s) => s.activeRegionId);
+  const availableRegions = useCatalogStore((s) => s.availableRegions);
+  const activeRegionId = useCatalogStore((s) => s.activeRegionId);
   const layers = useWorkspaceStore((s) => s.layers);
   const toggleLayer = useWorkspaceStore((s) => s.toggleLayer);
   const rotateView = useWorkspaceStore((s) => s.rotateView);
@@ -102,32 +106,11 @@ export function ViewportHud() {
 
   const applyPreset = (preset: 'default' | 'pipe' | 'power') => {
     if (preset === 'default') {
-      setLayers({
-        ground: true,
-        pipe: supportsPipes,
-        ports: false,
-        power: false,
-        environment: false,
-        pipeFocus: false,
-      });
+      setLayers({ ...DEFAULT_LAYERS, pipe: supportsPipes });
     } else if (preset === 'pipe') {
-      setLayers({
-        ground: true,
-        pipe: true,
-        ports: true,
-        power: false,
-        environment: false,
-        pipeFocus: true,
-      });
+      setLayers(pipeFocusLayers());
     } else {
-      setLayers({
-        ground: true,
-        pipe: false,
-        ports: false,
-        power: true,
-        environment: false,
-        pipeFocus: false,
-      });
+      setLayers(powerFocusLayers());
     }
   };
 

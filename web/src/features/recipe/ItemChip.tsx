@@ -13,12 +13,16 @@ interface ItemChipProps {
   amount?: number;
   /** 每分钟速率，仅用于悬浮提示。 */
   perMin?: number;
+  /** 尾部数字显示单周期数量还是每分钟速率，默认数量。 */
+  trailing?: 'amount' | 'rate';
   /** 点击回调；未提供时渲染为静态标签。 */
   onPick?: (itemId: string) => void;
   /** 视觉语义：配方输入、配方产出或普通物品。 */
   tone?: 'input' | 'output' | 'plain';
   /** 在链条中的弱化样式（更紧凑）。 */
   dense?: boolean;
+  /** 是否绘制外框；嵌在已有边框的行内时关闭。 */
+  bordered?: boolean;
 }
 
 const TONE_CLASS: Record<'input' | 'output' | 'plain', string> = {
@@ -32,11 +36,21 @@ export function ItemChip({
   item,
   amount,
   perMin,
+  trailing = 'amount',
   onPick,
   tone = 'plain',
   dense = false,
+  bordered = true,
 }: ItemChipProps) {
   const name = item?.name ?? itemId;
+  const trailingText =
+    trailing === 'rate'
+      ? perMin !== undefined
+        ? `${formatPerMin(perMin)}/min`
+        : undefined
+      : amount !== undefined
+        ? `×${formatAmount(amount)}`
+        : undefined;
   const title = [
     name,
     amount !== undefined ? `单周期 ×${formatAmount(amount)}` : '',
@@ -53,15 +67,21 @@ export function ItemChip({
         className={`${dense ? 'h-3.5 w-3.5' : 'h-4 w-4'} shrink-0 object-contain`}
       />
       <span className="max-w-[104px] truncate">{name}</span>
-      {amount !== undefined && (
-        <span className="font-mono shrink-0 text-3xs text-muted-foreground">
-          ×{formatAmount(amount)}
+      {trailingText !== undefined && (
+        <span
+          className={`font-mono shrink-0 text-3xs ${
+            trailing === 'rate' ? '' : 'text-muted-foreground'
+          }`}
+        >
+          {trailingText}
         </span>
       )}
     </>
   );
 
-  const className = `inline-flex max-w-full items-center gap-1 rounded-[2px] border px-1.5 text-3xs leading-5 text-foreground ${TONE_CLASS[tone]} ${
+  const className = `inline-flex max-w-full items-center gap-1 rounded-[2px] px-1.5 text-3xs leading-5 text-foreground ${
+    bordered ? `border ${TONE_CLASS[tone]}` : ''
+  } ${
     onPick ? 'cursor-pointer' : ''
   }`;
 

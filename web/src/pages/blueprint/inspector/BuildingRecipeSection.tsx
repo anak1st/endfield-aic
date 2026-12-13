@@ -6,11 +6,13 @@
  */
 
 import { CollapsibleSection } from '@/ui/CollapsibleSection';
-import { ExpandableList } from '@/ui/ExpandableList';
 import type { ResolvedBuilding } from '@/domain/geometry';
 import { recipesForBuilding, type RecipeIndex } from '@/domain/recipes';
 import type { BuildingDef, ItemDef } from '@/domain/types';
-import { RecipeCard } from '@/features/recipe/RecipeCard';
+import {
+  EMPTY_BUILDING_RECIPES,
+  RecipeList,
+} from '@/features/recipe/RecipeList';
 
 interface BuildingRecipeSectionProps {
   building: ResolvedBuilding;
@@ -42,29 +44,16 @@ export function BuildingRecipeSection({
       hint={recipes.length > 0 ? `${recipes.length} 条` : '无'}
       defaultOpen
     >
-      {recipes.length > 0 ? (
-        <>
-          <ExpandableList
-            items={recipes}
-            limit={limit}
-            className="space-y-2"
-            renderItem={(recipe) => (
-              <RecipeCard
-                recipe={recipe}
-                itemMap={itemMap}
-                buildingMap={buildingMap}
-                onPickItem={onPickItem}
-                onOpenRecipe={onOpenRecipe}
-                onOpenBuilding={onOpenBuilding}
-              />
-            )}
-          />
-        </>
-      ) : (
-        <p className="text-3xs text-muted-foreground">
-          该设备没有配方类作业（物流、供电或仓储设备），运行态将在实时推演接入后展示。
-        </p>
-      )}
+      <RecipeList
+        recipes={recipes}
+        itemMap={itemMap}
+        buildingMap={buildingMap}
+        limit={limit}
+        empty={EMPTY_BUILDING_RECIPES}
+        onPickItem={onPickItem}
+        onOpenRecipe={onOpenRecipe}
+        onOpenBuilding={onOpenBuilding}
+      />
     </CollapsibleSection>
   );
 }

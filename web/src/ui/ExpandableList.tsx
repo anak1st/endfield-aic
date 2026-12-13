@@ -21,6 +21,8 @@ interface ExpandableListProps<T> {
   unit?: string;
   /** 列表容器样式。 */
   className?: string;
+  /** 单项稳定键；省略时按序号。 */
+  getKey?: (item: T, index: number) => string | number;
 }
 
 /** 一次性展开按钮：点击后由调用方切换为完全展开，按钮不再出现。 */
@@ -49,6 +51,7 @@ export function ExpandableList<T>({
   renderItem,
   unit = '条',
   className = 'space-y-1',
+  getKey,
 }: ExpandableListProps<T>) {
   const [expanded, setExpanded] = useState(false);
   const visible = expanded ? items : items.slice(0, limit);
@@ -56,7 +59,9 @@ export function ExpandableList<T>({
   return (
     <div className={className}>
       {visible.map((item, index) => (
-        <Fragment key={index}>{renderItem(item, index)}</Fragment>
+        <Fragment key={getKey ? getKey(item, index) : index}>
+          {renderItem(item, index)}
+        </Fragment>
       ))}
       {!expanded && items.length > limit && (
         <ExpandMoreButton

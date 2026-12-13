@@ -7,14 +7,15 @@ import { SidePanel } from '@/ui/SidePanel';
 import { ViewportHud } from '@/pages/blueprint/ViewportHud';
 import { InspectorPanel } from '@/pages/blueprint/inspector/InspectorPanel';
 import { TopDownViewport } from '@/engine/TopDownViewport';
-import { useWorkspaceStore } from '@/shell/workspaceStore';
+import { useCatalogStore } from '@/store/catalogStore';
+import { useWorkspaceStore } from '@/store/workspaceStore';
 
 export function BlueprintPage() {
-  const loading = useWorkspaceStore((s) => s.loading);
-  const error = useWorkspaceStore((s) => s.error);
-  const layout = useWorkspaceStore((s) => s.activeLayout);
-  const topology = useWorkspaceStore((s) => s.activeTopology);
-  const itemMap = useWorkspaceStore((s) => s.itemMap);
+  const loading = useCatalogStore((s) => s.loading);
+  const error = useCatalogStore((s) => s.error);
+  const layout = useCatalogStore((s) => s.activeLayout);
+  const topology = useCatalogStore((s) => s.activeTopology);
+  const itemMap = useCatalogStore((s) => s.itemMap);
   const layers = useWorkspaceStore((s) => s.layers);
   const selection = useWorkspaceStore((s) => s.selection);
   const traceEnabled = useWorkspaceStore((s) => s.traceEnabled);
