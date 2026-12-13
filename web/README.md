@@ -7,7 +7,7 @@
 - 通过 `/api/*` 消费 `aic-server` 暴露的原生静态目录与地区装配存档，前端独立完成几何展开、静态链路推导、图层显隐与视口渲染；
 - 视口层通过统一的 `BaseViewportProps` 契约（`engine/types.ts`）隔离渲染实现，当前落地 `engine/TopDownViewport.tsx`（PixiJS 8 2D 俯视图），后续新增 3D 视口可直接复用全部上层 UI 与状态逻辑；
 - 相机（平移 / 缩放 / 视图旋转）与坐标换算集中在 `engine/camera.ts`，画布补间收敛在 `engine/tween.ts`；视图旋转按正交步进切换，且暂不改变蓝图数据；
-- 预留非响应式高频帧缓冲区 `simFrameBuffer`（`domain/simBuffer.ts`），供后续接入 `WS /ws/sim` 实时 2Hz 推演并由渲染循环直读插值。
+- 预留非响应式高频帧缓冲区 `simFrameBuffer`（`domain/simBuffer.ts`），供后续接入 `WS /ws/session` 实时 2Hz 推演并由渲染循环直读插值。
 
 ## 目录结构
 
@@ -22,11 +22,13 @@ src/
 ├── Main.tsx                # 挂载入口
 ├── App.tsx                 # 应用壳层装配（一级视图交叉淡入、全局快捷键）
 ├── engine/                 # PixiJS 视口：camera / interaction / tween / layers / sprites / preview
-├── domain/                 # 纯 TS 领域层（types / geometry / topology / recipes / palette / catalog / api / simBuffer）
-├── features/               # 跨页面复用的业务视图切片（当前 recipe/）
-├── shell/                  # 顶栏、底栏与全局工作台状态（workspaceStore）
+├── domain/                 # 纯 TS 领域层（types / geometry / topology / recipes / gallery / layers / palette / catalog / api / simBuffer）
+├── store/                  # 状态所有权：catalogStore（目录与存档）/ workspaceStore（视图状态）/ entityNavStore（弹窗栈）
+├── features/               # 跨页面复用的业务视图（entity/ 弹窗与三视图、recipe/ 配方卡与列表）
+├── shell/                  # 壳层：TopBar、StatusBar
 ├── pages/                  # 一级视图页面（blueprint/ 蓝图工作区、gallery/ 素材图鉴）
-└── ui/                     # 无业务基础 UI 原语（Button / Tabs / SidePanel / Tooltip 等）
+├── ui/                     # 无业务基础 UI 原语（Button / Tabs / SidePanel / Section / Tooltip 等）
+└── tests/                  # 纯函数单测（Vitest）
 ```
 
 ## 目录归属与拆分取向（当前阶段，可随演进调整）
@@ -35,8 +37,8 @@ src/
 2. **`features/<name>/` 是跨页面复用的业务视图切片**，优先在同时满足以下两条时建立：
    - 有两个及以上页面消费者；
    - 内部包含多个组件或自身交互状态。
-3. **依赖方向建议**：`features → domain + ui`、`pages → features`，避免反向依赖；若后续需要跨页面共享状态，允许新增轻量共享层，但先更新本节。
-4. **单页面专用视图留在 `pages/` 对应子目录**，不因「将来可能复用」提前搬进 `features/`，也不预建空目录。
+3. **依赖方向**：`pages → features → store → domain`，`ui` 可被任意层使用。数据与视图状态都在 `store/`，壳层不再持有业务状态，因此 `features/` 不需要反向引用 `shell/`。
+4. **单页面专用视图一般留在 `pages/` 对应子目录**，出现第二个消费者时再上提；不预建空目录。
 5. **体量取向**：组件文件明显变长或目录文件数明显增多时，按「容器 / 卡片 / 子视图 / 纯函数」拆分，保持一眼能看出入口；不机械卡行数与文件数。
 
 > 规划中的切片与各自归档位置见 [../docs/design/04-runtime-boundary.md](../docs/design/04-runtime-boundary.md)。
@@ -61,6 +63,8 @@ pnpm dev
 
 # 类型检查与生产构建（产物输出至 dist/，可供 aic-server --web-dir 或 desktop/ 打包使用）
 pnpm typecheck
+pnpm lint
+pnpm test
 pnpm build
 ```
 

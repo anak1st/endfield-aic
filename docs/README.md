@@ -1,7 +1,7 @@
 # 文档索引与排布规则
 
 > 协作方向与项目共识见仓库根目录 [AGENTS.md](../AGENTS.md)。
-> 文档中的数量与 UI 尺寸均为当前基线，不在文档里写死：UI 以 `web/` 的 token 为准，游戏数据以 `aic-data/` 为准。
+> 文档记录当前做法与理由；UI 数值以 `web/` 的 token 为准，游戏数据以 `aic-data/` 为准，规则调整时同步更新对应文档即可。
 
 ## 一、排布规则
 
@@ -20,9 +20,9 @@
 4. [design/02-sim.md](./design/02-sim.md) — 离散仿真内核工程设计、压测策略与性能评估
 5. [design/03-visual-and-map.md](./design/03-visual-and-map.md) — 2D 俯视结构图与基地外围资源区长期规划
 6. [design/04-runtime-boundary.md](./design/04-runtime-boundary.md) — 前后端边界、运行态契约与前端目录归属
-7. [design/05-ui-language.md](./design/05-ui-language.md) — 界面语言、字体与信息层级
-8. [design/06-entity-navigation.md](./design/06-entity-navigation.md) — 实体导航、全局弹窗与合成链
-9. [design/07-ui-system.md](./design/07-ui-system.md) — 主界面、侧栏、弹窗的尺寸与点击规则
+7. [design/05-ui-language.md](./design/05-ui-language.md) — 字体、色彩与信息密度
+8. [design/06-entity-navigation.md](./design/06-entity-navigation.md) — 实体导航、全局弹窗与合成链设计
+9. [design/07-ui-system.md](./design/07-ui-system.md) — 壳层、工作区、侧栏与覆盖层的结构
 
 ---
 
