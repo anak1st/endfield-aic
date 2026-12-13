@@ -9,7 +9,10 @@ use crate::render::factory_map::{CropRect, PreviewLayer};
 
 /// 命令行根入口。
 #[derive(Debug, Parser)]
-#[command(name = "aic-cli", about = "明日方舟：终末地工业区规划、蓝图工具与离散仿真验厂工具")]
+#[command(
+    name = "aic-cli",
+    about = "明日方舟：终末地工业区规划、蓝图工具与离散仿真验厂工具"
+)]
 pub struct Cli {
     #[command(subcommand)]
     pub command: Commands,
@@ -300,7 +303,9 @@ pub fn parse_duration_secs(raw: &str) -> Result<u64, String> {
 pub fn parse_crop_rect(raw: &str) -> Result<CropRect, String> {
     let parts: Vec<&str> = raw.split(',').map(str::trim).collect();
     if parts.len() != 4 {
-        return Err(format!("非法裁切区域：{raw}（格式应为 x,y,w,h，如 0,0,24,20）"));
+        return Err(format!(
+            "非法裁切区域：{raw}（格式应为 x,y,w,h，如 0,0,24,20）"
+        ));
     }
     let parse_u16 = |s: &str| {
         s.parse::<u16>()

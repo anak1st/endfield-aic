@@ -251,7 +251,8 @@ pub(crate) fn build_graph(solved: &SolvedFlows) -> DependencyGraph {
         let recipe = CATALOG.recipe(rid);
         let primary_item = recipe.outputs.first().map(|o| o.item);
         for out in recipe.outputs {
-            let net_out = recipe.output_rate_per_min(out.item) - recipe.input_rate_per_min(out.item);
+            let net_out =
+                recipe.output_rate_per_min(out.item) - recipe.input_rate_per_min(out.item);
             if net_out > EPS {
                 let is_byp = primary_item.is_some_and(|p| p != out.item);
                 suppliers
@@ -265,14 +266,20 @@ pub(crate) fn build_graph(solved: &SolvedFlows) -> DependencyGraph {
         if rate > EPS
             && let Some(&node_id) = external_to_node.get(&item)
         {
-            suppliers.entry(item).or_default().push((node_id, rate, false));
+            suppliers
+                .entry(item)
+                .or_default()
+                .push((node_id, rate, false));
         }
     }
     for (&item, &rate) in &solved.unmet_demands {
         if rate > EPS
             && let Some(&node_id) = external_to_node.get(&item)
         {
-            suppliers.entry(item).or_default().push((node_id, rate, false));
+            suppliers
+                .entry(item)
+                .or_default()
+                .push((node_id, rate, false));
         }
     }
     for (&item, sf) in &solved.controlled_shortfalls {
@@ -338,7 +345,8 @@ pub(crate) fn build_graph(solved: &SolvedFlows) -> DependencyGraph {
             GraphEdgeKind::CraftInput
         };
         for input in recipe.inputs {
-            let net_in = recipe.input_rate_per_min(input.item) - recipe.output_rate_per_min(input.item);
+            let net_in =
+                recipe.input_rate_per_min(input.item) - recipe.output_rate_per_min(input.item);
             if net_in > EPS {
                 add_consumer_edges(to_node, input.item, machines * net_in, base_kind);
             }
@@ -458,9 +466,7 @@ pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> Vec<Tr
 
     // 未被任何下游消费的独立控产物料直接作为顶层树展开。
     for (&item, &surplus) in &solved.controlled_surplus {
-        if emitted_roots.contains(&item)
-            || analysis.hoisted_items.contains(&item)
-            || surplus <= EPS
+        if emitted_roots.contains(&item) || analysis.hoisted_items.contains(&item) || surplus <= EPS
         {
             continue;
         }
@@ -634,10 +640,8 @@ fn expand_item_node(
 
     let process_shares = collect_process_shares(item, solved, rules);
 
-    let total_supply = byp_used
-        + ext_sup
-        + unmet
-        + process_shares.iter().map(|(_, r, _)| *r).sum::<f64>();
+    let total_supply =
+        byp_used + ext_sup + unmet + process_shares.iter().map(|(_, r, _)| *r).sum::<f64>();
 
     let cycle_mult = *analysis.cycle_ratios.get(&item).unwrap_or(&1.0);
     let effective_gross_rate = branch_rate * cycle_mult;
@@ -683,7 +687,14 @@ fn expand_item_node(
             rate_per_min: Some(branch_rate),
             matter: Some(item_def.matter()),
             recipe: None,
-            recipe_name: Some(if is_ext { "外部直供" } else { "供给缺口" }.to_string()),
+            recipe_name: Some(
+                if is_ext {
+                    "外部直供"
+                } else {
+                    "供给缺口"
+                }
+                .to_string(),
+            ),
             building: None,
             building_name: None,
             machines: None,
@@ -1073,10 +1084,7 @@ fn collect_process_shares(
         }
     }
     for ((alloc_item, pid), &scale) in &solved.allocations {
-        if *alloc_item == item
-            && scale > EPS
-            && !shares.iter().any(|(p, _, _)| p == pid)
-        {
+        if *alloc_item == item && scale > EPS && !shares.iter().any(|(p, _, _)| p == pid) {
             let out_rate = scale * rules.process(pid).net_output_of(item);
             if out_rate > EPS {
                 shares.push((pid.clone(), out_rate, scale));
@@ -1189,10 +1197,7 @@ fn analyze_item_graph(solved: &SolvedFlows, rules: &EffectiveRules) -> ItemTreeA
         }
         let proc_def = rules.process(pid);
         for &(in_item, net_in) in &proc_def.net_inputs {
-            if net_in > EPS
-                && *consumer_item != in_item
-                && can_reach(in_item, *consumer_item)
-            {
+            if net_in > EPS && *consumer_item != in_item && can_reach(in_item, *consumer_item) {
                 *internal_feedback.entry(in_item).or_insert(0.0) += scale * net_in;
             }
         }
@@ -1285,10 +1290,8 @@ fn analyze_item_graph(solved: &SolvedFlows, rules: &EffectiveRules) -> ItemTreeA
                 .get(&item)
                 .map_or(0.0, |sf| sf.shortfall);
         let shares = collect_process_shares(item, solved, rules);
-        let total_sup = byp_used
-            + ext_sup
-            + unmet
-            + shares.iter().map(|(_, out, _)| *out).sum::<f64>();
+        let total_sup =
+            byp_used + ext_sup + unmet + shares.iter().map(|(_, out, _)| *out).sum::<f64>();
         if total_sup <= EPS {
             continue;
         }

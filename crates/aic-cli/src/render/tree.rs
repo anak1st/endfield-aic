@@ -226,7 +226,14 @@ fn render_summary_tables(result: &PlanResult) -> String {
     if !result.resources.is_empty() {
         out.push_str("【源头自然资源消耗】\n");
         let mut res_table = ColumnTable::new(
-            &["资源", "形态", "需求速率/min", "地区上限/min", "上限占比", "状态"],
+            &[
+                "资源",
+                "形态",
+                "需求速率/min",
+                "地区上限/min",
+                "上限占比",
+                "状态",
+            ],
             &[
                 Align::Left,
                 Align::Left,
@@ -329,7 +336,11 @@ fn push_tree_rows(
 
     let logistics_str = match (node.rate_per_min, node.matter) {
         (Some(rate), Some(matter)) => {
-            let unit = if matter == ItemMatter::Solid { "带" } else { "管" };
+            let unit = if matter == ItemMatter::Solid {
+                "带"
+            } else {
+                "管"
+            };
             format!(
                 "{} {unit}",
                 fmt_num(rate / matter.channel_capacity_per_min())
@@ -347,17 +358,16 @@ fn push_tree_rows(
                 "(↻) 闭环回流".to_string()
             }
         }
-        _ => node
-            .recipe_name
-            .clone()
-            .unwrap_or_else(|| "-".to_string()),
+        _ => node.recipe_name.clone().unwrap_or_else(|| "-".to_string()),
     };
 
     let mut building_str = if !node.combined_recipes.is_empty() {
         // 同一建筑在组合内出现多条成员配方时合并台数展示，保持首次出现顺序。
         let mut grouped: Vec<(&str, f64)> = Vec::new();
         for p in &node.combined_recipes {
-            if let Some((_, total)) = grouped.iter_mut().find(|(name, _)| *name == p.building_name)
+            if let Some((_, total)) = grouped
+                .iter_mut()
+                .find(|(name, _)| *name == p.building_name)
             {
                 *total += p.machines;
             } else {

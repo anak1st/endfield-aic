@@ -61,10 +61,13 @@ fn validate_checks_switches_overlaps_overhead_pipes_and_power_coverage() {
     ] {
         let mut b = place(kind, [10, 10]);
         b.disabled = true;
-        let report = factory_validate(base, &BaseFactory {
-            buildings: vec![b],
-            ..BaseFactory::default()
-        })
+        let report = factory_validate(
+            base,
+            &BaseFactory {
+                buildings: vec![b],
+                ..BaseFactory::default()
+            },
+        )
         .unwrap();
         assert!(!report.is_valid(), "不支持开关的 {:?} 禁用时应报错", kind);
     }
@@ -78,10 +81,13 @@ fn validate_checks_switches_overlaps_overhead_pipes_and_power_coverage() {
     ] {
         let mut b = place(kind, [10, 10]);
         b.disabled = true;
-        let report = factory_validate(base, &BaseFactory {
-            buildings: vec![b],
-            ..BaseFactory::default()
-        })
+        let report = factory_validate(
+            base,
+            &BaseFactory {
+                buildings: vec![b],
+                ..BaseFactory::default()
+            },
+        )
         .unwrap();
         assert!(
             report.is_valid(),
@@ -95,19 +101,25 @@ fn validate_checks_switches_overlaps_overhead_pipes_and_power_coverage() {
     // 2. 非协议储存箱设置 storage_mode=true 必须报错。
     let mut bad_storage = place(BuildingId::RefiningUnit, [10, 10]);
     bad_storage.storage_mode = true;
-    let report = factory_validate(base, &BaseFactory {
-        buildings: vec![bad_storage],
-        ..BaseFactory::default()
-    })
+    let report = factory_validate(
+        base,
+        &BaseFactory {
+            buildings: vec![bad_storage],
+            ..BaseFactory::default()
+        },
+    )
     .unwrap();
     assert!(!report.is_valid(), "非协议储存箱启用仓储模式应报错");
 
     // 3. 高架管道可跨越地面传送带，但不能跨越普通不可跨越地面建筑（如精炼炉）。
-    let ok_overhead = factory_validate(base, &BaseFactory {
-        belts: vec![path(Direction::North, Direction::South, vec![[10, 10]])],
-        pipes: vec![path(Direction::West, Direction::East, vec![[10, 10]])],
-        ..BaseFactory::default()
-    })
+    let ok_overhead = factory_validate(
+        base,
+        &BaseFactory {
+            belts: vec![path(Direction::North, Direction::South, vec![[10, 10]])],
+            pipes: vec![path(Direction::West, Direction::East, vec![[10, 10]])],
+            ..BaseFactory::default()
+        },
+    )
     .unwrap();
     assert!(
         ok_overhead.is_valid(),
@@ -115,32 +127,41 @@ fn validate_checks_switches_overlaps_overhead_pipes_and_power_coverage() {
         ok_overhead.errors
     );
 
-    let bad_overhead = factory_validate(base, &BaseFactory {
-        buildings: vec![place(BuildingId::RefiningUnit, [10, 10])],
-        pipes: vec![path(Direction::West, Direction::East, vec![[11, 11]])],
-        ..BaseFactory::default()
-    })
+    let bad_overhead = factory_validate(
+        base,
+        &BaseFactory {
+            buildings: vec![place(BuildingId::RefiningUnit, [10, 10])],
+            pipes: vec![path(Direction::West, Direction::East, vec![[11, 11]])],
+            ..BaseFactory::default()
+        },
+    )
     .unwrap();
     assert!(!bad_overhead.is_valid(), "高架管道跨越普通生产建筑应报错");
 
     // 4. 存在供电桩时，超出供电范围的耗电生产机应报错，而协议储存箱在供电范围外合法（仅停用无线上传）。
-    let report_unpowered = factory_validate(base, &BaseFactory {
-        buildings: vec![
-            place(BuildingId::RelayTower, [0, 0]),
-            place(BuildingId::RefiningUnit, [30, 30]),
-        ],
-        ..BaseFactory::default()
-    })
+    let report_unpowered = factory_validate(
+        base,
+        &BaseFactory {
+            buildings: vec![
+                place(BuildingId::RelayTower, [0, 0]),
+                place(BuildingId::RefiningUnit, [30, 30]),
+            ],
+            ..BaseFactory::default()
+        },
+    )
     .unwrap();
     assert!(!report_unpowered.is_valid(), "供电范围外的耗电生产机应报错");
 
-    let report_stash_unpowered = factory_validate(base, &BaseFactory {
-        buildings: vec![
-            place(BuildingId::RelayTower, [0, 0]),
-            place(BuildingId::ProtocolStash, [30, 30]),
-        ],
-        ..BaseFactory::default()
-    })
+    let report_stash_unpowered = factory_validate(
+        base,
+        &BaseFactory {
+            buildings: vec![
+                place(BuildingId::RelayTower, [0, 0]),
+                place(BuildingId::ProtocolStash, [30, 30]),
+            ],
+            ..BaseFactory::default()
+        },
+    )
     .unwrap();
     assert!(
         report_stash_unpowered.is_valid(),
@@ -183,10 +204,7 @@ fn connector_dual_channel_crossing_keeps_streams_isolated() {
             path(Direction::West, Direction::East, vec![[9, 8]]),
             path(Direction::West, Direction::East, vec![[11, 8]]),
         ],
-        initial_warehouse: BTreeMap::from([
-            (ItemId::OriginiumOre, 500),
-            (ItemId::CupriumOre, 500),
-        ]),
+        initial_warehouse: BTreeMap::from([(ItemId::OriginiumOre, 500), (ItemId::CupriumOre, 500)]),
         ..BaseFactory::default()
     };
 
@@ -403,10 +421,8 @@ fn reactor_accepts_any_solid_and_clears_only_when_two_channels_blocked() {
             ),
             path(Direction::North, Direction::South, vec![[12, 6], [12, 9]]),
         ];
-        let mut init_wh = BTreeMap::from([
-            (ItemId::CupriumOre, 2000),
-            (ItemId::YazhenPowder, 2000),
-        ]);
+        let mut init_wh =
+            BTreeMap::from([(ItemId::CupriumOre, 2000), (ItemId::YazhenPowder, 2000)]);
 
         if with_second_powder {
             let mut u_jincao = place(BuildingId::WarehouseUnloader, [14, 6]);
@@ -457,7 +473,10 @@ fn reactor_accepts_any_solid_and_clears_only_when_two_channels_blocked() {
         .iter()
         .find(|m| m.building == BuildingId::ReactorCrucibleExpanded)
         .map_or(0, |m| m.overflow_cleared);
-    assert_eq!(cleared_off, 0, "关闭 auto_clear 开关时即使双通道阻塞也不应清槽");
+    assert_eq!(
+        cleared_off, 0,
+        "关闭 auto_clear 开关时即使双通道阻塞也不应清槽"
+    );
 
     // 2 条通道同时阻塞且开启 auto_clear 开关：触发周期性自动清槽，持续清空传入的非配方固态赤铜矿
     let dual_blocked = run_reactor_case(true, true);
@@ -550,7 +569,10 @@ fn power_mode_strict_handles_blackout_termination_and_thermal_recovery() {
         "有燃料供料的热能池应在冷启动窗口内自动恢复供电：{:?}",
         strict_ok.warnings
     );
-    assert_eq!(strict_ok.blackout_secs, 0, "预热后的稳态窗口应保持 0 秒断电");
+    assert_eq!(
+        strict_ok.blackout_secs, 0,
+        "预热后的稳态窗口应保持 0 秒断电"
+    );
     assert!(
         (strict_ok.avg_power_generation - 3400.0).abs() < 50.0,
         "稳态发电应为 200W 核心 + 3200W 中容武陵电池 = 3400W，实测 {:.0}W",
@@ -568,8 +590,7 @@ fn protocol_core_port_io_reads_and_writes_shared_warehouse() {
     // - 经精炼炉 (12, 2)（北 3 入 / 南 3 出，旋转 90° 后西 3 出 / 东 3 入；旋转 270° 后西 3 入 / 东 3 出）
     //   这里使用不旋转精炼炉 (11, 5) 北入 (12, 5) N、南出 (12, 7) S，再绕回协议核心南侧输入口 (9, 10) S
     let mut core = place(BuildingId::ProtocolCore, [2, 2]);
-    core.outputs
-        .insert("e1".to_string(), ItemId::AmethystOre);
+    core.outputs.insert("e1".to_string(), ItemId::AmethystOre);
     let mut furnace = place(BuildingId::RefiningUnit, [11, 5]);
     furnace.rot = 0;
 
@@ -698,12 +719,16 @@ fn validate_enforces_port_slots_field_roles_and_region_bus_rules() {
     )
     .unwrap();
     assert!(
-        v1.errors.iter().any(|e| e.contains("不存在可配置输出口「fluid_a」")),
+        v1.errors
+            .iter()
+            .any(|e| e.contains("不存在可配置输出口「fluid_a」")),
         "协议核心误填反应池槽位应报错：{:?}",
         v1.errors
     );
     assert!(
-        v1.errors.iter().any(|e| e.contains("不存在可配置输出口「e1」")),
+        v1.errors
+            .iter()
+            .any(|e| e.contains("不存在可配置输出口「e1」")),
         "反应池误填核心槽位应报错：{:?}",
         v1.errors
     );
@@ -741,12 +766,16 @@ fn validate_enforces_port_slots_field_roles_and_region_bus_rules() {
     )
     .unwrap();
     assert!(
-        v2.errors.iter().any(|e| e.contains("未贴合并朝内对接基地固定存取线边界")),
+        v2.errors
+            .iter()
+            .any(|e| e.contains("未贴合并朝内对接基地固定存取线边界")),
         "四号谷地悬空取货口应报错：{:?}",
         v2.errors
     );
     assert!(
-        v2.errors.iter().any(|e| e.contains("固定外沿存取线基地禁止摆放")),
+        v2.errors
+            .iter()
+            .any(|e| e.contains("固定外沿存取线基地禁止摆放")),
         "四号谷地自建源桩应报错：{:?}",
         v2.errors
     );
@@ -770,12 +799,16 @@ fn validate_enforces_port_slots_field_roles_and_region_bus_rules() {
     )
     .unwrap();
     assert!(
-        v3.errors.iter().any(|e| e.contains("未与任何存取线源桩连通")),
+        v3.errors
+            .iter()
+            .any(|e| e.contains("未与任何存取线源桩连通")),
         "断开的存取线基段应报错：{:?}",
         v3.errors
     );
     assert!(
-        v3.errors.iter().any(|e| e.contains("未贴合已连通的仓库存取线")),
+        v3.errors
+            .iter()
+            .any(|e| e.contains("未贴合已连通的仓库存取线")),
         "未贴合存取线的取货口应报错：{:?}",
         v3.errors
     );

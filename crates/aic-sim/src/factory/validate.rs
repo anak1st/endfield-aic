@@ -102,10 +102,14 @@ pub fn factory_validate(
         if !region_def.supports_pipes
             && (def.is_pipe_layer() || matches!(def.role, BuildingRole::Conduit { .. }))
         {
-            issues.error(IssueCode::Config, &[b.pos], format!(
-                "地区「{}」不支持管道物流，禁止摆放 {}({},{})",
-                region_def.name, def.name, b.pos[0], b.pos[1]
-            ));
+            issues.error(
+                IssueCode::Config,
+                &[b.pos],
+                format!(
+                    "地区「{}」不支持管道物流，禁止摆放 {}({},{})",
+                    region_def.name, def.name, b.pos[0], b.pos[1]
+                ),
+            );
         }
 
         validate_building_config(b, def, mode, &mut issues);
@@ -117,21 +121,29 @@ pub fn factory_validate(
             power_demand += def.power_demand();
         }
         if is_building_unpowered(b, def, &power_ranges, powered) {
-            issues.error(IssueCode::Power, &[b.pos], format!(
-                "{}({},{}) 耗电 {}W 但未处于任何供电范围内",
-                def.name,
-                b.pos[0],
-                b.pos[1],
-                def.power_demand()
-            ));
+            issues.error(
+                IssueCode::Power,
+                &[b.pos],
+                format!(
+                    "{}({},{}) 耗电 {}W 但未处于任何供电范围内",
+                    def.name,
+                    b.pos[0],
+                    b.pos[1],
+                    def.power_demand()
+                ),
+            );
         }
 
         let [x0, y0] = b.pos;
         if x0 + fw > bw || y0 + fh > bh {
-            issues.error(IssueCode::Boundary, &[b.pos], format!(
-                "{}（{}×{}，rot={}°）位于 ({},{}) 超出基地边界 {}×{}",
-                def.name, fw, fh, b.rot, x0, y0, bw, bh
-            ));
+            issues.error(
+                IssueCode::Boundary,
+                &[b.pos],
+                format!(
+                    "{}（{}×{}，rot={}°）位于 ({},{}) 超出基地边界 {}×{}",
+                    def.name, fw, fh, b.rot, x0, y0, bw, bh
+                ),
+            );
         }
 
         let target_grid = if def.is_pipe_layer() {
@@ -143,17 +155,21 @@ pub fn factory_validate(
             for dy in 0..fh {
                 let cell = (x0 + dx, y0 + dy);
                 if let Some((prev_kind, prev_pos)) = target_grid.get(&cell) {
-                    issues.error(IssueCode::Overlap, &[[cell.0, cell.1]], format!(
-                        "网格 ({},{}) 存在重叠：{}({},{}) 与 {}({},{})",
-                        cell.0,
-                        cell.1,
-                        CATALOG.building(*prev_kind).name,
-                        prev_pos[0],
-                        prev_pos[1],
-                        def.name,
-                        x0,
-                        y0
-                    ));
+                    issues.error(
+                        IssueCode::Overlap,
+                        &[[cell.0, cell.1]],
+                        format!(
+                            "网格 ({},{}) 存在重叠：{}({},{}) 与 {}({},{})",
+                            cell.0,
+                            cell.1,
+                            CATALOG.building(*prev_kind).name,
+                            prev_pos[0],
+                            prev_pos[1],
+                            def.name,
+                            x0,
+                            y0
+                        ),
+                    );
                 } else {
                     target_grid.insert(cell, (b.kind, b.pos));
                 }
@@ -193,11 +209,15 @@ pub fn factory_validate(
 
     // 3. 分别校验地面传送带层与高架管道层的折线路径越界、碰撞与端点对接。
     if !region_def.supports_pipes && !factory.pipes.is_empty() {
-        issues.error(IssueCode::Config, &[], format!(
-            "地区「{}」不支持管道物流，禁止铺设 {} 条高架管道",
-            region_def.name,
-            factory.pipes.len()
-        ));
+        issues.error(
+            IssueCode::Config,
+            &[],
+            format!(
+                "地区「{}」不支持管道物流，禁止铺设 {} 条高架管道",
+                region_def.name,
+                factory.pipes.len()
+            ),
+        );
     }
 
     let belt_cells = validate_path_layer(
@@ -229,31 +249,43 @@ pub fn factory_validate(
         if let Some(&(gkind, gpos)) = ground_grid.get(&cell)
             && !CATALOG.building(gkind).allows_pipe_overhead()
         {
-            issues.error(IssueCode::Overlap, &[[cell.0, cell.1]], format!(
-                "高架管道层 ({},{}) 的 {} 与地面建筑 {}({},{}) 冲突",
-                cell.0,
-                cell.1,
-                CATALOG.building(pkind).name,
-                CATALOG.building(gkind).name,
-                gpos[0],
-                gpos[1]
-            ));
+            issues.error(
+                IssueCode::Overlap,
+                &[[cell.0, cell.1]],
+                format!(
+                    "高架管道层 ({},{}) 的 {} 与地面建筑 {}({},{}) 冲突",
+                    cell.0,
+                    cell.1,
+                    CATALOG.building(pkind).name,
+                    CATALOG.building(gkind).name,
+                    gpos[0],
+                    gpos[1]
+                ),
+            );
         }
     }
 
     // 5. 校验暗管配对端点、管道物流件上限及基地仓库存取线规则。
     for &[from_pos, to_pos] in &factory.conduits {
         if conduits_by_pos.get(&from_pos) != Some(&ConduitFlow::Inlet) {
-            issues.error(IssueCode::Port, &[from_pos], format!(
-                "暗管配对起点 ({},{}) 不是有效的暗管入口",
-                from_pos[0], from_pos[1]
-            ));
+            issues.error(
+                IssueCode::Port,
+                &[from_pos],
+                format!(
+                    "暗管配对起点 ({},{}) 不是有效的暗管入口",
+                    from_pos[0], from_pos[1]
+                ),
+            );
         }
         if conduits_by_pos.get(&to_pos) != Some(&ConduitFlow::Outlet) {
-            issues.error(IssueCode::Port, &[to_pos], format!(
-                "暗管配对终点 ({},{}) 不是有效的暗管出口",
-                to_pos[0], to_pos[1]
-            ));
+            issues.error(
+                IssueCode::Port,
+                &[to_pos],
+                format!(
+                    "暗管配对终点 ({},{}) 不是有效的暗管出口",
+                    to_pos[0], to_pos[1]
+                ),
+            );
         }
     }
 
@@ -288,13 +320,23 @@ fn validate_building_config(
     let [x, y] = b.pos;
 
     if b.disabled && !def.can_disable() {
-        issues.error(IssueCode::Config, &[[x, y]], format!("{}({x},{y}) 不支持手动关闭开关（disabled）", def.name));
+        issues.error(
+            IssueCode::Config,
+            &[[x, y]],
+            format!("{}({x},{y}) 不支持手动关闭开关（disabled）", def.name),
+        );
     }
-    if b.storage_mode && !matches!(def.role, BuildingRole::Warehouse(WarehouseRole::Stash { .. })) {
-        issues.error(IssueCode::Config, &[[x, y]], format!(
-            "{}({x},{y}) 不支持仓储模式开关（storage_mode）",
-            def.name
-        ));
+    if b.storage_mode
+        && !matches!(
+            def.role,
+            BuildingRole::Warehouse(WarehouseRole::Stash { .. })
+        )
+    {
+        issues.error(
+            IssueCode::Config,
+            &[[x, y]],
+            format!("{}({x},{y}) 不支持仓储模式开关（storage_mode）", def.name),
+        );
     }
     if b.auto_clear
         && !matches!(
@@ -305,21 +347,29 @@ fn validate_building_config(
             }
         )
     {
-        issues.error(IssueCode::Config, &[[x, y]], format!(
-            "{}({x},{y}) 不支持复数配方阻塞自动清槽开关（auto_clear）",
-            def.name
-        ));
+        issues.error(
+            IssueCode::Config,
+            &[[x, y]],
+            format!(
+                "{}({x},{y}) 不支持复数配方阻塞自动清槽开关（auto_clear）",
+                def.name
+            ),
+        );
     }
 
     if let Some(item) = b.item {
         match def.role {
             BuildingRole::Warehouse(WarehouseRole::Unloader) => {
                 if !item_matches_port_kind(item, PortKind::Belt) {
-                    issues.error(IssueCode::Config, &[[x, y]], format!(
-                        "{}({x},{y}) 仅支持出货固态物品，当前配置为「{}」",
-                        def.name,
-                        CATALOG.item(item).name
-                    ));
+                    issues.error(
+                        IssueCode::Config,
+                        &[[x, y]],
+                        format!(
+                            "{}({x},{y}) 仅支持出货固态物品，当前配置为「{}」",
+                            def.name,
+                            CATALOG.item(item).name
+                        ),
+                    );
                 }
             }
             BuildingRole::Logistics {
@@ -327,15 +377,23 @@ fn validate_building_config(
                 kind: LogisticsKind::Admission,
             } => {
                 if !item_matches_port_kind(item, channel) {
-                    issues.error(IssueCode::Config, &[[x, y]], format!(
-                        "{}({x},{y}) 过滤物品「{}」与通道形态不匹配",
-                        def.name,
-                        CATALOG.item(item).name
-                    ));
+                    issues.error(
+                        IssueCode::Config,
+                        &[[x, y]],
+                        format!(
+                            "{}({x},{y}) 过滤物品「{}」与通道形态不匹配",
+                            def.name,
+                            CATALOG.item(item).name
+                        ),
+                    );
                 }
             }
             _ => {
-                issues.error(IssueCode::Config, &[[x, y]], format!("{}({x},{y}) 不支持物品配置（item）", def.name));
+                issues.error(
+                    IssueCode::Config,
+                    &[[x, y]],
+                    format!("{}({x},{y}) 不支持物品配置（item）", def.name),
+                );
             }
         }
     }
@@ -348,9 +406,17 @@ fn validate_building_config(
                 ..
             }
         ) {
-            issues.error(IssueCode::Config, &[[x, y]], format!("{}({x},{y}) 不支持限流速率配置（rate）", def.name));
+            issues.error(
+                IssueCode::Config,
+                &[[x, y]],
+                format!("{}({x},{y}) 不支持限流速率配置（rate）", def.name),
+            );
         } else if rate == 0 {
-            issues.error(IssueCode::Config, &[[x, y]], format!("{}({x},{y}) 的限流速率（rate）必须大于 0", def.name));
+            issues.error(
+                IssueCode::Config,
+                &[[x, y]],
+                format!("{}({x},{y}) 的限流速率（rate）必须大于 0", def.name),
+            );
         }
     }
 
@@ -362,12 +428,17 @@ fn validate_building_config(
                 kind: LogisticsKind::Admission,
             }
         ) {
-            issues.error(IssueCode::Config, &[[x, y]], format!("{}({x},{y}) 不支持定量上限配置（limit）", def.name));
+            issues.error(
+                IssueCode::Config,
+                &[[x, y]],
+                format!("{}({x},{y}) 不支持定量上限配置（limit）", def.name),
+            );
         } else if limit == 0 {
-            issues.error(IssueCode::Config, &[[x, y]], format!(
-                "{}({x},{y}) 的定量上限（limit）必须大于 0",
-                def.name
-            ));
+            issues.error(
+                IssueCode::Config,
+                &[[x, y]],
+                format!("{}({x},{y}) 的定量上限（limit）必须大于 0", def.name),
+            );
         }
     }
 
@@ -379,17 +450,22 @@ fn validate_building_config(
         });
         match matched {
             None => {
-                issues.error(IssueCode::Config, &[[x, y]], format!(
-                    "{}({x},{y}) 不存在可配置输出口「{slot_name}」",
-                    def.name
-                ));
+                issues.error(
+                    IssueCode::Config,
+                    &[[x, y]],
+                    format!("{}({x},{y}) 不存在可配置输出口「{slot_name}」", def.name),
+                );
             }
             Some(port) if !item_matches_port_kind(item, port.kind) => {
-                issues.error(IssueCode::Config, &[[x, y]], format!(
-                    "{}({x},{y}) 输出口「{slot_name}」配置的「{}」与端口形态不匹配",
-                    def.name,
-                    CATALOG.item(item).name
-                ));
+                issues.error(
+                    IssueCode::Config,
+                    &[[x, y]],
+                    format!(
+                        "{}({x},{y}) 输出口「{slot_name}」配置的「{}」与端口形态不匹配",
+                        def.name,
+                        CATALOG.item(item).name
+                    ),
+                );
             }
             Some(_) => {}
         }
@@ -402,16 +478,21 @@ fn validate_building_config(
             .filter(|r| matches!(r.effect, RangeEffect::LuminanceProjection { .. }))
             .count();
         if max_slots == 0 {
-            issues.error(IssueCode::Config, &[[x, y]], format!(
-                "{}({x},{y}) 不支持明晦投影配置（projections）",
-                def.name
-            ));
+            issues.error(
+                IssueCode::Config,
+                &[[x, y]],
+                format!("{}({x},{y}) 不支持明晦投影配置（projections）", def.name),
+            );
         } else if b.projections.len() > max_slots {
-            issues.error(IssueCode::Config, &[[x, y]], format!(
-                "{}({x},{y}) 投影配置数量 {} 超出支持上限 {max_slots}",
-                def.name,
-                b.projections.len()
-            ));
+            issues.error(
+                IssueCode::Config,
+                &[[x, y]],
+                format!(
+                    "{}({x},{y}) 投影配置数量 {} 超出支持上限 {max_slots}",
+                    def.name,
+                    b.projections.len()
+                ),
+            );
         }
     }
 
@@ -421,11 +502,15 @@ fn validate_building_config(
                 flow: ConduitFlow::Outlet,
             } => {
                 if !item_matches_port_kind(source_item, PortKind::Pipe) {
-                    issues.error(IssueCode::Config, &[[x, y]], format!(
-                        "{}({x},{y}) 外部暗管供料仅支持液/气态，当前配置为「{}」",
-                        def.name,
-                        CATALOG.item(source_item).name
-                    ));
+                    issues.error(
+                        IssueCode::Config,
+                        &[[x, y]],
+                        format!(
+                            "{}({x},{y}) 外部暗管供料仅支持液/气态，当前配置为「{}」",
+                            def.name,
+                            CATALOG.item(source_item).name
+                        ),
+                    );
                 }
             }
             BuildingRole::Logistics {
@@ -433,15 +518,23 @@ fn validate_building_config(
                 kind: LogisticsKind::Admission,
             } => {
                 if !item_matches_port_kind(source_item, channel) {
-                    issues.error(IssueCode::Config, &[[x, y]], format!(
-                        "{}({x},{y}) 外部供料「{}」与通道形态不匹配",
-                        def.name,
-                        CATALOG.item(source_item).name
-                    ));
+                    issues.error(
+                        IssueCode::Config,
+                        &[[x, y]],
+                        format!(
+                            "{}({x},{y}) 外部供料「{}」与通道形态不匹配",
+                            def.name,
+                            CATALOG.item(source_item).name
+                        ),
+                    );
                 }
             }
             _ => {
-                issues.error(IssueCode::Config, &[[x, y]], format!("{}({x},{y}) 不支持外部供料配置（source）", def.name));
+                issues.error(
+                    IssueCode::Config,
+                    &[[x, y]],
+                    format!("{}({x},{y}) 不支持外部供料配置（source）", def.name),
+                );
             }
         }
     }
@@ -454,7 +547,11 @@ fn validate_building_config(
             }
         )
     {
-        issues.error(IssueCode::Config, &[[x, y]], format!("{}({x},{y}) 不支持外部排放配置（sink）", def.name));
+        issues.error(
+            IssueCode::Config,
+            &[[x, y]],
+            format!("{}({x},{y}) 不支持外部排放配置（sink）", def.name),
+        );
     }
 
     if !b.initial_items.is_empty()
@@ -464,15 +561,14 @@ fn validate_building_config(
                 | BuildingRole::Reactor { .. }
                 | BuildingRole::ThermalGenerator { .. }
                 | BuildingRole::EnvironmentEmitter { .. }
-                | BuildingRole::Warehouse(
-                    WarehouseRole::Stash { .. } | WarehouseRole::Tank { .. },
-                )
+                | BuildingRole::Warehouse(WarehouseRole::Stash { .. } | WarehouseRole::Tank { .. },)
         )
     {
-        issues.error(IssueCode::Config, &[[x, y]], format!(
-            "{}({x},{y}) 不支持预装启动物料（initial_items）",
-            def.name
-        ));
+        issues.error(
+            IssueCode::Config,
+            &[[x, y]],
+            format!("{}({x},{y}) 不支持预装启动物料（initial_items）", def.name),
+        );
     }
 }
 
@@ -498,9 +594,11 @@ fn validate_base_specs(
             })
             .sum();
         if pipe_logistics_count > u32::from(limit) {
-            issues.error(IssueCode::Limit, &[], format!(
-                "管道物流功能件数量 {pipe_logistics_count} 超出基地上限 {limit}"
-            ));
+            issues.error(
+                IssueCode::Limit,
+                &[],
+                format!("管道物流功能件数量 {pipe_logistics_count} 超出基地上限 {limit}"),
+            );
         }
     }
 
@@ -512,13 +610,7 @@ fn validate_base_specs(
             max_sources,
             max_segments,
         } => {
-            validate_buildable_bus(
-                factory,
-                building_counts,
-                max_sources,
-                max_segments,
-                issues,
-            );
+            validate_buildable_bus(factory, building_counts, max_sources, max_segments, issues);
         }
     }
 }
@@ -533,12 +625,16 @@ fn validate_fixed_perimeter_bus(
     for b in &factory.buildings {
         match b.kind {
             BuildingId::WarehouseBusSource | BuildingId::WarehouseBusSegment => {
-                issues.error(IssueCode::Config, &[b.pos], format!(
-                    "固定外沿存取线基地禁止摆放 {}({},{})",
-                    CATALOG.building(b.kind).name,
-                    b.pos[0],
-                    b.pos[1]
-                ));
+                issues.error(
+                    IssueCode::Config,
+                    &[b.pos],
+                    format!(
+                        "固定外沿存取线基地禁止摆放 {}({},{})",
+                        CATALOG.building(b.kind).name,
+                        b.pos[0],
+                        b.pos[1]
+                    ),
+                );
             }
             BuildingId::WarehouseUnloader | BuildingId::WarehouseLoader => {
                 let def = CATALOG.building(b.kind);
@@ -555,10 +651,14 @@ fn validate_fixed_perimeter_bus(
                     flush && port_dir == edge.opposite()
                 });
                 if !aligned {
-                    issues.error(IssueCode::Port, &[b.pos], format!(
-                        "{}({x0},{y0}, rot={}°) 未贴合并朝内对接基地固定存取线边界",
-                        def.name, b.rot
-                    ));
+                    issues.error(
+                        IssueCode::Port,
+                        &[b.pos],
+                        format!(
+                            "{}({x0},{y0}, rot={}°) 未贴合并朝内对接基地固定存取线边界",
+                            def.name, b.rot
+                        ),
+                    );
                 }
             }
             _ => {}
@@ -652,7 +752,8 @@ fn validate_buildable_bus(
     }
 
     for ([x0, y0], fw, fh) in segment_instances {
-        let is_connected = (0..fw).any(|dx| (0..fh).any(|dy| connected.contains(&(x0 + dx, y0 + dy))));
+        let is_connected =
+            (0..fw).any(|dx| (0..fh).any(|dy| connected.contains(&(x0 + dx, y0 + dy))));
         if !is_connected {
             issues.error(
                 IssueCode::Path,
@@ -719,20 +820,30 @@ fn validate_path_layer(
                 continue;
             }
             if let Some((prev_kind, prev_pos)) = grid.get(&(cx, cy)) {
-                issues.error(IssueCode::Overlap, &[[cx, cy]], format!(
-                    "第 {idx} 条{label}格 ({cx},{cy}) 与 {}({},{}) 冲突",
-                    CATALOG.building(*prev_kind).name,
-                    prev_pos[0],
-                    prev_pos[1]
-                ));
+                issues.error(
+                    IssueCode::Overlap,
+                    &[[cx, cy]],
+                    format!(
+                        "第 {idx} 条{label}格 ({cx},{cy}) 与 {}({},{}) 冲突",
+                        CATALOG.building(*prev_kind).name,
+                        prev_pos[0],
+                        prev_pos[1]
+                    ),
+                );
             } else {
                 grid.insert((cx, cy), (tile_kind, [cx, cy]));
             }
         }
         let [sx, sy] = cells[0];
         let [ex, ey] = *cells.last().unwrap();
-        ports.entry((sx as i32, sy as i32, seg.dir_in)).or_insert((false, false)).0 = true;
-        ports.entry((ex as i32, ey as i32, seg.dir_out)).or_insert((false, false)).1 = true;
+        ports
+            .entry((sx as i32, sy as i32, seg.dir_in))
+            .or_insert((false, false))
+            .0 = true;
+        ports
+            .entry((ex as i32, ey as i32, seg.dir_out))
+            .or_insert((false, false))
+            .1 = true;
         expanded_segments.push((cells[0], *cells.last().unwrap()));
     }
 
@@ -743,18 +854,26 @@ fn validate_path_layer(
         let (dx, dy) = seg.dir_in.delta();
         let up = (sx as i32 + dx, sy as i32 + dy, seg.dir_in.opposite());
         if !ports.get(&up).is_some_and(|p| p.1) {
-            issues.warning(IssueCode::Port, &[[sx, sy]], format!(
-                "第 {idx} 条{label}起点 ({sx},{sy}) 的 {:?} 侧未对接有效输出口",
-                seg.dir_in
-            ));
+            issues.warning(
+                IssueCode::Port,
+                &[[sx, sy]],
+                format!(
+                    "第 {idx} 条{label}起点 ({sx},{sy}) 的 {:?} 侧未对接有效输出口",
+                    seg.dir_in
+                ),
+            );
         }
         let (dx, dy) = seg.dir_out.delta();
         let dn = (ex as i32 + dx, ey as i32 + dy, seg.dir_out.opposite());
         if !ports.get(&dn).is_some_and(|p| p.0) {
-            issues.warning(IssueCode::Port, &[[ex, ey]], format!(
-                "第 {idx} 条{label}终点 ({ex},{ey}) 的 {:?} 侧未对接有效输入口",
-                seg.dir_out
-            ));
+            issues.warning(
+                IssueCode::Port,
+                &[[ex, ey]],
+                format!(
+                    "第 {idx} 条{label}终点 ({ex},{ey}) 的 {:?} 侧未对接有效输入口",
+                    seg.dir_out
+                ),
+            );
         }
     }
     Ok(total_cells)

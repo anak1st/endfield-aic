@@ -42,7 +42,14 @@ pub fn render_sim_report(report: &SimReport, elapsed_ms: f64) -> String {
     // 1. 源头自然资源消耗与地区上限占比
     let _ = writeln!(out, "【源头自然资源实测】");
     let mut res_tbl = ColumnTable::new(
-        &["资源", "形态", "实测消耗/min", "外圈供给/min", "地区上限/min", "占比"],
+        &[
+            "资源",
+            "形态",
+            "实测消耗/min",
+            "外圈供给/min",
+            "地区上限/min",
+            "占比",
+        ],
         &[
             Align::Left,
             Align::Left,
@@ -84,7 +91,14 @@ pub fn render_sim_report(report: &SimReport, elapsed_ms: f64) -> String {
     // 2. 工业产物与可用道具稳态速率
     let _ = writeln!(out, "【产物稳态吞吐（个/min）】");
     let mut prod_tbl = ColumnTable::new(
-        &["物品", "总产出", "总消耗", "总仓净增", "重建交付", "末尾库存"],
+        &[
+            "物品",
+            "总产出",
+            "总消耗",
+            "总仓净增",
+            "重建交付",
+            "末尾库存",
+        ],
         &[
             Align::Left,
             Align::Right,
@@ -154,7 +168,11 @@ pub fn render_save_info(summary: &SaveSummary) -> String {
             format_sim_duration(summary.world_secs),
             summary.tick,
             summary.in_transit_items,
-            if summary.power_outage { "断电" } else { "正常" }
+            if summary.power_outage {
+                "断电"
+            } else {
+                "正常"
+            }
         )
     } else {
         "初始冷启动存档（tick 0，尚未推进运行态）".to_string()

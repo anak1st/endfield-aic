@@ -184,10 +184,7 @@ impl Catalog {
     /// 若 `recipes::priorities` 中存在该物品的显式规则，则仅返回该规则列出的候选配方；
     /// 否则返回其全部净产出配方。
     pub fn default_recipes_for(&self, item: ItemId) -> Vec<RecipeId> {
-        if let Some(rule) = recipes::DEFAULT_PRIORITIES
-            .iter()
-            .find(|p| p.item == item)
-        {
+        if let Some(rule) = recipes::DEFAULT_PRIORITIES.iter().find(|p| p.item == item) {
             return rule.recipes.to_vec();
         }
         self.recipes_producing(item)

@@ -33,8 +33,16 @@ fn all_buildings_exist_with_valid_ports() {
     let mut seen = HashSet::new();
     for b in all {
         assert!(seen.insert(b.id), "发现重复注册的建筑标识：{:?}", b.id);
-        assert!(b.width > 0 && b.height > 0, "建筑 {:?} 占地尺寸必须大于 0", b.id);
-        assert!(!b.modes.is_empty(), "建筑 {:?} 至少需要声明一种运行模式", b.id);
+        assert!(
+            b.width > 0 && b.height > 0,
+            "建筑 {:?} 占地尺寸必须大于 0",
+            b.id
+        );
+        assert!(
+            !b.modes.is_empty(),
+            "建筑 {:?} 至少需要声明一种运行模式",
+            b.id
+        );
         for port in b.ports {
             assert!(
                 port.x < b.width && port.y < b.height,
@@ -107,7 +115,10 @@ fn item_fuels_match_power_generation_recipes() {
             assert_eq!(r.inputs.len(), 1, "发电配方 {:?} 应恰好消耗 1 种燃料", r.id);
             let item = CATALOG.item(r.inputs[0].item);
             let spec = item.fuel.unwrap_or_else(|| {
-                panic!("发电配方 {:?} 消耗的物品 {:?} 未声明 fuel 属性", r.id, item.id)
+                panic!(
+                    "发电配方 {:?} 消耗的物品 {:?} 未声明 fuel 属性",
+                    r.id, item.id
+                )
             });
             assert_eq!(
                 spec.power_w, power_w,
@@ -173,8 +184,16 @@ fn all_recipes_are_valid_and_unique() {
     let mut seen = HashSet::new();
     for r in all {
         assert!(seen.insert(r.id), "发现重复注册的配方标识：{:?}", r.id);
-        assert!(r.duration_secs > 0.0, "配方 {:?} 的制作周期必须大于 0", r.id);
-        assert!(!r.buildings.is_empty(), "配方 {:?} 必须至少指定一台执行设备", r.id);
+        assert!(
+            r.duration_secs > 0.0,
+            "配方 {:?} 的制作周期必须大于 0",
+            r.id
+        );
+        assert!(
+            !r.buildings.is_empty(),
+            "配方 {:?} 必须至少指定一台执行设备",
+            r.id
+        );
         for &b in r.buildings {
             let building = CATALOG.building(b);
             if let Some(req_mode) = r.building_mode {
@@ -230,9 +249,9 @@ fn priority_rules_only_reference_producing_recipes() {
         let producers = CATALOG.recipes_producing(item);
         if producers.len() > 1 {
             // 仅作为副产物出现的物品不要求显式优先级。
-            let has_primary = producers.iter().any(|r| {
-                r.outputs.len() == 1 || r.outputs.first().is_some_and(|o| o.item == item)
-            });
+            let has_primary = producers
+                .iter()
+                .any(|r| r.outputs.len() == 1 || r.outputs.first().is_some_and(|o| o.item == item));
             if has_primary {
                 assert!(
                     covered_items.contains(&item),
@@ -255,9 +274,9 @@ fn default_recipe_graph_has_no_unintended_cycles() {
     for &item in ItemId::ALL {
         let producers = CATALOG.recipes_producing(item);
         if !producers.is_empty()
-            && !producers.iter().any(|r| {
-                r.outputs.len() == 1 || r.outputs.first().is_some_and(|o| o.item == item)
-            })
+            && !producers
+                .iter()
+                .any(|r| r.outputs.len() == 1 || r.outputs.first().is_some_and(|o| o.item == item))
         {
             byproduct_only.insert(item);
         }
@@ -279,8 +298,7 @@ fn default_recipe_graph_has_no_unintended_cycles() {
                 continue;
             }
             for input in r.inputs {
-                let net_in =
-                    r.input_rate_per_min(input.item) - r.output_rate_per_min(input.item);
+                let net_in = r.input_rate_per_min(input.item) - r.output_rate_per_min(input.item);
                 if net_in > 0.0 && !byproduct_only.contains(&input.item) {
                     adj.entry(item).or_default().push((rid, input.item));
                 }
@@ -463,7 +481,11 @@ fn composite_recipes_are_valid_and_unique() {
             "组合配方名称与原子配方冲突：{}",
             comp.name
         );
-        assert!(!comp.members.is_empty(), "组合配方 {} 成员不能为空", comp.id);
+        assert!(
+            !comp.members.is_empty(),
+            "组合配方 {} 成员不能为空",
+            comp.id
+        );
 
         let mut net_primary = 0.0;
         for m in comp.members {
@@ -526,7 +548,11 @@ fn schema_helper_methods_enforce_domain_invariants() {
         BuildingId::ConduitOutlet,
         BuildingId::BeltSplitter,
     ] {
-        assert!(!CATALOG.building(id).can_disable(), "设施 {:?} 不应支持关闭开关", id);
+        assert!(
+            !CATALOG.building(id).can_disable(),
+            "设施 {:?} 不应支持关闭开关",
+            id
+        );
     }
 
     // 3. 阵列叠层百分比边界：0 层为 0%，超出上限时钳位至最大层百分比。

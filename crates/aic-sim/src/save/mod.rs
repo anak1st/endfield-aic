@@ -156,5 +156,7 @@ fn apply_save_warehouse(world: &mut SimWorld<'_>, save: &RegionSave) {
         world.warehouse[item.index()] = count.min(cap);
     }
 
-    world.warehouse_at_measure_start.clone_from(&world.warehouse);
+    world
+        .warehouse_at_measure_start
+        .clone_from(&world.warehouse);
 }

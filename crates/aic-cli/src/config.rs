@@ -63,8 +63,8 @@ fn default_true() -> bool {
 pub fn load_plan_scenario(path: &Path) -> Result<PlanRequest> {
     let raw = fs::read_to_string(path)
         .with_context(|| format!("读取场景配置文件失败：{}", path.display()))?;
-    let file: PlanScenarioFile =
-        toml::from_str(&raw).with_context(|| format!("解析 TOML 场景配置失败：{}", path.display()))?;
+    let file: PlanScenarioFile = toml::from_str(&raw)
+        .with_context(|| format!("解析 TOML 场景配置失败：{}", path.display()))?;
 
     let region = resolve_region(&file.region)?;
     let mut targets = Vec::new();
@@ -138,10 +138,9 @@ pub fn load_plan_scenario(path: &Path) -> Result<PlanRequest> {
 
 /// 解析地区英文 ID 或中文名。
 fn resolve_region(input: &str) -> Result<RegionId> {
-    CATALOG
-        .find_region(input)
-        .map(|r| r.id)
-        .ok_or_else(|| anyhow!("未找到地区「{input}」（可选：valley_iv / 四号谷地、wuling / 武陵）"))
+    CATALOG.find_region(input).map(|r| r.id).ok_or_else(|| {
+        anyhow!("未找到地区「{input}」（可选：valley_iv / 四号谷地、wuling / 武陵）")
+    })
 }
 
 /// 解析物品英文 ID 或中文名。

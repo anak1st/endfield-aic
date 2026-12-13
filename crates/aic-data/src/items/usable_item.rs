@@ -12,11 +12,7 @@ pub const ITEMS: &[ItemDef] = &[
         ItemCategory::UsableItem,
     ),
     solid(ItemId::BuckCapsule, "荞愈胶囊", ItemCategory::UsableItem),
-    solid(
-        ItemId::CitromeCanned,
-        "柑实罐头",
-        ItemCategory::UsableItem,
-    ),
+    solid(ItemId::CitromeCanned, "柑实罐头", ItemCategory::UsableItem),
     solid_fuel(
         ItemId::BatteryValleyLc,
         "低容谷地电池",
@@ -59,16 +55,8 @@ pub const ITEMS: &[ItemDef] = &[
         40,
     ),
     // 武陵可用道具（v1.0 → v1.7）
-    solid(
-        ItemId::JincaoDrink,
-        "锦草软饮",
-        ItemCategory::UsableItem,
-    ),
-    solid(
-        ItemId::YazhenSyringe,
-        "芽针针剂",
-        ItemCategory::UsableItem,
-    ),
+    solid(ItemId::JincaoDrink, "锦草软饮", ItemCategory::UsableItem),
+    solid(ItemId::YazhenSyringe, "芽针针剂", ItemCategory::UsableItem),
     solid_fuel(
         ItemId::BatteryWulingLc,
         "低容武陵电池",
@@ -76,11 +64,7 @@ pub const ITEMS: &[ItemDef] = &[
         1600,
         40,
     ),
-    solid(
-        ItemId::JincaoTea,
-        "优质锦草软饮",
-        ItemCategory::UsableItem,
-    ),
+    solid(ItemId::JincaoTea, "优质锦草软饮", ItemCategory::UsableItem),
     solid(
         ItemId::YazhenSyringeA,
         "优质芽针针剂",

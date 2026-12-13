@@ -3,9 +3,7 @@
 use std::fmt::Write as _;
 
 use aic_data::{BuildingCategory, BuildingId, BuildingRole, CATALOG, PortKind};
-use aic_sim::factory::{
-    BaseGrid, DIR_EAST, DIR_NORTH, DIR_SOUTH, DIR_WEST, GroundCell, PipeCell,
-};
+use aic_sim::factory::{BaseGrid, DIR_EAST, DIR_NORTH, DIR_SOUTH, DIR_WEST, GroundCell, PipeCell};
 use unicode_width::UnicodeWidthChar;
 
 use crate::render::factory_map::PreviewLayer;
@@ -69,10 +67,7 @@ pub(super) fn cell_color(grid: &BaseGrid, x: u16, y: u16, layer: PreviewLayer) -
                 return Rgb(239, 68, 68);
             }
             if def.category == BuildingCategory::Power
-                || matches!(
-                    kind,
-                    BuildingId::ProtocolCore | BuildingId::ProtocolCoreSub
-                )
+                || matches!(kind, BuildingId::ProtocolCore | BuildingId::ProtocolCoreSub)
             {
                 return Rgb(250, 204, 21);
             }
@@ -130,10 +125,7 @@ pub(super) fn cell_ascii(grid: &BaseGrid, x: u16, y: u16, layer: PreviewLayer) -
             }
             let def = CATALOG.building(kind);
             if def.category == BuildingCategory::Power
-                || matches!(
-                    kind,
-                    BuildingId::ProtocolCore | BuildingId::ProtocolCoreSub
-                )
+                || matches!(kind, BuildingId::ProtocolCore | BuildingId::ProtocolCoreSub)
             {
                 return 'P';
             }
@@ -278,7 +270,11 @@ pub(super) fn path_mask_glyph(mask: u8, ascii: bool, is_pipe: bool) -> &'static 
     if ascii {
         return match mask {
             m if m == (DIR_WEST | DIR_EAST) || m == DIR_WEST || m == DIR_EAST => {
-                if is_pipe { "~~" } else { "--" }
+                if is_pipe {
+                    "~~"
+                } else {
+                    "--"
+                }
             }
             m if m == (DIR_NORTH | DIR_SOUTH) || m == DIR_NORTH || m == DIR_SOUTH => "| ",
             _ => "+-",
@@ -308,17 +304,22 @@ pub(super) fn path_mask_glyph(mask: u8, ascii: bool, is_pipe: bool) -> &'static 
 pub(super) fn render_legend(out: &mut String, layer: PreviewLayer, ascii: bool) {
     if ascii {
         let line = match layer {
-            PreviewLayer::Power => "图例：P 供电设施 | # 正常受电 | ! 未供电异常 | o 免电设备 | . 覆盖区 | 空格 无电区",
-            PreviewLayer::Pipe => "图例：~ 高架管道 | + 管道件 | D 暗管 | B/M/F 接入管道设备 | : 非管道地面底图 | ! 冲突异常",
-            _ => "图例：C 核心 | W 仓储 | B 基础生产 | M 合成制造 | P 电力 | F 功能/暗管 | = 传送带 | + 物流件 | ! 异常",
+            PreviewLayer::Power => {
+                "图例：P 供电设施 | # 正常受电 | ! 未供电异常 | o 免电设备 | . 覆盖区 | 空格 无电区"
+            }
+            PreviewLayer::Pipe => {
+                "图例：~ 高架管道 | + 管道件 | D 暗管 | B/M/F 接入管道设备 | : 非管道地面底图 | ! 冲突异常"
+            }
+            _ => {
+                "图例：C 核心 | W 仓储 | B 基础生产 | M 合成制造 | P 电力 | F 功能/暗管 | = 传送带 | + 物流件 | ! 异常"
+            }
         };
         let _ = writeln!(out, "{line}");
         return;
     }
 
-    let swatch = |rgb: Rgb, name: &str| {
-        format!("\x1b[38;2;{};{};{}m██\x1b[0m {name}", rgb.0, rgb.1, rgb.2)
-    };
+    let swatch =
+        |rgb: Rgb, name: &str| format!("\x1b[38;2;{};{};{}m██\x1b[0m {name}", rgb.0, rgb.1, rgb.2);
     let items: Vec<String> = match layer {
         PreviewLayer::Power => vec![
             swatch(Rgb(250, 204, 21), "供电/核心"),

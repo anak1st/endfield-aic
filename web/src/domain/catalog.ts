@@ -4,7 +4,6 @@
  * 所有图标统一按 `aic-data` 内部 `snake_case` ID 直接命名，零额外映射表：
  * - `icons/items/<item_id>.webp`：原始 256×256 游戏物品图标；
  * - `icons/buildings/<building_id>.webp`：原始 256×256 游戏建筑面板图标；
- * - `topdown/reference/<building_id>.webp`：参考俯视贴图（供检视与后续自研重绘对照）。
  */
 
 import type { BuildingCategory, ItemCategory, ItemForm } from '@/domain/types';
@@ -51,11 +50,6 @@ export function itemIconUrl(itemId: string): string {
 /** 返回建筑原始 UI 图标 URL。 */
 export function buildingIconUrl(buildingId: string): string {
   return `/assets/icons/buildings/${buildingId}.webp`;
-}
-
-/** 返回建筑参考俯视图 URL。 */
-export function buildingTopDownRefUrl(buildingId: string): string {
-  return `/assets/topdown/reference/${buildingId}.webp`;
 }
 
 /** 物品官方 4 大分类中文名。 */

@@ -53,9 +53,11 @@
 ## 五、Git 提交与检查
 
 - 提交信息采用 **Conventional Commits + 中文标题 + 空行 + 中文简述要点**（常用 `feat` / `fix` / `refactor` / `docs` / `test` / `chore`）。
-- 提交改动前确认工作区测试与严格 Clippy 检查通过：
+- 提交改动前确认工作区测试与严格 Clippy 检查通过；涉及前端或桌面壳改动时跑一键门禁：
 
 ```bash
-cargo test --workspace
+just check              # 格式检查 + Rust Clippy/Test + 桌面壳 + 前端检查与构建
+just fmt                # 提交前统一格式化 Rust 代码
+cargo test --workspace  # 只改 Rust 时也可分项执行
 cargo clippy --workspace --all-targets -- -D warnings
 ```

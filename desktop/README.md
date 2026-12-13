@@ -15,11 +15,10 @@
 | **Windows** | Visual Studio Build Tools（C++ 桌面工作负载）、WebView2（Windows 10/11 通常预装）、Rust、Node.js + pnpm |
 | **Linux (Debian/Ubuntu)** | `sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`、Rust、Node.js + pnpm |
 
-首次使用前在 `web/` 与 `desktop/` 分别执行一次依赖安装：
+首次使用前在仓库根目录准备依赖（等价于分别在 `web/` 与 `desktop/` 执行 `pnpm install`，并补齐前端字体）：
 
 ```bash
-cd web && pnpm install
-cd ../desktop && pnpm install
+just setup
 ```
 
 ---
@@ -87,18 +86,15 @@ just desktop-build
 
 ## 四、应用图标维护
 
-三端共用同一套视觉：**白色圆角底板 + 辉铜能量块**。生成好的图标已直接入库，只有替换原画或调整构图时才需要重新生成：
+三端共用同一套视觉：**白色圆角底板 + 辉铜能量块**。成品图标已直接入库（`desktop/icons/`），打包与日常开发直接取用，不再依赖 Python 或 Pillow 之类的额外库。
 
-```bash
-just icons      # 等价于 python3 scripts/make_icons.py，需先 pip install Pillow
-```
-
-脚本从 `web/public/assets/icons/items/cuprium_bright_cube.webp` 取立方体原画（保留原画柔和投影），按 macOS 母版的白底配方（近白渐变底板 + 圆角留白）重新绘制，再按各平台外壳的渲染方式分别产出：
+图标属于设计资产而非构建产物，只有替换原画或调整构图时才需要重新导出，按下列规格覆盖同名文件即可（任意图像工具均可）：
 
 | 产物 | 用途与说明 |
 | :--- | :--- |
 | `icon.ico` | Windows 可执行文件与窗口图标来源；内嵌从 16px 到 256px 的多档帧，覆盖标题栏、任务栏与资源管理器在不同缩放下的取用；小尺寸帧用位图格式、大尺寸帧用 PNG 压缩体积 |
 | `16x16.png` ~ `256x256.png` / `128x128@2x.png` / `icon.png` | Linux hicolor 主题按尺寸取用（Tauri 按 PNG 实际尺寸安装到 `hicolor/{宽}x{高}/apps/`）；`icon.png` 放在 `bundle.icon` 首位，因为 Tauri 取列表里第一个 `.png` 作为 Unix 默认窗口图标 |
-| `app-icon.png` / `icon.icns` | macOS 应用图标及其母版：已符合 Apple 规范（保留留白网格与圆角底板），且为原生清晰度，脚本不再重采样 |
+| `app-icon.png` | macOS 母版：1024×1024，底板约占画布 80.5%，四周保留留白网格（Apple 规范） |
+| `icon.icns` | macOS 应用图标，由 `app-icon.png` 生成 |
 
-平台差异说明：macOS 要求图标自带留白网格，而 Windows 任务栏、标题栏与资源管理器都按整块画布铺满渲染，因此 Windows/Linux 的底板贴满画布，小尺寸帧也不会退化成带灰色投影边距的白方块。重新生成后需重新打包安装，Windows 图标缓存不会立即刷新。
+平台差异说明：macOS 要求图标自带留白网格，而 Windows 任务栏、标题栏与资源管理器都按整块画布铺满渲染，因此 Windows/Linux 的底板贴满画布，小尺寸帧也不会退化成带灰色投影边距的白方块。需要一次性批量导出时可临时执行 `cd desktop && pnpm tauri icon`（Tauri CLI 已随桌面端安装）从 1024 母版生成，再覆盖回 `desktop/icons/`；其默认输出还包含 Android/iOS 与商店 Logo，按需取用即可，不必入库。替换图标后需重新打包安装，Windows 图标缓存不会立即刷新。

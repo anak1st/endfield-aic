@@ -25,15 +25,7 @@ pub const fn rotate_point(lx: u16, ly: u16, w: u16, h: u16, rot: u16) -> (u16, u
 /// 将带符号的本地矩形按顺时针角度 `rot` 变换为轴对齐包围盒 `(min_x, min_y, width, height)`。
 ///
 /// 通过分别旋转原矩形的四个闭合顶点格坐标，再取旋转后的轴对齐外接包围盒完成无畸变整数变换。
-pub fn rotate_rect(
-    lx: i32,
-    ly: i32,
-    rw: i32,
-    rh: i32,
-    bw: i32,
-    bh: i32,
-    rot: u16,
-) -> WorldRect {
+pub fn rotate_rect(lx: i32, ly: i32, rw: i32, rh: i32, bw: i32, bh: i32, rot: u16) -> WorldRect {
     // 1. 列出旋转前本地矩形的四个闭合角格坐标。
     let corners = [
         (lx, ly),
@@ -74,13 +66,7 @@ pub const fn rotate_footprint(w: u16, h: u16, rot: u16) -> (u16, u16) {
 }
 
 /// 将建筑声明的本地覆盖矩形变换到基地世界坐标系 `(x, y, width, height)`。
-pub fn range_world_rect(
-    pos: [u16; 2],
-    bw: u8,
-    bh: u8,
-    rot: u16,
-    rect: LocalRect,
-) -> WorldRect {
+pub fn range_world_rect(pos: [u16; 2], bw: u8, bh: u8, rot: u16, rect: LocalRect) -> WorldRect {
     let (rx, ry, rw, rh) = rotate_rect(
         rect.x as i32,
         rect.y as i32,
@@ -117,10 +103,7 @@ pub fn range_matches_footprint(
 }
 
 /// 解析建筑实际生效的运行模式，并校验其合法性。
-pub fn resolve_building_mode(
-    zone: &str,
-    b: &BuildingPlacement,
-) -> Result<BuildingMode, SimError> {
+pub fn resolve_building_mode(zone: &str, b: &BuildingPlacement) -> Result<BuildingMode, SimError> {
     let def = CATALOG.building(b.kind);
     let mode = b.mode.unwrap_or_else(|| def.default_mode());
     if !def.modes.contains(&mode) {
@@ -224,7 +207,10 @@ pub fn is_building_unpowered(
     !b.disabled
         && !power_ranges.is_empty()
         && def.power.requires_grid()
-        && !matches!(def.role, BuildingRole::Warehouse(WarehouseRole::Stash { .. }))
+        && !matches!(
+            def.role,
+            BuildingRole::Warehouse(WarehouseRole::Stash { .. })
+        )
         && !powered
 }
 
@@ -277,14 +263,50 @@ mod tests {
     fn range_matches_footprint_distinguishes_intersects_and_contains() {
         let rect = (10, 10, 5, 5); // 覆盖 x ∈ [10,14], y ∈ [10,14]
         // 完全在内部：两者均命中
-        assert!(range_matches_footprint(rect, RangeMatch::Intersects, [11, 11], 3, 3));
-        assert!(range_matches_footprint(rect, RangeMatch::Contains, [11, 11], 3, 3));
+        assert!(range_matches_footprint(
+            rect,
+            RangeMatch::Intersects,
+            [11, 11],
+            3,
+            3
+        ));
+        assert!(range_matches_footprint(
+            rect,
+            RangeMatch::Contains,
+            [11, 11],
+            3,
+            3
+        ));
         // 仅一格相交（[14,14]）：Intersects 命中，Contains 不命中
-        assert!(range_matches_footprint(rect, RangeMatch::Intersects, [14, 14], 3, 3));
-        assert!(!range_matches_footprint(rect, RangeMatch::Contains, [14, 14], 3, 3));
+        assert!(range_matches_footprint(
+            rect,
+            RangeMatch::Intersects,
+            [14, 14],
+            3,
+            3
+        ));
+        assert!(!range_matches_footprint(
+            rect,
+            RangeMatch::Contains,
+            [14, 14],
+            3,
+            3
+        ));
         // 完全相离：两者均不命中
-        assert!(!range_matches_footprint(rect, RangeMatch::Intersects, [15, 10], 2, 2));
-        assert!(!range_matches_footprint(rect, RangeMatch::Contains, [15, 10], 2, 2));
+        assert!(!range_matches_footprint(
+            rect,
+            RangeMatch::Intersects,
+            [15, 10],
+            2,
+            2
+        ));
+        assert!(!range_matches_footprint(
+            rect,
+            RangeMatch::Contains,
+            [15, 10],
+            2,
+            2
+        ));
     }
 
     /// 校验正交折线展开的逐格顺序、连续重复拐点去重及非法路径拦截。

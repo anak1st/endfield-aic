@@ -2,9 +2,7 @@
 
 use std::fmt::Write as _;
 
-use aic_data::{
-    BuildingDef, BuildingMode, CATALOG, PortFlow, PortKind, WarehouseBusSpec,
-};
+use aic_data::{BuildingDef, BuildingMode, CATALOG, PortFlow, PortKind, WarehouseBusSpec};
 
 use crate::render::columns::{Align, ColumnTable};
 use crate::render::fmt::{
@@ -31,8 +29,7 @@ pub fn render_items(query: Option<&str>) -> String {
             item.name.into(),
             matter_zh(item.matter()).into(),
             item_category_zh(item.category).into(),
-            item.stack()
-                .map_or_else(|| "-".into(), |s| s.to_string()),
+            item.stack().map_or_else(|| "-".into(), |s| s.to_string()),
         ]);
     }
     table.render()
@@ -43,7 +40,16 @@ pub fn render_buildings(query: Option<&str>) -> String {
     let q = query.unwrap_or("").trim();
     let lower = q.to_lowercase();
     let mut table = ColumnTable::new(
-        &["ID", "名称", "分类", "版本", "模式", "占地", "耗电", "端口概要"],
+        &[
+            "ID",
+            "名称",
+            "分类",
+            "版本",
+            "模式",
+            "占地",
+            "耗电",
+            "端口概要",
+        ],
         &[
             Align::Left,
             Align::Left,
@@ -155,7 +161,16 @@ pub fn render_regions() -> String {
         }
         let _ = writeln!(out, "下辖工业基地：");
         let mut base_table = ColumnTable::new(
-            &["区域", "建设点", "层级", "版本", "尺寸", "外圈", "仓库存取线", "管道上限"],
+            &[
+                "区域",
+                "建设点",
+                "层级",
+                "版本",
+                "尺寸",
+                "外圈",
+                "仓库存取线",
+                "管道上限",
+            ],
             &[
                 Align::Left,
                 Align::Left,

@@ -166,7 +166,10 @@ pub fn region_compile(
         .collect();
     let has_connected_thermal_generator = thermal_generators.iter().any(|&i| {
         let d = &devices[i];
-        !d.disabled && d.ports.iter().any(|p| p.flow == PortFlow::Input && p.link.is_some())
+        !d.disabled
+            && d.ports
+                .iter()
+                .any(|p| p.flow == PortFlow::Input && p.link.is_some())
     });
 
     Ok(CompiledRegion {
@@ -400,8 +403,10 @@ fn compile_logistics_fitting(
             );
             ctx.placement_seq += 1;
             if channel == ChannelKind::Belt {
-                ctx.belt_cell_coords.push((b.pos, nodes[ns_node].cell_offset));
-                ctx.belt_cell_coords.push((b.pos, nodes[ew_node].cell_offset));
+                ctx.belt_cell_coords
+                    .push((b.pos, nodes[ns_node].cell_offset));
+                ctx.belt_cell_coords
+                    .push((b.pos, nodes[ew_node].cell_offset));
             }
             ctx.connectors.push(ConnectorRecord {
                 pos: b.pos,
@@ -631,10 +636,7 @@ fn resolve_connector_channels(
     out_map: &mut PortMap,
     channel: ChannelKind,
 ) {
-    let list: Vec<&ConnectorRecord> = connectors
-        .iter()
-        .filter(|c| c.channel == channel)
-        .collect();
+    let list: Vec<&ConnectorRecord> = connectors.iter().filter(|c| c.channel == channel).collect();
     if list.is_empty() {
         return;
     }

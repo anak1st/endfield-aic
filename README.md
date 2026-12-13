@@ -27,38 +27,43 @@
 
 ## 快速上手
 
+日常开发统一走仓库根目录的 `justfile`：`just --list` 查看全部任务，`just check` 跑提交前门禁。以下命令均在仓库根目录执行。
+
 ```bash
+# 0. 首次准备：安装前端依赖并补齐字体
+just setup
+
 # 1. 查询内置静态数据
-cargo run -p aic-cli -- data items [关键词]
-cargo run -p aic-cli -- data buildings [关键词]
-cargo run -p aic-cli -- data recipes [关键词]
-cargo run -p aic-cli -- data regions
+just cli data items 电池
+just cli data buildings 传送带
+just cli data recipes 开采
+just cli data regions
 
 # 2. 运行内置毕业产线规划配置
-cargo run -p aic-cli -- plan plans/valley_iv_graduation.toml
-cargo run -p aic-cli -- plan plans/wuling_graduation.toml
+just cli plan plans/valley_iv_graduation.toml
+just cli plan plans/wuling_graduation.toml
 
 # 3. 兼容旧终端使用纯 ASCII 树线，或导出报告至文件
-cargo run -p aic-cli -- plan plans/wuling_graduation.toml --ascii -o report.txt
+just cli plan plans/wuling_graduation.toml --ascii -o report.txt
 
 # 4. 蓝图静态校验、终端逐张预览、导出初始存档与一键验厂（支持短别名 bp）
-cargo run -p aic-cli -- blueprint check blueprints/wuling
-cargo run -p aic-cli -- bp preview blueprints/wuling
-cargo run -p aic-cli -- bp preview blueprints/wuling/city.json --crop 0,15,24,14
-cargo run -p aic-cli -- bp to-save blueprints/wuling -o wuling_init.save.json
-cargo run --release -p aic-cli -- bp sim blueprints/wuling --duration 24h --save-out wuling_24h.save.json
+just cli bp check blueprints/wuling
+just cli bp preview blueprints/wuling
+just cli bp preview blueprints/wuling/city.json --crop 0,15,24,14
+just cli bp to-save blueprints/wuling -o wuling_init.save.json
+just cli-release bp sim blueprints/wuling --duration 24h --save-out wuling_24h.save.json
 
 # 5. 直接围绕地区存档执行校验、预览、查看状态与断点续跑（存档 -> 存档）
-cargo run -p aic-cli -- sim info wuling_24h.save.json
-cargo run -p aic-cli -- sim preview wuling_24h.save.json
-cargo run --release -p aic-cli -- sim run wuling_24h.save.json --duration 12h --save-out wuling_36h.save.json
+just cli sim info wuling_24h.save.json
+just cli sim preview wuling_24h.save.json
+just cli-release sim run wuling_24h.save.json --duration 12h --save-out wuling_36h.save.json
 
-# 6. 启动本地 Web 2D 蓝图检视器（两个终端分别运行，或用 just）
+# 6. 启动本地 Web 2D 蓝图检视器（两个终端分别运行）
 just server                                          # http://127.0.0.1:3001
-just web                                             # 首次需先 cd web && pnpm install
+just web
 
-# 说明：字体文件不入库，`just web` / `just web-build` 会自动执行 `just fonts`
-# 下载 MiSans / JetBrains Mono；离线环境需先联网完成一次。
+# 说明：字体文件不入库，`just web` / `just web-build` 会自动补齐字体；
+# 离线环境需先联网完成一次。
 
 # 7. 运行或打包独立 Tauri 2 桌面端（详情见 desktop/README.md）
 just desktop-dev
@@ -94,7 +99,8 @@ endfield-aic/
 ├── AGENTS.md       # 协作方式与当前项目约定
 ├── TODO.md         # 当前执行清单与进度（随做随更新）
 ├── Cargo.toml      # Rust Workspace（Edition 2024）
-├── justfile        # 跨平台构建与测试快捷命令
+├── justfile        # 跨平台开发任务入口（三段分组，just --list 查看）
+├── scripts/        # 一次性维护脚本（参考仓库 / 字体 / 建筑俯视图提取，仅标准库）
 ├── plans/          # 产线规划 TOML 场景配置（四号谷地 / 武陵毕业配置）
 ├── blueprints/     # 按 <region>/<zone>.json 组织的基地 2D 蓝图文件
 ├── crates/
@@ -114,8 +120,14 @@ endfield-aic/
 ## 开发与校验
 
 ```bash
-cargo test --workspace
-cargo clippy --workspace --all-targets -- -D warnings
+# 提交前门禁：格式检查 + Rust Clippy/Test + 桌面壳 + 前端检查与构建
+just check
+
+# 日常分项
+just fmt          # 统一格式化 Rust 代码
+just clippy
+just test
+just web-check    # 前端类型检查、ESLint 与单测
 ```
 
 更多工程规范请见 [AGENTS.md](./AGENTS.md)，详细路线图、架构设计与游戏参考文档索引请见 [docs/README.md](./docs/README.md)。

@@ -1,8 +1,8 @@
 /**
  * 素材图鉴右侧检视面板：128px 单图预览 + 两列规格 + 一跳配方，详情对照走全屏覆盖层。
  *
- * 侧栏图片只承担「识别」职责；三图对照通过「放大对照」进入 `AssetZoomOverlay`，
- * 避免面板被三张 288px 大图撑到必须滚动。
+ * 侧栏图片只承担「识别」职责；图标与结构对照通过「放大对照」进入 `AssetZoomOverlay`，
+ * 避免面板被两张 288px 大图撑到必须滚动。
  */
 
 import { Maximize2 } from 'lucide-react';
@@ -14,7 +14,6 @@ import { Section } from '@/ui/Section';
 import {
   ITEM_CATEGORY_LABELS,
   buildingIconUrl,
-  buildingTopDownRefUrl,
   hasBuildingUiIcon,
   itemFormZh,
   itemIconUrl,
@@ -43,7 +42,7 @@ interface AssetDetailDrawerProps {
 }
 
 /** 建筑预览页签。 */
-type PreviewTab = 'icon' | 'topdown' | 'vector';
+type PreviewTab = 'icon' | 'vector';
 
 /** 侧栏预览高度（px）。 */
 const PREVIEW_HEIGHT = 128;
@@ -54,7 +53,6 @@ const RECIPE_LIMIT = 2;
 const PREVIEW_TABS: { key: PreviewTab; label: string }[] = [
   { key: 'icon', label: '图标' },
   { key: 'vector', label: '结构' },
-  { key: 'topdown', label: '俯视图参考' },
 ];
 
 export function AssetDetailDrawer({
@@ -94,11 +92,6 @@ export function AssetDetailDrawer({
               className="h-full w-full object-contain"
             />
           ),
-        },
-        {
-          key: 'topdown',
-          label: '俯视图参考',
-          src: buildingTopDownRefUrl(building.id),
         },
       ]
     : [];
@@ -152,14 +145,6 @@ export function AssetDetailDrawer({
                         不可建造 · 无面板图标
                       </span>
                     ))}
-                  {tab === 'topdown' && (
-                    <AssetImage
-                      src={buildingTopDownRefUrl(building.id)}
-                      alt={`${building.name} 俯视图`}
-                      className="h-full w-full object-contain"
-                      fallbackText="暂无原始俯视图"
-                    />
-                  )}
                   {tab === 'vector' && (
                     <VectorPreviewImage
                       building={building}
@@ -248,7 +233,7 @@ export function AssetDetailDrawer({
 
       {zoomed && building && (
         <AssetZoomOverlay
-          title={`${building.name} · 三图对照`}
+          title={`${building.name} · 图标与结构对照`}
           entries={buildingEntries}
           onClose={() => setZoomed(false)}
         />

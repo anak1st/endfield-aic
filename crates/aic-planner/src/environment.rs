@@ -6,9 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use aic_data::{
-    BuildingId, CATALOG, EnvironmentKind, ItemId, RecipeDef, RecipeId,
-};
+use aic_data::{BuildingId, CATALOG, EnvironmentKind, ItemId, RecipeDef, RecipeId};
 use serde::{Deserialize, Serialize};
 
 /// 浮点取整容差，防止 `1.000000000001` 误向上取整为 `2`。
@@ -104,7 +102,9 @@ pub(crate) fn compute_auxiliary_demands(
             entry.1 = entry.1.max(u32::from(env.units));
         } else {
             let units = safe_ceil(machines) * u32::from(env.units);
-            *machine_env_units.entry((env.emitter, env.kind)).or_insert(0) += units;
+            *machine_env_units
+                .entry((env.emitter, env.kind))
+                .or_insert(0) += units;
         }
     }
 

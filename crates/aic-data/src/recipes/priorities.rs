@@ -115,7 +115,10 @@ pub const DEFAULT_PRIORITIES: &[PriorityRule] = &[
     },
     PriorityRule {
         item: ItemId::XiragenHeavy,
-        recipes: &[RecipeId::PurifyHeavyXiragenInert, RecipeId::PurifyHeavyXiragen],
+        recipes: &[
+            RecipeId::PurifyHeavyXiragenInert,
+            RecipeId::PurifyHeavyXiragen,
+        ],
     },
     // ==================== 武陵赤铜/赫铜/灼铜/明晦/辉铜链（枢纽 B 锁定 v1.7 固 → 气） ====================
     PriorityRule {
@@ -169,6 +172,9 @@ pub const DEFAULT_PRIORITIES: &[PriorityRule] = &[
     },
     PriorityRule {
         item: ItemId::CupriumBright,
-        recipes: &[RecipeId::BrightCupriumFromGas, RecipeId::BalanceBrightCuprium],
+        recipes: &[
+            RecipeId::BrightCupriumFromGas,
+            RecipeId::BalanceBrightCuprium,
+        ],
     },
 ];

@@ -161,23 +161,32 @@ fn compute_reverse_topo_depths(nodes: &[CompiledNode]) -> Vec<usize> {
 
     // 3. 标准 Kahn 逆拓扑传播。
     let mut resolved = 0usize;
-    drain_kahn_queue(&rev_adj, &mut out_deg, &mut depth, &mut queue, &mut resolved);
+    drain_kahn_queue(
+        &rev_adj,
+        &mut out_deg,
+        &mut depth,
+        &mut queue,
+        &mut resolved,
+    );
 
     // 4. 若存在纯物流闭环，按确定性优先级挑选破环点并继续传播，直至全部节点定层。
     while resolved < n {
         let pick = (0..n)
             .filter(|&u| depth[u] == 0 || out_deg[u] > 0)
             .min_by_key(|&u| {
-                let is_conv = if nodes[u].kind.is_converger() { 0u8 } else { 1u8 };
-                let has_resolved_out = if nodes[u]
-                    .outputs
-                    .iter()
-                    .any(|e| matches!(e, Endpoint::Node(v) if out_deg[*v] == 0 && depth[*v] > 0))
-                {
+                let is_conv = if nodes[u].kind.is_converger() {
                     0u8
                 } else {
                     1u8
                 };
+                let has_resolved_out =
+                    if nodes[u].outputs.iter().any(
+                        |e| matches!(e, Endpoint::Node(v) if out_deg[*v] == 0 && depth[*v] > 0),
+                    ) {
+                        0u8
+                    } else {
+                        1u8
+                    };
                 (has_resolved_out, is_conv, nodes[u].placement_order)
             })
             .expect("未分层节点集合非空");
@@ -195,7 +204,13 @@ fn compute_reverse_topo_depths(nodes: &[CompiledNode]) -> Vec<usize> {
         out_deg[pick] = 0;
         queue.push_back(pick);
 
-        drain_kahn_queue(&rev_adj, &mut out_deg, &mut depth, &mut queue, &mut resolved);
+        drain_kahn_queue(
+            &rev_adj,
+            &mut out_deg,
+            &mut depth,
+            &mut queue,
+            &mut resolved,
+        );
     }
 
     depth

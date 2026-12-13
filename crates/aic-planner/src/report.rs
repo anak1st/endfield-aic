@@ -95,7 +95,7 @@ pub struct FormationLaneSummary {
     pub net_output_per_min: f64,
     /// 含自返料在内的过阵传送带总流量合计（个/分钟）。
     pub gross_belt_rate_per_min: f64,
-/// 理论连续过阵带数合计（按传送带满载速率折算）。
+    /// 理论连续过阵带数合计（按传送带满载速率折算）。
     pub continuous_belts: f64,
     /// 按单物品不混带分别向上取整后的整带条数合计。
     pub discrete_belts: u32,
@@ -488,7 +488,10 @@ pub(crate) fn build_report(
         let item_def = CATALOG.item(item);
         let region_limit = rules.resource_limits.get(&item).copied();
         let (utilization_pct, exceeded) = match region_limit {
-            Some(lim) if lim > EPS => (Some((rate_per_min / lim) * 100.0), rate_per_min > lim + 1e-6),
+            Some(lim) if lim > EPS => (
+                Some((rate_per_min / lim) * 100.0),
+                rate_per_min > lim + 1e-6,
+            ),
             Some(_) => (None, rate_per_min > 1e-6),
             None => (None, false),
         };
@@ -519,7 +522,9 @@ pub(crate) fn build_report(
         .collect();
 
     // 5. 汇总电网功耗（协议核心基础供电 200）。
-    let protocol_core_base_output = CATALOG.building(BuildingId::ProtocolCore).base_power_output();
+    let protocol_core_base_output = CATALOG
+        .building(BuildingId::ProtocolCore)
+        .base_power_output();
     let power = PowerSummary {
         total_power_usage,
         protocol_core_base_output,

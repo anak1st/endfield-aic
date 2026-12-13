@@ -14,9 +14,7 @@ use crate::save::schema::{
     ActiveChannelSnapshot, CellSnapshot, DeviceSnapshot, FormationSnapshot, NodeSnapshot,
     QuotaSnapshot, SlotSnapshot, WorldSnapshot,
 };
-use crate::world::{
-    ActiveChannel, CONDUIT_BUFFER_CAP, CellSlot, ItemBuffer, PowerMode, SimWorld,
-};
+use crate::world::{ActiveChannel, CONDUIT_BUFFER_CAP, CellSlot, ItemBuffer, PowerMode, SimWorld};
 
 /// 将当前 `SimWorld` 的实时物理状态拍摄为可持久化的地区共享总仓与 `WorldSnapshot`。
 pub fn capture_world_snapshot(world: &SimWorld<'_>) -> (BTreeMap<ItemId, u64>, WorldSnapshot) {
@@ -206,7 +204,8 @@ pub fn restore_world_snapshot(world: &mut SimWorld<'_>, snap: &WorldSnapshot) {
 
 /// 按 `(zone, kind, pos)` 语义锚点恢复全部设备物理状态，并对非法物品、容量溢出与不兼容通道做安全清洗。
 fn restore_devices(world: &mut SimWorld<'_>, snapshots: &[DeviceSnapshot]) {
-    let mut index_by_anchor: HashMap<(&str, BuildingId, [u16; 2]), VecDeque<usize>> = HashMap::new();
+    let mut index_by_anchor: HashMap<(&str, BuildingId, [u16; 2]), VecDeque<usize>> =
+        HashMap::new();
     for (dev_idx, dev) in world.compiled.devices.iter().enumerate() {
         let zone = world.compiled.bases[dev.base_idx].zone.as_str();
         index_by_anchor
@@ -233,10 +232,7 @@ fn restore_devices(world: &mut SimWorld<'_>, snapshots: &[DeviceSnapshot]) {
     let mut unmatched = 0usize;
     for ds in snapshots {
         let key = (ds.zone.as_str(), ds.kind, ds.pos);
-        let Some(dev_idx) = index_by_anchor
-            .get_mut(&key)
-            .and_then(VecDeque::pop_front)
-        else {
+        let Some(dev_idx) = index_by_anchor.get_mut(&key).and_then(VecDeque::pop_front) else {
             unmatched += 1;
             continue;
         };
@@ -439,13 +435,19 @@ fn restore_single_device(
                     ));
                     continue;
                 }
-                if !st.inputs.try_add_slotted(item, count, *slot_cap, *slot_count) {
+                if !st
+                    .inputs
+                    .try_add_slotted(item, count, *slot_cap, *slot_count)
+                {
                     // 尝试尽可能装入合法上限，超出部分裁剪并告警
                     let mut accepted = 0u32;
                     let mut remain = count;
                     while remain > 0 {
                         let step = remain.min((*slot_cap).max(1));
-                        if st.inputs.try_add_slotted(item, step, *slot_cap, *slot_count) {
+                        if st
+                            .inputs
+                            .try_add_slotted(item, step, *slot_cap, *slot_count)
+                        {
                             accepted += step;
                             remain -= step;
                         } else if step > 1 {
@@ -613,7 +615,14 @@ fn restore_channels(
 
 /// 按语义坐标锚点恢复物流节点控制态与稀疏在途格槽，并校验通道物理形态与冷却上限。
 fn restore_nodes(world: &mut SimWorld<'_>, snapshots: &[NodeSnapshot]) {
-    type NodeAnchor<'a> = (&'a str, ChannelKind, LogisticsNodeKind, [u16; 2], [u16; 2], usize);
+    type NodeAnchor<'a> = (
+        &'a str,
+        ChannelKind,
+        LogisticsNodeKind,
+        [u16; 2],
+        [u16; 2],
+        usize,
+    );
     let mut index_by_anchor: HashMap<NodeAnchor<'_>, VecDeque<usize>> = HashMap::new();
     for (nid, node) in world.compiled.nodes.iter().enumerate() {
         let zone = world.compiled.bases[node.base_idx].zone.as_str();
@@ -640,10 +649,7 @@ fn restore_nodes(world: &mut SimWorld<'_>, snapshots: &[NodeSnapshot]) {
             ns.end_pos,
             ns.cell_len,
         );
-        let Some(nid) = index_by_anchor
-            .get_mut(&key)
-            .and_then(VecDeque::pop_front)
-        else {
+        let Some(nid) = index_by_anchor.get_mut(&key).and_then(VecDeque::pop_front) else {
             unmatched += 1;
             continue;
         };
@@ -909,23 +915,34 @@ mod tests {
             report.warnings
         );
         assert!(
-            report.warnings.iter().any(|w| w.contains("不再受当前设备模式支持")),
+            report
+                .warnings
+                .iter()
+                .any(|w| w.contains("不再受当前设备模式支持")),
             "应产出非法配方通道清理告警：{:?}",
             report.warnings
         );
         assert!(
-            report.warnings.iter().any(|w| w.contains("与通道形态不匹配")),
+            report
+                .warnings
+                .iter()
+                .any(|w| w.contains("与通道形态不匹配")),
             "应产出传送带非法液态物品清理告警：{:?}",
             report.warnings
         );
         assert!(
-            report.warnings.iter().any(|w| w.contains("未匹配到对应位置")),
+            report
+                .warnings
+                .iter()
+                .any(|w| w.contains("未匹配到对应位置")),
             "应产出已删设备快照忽略告警：{:?}",
             report.warnings
         );
         // 合法的源矿在裁剪至 50 后仍应正常由精炼炉烧制出晶体外壳
         assert!(
-            report.item_stat(ItemId::Origocrust).is_some_and(|s| s.produced_per_min > 0.0),
+            report
+                .item_stat(ItemId::Origocrust)
+                .is_some_and(|s| s.produced_per_min > 0.0),
             "合法缓存经裁剪恢复后应继续正常生产"
         );
     }

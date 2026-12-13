@@ -1,11 +1,10 @@
 /**
- * 建筑素材三图对照卡片网格：图标、2D 结构图、原始俯视图参考。
+ * 建筑素材双图对照卡片网格：图标与 2D 结构图。
  */
 
 import { Badge } from '@/ui/Badge';
 import {
   buildingIconUrl,
-  buildingTopDownRefUrl,
   hasBuildingUiIcon,
 } from '@/domain/catalog';
 import { CATEGORY_STYLES, modeZh } from '@/domain/palette';
@@ -64,8 +63,8 @@ export function BuildingCardGrid({
               </Badge>
             </div>
 
-            {/* 三块对照：图标 / 结构 / 俯视图参考 */}
-            <div className="mt-2 grid grid-cols-3 gap-2">
+            {/* 两块对照：图标 / 结构 */}
+            <div className="mt-2 grid grid-cols-2 gap-2">
               <div className="flex flex-col">
                 <div
                   className="flex h-24 items-center justify-center overflow-hidden border border-border/80 bg-white p-1"
@@ -100,23 +99,6 @@ export function BuildingCardGrid({
                 </div>
                 <span className="font-mono mt-1 text-center text-3xs text-muted-foreground">
                   结构
-                </span>
-              </div>
-
-              <div className="flex flex-col">
-                <div
-                  className="flex h-24 items-center justify-center overflow-hidden border border-border/80 p-1"
-                  style={CHECKER_BG_STYLE}
-                >
-                  <AssetImage
-                    src={buildingTopDownRefUrl(b.id)}
-                    alt={`${b.name} 俯视图`}
-                    className="h-full w-full object-contain"
-                    fallbackText="暂无"
-                  />
-                </div>
-                <span className="font-mono mt-1 text-center text-3xs text-muted-foreground">
-                  俯视图参考
                 </span>
               </div>
             </div>

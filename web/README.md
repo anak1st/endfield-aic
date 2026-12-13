@@ -13,10 +13,9 @@
 
 ```text
 public/
-├── assets/                 # 本地检视素材（暂由 .gitignore 忽略，不入库）
+├── assets/                 # 静态素材（图标入库；字体不入库）
     ├── icons/items/        # 128 项物品原始 256×256 .webp 图标（按内部 ID 命名）
-    ├── icons/buildings/    # 60 项建筑原始 256×256 .webp 面板图标（按内部 ID 命名）
-    └── topdown/reference/  # 建筑参考俯视贴图（供检视与后续自研重绘对照）
+    └── icons/buildings/    # 60 项建筑原始 256×256 .webp 面板图标（按内部 ID 命名）
 └── fonts/                  # 自托管字体（MiSans / JetBrains Mono，由 scripts/fetch_fonts.py 下载）
 src/
 ├── Main.tsx                # 挂载入口
@@ -51,21 +50,22 @@ src/
 
 ## 本地开发与构建
 
+以下任务都在仓库根目录执行，由根目录 `justfile` 统一编排：
+
 ```bash
-# 首次安装依赖
-pnpm install
+# 首次准备：安装依赖并补齐字体（desktop/ 一并安装）
+just setup
 
-# 首次（或字体文件缺失时）下载自托管字体；`just web` / `just web-build` 会自动执行
-just fonts
+# 启动本地开发（需在另一终端运行 `just server` 提供 /api/*）
+just web
 
-# 启动本地开发（需在另一终端运行 `just server`）
-pnpm dev
+# 类型检查 + ESLint + 单测
+just web-check
 
-# 类型检查与生产构建（产物输出至 dist/，可供 aic-server --web-dir 或 desktop/ 打包使用）
-pnpm typecheck
-pnpm lint
-pnpm test
-pnpm build
+# 生产构建（产物输出至 web/dist/，可供 aic-server --web-dir 或 desktop/ 打包使用）
+just web-build
 ```
 
-字体文件不纳入 Git：`web/public/fonts/` 由 `scripts/fetch_fonts.py` 下载生成（MiSans + JetBrains Mono），脚本与 `just fonts` 保留；换机器或清理后重新执行即可。
+以上任务等价于在 `web/` 内执行对应的 `pnpm` 脚本；只跑单项时也可直接执行 `pnpm typecheck` / `pnpm lint` / `pnpm test` / `pnpm build`。
+
+字体文件不纳入 Git：`web/public/fonts/` 由 `scripts/fetch_fonts.py` 下载生成（MiSans + JetBrains Mono），`just setup` / `just web` / `just web-build` 会自动补齐；换机器或清理后重新执行即可。

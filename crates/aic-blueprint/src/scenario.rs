@@ -22,9 +22,7 @@ pub struct LoadedRegionBlueprints {
 
 impl LoadedRegionBlueprints {
     /// 将整组蓝图逐一原位落位，生成只含摆放本体的实体工厂列表。
-    pub fn to_factories(
-        &self,
-    ) -> Result<Vec<(&'static BaseAreaDef, BaseFactory)>, BlueprintError> {
+    pub fn to_factories(&self) -> Result<Vec<(&'static BaseAreaDef, BaseFactory)>, BlueprintError> {
         self.bases
             .iter()
             .map(|(base, blueprint)| Ok((*base, blueprint.to_factory()?)))

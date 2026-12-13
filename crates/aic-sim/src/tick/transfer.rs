@@ -261,14 +261,13 @@ fn device_output_peek(world: &SimWorld<'_>, dev_idx: usize, port_idx: usize) -> 
                     .any(|&rid| CATALOG.recipe(rid).outputs.iter().any(|o| o.item == it))
             })
             .map(|&(it, _)| it),
-        DeviceBehavior::ProtocolStash { .. } | DeviceBehavior::ConduitOutlet { .. } => {
-            world.devices[dev_idx]
-                .inputs
-                .slots
-                .iter()
-                .find(|&&(it, c)| c > 0 && match_matter(it))
-                .map(|&(it, _)| it)
-        }
+        DeviceBehavior::ProtocolStash { .. } | DeviceBehavior::ConduitOutlet { .. } => world
+            .devices[dev_idx]
+            .inputs
+            .slots
+            .iter()
+            .find(|&&(it, c)| c > 0 && match_matter(it))
+            .map(|&(it, _)| it),
         _ => None,
     }
 }
@@ -353,12 +352,7 @@ fn node_accept(world: &mut SimWorld<'_>, nid: usize, item: ItemId, period: u8) {
 /// 特殊行为：
 /// - 反应池传送带输入口接收任意固态物品（不限于配方原料），管道输入口则按配方流体白名单过滤；
 /// - 协议储存箱采用多槽共用堆叠（`try_add_slotted`），即便电源关闭仍允许正常收料与出料。
-fn deliver_device(
-    world: &mut SimWorld<'_>,
-    dev_idx: usize,
-    port_idx: usize,
-    item: ItemId,
-) -> bool {
+fn deliver_device(world: &mut SimWorld<'_>, dev_idx: usize, port_idx: usize, item: ItemId) -> bool {
     let dev = &world.compiled.devices[dev_idx];
     let port = &dev.ports[port_idx];
     if world.devices[dev_idx].port_cooldowns[port_idx] > 0 {
@@ -424,9 +418,7 @@ fn deliver_device(
             ..
         } => {
             accepted_fuels[item.index()]
-                && world.devices[dev_idx]
-                    .inputs
-                    .try_add(item, 1, *slot_cap, 4)
+                && world.devices[dev_idx].inputs.try_add(item, 1, *slot_cap, 4)
         }
         DeviceBehavior::Reactor {
             accepted_pipe_inputs,

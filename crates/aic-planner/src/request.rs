@@ -5,7 +5,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use aic_data::{BuildingId, BuildingMode, CATALOG, ItemId, ItemMatter, RecipeDef, RecipeId, RegionId};
+use aic_data::{
+    BuildingId, BuildingMode, CATALOG, ItemId, ItemMatter, RecipeDef, RecipeId, RegionId,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::error::PlanError;
@@ -126,13 +128,15 @@ impl ProcessDef {
         let mut net_inputs = Vec::new();
         let mut net_outputs = Vec::new();
         for input in recipe.inputs {
-            let net = recipe.input_rate_per_min(input.item) - recipe.output_rate_per_min(input.item);
+            let net =
+                recipe.input_rate_per_min(input.item) - recipe.output_rate_per_min(input.item);
             if net > EPS {
                 net_inputs.push((input.item, net));
             }
         }
         for output in recipe.outputs {
-            let net = recipe.output_rate_per_min(output.item) - recipe.input_rate_per_min(output.item);
+            let net =
+                recipe.output_rate_per_min(output.item) - recipe.input_rate_per_min(output.item);
             if net > EPS {
                 net_outputs.push((output.item, net));
             }
@@ -273,7 +277,8 @@ impl EffectiveRules {
                 .iter()
                 .map(|m| (m.recipe, m.machines))
                 .collect();
-            let def = ProcessDef::from_composite(comp.id.to_string(), comp.name.to_string(), members);
+            let def =
+                ProcessDef::from_composite(comp.id.to_string(), comp.name.to_string(), members);
             processes.insert(def.id.clone(), def);
         }
         for custom in &request.custom_composites {
@@ -309,8 +314,11 @@ impl EffectiveRules {
                     reason: format!("组合标识「{id}」已存在"),
                 });
             }
-            let def =
-                ProcessDef::from_composite(id.to_string(), name.to_string(), custom.members.clone());
+            let def = ProcessDef::from_composite(
+                id.to_string(),
+                name.to_string(),
+                custom.members.clone(),
+            );
             if def.net_outputs.is_empty() {
                 return Err(PlanError::InvalidCompositeRecipe {
                     name: name.to_string(),
@@ -324,7 +332,9 @@ impl EffectiveRules {
         for (&item, procs) in &request.recipe_overrides {
             for pid in procs {
                 let proc_def = processes.get(pid).ok_or_else(|| match pid {
-                    ProcessId::Composite(id) => PlanError::UnknownCompositeRecipe { id: id.clone() },
+                    ProcessId::Composite(id) => {
+                        PlanError::UnknownCompositeRecipe { id: id.clone() }
+                    }
                     ProcessId::Atomic(rid) => PlanError::InvalidRecipeOverride {
                         item: CATALOG.item(item).name,
                         recipe: CATALOG.recipe(*rid).name.to_string(),
@@ -406,8 +416,7 @@ impl EffectiveRules {
                 let env_ok = match r.environment {
                     Some(env) => {
                         let emitter = CATALOG.building(env.emitter);
-                        region_def.supports_pipes
-                            || emitter.modes.contains(&BuildingMode::Normal)
+                        region_def.supports_pipes || emitter.modes.contains(&BuildingMode::Normal)
                     }
                     None => true,
                 };
@@ -423,7 +432,10 @@ impl EffectiveRules {
             .iter()
             .filter(|(pid, def)| {
                 !request.disabled_recipes.contains(*pid)
-                    && def.members.iter().all(|(rid, _)| allowed_atomic.contains(rid))
+                    && def
+                        .members
+                        .iter()
+                        .all(|(rid, _)| allowed_atomic.contains(rid))
             })
             .map(|(pid, _)| pid.clone())
             .collect();
@@ -473,7 +485,11 @@ impl EffectiveRules {
             let filtered: Vec<ProcessId> = raw_order
                 .into_iter()
                 .filter(|pid| allowed_processes.contains(pid))
-                .filter(|pid| processes.get(pid).is_some_and(|p| p.net_output_of(item) > EPS))
+                .filter(|pid| {
+                    processes
+                        .get(pid)
+                        .is_some_and(|p| p.net_output_of(item) > EPS)
+                })
                 .collect();
             candidates_by_item.insert(item, filtered);
         }

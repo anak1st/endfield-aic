@@ -9,7 +9,10 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "开采源矿",
         kind: RecipeKind::Extraction,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::MiningRigElectricMk2, BuildingId::MiningRigElectric],
+        buildings: &[
+            BuildingId::MiningRigElectricMk2,
+            BuildingId::MiningRigElectric,
+        ],
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 3.0,
         inputs: &[],
@@ -25,7 +28,10 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "开采紫晶矿",
         kind: RecipeKind::Extraction,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::MiningRigElectricMk2, BuildingId::MiningRigElectric],
+        buildings: &[
+            BuildingId::MiningRigElectricMk2,
+            BuildingId::MiningRigElectric,
+        ],
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 3.0,
         inputs: &[],

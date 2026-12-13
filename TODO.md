@@ -66,7 +66,7 @@
 
 - 实体弹窗与三视图互跳、图鉴/侧栏统一走弹窗（A1–A4）
 - 配方卡三段式、空段占位、两列排布与间距节奏（G4、G7、G8）
-- 面包屑折叠、移除实例定位入口、建筑三视图统一为图标 / 结构 / 俯视图参考（G5、G6、G9）
+- 面包屑折叠、移除实例定位入口、建筑视图统一为图标 / 结构（G5、G6、G9）
 - 前端状态层拆分为 `store/catalogStore`、`store/workspaceStore`、`store/entityNavStore`
 
 细节见 `git log`，设计说明见 `docs/design/`。

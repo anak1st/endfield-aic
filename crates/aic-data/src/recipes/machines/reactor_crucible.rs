@@ -10,7 +10,10 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "液化息壤",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::ReactorCrucible, BuildingId::ReactorCrucibleExpanded],
+        buildings: &[
+            BuildingId::ReactorCrucible,
+            BuildingId::ReactorCrucibleExpanded,
+        ],
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[
@@ -35,7 +38,10 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "锦草溶液",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::ReactorCrucible, BuildingId::ReactorCrucibleExpanded],
+        buildings: &[
+            BuildingId::ReactorCrucible,
+            BuildingId::ReactorCrucibleExpanded,
+        ],
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[
@@ -60,7 +66,10 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "芽针溶液",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::ReactorCrucible, BuildingId::ReactorCrucibleExpanded],
+        buildings: &[
+            BuildingId::ReactorCrucible,
+            BuildingId::ReactorCrucibleExpanded,
+        ],
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[
@@ -85,7 +94,10 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "壤晶废液",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_1,
-        buildings: &[BuildingId::ReactorCrucible, BuildingId::ReactorCrucibleExpanded],
+        buildings: &[
+            BuildingId::ReactorCrucible,
+            BuildingId::ReactorCrucibleExpanded,
+        ],
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[
@@ -116,7 +128,10 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "壤晶",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_1,
-        buildings: &[BuildingId::ReactorCrucible, BuildingId::ReactorCrucibleExpanded],
+        buildings: &[
+            BuildingId::ReactorCrucible,
+            BuildingId::ReactorCrucibleExpanded,
+        ],
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[
@@ -147,7 +162,10 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "液化重息壤",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_2,
-        buildings: &[BuildingId::ReactorCrucible, BuildingId::ReactorCrucibleExpanded],
+        buildings: &[
+            BuildingId::ReactorCrucible,
+            BuildingId::ReactorCrucibleExpanded,
+        ],
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[
@@ -172,7 +190,10 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "赤铜溶液",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_2,
-        buildings: &[BuildingId::ReactorCrucible, BuildingId::ReactorCrucibleExpanded],
+        buildings: &[
+            BuildingId::ReactorCrucible,
+            BuildingId::ReactorCrucibleExpanded,
+        ],
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[
@@ -197,7 +218,10 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "赫铜块（反应池）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_2,
-        buildings: &[BuildingId::ReactorCrucible, BuildingId::ReactorCrucibleExpanded],
+        buildings: &[
+            BuildingId::ReactorCrucible,
+            BuildingId::ReactorCrucibleExpanded,
+        ],
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[

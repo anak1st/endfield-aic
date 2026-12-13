@@ -151,11 +151,7 @@ pub fn render_base_preview(
 }
 
 /// 渲染单张视图（标题栏 + 统计概要 + 图面 + 底部图例）。
-fn render_single_view(
-    grid: &BaseGrid,
-    report: &ValidationReport,
-    opts: PreviewOptions,
-) -> String {
+fn render_single_view(grid: &BaseGrid, report: &ValidationReport, opts: PreviewOptions) -> String {
     let mut out = String::new();
     let b_total: u32 = report.building_counts.values().sum();
     let status = validation_status_zh(report);
@@ -307,7 +303,11 @@ mod tests {
         let factory = BaseFactory {
             buildings: vec![
                 make_placement(BuildingId::RefiningUnit, [1, 3], Some(BuildingMode::Liquid)),
-                make_placement(BuildingId::RefiningUnit, [15, 3], Some(BuildingMode::Normal)),
+                make_placement(
+                    BuildingId::RefiningUnit,
+                    [15, 3],
+                    Some(BuildingMode::Normal),
+                ),
             ],
             pipes: vec![PathSegment {
                 dir_in: Direction::West,

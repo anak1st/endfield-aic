@@ -1,8 +1,6 @@
 //! 终端展示公共中文格式化工具（枚举中文化、数值与校验状态摘要）。
 
-use aic_data::{
-    BaseKind, BuildingCategory, BuildingMode, Direction, ItemCategory, ItemMatter,
-};
+use aic_data::{BaseKind, BuildingCategory, BuildingMode, Direction, ItemCategory, ItemMatter};
 use aic_sim::ValidationReport;
 
 /// 将物品物理形态转为中文名称。

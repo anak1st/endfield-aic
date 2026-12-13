@@ -8,9 +8,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-use aic_data::{
-    BaseAreaDef, BuildingId, CATALOG, EnvironmentEmission, ItemId, RecipeId, RegionId,
-};
+use aic_data::{BaseAreaDef, BuildingId, CATALOG, EnvironmentEmission, ItemId, RecipeId, RegionId};
 use serde::{Deserialize, Serialize};
 
 use crate::compiler::{ChannelKind, LogisticsNodeKind};
@@ -88,7 +86,8 @@ impl RegionSave {
                 let entry = save.warehouse.entry(item).or_insert(0);
                 *entry = (*entry).max(count);
             }
-            save.bases.insert(base_def.zone.to_string(), factory.clone());
+            save.bases
+                .insert(base_def.zone.to_string(), factory.clone());
         }
         save
     }

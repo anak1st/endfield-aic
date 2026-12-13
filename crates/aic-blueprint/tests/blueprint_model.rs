@@ -74,7 +74,10 @@ fn test_factory_applies_requirements() {
     let blueprint = sample_blueprint();
     let factory = blueprint.to_test_factory().expect("装配应成功");
 
-    assert_eq!(factory.buildings[0].initial_items[&ItemId::OriginiumOre], 10);
+    assert_eq!(
+        factory.buildings[0].initial_items[&ItemId::OriginiumOre],
+        10
+    );
     assert_eq!(factory.buildings[0].source, Some(ItemId::OriginiumOre));
     assert_eq!(factory.initial_warehouse[&ItemId::OriginiumOre], 500);
 }
@@ -103,24 +106,30 @@ fn capture_moves_building_config_into_requirements() {
     building.initial_items = [(ItemId::OriginiumOre, 5)].into();
     building.source = Some(ItemId::OriginiumOre);
     factory.buildings.push(building);
-    factory
-        .belts
-        .push(PathSegment {
-            dir_in: Direction::North,
-            dir_out: Direction::South,
-            pts: vec![[3, 1], [3, 3]],
-        });
+    factory.belts.push(PathSegment {
+        dir_in: Direction::North,
+        dir_out: Direction::South,
+        pts: vec![[3, 1], [3, 3]],
+    });
 
     let blueprint = Blueprint::capture(&factory, [0, 0, 16, 16]);
 
     assert_eq!(blueprint.placement.buildings.len(), 1);
-    assert!(blueprint.placement.buildings[0].placement.initial_items.is_empty());
+    assert!(
+        blueprint.placement.buildings[0]
+            .placement
+            .initial_items
+            .is_empty()
+    );
     assert!(blueprint.placement.buildings[0].placement.source.is_none());
     assert_eq!(blueprint.requirements.stash.len(), 1);
     assert_eq!(blueprint.requirements.boundary.len(), 1);
 
     let restored = blueprint.to_test_factory().expect("回装应成功");
-    assert_eq!(restored.buildings[0].initial_items[&ItemId::OriginiumOre], 5);
+    assert_eq!(
+        restored.buildings[0].initial_items[&ItemId::OriginiumOre],
+        5
+    );
     assert_eq!(restored.buildings[0].source, Some(ItemId::OriginiumOre));
 }
 
@@ -132,10 +141,7 @@ fn rotation_keeps_ids_and_conduit_references() {
         placement: placement(BuildingId::ConduitOutlet, [6, 2], 0),
     });
     blueprint.placement.conduits = vec![["b0".to_string(), "b1".to_string()]];
-    let before = blueprint
-        .normalize()
-        .conduit_points()
-        .collect::<Vec<_>>();
+    let before = blueprint.normalize().conduit_points().collect::<Vec<_>>();
 
     let mut rotated = blueprint.clone();
     for _ in 0..4 {

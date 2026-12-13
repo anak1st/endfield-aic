@@ -128,9 +128,7 @@ fn refresh_logistics_nodes(world: &mut SimWorld<'_>, measure: bool) {
     }
     let refresh_window = world.tick.is_multiple_of(PERIOD_10S_TICKS);
     for (nid, cnode) in world.compiled.nodes.iter().enumerate() {
-        if refresh_window
-            && let Some(rate) = cnode.rate_limit_per_min
-        {
+        if refresh_window && let Some(rate) = cnode.rate_limit_per_min {
             let st = &mut world.nodes[nid];
             let total = st.window_rem + rate;
             st.window_quota = total / 6;
@@ -251,7 +249,8 @@ fn advance_and_settle_devices(world: &mut SimWorld<'_>, measure: bool) {
                     let can_fit = recipe.outputs.iter().all(|o| {
                         let amt = o.amount.round() as u32;
                         st.inputs.count(o.item) + amt <= *slot_cap
-                            && (st.inputs.count(o.item) > 0 || st.inputs.slots.len() < *max_channels)
+                            && (st.inputs.count(o.item) > 0
+                                || st.inputs.slots.len() < *max_channels)
                     });
                     if can_fit {
                         for o in recipe.outputs {

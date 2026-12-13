@@ -150,14 +150,15 @@ fn detail_cell_token(
                 let token = if dim {
                     if ascii { "::" } else { "··" }.to_string()
                 } else {
-                    building_cell_label(kind, b.pos, b.width, b.height, x, y, ascii)
-                        .unwrap_or_else(|| {
+                    building_cell_label(kind, b.pos, b.width, b.height, x, y, ascii).unwrap_or_else(
+                        || {
                             if ascii {
                                 "##".to_string()
                             } else {
                                 "░░".to_string()
                             }
-                        })
+                        },
+                    )
                 };
                 (token, color)
             }

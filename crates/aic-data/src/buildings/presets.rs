@@ -64,12 +64,7 @@ pub(crate) const fn belt_out(x: u8, y: u8, dir: Direction) -> PortDef {
 }
 
 /// 构造支持独立选品配置的传送带输出口。
-pub(crate) const fn belt_out_slotted(
-    x: u8,
-    y: u8,
-    dir: Direction,
-    slot: &'static str,
-) -> PortDef {
+pub(crate) const fn belt_out_slotted(x: u8, y: u8, dir: Direction, slot: &'static str) -> PortDef {
     PortDef {
         x,
         y,
@@ -121,12 +116,7 @@ pub(crate) const fn pipe_out(x: u8, y: u8, dir: Direction) -> PortDef {
 }
 
 /// 构造支持独立选品配置的管道输出口。
-pub(crate) const fn pipe_out_slotted(
-    x: u8,
-    y: u8,
-    dir: Direction,
-    slot: &'static str,
-) -> PortDef {
+pub(crate) const fn pipe_out_slotted(x: u8, y: u8, dir: Direction, slot: &'static str) -> PortDef {
     PortDef {
         x,
         y,

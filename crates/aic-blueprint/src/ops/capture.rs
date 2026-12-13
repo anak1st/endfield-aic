@@ -52,9 +52,7 @@ impl Blueprint {
             .conduits
             .iter()
             .filter(|pair| contains_point(pair[0]) && contains_point(pair[1]))
-            .filter_map(|&[a, b]| {
-                Some([pos_to_id.get(&a)?.clone(), pos_to_id.get(&b)?.clone()])
-            })
+            .filter_map(|&[a, b]| Some([pos_to_id.get(&a)?.clone(), pos_to_id.get(&b)?.clone()]))
             .collect();
 
         let belts = factory
@@ -97,9 +95,7 @@ impl Blueprint {
         let conduits = factory
             .conduits
             .iter()
-            .filter_map(|&[a, b]| {
-                Some([pos_to_id.get(&a)?.clone(), pos_to_id.get(&b)?.clone()])
-            })
+            .filter_map(|&[a, b]| Some([pos_to_id.get(&a)?.clone(), pos_to_id.get(&b)?.clone()]))
             .collect();
 
         let (buildings, mut requirements) = split_requirements(factory.buildings.clone());

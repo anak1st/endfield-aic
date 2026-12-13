@@ -107,7 +107,8 @@ fn start_idle_devices(world: &mut SimWorld<'_>, measure: bool) {
                             .channels
                             .iter()
                             .any(|ch| ch.recipe == rid);
-                        !already && has_all_inputs(&world.devices[dev_idx].inputs, CATALOG.recipe(rid))
+                        !already
+                            && has_all_inputs(&world.devices[dev_idx].inputs, CATALOG.recipe(rid))
                     });
                     if let Some(rid) = chosen {
                         start_recipe(world, dev_idx, rid, measure);
@@ -124,10 +125,9 @@ fn start_idle_devices(world: &mut SimWorld<'_>, measure: bool) {
                 {
                     continue;
                 }
-                let chosen = candidate_recipes
-                    .iter()
-                    .copied()
-                    .find(|&rid| has_all_inputs(&world.devices[dev_idx].inputs, CATALOG.recipe(rid)));
+                let chosen = candidate_recipes.iter().copied().find(|&rid| {
+                    has_all_inputs(&world.devices[dev_idx].inputs, CATALOG.recipe(rid))
+                });
                 if let Some(rid) = chosen {
                     start_recipe(world, dev_idx, rid, measure);
                 }

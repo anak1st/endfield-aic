@@ -450,7 +450,9 @@ impl<'a> SimWorld<'a> {
             })
             .collect();
         let formation_accum = vec![0u64; compiled.formations.len()];
-        let base_power_supply_w = CATALOG.building(BuildingId::ProtocolCore).base_power_output();
+        let base_power_supply_w = CATALOG
+            .building(BuildingId::ProtocolCore)
+            .base_power_output();
         let total_power_demand_w = compiled.bases.iter().map(|b| b.power_demand).sum();
         let device_count = devices.len();
 
@@ -532,7 +534,10 @@ mod tests {
         let mut buf = ItemBuffer::default();
         assert!(buf.try_add(ItemId::OriginiumOre, 30, 50, 2));
         assert!(buf.try_add(ItemId::OriginiumOre, 20, 50, 2));
-        assert!(!buf.try_add(ItemId::OriginiumOre, 1, 50, 2), "超出单槽上限 50 时应拒收");
+        assert!(
+            !buf.try_add(ItemId::OriginiumOre, 1, 50, 2),
+            "超出单槽上限 50 时应拒收"
+        );
 
         assert!(buf.try_add(ItemId::CupriumOre, 10, 50, 2));
         assert!(

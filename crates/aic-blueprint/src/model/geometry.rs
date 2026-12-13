@@ -42,14 +42,16 @@ impl Blueprint {
 
         for b in &self.placement.buildings {
             let def = CATALOG.building(b.placement.kind);
-            let (fw, fh) = rotate_footprint(
-                u16::from(def.width),
-                u16::from(def.height),
-                b.placement.rot,
-            );
+            let (fw, fh) =
+                rotate_footprint(u16::from(def.width), u16::from(def.height), b.placement.rot);
             include_rect(b.placement.pos[0], b.placement.pos[1], fw, fh);
         }
-        for seg in self.placement.belts.iter().chain(self.placement.pipes.iter()) {
+        for seg in self
+            .placement
+            .belts
+            .iter()
+            .chain(self.placement.pipes.iter())
+        {
             for &[x, y] in &seg.pts {
                 include_rect(x, y, 1, 1);
             }
@@ -87,10 +89,8 @@ impl Blueprint {
                     .iter()
                     .map(|item| {
                         let mut cloned = item.clone();
-                        cloned.placement.pos = [
-                            item.placement.pos[0] - dx,
-                            item.placement.pos[1] - dy,
-                        ];
+                        cloned.placement.pos =
+                            [item.placement.pos[0] - dx, item.placement.pos[1] - dy];
                         cloned
                     })
                     .collect(),
@@ -118,13 +118,8 @@ impl Blueprint {
             .iter()
             .map(|item| {
                 let mut placed = item.clone();
-                let (x, y) = rotate_point(
-                    item.placement.pos[0],
-                    item.placement.pos[1],
-                    bw,
-                    bh,
-                    rot,
-                );
+                let (x, y) =
+                    rotate_point(item.placement.pos[0], item.placement.pos[1], bw, bh, rot);
                 placed.placement.pos = [x, y];
                 placed
             })

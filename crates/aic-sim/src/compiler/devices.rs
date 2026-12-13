@@ -45,8 +45,7 @@ pub(super) fn compile_device(
             placement.rot,
         );
         let rd = port.dir.rotate_cw(placement.rot);
-        let item_filter =
-            resolve_port_output_filter(port.flow, port.slot, &placement.outputs);
+        let item_filter = resolve_port_output_filter(port.flow, port.slot, &placement.outputs);
         let port_idx = ports.len();
         ports.push(CompiledPort {
             kind: port.kind,
@@ -84,16 +83,8 @@ pub(super) fn compile_device(
             .any(|&(rect, rule)| range_matches_footprint(rect, rule, placement.pos, fw, fh));
 
     // 3. 按建筑原型构建运行态行为，并收集空间场/暗管索引供后续绑定。
-    let behavior = compile_device_behavior(
-        dev_idx,
-        placement,
-        def,
-        mode,
-        fw,
-        fh,
-        in_power_range,
-        ctx,
-    );
+    let behavior =
+        compile_device_behavior(dev_idx, placement, def, mode, fw, fh, in_power_range, ctx);
     let initial_items: Vec<(ItemId, u32)> = placement
         .initial_items
         .iter()
@@ -177,7 +168,8 @@ fn compile_device_behavior(
                 let world_rect = range_world_rect(b.pos, def.width, def.height, b.rot, range.rect);
                 match range.effect {
                     RangeEffect::GasField => {
-                        ctx.gas_emitters.push((dev_idx, world_rect, range.match_rule));
+                        ctx.gas_emitters
+                            .push((dev_idx, world_rect, range.match_rule));
                     }
                     RangeEffect::LuminanceProjection { slot } => {
                         if let Some(&proj) = b.projections.get(usize::from(slot))

@@ -1,9 +1,7 @@
 //! `aic-planner` 端到端集成测试基准（覆盖四号谷地与武陵全部核心机制）。
 
 use aic_data::{BuildingId, ItemId, RecipeId, RegionId};
-use aic_planner::{
-    CustomCompositeRecipe, PlanError, PlanRequest, PlanTarget, ProcessId, plan,
-};
+use aic_planner::{CustomCompositeRecipe, PlanError, PlanRequest, PlanTarget, ProcessId, plan};
 
 fn assert_close(actual: f64, expected: f64, msg: &str) {
     assert!(
@@ -123,15 +121,25 @@ fn wuling_equiranite_self_return_and_bipolar_forge() {
         .iter()
         .find(|r| r.recipe == RecipeId::XiraniteFromCarbon)
         .expect("净息壤应由天有洪炉产出");
-    assert_close(forge.machines, 1.0, "扣除 60% 自返料后天有洪炉应恰好为 1.0 台");
+    assert_close(
+        forge.machines,
+        1.0,
+        "扣除 60% 自返料后天有洪炉应恰好为 1.0 台",
+    );
 
     // 1阶阵列·衡 1 个投影区需要 1 明 + 1 晦 = 2 片投影 = 1 座分影明晦炉（6/min 息壤气）；且阵列不混入实体设备清单。
     assert!(
-        res.bom.iter().all(|b| b.building != BuildingId::ArrayEquilibriumT1),
+        res.bom
+            .iter()
+            .all(|b| b.building != BuildingId::ArrayEquilibriumT1),
         "阵列传送带区域不应计入实体设备清单"
     );
     assert_eq!(res.formation_lanes.len(), 1);
-    assert_close(res.formation_lanes[0].continuous_belts, 2.5, "1阶衡连续过带数");
+    assert_close(
+        res.formation_lanes[0].continuous_belts,
+        2.5,
+        "1阶衡连续过带数",
+    );
     assert_eq!(res.formation_lanes[0].projections, 2);
 
     let bipolar = res
@@ -235,7 +243,11 @@ fn valley_iv_blocks_pipes_and_falls_back_carbon_to_sandleaf() {
         .iter()
         .find(|r| r.recipe == RecipeId::PlantSandleaf)
         .expect("应包含种植砂叶");
-    assert_close(plant.machines, 4.0, "60/min 净砂叶需 4 台种植机（120/min 毛产）");
+    assert_close(
+        plant.machines,
+        4.0,
+        "60/min 净砂叶需 4 台种植机（120/min 毛产）",
+    );
     let seed = res
         .recipes
         .iter()
@@ -332,9 +344,10 @@ fn custom_recipe_override_and_cycle_divergence_detection() {
             rate_per_min: 30.0,
         }],
     );
-    cycle_req
-        .recipe_overrides
-        .insert(ItemId::Ferrium, vec![RecipeId::RefineFerriumFromPowder.into()]);
+    cycle_req.recipe_overrides.insert(
+        ItemId::Ferrium,
+        vec![RecipeId::RefineFerriumFromPowder.into()],
+    );
     assert!(matches!(
         plan(&cycle_req),
         Err(PlanError::CycleNotConverged { .. })
@@ -380,8 +393,10 @@ fn wuling_graduation_steady_state_item_flows_conserve() {
             },
         ],
     );
-    req.recipe_overrides
-        .insert(ItemId::CupriumBright, vec![RecipeId::BrightCupriumFromGas.into()]);
+    req.recipe_overrides.insert(
+        ItemId::CupriumBright,
+        vec![RecipeId::BrightCupriumFromGas.into()],
+    );
 
     let res = plan(&req).expect("武陵毕业产线应成功收敛");
     assert!(res.resources.iter().all(|r| !r.exceeded));
@@ -396,13 +411,21 @@ fn wuling_graduation_steady_state_item_flows_conserve() {
 
     let xiranite = find_flow(ItemId::Xiranite);
     assert_close(xiranite.production_per_min, 549.0, "息壤稳态总产出");
-    assert_close(xiranite.internal_consumption_per_min, 549.0, "息壤稳态内部消耗");
+    assert_close(
+        xiranite.internal_consumption_per_min,
+        549.0,
+        "息壤稳态内部消耗",
+    );
     assert_close(xiranite.net_output_per_min, 0.0, "息壤净产应为 0");
     assert_close(xiranite.self_return_per_min, 135.0, "息壤 1阶衡阵列自返料");
 
     let cuprium = find_flow(ItemId::Cuprium);
     assert_close(cuprium.production_per_min, 600.0, "赤铜块稳态总产出");
-    assert_close(cuprium.internal_consumption_per_min, 600.0, "赤铜块稳态内部消耗");
+    assert_close(
+        cuprium.internal_consumption_per_min,
+        600.0,
+        "赤铜块稳态内部消耗",
+    );
     assert_close(cuprium.self_return_per_min, 90.0, "赤铜块 1阶衡阵列自返料");
 
     let heavy_x = find_flow(ItemId::XiraniteHeavy);
@@ -412,7 +435,11 @@ fn wuling_graduation_steady_state_item_flows_conserve() {
 
     let scorched_part = find_flow(ItemId::CupriumScorchedPart);
     assert_close(scorched_part.production_per_min, 18.0, "灼铜零件总产出");
-    assert_close(scorched_part.internal_consumption_per_min, 6.0, "灼铜零件内部消耗");
+    assert_close(
+        scorched_part.internal_consumption_per_min,
+        6.0,
+        "灼铜零件内部消耗",
+    );
     assert_close(scorched_part.net_output_per_min, 12.0, "灼铜零件稳态净产");
 }
 
@@ -453,8 +480,10 @@ fn controlled_intermediate_production_handles_surplus_shortfall_and_standalone()
     req.production_targets.insert(ItemId::XiraniteHeavy, 60.0);
     req.production_targets
         .insert(ItemId::CupriumScorchedPart, 18.0);
-    req.recipe_overrides
-        .insert(ItemId::CupriumBright, vec![RecipeId::BrightCupriumFromGas.into()]);
+    req.recipe_overrides.insert(
+        ItemId::CupriumBright,
+        vec![RecipeId::BrightCupriumFromGas.into()],
+    );
 
     let res = plan(&req).expect("控产中间产物规划应成功收敛");
     assert!(res.resources.iter().all(|r| !r.exceeded));
@@ -592,9 +621,13 @@ fn shared_subtrees_are_extracted_and_tree_machines_match_global_bom() {
     );
 
     // 植物自循环与主产+副产提纯闭环均应折叠为单一组合节点。
-    let sandleaf = find_node(&res.tree_roots, ItemId::Sandleaf).expect("砂叶应折叠为自循环组合节点");
+    let sandleaf =
+        find_node(&res.tree_roots, ItemId::Sandleaf).expect("砂叶应折叠为自循环组合节点");
     assert_eq!(sandleaf.combined_recipes.len(), 2);
-    assert!(sandleaf.children.is_empty(), "旱地作物自循环不应再嵌套种子子节点");
+    assert!(
+        sandleaf.children.is_empty(),
+        "旱地作物自循环不应再嵌套种子子节点"
+    );
 
     let jincao = find_node(&res.tree_roots, ItemId::Jincao).expect("锦草应折叠为自循环组合节点");
     assert_eq!(jincao.combined_recipes.len(), 2);
@@ -636,7 +669,9 @@ fn shared_subtrees_are_extracted_and_tree_machines_match_global_bom() {
         "独立树赤铜块速率",
     );
     assert_close(
-        find_root(ItemId::OriginiumPowderDense).rate_per_min.unwrap(),
+        find_root(ItemId::OriginiumPowderDense)
+            .rate_per_min
+            .unwrap(),
         300.0,
         "独立树致密源石粉末速率",
     );
@@ -693,10 +728,10 @@ fn custom_composite_recipe_matches_atomic_bom_and_steady_state_items() {
     assert_eq!(root.recipe_name.as_deref(), Some("灼铜块气相产线"));
     assert_eq!(root.combined_recipes.len(), 4);
     assert!(
-        !root
-            .children
-            .iter()
-            .any(|c| matches!(c.item, Some(ItemId::CupriumRed | ItemId::CupriumRedGas | ItemId::CupriumScorchedGas))),
+        !root.children.iter().any(|c| matches!(
+            c.item,
+            Some(ItemId::CupriumRed | ItemId::CupriumRedGas | ItemId::CupriumScorchedGas)
+        )),
         "组合配方内部抵消的中间产物不应再暴露在组合节点下"
     );
 
