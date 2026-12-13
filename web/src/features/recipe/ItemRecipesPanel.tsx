@@ -16,6 +16,8 @@ interface ItemRecipesPanelProps {
   itemMap: Map<string, ItemDef>;
   buildingMap: Map<string, BuildingDef>;
   onPickItem: (itemId: string) => void;
+  onOpenRecipe: (recipeId: string) => void;
+  onOpenBuilding: (buildingId: string) => void;
   /** 每类默认展示的配方条数。 */
   limit?: number;
 }
@@ -23,7 +25,7 @@ interface ItemRecipesPanelProps {
 /** 小节标题与计数。 */
 function SectionTitle({ text, count }: { text: string; count: number }) {
   return (
-    <div className="mb-1 flex items-center justify-between">
+    <div className="mb-2 flex items-center justify-between">
       <span className="font-mono text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
         {text}
       </span>
@@ -38,25 +40,30 @@ export function ItemRecipesPanel({
   itemMap,
   buildingMap,
   onPickItem,
+  onOpenRecipe,
+  onOpenBuilding,
   limit = 2,
 }: ItemRecipesPanelProps) {
   const producing = recipesProducing(index, itemId);
   const consuming = recipesConsuming(index, itemId);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <section>
         <SectionTitle text="PRODUCE // 产出配方" count={producing.length} />
         {producing.length > 0 ? (
           <ExpandableList
             items={producing}
             limit={limit}
+            className="space-y-2"
             renderItem={(recipe) => (
               <RecipeCard
                 recipe={recipe}
                 itemMap={itemMap}
                 buildingMap={buildingMap}
                 onPickItem={onPickItem}
+                onOpenRecipe={onOpenRecipe}
+                onOpenBuilding={onOpenBuilding}
               />
             )}
           />
@@ -73,12 +80,15 @@ export function ItemRecipesPanel({
           <ExpandableList
             items={consuming}
             limit={limit}
+            className="space-y-2"
             renderItem={(recipe) => (
               <RecipeCard
                 recipe={recipe}
                 itemMap={itemMap}
                 buildingMap={buildingMap}
                 onPickItem={onPickItem}
+                onOpenRecipe={onOpenRecipe}
+                onOpenBuilding={onOpenBuilding}
               />
             )}
           />

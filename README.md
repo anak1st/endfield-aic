@@ -92,6 +92,7 @@ bright_cuprium = ["bright_cuprium_from_gas"]
 ```text
 endfield-aic/
 ├── AGENTS.md       # 协作方式与当前项目约定
+├── TODO.md         # 当前执行清单与进度（随做随更新）
 ├── Cargo.toml      # Rust Workspace（Edition 2024）
 ├── justfile        # 跨平台构建与测试快捷命令
 ├── plans/          # 产线规划 TOML 场景配置（四号谷地 / 武陵毕业配置）
@@ -105,7 +106,7 @@ endfield-aic/
 │   └── aic-server/     # 极薄 HTTP 领域接口与可选静态托管服务（统一 data_dir）
 ├── web/            # React + PixiJS 8 前端 2D 俯视蓝图检视器
 ├── desktop/        # 独立 Tauri 2 桌面交付壳（排除于主工作区之外，内嵌 aic-server + 前端，并随附 aic-cli / aic-server）
-└── docs/           # 路线图、架构设计、机制分析与人工维护的游戏参考表
+└── docs/           # 长期路线、架构/交互设计与人工维护的游戏参考表
 ```
 
 ---

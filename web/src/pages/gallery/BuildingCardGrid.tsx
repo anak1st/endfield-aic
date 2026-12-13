@@ -1,5 +1,5 @@
 /**
- * 建筑素材三图对照卡片网格：图标、原始俯视图、2D 矢量重绘图。
+ * 建筑素材三图对照卡片网格：图标、原始俯视图、2D 结构图。
  */
 
 import { Badge } from '@/ui/Badge';
@@ -64,7 +64,7 @@ export function BuildingCardGrid({
               </Badge>
             </div>
 
-            {/* 三块对照：图标 / 俯视图 / 重绘图 */}
+            {/* 三块对照：图标 / 俯视图 / 结构图 */}
             <div className="mt-2 grid grid-cols-3 gap-2">
               <div className="flex flex-col">
                 <div
@@ -116,12 +116,14 @@ export function BuildingCardGrid({
                   />
                 </div>
                 <span className="font-mono mt-1 text-center text-3xs text-muted-foreground">
-                  重绘图
+                  结构图
                 </span>
               </div>
             </div>
 
             <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-border/60 pt-2 text-3xs text-muted-foreground">
+              <span className="font-mono uppercase tracking-wider">BUILDING</span>
+              <span>·</span>
               <span>{catStyle.label}</span>
               <span>·</span>
               <span>{b.modes.map(modeZh).join('/')}</span>

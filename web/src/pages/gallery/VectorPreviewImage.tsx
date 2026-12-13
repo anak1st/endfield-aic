@@ -1,5 +1,5 @@
 /**
- * 2D 纯矢量重绘图实时快照展示组件（供图鉴卡片与右侧检视抽屉共用）。
+ * 2D 结构图实时快照展示组件（供图鉴卡片与右侧检视抽屉共用）。
  */
 
 import { useEffect, useState } from 'react';
@@ -49,7 +49,7 @@ export function VectorPreviewImage({
   if (failed) {
     return (
       <div className="flex h-full w-full items-center justify-center p-1 text-center font-mono text-3xs text-muted-foreground">
-        矢量渲染失败
+        结构图渲染失败
       </div>
     );
   }
@@ -65,7 +65,7 @@ export function VectorPreviewImage({
   return (
     <img
       src={src}
-      alt={`${building.name} 矢量重绘图`}
+      alt={`${building.name} 结构图`}
       draggable={false}
       className={className}
     />

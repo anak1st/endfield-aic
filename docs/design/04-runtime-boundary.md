@@ -125,6 +125,7 @@ POST /api/session/commands
 | 能力 | 归属目录 | 建立时机 | 备注 |
 | :--- | :--- | :--- | :--- |
 | 配方卡与物品一跳配方 | `features/recipe/`（✅ 已建） | 已落地 | 侧栏只展示直接配方与限量条目 |
+| 实体弹窗与互跳 | `features/entity/` | A 阶段 | 设备/配方/物品统一视图栈，三个一级界面共用 |
 | 工艺图工作区（合成链 / 全部配方） | `features/recipe/chain/` | P1 | 覆盖层形态；侧栏不再递归展开 |
 | 会话协议（帧解码 / rev 校验） | `domain/session.ts` | P0.5 | 纯逻辑，可单测 |
 | 会话状态（连接 / 播放 / 倍速） | `shell/sessionStore.ts` | P0.5 | 独立 zustand 切片，不塞进 `workspaceStore` |

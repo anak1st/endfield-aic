@@ -77,10 +77,6 @@ interface WorkspaceState {
   zoomPercent: number;
   inspectorOpen: boolean;
   cameraCommand: CameraCommand | null;
-  /** 右侧面板当前独立展示的物品详情（优先级高于画布选中对象）。 */
-  itemDetailId: string | null;
-  /** 物品详情的前进历史，用于返回上一件物品。 */
-  itemDetailHistory: string[];
 
   bootstrap: () => Promise<void>;
   setActiveView: (view: WorkspaceView) => void;
@@ -103,9 +99,6 @@ interface WorkspaceState {
   setInspectorOpen: (open: boolean) => void;
   requestFit: () => void;
   focusCell: (x: number, y: number) => void;
-  openItemDetail: (itemId: string) => void;
-  closeItemDetail: () => void;
-  backItemDetail: () => void;
 }
 
 let cmdSeq = 1;
@@ -168,8 +161,6 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   zoomPercent: 100,
   inspectorOpen: true,
   cameraCommand: null,
-  itemDetailId: null,
-  itemDetailHistory: [],
 
   bootstrap: async () => {
     if (get().initialized || get().loading) return;
@@ -251,8 +242,6 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         activeTopology: topology,
         selection: null,
         hover: null,
-        itemDetailId: null,
-        itemDetailHistory: [],
         cameraCommand: { id: cmdSeq++, kind: 'fit' },
       });
     } catch (err) {
@@ -279,8 +268,6 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       activeTopology: topology,
       selection: null,
       hover: null,
-      itemDetailId: null,
-      itemDetailHistory: [],
       cameraCommand: { id: cmdSeq++, kind: 'fit' },
     });
   },
@@ -317,26 +304,4 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
 
   focusCell: (x, y) =>
     set({ cameraCommand: { id: cmdSeq++, kind: 'focus_cell', x, y } }),
-
-  openItemDetail: (itemId) =>
-    set((s) => ({
-      itemDetailId: itemId,
-      itemDetailHistory: s.itemDetailId
-        ? [...s.itemDetailHistory, s.itemDetailId]
-        : s.itemDetailHistory,
-    })),
-
-  closeItemDetail: () => set({ itemDetailId: null, itemDetailHistory: [] }),
-
-  backItemDetail: () =>
-    set((s) => {
-      const history = s.itemDetailHistory;
-      if (history.length === 0) {
-        return { itemDetailId: null, itemDetailHistory: [] };
-      }
-      return {
-        itemDetailId: history[history.length - 1],
-        itemDetailHistory: history.slice(0, -1),
-      };
-    }),
 }));

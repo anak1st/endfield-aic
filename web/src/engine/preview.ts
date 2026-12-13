@@ -1,5 +1,5 @@
 /**
- * 素材图鉴「矢量重绘图」离屏渲染快照生成器。
+ * 素材图鉴「结构图」离屏渲染快照生成器。
  *
  * 全局仅懒初始化单个离屏 PixiJS 8 渲染器，复用与蓝图画布完全一致的 `sprites/` 与 `primitives.ts`
  * 矢量绘制管线，将任意 `BuildingDef` 离屏导出为透明背景高清 PNG Data URL 并永久缓存。
@@ -99,7 +99,7 @@ function createSamplePathSprite(channel: 'belt' | 'pipe'): Graphics {
   return g;
 }
 
-/** 根据 `BuildingDef` 离屏渲染并返回 2D 矢量重绘图 Data URL（内置内存缓存）。 */
+/** 根据 `BuildingDef` 离屏渲染并返回 2D 结构图 Data URL（内置内存缓存）。 */
 export function renderBuildingVectorPreview(def: BuildingDef): Promise<string> {
   const cached = previewCache.get(def.id);
   if (cached) return Promise.resolve(cached);
@@ -171,7 +171,7 @@ export function renderBuildingVectorPreview(def: BuildingDef): Promise<string> {
   });
 }
 
-/** 同步读取已缓存的重绘图 Data URL（未命中时返回 `null`）。 */
+/** 同步读取已缓存的结构图 Data URL（未命中时返回 `null`）。 */
 export function getCachedBuildingVectorPreview(
   buildingId: string,
 ): string | null {

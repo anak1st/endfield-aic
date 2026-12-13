@@ -1,6 +1,7 @@
 # 文档索引与排布规则
 
 > 协作方向与项目共识见仓库根目录 [AGENTS.md](../AGENTS.md)。
+> 文档中的数量与 UI 尺寸均为当前基线，不在文档里写死：UI 以 `web/` 的 token 为准，游戏数据以 `aic-data/` 为准。
 
 ## 一、排布规则
 
@@ -12,12 +13,16 @@
 
 ## 二、项目与工程设计文档
 
-1. [01-plan.md](./01-plan.md) — 分阶段路线图、技术选型与当前进度
+0. [TODO.md](../TODO.md) — **当前执行清单与进度**（根目录，随做随更新）
+1. [01-plan.md](./01-plan.md) — 长期路线、技术选型与阶段状态
 2. [02-resources.md](./02-resources.md) — 社区开源工具、解包数据与资产参考清单
 3. [design/01-architecture.md](./design/01-architecture.md) — 工作区子包架构与规划/仿真业务流水线
 4. [design/02-sim.md](./design/02-sim.md) — 离散仿真内核工程设计、压测策略与性能评估
-5. [design/03-visual-and-map.md](./design/03-visual-and-map.md) — 2D 俯视矢量重绘与基地外围资源区长期规划
+5. [design/03-visual-and-map.md](./design/03-visual-and-map.md) — 2D 俯视结构图与基地外围资源区长期规划
 6. [design/04-runtime-boundary.md](./design/04-runtime-boundary.md) — 前后端边界、运行态契约与前端目录归属
+7. [design/05-ui-language.md](./design/05-ui-language.md) — 界面语言、字体与信息层级
+8. [design/06-entity-navigation.md](./design/06-entity-navigation.md) — 实体导航、全局弹窗与合成链
+9. [design/07-ui-system.md](./design/07-ui-system.md) — 主界面、侧栏、弹窗的尺寸与点击规则
 
 ---
 

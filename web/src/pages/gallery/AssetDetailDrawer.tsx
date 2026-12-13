@@ -35,6 +35,8 @@ interface AssetDetailDrawerProps {
   itemMap: Map<string, ItemDef>;
   buildingMap: Map<string, BuildingDef>;
   onPickItem: (itemId: string) => void;
+  onOpenRecipe: (recipeId: string) => void;
+  onOpenBuilding: (buildingId: string) => void;
 }
 
 /** 建筑预览页签。 */
@@ -49,7 +51,7 @@ const RECIPE_LIMIT = 2;
 const PREVIEW_TABS: { key: PreviewTab; label: string }[] = [
   { key: 'icon', label: '图标' },
   { key: 'topdown', label: '俯视' },
-  { key: 'vector', label: '矢量' },
+  { key: 'vector', label: '结构' },
 ];
 
 export function AssetDetailDrawer({
@@ -59,6 +61,8 @@ export function AssetDetailDrawer({
   itemMap,
   buildingMap,
   onPickItem,
+  onOpenRecipe,
+  onOpenBuilding,
 }: AssetDetailDrawerProps) {
   const [tab, setTab] = useState<PreviewTab>('topdown');
   const [zoomed, setZoomed] = useState(false);
@@ -81,7 +85,7 @@ export function AssetDetailDrawer({
         { key: 'topdown', label: '原始俯视图', src: buildingTopDownRefUrl(building.id) },
         {
           key: 'vector',
-          label: '矢量重绘图',
+          label: '结构图',
           node: (
             <VectorPreviewImage
               building={building}
@@ -120,7 +124,7 @@ export function AssetDetailDrawer({
       </div>
 
       <ScrollArea className="flex-1">
-        <div className="space-y-3 p-3">
+        <div className="space-y-4 p-3">
           {building ? (
             <>
               <section>
@@ -186,7 +190,7 @@ export function AssetDetailDrawer({
               <KVGrid entries={buildingSpecs} />
 
               <section>
-                <div className="mb-1 flex items-center justify-between">
+                <div className="mb-2 flex items-center justify-between">
                   <span className="font-mono text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
                     RECIPE // 可执行配方
                   </span>
@@ -199,12 +203,15 @@ export function AssetDetailDrawer({
                     key={building.id}
                     items={buildingRecipes}
                     limit={RECIPE_LIMIT}
+                    className="space-y-2"
                     renderItem={(recipe) => (
                       <RecipeCard
                         recipe={recipe}
                         itemMap={itemMap}
                         buildingMap={buildingMap}
                         onPickItem={onPickItem}
+                        onOpenRecipe={onOpenRecipe}
+                        onOpenBuilding={onOpenBuilding}
                       />
                     )}
                   />
@@ -239,6 +246,8 @@ export function AssetDetailDrawer({
                 itemMap={itemMap}
                 buildingMap={buildingMap}
                 onPickItem={onPickItem}
+                onOpenRecipe={onOpenRecipe}
+                onOpenBuilding={onOpenBuilding}
                 limit={RECIPE_LIMIT}
               />
             </>

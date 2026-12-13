@@ -7,6 +7,7 @@
 import { useMemo } from 'react';
 import { ScrollArea } from '@/ui/ScrollArea';
 import { SidePanel } from '@/ui/SidePanel';
+import { openEntity } from '@/shell/overlayStore';
 import { useWorkspaceStore } from '@/shell/workspaceStore';
 import { AssetDetailDrawer } from './AssetDetailDrawer';
 import { BuildingCardGrid } from './BuildingCardGrid';
@@ -32,6 +33,7 @@ export function GalleryPage() {
   const setSelectedItemId = useWorkspaceStore(
     (s) => s.setGallerySelectedItemId,
   );
+  const setInspectorOpen = useWorkspaceStore((s) => s.setInspectorOpen);
 
   const normalizedQuery = query.trim().toLowerCase();
 
@@ -90,13 +92,19 @@ export function GalleryPage() {
             <BuildingCardGrid
               buildings={filteredBuildings}
               selectedId={activeBuilding?.id ?? null}
-              onSelect={(b) => setSelectedBuildingId(b.id)}
+              onSelect={(b) => {
+                setSelectedBuildingId(b.id);
+                setInspectorOpen(true);
+              }}
             />
           ) : (
             <ItemCardGrid
               items={filteredItems}
               selectedId={activeItem?.id ?? null}
-              onSelect={(i) => setSelectedItemId(i.id)}
+              onSelect={(i) => {
+                setSelectedItemId(i.id);
+                setInspectorOpen(true);
+              }}
             />
           )}
         </div>
@@ -112,7 +120,9 @@ export function GalleryPage() {
           recipeIndex={recipeIndex}
           itemMap={itemMap}
           buildingMap={buildingMap}
-          onPickItem={setSelectedItemId}
+          onPickItem={(itemId) => openEntity({ kind: 'item', id: itemId })}
+          onOpenRecipe={(recipeId) => openEntity({ kind: 'recipe', id: recipeId })}
+          onOpenBuilding={(buildingId) => openEntity({ kind: 'building', id: buildingId })}
         />
       </SidePanel>
     </div>

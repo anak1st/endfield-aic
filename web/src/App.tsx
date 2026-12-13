@@ -5,8 +5,10 @@
  */
 
 import { useEffect } from 'react';
+import { EntityDialog } from '@/features/entity/EntityDialog';
 import { BlueprintPage } from '@/pages/blueprint/BlueprintPage';
 import { GalleryPage } from '@/pages/gallery/GalleryPage';
+import { useOverlayStore } from '@/shell/overlayStore';
 import { StatusBar } from '@/shell/StatusBar';
 import { TopBar } from '@/shell/TopBar';
 import { useWorkspaceStore } from '@/shell/workspaceStore';
@@ -23,8 +25,8 @@ export function App() {
   const requestFit = useWorkspaceStore((s) => s.requestFit);
   const toggleLayer = useWorkspaceStore((s) => s.toggleLayer);
   const rotateView = useWorkspaceStore((s) => s.rotateView);
-  const itemDetailId = useWorkspaceStore((s) => s.itemDetailId);
-  const closeItemDetail = useWorkspaceStore((s) => s.closeItemDetail);
+  const overlayDepth = useOverlayStore((s) => s.stack.length);
+  const popEntity = useOverlayStore((s) => s.pop);
 
   useEffect(() => {
     void bootstrap();
@@ -39,15 +41,23 @@ export function App() {
       ) {
         return;
       }
+      if (overlayDepth > 0) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          popEntity();
+          return;
+        }
+        if (e.altKey && e.key === 'ArrowLeft') {
+          e.preventDefault();
+          popEntity();
+          return;
+        }
+      }
       if (activeView !== 'blueprint') return;
       if (e.key === 'f' || e.key === 'F') {
         requestFit();
       } else if (e.key === 'Escape') {
-        if (itemDetailId) {
-          closeItemDetail();
-        } else {
-          setSelection(null);
-        }
+        setSelection(null);
       } else if (e.key === 'p' || e.key === 'P') {
         toggleLayer('pipeFocus');
       } else if (e.key === 'q' || e.key === 'Q') {
@@ -64,8 +74,8 @@ export function App() {
     setSelection,
     toggleLayer,
     rotateView,
-    itemDetailId,
-    closeItemDetail,
+    overlayDepth,
+    popEntity,
   ]);
 
   return (
@@ -99,6 +109,7 @@ export function App() {
         </main>
 
         <StatusBar />
+        <EntityDialog />
       </div>
     </TooltipProvider>
   );

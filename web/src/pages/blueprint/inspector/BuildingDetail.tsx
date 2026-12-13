@@ -38,6 +38,8 @@ interface BuildingDetailProps {
   onToggleTrace: () => void;
   onJumpTo: (ref: SelectionRef) => void;
   onPickItem: (itemId: string) => void;
+  onOpenRecipe: (recipeId: string) => void;
+  onOpenBuilding: (buildingId: string) => void;
 }
 
 /** 邻接链路单侧最多展示的跳转条目数。 */
@@ -56,6 +58,8 @@ export function BuildingDetail({
   onToggleTrace,
   onJumpTo,
   onPickItem,
+  onOpenRecipe,
+  onOpenBuilding,
 }: BuildingDetailProps) {
   const catStyle = CATEGORY_STYLES[b.def.category];
   const portConns = topology.buildingPorts.get(b.index) ?? [];
@@ -189,6 +193,8 @@ export function BuildingDetail({
             itemMap={itemMap}
             buildingMap={buildingMap}
             onPickItem={onPickItem}
+            onOpenRecipe={onOpenRecipe}
+            onOpenBuilding={onOpenBuilding}
             limit={3}
           />
 

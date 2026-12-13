@@ -3,7 +3,7 @@
  */
 
 import type { SelectionRef } from '@/domain/types';
-import { ItemDetail } from '@/features/recipe/ItemDetail';
+import { openEntity } from '@/shell/overlayStore';
 import { useWorkspaceStore } from '@/shell/workspaceStore';
 import { BaseOverview } from './BaseOverview';
 import { BuildingDetail } from './BuildingDetail';
@@ -21,29 +21,9 @@ export function InspectorPanel() {
   const recipeIndex = useWorkspaceStore((s) => s.recipeIndex);
   const selection = useWorkspaceStore((s) => s.selection);
   const traceEnabled = useWorkspaceStore((s) => s.traceEnabled);
-  const itemDetailId = useWorkspaceStore((s) => s.itemDetailId);
-  const itemDetailHistory = useWorkspaceStore((s) => s.itemDetailHistory);
-  const openItemDetail = useWorkspaceStore((s) => s.openItemDetail);
-  const closeItemDetail = useWorkspaceStore((s) => s.closeItemDetail);
-  const backItemDetail = useWorkspaceStore((s) => s.backItemDetail);
   const setSelection = useWorkspaceStore((s) => s.setSelection);
   const toggleTrace = useWorkspaceStore((s) => s.toggleTrace);
   const focusCell = useWorkspaceStore((s) => s.focusCell);
-
-  const detailItem = itemDetailId ? itemMap.get(itemDetailId) : undefined;
-  if (detailItem) {
-    return (
-      <ItemDetail
-        item={detailItem}
-        index={recipeIndex}
-        itemMap={itemMap}
-        buildingMap={buildingMap}
-        onPickItem={openItemDetail}
-        onBack={itemDetailHistory.length > 0 ? backItemDetail : undefined}
-        onClose={closeItemDetail}
-      />
-    );
-  }
 
   if (!layout || !topology) {
     return (
@@ -76,7 +56,9 @@ export function InspectorPanel() {
           onClose={() => setSelection(null)}
           onToggleTrace={toggleTrace}
           onJumpTo={jumpToRef}
-          onPickItem={openItemDetail}
+          onPickItem={(itemId) => openEntity({ kind: 'item', id: itemId })}
+          onOpenRecipe={(recipeId) => openEntity({ kind: 'recipe', id: recipeId })}
+          onOpenBuilding={(buildingId) => openEntity({ kind: 'building', id: buildingId })}
         />
       );
     }

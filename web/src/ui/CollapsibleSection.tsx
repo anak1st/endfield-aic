@@ -56,7 +56,7 @@ export function CollapsibleSection({
         )}
       </button>
       {open && (
-        <div className="mt-1 space-y-1">
+        <div className="mt-2 space-y-2">
           {toolbar}
           {children}
         </div>

@@ -35,7 +35,7 @@ export function ExpandMoreButton({
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center gap-0.5 text-3xs text-muted-foreground underline decoration-border underline-offset-2 hover:text-foreground cursor-pointer"
+      className="flex w-fit items-center gap-0.5 text-3xs text-muted-foreground underline decoration-border underline-offset-2 hover:text-foreground cursor-pointer"
     >
       <ChevronDown className="h-3 w-3" />
       {label}

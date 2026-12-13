@@ -18,6 +18,8 @@ interface BuildingRecipeSectionProps {
   itemMap: Map<string, ItemDef>;
   buildingMap: Map<string, BuildingDef>;
   onPickItem: (itemId: string) => void;
+  onOpenRecipe: (recipeId: string) => void;
+  onOpenBuilding: (buildingId: string) => void;
   /** 默认展示的配方条数。 */
   limit?: number;
 }
@@ -28,9 +30,11 @@ export function BuildingRecipeSection({
   itemMap,
   buildingMap,
   onPickItem,
+  onOpenRecipe,
+  onOpenBuilding,
   limit = 3,
 }: BuildingRecipeSectionProps) {
-  const recipes = recipesForBuilding(index, building.def.id, building.mode);
+  const recipes = recipesForBuilding(index, building.def.id);
 
   return (
     <CollapsibleSection
@@ -43,20 +47,18 @@ export function BuildingRecipeSection({
           <ExpandableList
             items={recipes}
             limit={limit}
+            className="space-y-2"
             renderItem={(recipe) => (
               <RecipeCard
                 recipe={recipe}
                 itemMap={itemMap}
                 buildingMap={buildingMap}
                 onPickItem={onPickItem}
+                onOpenRecipe={onOpenRecipe}
+                onOpenBuilding={onOpenBuilding}
               />
             )}
           />
-          {building.mode !== 'normal' && (
-            <div className="mt-1 text-3xs text-muted-foreground">
-              当前仅列出 {building.mode} 模式可执行配方
-            </div>
-          )}
         </>
       ) : (
         <p className="text-3xs text-muted-foreground">

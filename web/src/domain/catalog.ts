@@ -28,7 +28,7 @@ export const ITEM_CATEGORY_ORDER: ItemCategory[] = [
   'functional_item',
 ];
 
-/** 不可通过建造栏摆放的固定设施或抽象占位实体（无面板图标，仅含俯视图与矢量重绘图）。 */
+/** 不可通过建造栏摆放的固定设施或抽象占位实体（无面板图标，仅含俯视图与结构图）。 */
 export const UNBUILDABLE_BUILDING_IDS = new Set<string>([
   'water_purifier_node',
   'protocol_core',
