@@ -16,6 +16,21 @@ pub enum ItemMatter {
     Gas,
 }
 
+/// 单条传送带的理论满载速率（个/分钟）。
+pub const BELT_CAPACITY_PER_MIN: f64 = 30.0;
+/// 单条管道的理论满载速率（个/分钟）。
+pub const PIPE_CAPACITY_PER_MIN: f64 = 120.0;
+
+impl ItemMatter {
+    /// 该物态可用的单条物流通道满载速率（个/分钟）：固态走传送带，液/气态走管道。
+    pub const fn channel_capacity_per_min(self) -> f64 {
+        match self {
+            Self::Solid => BELT_CAPACITY_PER_MIN,
+            Self::Liquid | Self::Gas => PIPE_CAPACITY_PER_MIN,
+        }
+    }
+}
+
 /// 物品的物理承载形式（固态携带单格堆叠上限，液/气态无堆叠概念）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

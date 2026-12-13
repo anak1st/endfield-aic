@@ -33,7 +33,7 @@ use crate::request::EffectiveRules;
 pub fn plan(request: &PlanRequest) -> Result<PlanResult, PlanError> {
     let rules = EffectiveRules::build(request)?;
     let solved = resolver::solve(request, &rules)?;
-    let dep_graph = graph::build_graph(&solved, &rules);
+    let dep_graph = graph::build_graph(&solved);
     let tree_roots = graph::build_tree(&solved, &rules);
     Ok(report::build_report(&solved, &rules, dep_graph, tree_roots))
 }

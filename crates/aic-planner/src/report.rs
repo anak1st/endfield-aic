@@ -3,7 +3,8 @@
 use std::collections::BTreeMap;
 
 use aic_data::{
-    BuildingId, CATALOG, ItemCategory, ItemId, ItemMatter, RecipeId, RecipeKind, RegionId,
+    BELT_CAPACITY_PER_MIN, BuildingId, CATALOG, ItemCategory, ItemId, ItemMatter, RecipeId,
+    RecipeKind, RegionId,
 };
 use serde::{Deserialize, Serialize};
 
@@ -75,7 +76,7 @@ pub struct FormationItemLane {
     pub net_output_per_min: f64,
     /// 含自返料在内的过阵传送带总流量（个/分钟）。
     pub gross_belt_rate_per_min: f64,
-    /// 理论连续过阵带数（`过阵总流量 / 30`）。
+    /// 理论连续过阵带数（按传送带满载速率折算）。
     pub continuous_belts: f64,
     /// 该物品不混带所需的整带条数。
     pub discrete_belts: u32,
@@ -94,7 +95,7 @@ pub struct FormationLaneSummary {
     pub net_output_per_min: f64,
     /// 含自返料在内的过阵传送带总流量合计（个/分钟）。
     pub gross_belt_rate_per_min: f64,
-    /// 理论连续过阵带数合计（`过阵总流量 / 30`）。
+/// 理论连续过阵带数合计（按传送带满载速率折算）。
     pub continuous_belts: f64,
     /// 按单物品不混带分别向上取整后的整带条数合计。
     pub discrete_belts: u32,
@@ -371,10 +372,7 @@ pub(crate) fn build_report(
             ItemFlowRole::Intermediate
         };
         let throughput = prod.max(cons) + self_ret;
-        let line_cap = match item_def.matter() {
-            ItemMatter::Solid => 30.0,
-            ItemMatter::Liquid | ItemMatter::Gas => 120.0,
-        };
+        let line_cap = item_def.matter().channel_capacity_per_min();
         items.push(ItemFlowSummary {
             item,
             item_name: item_def.name.to_string(),
@@ -400,7 +398,7 @@ pub(crate) fn build_report(
             let output_item = rs.outputs.first().map(|o| o.0).unwrap_or(input_item);
             let net_out: f64 = rs.outputs.iter().map(|(_, rate)| *rate).sum();
             let gross_rate = rs.machines * 6.0;
-            let continuous_belts = gross_rate / 30.0;
+            let continuous_belts = gross_rate / BELT_CAPACITY_PER_MIN;
             let discrete_belts = safe_ceil(continuous_belts);
             let layers = r.environment.map_or(1, |e| u32::from(e.units));
 
@@ -431,7 +429,7 @@ pub(crate) fn build_report(
         let net_output_per_min: f64 = lane_items.iter().map(|it| it.net_output_per_min).sum();
         let gross_belt_rate_per_min: f64 =
             lane_items.iter().map(|it| it.gross_belt_rate_per_min).sum();
-        let continuous_belts = gross_belt_rate_per_min / 30.0;
+        let continuous_belts = gross_belt_rate_per_min / BELT_CAPACITY_PER_MIN;
         let discrete_belts: u32 = lane_items.iter().map(|it| it.discrete_belts).sum();
         let min_zones = discrete_belts.div_ceil(5);
         formation_lanes.push(FormationLaneSummary {

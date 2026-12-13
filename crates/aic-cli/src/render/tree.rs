@@ -328,9 +328,12 @@ fn push_tree_rows(
         .unwrap_or_else(|| "-".to_string());
 
     let logistics_str = match (node.rate_per_min, node.matter) {
-        (Some(rate), Some(ItemMatter::Solid)) => format!("{} 带", fmt_num(rate / 30.0)),
-        (Some(rate), Some(ItemMatter::Liquid | ItemMatter::Gas)) => {
-            format!("{} 管", fmt_num(rate / 120.0))
+        (Some(rate), Some(matter)) => {
+            let unit = if matter == ItemMatter::Solid { "带" } else { "管" };
+            format!(
+                "{} {unit}",
+                fmt_num(rate / matter.channel_capacity_per_min())
+            )
         }
         _ => "-".to_string(),
     };

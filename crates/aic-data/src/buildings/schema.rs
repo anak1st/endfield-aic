@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::buildings::BuildingId;
 use crate::common::{Direction, GameVersion};
+use crate::items::ItemMatter;
 use crate::recipes::RecipeId;
 
 /// 游戏内官方设备运行模式。
@@ -52,6 +53,16 @@ pub enum PortKind {
     Belt,
     /// 管道端口。
     Pipe,
+}
+
+impl PortKind {
+    /// 判断该通道能否承载指定物态：传送带只走固态，管道只走液/气态。
+    pub const fn accepts(self, matter: ItemMatter) -> bool {
+        match self {
+            Self::Belt => matches!(matter, ItemMatter::Solid),
+            Self::Pipe => matches!(matter, ItemMatter::Liquid | ItemMatter::Gas),
+        }
+    }
 }
 
 /// 建筑物理端口的功能流向。

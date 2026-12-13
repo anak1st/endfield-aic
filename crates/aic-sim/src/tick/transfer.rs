@@ -1,6 +1,6 @@
 //! Phase B：按逆拓扑推拉分层调度表推进全网物流与设备端口收发。
 
-use aic_data::{CATALOG, ItemId, ItemMatter, PortFlow, PortKind};
+use aic_data::{CATALOG, ItemId, PortFlow, PortKind};
 
 use crate::compiler::{ChannelKind, DeviceBehavior, Endpoint, TransferAction};
 use crate::world::{CONDUIT_BUFFER_CAP, FullWarehousePolicy, SimWorld};
@@ -225,11 +225,7 @@ fn device_output_peek(world: &SimWorld<'_>, dev_idx: usize, port_idx: usize) -> 
         {
             return false;
         }
-        let m = CATALOG.item(it).matter();
-        match port.kind {
-            PortKind::Belt => m == ItemMatter::Solid,
-            PortKind::Pipe => matches!(m, ItemMatter::Liquid | ItemMatter::Gas),
-        }
+        port.kind.accepts(CATALOG.item(it).matter())
     };
 
     match &dev.behavior {

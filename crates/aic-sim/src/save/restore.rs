@@ -735,11 +735,7 @@ fn buffer_to_slots(buf: &ItemBuffer) -> Vec<SlotSnapshot> {
 
 /// 判定物品物理形态是否与物流通道匹配。
 fn item_matches_channel(item: ItemId, kind: PortKind) -> bool {
-    let matter = CATALOG.item(item).matter();
-    match kind {
-        PortKind::Belt => matter == ItemMatter::Solid,
-        PortKind::Pipe => matches!(matter, ItemMatter::Liquid | ItemMatter::Gas),
-    }
+    kind.accepts(CATALOG.item(item).matter())
 }
 
 #[cfg(test)]

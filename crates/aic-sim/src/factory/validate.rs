@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use aic_data::{
     BaseAreaDef, BuildingDef, BuildingId, BuildingMode, BuildingRole, CATALOG, ConduitFlow,
-    Direction, ItemId, ItemMatter, LogisticsKind, PortFlow, PortKind, RangeEffect,
-    WarehouseBusSpec, WarehouseRole,
+    Direction, ItemId, LogisticsKind, PortFlow, PortKind, RangeEffect, WarehouseBusSpec,
+    WarehouseRole,
 };
 
 use crate::error::SimError;
@@ -686,11 +686,7 @@ fn validate_buildable_bus(
 
 /// 判定物品物理形态是否匹配端口通道类型（传送带仅固态，管道仅液/气态）。
 fn item_matches_port_kind(item: ItemId, kind: PortKind) -> bool {
-    let matter = CATALOG.item(item).matter();
-    match kind {
-        PortKind::Belt => matter == ItemMatter::Solid,
-        PortKind::Pipe => matches!(matter, ItemMatter::Liquid | ItemMatter::Gas),
-    }
+    kind.accepts(CATALOG.item(item).matter())
 }
 
 /// 统一校验传送带或高架管道路径段的越界、碰撞与端点对接情况（支持路径段之间首尾直连）。

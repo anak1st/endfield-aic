@@ -28,7 +28,10 @@ pub use buildings::{
 };
 pub use catalog::{CATALOG, Catalog};
 pub use common::{Direction, GameVersion, ItemAmount, RateAmount};
-pub use items::{FuelSpec, ItemCategory, ItemDef, ItemForm, ItemId, ItemMatter};
+pub use items::{
+    BELT_CAPACITY_PER_MIN, FuelSpec, ItemCategory, ItemDef, ItemForm, ItemId, ItemMatter,
+    PIPE_CAPACITY_PER_MIN,
+};
 pub use recipes::{
     CompositeMember, CompositeRecipeDef, EnvironmentEmission, EnvironmentKind,
     EnvironmentRequirement, FORMATION_RULES, FormationPhase, FormationPhaseRule, PriorityRule,

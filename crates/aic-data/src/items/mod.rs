@@ -12,7 +12,10 @@ pub mod schema;
 pub mod usable_item;
 
 pub use id::ItemId;
-pub use schema::{FuelSpec, ItemCategory, ItemDef, ItemForm, ItemMatter};
+pub use schema::{
+    BELT_CAPACITY_PER_MIN, FuelSpec, ItemCategory, ItemDef, ItemForm, ItemMatter,
+    PIPE_CAPACITY_PER_MIN,
+};
 
 /// 按官方物品分类顺序汇总的全量物品分组表。
 pub const ITEM_GROUPS: &[&[ItemDef]] = &[
