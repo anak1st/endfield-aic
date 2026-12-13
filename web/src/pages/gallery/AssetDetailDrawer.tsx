@@ -1,5 +1,5 @@
 /**
- * 素材图鉴右侧检视面板：128px 单图预览 + 两列规格 + 一跳配方，详情对照走全屏覆盖层。
+ * 素材图鉴右侧检视面板：128px 单图预览 + 两列规格 + 端口分组 + 一跳配方，详情对照走全屏覆盖层。
  *
  * 侧栏图片只承担「识别」职责；图标与结构对照通过「放大对照」进入 `AssetZoomOverlay`，
  * 避免面板被两张 288px 大图撑到必须滚动。
@@ -21,6 +21,7 @@ import {
 import { modeZh } from '@/domain/palette';
 import { recipesForBuilding, type RecipeIndex } from '@/domain/recipes';
 import type { BuildingDef, ItemDef } from '@/domain/types';
+import { PortGroups } from '@/features/entity/PortGroups';
 import { ItemRecipeSections } from '@/features/recipe/ItemRecipeSections';
 import {
   EMPTY_BUILDING_RECIPES,
@@ -101,7 +102,6 @@ export function AssetDetailDrawer({
         { label: '碰撞占地', value: `${building.width} × ${building.height}`, mono: true },
         { label: '引入版本', value: building.introduced_in, mono: true },
         { label: '运行模式', value: building.modes.map(modeZh).join(' / ') },
-        { label: '端口数量', value: `${building.ports.length} 个`, mono: true },
       ]
     : [];
 
@@ -197,6 +197,12 @@ export function AssetDetailDrawer({
                   onOpenBuilding={onOpenBuilding}
                 />
               </Section>
+
+              {building.ports.length > 0 && (
+                <Section title="PORTS // 物理端口" count={building.ports.length}>
+                  <PortGroups ports={building.ports} variant="sidebar" />
+                </Section>
+              )}
             </>
           ) : item ? (
             <>

@@ -5,9 +5,7 @@
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { Badge } from '@/ui/Badge';
 import { CollapsibleSection } from '@/ui/CollapsibleSection';
-import { ExpandableList } from '@/ui/ExpandableList';
 import { ScrollArea } from '@/ui/ScrollArea';
-import { Separator } from '@/ui/Separator';
 import { buildingIconUrl } from '@/domain/catalog';
 import type { ResolvedBaseLayout } from '@/domain/geometry';
 import { CATEGORY_STYLES, CANVAS_PALETTE, cssHex } from '@/domain/palette';
@@ -207,24 +205,23 @@ export function BaseOverview({
             </section>
           )}
 
-          {/* 设备 BOM 统计：默认只列前若干类，避免长列表把面板撑长 */}
+          {/* 设备 BOM 统计：整段折叠收纳，展开后全量列出 */}
           <CollapsibleSection
             title="BOM // 实建设备"
             hint={`${bomEntries.length} 类 / ${layout.buildings.length} 台`}
             defaultOpen
           >
-            <ExpandableList
-              items={bomEntries}
-              limit={8}
-              unit="类"
-              className="divide-y divide-border/60 border-y border-border"
-              renderItem={([id, count]) => {
+            <div className="divide-y divide-border/60 border-y border-border">
+              {bomEntries.map(([id, count]) => {
                 const def = buildingMap.get(id);
                 const catStyle = def
                   ? CATEGORY_STYLES[def.category]
                   : CATEGORY_STYLES.functional;
                 return (
-                  <div className="flex items-center justify-between gap-2 py-1 text-2xs">
+                  <div
+                    key={id}
+                    className="flex items-center justify-between gap-2 py-1 text-2xs"
+                  >
                     <div className="flex min-w-0 items-center gap-2">
                       <img
                         src={buildingIconUrl(id)}
@@ -244,11 +241,9 @@ export function BaseOverview({
                     </span>
                   </div>
                 );
-              }}
-            />
+              })}
+            </div>
           </CollapsibleSection>
-
-          <Separator />
 
           {/* 精简工程图例 */}
           <CollapsibleSection title="LEGEND // 符号图例" hint="9 项">

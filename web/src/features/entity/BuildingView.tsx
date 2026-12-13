@@ -7,7 +7,7 @@ import { KVGrid, type KVEntry } from '@/ui/KVGrid';
 import { Section } from '@/ui/Section';
 import { buildingIconUrl } from '@/domain/catalog';
 import type { EntityInstanceRef } from '@/domain/entity';
-import { CATEGORY_STYLES, directionZh, modeZh } from '@/domain/palette';
+import { CATEGORY_STYLES, modeZh } from '@/domain/palette';
 import { recipesForBuilding } from '@/domain/recipes';
 import { useCatalogStore } from '@/store/catalogStore';
 import { pushEntity } from '@/store/entityNavStore';
@@ -15,6 +15,7 @@ import {
   EMPTY_BUILDING_RECIPES,
   RecipeList,
 } from '@/features/recipe/RecipeList';
+import { PortGroups } from './PortGroups';
 
 interface BuildingViewProps {
   buildingId: string;
@@ -34,12 +35,9 @@ export function BuildingView({ buildingId, instance }: BuildingViewProps) {
   const catStyle = CATEGORY_STYLES[def.category];
   const recipes = recipesForBuilding(recipeIndex, def.id);
   const ports = def.ports;
-  const beltPorts = ports.filter((port) => port.kind === 'belt').length;
-  const pipePorts = ports.length - beltPorts;
   const specs: KVEntry[] = [
     { label: '碰撞占地', value: `${def.width} × ${def.height}`, mono: true },
     { label: '运行模式', value: def.modes.map(modeZh).join(' / ') },
-    { label: '端口数量', value: `${ports.length} 个`, mono: true },
     { label: '引入版本', value: def.introduced_in, mono: true },
   ];
 
@@ -88,32 +86,16 @@ export function BuildingView({ buildingId, instance }: BuildingViewProps) {
         />
       </Section>
 
-      <Section title="PORTS // 物理端口" count={ports.length}>
-        <div className="mb-1 flex gap-2 text-3xs text-muted-foreground">
-          <span>传送带 {beltPorts}</span>
-          <span>管道 {pipePorts}</span>
-          {instance && <span>· 详情见画布检视</span>}
-        </div>
-        <div className="space-y-1">
-          {ports.slice(0, 8).map((port) => (
-            <div
-              key={`${port.x}-${port.y}-${port.dir}-${port.flow}`}
-              className="flex items-center justify-between gap-2 border border-border bg-background/60 px-2 py-1 text-3xs"
-            >
-              <span>
-                {port.kind === 'pipe' ? '管' : '带'}·
-                {port.flow === 'input' ? '入' : port.flow === 'activation_input' ? '激活' : '出'}
-              </span>
-              <span className="font-mono text-muted-foreground">
-                ({port.x},{port.y}) {directionZh(port.dir)}
-              </span>
-            </div>
-          ))}
-          {ports.length > 8 && (
-            <div className="text-3xs text-muted-foreground">另有 {ports.length - 8} 个端口未列出</div>
+      {ports.length > 0 && (
+        <Section title="PORTS // 物理端口" count={ports.length}>
+          {instance && (
+            <p className="mb-1 text-3xs text-muted-foreground">
+              连线详情见画布检视
+            </p>
           )}
-        </div>
-      </Section>
+          <PortGroups ports={ports} variant="dialog" />
+        </Section>
+      )}
     </div>
   );
 }

@@ -5,11 +5,9 @@
  */
 
 import { ArrowDownLeft, ArrowUpRight, GitBranch, X } from 'lucide-react';
-import { useState } from 'react';
 import { Badge } from '@/ui/Badge';
 import { Button } from '@/ui/Button';
 import { CollapsibleSection } from '@/ui/CollapsibleSection';
-import { ExpandMoreButton } from '@/ui/ExpandableList';
 import { KVGrid, type KVEntry } from '@/ui/KVGrid';
 import { ScrollArea } from '@/ui/ScrollArea';
 import { buildingIconUrl, itemIconUrl } from '@/domain/catalog';
@@ -41,9 +39,6 @@ interface BuildingDetailProps {
   onOpenRecipe: (recipeId: string) => void;
   onOpenBuilding: (buildingId: string) => void;
 }
-
-/** 邻接链路单侧最多展示的跳转条目数。 */
-const MAX_TRACE_CHIPS = 8;
 
 export function BuildingDetail({
   building: b,
@@ -268,26 +263,21 @@ interface TraceContentProps {
   onJumpTo: (ref: SelectionRef) => void;
 }
 
-/** 邻接链路内容：默认各展示前若干条，末尾提供一次性展开；折叠小节后随组件卸载清零。 */
+/** 邻接链路内容：上游与下游直接邻接全量列出，长列表由外层小节折叠收纳。 */
 function TraceContent({ chain, layout, onJumpTo }: TraceContentProps) {
-  const [expanded, setExpanded] = useState(false);
   const upstream = Array.from(chain.upstream);
   const downstream = Array.from(chain.downstream);
-  const upstreamChips = expanded ? upstream : upstream.slice(0, MAX_TRACE_CHIPS);
-  const downstreamChips = expanded ? downstream : downstream.slice(0, MAX_TRACE_CHIPS);
-  const collapsible =
-    upstream.length > MAX_TRACE_CHIPS || downstream.length > MAX_TRACE_CHIPS;
 
   return (
     <div className="space-y-1.5">
-      {upstreamChips.length > 0 && (
+      {upstream.length > 0 && (
         <div>
           <div className="mb-1 flex items-center gap-1 text-3xs font-medium text-emerald-700">
             <ArrowDownLeft className="h-3 w-3" />
             <span>上游直接邻接</span>
           </div>
           <div className="flex flex-wrap gap-1">
-            {upstreamChips.map((key) => {
+            {upstream.map((key) => {
               const ref = parseSelectionKey(key);
               return (
                 <button
@@ -303,14 +293,14 @@ function TraceContent({ chain, layout, onJumpTo }: TraceContentProps) {
           </div>
         </div>
       )}
-      {downstreamChips.length > 0 && (
+      {downstream.length > 0 && (
         <div>
           <div className="mb-1 flex items-center gap-1 text-3xs font-medium text-orange-700">
             <ArrowUpRight className="h-3 w-3" />
             <span>下游直接邻接</span>
           </div>
           <div className="flex flex-wrap gap-1">
-            {downstreamChips.map((key) => {
+            {downstream.map((key) => {
               const ref = parseSelectionKey(key);
               return (
                 <button
@@ -325,12 +315,6 @@ function TraceContent({ chain, layout, onJumpTo }: TraceContentProps) {
             })}
           </div>
         </div>
-      )}
-      {!expanded && collapsible && (
-        <ExpandMoreButton
-          label={`展开全部（上 ${upstream.length} · 下 ${downstream.length}）`}
-          onClick={() => setExpanded(true)}
-        />
       )}
     </div>
   );

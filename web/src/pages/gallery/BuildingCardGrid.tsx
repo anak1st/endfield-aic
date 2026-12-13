@@ -104,8 +104,6 @@ export function BuildingCardGrid({
             </div>
 
             <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-border/60 pt-2 text-3xs text-muted-foreground">
-              <span className="font-mono uppercase tracking-wider">BUILDING</span>
-              <span>·</span>
               <span>{catStyle.label}</span>
               <span>·</span>
               <span>{b.modes.map(modeZh).join('/')}</span>

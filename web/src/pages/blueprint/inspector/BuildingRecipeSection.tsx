@@ -1,11 +1,11 @@
 /**
  * 建筑详情内的配方小节：按设备运行模式列出候选配方。
  *
- * 默认只展示前若干条，列表末尾提供一次性「展开全部」；折叠本小节后
- * 列表组件卸载，展开状态自动清零。
+ * 配方是唯一保留「继续展开」的列表：默认展示前若干条，末尾提供一次性
+ * 「展开全部」；其他长列表只做整段折叠。
  */
 
-import { CollapsibleSection } from '@/ui/CollapsibleSection';
+import { Section } from '@/ui/Section';
 import type { ResolvedBuilding } from '@/domain/geometry';
 import { recipesForBuilding, type RecipeIndex } from '@/domain/recipes';
 import type { BuildingDef, ItemDef } from '@/domain/types';
@@ -39,11 +39,7 @@ export function BuildingRecipeSection({
   const recipes = recipesForBuilding(index, building.def.id);
 
   return (
-    <CollapsibleSection
-      title="RECIPE // 候选配方"
-      hint={recipes.length > 0 ? `${recipes.length} 条` : '无'}
-      defaultOpen
-    >
+    <Section title="RECIPE // 候选配方" count={recipes.length}>
       <RecipeList
         recipes={recipes}
         itemMap={itemMap}
@@ -54,6 +50,6 @@ export function BuildingRecipeSection({
         onOpenRecipe={onOpenRecipe}
         onOpenBuilding={onOpenBuilding}
       />
-    </CollapsibleSection>
+    </Section>
   );
 }
