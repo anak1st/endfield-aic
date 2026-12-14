@@ -28,7 +28,7 @@
 
 ### 划分：生成产物与前端自有常量
 
-生成产物（`web/public/data/`，按类别分为 `items.json`、`buildings.json`、`recipes.json`、`regions.json`，内容全部来自 `aic-data`）：
+生成产物（`web/src/generated/`，按类别分为 `items.json`、`buildings.json`、`recipes.json`、`regions.json`，内容全部来自 `aic-data`）：
 
 - 物品、建筑、配方的全部定义字段：ID、中文名、分类、尺寸、运行模式、端口、覆盖范围、功耗、配方输入输出、激活消耗、环境要求、引入版本；
 - 地区与基地规格：仓库容量、资源上限、建筑上限、基地尺寸与外围规则、默认配方优先级。
@@ -61,19 +61,19 @@
 
 ```text
 aic-data（唯一真值）
-   │  aic-cli data export（确定性导出：编译期顺序、固定缩进、无时间戳）
+   │  aic-cli data export（确定性导出：固定顺序、固定缩进、无时间戳）
    ▼
-web/public/data/{items,buildings,recipes,regions}.json（不入库，随 web/dist 一起托管）
-   │  GET /data/<类别>.json（静态资源，非业务接口）
+web/src/generated/{items,buildings,recipes,regions}.json（不入库）
+   │  import（构建期打进 bundle）
    ▼
-domain/catalogData：启动时取回并校验顶层结构，再构建 itemMap / buildingMap / recipeIndex
+domain/catalogData：模块加载即得到数组、索引与 ID 映射，无网络、无加载态
 ```
 
 约定：
 
-1. 产物不入库（`web/.gitignore` 忽略 `public/data/`）；`just web` / `just web-build` 内部先生成，构建路径上永远是当前数据；需要单独刷新时运行隐藏任务 `just catalog`，用 `just catalog-check` 核对目录内文件是否过期。
+1. 产物不入库（`web/.gitignore` 忽略 `src/generated/`）；`just web` / `just web-build` 内部先生成，`web-check` 也依赖生成步骤，构建与类型检查永远看到当前数据；单独刷新用 `just catalog`，核对过期用 `just catalog-check`。
 2. `GET /api/catalog` 已下线；未来若出现第三方消费者，从同一生成器产出独立协议包，而不是恢复“服务端一份、前端一份”的双真值。
-3. 目录随静态托管，服务端开启 gzip：四个文件合计约 208 kB，压缩后约 12 kB；浏览器按 `no-cache` 重新校验，换版本即取新文件。
+3. 数据是构建产物：漏生成会直接导致构建失败，而不是发出一个缺数据的 `dist`；代价是 bundle 增加约 12 kB gzip。
 4. 类型同源是下一步：先生成 JSON 让数据同源，再生成 `.d.ts` 并纳入门禁，替代手抄 `types.ts`。
 
 ---
@@ -91,7 +91,7 @@ domain/catalogData：启动时取回并校验顶层结构，再构建 itemMap / 
 
 | 能力 | 当前实现 | 目标 |
 | :--- | :--- | :--- |
-| 静态目录 | 构建期产物 `/data/*.json`（四类文件），接口已下线 | 保持；换版本时前端重新取文件 |
+| 静态目录 | 构建期导入 `src/generated/*.json`（四类文件），接口已下线 | 保持；类型改为生成 |
 | 类型 | 手抄 `web/src/domain/types.ts` | 生成类型 + 新鲜度门禁 |
 | 蓝图读取 | `GET /api/blueprints/{region}` 全量 `RegionSave` + 报告，无 rev | 带 `layout_rev`，按文件 mtime 缓存，逐地区隔离错误 |
 | 蓝图列表 | 每次全量装配并校验全部地区（实测 33 ms，响应仅 1.4 kB） | 与详情共用缓存，或只回轻量摘要 |
@@ -114,7 +114,7 @@ domain/catalogData：启动时取回并校验顶层结构，再构建 itemMap / 
 ## 八、三条数据流
 
 ```text
-A. 读定义   GET /data/*.json（静态资源）────► domain/catalogData（加载后固定）
+A. 读定义   构建期 JSON ───────────────────► domain/catalogData（模块常量）
 B. 读结构   GET /api/blueprints/{region} ──► resolveBaseLayout + buildStaticTopology
              （未来：rev + save + 报告，字段收窄为 ID 与状态）
 C. 读运行态 WS /ws/session（2Hz 帧）───────► simFrameBuffer ──► 渲染循环插值
@@ -159,8 +159,9 @@ Frame {
 
 | 能力 | 归属 | 时机 |
 | :--- | :--- | :--- |
-| 静态目录加载与结构校验（四类文件） | `domain/catalogData` | 已完成 |
-| 目录索引（itemMap / buildingMap / recipeIndex） | `store/catalogStore` | 已完成 |
+| 静态目录导入与索引（四类文件） | `domain/catalogData` | 已完成 |
+| 一级页面路由（主界面 / 图鉴） | `App.tsx`、`shell/Shell.tsx` | 已完成；蓝图预览是主界面弹窗，地区/基地留在 `blueprintStore` |
+| 蓝图运行态（地区缓存 / 当前基地） | `store/blueprintStore` | 已完成 |
 | 展示用常量（分类顺序/文案/样式/图标约定） | `domain/catalog`、`domain/palette` | 前端自有 |
 | 配方卡与一跳配方 | `features/recipe/`（已建） | 已落地 |
 | 实体弹窗与互跳 | `features/entity/`（已建） | 已落地 |

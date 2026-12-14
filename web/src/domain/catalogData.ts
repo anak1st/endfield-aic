@@ -1,45 +1,42 @@
 /**
- * 静态目录加载：按类别取回 JSON 文件，并校验每份文件的顶层结构。
+ * 静态游戏定义的构建期导入。
  *
- * 各文件由构建步骤生成到同一目录，文件名固定；派生索引由调用方按需构建。
+ * JSON 由导出命令生成，随前端一起构建；模块加载时即完成数组、索引与映射的构建。
  */
 
-import type {
-  BuildingDef,
-  CatalogResponse,
-  ItemDef,
-  RecipeDef,
-  RegionDef,
-} from './types';
+import buildingsJson from '@/generated/buildings.json';
+import itemsJson from '@/generated/items.json';
+import recipesJson from '@/generated/recipes.json';
+import regionsJson from '@/generated/regions.json';
+import { type RecipeIndex, buildRecipeIndex } from './recipes';
+import type { BuildingDef, ItemDef, RecipeDef, RegionDef } from './types';
 
-/** 各类定义对应的静态文件地址。 */
-const CATALOG_URLS = {
-  items: '/data/items.json',
-  buildings: '/data/buildings.json',
-  recipes: '/data/recipes.json',
-  regions: '/data/regions.json',
-} as const;
+/** 全量物品定义。 */
+export const ITEMS = itemsJson as unknown as ItemDef[];
 
-/** 取回单个数组文件；失败或结构不符时抛出可直接展示的中文错误。 */
-async function fetchSection<T>(url: string): Promise<T[]> {
-  const res = await fetch(url, { cache: 'no-cache' });
-  if (!res.ok) {
-    throw new Error(`静态目录加载失败：${url}（HTTP ${res.status}）`);
-  }
-  const data: unknown = await res.json();
-  if (!Array.isArray(data)) {
-    throw new Error(`静态目录格式不正确：${url} 应为数组`);
-  }
-  return data as T[];
-}
+/** 全量建筑定义。 */
+export const BUILDINGS = buildingsJson as unknown as BuildingDef[];
 
-/** 取回静态目录全部分类；任一文件失败即整体失败。 */
-export async function fetchStaticCatalog(): Promise<CatalogResponse> {
-  const [items, buildings, recipes, regions] = await Promise.all([
-    fetchSection<ItemDef>(CATALOG_URLS.items),
-    fetchSection<BuildingDef>(CATALOG_URLS.buildings),
-    fetchSection<RecipeDef>(CATALOG_URLS.recipes),
-    fetchSection<RegionDef>(CATALOG_URLS.regions),
-  ]);
-  return { items, buildings, recipes, regions };
-}
+/** 全量配方定义。 */
+export const RECIPES = recipesJson as unknown as RecipeDef[];
+
+/** 全量地区与基地预设。 */
+export const REGIONS = regionsJson as unknown as RegionDef[];
+
+/** 物品 ID → 定义。 */
+export const ITEM_MAP: Map<string, ItemDef> = new Map(
+  ITEMS.map((item) => [item.id, item]),
+);
+
+/** 建筑 ID → 定义。 */
+export const BUILDING_MAP: Map<string, BuildingDef> = new Map(
+  BUILDINGS.map((building) => [building.id, building]),
+);
+
+/** 地区 ID → 定义。 */
+export const REGION_MAP: Map<string, RegionDef> = new Map(
+  REGIONS.map((region) => [region.id, region]),
+);
+
+/** 配方双向索引（产出 / 消耗 / 设备 / 按 ID）。 */
+export const RECIPE_INDEX: RecipeIndex = buildRecipeIndex(RECIPES);

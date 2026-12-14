@@ -9,7 +9,7 @@ import { buildingIconUrl } from '@/domain/catalog';
 import type { EntityInstanceRef } from '@/domain/entity';
 import { CATEGORY_STYLES, modeZh } from '@/domain/palette';
 import { recipesForBuilding } from '@/domain/recipes';
-import { useCatalogStore } from '@/store/catalogStore';
+import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalogData';
 import { pushEntity } from '@/store/entityNavStore';
 import {
   EMPTY_BUILDING_RECIPES,
@@ -23,17 +23,14 @@ interface BuildingViewProps {
 }
 
 export function BuildingView({ buildingId, instance }: BuildingViewProps) {
-  const itemMap = useCatalogStore((s) => s.itemMap);
-  const buildingMap = useCatalogStore((s) => s.buildingMap);
-  const recipeIndex = useCatalogStore((s) => s.recipeIndex);
-  const def = buildingMap.get(buildingId);
+  const def = BUILDING_MAP.get(buildingId);
 
   if (!def) {
     return <p className="text-xs text-muted-foreground">未找到设备：{buildingId}</p>;
   }
 
   const catStyle = CATEGORY_STYLES[def.category];
-  const recipes = recipesForBuilding(recipeIndex, def.id);
+  const recipes = recipesForBuilding(RECIPE_INDEX, def.id);
   const ports = def.ports;
   const specs: KVEntry[] = [
     { label: '碰撞占地', value: `${def.width} × ${def.height}`, mono: true },
@@ -76,8 +73,8 @@ export function BuildingView({ buildingId, instance }: BuildingViewProps) {
       <Section title="RECIPE // 可执行配方" count={recipes.length}>
         <RecipeList
           recipes={recipes}
-          itemMap={itemMap}
-          buildingMap={buildingMap}
+          itemMap={ITEM_MAP}
+          buildingMap={BUILDING_MAP}
           columns={2}
           empty={EMPTY_BUILDING_RECIPES}
           onPickItem={(id) => pushEntity({ kind: 'item', id })}

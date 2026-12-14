@@ -2,7 +2,7 @@ node_modules/
 dist/
 build/
 public/fonts/
-public/data/
+src/generated/
 .vite/
 *.tsbuildinfo
 *.local

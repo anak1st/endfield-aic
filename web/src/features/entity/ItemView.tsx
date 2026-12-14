@@ -8,7 +8,7 @@ import {
   itemFormZh,
   itemIconUrl,
 } from '@/domain/catalog';
-import { useCatalogStore } from '@/store/catalogStore';
+import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalogData';
 import { pushEntity } from '@/store/entityNavStore';
 import { ItemRecipeSections } from '@/features/recipe/ItemRecipeSections';
 
@@ -17,10 +17,7 @@ interface ItemViewProps {
 }
 
 export function ItemView({ itemId }: ItemViewProps) {
-  const itemMap = useCatalogStore((s) => s.itemMap);
-  const buildingMap = useCatalogStore((s) => s.buildingMap);
-  const recipeIndex = useCatalogStore((s) => s.recipeIndex);
-  const item = itemMap.get(itemId);
+  const item = ITEM_MAP.get(itemId);
 
   if (!item) {
     return <p className="text-xs text-muted-foreground">未找到物品：{itemId}</p>;
@@ -53,9 +50,9 @@ export function ItemView({ itemId }: ItemViewProps) {
 
       <ItemRecipeSections
         itemId={item.id}
-        index={recipeIndex}
-        itemMap={itemMap}
-        buildingMap={buildingMap}
+        index={RECIPE_INDEX}
+        itemMap={ITEM_MAP}
+        buildingMap={BUILDING_MAP}
         columns={2}
         onPickItem={(id) => pushEntity({ kind: 'item', id })}
         onOpenRecipe={(id) => pushEntity({ kind: 'recipe', id })}

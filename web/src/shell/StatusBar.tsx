@@ -1,22 +1,22 @@
 /**
  * 底部统一工程状态条：
- * - 蓝图模式：坐标读数、悬停格简报、视图旋转角与缩放倍率；
- * - 素材图鉴模式：筛选计数、当前选中素材与当前视图提示。
+ * - 主界面：蓝图库的地区 / 基地数量与校验概况；
+ * - 素材图鉴：筛选计数、当前选中素材与当前视图提示。
  */
 
 import { useMemo } from 'react';
+import { useLocation } from 'react-router';
+import { BUILDINGS, ITEMS } from '@/domain/catalogData';
 import { filterBuildings, filterItems, pickActive } from '@/domain/gallery';
-import { useCatalogStore } from '@/store/catalogStore';
+import { isGalleryPath } from '@/shell/routes';
+import { useBlueprintStore } from '@/store/blueprintStore';
 import { useWorkspaceStore } from '@/store/workspaceStore';
 
 export function StatusBar() {
-  const activeView = useWorkspaceStore((s) => s.activeView);
-  const hover = useWorkspaceStore((s) => s.hover);
-  const zoomPercent = useWorkspaceStore((s) => s.zoomPercent);
-  const viewRotation = useWorkspaceStore((s) => s.viewRotation);
+  const { pathname } = useLocation();
+  const isGallery = isGalleryPath(pathname);
 
-  const catalog = useCatalogStore((s) => s.catalog);
-  const layout = useCatalogStore((s) => s.activeLayout);
+  const availableRegions = useBlueprintStore((s) => s.availableRegions);
   const galleryTab = useWorkspaceStore((s) => s.galleryTab);
   const galleryBuildingCat = useWorkspaceStore((s) => s.galleryBuildingCat);
   const galleryItemCat = useWorkspaceStore((s) => s.galleryItemCat);
@@ -29,29 +29,18 @@ export function StatusBar() {
   );
 
   const gallery = useMemo(() => {
-    const buildings = filterBuildings(
-      catalog?.buildings ?? [],
-      galleryBuildingCat,
-      galleryQuery,
-    );
-    const items = filterItems(
-      catalog?.items ?? [],
-      galleryItemCat,
-      galleryQuery,
-    );
+    const buildings = filterBuildings(BUILDINGS, galleryBuildingCat, galleryQuery);
+    const items = filterItems(ITEMS, galleryItemCat, galleryQuery);
     const isBuildingTab = galleryTab === 'buildings';
     return {
       isBuildingTab,
-      total: isBuildingTab
-        ? (catalog?.buildings.length ?? 0)
-        : (catalog?.items.length ?? 0),
+      total: isBuildingTab ? BUILDINGS.length : ITEMS.length,
       count: isBuildingTab ? buildings.length : items.length,
       active: isBuildingTab
         ? pickActive(buildings, gallerySelectedBuildingId)
         : pickActive(items, gallerySelectedItemId),
     };
   }, [
-    catalog,
     galleryBuildingCat,
     galleryItemCat,
     galleryQuery,
@@ -60,7 +49,16 @@ export function StatusBar() {
     gallerySelectedItemId,
   ]);
 
-  if (activeView === 'assets') {
+  const baseCount = availableRegions.reduce(
+    (total, region) => total + region.bases.length,
+    0,
+  );
+  const errorCount = availableRegions.reduce(
+    (total, region) => total + region.error_count,
+    0,
+  );
+
+  if (isGallery) {
     return (
       <footer className="flex h-7 shrink-0 items-center justify-between border-t border-border bg-card px-4 text-2xs text-muted-foreground">
         <div className="flex min-w-0 items-center gap-3">
@@ -84,40 +82,23 @@ export function StatusBar() {
     );
   }
 
-  let hoverSummary = '移动指针检视网格 · 滚轮缩放 · 拖拽平移 · 单击选中追踪链路';
-  if (hover && layout) {
-    const parts: string[] = [];
-    if (hover.buildingIndex !== null) {
-      const b = layout.buildings[hover.buildingIndex];
-      if (b) parts.push(`${b.def.name} (${b.rot}°)`);
-    }
-    if (hover.beltIndex !== null) {
-      parts.push(`传送带 #${hover.beltIndex}`);
-    }
-    if (hover.pipeIndex !== null) {
-      parts.push(`高架管道 #${hover.pipeIndex}`);
-    }
-    hoverSummary = parts.length > 0 ? parts.join(' / ') : '空地网格';
-  }
-
   return (
     <footer className="flex h-7 shrink-0 items-center justify-between border-t border-border bg-card px-4 text-2xs text-muted-foreground">
       <div className="flex min-w-0 items-center gap-3">
         <span className="font-mono shrink-0 font-medium text-foreground">
-          {hover
-            ? `X:${String(hover.x).padStart(2, '0')} Y:${String(hover.y).padStart(2, '0')}`
-            : 'X:-- Y:--'}
+          {availableRegions.length} 个地区 / {baseCount} 个基地
         </span>
-        <span className="truncate">{hoverSummary}</span>
+        <span className="truncate">
+          {errorCount > 0
+            ? `${errorCount} 处静态校验错误，打开蓝图预览查看详情`
+            : '全部蓝图静态校验通过'}
+        </span>
       </div>
 
       <div className="flex shrink-0 items-center gap-3 font-mono">
         <span className="uppercase tracking-wider">
-          STATIC INSPECT · PIXI 2D
+          BLUEPRINT LIBRARY · STATIC INSPECT
         </span>
-        <span className="font-medium text-foreground">{zoomPercent}%</span>
-        <span className="text-muted-foreground">ROT</span>
-        <span className="font-medium text-foreground">{viewRotation}°</span>
       </div>
     </footer>
   );

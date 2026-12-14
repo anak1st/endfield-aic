@@ -76,9 +76,9 @@
 1. 服务启动（aic-server 独立进程，或 desktop 进程内启动）
    绑定 data_dir，暴露 /api/*，可选托管 web/dist
         ↓
-2. 数据加载（store/catalogStore）
-   静态定义：/data/*.json（构建期产物，按类别拆分，随前端静态托管）
-   地区存档：/api/blueprints/{region}
+2. 数据加载
+   静态定义：domain/catalogData 构建期导入 src/generated/*.json
+   地区存档：store/blueprintStore 拉取 /api/blueprints/{region}
         ↓
 3. 前端领域推导（domain/geometry + topology + recipes）
    建筑尺寸、旋转、端口、覆盖范围 → ResolvedBaseLayout + StaticTopology

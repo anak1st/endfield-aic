@@ -13,7 +13,7 @@
 3. 真正要补的是五个边界：会话所有权、实例身份、四类契约、动画时间线、渲染中立的场景与资产。
 4. 近期优先级是**先修存档往返与接口边界**，再补会话与协议；3D 与框架迁移不进入当前路线。
 
-当前规模：Rust 约 2.7 万行、TS 约 1.2 万行；Rust 64 个测试 + 前端 19 个测试，`just check` 全绿；主包 813.40 kB（gzip 249.36 kB）。
+当前规模：Rust 约 2.7 万行、TS 约 1.3 万行；Rust 64 个测试 + 前端 21 个测试，`just check` 全绿；主包约 989 kB（gzip 276 kB，含路由与静态定义）。
 
 ---
 
@@ -36,7 +36,7 @@ aic sim run / aic bp sim
 
 ```text
 bootstrap / selectRegion
-  → catalogStore（/api/catalog + /api/blueprints）
+  → blueprintStore（/api/blueprints）
   → resolveBaseLayout + buildStaticTopology
   → TopDownViewport（Pixi 分层 + 相机补间 + simFrameBuffer 占位）
 ```
@@ -100,7 +100,7 @@ BaseFactory.buildings / belts / pipes: Vec<_>
 1. 当前保持单包。出现独立消费者（CLI 可视化、独立 3D 应用、多端）后再拆 pnpm workspace，不预建空包。
 2. 未来目录增量：`runtime/`（会话客户端、帧时间线）、`scene/`（场景视图模型）、`presentation/`（动画/音效调度）、`protocol/`（生成的 DTO 与解码）；高频逐格状态放非响应式实例，不进 Zustand。
 3. **类型漂移已存在**：Rust `BuildingDef.placement`、`RegionSave.runtime` 未镜像到 `web/src/domain/types.ts`。应改为生成类型 + 新鲜度门禁 + 契约 fixtures，而不是继续手抄。
-4. **静态目录已改为构建期产物**：`aic data export` 生成 `web/public/data/` 下按类别拆分的 JSON，随静态资源托管，`/api/catalog` 已下线；类型同源（生成 `.d.ts`）仍待做。详见 [design/04-runtime-boundary.md](./design/04-runtime-boundary.md)。
+4. **静态目录已改为构建期导入**：`aic data export` 生成 `web/src/generated/` 下按类别拆分的 JSON，模块加载即建索引，`/api/catalog` 已下线；类型同源（生成 `.d.ts`）仍待做。详见 [design/04-runtime-boundary.md](./design/04-runtime-boundary.md)。
 
 ---
 
@@ -132,7 +132,7 @@ BaseFactory.buildings / belts / pipes: Vec<_>
 | 正小目标被静默跳过 | 实际阈值是 `demand <= 1e-9`；更该做的是最小速率校验，而不是把它当主要缺陷 | ✅（措辞已修正） |
 | 蓝图旋转只转锚点，不转 `rot` 与占地 | `rotate_cw` 只改 `placement.pos`（`blueprint/model/geometry.rs:107`）；当前 CLI 的 `stamp` 只传 `rot = 0`，属未引爆隐患 | ✅ |
 | 一个损坏地区会阻断整个初始化 | `/api/blueprints` 任一地区失败即 500（`server/routes/blueprints.rs:82`），前端 `Promise.all` 一起失败 | ✅（已用损坏副本复现） |
-| 地区切换存在旧响应覆盖新选择的竞态 | `catalogStore.selectRegion` 无请求序号/取消 | ✅ |
+| 地区切换存在旧响应覆盖新选择的竞态 | 已由 `blueprintStore` 的加载序号丢弃过期响应 | ✅（已修） |
 | 旧校验响应的兼容分支先访问 `issues.length` | `BaseOverview.tsx:35` 在旧响应下会抛错而非退化 | ✅ |
 | Rust 与前端类型漂移 | `placement` / `runtime` 等字段未镜像 | ✅ |
 | SPA 回退与 API 404 语义混淆 | `ServeDir::not_found_service` 强制 404，未知 `/api/*` 返回 HTML 而非 JSON | ✅（新增，已实测） |

@@ -14,7 +14,7 @@ import {
   recipeKindLabel,
 } from '@/domain/recipes';
 import { pushEntity } from '@/store/entityNavStore';
-import { useCatalogStore } from '@/store/catalogStore';
+import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalogData';
 import { formatAmount, formatPerMin } from '@/features/recipe/format';
 import { BuildingChip } from '@/features/recipe/BuildingChip';
 import { ItemChip } from '@/features/recipe/ItemChip';
@@ -24,10 +24,7 @@ interface RecipeViewProps {
 }
 
 export function RecipeView({ recipeId }: RecipeViewProps) {
-  const itemMap = useCatalogStore((s) => s.itemMap);
-  const buildingMap = useCatalogStore((s) => s.buildingMap);
-  const recipeIndex = useCatalogStore((s) => s.recipeIndex);
-  const recipe = recipeIndex.byId.get(recipeId);
+  const recipe = RECIPE_INDEX.byId.get(recipeId);
 
   if (!recipe) {
     return <p className="text-xs text-muted-foreground">未找到配方：{recipeId}</p>;
@@ -69,7 +66,7 @@ export function RecipeView({ recipeId }: RecipeViewProps) {
                 <ItemChip
                   key={input.item}
                   itemId={input.item}
-                  item={itemMap.get(input.item)}
+                  item={ITEM_MAP.get(input.item)}
                   amount={input.amount}
                   tone="input"
                   dense
@@ -89,7 +86,7 @@ export function RecipeView({ recipeId }: RecipeViewProps) {
                 <ItemChip
                   key={output.item}
                   itemId={output.item}
-                  item={itemMap.get(output.item)}
+                  item={ITEM_MAP.get(output.item)}
                   amount={output.amount}
                   tone="output"
                   dense
@@ -113,7 +110,7 @@ export function RecipeView({ recipeId }: RecipeViewProps) {
               >
                 <ItemChip
                   itemId={input.item}
-                  item={itemMap.get(input.item)}
+                  item={ITEM_MAP.get(input.item)}
                   dense
                   bordered={false}
                   onPick={(id) => pushEntity({ kind: 'item', id })}
@@ -132,7 +129,7 @@ export function RecipeView({ recipeId }: RecipeViewProps) {
           <div className="flex flex-wrap items-center gap-2 text-3xs text-muted-foreground">
             <BuildingChip
               buildingId={environment.emitter}
-              building={buildingMap.get(environment.emitter)}
+              building={BUILDING_MAP.get(environment.emitter)}
               onPick={(id) => pushEntity({ kind: 'building', id })}
             />
             <span>
@@ -148,7 +145,7 @@ export function RecipeView({ recipeId }: RecipeViewProps) {
             <BuildingChip
               key={buildingId}
               buildingId={buildingId}
-              building={buildingMap.get(buildingId)}
+              building={BUILDING_MAP.get(buildingId)}
               onPick={(id) => pushEntity({ kind: 'building', id })}
             />
           ))}

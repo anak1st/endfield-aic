@@ -34,7 +34,7 @@ import {
   powerFocusLayers,
 } from '@/domain/layers';
 import type { LayerVisibility } from '@/domain/types';
-import { useCatalogStore } from '@/store/catalogStore';
+import { useBlueprintStore } from '@/store/blueprintStore';
 import { useWorkspaceStore } from '@/store/workspaceStore';
 
 interface LayerRowDef {
@@ -68,8 +68,8 @@ export function ViewportHud() {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
-  const availableRegions = useCatalogStore((s) => s.availableRegions);
-  const activeRegionId = useCatalogStore((s) => s.activeRegionId);
+  const availableRegions = useBlueprintStore((s) => s.availableRegions);
+  const activeRegionId = useBlueprintStore((s) => s.activeRegionId);
   const layers = useWorkspaceStore((s) => s.layers);
   const toggleLayer = useWorkspaceStore((s) => s.toggleLayer);
   const rotateView = useWorkspaceStore((s) => s.rotateView);
@@ -77,7 +77,7 @@ export function ViewportHud() {
   const requestFit = useWorkspaceStore((s) => s.requestFit);
 
   const activeRegionSummary = availableRegions.find(
-    (r) => r.region === activeRegionId,
+    (item) => item.region === activeRegionId,
   );
   const supportsPipes = activeRegionSummary?.supports_pipes ?? true;
 

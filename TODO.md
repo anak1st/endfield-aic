@@ -52,7 +52,7 @@
 
 ### C. 一级 Tab 与路由
 
-- [ ] **C1** `shell/router.ts`：hash 路由，Tab / 子页 / 选中对象可分享、可前进后退
+- [x] **C1** Hash 路由只承载一级页面（`#/blueprint`、`#/gallery`）；地区、基地、图鉴子页与实体栈按页内上下文留在状态层，后续需要分享时再评估查询参数
 - [ ] **C2** 一级 Tab：游戏 / 计划 / 图鉴，各自的上下文条
 - [ ] **C3** 预留第 4 个页签（产线图或存档库）
 
@@ -80,13 +80,15 @@
 
 ## 四、刚完成
 
-- 2026-12-14 静态目录改为构建期产物：`aic data export` 按类别生成 `web/public/data/`（合计约 208 kB / gzip ≈ 12 kB，不入库），前端按静态资源加载，下线 `/api/catalog`
+- 2026-12-14 前端界面重排：主界面（蓝图卡片 + 右侧基础信息 + 设置菜单）+ 图鉴；蓝图改为预览弹窗，画布与检视面板复用现有组件；路由只承载主界面 / 图鉴
+- 2026-12-14 前端数据与导航收口：静态定义改为 `src/generated/` 构建期导入、`catalogStore` 拆为 `blueprintStore` + 静态模块；react-router 页面级 hash 路由，地区、基地与图鉴子页留在状态层
+- 2026-12-14 静态目录改为构建期产物：`aic data export` 按类别生成 JSON（不入库），下线 `/api/catalog`
 - 2026-12-14 接口语义修正：未知 `/api/*` 返回中文 JSON 404，SPA 回退改 200，服务端开启 gzip
 - 2026-12-14 文档整理：外部评审稿收敛为 `docs/03-review.md`，重写 `docs/design/04-runtime-boundary.md`（四类数据与静态定义交付）
 - 2026-12-14 俯视参考贴图移至 `temp/topdown/`（不入库），重建 `web/dist`，产物减少 2.8 MB
 - 实体弹窗与三视图互跳、图鉴/侧栏统一走弹窗（A1–A4）
 - 配方卡三段式、空段占位、两列排布与间距节奏（G4、G7、G8）
 - 面包屑折叠、移除实例定位入口、建筑视图统一为图标 / 结构（G5、G6、G9）
-- 前端状态层拆分为 `store/catalogStore`、`store/workspaceStore`、`store/entityNavStore`
+- 前端状态层拆分为 `store/catalogStore`、`store/workspaceStore`、`store/entityNavStore`（目录已改为静态导入，`catalogStore` 现为 `blueprintStore`）
 
 细节见 `git log`，设计说明见 `docs/design/`。

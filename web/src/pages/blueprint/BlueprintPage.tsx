@@ -7,20 +7,20 @@ import { SidePanel } from '@/ui/SidePanel';
 import { ViewportHud } from '@/pages/blueprint/ViewportHud';
 import { InspectorPanel } from '@/pages/blueprint/inspector/InspectorPanel';
 import { TopDownViewport } from '@/engine/TopDownViewport';
-import { useCatalogStore } from '@/store/catalogStore';
+import { ITEM_MAP } from '@/domain/catalogData';
+import { useBlueprintStore } from '@/store/blueprintStore';
 import { useWorkspaceStore } from '@/store/workspaceStore';
 
 export function BlueprintPage() {
-  const loading = useCatalogStore((s) => s.loading);
-  const error = useCatalogStore((s) => s.error);
-  const layout = useCatalogStore((s) => s.activeLayout);
-  const topology = useCatalogStore((s) => s.activeTopology);
-  const itemMap = useCatalogStore((s) => s.itemMap);
+  const loading = useBlueprintStore((s) => s.loading);
+  const error = useBlueprintStore((s) => s.error);
+  const layout = useBlueprintStore((s) => s.layout);
+  const topology = useBlueprintStore((s) => s.topology);
+
   const layers = useWorkspaceStore((s) => s.layers);
   const selection = useWorkspaceStore((s) => s.selection);
   const traceEnabled = useWorkspaceStore((s) => s.traceEnabled);
   const viewRotation = useWorkspaceStore((s) => s.viewRotation);
-  const inspectorOpen = useWorkspaceStore((s) => s.inspectorOpen);
   const cameraCommand = useWorkspaceStore((s) => s.cameraCommand);
 
   const setSelection = useWorkspaceStore((s) => s.setSelection);
@@ -34,11 +34,11 @@ export function BlueprintPage() {
           <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
             <div className="max-w-md border border-border bg-card p-4 text-left">
               <div className="font-mono text-2xs font-semibold uppercase tracking-wider text-destructive">
-                CONNECTION ERROR // 接口连接失败
+                BLUEPRINT ERROR // 蓝图加载失败
               </div>
               <p className="mt-2 text-xs text-muted-foreground">{error}</p>
               <p className="font-mono mt-3 bg-muted px-2 py-2 text-2xs text-foreground">
-                just server
+                请检查数据目录与蓝图文件后重试
               </p>
               <div className="mt-3">
                 <Button
@@ -46,7 +46,7 @@ export function BlueprintPage() {
                   variant="default"
                   onClick={() => window.location.reload()}
                 >
-                  重试连接
+                  重新加载
                 </Button>
               </div>
             </div>
@@ -56,7 +56,7 @@ export function BlueprintPage() {
             <TopDownViewport
               layout={layout}
               topology={topology}
-              itemMap={itemMap}
+              itemMap={ITEM_MAP}
               layers={layers}
               selection={selection}
               traceEnabled={traceEnabled}
@@ -76,7 +76,6 @@ export function BlueprintPage() {
       </div>
 
       <SidePanel
-        open={inspectorOpen}
         contentKey={selection ? `${selection.type}:${selection.index}` : 'overview'}
       >
         <InspectorPanel />

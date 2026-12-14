@@ -1,7 +1,7 @@
 /**
  * 工作台视图状态：一级视图、图鉴筛选、图层、选中与相机指令。
  *
- * 这里只放「用户当前在看什么、选中了什么」，静态目录与地区数据在 `catalogStore`。
+ * 这里只放「用户当前在看什么、选中了什么」，静态目录与地区数据在 `domain/catalogData` 与 `blueprintStore`。
  */
 
 import { create } from 'zustand';
@@ -17,19 +17,20 @@ import type {
 
 export type { CameraCommand, HoverInfo, LayerVisibility };
 
-export type WorkspaceView = 'blueprint' | 'assets';
-export type AssetGalleryTab = 'buildings' | 'items';
+/** 图鉴子页标识。 */
+export type GalleryTab = 'buildings' | 'items';
 
 interface WorkspaceState {
-  activeView: WorkspaceView;
-
+  /** 素材图鉴当前子页（页内状态，不进入路由）。 */
+  galleryTab: GalleryTab;
   /** 素材图鉴筛选与选中状态（与顶栏、底栏共享）。 */
-  galleryTab: AssetGalleryTab;
   galleryBuildingCat: 'all' | BuildingCategory;
   galleryItemCat: 'all' | ItemCategory;
   galleryQuery: string;
   gallerySelectedBuildingId: string | null;
   gallerySelectedItemId: string | null;
+  /** 蓝图全屏预览是否打开。 */
+  blueprintOpen: boolean;
 
   layers: LayerVisibility;
   selection: SelectionRef | null;
@@ -38,16 +39,15 @@ interface WorkspaceState {
   viewRotation: number;
   hover: HoverInfo | null;
   zoomPercent: number;
-  inspectorOpen: boolean;
   cameraCommand: CameraCommand | null;
 
-  setActiveView: (view: WorkspaceView) => void;
-  setGalleryTab: (tab: AssetGalleryTab) => void;
+  setGalleryTab: (tab: GalleryTab) => void;
   setGalleryBuildingCat: (cat: 'all' | BuildingCategory) => void;
   setGalleryItemCat: (cat: 'all' | ItemCategory) => void;
   setGalleryQuery: (query: string) => void;
   setGallerySelectedBuildingId: (id: string | null) => void;
   setGallerySelectedItemId: (id: string | null) => void;
+  setBlueprintOpen: (open: boolean) => void;
   toggleLayer: (key: keyof LayerVisibility) => void;
   setLayers: (layers: LayerVisibility) => void;
   setSelection: (ref: SelectionRef | null) => void;
@@ -56,7 +56,6 @@ interface WorkspaceState {
   toggleTrace: () => void;
   setHover: (info: HoverInfo | null) => void;
   setZoomPercent: (percent: number) => void;
-  setInspectorOpen: (open: boolean) => void;
   requestFit: () => void;
   focusCell: (x: number, y: number) => void;
   /** 切换地区或基地后清空选中、悬停并重新适配视野。 */
@@ -66,13 +65,13 @@ interface WorkspaceState {
 let cmdSeq = 1;
 
 export const useWorkspaceStore = create<WorkspaceState>((set) => ({
-  activeView: 'blueprint',
   galleryTab: 'buildings',
   galleryBuildingCat: 'all',
   galleryItemCat: 'all',
   galleryQuery: '',
   gallerySelectedBuildingId: null,
   gallerySelectedItemId: null,
+  blueprintOpen: false,
 
   layers: { ...DEFAULT_LAYERS },
   selection: null,
@@ -80,10 +79,8 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   viewRotation: 0,
   hover: null,
   zoomPercent: 100,
-  inspectorOpen: true,
   cameraCommand: null,
 
-  setActiveView: (activeView) => set({ activeView }),
   setGalleryTab: (galleryTab) =>
     set({
       galleryTab,
@@ -97,6 +94,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
     set({ gallerySelectedBuildingId }),
   setGallerySelectedItemId: (gallerySelectedItemId) =>
     set({ gallerySelectedItemId }),
+  setBlueprintOpen: (blueprintOpen) => set({ blueprintOpen }),
 
   toggleLayer: (key) => {
     set((state) => {
@@ -123,7 +121,6 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
 
   setZoomPercent: (zoomPercent) => set({ zoomPercent }),
 
-  setInspectorOpen: (inspectorOpen) => set({ inspectorOpen }),
 
   requestFit: () => set({ cameraCommand: { id: cmdSeq++, kind: 'fit' } }),
 

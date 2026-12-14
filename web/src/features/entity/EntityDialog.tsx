@@ -11,7 +11,7 @@ import { ChevronLeft, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { entityKey } from '@/domain/entity';
 import { Button } from '@/ui/Button';
-import { useCatalogStore } from '@/store/catalogStore';
+import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalogData';
 import { useEntityNavStore } from '@/store/entityNavStore';
 import { type EntityView, resolveEntityView } from './resolveView';
 import { BuildingView } from './BuildingView';
@@ -23,16 +23,16 @@ export function EntityDialog() {
   const pop = useEntityNavStore((state) => state.pop);
   const jumpTo = useEntityNavStore((state) => state.jumpTo);
   const close = useEntityNavStore((state) => state.close);
-  const itemMap = useCatalogStore((state) => state.itemMap);
-  const buildingMap = useCatalogStore((state) => state.buildingMap);
-  const recipeIndex = useCatalogStore((state) => state.recipeIndex);
-
   const views = useMemo(
     () =>
       stack.map((ref) =>
-        resolveEntityView(ref, { itemMap, buildingMap, recipeIndex }),
+        resolveEntityView(ref, {
+          itemMap: ITEM_MAP,
+          buildingMap: BUILDING_MAP,
+          recipeIndex: RECIPE_INDEX,
+        }),
       ),
-    [stack, itemMap, buildingMap, recipeIndex],
+    [stack],
   );
 
   if (views.length === 0) return null;

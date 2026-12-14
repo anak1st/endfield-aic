@@ -2,8 +2,9 @@
  * 右侧检视面板顶层分发壳：根据当前选中对象路由至建筑详情、路径详情或基地概览。
  */
 
+import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalogData';
 import type { SelectionRef } from '@/domain/types';
-import { useCatalogStore } from '@/store/catalogStore';
+import { useBlueprintStore } from '@/store/blueprintStore';
 import { openEntity } from '@/store/entityNavStore';
 import { useWorkspaceStore } from '@/store/workspaceStore';
 import { BaseOverview } from './BaseOverview';
@@ -12,14 +13,11 @@ import { PathDetail } from './PathDetail';
 import { getSelectionFocusCell } from './Shared';
 
 export function InspectorPanel() {
-  const activeRegionId = useCatalogStore((s) => s.activeRegionId);
-  const activeZone = useCatalogStore((s) => s.activeZone);
-  const regionCache = useCatalogStore((s) => s.regionCache);
-  const layout = useCatalogStore((s) => s.activeLayout);
-  const topology = useCatalogStore((s) => s.activeTopology);
-  const itemMap = useCatalogStore((s) => s.itemMap);
-  const buildingMap = useCatalogStore((s) => s.buildingMap);
-  const recipeIndex = useCatalogStore((s) => s.recipeIndex);
+  const activeRegionId = useBlueprintStore((s) => s.activeRegionId);
+  const activeZone = useBlueprintStore((s) => s.activeZone);
+  const regionCache = useBlueprintStore((s) => s.regionCache);
+  const layout = useBlueprintStore((s) => s.layout);
+  const topology = useBlueprintStore((s) => s.topology);
   const selection = useWorkspaceStore((s) => s.selection);
   const traceEnabled = useWorkspaceStore((s) => s.traceEnabled);
   const setSelection = useWorkspaceStore((s) => s.setSelection);
@@ -49,9 +47,9 @@ export function InspectorPanel() {
           building={building}
           layout={layout}
           topology={topology}
-          itemMap={itemMap}
-          buildingMap={buildingMap}
-          recipeIndex={recipeIndex}
+          itemMap={ITEM_MAP}
+          buildingMap={BUILDING_MAP}
+          recipeIndex={RECIPE_INDEX}
           selection={selection}
           traceEnabled={traceEnabled}
           onClose={() => setSelection(null)}
@@ -97,7 +95,7 @@ export function InspectorPanel() {
       key={activeZone ?? 'overview'}
       layout={layout}
       validation={validation}
-      buildingMap={buildingMap}
+      buildingMap={BUILDING_MAP}
       onFocusCell={focusCell}
     />
   );

@@ -110,11 +110,11 @@ App
 ```text
 web/src/
 ├── domain/          纯逻辑：entity / recipes / gallery / geometry / topology / catalog / catalogData
-├── store/           状态所有权：catalogStore / workspaceStore / entityNavStore
+├── store/           状态所有权：blueprintStore / workspaceStore / entityNavStore
+├── shell/           壳层：Shell、TopBar、StatusBar、routes
 ├── features/
 │   ├── entity/      EntityDialog、三视图、resolveView
 │   └── recipe/      ItemChip、BuildingChip、RecipeCard、RecipeList、ItemRecipeSections
-├── shell/           壳层：TopBar、StatusBar
 ├── pages/           一级视图：blueprint、gallery
 └── ui/              无业务原语
 ```
@@ -125,6 +125,6 @@ web/src/
 
 ## 七、待定
 
-- 一级 Tab 是否扩到「游戏 / 计划 / 图鉴」，以及是否引入 hash 路由让 Tab 与实体进 URL；
+- 一级 Tab 是否扩到「游戏 / 计划 / 图鉴」；hash 路由当前只承载一级页面，地区、基地、图鉴子页与实体栈留在状态层，需要分享时再评估查询参数；
 - 弹窗底部动作区放哪些操作（当前只有返回与关闭）；
 - 合成链接入时，是复用弹窗外框还是单独一个更大尺寸的视图。

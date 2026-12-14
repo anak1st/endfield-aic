@@ -10,5 +10,5 @@
   - `GET /api/health`：存活检查；
   - `GET /api/blueprints`：扫描 `<data-dir>/blueprints` 返回可用地区与基地概要；
   - `GET /api/blueprints/{region}`：加载指定地区目录并装配为原生 `RegionSave` 与 `ValidationReport`。
-- 静态游戏目录不再走接口：由 `aic data export` 生成前端构建期产物 `web/public/data/`（items / buildings / recipes / regions），随静态资源托管。
+- 静态游戏目录不再走接口：由 `aic data export` 生成前端构建期产物 `web/src/generated/`（items / buildings / recipes / regions），随静态资源托管。
 - 后续将增量扩展 `WS /ws/session`，推送紧凑的 2Hz 离散运行态帧供前端 2D / 3D 视图驱动动画。

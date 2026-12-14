@@ -60,7 +60,7 @@
 
 | 层 | 技术栈 |
 | :--- | :--- |
-| `web/` | React 19 + TypeScript + Vite 6 + Tailwind CSS 4 + Zustand 5 + Radix UI + PixiJS 8 |
+| `web/` | React 19 + TypeScript + Vite 6 + Tailwind CSS 4 + Zustand 5 + Radix UI + PixiJS 8 + React Router 8 |
 | `desktop/` | Tauri 2（独立 `Cargo.toml`，进程内嵌 `aic-server`） |
 | 字体 | 自托管 MiSans（正文）+ JetBrains Mono（数字/ID），不入库，由脚本下载 |
 | 后续按需 | 实体弹窗与合成链、计划产线图、实时帧流、3D 视口 |
@@ -86,7 +86,7 @@ aic-cli sim info|check|preview|run <存档> ...
 - `GET /api/health`
 - `GET /api/blueprints`：蓝图地区/基地摘要
 - `GET /api/blueprints/{region}`：原生 `RegionSave` + `ValidationReport`
-- 静态游戏目录：`aic data export` 生成 `web/public/data/` 下按类别拆分的 JSON，作为前端静态资源加载（`GET /api/catalog` 已下线）
+- 静态游戏目录：`aic data export` 生成 `web/src/generated/` 下按类别拆分的 JSON，构建期导入（`GET /api/catalog` 已下线）
 
 规划中：
 

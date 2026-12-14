@@ -63,7 +63,7 @@ web-build: fonts catalog
 
 # 前端类型检查、ESLint 与单元测试
 [group('02 前端与桌面')]
-web-check:
+web-check: catalog
     cd web && pnpm typecheck && pnpm lint && pnpm test
 
 # 开发态启动桌面窗口（前端构建 + 二进制搬运 + Tauri Dev）
@@ -107,12 +107,12 @@ desktop-check:
 # 校验前端静态目录与游戏数据一致（不写入文件）
 [private]
 catalog-check:
-    cargo run -q -p aic-cli -- data export --out web/public/data --check
+    cargo run -q -p aic-cli -- data export --out web/src/generated --check
 
 # 生成前端静态目录（web 与 web-build 内部步骤，也可单独运行）
 [private]
 catalog:
-    cargo run -q -p aic-cli -- data export --out web/public/data
+    cargo run -q -p aic-cli -- data export --out web/src/generated
 
 # Debug 编译随附可执行文件（aic-cli + aic-server）
 [private]
