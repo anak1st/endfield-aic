@@ -16,13 +16,14 @@
 0. [TODO.md](../TODO.md) — **当前执行清单与进度**（根目录，随做随更新）
 1. [01-plan.md](./01-plan.md) — 长期路线、技术选型与阶段状态
 2. [02-resources.md](./02-resources.md) — 社区开源工具、解包数据与资产参考清单
-3. [design/01-architecture.md](./design/01-architecture.md) — 工作区子包架构与规划/仿真业务流水线
-4. [design/02-sim.md](./design/02-sim.md) — 离散仿真内核工程设计、压测策略与性能评估
-5. [design/03-visual-and-map.md](./design/03-visual-and-map.md) — 2D 俯视结构图与基地外围资源区长期规划
-6. [design/04-runtime-boundary.md](./design/04-runtime-boundary.md) — 前后端边界、运行态契约与前端目录归属
-7. [design/05-ui-language.md](./design/05-ui-language.md) — 字体、色彩与信息密度
-8. [design/06-entity-navigation.md](./design/06-entity-navigation.md) — 实体导航、全局弹窗与合成链设计
-9. [design/07-ui-system.md](./design/07-ui-system.md) — 壳层、工作区、侧栏与覆盖层的结构
+3. [03-review.md](./03-review.md) — 架构评审结论、问题清单与演进顺序
+4. [design/01-architecture.md](./design/01-architecture.md) — 工作区子包架构与规划/仿真业务流水线
+5. [design/02-sim.md](./design/02-sim.md) — 离散仿真内核工程设计、压测策略与性能评估
+6. [design/03-visual-and-map.md](./design/03-visual-and-map.md) — 2D 俯视结构图与基地外围资源区长期规划
+7. [design/04-runtime-boundary.md](./design/04-runtime-boundary.md) — 前后端边界、四类数据、静态定义交付与前端目录归属
+8. [design/05-ui-language.md](./design/05-ui-language.md) — 字体、色彩与信息密度
+9. [design/06-entity-navigation.md](./design/06-entity-navigation.md) — 实体导航、全局弹窗与合成链设计
+10. [design/07-ui-system.md](./design/07-ui-system.md) — 壳层、工作区、侧栏与覆盖层的结构
 
 ---
 
