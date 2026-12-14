@@ -266,6 +266,15 @@ pub enum DataAction {
     },
     /// 查看地区预设（资源上限、建筑上限、基地规格）
     Regions,
+    /// 导出静态目录（按类别拆分为多个 JSON 文件，确定性输出）
+    Export {
+        /// 输出目录
+        #[arg(short, long)]
+        out: PathBuf,
+        /// 只校验目录内文件是否与当前数据一致，不写入（不一致时以非零码退出）
+        #[arg(long, default_value_t = false)]
+        check: bool,
+    },
 }
 
 /// `aic plan` 子命令参数。

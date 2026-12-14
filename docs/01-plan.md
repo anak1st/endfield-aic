@@ -73,6 +73,7 @@
 
 ```bash
 aic-cli data items|buildings|recipes|regions [关键词]
+aic-cli data export --out <目录> [--check]
 aic-cli plan plans/<场景>.toml [--ascii] [-o report.txt]
 aic-cli blueprint check|preview|to-save|sim blueprints/<地区> ...
 aic-cli sim info|check|preview|run <存档> ...
@@ -83,9 +84,9 @@ aic-cli sim info|check|preview|run <存档> ...
 已实现：
 
 - `GET /api/health`
-- `GET /api/catalog`：物品、建筑、**配方**、地区基地预设
 - `GET /api/blueprints`：蓝图地区/基地摘要
 - `GET /api/blueprints/{region}`：原生 `RegionSave` + `ValidationReport`
+- 静态游戏目录：`aic data export` 生成 `web/public/data/` 下按类别拆分的 JSON，作为前端静态资源加载（`GET /api/catalog` 已下线）
 
 规划中：
 
@@ -93,7 +94,7 @@ aic-cli sim info|check|preview|run <存档> ...
 - `/api/session/*`、`WS /ws/session`：实时 2Hz 推演、编辑命令与帧流
 - 蓝图/存档保存、导入导出
 
-边界与帧契约见 [design/04-runtime-boundary.md](./design/04-runtime-boundary.md)。
+四类数据划分（定义 / 内容 / 计算 / 表现）与帧契约见 [design/04-runtime-boundary.md](./design/04-runtime-boundary.md)。
 
 ---
 

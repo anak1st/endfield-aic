@@ -53,12 +53,12 @@ server *args:
 
 # 启动前端开发服务器（另开终端运行 just server）
 [group('02 前端与桌面')]
-web: fonts
+web: fonts catalog
     cd web && pnpm dev
 
 # 构建前端生产静态产物（web/dist）
 [group('02 前端与桌面')]
-web-build: fonts
+web-build: fonts catalog
     cd web && pnpm build
 
 # 前端类型检查、ESLint 与单元测试
@@ -103,6 +103,16 @@ fmt-check:
 [private]
 desktop-check:
     cargo clippy --manifest-path desktop/Cargo.toml --all-targets -- -D warnings
+
+# 校验前端静态目录与游戏数据一致（不写入文件）
+[private]
+catalog-check:
+    cargo run -q -p aic-cli -- data export --out web/public/data --check
+
+# 生成前端静态目录（web 与 web-build 内部步骤，也可单独运行）
+[private]
+catalog:
+    cargo run -q -p aic-cli -- data export --out web/public/data
 
 # Debug 编译随附可执行文件（aic-cli + aic-server）
 [private]

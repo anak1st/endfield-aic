@@ -109,7 +109,7 @@ App
 
 ```text
 web/src/
-├── domain/          纯逻辑：entity / recipes / gallery / geometry / topology
+├── domain/          纯逻辑：entity / recipes / gallery / geometry / topology / catalog / catalogData
 ├── store/           状态所有权：catalogStore / workspaceStore / entityNavStore
 ├── features/
 │   ├── entity/      EntityDialog、三视图、resolveView

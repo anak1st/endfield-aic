@@ -13,6 +13,10 @@ cargo run -p aic-cli -- data buildings [关键词]
 cargo run -p aic-cli -- data recipes [关键词]
 cargo run -p aic-cli -- data regions
 
+# 导出静态目录（按物品/建筑/配方/地区拆分为多个 JSON；--check 只校验不写入）
+cargo run -p aic-cli -- data export --out web/public/data
+cargo run -p aic-cli -- data export --out web/public/data --check
+
 # 2. 读取 TOML 规划配置并渲染统一多树与稳态汇总报表
 cargo run -p aic-cli -- plan plans/valley_iv_graduation.toml
 cargo run -p aic-cli -- plan plans/wuling_graduation.toml

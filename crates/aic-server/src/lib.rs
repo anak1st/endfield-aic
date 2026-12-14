@@ -1,7 +1,7 @@
 //! `aic-server` 薄领域接口服务库。
 //!
-//! 仅向上层客户端暴露原生静态目录（`aic-data`）、蓝图装配存档（`aic-blueprint` / `RegionSave`）
-//! 及静态校验报告（`ValidationReport`），不持有图片贴图与前端视图渲染状态。
+//! 仅向上层客户端暴露蓝图装配存档（`aic-blueprint` / `RegionSave`）及静态校验报告
+//! （`ValidationReport`），不持有静态目录、图片贴图与前端视图渲染状态。
 
 pub mod error;
 pub mod routes;
@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use axum::Router;
+use tower_http::compression::CompressionLayer;
 use tower_http::cors::CorsLayer;
 use tower_http::services::{ServeDir, ServeFile};
 use tower_http::trace::TraceLayer;
@@ -36,19 +37,21 @@ pub fn build_router(state: AppState) -> Router {
 /// 构建完整 Axum 路由；若提供前端构建产物目录，则同时托管静态文件并启用 SPA 回退。
 pub fn build_router_with_web(state: AppState, web_dir: Option<PathBuf>) -> Router {
     let shared = Arc::new(state);
-    let mut router = routes::api_router().with_state(shared);
+    let mut router = Router::new().nest("/api", routes::api_router().with_state(shared));
     if let Some(dir) = web_dir {
         let index_file = dir.join("index.html");
-        let serve = ServeDir::new(dir).not_found_service(ServeFile::new(index_file));
+        let serve = ServeDir::new(dir).fallback(ServeFile::new(index_file));
         router = router.fallback_service(serve);
     }
     router
+        .layer(CompressionLayer::new())
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())
 }
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
     use std::path::PathBuf;
 
     use axum::body::{Body, to_bytes};
@@ -56,7 +59,7 @@ mod tests {
     use serde_json::Value;
     use tower::ServiceExt;
 
-    use super::{AppState, build_router};
+    use super::{AppState, build_router, build_router_with_web};
 
     fn workspace_root() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -83,43 +86,6 @@ mod tests {
             .expect("读取响应体失败");
         let json: Value = serde_json::from_slice(&bytes).expect("响应体应为合法 JSON");
         (status, json)
-    }
-
-    #[tokio::test]
-    async fn catalog_endpoint_exposes_items_buildings_and_regions() {
-        let (status, body) = get_json("/api/catalog").await;
-        assert_eq!(status, StatusCode::OK, "目录接口应返回 200");
-        assert!(
-            body["items"].as_array().is_some_and(|a| !a.is_empty()),
-            "目录应包含非空物品列表"
-        );
-        assert!(
-            body["buildings"].as_array().is_some_and(|a| !a.is_empty()),
-            "目录应包含非空建筑列表"
-        );
-        let recipes = body["recipes"].as_array().expect("目录应包含配方列表");
-        assert!(!recipes.is_empty(), "目录应包含非空配方列表");
-        assert!(
-            recipes.iter().all(|r| {
-                r["id"].is_string()
-                    && r["name"].is_string()
-                    && r["duration_secs"].is_number()
-                    && r["inputs"].is_array()
-                    && r["outputs"].is_array()
-            }),
-            "每条配方都应携带标识、名称、周期与输入输出数组"
-        );
-        assert!(
-            recipes
-                .iter()
-                .any(|r| r["id"] == "refine_origocrust_from_ore"),
-            "配方列表应包含精炼炉的晶体外壳（源矿）配方"
-        );
-        assert_eq!(
-            body["regions"].as_array().map(Vec::len),
-            Some(2),
-            "目录应包含四号谷地与武陵两个地区"
-        );
     }
 
     #[tokio::test]
@@ -152,5 +118,74 @@ mod tests {
             StatusCode::BAD_REQUEST,
             "未知地区标识应返回 400"
         );
+    }
+
+    #[tokio::test]
+    async fn unknown_api_endpoint_returns_json_error() {
+        let (status, body) = get_json("/api/unknown").await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "未知接口应返回 404");
+        assert!(
+            body["error"]
+                .as_str()
+                .is_some_and(|msg| msg.contains("接口")),
+            "未知接口应返回中文 JSON 错误体"
+        );
+    }
+
+    #[tokio::test]
+    async fn static_fallback_serves_index_without_swallowing_api_errors() {
+        let dir = std::env::temp_dir().join(format!(
+            "aic-server-static-{}-{}",
+            std::process::id(),
+            line!()
+        ));
+        fs::create_dir_all(&dir).expect("创建临时静态目录失败");
+        fs::write(dir.join("index.html"), "<html>index-ok</html>").expect("写入 index.html 失败");
+
+        let app = build_router_with_web(
+            AppState {
+                data_dir: workspace_root(),
+            },
+            Some(dir.clone()),
+        );
+        let resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/deep/link")
+                    .body(Body::empty())
+                    .expect("构造测试请求失败"),
+            )
+            .await
+            .expect("路由调度失败");
+        assert_eq!(
+            resp.status(),
+            StatusCode::OK,
+            "未知前端路径应回退到 index.html 并返回 200"
+        );
+        let bytes = to_bytes(resp.into_body(), 1024 * 1024)
+            .await
+            .expect("读取响应体失败");
+        assert!(
+            String::from_utf8_lossy(&bytes).contains("index-ok"),
+            "回退响应应为 index.html 内容"
+        );
+
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/unknown")
+                    .body(Body::empty())
+                    .expect("构造测试请求失败"),
+            )
+            .await
+            .expect("路由调度失败");
+        assert_eq!(
+            resp.status(),
+            StatusCode::NOT_FOUND,
+            "未知接口不应被静态回退吞掉"
+        );
+
+        fs::remove_dir_all(&dir).ok();
     }
 }

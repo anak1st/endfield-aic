@@ -8,9 +8,9 @@
 import { create } from 'zustand';
 import {
   fetchBlueprintList,
-  fetchCatalog,
   fetchRegionBlueprint,
 } from '@/domain/api';
+import { fetchStaticCatalog } from '@/domain/catalogData';
 import { type ResolvedBaseLayout, resolveBaseLayout } from '@/domain/geometry';
 import {
   type RecipeIndex,
@@ -93,40 +93,51 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
   bootstrap: async () => {
     if (get().initialized || get().loading) return;
     set({ loading: true, error: null });
+
+    // 静态目录先就绪：即使地区接口不可用，实体、配方与图鉴仍可浏览
+    let catalog: CatalogResponse;
     try {
-      const [catalog, availableRegions] = await Promise.all([
-        fetchCatalog(),
-        fetchBlueprintList(),
-      ]);
-      const itemMap = new Map(catalog.items.map((i) => [i.id, i]));
-      const buildingMap = new Map(catalog.buildings.map((b) => [b.id, b]));
-      const regionMap = new Map(catalog.regions.map((r) => [r.id, r]));
-      const recipeIndex = buildRecipeIndex(catalog.recipes ?? []);
-
+      catalog = await fetchStaticCatalog();
+    } catch (err) {
       set({
-        initialized: true,
-        catalog,
-        itemMap,
-        buildingMap,
-        regionMap,
-        recipeIndex,
-        availableRegions,
+        loading: false,
+        error: err instanceof Error ? err.message : '静态目录加载失败',
       });
+      return;
+    }
 
-      // 默认优先打开含双层管线的武陵，缺失时退回首个可用地区
-      const defaultRegion =
-        availableRegions.find((r) => r.region === 'wuling')?.region ??
-        availableRegions[0]?.region;
-      if (defaultRegion) {
-        await get().selectRegion(defaultRegion);
-      } else {
-        set({ loading: false });
-      }
+    const itemMap = new Map(catalog.items.map((i) => [i.id, i]));
+    const buildingMap = new Map(catalog.buildings.map((b) => [b.id, b]));
+    const regionMap = new Map(catalog.regions.map((r) => [r.id, r]));
+    set({
+      initialized: true,
+      catalog,
+      itemMap,
+      buildingMap,
+      regionMap,
+      recipeIndex: buildRecipeIndex(catalog.recipes ?? []),
+    });
+
+    let availableRegions: BlueprintRegionSummary[];
+    try {
+      availableRegions = await fetchBlueprintList();
     } catch (err) {
       set({
         loading: false,
         error: err instanceof Error ? err.message : '无法连接 aic-server',
       });
+      return;
+    }
+    set({ availableRegions });
+
+    // 默认优先打开含双层管线的武陵，缺失时退回首个可用地区
+    const defaultRegion =
+      availableRegions.find((r) => r.region === 'wuling')?.region ??
+      availableRegions[0]?.region;
+    if (defaultRegion) {
+      await get().selectRegion(defaultRegion);
+    } else {
+      set({ loading: false });
     }
   },
 

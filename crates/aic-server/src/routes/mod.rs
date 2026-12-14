@@ -1,7 +1,6 @@
 //! HTTP 路由装配模块。
 
 pub mod blueprints;
-pub mod catalog;
 
 use std::sync::Arc;
 
@@ -10,6 +9,7 @@ use axum::{Json, Router};
 use serde::Serialize;
 
 use crate::AppState;
+use crate::error::ApiError;
 
 /// 服务健康检查响应。
 #[derive(Debug, Serialize)]
@@ -26,11 +26,16 @@ async fn health() -> Json<HealthResponse> {
 /// 组装全部 `/api/*` 路由表。
 pub fn api_router() -> Router<Arc<AppState>> {
     Router::new()
-        .route("/api/health", get(health))
-        .route("/api/catalog", get(catalog::get_catalog))
-        .route("/api/blueprints", get(blueprints::list_blueprints))
+        .route("/health", get(health))
+        .route("/blueprints", get(blueprints::list_blueprints))
         .route(
-            "/api/blueprints/{region}",
+            "/blueprints/{region}",
             get(blueprints::get_region_blueprint),
         )
+        .fallback(unknown_endpoint)
+}
+
+/// 未匹配的路径统一返回中文 JSON 错误。
+async fn unknown_endpoint() -> ApiError {
+    ApiError::NotFound("接口不存在".to_string())
 }

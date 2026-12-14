@@ -4,7 +4,6 @@
 
 import type {
   BlueprintRegionSummary,
-  CatalogResponse,
   RegionBlueprintResponse,
 } from '@/domain/types';
 
@@ -21,10 +20,6 @@ async function fetchJson<T>(url: string): Promise<T> {
     throw new Error(detail);
   }
   return (await res.json()) as T;
-}
-
-export function fetchCatalog(): Promise<CatalogResponse> {
-  return fetchJson<CatalogResponse>('/api/catalog');
 }
 
 export function fetchBlueprintList(): Promise<BlueprintRegionSummary[]> {
