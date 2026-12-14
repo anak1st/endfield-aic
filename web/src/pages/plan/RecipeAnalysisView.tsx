@@ -1,8 +1,9 @@
 /**
  * 配方分析主视图，包含「配方汇总、依赖树、设备清单、资源与副产」四张表格。
  *
- * 四张表统一采用固定列宽、统一行高与贴边吸顶表头，并按当前可见列动态计算最小宽度，
- * 避免窄屏挤压折行；「已有库存」直接合入工艺选择器并在汇总表中原地保留，方便随时切换或撤销。
+ * 四张表统一采用固定列宽、统一行高与普通文档流表头（不吸顶），并按当前可见列动态计算最小宽度，
+ * 避免窄屏挤压折行；分段标题、列头与数据行使用同一套中性色阶；
+ * 「已有库存」直接合入工艺选择器并在汇总表中原地保留，方便随时切换或撤销。
  */
 
 import {
@@ -75,36 +76,43 @@ export const DEFAULT_VISIBLE_COLUMNS: Record<OptionalColumnKey, boolean> = {
   bom_limit: true,
 };
 
-const HEAD_TABLE_CLASS =
-  'w-full table-fixed border-separate border-spacing-0 bg-[#f4f5f7] text-left text-xs';
-
 const TABLE_CLASS =
   'w-full table-fixed border-separate border-spacing-0 bg-card text-left text-xs [&_tbody_td]:border-b [&_tbody_td]:border-border/55';
 
-const STICKY_THEAD_CLASS = `sticky top-0 ${Z_LAYER.STICKY_HEADER} bg-[#f4f5f7] text-3xs font-medium text-muted-foreground`;
-
 const TH_CELL_CLASS =
-  'h-9 whitespace-nowrap border-b border-border bg-[#f4f5f7] py-0';
+  'h-8 whitespace-nowrap border-b border-border bg-[#f4f5f7] py-0';
 
-function TableSectionHeaderRow({
-  colSpan,
-  title,
-}: {
-  colSpan: number;
-  title: string;
-}) {
+const TABLE_HEAD_CLASS =
+  'bg-[#f4f5f7] text-3xs font-medium text-muted-foreground';
+
+/**
+ * 分析表的统一中性色阶：分段标题比列头深一档，数据行保持白底；
+ * 同一套分段色带同时用于数据集标题与依赖树内部分组。
+ */
+const SECTION_BAND_TONE =
+  'whitespace-nowrap border-b border-border bg-secondary text-left text-xs font-semibold text-foreground';
+
+const SECTION_MARKER_CLASS = 'h-3 w-0.5 shrink-0 bg-foreground/45';
+
+/** 数据行统一的白底与悬停色。 */
+const DATA_ROW_CLASS =
+  'h-9 bg-card transition-colors hover:bg-[#f8f9fb]';
+
+function SectionBandLabel({ title }: { title: string }) {
   return (
-    <tr className="h-9">
-      <th
-        colSpan={colSpan}
-        className="h-9 whitespace-nowrap border-b border-border bg-card px-4 py-0 text-xs font-semibold text-foreground"
-      >
-        <span className="inline-flex items-center gap-2">
-          <span aria-hidden className="h-3 w-0.5 bg-foreground/45" />
-          <span>{title}</span>
-        </span>
-      </th>
-    </tr>
+    <span className="inline-flex items-center gap-2">
+      <span aria-hidden className={SECTION_MARKER_CLASS} />
+      <span>{title}</span>
+    </span>
+  );
+}
+
+/** 表外数据集标题：位于普通文档流中的整行色带，随内容一起滚动。 */
+function TableSectionHeading({ title }: { title: string }) {
+  return (
+    <h2 className={`flex h-8 items-center px-4 ${SECTION_BAND_TONE}`}>
+      <SectionBandLabel title={title} />
+    </h2>
   );
 }
 
@@ -527,13 +535,12 @@ function SummaryRecipeTable({
   );
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col overflow-x-auto overflow-y-hidden bg-card">
-      <div style={{ minWidth }} className="flex min-h-0 w-full flex-1 flex-col">
-        <div className="shrink-0 bg-[#f4f5f7]">
-          <table className={HEAD_TABLE_CLASS}>
-            {colGroup}
-            <thead className="text-3xs font-medium text-muted-foreground">
-              <tr className="h-9">
+    <ScrollArea orientation="both" className="min-h-0 flex-1 bg-card">
+      <div style={{ minWidth }} className="w-full bg-card">
+        <table className={TABLE_CLASS}>
+          {colGroup}
+          <thead className={TABLE_HEAD_CLASS}>
+            <tr className="h-8">
                 <th className={`${TH_CELL_CLASS} pl-4 pr-3`}>产出</th>
                 <th className={`${TH_CELL_CLASS} px-3 text-right`}>
                   产速 (/m)
@@ -558,14 +565,8 @@ function SummaryRecipeTable({
                   aria-label="操作"
                 />
               </tr>
-            </thead>
-          </table>
-        </div>
-
-        <ScrollArea className="min-h-0 flex-1">
-          <table className={TABLE_CLASS}>
-            {colGroup}
-            <tbody>
+          </thead>
+          <tbody>
         {recipes.map((rs) => {
           const primary = rs.outputs[0];
           const primaryItemId = primary?.[0] ?? null;
@@ -595,7 +596,7 @@ function SummaryRecipeTable({
           return (
             <tr
               key={rs.recipe}
-              className="h-9 bg-card transition-colors hover:bg-[#f8f9fb]"
+              className={DATA_ROW_CLASS}
             >
               <td className="h-9 overflow-hidden whitespace-nowrap py-0 pl-4 pr-3">
                 {primaryItemId ? (
@@ -835,11 +836,10 @@ function SummaryRecipeTable({
             </tr>
           );
         })}
-      </tbody>
-          </table>
-        </ScrollArea>
+          </tbody>
+        </table>
       </div>
-    </div>
+    </ScrollArea>
   );
 }
 
@@ -946,13 +946,12 @@ function GroupedTreeTable({
   );
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col overflow-x-auto overflow-y-hidden bg-card">
-      <div style={{ minWidth }} className="flex min-h-0 w-full flex-1 flex-col">
-        <div className="shrink-0 bg-[#f4f5f7]">
-          <table className={HEAD_TABLE_CLASS}>
-            {colGroup}
-            <thead className="text-3xs font-medium text-muted-foreground">
-              <tr className="h-9">
+    <ScrollArea orientation="both" className="min-h-0 flex-1 bg-card">
+      <div style={{ minWidth }} className="w-full bg-card">
+        <table className={TABLE_CLASS}>
+          {colGroup}
+          <thead className={TABLE_HEAD_CLASS}>
+            <tr className="h-8">
                 <th className={`${TH_CELL_CLASS} pl-4 pr-3`}>产物层级</th>
                 <th className={`${TH_CELL_CLASS} px-3 text-right`}>
                   速率 (/m)
@@ -969,14 +968,8 @@ function GroupedTreeTable({
                   aria-label="操作"
                 />
               </tr>
-            </thead>
-          </table>
-        </div>
-
-        <ScrollArea className="min-h-0 flex-1">
-          <table className={TABLE_CLASS}>
-            {colGroup}
-            <tbody>
+          </thead>
+          <tbody>
         {groups.map((group) => {
           const rows: FlatTreeRow[] = [];
 
@@ -1041,11 +1034,10 @@ function GroupedTreeTable({
             />
           );
         })}
-      </tbody>
-          </table>
-        </ScrollArea>
+          </tbody>
+        </table>
       </div>
-    </div>
+    </ScrollArea>
   );
 }
 
@@ -1078,16 +1070,13 @@ function SectionRows({
 }) {
   return (
     <>
-      <tr className="h-9">
-        <td
+      <tr className="h-8">
+        <th
           colSpan={colSpan}
-          className="h-9 whitespace-nowrap !border-border bg-[#fafbfc] px-4 py-0 text-3xs font-semibold text-foreground"
+          className={`${SECTION_BAND_TONE} px-4 py-0`}
         >
-          <span className="inline-flex items-center gap-2">
-            <span aria-hidden className="h-2.5 w-0.5 bg-foreground/40" />
-            <span>{title}</span>
-          </span>
-        </td>
+          <SectionBandLabel title={title} />
+        </th>
       </tr>
       {rows.map(
         ({
@@ -1365,20 +1354,14 @@ function BomAndFormationTable({
 }) {
   const bomMinWidth =
     200 + (showExact ? 88 : 0) + 84 + 104 + (showLimit ? 88 : 0) + 92;
-  const bomColCount = 4 + (showExact ? 1 : 0) + (showLimit ? 1 : 0);
   const minWidth =
     plan.formation_lanes.length > 0 ? Math.max(bomMinWidth, 680) : bomMinWidth;
 
   return (
     <ScrollArea orientation="both" className="min-h-0 flex-1 bg-card">
       <div style={{ minWidth }} className="w-full bg-card">
-        <table
-          className={`${TABLE_CLASS} ${
-            plan.formation_lanes.length > 0
-              ? '[&_tbody>tr:last-child>td]:border-b-0'
-              : ''
-          }`}
-        >
+        <TableSectionHeading title="实体设备清单" />
+        <table className={TABLE_CLASS}>
         <colgroup>
           <col />
           {showExact && <col className="w-[88px]" />}
@@ -1387,9 +1370,8 @@ function BomAndFormationTable({
           {showLimit && <col className="w-[88px]" />}
           <col className="w-[92px]" />
         </colgroup>
-        <thead className={STICKY_THEAD_CLASS}>
-          <TableSectionHeaderRow colSpan={bomColCount} title="实体设备清单" />
-          <tr className="h-9">
+        <thead className={TABLE_HEAD_CLASS}>
+          <tr className="h-8">
             <th className={`${TH_CELL_CLASS} pl-4 pr-3`}>设备</th>
             {showExact && (
               <th className={`${TH_CELL_CLASS} px-3 text-right`}>理论台数</th>
@@ -1406,7 +1388,7 @@ function BomAndFormationTable({
           {plan.bom.map((entry) => (
             <tr
               key={entry.building}
-              className="h-9 bg-card transition-colors hover:bg-[#f8f9fb]"
+              className={DATA_ROW_CLASS}
             >
               <td className="h-9 overflow-hidden whitespace-nowrap py-0 pl-4 pr-3">
                 <div className="flex min-w-0 items-center gap-2">
@@ -1462,10 +1444,7 @@ function BomAndFormationTable({
 
       {plan.formation_lanes.length > 0 && (
         <>
-          <div
-            aria-hidden
-            className="h-2 w-full border-y border-border bg-background"
-          />
+          <TableSectionHeading title="明晦阵列" />
           <table className={TABLE_CLASS}>
             <colgroup>
               <col className="w-[120px]" />
@@ -1475,9 +1454,8 @@ function BomAndFormationTable({
             <col className="w-[104px]" />
             <col className="w-[120px]" />
           </colgroup>
-          <thead className={STICKY_THEAD_CLASS}>
-            <TableSectionHeaderRow colSpan={6} title="明晦阵列" />
-            <tr className="h-9">
+          <thead className={TABLE_HEAD_CLASS}>
+            <tr className="h-8">
               <th className={`${TH_CELL_CLASS} pl-4 pr-3`}>阵列</th>
               <th className={`${TH_CELL_CLASS} px-3`}>转化</th>
               <th className={`${TH_CELL_CLASS} px-3 text-right`}>
@@ -1502,7 +1480,7 @@ function BomAndFormationTable({
               return (
                 <tr
                   key={lane.building}
-                  className="h-9 bg-card transition-colors hover:bg-[#f8f9fb]"
+                  className={DATA_ROW_CLASS}
                 >
                   <td className="h-9 overflow-hidden whitespace-nowrap py-0 pl-4 pr-3">
                     <button
@@ -1581,18 +1559,16 @@ function ResourcesAndByproductsTable({ plan }: { plan: PlanResult }) {
   return (
     <ScrollArea orientation="both" className="min-h-0 flex-1 bg-card">
       <div style={{ minWidth: 580 }} className="w-full bg-card">
-        <table
-          className={`${TABLE_CLASS} [&_tbody>tr:last-child>td]:border-b-0`}
-        >
+        <TableSectionHeading title="自然资源消耗" />
+        <table className={TABLE_CLASS}>
         <colgroup>
           <col />
           <col className="w-[96px]" />
           <col className="w-[96px]" />
           <col className="w-[220px]" />
         </colgroup>
-        <thead className={STICKY_THEAD_CLASS}>
-          <TableSectionHeaderRow colSpan={4} title="自然资源消耗" />
-          <tr className="h-9">
+        <thead className={TABLE_HEAD_CLASS}>
+          <tr className="h-8">
             <th className={`${TH_CELL_CLASS} pl-4 pr-3`}>资源</th>
             <th className={`${TH_CELL_CLASS} px-3 text-right`}>消耗 (/m)</th>
             <th className={`${TH_CELL_CLASS} px-3 text-right`}>地区上限</th>
@@ -1605,7 +1581,7 @@ function ResourcesAndByproductsTable({ plan }: { plan: PlanResult }) {
             return (
               <tr
                 key={res.item}
-                className="h-9 bg-card transition-colors hover:bg-[#f8f9fb]"
+                className={DATA_ROW_CLASS}
               >
                 <td className="h-9 overflow-hidden whitespace-nowrap py-0 pl-4 pr-3">
                   <div className="flex min-w-0 items-center gap-2">
@@ -1673,25 +1649,19 @@ function ResourcesAndByproductsTable({ plan }: { plan: PlanResult }) {
         </tbody>
       </table>
 
-      <div
-        aria-hidden
-        className="h-2 w-full border-y border-border bg-background"
-      />
+      <TableSectionHeading title="未消纳副产物" />
       <table className={TABLE_CLASS}>
         <colgroup>
           <col />
           <col className="w-[120px]" />
         </colgroup>
-        <thead className={STICKY_THEAD_CLASS}>
-          <TableSectionHeaderRow colSpan={2} title="未消纳副产物" />
-          {plan.byproducts.length > 0 && (
-            <tr className="h-9">
-              <th className={`${TH_CELL_CLASS} pl-4 pr-3`}>副产物</th>
-              <th className={`${TH_CELL_CLASS} pl-3 pr-4 text-right`}>
-                净盈余 (/m)
-              </th>
-            </tr>
-          )}
+        <thead className={TABLE_HEAD_CLASS}>
+          <tr className="h-8">
+            <th className={`${TH_CELL_CLASS} pl-4 pr-3`}>副产物</th>
+            <th className={`${TH_CELL_CLASS} pl-3 pr-4 text-right`}>
+              净盈余 (/m)
+            </th>
+          </tr>
         </thead>
         <tbody>
           {plan.byproducts.length === 0 ? (
@@ -1707,7 +1677,7 @@ function ResourcesAndByproductsTable({ plan }: { plan: PlanResult }) {
             plan.byproducts.map((bp) => (
               <tr
                 key={bp.item}
-                className="h-9 bg-card transition-colors hover:bg-[#f8f9fb]"
+                className={DATA_ROW_CLASS}
               >
                 <td className="h-9 overflow-hidden whitespace-nowrap py-0 pl-4 pr-3">
                   <div className="flex min-w-0 items-center gap-2">

@@ -5,8 +5,6 @@
  */
 
 export const Z_LAYER = {
-  /** 表格内吸顶表头，高于普通行内控件但低于 HUD 与弹层。 */
-  STICKY_HEADER: 'z-10',
   /** 游戏主页与画布内的悬浮按钮或 HUD。 */
   HUD: 'z-20',
   /** 页面内下拉选择与工具面板 Popover。 */

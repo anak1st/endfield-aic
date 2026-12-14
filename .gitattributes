@@ -1,0 +1,2 @@
+# just 格式化器固定输出 LF；避免 Windows 自动换行让 just --fmt --check 误报
+justfile text eol=lf

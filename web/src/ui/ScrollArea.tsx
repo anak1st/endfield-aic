@@ -17,7 +17,7 @@ export const ScrollArea = React.forwardRef<
     className={cn('relative overflow-hidden', className)}
     {...props}
   >
-    {/* isolate 隔离内部 z-index，避免粘性表头压住外侧滚动条 */}
+    {/* isolate 隔离内部 z-index，避免滚动内容压住外侧滚动条 */}
     <ScrollAreaPrimitive.Viewport className="isolate h-full w-full rounded-[inherit]">
       {children}
     </ScrollAreaPrimitive.Viewport>
