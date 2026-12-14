@@ -76,35 +76,33 @@ export const DEFAULT_VISIBLE_COLUMNS: Record<OptionalColumnKey, boolean> = {
 };
 
 const HEAD_TABLE_CLASS =
-  'w-full table-fixed border-separate border-spacing-0 bg-[#f8f9fb] text-left text-xs';
+  'w-full table-fixed border-separate border-spacing-0 bg-[#f4f5f7] text-left text-xs';
 
 const TABLE_CLASS =
-  'w-full table-fixed border-separate border-spacing-0 bg-card text-left text-xs [&_tbody_td]:border-b [&_tbody_td]:border-border/60';
+  'w-full table-fixed border-separate border-spacing-0 bg-card text-left text-xs [&_tbody_td]:border-b [&_tbody_td]:border-border/55';
 
-const STICKY_THEAD_CLASS = `sticky top-0 ${Z_LAYER.STICKY_HEADER} bg-[#f8f9fb] text-3xs font-medium text-muted-foreground shadow-[0_1px_3px_rgba(20,22,25,0.06)]`;
+const STICKY_THEAD_CLASS = `sticky top-0 ${Z_LAYER.STICKY_HEADER} bg-[#f4f5f7] text-3xs font-medium text-muted-foreground`;
 
 const TH_CELL_CLASS =
-  'h-9 whitespace-nowrap border-b border-border bg-[#f8f9fb] py-0';
+  'h-9 whitespace-nowrap border-b border-border bg-[#f4f5f7] py-0';
 
 function TableSectionHeaderRow({
   colSpan,
   title,
-  countText,
 }: {
   colSpan: number;
   title: string;
-  countText: string;
 }) {
   return (
     <tr className="h-9">
       <th
         colSpan={colSpan}
-        className="h-9 whitespace-nowrap border-b border-border bg-[#f1f3f6] px-4 py-0 text-3xs font-semibold text-muted-foreground"
+        className="h-9 whitespace-nowrap border-b border-border bg-card px-4 py-0 text-xs font-semibold text-foreground"
       >
-        <div className="flex items-center justify-between">
+        <span className="inline-flex items-center gap-2">
+          <span aria-hidden className="h-3 w-0.5 bg-foreground/45" />
           <span>{title}</span>
-          <span className="font-mono opacity-75">{countText}</span>
-        </div>
+        </span>
       </th>
     </tr>
   );
@@ -531,7 +529,7 @@ function SummaryRecipeTable({
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-x-auto overflow-y-hidden bg-card">
       <div style={{ minWidth }} className="flex min-h-0 w-full flex-1 flex-col">
-        <div className="shrink-0 bg-[#f8f9fb] shadow-[0_1px_3px_rgba(20,22,25,0.06)]">
+        <div className="shrink-0 bg-[#f4f5f7]">
           <table className={HEAD_TABLE_CLASS}>
             {colGroup}
             <thead className="text-3xs font-medium text-muted-foreground">
@@ -950,7 +948,7 @@ function GroupedTreeTable({
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-x-auto overflow-y-hidden bg-card">
       <div style={{ minWidth }} className="flex min-h-0 w-full flex-1 flex-col">
-        <div className="shrink-0 bg-[#f8f9fb] shadow-[0_1px_3px_rgba(20,22,25,0.06)]">
+        <div className="shrink-0 bg-[#f4f5f7]">
           <table className={HEAD_TABLE_CLASS}>
             {colGroup}
             <thead className="text-3xs font-medium text-muted-foreground">
@@ -1029,7 +1027,6 @@ function GroupedTreeTable({
             <SectionRows
               key={group.key}
               title={group.title}
-              count={group.items.length}
               colSpan={visibleColCount}
               showLogistics={showLogistics}
               rows={rows}
@@ -1054,7 +1051,6 @@ function GroupedTreeTable({
 
 function SectionRows({
   title,
-  count,
   colSpan,
   showLogistics,
   rows,
@@ -1068,7 +1064,6 @@ function SectionRows({
   onToggleExternal,
 }: {
   title: string;
-  count: number;
   colSpan: number;
   showLogistics: boolean;
   rows: FlatTreeRow[];
@@ -1086,10 +1081,12 @@ function SectionRows({
       <tr className="h-9">
         <td
           colSpan={colSpan}
-          className="h-9 whitespace-nowrap !border-border bg-[#f1f3f6] px-4 py-0 text-3xs font-semibold text-muted-foreground"
+          className="h-9 whitespace-nowrap !border-border bg-[#fafbfc] px-4 py-0 text-3xs font-semibold text-foreground"
         >
-          <span>{title}</span>
-          <span className="font-mono ml-1.5 opacity-75">{count}</span>
+          <span className="inline-flex items-center gap-2">
+            <span aria-hidden className="h-2.5 w-0.5 bg-foreground/40" />
+            <span>{title}</span>
+          </span>
         </td>
       </tr>
       {rows.map(
@@ -1375,7 +1372,13 @@ function BomAndFormationTable({
   return (
     <ScrollArea orientation="both" className="min-h-0 flex-1 bg-card">
       <div style={{ minWidth }} className="w-full bg-card">
-        <table className={TABLE_CLASS}>
+        <table
+          className={`${TABLE_CLASS} ${
+            plan.formation_lanes.length > 0
+              ? '[&_tbody>tr:last-child>td]:border-b-0'
+              : ''
+          }`}
+        >
         <colgroup>
           <col />
           {showExact && <col className="w-[88px]" />}
@@ -1385,11 +1388,7 @@ function BomAndFormationTable({
           <col className="w-[92px]" />
         </colgroup>
         <thead className={STICKY_THEAD_CLASS}>
-          <TableSectionHeaderRow
-            colSpan={bomColCount}
-            title="实体设备清单"
-            countText={`${plan.bom.length} 类`}
-          />
+          <TableSectionHeaderRow colSpan={bomColCount} title="实体设备清单" />
           <tr className="h-9">
             <th className={`${TH_CELL_CLASS} pl-4 pr-3`}>设备</th>
             {showExact && (
@@ -1462,9 +1461,14 @@ function BomAndFormationTable({
       </table>
 
       {plan.formation_lanes.length > 0 && (
-        <table className={TABLE_CLASS}>
-          <colgroup>
-            <col className="w-[120px]" />
+        <>
+          <div
+            aria-hidden
+            className="h-2 w-full border-y border-border bg-background"
+          />
+          <table className={TABLE_CLASS}>
+            <colgroup>
+              <col className="w-[120px]" />
             <col />
             <col className="w-[92px]" />
             <col className="w-[96px]" />
@@ -1472,11 +1476,7 @@ function BomAndFormationTable({
             <col className="w-[120px]" />
           </colgroup>
           <thead className={STICKY_THEAD_CLASS}>
-            <TableSectionHeaderRow
-              colSpan={6}
-              title="明晦阵列"
-              countText={`${plan.formation_lanes.length} 类`}
-            />
+            <TableSectionHeaderRow colSpan={6} title="明晦阵列" />
             <tr className="h-9">
               <th className={`${TH_CELL_CLASS} pl-4 pr-3`}>阵列</th>
               <th className={`${TH_CELL_CLASS} px-3`}>转化</th>
@@ -1567,7 +1567,8 @@ function BomAndFormationTable({
               );
             })}
           </tbody>
-        </table>
+          </table>
+        </>
       )}
       </div>
     </ScrollArea>
@@ -1580,7 +1581,9 @@ function ResourcesAndByproductsTable({ plan }: { plan: PlanResult }) {
   return (
     <ScrollArea orientation="both" className="min-h-0 flex-1 bg-card">
       <div style={{ minWidth: 580 }} className="w-full bg-card">
-        <table className={TABLE_CLASS}>
+        <table
+          className={`${TABLE_CLASS} [&_tbody>tr:last-child>td]:border-b-0`}
+        >
         <colgroup>
           <col />
           <col className="w-[96px]" />
@@ -1588,11 +1591,7 @@ function ResourcesAndByproductsTable({ plan }: { plan: PlanResult }) {
           <col className="w-[220px]" />
         </colgroup>
         <thead className={STICKY_THEAD_CLASS}>
-          <TableSectionHeaderRow
-            colSpan={4}
-            title="自然资源消耗"
-            countText={`${plan.resources.length} 项`}
-          />
+          <TableSectionHeaderRow colSpan={4} title="自然资源消耗" />
           <tr className="h-9">
             <th className={`${TH_CELL_CLASS} pl-4 pr-3`}>资源</th>
             <th className={`${TH_CELL_CLASS} px-3 text-right`}>消耗 (/m)</th>
@@ -1674,17 +1673,17 @@ function ResourcesAndByproductsTable({ plan }: { plan: PlanResult }) {
         </tbody>
       </table>
 
+      <div
+        aria-hidden
+        className="h-2 w-full border-y border-border bg-background"
+      />
       <table className={TABLE_CLASS}>
         <colgroup>
           <col />
           <col className="w-[120px]" />
         </colgroup>
         <thead className={STICKY_THEAD_CLASS}>
-          <TableSectionHeaderRow
-            colSpan={2}
-            title="未消纳副产物"
-            countText={`${plan.byproducts.length} 项`}
-          />
+          <TableSectionHeaderRow colSpan={2} title="未消纳副产物" />
           {plan.byproducts.length > 0 && (
             <tr className="h-9">
               <th className={`${TH_CELL_CLASS} pl-4 pr-3`}>副产物</th>

@@ -23,7 +23,7 @@ use crate::cache::BlueprintCache;
 /// 服务端共享配置态。
 #[derive(Debug)]
 pub struct AppState {
-    /// 可读写数据根目录（内部蓝图默认位于 `<data_dir>/blueprints/<region>/`）。
+    /// 可读写数据根目录（内置蓝图位于 `<data_dir>/blueprints/builtin/`，用户蓝图位于 `<data_dir>/blueprints/user/`）。
     pub data_dir: PathBuf,
     /// 可选的随包只读默认资源目录（打包桌面端等环境用于恢复覆盖本地默认数据）。
     pub bundled_dir: Option<PathBuf>,
@@ -46,9 +46,19 @@ impl AppState {
         }
     }
 
-    /// 返回数据目录下的蓝图子目录路径。
+    /// 返回数据目录下的蓝图总目录路径。
     pub fn blueprints_dir(&self) -> PathBuf {
         self.data_dir.join("blueprints")
+    }
+
+    /// 返回内置蓝图目录路径（`<data_dir>/blueprints/builtin`）。
+    pub fn builtin_blueprints_dir(&self) -> PathBuf {
+        self.blueprints_dir().join("builtin")
+    }
+
+    /// 返回用户蓝图目录路径（`<data_dir>/blueprints/user`）。
+    pub fn user_blueprints_dir(&self) -> PathBuf {
+        self.blueprints_dir().join("user")
     }
 
     /// 当配置了有效且不同于 `data_dir` 的随包资源目录时返回其路径，避免开发态自我覆盖。
@@ -258,9 +268,9 @@ mod tests {
             std::process::id(),
             line!()
         ));
-        let wuling_src = workspace_root().join("blueprints/wuling");
-        let wuling_dst = dir.join("blueprints/wuling");
-        let valley_dst = dir.join("blueprints/valley_iv");
+        let wuling_src = workspace_root().join("blueprints/builtin/wuling");
+        let wuling_dst = dir.join("blueprints/builtin/wuling");
+        let valley_dst = dir.join("blueprints/builtin/valley_iv");
         fs::create_dir_all(&wuling_dst).expect("创建临时武陵目录失败");
         fs::create_dir_all(&valley_dst).expect("创建临时谷地目录失败");
         for entry in fs::read_dir(&wuling_src).expect("读取武陵蓝图失败") {
@@ -396,15 +406,15 @@ mod tests {
         ));
         let bundled = base.join("bundled");
         let data = base.join("data");
-        let bundled_wuling = bundled.join("blueprints/wuling");
-        let data_wuling = data.join("blueprints/wuling");
-        let user_dir = data.join("user_blueprints");
+        let bundled_wuling = bundled.join("blueprints/builtin/wuling");
+        let data_wuling = data.join("blueprints/builtin/wuling");
+        let user_dir = data.join("blueprints/user");
 
         fs::create_dir_all(&bundled_wuling).unwrap();
         fs::create_dir_all(&data_wuling).unwrap();
         fs::create_dir_all(&user_dir).unwrap();
 
-        let src_city = workspace_root().join("blueprints/wuling/city.json");
+        let src_city = workspace_root().join("blueprints/builtin/wuling/city.json");
         fs::copy(&src_city, bundled_wuling.join("city.json")).unwrap();
         // 模拟本地被用户修改/旧版本覆盖的内置蓝图与额外的用户自建蓝图
         fs::write(data_wuling.join("city.json"), "{ invalid json").unwrap();
@@ -453,6 +463,30 @@ mod tests {
         )
         .unwrap();
         assert_eq!(restore_json["files_written"], 1);
+        assert_eq!(restore_json["direct_source"], false);
+
+        // 未配置随包源时也应直接返回 200（仅清空缓存，不报错）
+        let direct_app = build_router(AppState::new(data.clone()));
+        let direct_resp = direct_app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/data/restore")
+                    .header("content-type", "application/json")
+                    .body(Body::from("{}"))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(direct_resp.status(), StatusCode::OK);
+        let direct_json: Value = serde_json::from_slice(
+            &to_bytes(direct_resp.into_body(), 1024 * 1024)
+                .await
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(direct_json["direct_source"], true);
+        assert_eq!(direct_json["files_written"], 0);
 
         // 恢复后应能正常读取蓝图，且自带 builtin 来源和图标；用户目录文件完好保留
         let list_resp = app

@@ -38,7 +38,7 @@ clippy:
 test:
     cargo test --workspace
 
-# 运行 aic-cli（例：just cli data items 电池、just cli bp check blueprints/wuling）
+# 运行 aic-cli（例：just cli data items 电池、just cli bp check blueprints/builtin/wuling）
 [group('01 开发')]
 cli *args:
     cargo run -p aic-cli -- {{ args }}

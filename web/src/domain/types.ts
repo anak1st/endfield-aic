@@ -349,6 +349,7 @@ export interface BundledDataStatus {
 export interface RestoreDataResponse {
   restored_scopes: string[];
   files_written: number;
+  direct_source?: boolean;
 }
 
 export interface BlueprintRegionSummary {

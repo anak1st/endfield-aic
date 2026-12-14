@@ -1,8 +1,7 @@
-//! 随包内置数据状态查询与覆盖恢复接口。
+//! 随包内置数据同步与覆盖恢复接口。
 //!
-//! 用于桌面端等“打包只读资源与本地可读写目录分离”的运行环境：
-//! 将随包携带的默认数据（如内置蓝图，及后续其他预设数据）按同路径覆盖回 `data_dir`，
-//! 同时保留用户额外自建或放在独立用户目录中的文件。
+//! 桌面端在每次启动及用户手动点击恢复时，直接将随包内置目录覆盖写入 `data_dir`，
+//! 不做文件差异比对；用户自建数据存放在独立目录中，不受覆盖影响。
 
 use std::fs;
 use std::io;
@@ -16,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::AppState;
 use crate::error::ApiError;
 
-/// 支持从随包资源恢复的数据作用域定义。
+/// 支持从随包资源直接覆盖同步的数据作用域定义。
 struct BundledScopeDef {
     id: &'static str,
     name: &'static str,
@@ -24,15 +23,15 @@ struct BundledScopeDef {
     description: &'static str,
 }
 
-/// 当前支持的随包可恢复数据清单；新增其他内置数据时直接在此追加条目即可。
+/// 当前随包内置数据清单；后续新增内置数据时直接在此追加条目。
 const BUNDLED_SCOPES: &[BundledScopeDef] = &[BundledScopeDef {
     id: "blueprints",
     name: "内置蓝图",
-    rel_dir: "blueprints",
-    description: "用随包携带的内置蓝图覆盖本地同名文件，不删除用户自建蓝图。",
+    rel_dir: "blueprints/builtin",
+    description: "用随包携带的内置蓝图覆盖本地 blueprints/builtin，不改动 blueprints/user。",
 }];
 
-/// 单个随包数据作用域的可用状态。
+/// 单个随包数据作用域的状态。
 #[derive(Debug, Serialize)]
 pub struct BundledScopeStatus {
     /// 作用域标识（如 `blueprints`）。
@@ -41,7 +40,7 @@ pub struct BundledScopeStatus {
     pub name: &'static str,
     /// 恢复范围说明。
     pub description: &'static str,
-    /// 当前随包源中是否存在该作用域目录。
+    /// 随包目录中是否包含该作用域。
     pub available: bool,
     /// 随包目录中的文件数量。
     pub file_count: usize,
@@ -50,16 +49,16 @@ pub struct BundledScopeStatus {
 /// 本地数据与随包资源状态响应。
 #[derive(Debug, Serialize)]
 pub struct BundledDataStatus {
-    /// 是否配置了独立于 `data_dir` 的随包只读资源目录。
+    /// 是否配置了独立于 `data_dir` 的随包资源目录。
     pub has_bundled_source: bool,
-    /// 各内置数据作用域的明细状态。
+    /// 各内置数据作用域状态。
     pub scopes: Vec<BundledScopeStatus>,
 }
 
 /// 覆盖恢复请求体。
 #[derive(Debug, Default, Deserialize)]
 pub struct RestoreDataRequest {
-    /// 指定需要恢复的作用域列表；为空时恢复全部可用作用域。
+    /// 指定恢复的作用域列表；为空时恢复全部可用作用域。
     #[serde(default)]
     pub scopes: Vec<String>,
 }
@@ -67,10 +66,28 @@ pub struct RestoreDataRequest {
 /// 覆盖恢复结果响应。
 #[derive(Debug, Serialize)]
 pub struct RestoreDataResponse {
-    /// 实际执行恢复的作用域标识列表。
+    /// 实际执行覆盖的作用域列表。
     pub restored_scopes: Vec<&'static str>,
     /// 本次覆盖写入的文件总数。
     pub files_written: usize,
+    /// 当前是否直接运行在源数据目录上（无需文件自覆盖，仅刷新缓存）。
+    pub direct_source: bool,
+}
+
+/// 将随包目录中的全部内置数据直接覆盖写入 `data_dir`（不做存在性或差异比对）。
+pub fn sync_bundled_to_data_dir(bundled_dir: &Path, data_dir: &Path) -> io::Result<usize> {
+    if same_dir(bundled_dir, data_dir) {
+        return Ok(0);
+    }
+    let mut written = 0usize;
+    for def in BUNDLED_SCOPES {
+        let src = bundled_dir.join(def.rel_dir);
+        if src.is_dir() {
+            let dst = data_dir.join(def.rel_dir);
+            written += copy_dir_overwrite(&src, &dst)?;
+        }
+    }
+    Ok(written)
 }
 
 /// `GET /api/data/status`：查询随包资源可用状态与各作用域文件数。
@@ -113,7 +130,7 @@ pub async fn get_data_status(
     Ok(Json(status))
 }
 
-/// `POST /api/data/restore`：从随包资源目录覆盖恢复本地内置数据，并失效相关内存缓存。
+/// `POST /api/data/restore`：直接将随包内置数据覆盖写入 `data_dir` 并清空缓存；若直读源目录则仅刷新缓存。
 pub async fn restore_bundled_data(
     State(state): State<Arc<AppState>>,
     payload: Option<Json<RestoreDataRequest>>,
@@ -121,9 +138,20 @@ pub async fn restore_bundled_data(
     let requested_scopes = payload.map(|p| p.0.scopes).unwrap_or_default();
 
     let response = tokio::task::spawn_blocking(move || {
-        let bundled_root = state.distinct_bundled_dir().ok_or_else(|| {
-            ApiError::BadRequest("当前运行环境未配置独立的随包资源目录，无需覆盖本地数据".into())
-        })?;
+        for id in &requested_scopes {
+            if !BUNDLED_SCOPES.iter().any(|d| d.id == id) {
+                return Err(ApiError::BadRequest(format!("未知的数据作用域：{id}")));
+            }
+        }
+
+        let Some(bundled_root) = state.distinct_bundled_dir() else {
+            state.blueprint_cache.clear();
+            return Ok(RestoreDataResponse {
+                restored_scopes: Vec::new(),
+                files_written: 0,
+                direct_source: true,
+            });
+        };
 
         let selected: Vec<&BundledScopeDef> = if requested_scopes.is_empty() {
             BUNDLED_SCOPES
@@ -153,12 +181,6 @@ pub async fn restore_bundled_data(
             list
         };
 
-        if selected.is_empty() {
-            return Err(ApiError::NotFound(
-                "随包资源目录中未找到可恢复的数据".into(),
-            ));
-        }
-
         let mut restored_scopes = Vec::with_capacity(selected.len());
         let mut files_written = 0usize;
 
@@ -166,23 +188,29 @@ pub async fn restore_bundled_data(
             let src = bundled_root.join(def.rel_dir);
             let dst = state.data_dir.join(def.rel_dir);
             let count = copy_dir_overwrite(&src, &dst)
-                .map_err(|err| ApiError::Internal(format!("恢复 {} 失败：{err}", def.name)))?;
+                .map_err(|err| ApiError::Internal(format!("覆盖 {} 失败：{err}", def.name)))?;
             files_written += count;
             restored_scopes.push(def.id);
-            if def.id == "blueprints" {
-                state.blueprint_cache.clear();
-            }
         }
+        state.blueprint_cache.clear();
 
         Ok(RestoreDataResponse {
             restored_scopes,
             files_written,
+            direct_source: false,
         })
     })
     .await
     .map_err(|err| ApiError::Internal(format!("覆盖恢复任务异常中断：{err}")))??;
 
     Ok(Json(response))
+}
+
+fn same_dir(a: &Path, b: &Path) -> bool {
+    match (fs::canonicalize(a), fs::canonicalize(b)) {
+        (Ok(ca), Ok(cb)) => ca == cb,
+        _ => a == b,
+    }
 }
 
 fn count_files_recursive(dir: &Path) -> io::Result<usize> {
@@ -199,7 +227,7 @@ fn count_files_recursive(dir: &Path) -> io::Result<usize> {
     Ok(total)
 }
 
-/// 递归复制目录并覆盖同名文件，保留目标目录中用户额外新增的文件。
+/// 递归复制目录并直接覆盖同名文件，保留目标目录中用户额外新增的文件。
 fn copy_dir_overwrite(src: &Path, dst: &Path) -> io::Result<usize> {
     fs::create_dir_all(dst)?;
     let mut written = 0usize;

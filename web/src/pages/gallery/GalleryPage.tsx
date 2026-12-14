@@ -102,18 +102,8 @@ export function GalleryPage() {
           onValueChange={(value) => setTab(value as GalleryTab)}
         >
           <TabsList>
-            <TabsTrigger value="buildings" className="gap-2">
-              <span>建筑</span>
-              <span className="font-mono text-xs text-muted-foreground">
-                {BUILDINGS.length}
-              </span>
-            </TabsTrigger>
-            <TabsTrigger value="items" className="gap-2">
-              <span>物品</span>
-              <span className="font-mono text-xs text-muted-foreground">
-                {ITEMS.length}
-              </span>
-            </TabsTrigger>
+            <TabsTrigger value="buildings">建筑</TabsTrigger>
+            <TabsTrigger value="items">物品</TabsTrigger>
           </TabsList>
         </Tabs>
 

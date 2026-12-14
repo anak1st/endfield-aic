@@ -301,38 +301,10 @@ export function PlanPage() {
           onValueChange={(v) => setTab(v as AnalysisTab)}
         >
           <TabsList>
-            <TabsTrigger value="summary" className="gap-1.5">
-              <span>配方汇总</span>
-              {plan && (
-                <span className="font-mono text-3xs text-muted-foreground">
-                  {plan.recipes.length}
-                </span>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="tree" className="gap-1.5">
-              <span>依赖树</span>
-              {plan && (
-                <span className="font-mono text-3xs text-muted-foreground">
-                  {plan.tree_roots.length}
-                </span>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="bom" className="gap-1.5">
-              <span>设备清单</span>
-              {plan && (
-                <span className="font-mono text-3xs text-muted-foreground">
-                  {plan.bom.length}
-                </span>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="resources" className="gap-1.5">
-              <span>资源与副产</span>
-              {plan && (
-                <span className="font-mono text-3xs text-muted-foreground">
-                  {plan.resources.length}
-                </span>
-              )}
-            </TabsTrigger>
+            <TabsTrigger value="summary">配方汇总</TabsTrigger>
+            <TabsTrigger value="tree">依赖树</TabsTrigger>
+            <TabsTrigger value="bom">设备清单</TabsTrigger>
+            <TabsTrigger value="resources">资源与副产</TabsTrigger>
           </TabsList>
         </Tabs>
       </PageHeader>
@@ -381,13 +353,8 @@ export function PlanPage() {
 
               {/* 2. 目标产物列表 + 搜索式添加目标 */}
               <section className="space-y-2.5 p-3.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-3xs font-semibold text-muted-foreground">
-                    目标产物
-                  </span>
-                  <span className="font-mono text-3xs text-muted-foreground">
-                    {targets.length} 项
-                  </span>
+                <div className="text-3xs font-semibold text-muted-foreground">
+                  目标产物
                 </div>
 
                 <div className="space-y-1.5">

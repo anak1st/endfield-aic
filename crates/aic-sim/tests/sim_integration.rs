@@ -14,6 +14,7 @@ fn blueprint_path(region: &str, zone: &str) -> PathBuf {
         .and_then(|p| p.parent())
         .expect("无法定位工作区根目录")
         .join("blueprints")
+        .join("builtin")
         .join(region)
         .join(format!("{zone}.json"))
 }

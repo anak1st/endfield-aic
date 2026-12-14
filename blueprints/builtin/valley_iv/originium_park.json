@@ -1790,15 +1790,15 @@
     "conduits": []
   },
   "info": {
-    "name": "谷地通道 · 柑实罐头产线",
+    "name": "源石研究园 · 精选柑实罐头",
     "icon": {
-      "item": "citrome_canned_b"
+      "item": "citrome_canned_a"
     },
-    "description": "面向谷地副基地的种植、粉料加工与灌装产线模板。",
+    "description": "四号谷地副基地模板：由蓝铁矿、柑实与砂叶加工产出精选柑实罐头（6/min）。",
     "tags": [
       "四号谷地",
       "副基地",
-      "灌装"
+      "精选柑实罐头"
     ]
   },
   "requirements": {

@@ -3,7 +3,7 @@
 //! 运行机制：
 //! 1. 解析统一的可读写数据目录 `data_dir`：
 //!    - 若设置环境变量 `AIC_DATA_DIR` 则优先使用；
-//!    - 打包安装态使用当前操作系统的标准应用数据目录（`app_data_dir`），并在首次启动时将随包默认蓝图拷贝入内；
+//!    - 打包安装态使用当前操作系统的标准应用数据目录，并在每次启动时将随包默认数据直接覆盖写入；
 //!    - 源码开发态直接回退使用仓库根目录；
 //! 2. 在进程内绑定 `127.0.0.1:0` 随机空闲端口并启动 `aic-server`（同时提供 `/api/*` 与静态前端）；
 //! 3. 打开指向该本地服务地址的原生窗口，应用关闭时进程内服务随主进程一并干净退出。
@@ -12,38 +12,15 @@
 
 use std::net::TcpListener as StdTcpListener;
 use std::path::{Path, PathBuf};
-use std::{env, fs, io};
+use std::{env, fs};
 
+use aic_server::routes::data::sync_bundled_to_data_dir;
 use aic_server::{AppState, build_router_with_web};
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
 
-/// 递归复制目录（仅在目标文件尚不存在时写入，避免覆盖用户已编辑的数据）。
-fn seed_dir_if_missing(src: &Path, dst: &Path) -> io::Result<()> {
-    fs::create_dir_all(dst)?;
-    for entry in fs::read_dir(src)? {
-        let entry = entry?;
-        let src_path = entry.path();
-        let dst_path = dst.join(entry.file_name());
-        if src_path.is_dir() {
-            seed_dir_if_missing(&src_path, &dst_path)?;
-        } else if !dst_path.exists() {
-            fs::copy(&src_path, &dst_path)?;
-        }
-    }
-    Ok(())
-}
-
-/// 判断目录是否不存在或为空目录（兼容旧版曾预建空 `blueprints/` 目录的场景）。
-fn is_missing_or_empty_dir(path: &Path) -> bool {
-    match fs::read_dir(path) {
-        Ok(mut entries) => entries.next().is_none(),
-        Err(_) => true,
-    }
-}
-
-/// 定位前端静态构建产物目录（开发态固定直读仓库 `web/dist`，安装态优先随包 `web_dist`）。
+/// 定位前端静态构建产物目录（开发态直读仓库 `web/dist`，安装态优先随包 `web_dist`）。
 fn resolve_web_dir(resource_dir: Option<&Path>) -> PathBuf {
     let repo_web_dist = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../web/dist");
     if cfg!(debug_assertions) {
@@ -58,12 +35,9 @@ fn resolve_web_dir(resource_dir: Option<&Path>) -> PathBuf {
     repo_web_dist
 }
 
-/// 解析统一的可读写数据根目录 `data_dir`，并在安装态首次启动（或目录为空）时初始化内置蓝图种子。
+/// 解析数据根目录 `data_dir`，并在安装态每次启动时直接将随包内置数据覆盖写入。
 fn resolve_data_dir(resource_dir: Option<&Path>, app_data_dir: Option<&Path>) -> PathBuf {
     let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
-    let bundled_blueprints = resource_dir
-        .map(|r| r.join("blueprints"))
-        .filter(|p| p.is_dir());
 
     let data_dir = if let Some(override_dir) = env::var("AIC_DATA_DIR")
         .ok()
@@ -78,24 +52,22 @@ fn resolve_data_dir(resource_dir: Option<&Path>, app_data_dir: Option<&Path>) ->
         repo_root
     };
 
-    if let Err(err) = fs::create_dir_all(&data_dir) {
-        tracing::warn!("创建数据目录失败（{}）：{err}", data_dir.display());
+    if let Err(err) = fs::create_dir_all(data_dir.join("blueprints/user")) {
+        tracing::warn!(
+            "创建用户蓝图目录失败（{}）：{err}",
+            data_dir.join("blueprints/user").display()
+        );
     }
 
-    // 安装态首次启动（或目标 blueprints 为空目录）时，从随包默认资源初始化一份可写副本。
     if !cfg!(debug_assertions)
-        && let Some(src_blueprints) = bundled_blueprints
+        && let Some(res_dir) = resource_dir
+        && let Err(err) = sync_bundled_to_data_dir(res_dir, &data_dir)
     {
-        let dst_blueprints = data_dir.join("blueprints");
-        if is_missing_or_empty_dir(&dst_blueprints)
-            && let Err(err) = seed_dir_if_missing(&src_blueprints, &dst_blueprints)
-        {
-            tracing::warn!(
-                "初始化默认蓝图至数据目录失败（{} -> {}）：{err}",
-                src_blueprints.display(),
-                dst_blueprints.display()
-            );
-        }
+        tracing::warn!(
+            "覆盖同步随包默认数据至数据目录失败（{} -> {}）：{err}",
+            res_dir.display(),
+            data_dir.display()
+        );
     }
 
     data_dir

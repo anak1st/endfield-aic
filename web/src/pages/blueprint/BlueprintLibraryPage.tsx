@@ -167,13 +167,6 @@ export function BlueprintLibraryPage() {
     (sum, region) => sum + region.bases.length,
     0,
   );
-  const builtinCount = availableRegions.reduce(
-    (sum, region) =>
-      sum +
-      region.bases.filter((b) => (b.source ?? 'builtin') === 'builtin').length,
-    0,
-  );
-  const userCount = totalBases - builtinCount;
   const filteredRegions = availableRegions
     .map((region) => ({
       ...region,
@@ -199,7 +192,7 @@ export function BlueprintLibraryPage() {
     ? [
         {
           label: '来源',
-          value: selectedSource === 'user' ? '用户自建' : '内置（可修改）',
+          value: selectedSource === 'user' ? '用户自建' : '内置（只读）',
         },
         { label: '地区', value: selectedRegion?.name ?? selectedBase.zone_name },
         { label: '区域标识', value: selectedBase.zone, mono: true },
@@ -257,24 +250,9 @@ export function BlueprintLibraryPage() {
           onValueChange={(v) => setSourceFilter(v as SourceFilter)}
         >
           <TabsList>
-            <TabsTrigger value="all" className="gap-1.5">
-              <span>全部</span>
-              <span className="font-mono text-3xs text-muted-foreground">
-                {totalBases}
-              </span>
-            </TabsTrigger>
-            <TabsTrigger value="builtin" className="gap-1.5">
-              <span>内置</span>
-              <span className="font-mono text-3xs text-muted-foreground">
-                {builtinCount}
-              </span>
-            </TabsTrigger>
-            <TabsTrigger value="user" className="gap-1.5">
-              <span>用户</span>
-              <span className="font-mono text-3xs text-muted-foreground">
-                {userCount}
-              </span>
-            </TabsTrigger>
+            <TabsTrigger value="all">全部</TabsTrigger>
+            <TabsTrigger value="builtin">内置</TabsTrigger>
+            <TabsTrigger value="user">用户</TabsTrigger>
           </TabsList>
         </Tabs>
       </PageHeader>
@@ -308,9 +286,6 @@ export function BlueprintLibraryPage() {
                   <header className="mb-3 flex items-center gap-2">
                     <span className="text-xs font-semibold text-foreground">
                       {region.name}
-                    </span>
-                    <span className="font-mono text-3xs text-muted-foreground">
-                      {region.bases.length} 蓝图
                     </span>
                     <Badge
                       variant={region.supports_pipes ? 'outline' : 'secondary'}

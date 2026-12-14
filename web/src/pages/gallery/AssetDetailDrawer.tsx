@@ -236,10 +236,7 @@ export function AssetDetailDrawer({
 
               <KVGrid entries={buildingSpecs} />
 
-              <Section
-                title="RECIPE // 可执行配方"
-                count={buildingRecipes.length}
-              >
+              <Section title="RECIPE // 可执行配方">
                 <RecipeList
                   key={building.id}
                   recipes={buildingRecipes}
@@ -254,7 +251,7 @@ export function AssetDetailDrawer({
               </Section>
 
               {building.ports.length > 0 && (
-                <Section title="PORTS // 物理端口" count={building.ports.length}>
+                <Section title="PORTS // 物理端口">
                   <PortGroups ports={building.ports} variant="sidebar" />
                 </Section>
               )}

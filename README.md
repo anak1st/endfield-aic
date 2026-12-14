@@ -30,9 +30,9 @@ just cli data regions
 just cli plan plans/wuling_graduation.toml
 
 # 蓝图校验、终端预览与仿真
-just cli bp check blueprints/wuling
-just cli bp preview blueprints/wuling
-just cli-release bp sim blueprints/wuling --duration 24h --save-out wuling_24h.save.json
+just cli bp check blueprints/builtin/wuling
+just cli bp preview blueprints/builtin/wuling
+just cli-release bp sim blueprints/builtin/wuling --duration 24h --save-out wuling_24h.save.json
 
 # 本地启动网页版（两个终端分别运行）
 just server
@@ -72,7 +72,7 @@ endfield-aic/
 │   ├── aic-blueprint/  # 蓝图格式、落位、提取与地区装配
 │   ├── aic-cli/        # 命令行入口（data / plan / blueprint / sim）
 │   └── aic-server/     # 本地 HTTP 接口与静态网页托管
-├── blueprints/         # 内置地区蓝图文件
+├── blueprints/         # 蓝图目录（builtin/ 内置只读预设，user/ 用户自建）
 ├── plans/              # 产线规划 TOML 示例配置
 ├── web/                # React + PixiJS 前端界面
 ├── desktop/            # Tauri 2 桌面安装包壳

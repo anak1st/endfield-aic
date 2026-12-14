@@ -1790,15 +1790,15 @@
     "conduits": []
   },
   "info": {
-    "name": "源石研究园 · 晶瓶与零件产线",
+    "name": "供能高地 · 精选柑实罐头",
     "icon": {
-      "item": "cryston_bottle"
+      "item": "citrome_canned_a"
     },
-    "description": "面向谷地副基地的矿物精炼、塑型与装瓶产线模板。",
+    "description": "四号谷地副基地模板：由蓝铁矿、柑实与砂叶加工产出精选柑实罐头（6/min）。",
     "tags": [
       "四号谷地",
       "副基地",
-      "塑型装瓶"
+      "精选柑实罐头"
     ]
   },
   "requirements": {

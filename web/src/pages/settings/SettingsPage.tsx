@@ -40,7 +40,7 @@ export function SettingsPage() {
   const [restoring, setRestoring] = useState(false);
   const [restoreState, setRestoreState] = useState<
     | { status: 'idle' }
-    | { status: 'ok'; files: number; at: string }
+    | { status: 'ok'; files: number; directSource: boolean; at: string }
     | { status: 'err'; message: string }
   >({ status: 'idle' });
 
@@ -79,6 +79,7 @@ export function SettingsPage() {
       setRestoreState({
         status: 'ok',
         files: res.files_written,
+        directSource: Boolean(res.direct_source),
         at: new Date().toLocaleTimeString('zh-CN', { hour12: false }),
       });
       setConfirmOpen(false);
@@ -95,16 +96,10 @@ export function SettingsPage() {
 
   const availableScopes =
     dataStatus?.scopes.filter((scope) => scope.available) ?? [];
-  const canRestore =
-    Boolean(dataStatus?.has_bundled_source) && availableScopes.length > 0;
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
-      <PageHeader
-        backLabel={backLabel}
-        onBack={onBack}
-        title="设置"
-      />
+      <PageHeader backLabel={backLabel} onBack={onBack} title="设置" />
 
       <ScrollArea className="flex-1">
         <div className="mx-auto max-w-2xl space-y-4 p-6">
@@ -113,7 +108,7 @@ export function SettingsPage() {
               本地数据与内置资源
             </h2>
             <p className="mt-1 text-xs text-muted-foreground">
-              更新桌面端安装包或手动调整本地目录后，可刷新缓存，或用随包资源覆盖本地默认数据。
+              桌面端每次启动会自动将随包内置数据覆盖写入本地；运行期间也可手动刷新缓存或立即重新覆盖恢复。
             </p>
 
             <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -132,13 +127,9 @@ export function SettingsPage() {
               <Button
                 size="default"
                 variant="outline"
-                disabled={!canRestore || restoring}
+                disabled={restoring}
                 onClick={() => setConfirmOpen(true)}
-                title={
-                  canRestore
-                    ? '用随包资源覆盖本地同名内置数据'
-                    : '当前运行环境直接读取工作区目录，无需覆盖'
-                }
+                title="用随包内置资源直接覆盖本地对应目录"
               >
                 <RotateCcw
                   className={`h-3.5 w-3.5 ${restoring ? 'animate-spin' : ''}`}
@@ -158,7 +149,9 @@ export function SettingsPage() {
               )}
               {restoreState.status === 'ok' && (
                 <span className="font-mono text-2xs text-emerald-700">
-                  已覆盖 {restoreState.files} 份默认文件 ({restoreState.at})
+                  {restoreState.directSource
+                    ? `当前直读源目录，已清空并重载缓存 (${restoreState.at})`
+                    : `已覆盖 ${restoreState.files} 份随包文件 (${restoreState.at})`}
                 </span>
               )}
               {restoreState.status === 'err' && (
@@ -173,7 +166,7 @@ export function SettingsPage() {
                 {dataStatus.has_bundled_source ? (
                   <div className="space-y-1.5">
                     <div className="text-3xs font-medium text-muted-foreground">
-                      随包可恢复项（仅覆盖同名内置文件，保留用户自建内容）
+                      随包内置作用域（覆盖写入本地内置目录，保留用户自建文件）
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {dataStatus.scopes.map((scope) => (
@@ -184,8 +177,12 @@ export function SettingsPage() {
                           <span className="font-medium text-foreground">
                             {scope.name}
                           </span>
-                          <Badge variant={scope.available ? 'secondary' : 'outline'}>
-                            {scope.available ? `${scope.file_count} 份` : '无资源'}
+                          <Badge
+                            variant={scope.available ? 'secondary' : 'outline'}
+                          >
+                            {scope.available
+                              ? `${scope.file_count} 份`
+                              : '无资源'}
                           </Badge>
                         </div>
                       ))}
@@ -193,7 +190,7 @@ export function SettingsPage() {
                   </div>
                 ) : (
                   <p className="text-2xs text-muted-foreground">
-                    当前服务直接读取工作区或未配置独立随包资源目录，内置数据已与本地一致。
+                    当前服务直接读取工作区或未配置独立随包目录；点击「恢复随包默认数据」将清空服务端缓存并重新扫描。
                   </p>
                 )}
               </div>
@@ -224,7 +221,9 @@ export function SettingsPage() {
                   覆盖恢复随包默认数据
                 </Dialog.Title>
                 <Dialog.Description className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                  将使用安装包自带的最新资源覆盖本地同名默认文件，如果你曾修改过内置蓝图，这些修改会被还原；用户自建数据不会被删除。
+                  {dataStatus?.has_bundled_source
+                    ? '将直接把随包携带的最新内置数据覆盖写入本地对应目录并清空缓存；用户自建数据不会被删除。'
+                    : '当前服务未配置独立随包目录（或直读工作区目录），点击确认将清空服务端缓存并重新加载本地数据。'}
                 </Dialog.Description>
                 {availableScopes.length > 0 && (
                   <ul className="mt-3 space-y-1 border-t border-border pt-2.5 text-2xs text-foreground">
@@ -259,7 +258,7 @@ export function SettingsPage() {
                 disabled={restoring}
                 onClick={() => void handleRestore()}
               >
-                {restoring ? '正在覆盖...' : '确认覆盖恢复'}
+                {restoring ? '正在恢复...' : '确认恢复'}
               </Button>
             </div>
           </Dialog.Content>

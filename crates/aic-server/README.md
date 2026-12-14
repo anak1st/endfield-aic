@@ -11,8 +11,8 @@
 ## 当前接口
 
 - `GET /api/health`：存活检查
-- `GET /api/blueprints`：扫描 `<data-dir>/blueprints` 返回地区与基地摘要（按目录指纹缓存，单区损坏不影响其他地区）
+- `GET /api/blueprints`：扫描 `<data-dir>/blueprints/builtin`（及预留 `blueprints/user`）返回地区与基地摘要（按目录指纹缓存，单区损坏不影响其他地区）
 - `GET /api/blueprints/{region}`：返回指定地区的装配存档与校验报告
 - `POST /api/plan`：按目标产速、配方覆写与已有库存求解产线规划
 - `GET /api/data/status`：查询随包可恢复默认数据的状态
-- `POST /api/data/restore`：用随包默认数据覆盖本地同名内置文件（保留用户自建文件），并清空蓝图缓存
+- `POST /api/data/restore`：用随包默认数据覆盖本地 `blueprints/builtin` 等内置目录（保留 `blueprints/user`），并清空蓝图缓存

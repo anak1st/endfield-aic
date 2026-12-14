@@ -44,7 +44,7 @@ pub enum Commands {
 /// 蓝图文件或地区蓝图目录定位参数（供 `blueprint` 各子命令共用）。
 #[derive(Debug, Args)]
 pub struct BlueprintTargetArgs {
-    /// 蓝图 JSON 文件或地区蓝图目录路径（如 blueprints/wuling）
+    /// 蓝图 JSON 文件或地区蓝图目录路径（如 blueprints/builtin/wuling）
     pub path: PathBuf,
 
     /// 可选：显式指定地区标识（默认从目录或父目录名推断）

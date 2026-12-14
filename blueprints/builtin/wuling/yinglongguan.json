@@ -2714,15 +2714,15 @@
     ]
   },
   "info": {
-    "name": "应龙关 · 辉铜气反应产线",
+    "name": "应龙关 · 灼铜零件与基础件",
     "icon": {
-      "item": "cuprium_bright"
+      "item": "cuprium_scorched_part"
     },
-    "description": "暗管输气与气相反应釜联动，稳定产出辉铜与浊铜系材料。",
+    "description": "由平衡炉与气相反应链路产出灼铜零件（18/min），同时产出蓝铁瓶与铁制零件。",
     "tags": [
       "武陵",
       "副基地",
-      "辉铜"
+      "灼铜零件"
     ]
   },
   "requirements": {

@@ -52,11 +52,11 @@ export function ItemRecipeSections({
 
   return (
     <div className="space-y-4">
-      <Section title="PRODUCE // 产出配方" count={producing.length}>
+      <Section title="PRODUCE // 产出配方">
         <RecipeList recipes={producing} empty={EMPTY_PRODUCE} {...listProps} />
       </Section>
 
-      <Section title="CONSUME // 消耗配方" count={consuming.length}>
+      <Section title="CONSUME // 消耗配方">
         <RecipeList recipes={consuming} empty={EMPTY_CONSUME} {...listProps} />
       </Section>
     </div>

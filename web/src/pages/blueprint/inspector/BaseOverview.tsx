@@ -244,7 +244,7 @@ export function BaseOverview({
           </CollapsibleSection>
 
           {/* 精简工程图例 */}
-          <CollapsibleSection title="LEGEND // 符号图例" hint="9 项">
+          <CollapsibleSection title="LEGEND // 符号图例">
             <div className="grid grid-cols-2 gap-y-1.5 text-2xs text-muted-foreground">
               <LegendSwatch
                 color={CANVAS_PALETTE.beltBase}

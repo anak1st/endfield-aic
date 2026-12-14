@@ -59,7 +59,7 @@ export function RecipeView({ recipeId }: RecipeViewProps) {
       <KVGrid entries={specs} />
 
       <div className="grid grid-cols-2 gap-4">
-        <Section title="INPUTS // 工艺输入" count={recipe.inputs.length}>
+        <Section title="INPUTS // 工艺输入">
           {recipe.inputs.length > 0 ? (
             <div className="flex flex-wrap gap-1">
               {recipe.inputs.map((input) => (
@@ -79,7 +79,7 @@ export function RecipeView({ recipeId }: RecipeViewProps) {
           )}
         </Section>
 
-        <Section title="OUTPUTS // 工艺产出" count={recipe.outputs.length}>
+        <Section title="OUTPUTS // 工艺产出">
           {recipe.outputs.length > 0 ? (
             <div className="flex flex-wrap gap-1">
               {recipe.outputs.map((output) => (
@@ -101,7 +101,7 @@ export function RecipeView({ recipeId }: RecipeViewProps) {
       </div>
 
       {recipe.activation_inputs.length > 0 && (
-        <Section title="ACTIVATION // 激活消耗" count={recipe.activation_inputs.length}>
+        <Section title="ACTIVATION // 激活消耗">
           <div className="flex flex-wrap gap-1">
             {recipe.activation_inputs.map((input) => (
               <div
@@ -139,7 +139,7 @@ export function RecipeView({ recipeId }: RecipeViewProps) {
         </Section>
       )}
 
-      <Section title="BUILDINGS // 可执行设备" count={recipe.buildings.length}>
+      <Section title="BUILDINGS // 可执行设备">
         <div className="flex flex-wrap gap-1">
           {recipe.buildings.map((buildingId) => (
             <BuildingChip

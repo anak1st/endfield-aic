@@ -3,7 +3,6 @@
 //! 磁盘扫描、解析与校验放在阻塞线程池执行，并按目录指纹缓存结果；
 //! `/api/blueprints` 按地区分别加载，单个地区出错不影响其他地区返回。
 
-use std::path::Path as FsPath;
 use std::sync::Arc;
 
 use aic_blueprint::BlueprintInfo;
@@ -41,13 +40,13 @@ pub struct BlueprintRegionSummary {
     pub error: Option<String>,
 }
 
-/// 蓝图来源分类：区分随包提供且可由用户编辑的内置蓝图与用户自建蓝图。
+/// 蓝图来源分类：区分只读的软件内置蓝图与用户自建蓝图。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BlueprintSource {
-    /// 软件内置蓝图（本地可修改，也可从随包资源恢复）。
+    /// 软件内置蓝图（只读预设，不可直接修改）。
     Builtin,
-    /// 用户自建或导入的蓝图。
+    /// 用户自建或导入的蓝图（可编辑保存）。
     User,
 }
 
@@ -101,7 +100,7 @@ pub async fn list_blueprints(
     let regions = tokio::task::spawn_blocking(move || {
         let mut out = Vec::new();
         for region_def in CATALOG.regions() {
-            let dir = state.blueprints_dir().join(region_def.id.as_str());
+            let dir = state.builtin_blueprints_dir().join(region_def.id.as_str());
             if !dir.is_dir() {
                 continue;
             }
@@ -114,11 +113,6 @@ pub async fn list_blueprints(
                         let factory = cached.save.bases.get(&report.zone);
                         error_count += report.errors.len();
                         warning_count += report.warnings.len();
-                        let source = resolve_blueprint_source(
-                            state.bundled_dir.as_deref(),
-                            region_def.id.as_str(),
-                            &report.zone,
-                        );
                         bases.push(BlueprintBaseSummary {
                             zone: report.zone.clone(),
                             zone_name: report.zone_name.clone(),
@@ -129,7 +123,7 @@ pub async fn list_blueprints(
                             belt_segments: factory.map_or(0, |f| f.belts.len()),
                             pipe_segments: factory.map_or(0, |f| f.pipes.len()),
                             valid: report.is_valid(),
-                            source,
+                            source: BlueprintSource::Builtin,
                             info: cached.infos.get(&report.zone).cloned().unwrap_or_default(),
                         });
                     }
@@ -182,7 +176,7 @@ pub async fn get_region_blueprint(
         .ok_or_else(|| ApiError::BadRequest(format!("未知地区标识：{region_slug}")))?;
 
     let cached = tokio::task::spawn_blocking(move || {
-        let dir = state.blueprints_dir().join(region.as_str());
+        let dir = state.builtin_blueprints_dir().join(region.as_str());
         if !dir.is_dir() {
             return Err(ApiError::NotFound(format!(
                 "未找到地区 {region} 的蓝图目录"
@@ -203,25 +197,4 @@ pub async fn get_region_blueprint(
         save: cached.save.clone(),
         validations: cached.validations.clone(),
     }))
-}
-
-/// 判定蓝图属于随包内置（本地可编辑副本）还是用户自建。
-fn resolve_blueprint_source(
-    bundled_dir: Option<&FsPath>,
-    region: &str,
-    zone: &str,
-) -> BlueprintSource {
-    if let Some(root) = bundled_dir {
-        let bundled_file = root
-            .join("blueprints")
-            .join(region)
-            .join(format!("{zone}.json"));
-        if bundled_file.is_file() {
-            BlueprintSource::Builtin
-        } else {
-            BlueprintSource::User
-        }
-    } else {
-        BlueprintSource::Builtin
-    }
 }

@@ -39,7 +39,7 @@ export function BuildingRecipeSection({
   const recipes = recipesForBuilding(index, building.def.id, building.mode);
 
   return (
-    <Section title="RECIPE // 候选配方" count={recipes.length}>
+    <Section title="RECIPE // 候选配方">
       <RecipeList
         recipes={recipes}
         itemMap={itemMap}

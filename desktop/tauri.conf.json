@@ -33,7 +33,7 @@
       "bin/aic-server"
     ],
     "resources": {
-      "../blueprints": "blueprints",
+      "../blueprints/builtin": "blueprints/builtin",
       "../web/dist": "web_dist"
     }
   }

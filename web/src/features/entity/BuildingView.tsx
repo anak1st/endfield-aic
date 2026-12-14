@@ -71,7 +71,7 @@ export function BuildingView({ buildingId, instance }: BuildingViewProps) {
 
       <KVGrid entries={specs} />
 
-      <Section title="RECIPE // 可执行配方" count={recipes.length}>
+      <Section title="RECIPE // 可执行配方">
         <RecipeList
           recipes={recipes}
           itemMap={ITEM_MAP}
@@ -85,7 +85,7 @@ export function BuildingView({ buildingId, instance }: BuildingViewProps) {
       </Section>
 
       {ports.length > 0 && (
-        <Section title="PORTS // 物理端口" count={ports.length}>
+        <Section title="PORTS // 物理端口">
           {instance && (
             <p className="mb-1 text-3xs text-muted-foreground">
               连线详情见画布检视
