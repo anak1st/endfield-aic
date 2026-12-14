@@ -4,9 +4,8 @@
 
 import { RefreshCw } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
 import { BUILDINGS, ITEMS, RECIPES, REGIONS } from '@/domain/catalogData';
-import { GAME_PATH } from '@/shell/routes';
+import { usePageBack } from '@/shell/usePageBack';
 import { useBlueprintStore } from '@/store/blueprintStore';
 import { Button } from '@/ui/Button';
 import { KVGrid, type KVEntry } from '@/ui/KVGrid';
@@ -23,7 +22,7 @@ const RUNTIME_SPECS: KVEntry[] = [
 ];
 
 export function SettingsPage() {
-  const navigate = useNavigate();
+  const { backLabel, onBack } = usePageBack();
   const loadRegions = useBlueprintStore((s) => s.loadRegions);
   const loading = useBlueprintStore((s) => s.regionsLoading);
   const regionsError = useBlueprintStore((s) => s.regionsError);
@@ -46,8 +45,8 @@ export function SettingsPage() {
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
       <PageHeader
-        backLabel="返回游戏"
-        onBack={() => navigate(GAME_PATH)}
+        backLabel={backLabel}
+        onBack={onBack}
         title="设置"
       />
 

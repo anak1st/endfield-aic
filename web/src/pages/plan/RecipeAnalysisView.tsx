@@ -1,24 +1,20 @@
 /**
- * 配方分析工作台核心视图（直连后端 `aic-planner` 求解器）。
+ * 配方分析工作台主数据表视图（四张子表：配方汇总、依赖树、设备清单、资源与副产）。
  *
- * 视觉与对齐规范：
- * - 主底色一律纯白（`bg-card`），仅用细灰线（`border-border`）与极浅灰（`bg-secondary/35`）区分结构层级；
- * - 顶栏与工具行控件严格统一 `h-7`，表格行内交互控件严格统一 `h-6`，所有标签强制复用 `<Badge>`（`h-5`、`rounded-[2px]`）；
- * - 所有数值列统一 `font-mono text-right` 右对齐。
+ * 表格布局规范：
+ * - 表头、分组/分栏行、普通数据行严格统一 `h-9`（36px）；
+ * - 全部采用 `table-fixed` + 显式列宽 + `whitespace-nowrap` 截断，并按当前可见列动态计算 `minWidth`，
+ *   杜绝窄屏挤压折行导致行高不一致；
+ * - 「已有库存（不展开上游）」作为供给方式合入工艺选择器，在配方汇总表中原地保留，随时可切换或撤销。
  */
 
 import {
-  AlertTriangle,
   Check,
   ChevronDown,
   ChevronRight,
-  ChevronsDownUp,
-  ChevronsUpDown,
   GitFork,
-  PackageCheck,
-  RotateCcw,
-  X,
-  Zap,
+  Package,
+  Undo2,
 } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { useMemo, useState } from 'react';
@@ -34,18 +30,54 @@ import type {
   TreeNodeKind,
 } from '@/domain/planTypes';
 import { environmentKindLabel, recipeKindLabel } from '@/domain/recipes';
-import { openItemChain } from '@/store/chainStore';
-import { openEntity } from '@/store/entityNavStore';
+import { openEntity, openItemChain } from '@/store/entityNavStore';
 import { Badge } from '@/ui/Badge';
 import { BuildingIcon } from '@/ui/BuildingIcon';
 import { Button } from '@/ui/Button';
-import { ScrollArea } from '@/ui/ScrollArea';
-import { Tabs, TabsList, TabsTrigger } from '@/ui/Tabs';
 import { Z_LAYER } from '@/ui/layers';
 
-type AnalysisTab = 'summary' | 'tree' | 'bom' | 'resources';
+export type AnalysisTab = 'summary' | 'tree' | 'bom' | 'resources';
 
-function fmtNum(v: number): string {
+/** 可由用户主动开关的可选列键。 */
+export type OptionalColumnKey =
+  | 'summary_logistics'
+  | 'summary_utilization'
+  | 'summary_power'
+  | 'tree_logistics'
+  | 'bom_exact'
+  | 'bom_limit';
+
+export interface OptionalColumnDef {
+  key: OptionalColumnKey;
+  label: string;
+}
+
+/** 各子表支持主动显隐的可选列清单。 */
+export const TAB_OPTIONAL_COLUMNS: Record<AnalysisTab, OptionalColumnDef[]> = {
+  summary: [
+    { key: 'summary_logistics', label: '带 / 管' },
+    { key: 'summary_utilization', label: '满载率' },
+    { key: 'summary_power', label: '耗电 (W)' },
+  ],
+  tree: [{ key: 'tree_logistics', label: '带 / 管' }],
+  bom: [
+    { key: 'bom_exact', label: '理论台数' },
+    { key: 'bom_limit', label: '地区上限' },
+  ],
+  resources: [],
+};
+
+/** 默认开启的可选列（配方汇总表默认隐藏满载率与耗电，保持主表紧凑聚焦）。 */
+export const DEFAULT_VISIBLE_COLUMNS: Record<OptionalColumnKey, boolean> = {
+  summary_logistics: true,
+  summary_utilization: false,
+  summary_power: false,
+  tree_logistics: true,
+  bom_exact: true,
+  bom_limit: true,
+};
+
+export function fmtNum(v: number): string {
   if (Math.abs(v - Math.round(v)) < 0.01) return String(Math.round(v));
   return v.toFixed(v < 10 ? 2 : 1);
 }
@@ -73,33 +105,45 @@ function matterLabel(matter: PlanItemMatter): string {
   return '固';
 }
 
-/** 表内紧凑配方切换弹层（固定 h-6、rounded-[2px]，与表内其余按钮严格等高）。 */
+/**
+ * 表内统一供给方式与工艺选择器（固定 h-6、rounded-[2px]）：
+ * - 上方列出全部候选合成配方，选中任意配方自动退出「已有库存」状态；
+ * - 底部提供「已有库存（不展开上游）」开关，随时可切换或取消。
+ */
 function InlineRecipeSwitcher({
   itemId,
   currentRecipeId,
   currentRecipeName,
-  onSelect,
+  isExternal,
+  canToggleExternal,
+  onSelectRecipe,
+  onToggleExternal,
 }: {
   itemId: string;
   currentRecipeId: string | null;
-  currentRecipeName: string;
-  onSelect: (itemId: string, recipeId: string) => void;
+  currentRecipeName: string | null;
+  isExternal: boolean;
+  canToggleExternal: boolean;
+  onSelectRecipe: (itemId: string, recipeId: string) => void;
+  onToggleExternal: (itemId: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const candidates = useMemo(() => candidateRecipesForItem(itemId), [itemId]);
+  const interactive = candidates.length > 1 || canToggleExternal || isExternal;
 
-  if (candidates.length <= 1) {
-    return currentRecipeId ? (
+  if (!interactive) {
+    return currentRecipeId && currentRecipeName ? (
       <button
         type="button"
+        title={currentRecipeName}
         onClick={() => openEntity({ kind: 'recipe', id: currentRecipeId })}
-        className="max-w-full truncate text-left text-xs text-muted-foreground hover:text-foreground hover:underline cursor-pointer"
+        className="block max-w-full truncate text-left text-xs text-muted-foreground hover:text-foreground hover:underline cursor-pointer"
       >
         {currentRecipeName}
       </button>
     ) : (
-      <span className="truncate text-xs text-muted-foreground">
-        {currentRecipeName}
+      <span className="block truncate text-xs text-muted-foreground">
+        {currentRecipeName ?? '—'}
       </span>
     );
   }
@@ -109,77 +153,117 @@ function InlineRecipeSwitcher({
       <Popover.Trigger asChild>
         <button
           type="button"
-          title="点击切换该物品的优先工艺路线"
-          className="inline-flex h-6 max-w-full items-center gap-1 rounded-[2px] border border-border bg-card px-2 text-2xs text-foreground transition-colors hover:border-foreground/50 hover:bg-accent cursor-pointer"
+          title={isExternal ? '已有库存（点击切换供给方式）' : (currentRecipeName ?? '选择工艺')}
+          className={`inline-flex h-6 max-w-full items-center gap-1 rounded-[2px] border px-2 text-2xs transition-colors cursor-pointer ${
+            isExternal
+              ? 'border-amber-700/35 bg-amber-50 font-medium text-amber-900 hover:bg-amber-100/80'
+              : 'border-border bg-card text-foreground hover:border-foreground/45 hover:bg-accent'
+          }`}
         >
-          <span className="truncate">{currentRecipeName}</span>
-          <ChevronDown className="h-3 w-3 shrink-0 text-muted-foreground" />
+          {isExternal && <Package className="h-3 w-3 shrink-0 text-amber-700" />}
+          <span className="min-w-0 truncate">
+            {isExternal ? '已有库存' : (currentRecipeName ?? '选择工艺')}
+          </span>
+          <ChevronDown className="h-3 w-3 shrink-0 opacity-65" />
         </button>
       </Popover.Trigger>
+
       <Popover.Portal>
         <Popover.Content
           side="bottom"
           align="start"
           sideOffset={4}
-          className={`${Z_LAYER.POPOVER} w-80 rounded-[2px] border border-foreground/25 bg-card p-1.5 shadow-lg outline-none`}
+          className={`${Z_LAYER.POPOVER} aic-popover-in w-80 rounded-[2px] border border-foreground/25 bg-card p-1.5 shadow-lg outline-none`}
         >
-          <div className="mb-1 flex items-center justify-between border-b border-border px-1.5 pb-1 text-3xs text-muted-foreground">
-            <span className="font-medium text-foreground">
-              切换「{ITEM_MAP.get(itemId)?.name ?? itemId}」工艺
-            </span>
-            <span className="font-mono">{candidates.length} 条可选</span>
+          <div className="mb-1 border-b border-border px-1.5 pb-1 text-3xs font-medium text-foreground">
+            {ITEM_MAP.get(itemId)?.name ?? itemId} · 供给方式
           </div>
-          <div className="max-h-60 space-y-1 overflow-y-auto">
-            {candidates.map((alt) => {
-              const active = alt.id === currentRecipeId;
-              const bldId = alt.buildings[0];
-              const bld = bldId ? BUILDING_MAP.get(bldId) : undefined;
-              return (
-                <button
-                  key={alt.id}
-                  type="button"
-                  onClick={() => {
-                    onSelect(itemId, alt.id);
-                    setOpen(false);
-                  }}
-                  className={`flex w-full items-center gap-2 rounded-[2px] border px-2 py-1.5 text-left transition-colors cursor-pointer ${
-                    active
-                      ? 'border-foreground/45 bg-accent'
-                      : 'border-transparent hover:border-border hover:bg-secondary/45'
-                  }`}
-                >
-                  {bld && (
-                    <BuildingIcon
-                      buildingId={bld.id}
-                      alt={bld.name}
-                      className="h-4 w-4 shrink-0 object-contain"
-                    />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-2xs font-medium text-foreground">
-                      {alt.name}
-                    </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-1">
-                      <Badge variant="secondary">
-                        {recipeKindLabel(alt.kind)}
-                      </Badge>
-                      {alt.environment && (
-                        <Badge variant="environment">
-                          {environmentKindLabel(alt.environment.kind)}
+
+          {candidates.length > 0 && (
+            <div className="max-h-56 space-y-1 overflow-y-auto">
+              {candidates.map((alt) => {
+                const active = !isExternal && alt.id === currentRecipeId;
+                const bldId = alt.buildings[0];
+                const bld = bldId ? BUILDING_MAP.get(bldId) : undefined;
+                return (
+                  <button
+                    key={alt.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectRecipe(itemId, alt.id);
+                      setOpen(false);
+                    }}
+                    className={`flex w-full items-center gap-2 rounded-[2px] border px-2 py-1.5 text-left transition-colors cursor-pointer ${
+                      active
+                        ? 'border-foreground/45 bg-accent'
+                        : 'border-transparent hover:border-border hover:bg-secondary/45'
+                    }`}
+                  >
+                    {bld && (
+                      <BuildingIcon
+                        buildingId={bld.id}
+                        alt={bld.name}
+                        className="h-4 w-4 shrink-0 object-contain"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-2xs font-medium text-foreground">
+                        {alt.name}
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-1">
+                        <Badge variant="secondary">
+                          {recipeKindLabel(alt.kind)}
                         </Badge>
-                      )}
-                      {alt.activation_inputs.length > 0 && (
-                        <Badge variant="warning">需激活</Badge>
-                      )}
+                        {alt.environment && (
+                          <Badge variant="environment">
+                            {environmentKindLabel(alt.environment.kind)}
+                          </Badge>
+                        )}
+                        {alt.activation_inputs.length > 0 && (
+                          <Badge variant="warning">需激活</Badge>
+                        )}
+                      </div>
                     </div>
+                    {active && (
+                      <Check className="h-3.5 w-3.5 shrink-0 text-foreground" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {(canToggleExternal || isExternal) && (
+            <div className="mt-1 border-t border-border pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  onToggleExternal(itemId);
+                  setOpen(false);
+                }}
+                className={`flex w-full items-center gap-2 rounded-[2px] border px-2 py-1.5 text-left transition-colors cursor-pointer ${
+                  isExternal
+                    ? 'border-amber-700/35 bg-amber-50 text-amber-900'
+                    : 'border-transparent text-foreground hover:border-border hover:bg-secondary/45'
+                }`}
+              >
+                <Package className="h-4 w-4 shrink-0 text-amber-700" />
+                <div className="min-w-0 flex-1">
+                  <div className="text-2xs font-medium">
+                    {isExternal ? '取消已有库存（恢复合成）' : '已有库存'}
                   </div>
-                  {active && (
-                    <Check className="h-3.5 w-3.5 shrink-0 text-foreground" />
-                  )}
-                </button>
-              );
-            })}
-          </div>
+                  <div className="text-3xs text-muted-foreground">
+                    {isExternal
+                      ? '重新按默认工艺展开上游产线'
+                      : '视为现成供应，不再展开上游制造'}
+                  </div>
+                </div>
+                {isExternal && (
+                  <Check className="h-3.5 w-3.5 shrink-0 text-amber-800" />
+                )}
+              </button>
+            </div>
+          )}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
@@ -199,7 +283,7 @@ function UtilizationBar({
   const pct = actual > 0 ? Math.min(100, (exact / actual) * 100) : 0;
   return (
     <div className="flex items-center gap-1.5">
-      <div className="h-1.5 w-12 overflow-hidden rounded-[2px] bg-secondary">
+      <div className="h-1.5 w-11 shrink-0 overflow-hidden rounded-[2px] bg-secondary">
         <div
           className={`h-full transition-all ${
             capped
@@ -211,34 +295,42 @@ function UtilizationBar({
           style={{ width: `${pct}%` }}
         />
       </div>
-      <span className="font-mono w-8 text-right text-3xs text-muted-foreground">
+      <span className="font-mono w-8 shrink-0 text-right text-3xs text-muted-foreground">
         {Math.round(pct)}%
       </span>
     </div>
   );
 }
 
+interface ExternalSupplyRow {
+  itemId: string;
+  ratePerMin: number;
+  matter: PlanItemMatter;
+}
+
 interface RecipeAnalysisViewProps {
+  tab: AnalysisTab;
   plan: PlanResult;
+  collapsed: Set<string>;
+  visibleColumns: Record<OptionalColumnKey, boolean>;
   recipeOverrides: Record<string, string>;
   externalInputs: string[];
+  onToggleCollapse: (key: string) => void;
   onSelectRecipe: (itemId: string, recipeId: string) => void;
-  onRemoveOverride: (itemId: string) => void;
   onToggleExternal: (itemId: string) => void;
-  onResetAllAdjustments: () => void;
 }
 
 export function RecipeAnalysisView({
+  tab,
   plan,
+  collapsed,
+  visibleColumns,
   recipeOverrides,
   externalInputs,
+  onToggleCollapse,
   onSelectRecipe,
-  onRemoveOverride,
   onToggleExternal,
-  onResetAllAdjustments,
 }: RecipeAnalysisViewProps) {
-  const [tab, setTab] = useState<AnalysisTab>('summary');
-  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [flashSharedItem, setFlashSharedItem] = useState<string | null>(null);
 
   const externalSet = useMemo(() => new Set(externalInputs), [externalInputs]);
@@ -260,18 +352,28 @@ export function RecipeAnalysisView({
     });
   }, [plan.recipes, plan.graph.nodes]);
 
-  const totalActualBuildings = useMemo(
-    () => plan.bom.reduce((sum, b) => sum + b.actual_count, 0),
-    [plan.bom],
-  );
-  const cappedBuildings = useMemo(
-    () => plan.bom.filter((b) => b.at_or_over_limit),
-    [plan.bom],
-  );
-  const limitedResources = useMemo(
-    () => plan.resources.filter((r) => r.region_limit !== null),
-    [plan.resources],
-  );
+  /** 从依赖图聚合各「已有库存」物品的实际供给速率，保证其在配方汇总表中原地可见且可取消。 */
+  const externalRows = useMemo<ExternalSupplyRow[]>(() => {
+    if (externalInputs.length === 0) return [];
+    const rateByItem = new Map<string, number>();
+    const extNodeIds = new Map<number, string>();
+    for (const n of plan.graph.nodes) {
+      if (n.kind === 'external_or_unmet' && n.key.startsWith('ext_')) {
+        extNodeIds.set(n.id, n.key.slice(4));
+      }
+    }
+    for (const e of plan.graph.edges) {
+      const itemId = extNodeIds.get(e.from);
+      if (itemId) {
+        rateByItem.set(itemId, (rateByItem.get(itemId) ?? 0) + e.rate_per_min);
+      }
+    }
+    return externalInputs.map((itemId) => ({
+      itemId,
+      ratePerMin: rateByItem.get(itemId) ?? 0,
+      matter: itemMatterOf(itemId),
+    }));
+  }, [externalInputs, plan.graph.nodes, plan.graph.edges]);
 
   const treeSections = useMemo(() => {
     const targets: { root: TreeNode; rootIdx: number }[] = [];
@@ -290,10 +392,6 @@ export function RecipeAnalysisView({
     return { targets, shared, env };
   }, [plan.tree_roots, targetItemSet]);
 
-  const overrideEntries = Object.entries(recipeOverrides);
-  const hasAdjustments =
-    overrideEntries.length > 0 || externalInputs.length > 0;
-
   const jumpToSharedTree = (itemId: string) => {
     const el = document.getElementById(`analysis-shared-${itemId}`);
     if (el) {
@@ -306,246 +404,46 @@ export function RecipeAnalysisView({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-card">
-      {/* 1. 顶层 KPI 与地区资源配额仪表条（纯白底） */}
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-border bg-card px-4 py-2.5">
-        <div className="flex items-center gap-2">
-          <Zap className="h-3.5 w-3.5 text-amber-700" />
-          <span className="text-3xs text-muted-foreground">总耗电</span>
-          <span className="font-mono text-xs font-semibold text-foreground">
-            {plan.power.total_power_usage.toLocaleString()} W
-          </span>
-          <span className="font-mono text-3xs text-muted-foreground">
-            (净需 {plan.power.net_power_required.toLocaleString()} W)
-          </span>
-        </div>
-
-        <div className="h-4 w-px bg-border" />
-
-        <div className="flex items-center gap-2">
-          <span className="text-3xs text-muted-foreground">实建设备</span>
-          <span className="font-mono text-xs font-semibold text-foreground">
-            {totalActualBuildings} 台
-          </span>
-          {cappedBuildings.map((b) => (
-            <Badge key={b.building} variant="destructive">
-              {b.building_name} {b.actual_count}/{b.region_limit}
-            </Badge>
-          ))}
-        </div>
-
-        {limitedResources.length > 0 && (
-          <>
-            <div className="h-4 w-px bg-border" />
-            <div className="flex flex-wrap items-center gap-3">
-              {limitedResources.map((res) => {
-                const pct = Math.min(100, res.utilization_pct ?? 0);
-                return (
-                  <div
-                    key={res.item}
-                    className="flex items-center gap-1.5"
-                    title={`${res.item_name}：${fmtNum(res.rate_per_min)} / ${fmtNum(res.region_limit ?? 0)} /min`}
-                  >
-                    <img
-                      src={itemIconUrl(res.item)}
-                      alt={res.item_name}
-                      className="h-4 w-4 shrink-0 object-contain"
-                    />
-                    <span className="text-3xs text-foreground">
-                      {res.item_name}
-                    </span>
-                    <div className="h-1.5 w-14 overflow-hidden rounded-[2px] bg-secondary">
-                      <div
-                        className={`h-full ${
-                          res.exceeded
-                            ? 'bg-destructive'
-                            : pct >= 90
-                              ? 'bg-amber-600'
-                              : 'bg-emerald-600'
-                        }`}
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                    <span
-                      className={`font-mono text-3xs ${
-                        res.exceeded
-                          ? 'font-semibold text-destructive'
-                          : 'text-muted-foreground'
-                      }`}
-                    >
-                      {Math.round(res.utilization_pct ?? 0)}%
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </>
-        )}
-      </div>
-
-      {/* 2. 当前覆写/外供标签与告警条 */}
-      {(hasAdjustments || plan.warnings.length > 0) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-secondary/25 px-4 py-1.5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {overrideEntries.map(([itemId, rid]) => (
-              <span
-                key={`ov-${itemId}`}
-                className="inline-flex h-5 items-center gap-1 rounded-[2px] border border-foreground/25 bg-card px-1.5 text-3xs text-foreground"
-              >
-                <span>
-                  工艺覆写：{ITEM_MAP.get(itemId)?.name ?? itemId} → {rid}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onRemoveOverride(itemId)}
-                  className="text-muted-foreground hover:text-foreground cursor-pointer"
-                  aria-label="取消工艺覆写"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </span>
-            ))}
-            {externalInputs.map((itemId) => (
-              <span
-                key={`ext-${itemId}`}
-                className="inline-flex h-5 items-center gap-1 rounded-[2px] border border-amber-700/30 bg-amber-50 px-1.5 text-3xs text-amber-800"
-              >
-                <span>外供截断：{ITEM_MAP.get(itemId)?.name ?? itemId}</span>
-                <button
-                  type="button"
-                  onClick={() => onToggleExternal(itemId)}
-                  className="hover:text-foreground cursor-pointer"
-                  aria-label="取消外供截断"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </span>
-            ))}
-            {hasAdjustments && (
-              <Button size="sm" variant="ghost" onClick={onResetAllAdjustments}>
-                <RotateCcw className="h-3 w-3" />
-                <span>清空调整</span>
-              </Button>
-            )}
-          </div>
-
-          {plan.warnings.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {plan.warnings.map((w, idx) => (
-                <Badge
-                  key={idx}
-                  variant={w.level === 'warn' ? 'destructive' : 'secondary'}
-                >
-                  {w.level === 'warn' && <AlertTriangle className="h-3 w-3" />}
-                  <span>{w.message}</span>
-                </Badge>
-              ))}
-            </div>
-          )}
-        </div>
+    <div className="h-full min-h-0 flex-1 overflow-auto bg-card">
+      {tab === 'summary' && (
+        <SummaryRecipeTable
+          recipes={sortedRecipes}
+          externalRows={externalRows}
+          targetItems={targetItemSet}
+          recipeOverrides={recipeOverrides}
+          showLogistics={visibleColumns.summary_logistics}
+          showUtilization={visibleColumns.summary_utilization}
+          showPower={visibleColumns.summary_power}
+          onSelectRecipe={onSelectRecipe}
+          onToggleExternal={onToggleExternal}
+        />
       )}
 
-      {/* 3. 四子表切换栏（左右控件严格对齐 h-7） */}
-      <div className="flex h-11 shrink-0 items-center justify-between border-b border-border bg-card px-4">
-        <Tabs value={tab} onValueChange={(v) => setTab(v as AnalysisTab)}>
-          <TabsList>
-            <TabsTrigger value="summary" className="gap-1.5">
-              <span>配方汇总表</span>
-              <span className="font-mono text-3xs text-muted-foreground">
-                {sortedRecipes.length}
-              </span>
-            </TabsTrigger>
-            <TabsTrigger value="tree" className="gap-1.5">
-              <span>层级分解树</span>
-              <span className="font-mono text-3xs text-muted-foreground">
-                {plan.tree_roots.length}
-              </span>
-            </TabsTrigger>
-            <TabsTrigger value="bom" className="gap-1.5">
-              <span>设备与阵列</span>
-              <span className="font-mono text-3xs text-muted-foreground">
-                {plan.bom.length}
-              </span>
-            </TabsTrigger>
-            <TabsTrigger value="resources" className="gap-1.5">
-              <span>资源与副产</span>
-              <span className="font-mono text-3xs text-muted-foreground">
-                {plan.resources.length}
-              </span>
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+      {tab === 'tree' && (
+        <GroupedTreeTable
+          sections={treeSections}
+          collapsed={collapsed}
+          flashSharedItem={flashSharedItem}
+          targetItems={targetItemSet}
+          externalSet={externalSet}
+          recipeOverrides={recipeOverrides}
+          showLogistics={visibleColumns.tree_logistics}
+          onToggleCollapse={onToggleCollapse}
+          onJumpShared={jumpToSharedTree}
+          onSelectRecipe={onSelectRecipe}
+          onToggleExternal={onToggleExternal}
+        />
+      )}
 
-        {tab === 'tree' && (
-          <div className="flex items-center gap-2">
-            <Button
-              size="default"
-              variant="outline"
-              onClick={() => setCollapsed(new Set())}
-            >
-              <ChevronsUpDown className="h-3.5 w-3.5" />
-              <span>全部展开</span>
-            </Button>
-            <Button
-              size="default"
-              variant="outline"
-              onClick={() => {
-                const keys = new Set<string>();
-                const walk = (n: TreeNode, path: string) => {
-                  if (n.children.length > 0) {
-                    keys.add(path);
-                    n.children.forEach((c, i) => walk(c, `${path}.${i}`));
-                  }
-                };
-                plan.tree_roots.forEach((r, i) => walk(r, String(i)));
-                setCollapsed(keys);
-              }}
-            >
-              <ChevronsDownUp className="h-3.5 w-3.5" />
-              <span>全部收起</span>
-            </Button>
-          </div>
-        )}
-      </div>
+      {tab === 'bom' && (
+        <BomAndFormationTable
+          plan={plan}
+          showExact={visibleColumns.bom_exact}
+          showLimit={visibleColumns.bom_limit}
+        />
+      )}
 
-      {/* 4. 主表格区（纯白底色） */}
-      <ScrollArea className="min-h-0 flex-1 bg-card">
-        {tab === 'summary' && (
-          <SummaryRecipeTable
-            recipes={sortedRecipes}
-            targetItems={targetItemSet}
-            externalSet={externalSet}
-            recipeOverrides={recipeOverrides}
-            onSelectRecipe={onSelectRecipe}
-            onToggleExternal={onToggleExternal}
-          />
-        )}
-
-        {tab === 'tree' && (
-          <GroupedTreeTable
-            sections={treeSections}
-            collapsed={collapsed}
-            flashSharedItem={flashSharedItem}
-            externalSet={externalSet}
-            recipeOverrides={recipeOverrides}
-            onToggleCollapse={(key) =>
-              setCollapsed((prev) => {
-                const next = new Set(prev);
-                if (next.has(key)) next.delete(key);
-                else next.add(key);
-                return next;
-              })
-            }
-            onJumpShared={jumpToSharedTree}
-            onSelectRecipe={onSelectRecipe}
-            onToggleExternal={onToggleExternal}
-          />
-        )}
-
-        {tab === 'bom' && <BomAndFormationTable plan={plan} />}
-
-        {tab === 'resources' && <ResourcesAndByproductsTable plan={plan} />}
-      </ScrollArea>
+      {tab === 'resources' && <ResourcesAndByproductsTable plan={plan} />}
     </div>
   );
 }
@@ -554,31 +452,76 @@ export function RecipeAnalysisView({
 
 function SummaryRecipeTable({
   recipes,
+  externalRows,
   targetItems,
-  externalSet,
   recipeOverrides,
+  showLogistics,
+  showUtilization,
+  showPower,
   onSelectRecipe,
   onToggleExternal,
 }: {
   recipes: RecipeSummary[];
+  externalRows: ExternalSupplyRow[];
   targetItems: Set<string>;
-  externalSet: Set<string>;
   recipeOverrides: Record<string, string>;
+  showLogistics: boolean;
+  showUtilization: boolean;
+  showPower: boolean;
   onSelectRecipe: (itemId: string, recipeId: string) => void;
   onToggleExternal: (itemId: string) => void;
 }) {
+  // 按可见列动态计算最小总宽度，保证任何单元格永不被挤压折行
+  const minWidth =
+    200 +
+    84 +
+    (showLogistics ? 76 : 0) +
+    176 +
+    196 +
+    (showUtilization ? 96 : 0) +
+    (showPower ? 80 : 0) +
+    64;
+
   return (
-    <table className="w-full border-collapse bg-card text-left text-xs">
-      <thead className="sticky top-0 z-10 border-b border-border bg-card text-3xs font-medium text-muted-foreground">
-        <tr>
-          <th className="py-2.5 pl-4 pr-3">主产出物</th>
-          <th className="w-24 px-3 py-2.5 text-right">总产速 (/m)</th>
-          <th className="w-24 px-3 py-2.5 text-right">带 / 管</th>
-          <th className="w-56 px-3 py-2.5">选用工艺（可切换）</th>
-          <th className="w-56 px-3 py-2.5">设备与台数</th>
-          <th className="w-28 px-3 py-2.5">满载率</th>
-          <th className="w-24 px-3 py-2.5 text-right">耗电 (W)</th>
-          <th className="w-24 px-3 py-2.5 text-right">操作</th>
+    <table
+      style={{ minWidth }}
+      className="w-full table-fixed border-collapse bg-card text-left text-xs"
+    >
+      <colgroup>
+        <col />
+        <col className="w-[84px]" />
+        {showLogistics && <col className="w-[76px]" />}
+        <col className="w-[176px]" />
+        <col className="w-[196px]" />
+        {showUtilization && <col className="w-[96px]" />}
+        {showPower && <col className="w-[80px]" />}
+        <col className="w-[64px]" />
+      </colgroup>
+      <thead className="sticky top-0 z-10 border-b border-border bg-[#f8f9fb] text-3xs font-medium text-muted-foreground">
+        <tr className="h-9">
+          <th className="h-9 whitespace-nowrap py-0 pl-4 pr-3">产出</th>
+          <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
+            产速 (/m)
+          </th>
+          {showLogistics && (
+            <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
+              带 / 管
+            </th>
+          )}
+          <th className="h-9 whitespace-nowrap px-3 py-0">工艺 / 供给</th>
+          <th className="h-9 whitespace-nowrap px-3 py-0">设备与台数</th>
+          {showUtilization && (
+            <th className="h-9 whitespace-nowrap px-3 py-0">满载率</th>
+          )}
+          {showPower && (
+            <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
+              耗电 (W)
+            </th>
+          )}
+          <th
+            className="h-9 whitespace-nowrap px-3 py-0 text-right"
+            aria-label="操作"
+          />
         </tr>
       </thead>
       <tbody className="divide-y divide-border/60">
@@ -599,30 +542,39 @@ function SummaryRecipeTable({
             : false;
           const isEnv =
             typeof rs.kind === 'object' && 'environment_maintenance' in rs.kind;
+          const canToggleExternal =
+            Boolean(primaryItemId) &&
+            !isTarget &&
+            !isEnv &&
+            rs.kind !== 'extraction';
+          const primaryName = primaryItemId
+            ? (ITEM_MAP.get(primaryItemId)?.name ?? primaryItemId)
+            : rs.recipe_name;
 
           return (
             <tr
               key={rs.recipe}
-              className="bg-card transition-colors hover:bg-secondary/35"
+              className="h-9 bg-card transition-colors hover:bg-[#f8f9fb]"
             >
-              <td className="py-2 pl-4 pr-3">
+              <td className="h-9 overflow-hidden whitespace-nowrap py-0 pl-4 pr-3">
                 {primaryItemId ? (
-                  <div className="flex items-center gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
                     <img
                       src={itemIconUrl(primaryItemId)}
                       alt=""
-                      className="h-5 w-5 shrink-0 object-contain"
+                      className="h-4.5 w-4.5 shrink-0 object-contain"
                     />
                     <button
                       type="button"
+                      title={primaryName}
                       onClick={() =>
                         openEntity({ kind: 'item', id: primaryItemId })
                       }
-                      className="truncate font-medium text-foreground hover:underline cursor-pointer"
+                      className="min-w-0 truncate font-medium text-foreground hover:underline cursor-pointer"
                     >
-                      {ITEM_MAP.get(primaryItemId)?.name ?? primaryItemId}
+                      {primaryName}
                     </button>
-                    {isTarget && <Badge variant="signal">目标</Badge>}
+                    {isTarget && <Badge variant="default">目标</Badge>}
                     {rs.kind === 'extraction' && (
                       <Badge variant="success">采集</Badge>
                     )}
@@ -633,36 +585,64 @@ function SummaryRecipeTable({
                     )}
                   </div>
                 ) : (
-                  <div className="flex items-center gap-2">
-                    <Badge variant="environment">环境维持</Badge>
-                    <span className="text-foreground">{rs.recipe_name}</span>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <BuildingIcon
+                      buildingId={rs.building}
+                      alt={rs.building_name}
+                      className="h-4.5 w-4.5 shrink-0 object-contain"
+                    />
+                    <button
+                      type="button"
+                      title={rs.recipe_name}
+                      onClick={() =>
+                        openEntity({ kind: 'recipe', id: rs.recipe })
+                      }
+                      className="min-w-0 truncate text-left font-medium text-foreground hover:underline cursor-pointer"
+                    >
+                      {rs.recipe_name}
+                    </button>
+                    <Badge variant="environment">环境</Badge>
                   </div>
                 )}
               </td>
 
-              <td className="font-mono px-3 py-2 text-right font-medium text-foreground">
+              <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right font-medium text-foreground">
                 {primaryRate !== null ? fmtNum(primaryRate) : '—'}
               </td>
 
-              <td className="font-mono px-3 py-2 text-right text-muted-foreground">
-                {logistics ?? '—'}
-              </td>
+              {showLogistics && (
+                <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-muted-foreground">
+                  {logistics ?? '—'}
+                </td>
+              )}
 
-              <td className="px-3 py-2">
+              <td className="h-9 overflow-hidden whitespace-nowrap px-3 py-0">
                 {primaryItemId && !isEnv ? (
                   <InlineRecipeSwitcher
                     itemId={primaryItemId}
                     currentRecipeId={rs.recipe}
                     currentRecipeName={rs.recipe_name}
-                    onSelect={onSelectRecipe}
+                    isExternal={false}
+                    canToggleExternal={canToggleExternal}
+                    onSelectRecipe={onSelectRecipe}
+                    onToggleExternal={onToggleExternal}
                   />
                 ) : (
-                  <span className="text-muted-foreground">{rs.recipe_name}</span>
+                  <button
+                    type="button"
+                    title={rs.recipe_name}
+                    onClick={() =>
+                      openEntity({ kind: 'recipe', id: rs.recipe })
+                    }
+                    className="block max-w-full truncate text-left text-muted-foreground hover:text-foreground hover:underline cursor-pointer"
+                  >
+                    {rs.recipe_name}
+                  </button>
                 )}
               </td>
 
-              <td className="px-3 py-2">
-                <div className="flex items-center gap-1.5">
+              <td className="h-9 overflow-hidden whitespace-nowrap px-3 py-0">
+                <div className="flex min-w-0 items-center gap-1.5">
                   <BuildingIcon
                     buildingId={rs.building}
                     alt={rs.building_name}
@@ -670,62 +650,146 @@ function SummaryRecipeTable({
                   />
                   <button
                     type="button"
+                    title={rs.building_name}
                     onClick={() =>
                       openEntity({ kind: 'building', id: rs.building })
                     }
-                    className="truncate text-foreground hover:underline cursor-pointer"
+                    className="min-w-0 flex-1 truncate text-left text-foreground hover:underline cursor-pointer"
                   >
                     {rs.building_name}
                   </button>
-                  <span className="font-mono ml-auto shrink-0 text-foreground">
-                    {fmtNum(rs.machines)}
-                    <span className="ml-1 text-3xs text-muted-foreground">
-                      (建{rs.actual_machines})
+                  <span className="font-mono flex shrink-0 items-baseline gap-1 text-foreground">
+                    <span>{fmtNum(rs.machines)}</span>
+                    <span className="text-3xs text-muted-foreground">
+                      /{rs.actual_machines}台
                     </span>
                   </span>
                 </div>
               </td>
 
-              <td className="px-3 py-2">
-                <UtilizationBar
-                  exact={rs.machines}
-                  actual={rs.actual_machines}
+              {showUtilization && (
+                <td className="h-9 whitespace-nowrap px-3 py-0">
+                  <UtilizationBar
+                    exact={rs.machines}
+                    actual={rs.actual_machines}
+                  />
+                </td>
+              )}
+
+              {showPower && (
+                <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-muted-foreground">
+                  {totalPower > 0 ? totalPower.toLocaleString() : '0'}
+                </td>
+              )}
+
+              <td className="h-9 whitespace-nowrap px-3 py-0 text-right">
+                {primaryItemId && (
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    title="查看合成树"
+                    aria-label="查看合成树"
+                    onClick={() =>
+                      openItemChain(primaryItemId, recipeOverrides)
+                    }
+                  >
+                    <GitFork className="h-3.5 w-3.5" />
+                  </Button>
+                )}
+              </td>
+            </tr>
+          );
+        })}
+
+        {/* 已有库存供给行：原地保留并展示所需速率，支持在工艺列改选配方或右侧一键撤销 */}
+        {externalRows.map((row) => {
+          const logistics = fmtLogistics(row.ratePerMin, row.matter);
+          const itemName = ITEM_MAP.get(row.itemId)?.name ?? row.itemId;
+          return (
+            <tr
+              key={`ext-${row.itemId}`}
+              className="h-9 bg-amber-50/35 transition-colors hover:bg-amber-50/65"
+            >
+              <td className="h-9 overflow-hidden whitespace-nowrap py-0 pl-4 pr-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <img
+                    src={itemIconUrl(row.itemId)}
+                    alt=""
+                    className="h-4.5 w-4.5 shrink-0 object-contain"
+                  />
+                  <button
+                    type="button"
+                    title={itemName}
+                    onClick={() =>
+                      openEntity({ kind: 'item', id: row.itemId })
+                    }
+                    className="min-w-0 truncate font-medium text-foreground hover:underline cursor-pointer"
+                  >
+                    {itemName}
+                  </button>
+                  <Badge variant="warning">已有库存</Badge>
+                </div>
+              </td>
+
+              <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right font-medium text-foreground">
+                {row.ratePerMin > 0 ? fmtNum(row.ratePerMin) : '0'}
+              </td>
+
+              {showLogistics && (
+                <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-muted-foreground">
+                  {logistics ?? '—'}
+                </td>
+              )}
+
+              <td className="h-9 overflow-hidden whitespace-nowrap px-3 py-0">
+                <InlineRecipeSwitcher
+                  itemId={row.itemId}
+                  currentRecipeId={null}
+                  currentRecipeName={null}
+                  isExternal={true}
+                  canToggleExternal={true}
+                  onSelectRecipe={onSelectRecipe}
+                  onToggleExternal={onToggleExternal}
                 />
               </td>
 
-              <td className="font-mono px-3 py-2 text-right text-muted-foreground">
-                {totalPower > 0 ? totalPower.toLocaleString() : '0'}
+              <td className="h-9 whitespace-nowrap px-3 py-0 text-muted-foreground">
+                —
               </td>
 
-              <td className="px-3 py-2 text-right">
-                {primaryItemId && (
-                  <div className="inline-flex items-center justify-end gap-1">
-                    <Button
-                      size="icon-sm"
-                      variant="ghost"
-                      title="查看该物品的横向合成树"
-                      aria-label="查看横向合成树"
-                      onClick={() =>
-                        openItemChain(primaryItemId, recipeOverrides)
-                      }
-                    >
-                      <GitFork className="h-3.5 w-3.5" />
-                    </Button>
-                    {!isTarget && rs.kind !== 'extraction' && (
-                      <Button
-                        size="icon-sm"
-                        variant={
-                          externalSet.has(primaryItemId) ? 'signal' : 'ghost'
-                        }
-                        title="设为已有库存外供，截断上游展开"
-                        aria-label="切换外供截断"
-                        onClick={() => onToggleExternal(primaryItemId)}
-                      >
-                        <PackageCheck className="h-3.5 w-3.5" />
-                      </Button>
-                    )}
-                  </div>
-                )}
+              {showUtilization && (
+                <td className="h-9 whitespace-nowrap px-3 py-0 text-muted-foreground">
+                  —
+                </td>
+              )}
+
+              {showPower && (
+                <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-muted-foreground">
+                  0
+                </td>
+              )}
+
+              <td className="h-9 whitespace-nowrap px-3 py-0 text-right">
+                <div className="inline-flex items-center justify-end gap-0.5">
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    title="查看合成树"
+                    aria-label="查看合成树"
+                    onClick={() => openItemChain(row.itemId, recipeOverrides)}
+                  >
+                    <GitFork className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    title="取消已有库存，恢复展开上游"
+                    aria-label="取消已有库存"
+                    onClick={() => onToggleExternal(row.itemId)}
+                  >
+                    <Undo2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
               </td>
             </tr>
           );
@@ -735,23 +799,27 @@ function SummaryRecipeTable({
   );
 }
 
-/* ==================== Sub-Table 2: 分组层级分解树 ==================== */
+/* ==================== Sub-Table 2: 分组依赖树（无缝贯通树线） ==================== */
 
 function treeKindBadge(
   kind: TreeNodeKind,
+  isExternal: boolean,
 ): {
   text: string;
   variant: 'warning' | 'environment' | 'success' | 'destructive';
 } | null {
+  if (isExternal) {
+    return { text: '已有库存', variant: 'warning' };
+  }
   switch (kind) {
     case 'activation_input':
-      return { text: '激活口', variant: 'warning' };
+      return { text: '激活', variant: 'warning' };
     case 'environment_emitter':
-      return { text: '环境维持', variant: 'environment' };
+      return { text: '环境', variant: 'environment' };
     case 'byproduct_credit':
       return { text: '副产抵扣', variant: 'success' };
     case 'external_or_unmet':
-      return { text: '外供/缺口', variant: 'warning' };
+      return { text: '缺口', variant: 'destructive' };
     default:
       return null;
   }
@@ -762,24 +830,37 @@ function treeFoldBadge(
 ): { text: string; variant: 'secondary' | 'warning' | 'destructive' } | null {
   switch (tag) {
     case 'shared_ref':
-      return { text: '共享 (*)', variant: 'secondary' };
+      return { text: '共享', variant: 'secondary' };
     case 'cycle_ref':
-      return { text: '闭环 (↻)', variant: 'warning' };
+      return { text: '闭环', variant: 'warning' };
     case 'capped':
-      return { text: '触顶回退', variant: 'destructive' };
+      return { text: '触顶', variant: 'destructive' };
     case 'unmet':
-      return { text: '供给不足', variant: 'destructive' };
+      return { text: '不足', variant: 'destructive' };
     default:
       return null;
   }
+}
+
+interface FlatTreeRow {
+  pathKey: string;
+  depth: number;
+  ancestorHasNext: boolean[];
+  isLast: boolean;
+  node: TreeNode;
+  hasChildren: boolean;
+  anchorId?: string;
+  isFlashed?: boolean;
 }
 
 function GroupedTreeTable({
   sections,
   collapsed,
   flashSharedItem,
+  targetItems,
   externalSet,
   recipeOverrides,
+  showLogistics,
   onToggleCollapse,
   onJumpShared,
   onSelectRecipe,
@@ -792,52 +873,74 @@ function GroupedTreeTable({
   };
   collapsed: Set<string>;
   flashSharedItem: string | null;
+  targetItems: Set<string>;
   externalSet: Set<string>;
   recipeOverrides: Record<string, string>;
+  showLogistics: boolean;
   onToggleCollapse: (key: string) => void;
   onJumpShared: (itemId: string) => void;
   onSelectRecipe: (itemId: string, recipeId: string) => void;
   onToggleExternal: (itemId: string) => void;
 }) {
   const groups = [
-    { key: 'targets', title: 'TARGET // 目标产线树', items: sections.targets },
-    {
-      key: 'shared',
-      title: 'SHARED // 共享中间产物独立树',
-      items: sections.shared,
-    },
-    { key: 'env', title: 'ENVIRONMENT // 环境维持设施', items: sections.env },
+    { key: 'targets', title: '目标产线', items: sections.targets },
+    { key: 'shared', title: '共享中间产物', items: sections.shared },
+    { key: 'env', title: '环境维持', items: sections.env },
   ].filter((g) => g.items.length > 0);
 
+  const visibleColCount = 5 + (showLogistics ? 1 : 0);
+  const minWidth = 280 + 84 + (showLogistics ? 76 : 0) + 172 + 196 + 64;
+
   return (
-    <table className="w-full border-collapse bg-card text-left text-xs">
-      <thead className="sticky top-0 z-10 border-b border-border bg-card text-3xs font-medium text-muted-foreground">
-        <tr>
-          <th className="py-2.5 pl-4 pr-3">产物与依赖层级</th>
-          <th className="w-24 px-3 py-2.5 text-right">速率 (/m)</th>
-          <th className="w-24 px-3 py-2.5 text-right">带 / 管</th>
-          <th className="w-56 px-3 py-2.5">选用工艺</th>
-          <th className="w-52 px-3 py-2.5">设备与台数</th>
-          <th className="w-24 px-3 py-2.5 text-right">操作</th>
+    <table
+      style={{ minWidth }}
+      className="w-full table-fixed border-collapse bg-card text-left text-xs"
+    >
+      <colgroup>
+        <col />
+        <col className="w-[84px]" />
+        {showLogistics && <col className="w-[76px]" />}
+        <col className="w-[172px]" />
+        <col className="w-[196px]" />
+        <col className="w-[64px]" />
+      </colgroup>
+      <thead className="sticky top-0 z-10 border-b border-border bg-[#f8f9fb] text-3xs font-medium text-muted-foreground">
+        <tr className="h-9">
+          <th className="h-9 whitespace-nowrap py-0 pl-4 pr-3">产物层级</th>
+          <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
+            速率 (/m)
+          </th>
+          {showLogistics && (
+            <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
+              带 / 管
+            </th>
+          )}
+          <th className="h-9 whitespace-nowrap px-3 py-0">工艺 / 供给</th>
+          <th className="h-9 whitespace-nowrap px-3 py-0">设备与台数</th>
+          <th
+            className="h-9 whitespace-nowrap px-3 py-0 text-right"
+            aria-label="操作"
+          />
         </tr>
       </thead>
       <tbody>
         {groups.map((group) => {
-          const rows: {
-            pathKey: string;
-            depth: number;
-            node: TreeNode;
-            hasChildren: boolean;
-            anchorId?: string;
-            isFlashed?: boolean;
-          }[] = [];
+          const rows: FlatTreeRow[] = [];
 
           for (const { root, rootIdx } of group.items) {
-            const walk = (n: TreeNode, pathKey: string, depth: number) => {
+            const walk = (
+              n: TreeNode,
+              pathKey: string,
+              depth: number,
+              ancestorHasNext: boolean[],
+              isLast: boolean,
+            ) => {
               const hasChildren = n.children.length > 0;
               rows.push({
                 pathKey,
                 depth,
+                ancestorHasNext,
+                isLast,
                 node: n,
                 hasChildren,
                 anchorId:
@@ -851,12 +954,20 @@ function GroupedTreeTable({
                   n.item === flashSharedItem,
               });
               if (hasChildren && !collapsed.has(pathKey)) {
-                n.children.forEach((c, idx) =>
-                  walk(c, `${pathKey}.${idx}`, depth + 1),
+                const nextAncestors =
+                  depth === 0 ? [] : [...ancestorHasNext, !isLast];
+                n.children.forEach((child, idx) =>
+                  walk(
+                    child,
+                    `${pathKey}.${idx}`,
+                    depth + 1,
+                    nextAncestors,
+                    idx === n.children.length - 1,
+                  ),
                 );
               }
             };
-            walk(root, String(rootIdx), 0);
+            walk(root, String(rootIdx), 0, [], true);
           }
 
           return (
@@ -864,8 +975,11 @@ function GroupedTreeTable({
               key={group.key}
               title={group.title}
               count={group.items.length}
+              colSpan={visibleColCount}
+              showLogistics={showLogistics}
               rows={rows}
               collapsed={collapsed}
+              targetItems={targetItems}
               externalSet={externalSet}
               recipeOverrides={recipeOverrides}
               onToggleCollapse={onToggleCollapse}
@@ -883,8 +997,11 @@ function GroupedTreeTable({
 function SectionRows({
   title,
   count,
+  colSpan,
+  showLogistics,
   rows,
   collapsed,
+  targetItems,
   externalSet,
   recipeOverrides,
   onToggleCollapse,
@@ -894,15 +1011,11 @@ function SectionRows({
 }: {
   title: string;
   count: number;
-  rows: {
-    pathKey: string;
-    depth: number;
-    node: TreeNode;
-    hasChildren: boolean;
-    anchorId?: string;
-    isFlashed?: boolean;
-  }[];
+  colSpan: number;
+  showLogistics: boolean;
+  rows: FlatTreeRow[];
   collapsed: Set<string>;
+  targetItems: Set<string>;
   externalSet: Set<string>;
   recipeOverrides: Record<string, string>;
   onToggleCollapse: (key: string) => void;
@@ -912,231 +1025,353 @@ function SectionRows({
 }) {
   return (
     <>
-      <tr className="border-y border-border bg-secondary/35">
+      <tr className="h-9 border-y border-border bg-secondary/40">
         <td
-          colSpan={6}
-          className="font-mono px-4 py-1.5 text-3xs font-semibold tracking-wide text-muted-foreground"
+          colSpan={colSpan}
+          className="h-9 whitespace-nowrap px-4 py-0 text-3xs font-semibold text-muted-foreground"
         >
-          {title} · {count}
+          <span>{title}</span>
+          <span className="font-mono ml-1.5 opacity-75">{count}</span>
         </td>
       </tr>
-      {rows.map(({ pathKey, depth, node, hasChildren, anchorId, isFlashed }) => {
-        const isClosed = collapsed.has(pathKey);
-        const kb = treeKindBadge(node.kind);
-        const fb = treeFoldBadge(node.tag);
-        const logistics = fmtLogistics(node.rate_per_min, node.matter);
+      {rows.map(
+        ({
+          pathKey,
+          depth,
+          ancestorHasNext,
+          isLast,
+          node,
+          hasChildren,
+          anchorId,
+          isFlashed,
+        }) => {
+          const isClosed = collapsed.has(pathKey);
+          const isExternal = node.item ? externalSet.has(node.item) : false;
+          const isTarget = node.item ? targetItems.has(node.item) : false;
+          const kb = treeKindBadge(node.kind, isExternal);
+          const fb = treeFoldBadge(node.tag);
+          const logistics = fmtLogistics(node.rate_per_min, node.matter);
+          const displayName = node.item
+            ? (ITEM_MAP.get(node.item)?.name ?? node.label)
+            : node.label;
+          const canToggleExternal =
+            Boolean(node.item) &&
+            !isTarget &&
+            node.kind !== 'environment_emitter' &&
+            node.kind !== 'byproduct_credit' &&
+            (isExternal || node.children.length > 0 || node.tag === 'shared_ref');
 
-        return (
-          <tr
-            key={pathKey}
-            id={anchorId}
-            className={`border-b border-border/60 transition-colors hover:bg-secondary/35 ${
-              isFlashed
-                ? 'bg-signal/25'
-                : depth === 0
-                  ? 'bg-card font-medium'
-                  : 'bg-card'
-            }`}
-          >
-            <td className="py-1.5 pl-4 pr-3">
-              <div className="flex items-center gap-1.5">
-                {depth > 0 && (
-                  <div className="flex shrink-0 items-center self-stretch">
-                    {Array.from({ length: depth }).map((_, i) => (
+          return (
+            <tr
+              key={pathKey}
+              id={anchorId}
+              className={`h-9 border-b border-border/50 transition-colors hover:bg-[#f8f9fb] ${
+                isFlashed
+                  ? 'bg-signal/20'
+                  : isExternal
+                    ? 'bg-amber-50/35'
+                    : depth === 0
+                      ? 'bg-card font-medium'
+                      : 'bg-card'
+              }`}
+            >
+              <td className="h-9 overflow-hidden whitespace-nowrap py-0 pl-4 pr-3">
+                <div className="flex h-9 min-w-0 items-center">
+                  {/* 祖先贯通竖线 */}
+                  {ancestorHasNext.map((hasNext, level) => (
+                    <span
+                      key={level}
+                      aria-hidden
+                      className="relative h-9 w-5 shrink-0"
+                    >
+                      {hasNext && (
+                        <span className="absolute -top-px -bottom-px left-2 w-px bg-border" />
+                      )}
+                    </span>
+                  ))}
+
+                  {/* 当前层级折线：├ 或 └ */}
+                  {depth > 0 && (
+                    <span
+                      aria-hidden
+                      className="relative h-9 w-5 shrink-0"
+                    >
                       <span
-                        key={i}
-                        className={`inline-block h-7 w-4 border-l ${
-                          i === depth - 1
-                            ? 'border-foreground/30'
-                            : 'border-border/70'
+                        className={`absolute left-2 -top-px w-px bg-border ${
+                          isLast ? 'h-[19px]' : '-bottom-px'
                         }`}
                       />
-                    ))}
-                  </div>
-                )}
-
-                {hasChildren ? (
-                  <Button
-                    size="icon-sm"
-                    variant="ghost"
-                    onClick={() => onToggleCollapse(pathKey)}
-                    aria-label={isClosed ? '展开子依赖' : '收起子依赖'}
-                  >
-                    {isClosed ? (
-                      <ChevronRight className="h-3.5 w-3.5" />
-                    ) : (
-                      <ChevronDown className="h-3.5 w-3.5" />
-                    )}
-                  </Button>
-                ) : (
-                  <span className="inline-block h-6 w-6 shrink-0" />
-                )}
-
-                {node.item && (
-                  <img
-                    src={itemIconUrl(node.item)}
-                    alt=""
-                    className="h-5 w-5 shrink-0 object-contain"
-                  />
-                )}
-
-                <button
-                  type="button"
-                  disabled={!node.item}
-                  onClick={() =>
-                    node.item && openEntity({ kind: 'item', id: node.item })
-                  }
-                  className={`truncate text-left ${
-                    node.item
-                      ? 'text-foreground hover:underline cursor-pointer'
-                      : 'text-foreground'
-                  }`}
-                >
-                  {node.label}
-                </button>
-
-                {kb && <Badge variant={kb.variant}>{kb.text}</Badge>}
-                {fb &&
-                  (node.tag === 'shared_ref' && node.item ? (
-                    <button
-                      type="button"
-                      onClick={() => onJumpShared(node.item!)}
-                      title="点击定位到下方共享中间产物独立树"
-                      className="cursor-pointer"
-                    >
-                      <Badge
-                        variant="secondary"
-                        className="hover:border-foreground/50"
-                      >
-                        {fb.text} ↘
-                      </Badge>
-                    </button>
-                  ) : (
-                    <Badge variant={fb.variant}>{fb.text}</Badge>
-                  ))}
-              </div>
-            </td>
-
-            <td className="font-mono px-3 py-1.5 text-right text-foreground">
-              {node.rate_per_min !== null ? fmtNum(node.rate_per_min) : '—'}
-            </td>
-
-            <td className="font-mono px-3 py-1.5 text-right text-muted-foreground">
-              {logistics ?? '—'}
-            </td>
-
-            <td className="px-3 py-1.5">
-              {node.item && node.recipe_name ? (
-                <InlineRecipeSwitcher
-                  itemId={node.item}
-                  currentRecipeId={node.recipe}
-                  currentRecipeName={node.recipe_name}
-                  onSelect={onSelectRecipe}
-                />
-              ) : (
-                <span className="text-muted-foreground">
-                  {node.recipe_name ?? '—'}
-                </span>
-              )}
-            </td>
-
-            <td className="px-3 py-1.5">
-              {node.building && node.building_name ? (
-                <div className="flex items-center gap-1.5">
-                  <BuildingIcon
-                    buildingId={node.building}
-                    alt={node.building_name}
-                    className="h-4 w-4 shrink-0 object-contain"
-                  />
-                  <span className="truncate text-foreground">
-                    {node.building_name}
-                  </span>
-                  {node.machines !== null && (
-                    <span className="font-mono ml-auto shrink-0 text-foreground">
-                      {fmtNum(node.machines)}
-                      <span className="ml-1 text-3xs text-muted-foreground">
-                        (建{Math.ceil(node.machines - 1e-9)})
-                      </span>
+                      <span className="absolute left-2 top-1/2 h-px w-3 -translate-y-1/2 bg-border" />
                     </span>
                   )}
-                </div>
-              ) : (
-                <span className="text-muted-foreground">—</span>
-              )}
-            </td>
 
-            <td className="px-3 py-1.5 text-right">
-              {node.item && (
-                <div className="inline-flex items-center justify-end gap-1">
-                  <Button
-                    size="icon-sm"
-                    variant="ghost"
-                    title="查看该物品的横向合成树"
-                    aria-label="查看横向合成树"
-                    onClick={() => openItemChain(node.item!, recipeOverrides)}
+                  {/* 仅对可折叠节点渲染紧凑展开框；展开态自底部向下引出树干连接子级 */}
+                  {hasChildren && (
+                    <span className="relative mr-1.5 inline-flex h-9 w-4 shrink-0 items-center justify-center">
+                      {!isClosed && (
+                        <span
+                          aria-hidden
+                          className="absolute -bottom-px left-2 top-1/2 w-px bg-border"
+                        />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onToggleCollapse(pathKey)}
+                        aria-label={isClosed ? '展开子依赖' : '收起子依赖'}
+                        className="relative z-10 inline-flex h-4 w-4 items-center justify-center rounded-[2px] border border-border bg-card text-muted-foreground transition-colors hover:border-foreground/50 hover:text-foreground cursor-pointer"
+                      >
+                        {isClosed ? (
+                          <ChevronRight className="h-3 w-3" />
+                        ) : (
+                          <ChevronDown className="h-3 w-3" />
+                        )}
+                      </button>
+                    </span>
+                  )}
+
+                  {node.item ? (
+                    <img
+                      src={itemIconUrl(node.item)}
+                      alt=""
+                      className="mr-1.5 h-4.5 w-4.5 shrink-0 object-contain"
+                    />
+                  ) : node.building ? (
+                    <BuildingIcon
+                      buildingId={node.building}
+                      alt={node.building_name ?? ''}
+                      className="mr-1.5 h-4.5 w-4.5 shrink-0 object-contain"
+                    />
+                  ) : null}
+
+                  <button
+                    type="button"
+                    title={displayName}
+                    disabled={!node.item && !node.recipe}
+                    onClick={() => {
+                      if (node.item) {
+                        openEntity({ kind: 'item', id: node.item });
+                      } else if (node.recipe) {
+                        openEntity({ kind: 'recipe', id: node.recipe });
+                      }
+                    }}
+                    className={`min-w-0 truncate text-left ${
+                      node.item || node.recipe
+                        ? 'text-foreground hover:underline cursor-pointer'
+                        : 'text-foreground'
+                    }`}
                   >
-                    <GitFork className="h-3.5 w-3.5" />
-                  </Button>
-                  {depth > 0 && node.kind === 'item' && (
-                    <Button
-                      size="icon-sm"
-                      variant={externalSet.has(node.item) ? 'signal' : 'ghost'}
-                      title="设为已有库存外供，截断上游展开"
-                      aria-label="切换外供截断"
-                      onClick={() => onToggleExternal(node.item!)}
-                    >
-                      <PackageCheck className="h-3.5 w-3.5" />
-                    </Button>
+                    {displayName}
+                  </button>
+
+                  {(kb || fb) && (
+                    <div className="ml-1.5 flex shrink-0 items-center gap-1">
+                      {kb && <Badge variant={kb.variant}>{kb.text}</Badge>}
+                      {fb &&
+                        (node.tag === 'shared_ref' && node.item ? (
+                          <button
+                            type="button"
+                            onClick={() => onJumpShared(node.item!)}
+                            title="定位到下方共享产线"
+                            className="cursor-pointer"
+                          >
+                            <Badge
+                              variant="secondary"
+                              className="hover:border-foreground/50"
+                            >
+                              {fb.text} ↘
+                            </Badge>
+                          </button>
+                        ) : (
+                          <Badge variant={fb.variant}>{fb.text}</Badge>
+                        ))}
+                    </div>
                   )}
                 </div>
+              </td>
+
+              <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-foreground">
+                {node.rate_per_min !== null ? fmtNum(node.rate_per_min) : '—'}
+              </td>
+
+              {showLogistics && (
+                <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-muted-foreground">
+                  {logistics ?? '—'}
+                </td>
               )}
-            </td>
-          </tr>
-        );
-      })}
+
+              <td className="h-9 overflow-hidden whitespace-nowrap px-3 py-0">
+                {node.item && (node.recipe_name || isExternal) ? (
+                  <InlineRecipeSwitcher
+                    itemId={node.item}
+                    currentRecipeId={node.recipe}
+                    currentRecipeName={node.recipe_name}
+                    isExternal={isExternal}
+                    canToggleExternal={canToggleExternal}
+                    onSelectRecipe={onSelectRecipe}
+                    onToggleExternal={onToggleExternal}
+                  />
+                ) : node.recipe && node.recipe_name ? (
+                  <button
+                    type="button"
+                    title={node.recipe_name}
+                    onClick={() =>
+                      openEntity({ kind: 'recipe', id: node.recipe! })
+                    }
+                    className="block max-w-full truncate text-left text-muted-foreground hover:text-foreground hover:underline cursor-pointer"
+                  >
+                    {node.recipe_name}
+                  </button>
+                ) : (
+                  <span
+                    title={node.recipe_name ?? undefined}
+                    className="block truncate text-muted-foreground"
+                  >
+                    {node.recipe_name ?? '—'}
+                  </span>
+                )}
+              </td>
+
+              <td className="h-9 overflow-hidden whitespace-nowrap px-3 py-0">
+                {node.building && node.building_name ? (
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <BuildingIcon
+                      buildingId={node.building}
+                      alt={node.building_name}
+                      className="h-4 w-4 shrink-0 object-contain"
+                    />
+                    <button
+                      type="button"
+                      title={node.building_name}
+                      onClick={() =>
+                        openEntity({ kind: 'building', id: node.building! })
+                      }
+                      className="min-w-0 flex-1 truncate text-left text-foreground hover:underline cursor-pointer"
+                    >
+                      {node.building_name}
+                    </button>
+                    {node.machines !== null && (
+                      <span className="font-mono flex shrink-0 items-baseline gap-1 text-foreground">
+                        <span>{fmtNum(node.machines)}</span>
+                        <span className="text-3xs text-muted-foreground">
+                          /{Math.ceil(node.machines - 1e-9)}台
+                        </span>
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <span className="text-muted-foreground">—</span>
+                )}
+              </td>
+
+              <td className="h-9 whitespace-nowrap px-3 py-0 text-right">
+                {node.item && (
+                  <div className="inline-flex items-center justify-end gap-0.5">
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      title="查看合成树"
+                      aria-label="查看合成树"
+                      onClick={() => openItemChain(node.item!, recipeOverrides)}
+                    >
+                      <GitFork className="h-3.5 w-3.5" />
+                    </Button>
+                    {isExternal && (
+                      <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        title="取消已有库存，恢复展开上游"
+                        aria-label="取消已有库存"
+                        onClick={() => onToggleExternal(node.item!)}
+                      >
+                        <Undo2 className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </td>
+            </tr>
+          );
+        },
+      )}
     </>
   );
 }
 
 /* ==================== Sub-Table 3: 设备清单与明晦阵列 ==================== */
 
-function BomAndFormationTable({ plan }: { plan: PlanResult }) {
+function BomAndFormationTable({
+  plan,
+  showExact,
+  showLimit,
+}: {
+  plan: PlanResult;
+  showExact: boolean;
+  showLimit: boolean;
+}) {
+  const bomMinWidth =
+    200 + (showExact ? 88 : 0) + 84 + 104 + (showLimit ? 88 : 0) + 92;
+
   return (
-    <div className="space-y-6 bg-card p-4">
-      <div className="overflow-hidden rounded-[2px] border border-border">
-        <div className="border-b border-border bg-secondary/35 px-3 py-2 font-mono text-3xs font-semibold text-muted-foreground">
-          BOM // 实体设备建造清单（{plan.bom.length} 类）
+    <div className="space-y-5 bg-card p-4">
+      <div className="overflow-x-auto rounded-[2px] border border-border">
+        <div className="flex h-9 items-center justify-between border-b border-border bg-secondary/40 px-3 text-3xs font-semibold text-muted-foreground">
+          <span>实体设备清单</span>
+          <span className="font-mono">{plan.bom.length} 类</span>
         </div>
-        <table className="w-full border-collapse bg-card text-left text-xs">
-          <thead className="border-b border-border bg-card text-3xs font-medium text-muted-foreground">
-            <tr>
-              <th className="py-2 pl-3 pr-3">设备</th>
-              <th className="w-24 px-3 py-2 text-right">理论台数</th>
-              <th className="w-24 px-3 py-2 text-right">实建台数</th>
-              <th className="w-28 px-3 py-2">平均满载率</th>
-              <th className="w-28 px-3 py-2 text-right">地区上限</th>
-              <th className="w-28 px-3 py-2 text-right">总耗电 (W)</th>
+        <table
+          style={{ minWidth: bomMinWidth }}
+          className="w-full table-fixed border-collapse bg-card text-left text-xs"
+        >
+          <colgroup>
+            <col />
+            {showExact && <col className="w-[88px]" />}
+            <col className="w-[84px]" />
+            <col className="w-[104px]" />
+            {showLimit && <col className="w-[88px]" />}
+            <col className="w-[92px]" />
+          </colgroup>
+          <thead className="border-b border-border bg-[#f8f9fb] text-3xs font-medium text-muted-foreground">
+            <tr className="h-9">
+              <th className="h-9 whitespace-nowrap py-0 pl-3 pr-3">设备</th>
+              {showExact && (
+                <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
+                  理论台数
+                </th>
+              )}
+              <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
+                实建台数
+              </th>
+              <th className="h-9 whitespace-nowrap px-3 py-0">满载率</th>
+              {showLimit && (
+                <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
+                  地区上限
+                </th>
+              )}
+              <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
+                耗电 (W)
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border/60">
             {plan.bom.map((entry) => (
               <tr
                 key={entry.building}
-                className="bg-card transition-colors hover:bg-secondary/35"
+                className="h-9 bg-card transition-colors hover:bg-[#f8f9fb]"
               >
-                <td className="py-2 pl-3 pr-3">
-                  <div className="flex items-center gap-2">
+                <td className="h-9 overflow-hidden whitespace-nowrap py-0 pl-3 pr-3">
+                  <div className="flex min-w-0 items-center gap-2">
                     <BuildingIcon
                       buildingId={entry.building}
                       alt={entry.building_name}
-                      className="h-5 w-5 shrink-0 object-contain"
+                      className="h-4.5 w-4.5 shrink-0 object-contain"
                     />
                     <button
                       type="button"
+                      title={entry.building_name}
                       onClick={() =>
                         openEntity({ kind: 'building', id: entry.building })
                       }
-                      className="font-medium text-foreground hover:underline cursor-pointer"
+                      className="min-w-0 truncate font-medium text-foreground hover:underline cursor-pointer"
                     >
                       {entry.building_name}
                     </button>
@@ -1145,23 +1380,29 @@ function BomAndFormationTable({ plan }: { plan: PlanResult }) {
                     )}
                   </div>
                 </td>
-                <td className="font-mono px-3 py-2 text-right text-muted-foreground">
-                  {fmtNum(entry.exact_count)}
-                </td>
-                <td className="font-mono px-3 py-2 text-right font-semibold text-foreground">
+                {showExact && (
+                  <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-muted-foreground">
+                    {fmtNum(entry.exact_count)}
+                  </td>
+                )}
+                <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right font-semibold text-foreground">
                   {entry.actual_count}
                 </td>
-                <td className="px-3 py-2">
+                <td className="h-9 whitespace-nowrap px-3 py-0">
                   <UtilizationBar
                     exact={entry.exact_count}
                     actual={entry.actual_count}
                     capped={entry.at_or_over_limit}
                   />
                 </td>
-                <td className="font-mono px-3 py-2 text-right text-muted-foreground">
-                  {entry.region_limit !== null ? `≤ ${entry.region_limit}` : '—'}
-                </td>
-                <td className="font-mono px-3 py-2 text-right text-foreground">
+                {showLimit && (
+                  <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-muted-foreground">
+                    {entry.region_limit !== null
+                      ? `≤ ${entry.region_limit}`
+                      : '—'}
+                  </td>
+                )}
+                <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-foreground">
                   {entry.total_power_usage.toLocaleString()}
                 </td>
               </tr>
@@ -1171,46 +1412,113 @@ function BomAndFormationTable({ plan }: { plan: PlanResult }) {
       </div>
 
       {plan.formation_lanes.length > 0 && (
-        <div className="overflow-hidden rounded-[2px] border border-border">
-          <div className="border-b border-border bg-secondary/35 px-3 py-2 font-mono text-3xs font-semibold text-muted-foreground">
-            FORMATIONS // 明晦阵列直穿过带与投影理论下限
+        <div className="overflow-x-auto rounded-[2px] border border-border">
+          <div className="flex h-9 items-center justify-between border-b border-border bg-secondary/40 px-3 text-3xs font-semibold text-muted-foreground">
+            <span>明晦阵列</span>
+            <span className="font-mono">{plan.formation_lanes.length} 类</span>
           </div>
-          <table className="w-full border-collapse bg-card text-left text-xs">
-            <thead className="border-b border-border bg-card text-3xs font-medium text-muted-foreground">
-              <tr>
-                <th className="py-2 pl-3 pr-3">阵列类型</th>
-                <th className="px-3 py-2">过阵转化</th>
-                <th className="w-24 px-3 py-2 text-right">净产速 (/m)</th>
-                <th className="w-28 px-3 py-2 text-right">含返料带速</th>
-                <th className="w-28 px-3 py-2 text-right">理论 / 整带</th>
-                <th className="w-28 px-3 py-2 text-right">最少片 / 投影</th>
+          <table
+            style={{ minWidth: 680 }}
+            className="w-full table-fixed border-collapse bg-card text-left text-xs"
+          >
+            <colgroup>
+              <col className="w-[120px]" />
+              <col />
+              <col className="w-[92px]" />
+              <col className="w-[96px]" />
+              <col className="w-[104px]" />
+              <col className="w-[120px]" />
+            </colgroup>
+            <thead className="border-b border-border bg-[#f8f9fb] text-3xs font-medium text-muted-foreground">
+              <tr className="h-9">
+                <th className="h-9 whitespace-nowrap py-0 pl-3 pr-3">阵列</th>
+                <th className="h-9 whitespace-nowrap px-3 py-0">转化</th>
+                <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
+                  净产速 (/m)
+                </th>
+                <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
+                  含返料带速
+                </th>
+                <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
+                  理论 / 整带
+                </th>
+                <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
+                  最少片 / 投影
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
-              {plan.formation_lanes.map((lane) => (
-                <tr key={lane.building} className="bg-card hover:bg-secondary/35">
-                  <td className="py-2 pl-3 pr-3">
-                    <Badge variant="environment">{lane.building_name}</Badge>
-                  </td>
-                  <td className="px-3 py-2 text-muted-foreground">
-                    {lane.items
-                      .map((it) => `${it.input_name} → ${it.output_name}`)
-                      .join('；')}
-                  </td>
-                  <td className="font-mono px-3 py-2 text-right text-foreground">
-                    {fmtNum(lane.net_output_per_min)}
-                  </td>
-                  <td className="font-mono px-3 py-2 text-right text-muted-foreground">
-                    {fmtNum(lane.gross_belt_rate_per_min)}
-                  </td>
-                  <td className="font-mono px-3 py-2 text-right text-foreground">
-                    {fmtNum(lane.continuous_belts)} / {lane.discrete_belts} 带
-                  </td>
-                  <td className="font-mono px-3 py-2 text-right text-foreground">
-                    {lane.min_zones} 片 · {lane.projections} 投影
-                  </td>
-                </tr>
-              ))}
+              {plan.formation_lanes.map((lane) => {
+                const formulaText = lane.items
+                  .map((it) => `${it.input_name} → ${it.output_name}`)
+                  .join('；');
+                return (
+                  <tr
+                    key={lane.building}
+                    className="h-9 bg-card hover:bg-[#f8f9fb]"
+                  >
+                    <td className="h-9 overflow-hidden whitespace-nowrap py-0 pl-3 pr-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openEntity({ kind: 'building', id: lane.building })
+                        }
+                        className="cursor-pointer"
+                      >
+                        <Badge
+                          variant="environment"
+                          className="hover:border-foreground/50"
+                        >
+                          {lane.building_name}
+                        </Badge>
+                      </button>
+                    </td>
+                    <td
+                      title={formulaText}
+                      className="h-9 overflow-hidden whitespace-nowrap px-3 py-0 text-muted-foreground"
+                    >
+                      <div className="truncate">
+                        {lane.items.map((it, idx) => (
+                          <span key={`${it.input_item}->${it.output_item}`}>
+                            {idx > 0 && <span className="mx-1.5">·</span>}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openEntity({ kind: 'item', id: it.input_item })
+                              }
+                              className="text-foreground hover:underline cursor-pointer"
+                            >
+                              {it.input_name}
+                            </button>
+                            <span className="mx-1 text-muted-foreground">→</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openEntity({ kind: 'item', id: it.output_item })
+                              }
+                              className="text-foreground hover:underline cursor-pointer"
+                            >
+                              {it.output_name}
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-foreground">
+                      {fmtNum(lane.net_output_per_min)}
+                    </td>
+                    <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-muted-foreground">
+                      {fmtNum(lane.gross_belt_rate_per_min)}
+                    </td>
+                    <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-foreground">
+                      {fmtNum(lane.continuous_belts)} / {lane.discrete_belts} 带
+                    </td>
+                    <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-foreground">
+                      {lane.min_zones} 片 · {lane.projections} 投影
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -1223,35 +1531,56 @@ function BomAndFormationTable({ plan }: { plan: PlanResult }) {
 
 function ResourcesAndByproductsTable({ plan }: { plan: PlanResult }) {
   return (
-    <div className="space-y-6 bg-card p-4">
-      <div className="overflow-hidden rounded-[2px] border border-border">
-        <div className="border-b border-border bg-secondary/35 px-3 py-2 font-mono text-3xs font-semibold text-muted-foreground">
-          RESOURCES // 源头资源消耗与地区配额占比（{plan.resources.length} 项）
+    <div className="space-y-5 bg-card p-4">
+      <div className="overflow-x-auto rounded-[2px] border border-border">
+        <div className="flex h-9 items-center justify-between border-b border-border bg-secondary/40 px-3 text-3xs font-semibold text-muted-foreground">
+          <span>自然资源消耗</span>
+          <span className="font-mono">{plan.resources.length} 项</span>
         </div>
-        <table className="w-full border-collapse bg-card text-left text-xs">
-          <thead className="border-b border-border bg-card text-3xs font-medium text-muted-foreground">
-            <tr>
-              <th className="py-2 pl-3 pr-3">自然资源</th>
-              <th className="w-24 px-3 py-2 text-right">消耗 (/m)</th>
-              <th className="w-24 px-3 py-2 text-right">地区上限</th>
-              <th className="w-56 px-3 py-2">配额占比</th>
+        <table
+          style={{ minWidth: 580 }}
+          className="w-full table-fixed border-collapse bg-card text-left text-xs"
+        >
+          <colgroup>
+            <col />
+            <col className="w-[96px]" />
+            <col className="w-[96px]" />
+            <col className="w-[220px]" />
+          </colgroup>
+          <thead className="border-b border-border bg-[#f8f9fb] text-3xs font-medium text-muted-foreground">
+            <tr className="h-9">
+              <th className="h-9 whitespace-nowrap py-0 pl-3 pr-3">资源</th>
+              <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
+                消耗 (/m)
+              </th>
+              <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
+                地区上限
+              </th>
+              <th className="h-9 whitespace-nowrap px-3 py-0">配额占比</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border/60">
             {plan.resources.map((res) => {
               const pct = res.utilization_pct ?? 0;
               return (
-                <tr key={res.item} className="bg-card hover:bg-secondary/35">
-                  <td className="py-2 pl-3 pr-3">
-                    <div className="flex items-center gap-2">
+                <tr key={res.item} className="h-9 bg-card hover:bg-[#f8f9fb]">
+                  <td className="h-9 overflow-hidden whitespace-nowrap py-0 pl-3 pr-3">
+                    <div className="flex min-w-0 items-center gap-2">
                       <img
                         src={itemIconUrl(res.item)}
                         alt=""
-                        className="h-5 w-5 shrink-0 object-contain"
+                        className="h-4.5 w-4.5 shrink-0 object-contain"
                       />
-                      <span className="font-medium text-foreground">
+                      <button
+                        type="button"
+                        title={res.item_name}
+                        onClick={() =>
+                          openEntity({ kind: 'item', id: res.item })
+                        }
+                        className="min-w-0 truncate text-left font-medium text-foreground hover:underline cursor-pointer"
+                      >
                         {res.item_name}
-                      </span>
+                      </button>
                       <Badge variant="secondary">
                         {matterLabel(res.matter)}
                       </Badge>
@@ -1260,16 +1589,16 @@ function ResourcesAndByproductsTable({ plan }: { plan: PlanResult }) {
                       )}
                     </div>
                   </td>
-                  <td className="font-mono px-3 py-2 text-right font-medium text-foreground">
+                  <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right font-medium text-foreground">
                     {fmtNum(res.rate_per_min)}
                   </td>
-                  <td className="font-mono px-3 py-2 text-right text-muted-foreground">
+                  <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-muted-foreground">
                     {res.region_limit !== null ? fmtNum(res.region_limit) : '不限'}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="h-9 whitespace-nowrap px-3 py-0">
                     {res.region_limit !== null ? (
                       <div className="flex items-center gap-2">
-                        <div className="h-2 flex-1 overflow-hidden rounded-[2px] bg-secondary">
+                        <div className="h-1.5 flex-1 overflow-hidden rounded-[2px] bg-secondary">
                           <div
                             className={`h-full ${
                               res.exceeded
@@ -1282,7 +1611,7 @@ function ResourcesAndByproductsTable({ plan }: { plan: PlanResult }) {
                           />
                         </div>
                         <span
-                          className={`font-mono w-12 text-right text-3xs ${
+                          className={`font-mono w-12 shrink-0 text-right text-3xs ${
                             res.exceeded
                               ? 'font-semibold text-destructive'
                               : 'text-foreground'
@@ -1302,41 +1631,58 @@ function ResourcesAndByproductsTable({ plan }: { plan: PlanResult }) {
         </table>
       </div>
 
-      <div className="overflow-hidden rounded-[2px] border border-border">
-        <div className="border-b border-border bg-secondary/35 px-3 py-2 font-mono text-3xs font-semibold text-muted-foreground">
-          BYPRODUCTS // 未消纳净副产物盈余（{plan.byproducts.length} 项）
+      <div className="overflow-x-auto rounded-[2px] border border-border">
+        <div className="flex h-9 items-center justify-between border-b border-border bg-secondary/40 px-3 text-3xs font-semibold text-muted-foreground">
+          <span>未消纳副产物</span>
+          <span className="font-mono">{plan.byproducts.length} 项</span>
         </div>
         {plan.byproducts.length === 0 ? (
-          <div className="bg-card px-4 py-4 text-xs text-muted-foreground">
-            全部副产物均已在产线内部完全回收消纳，无净盈余。
+          <div className="flex h-9 items-center bg-card px-3 text-xs text-muted-foreground">
+            无净副产物盈余
           </div>
         ) : (
-          <table className="w-full border-collapse bg-card text-left text-xs">
-            <thead className="border-b border-border bg-card text-3xs font-medium text-muted-foreground">
-              <tr>
-                <th className="py-2 pl-3 pr-3">副产物</th>
-                <th className="w-32 px-3 py-2 text-right">净盈余 (/m)</th>
+          <table
+            style={{ minWidth: 360 }}
+            className="w-full table-fixed border-collapse bg-card text-left text-xs"
+          >
+            <colgroup>
+              <col />
+              <col className="w-[120px]" />
+            </colgroup>
+            <thead className="border-b border-border bg-[#f8f9fb] text-3xs font-medium text-muted-foreground">
+              <tr className="h-9">
+                <th className="h-9 whitespace-nowrap py-0 pl-3 pr-3">副产物</th>
+                <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
+                  净盈余 (/m)
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
               {plan.byproducts.map((bp) => (
-                <tr key={bp.item} className="bg-card hover:bg-secondary/35">
-                  <td className="py-2 pl-3 pr-3">
-                    <div className="flex items-center gap-2">
+                <tr key={bp.item} className="h-9 bg-card hover:bg-[#f8f9fb]">
+                  <td className="h-9 overflow-hidden whitespace-nowrap py-0 pl-3 pr-3">
+                    <div className="flex min-w-0 items-center gap-2">
                       <img
                         src={itemIconUrl(bp.item)}
                         alt=""
-                        className="h-5 w-5 shrink-0 object-contain"
+                        className="h-4.5 w-4.5 shrink-0 object-contain"
                       />
-                      <span className="font-medium text-foreground">
+                      <button
+                        type="button"
+                        title={bp.item_name}
+                        onClick={() =>
+                          openEntity({ kind: 'item', id: bp.item })
+                        }
+                        className="min-w-0 truncate text-left font-medium text-foreground hover:underline cursor-pointer"
+                      >
                         {bp.item_name}
-                      </span>
+                      </button>
                       <Badge variant="secondary">
                         {matterLabel(bp.matter)}
                       </Badge>
                     </div>
                   </td>
-                  <td className="font-mono px-3 py-2 text-right font-medium text-foreground">
+                  <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right font-medium text-foreground">
                     +{fmtNum(bp.rate_per_min)}
                   </td>
                 </tr>

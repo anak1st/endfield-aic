@@ -15,7 +15,8 @@ import type {
   BlueprintIcon,
   BlueprintRegionSummary,
 } from '@/domain/types';
-import { GAME_PATH, blueprintDetailPath } from '@/shell/routes';
+import { blueprintDetailPath } from '@/shell/routes';
+import { usePageBack } from '@/shell/usePageBack';
 import { useBlueprintStore } from '@/store/blueprintStore';
 import { Badge } from '@/ui/Badge';
 import { BuildingIcon } from '@/ui/BuildingIcon';
@@ -123,6 +124,7 @@ function BlueprintIconTile({
 
 export function BlueprintLibraryPage() {
   const navigate = useNavigate();
+  const { backLabel, onBack } = usePageBack();
   const [selected, setSelected] = useState<SelectedBlueprint | null>(null);
 
   const availableRegions = useBlueprintStore((s) => s.availableRegions);
@@ -195,8 +197,8 @@ export function BlueprintLibraryPage() {
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
       <PageHeader
-        backLabel="返回游戏"
-        onBack={() => navigate(GAME_PATH)}
+        backLabel={backLabel}
+        onBack={onBack}
         title="蓝图库"
         subtitle={`${availableRegions.length} 地区 · ${totalBases} 蓝图`}
         actions={

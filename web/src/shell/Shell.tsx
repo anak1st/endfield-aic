@@ -5,16 +5,14 @@
 import { useEffect } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { REGION_MAP } from '@/domain/catalogData';
-import { ChainDialog } from '@/features/chain/ChainDialog';
 import { EntityDialog } from '@/features/entity/EntityDialog';
 import { MainMenuOverlay } from '@/shell/MainMenuOverlay';
 import { ViewportGuard } from '@/shell/ViewportGuard';
 import { BLUEPRINTS_PATH, GAME_PATH, resolveRouteKey } from '@/shell/routes';
 import { useBlueprintStore } from '@/store/blueprintStore';
 import { useBlueprintViewStore } from '@/store/blueprintViewStore';
-import { useChainStore } from '@/store/chainStore';
 import { useEntityNavStore } from '@/store/entityNavStore';
-import { useOverlayStore } from '@/store/overlayStore';
+import { shouldReturnToMenu, useOverlayStore } from '@/store/overlayStore';
 import { TooltipProvider } from '@/ui/Tooltip';
 
 /** 判断当前键盘事件是否落在可输入控件内。 */
@@ -44,19 +42,18 @@ export function Shell() {
   const popEntity = useEntityNavStore((s) => s.pop);
   const closeEntity = useEntityNavStore((s) => s.close);
 
-  const chainOpen = useChainStore((s) => s.itemId !== null);
-  const closeChain = useChainStore((s) => s.closeChain);
-
   const menuOpen = useOverlayStore((s) => s.menuOpen);
+  const entryOrigin = useOverlayStore((s) => s.entryOrigin);
   const openMenu = useOverlayStore((s) => s.openMenu);
   const closeMenu = useOverlayStore((s) => s.closeMenu);
 
-  // 路由变化时收口跨页覆盖层，避免弹窗残留
+  // 路由变化时收口弹窗；离开主舞台时关闭主菜单（回到主舞台时保留由返回逻辑设定的菜单态）
   useEffect(() => {
     closeEntity();
-    closeChain();
-    closeMenu();
-  }, [location.pathname, closeEntity, closeChain, closeMenu]);
+    if (location.pathname !== GAME_PATH) {
+      closeMenu();
+    }
+  }, [location.pathname, closeEntity, closeMenu]);
 
   // 页面级 Esc 返回、实体栈 Alt+← 与蓝图画布快捷键（Dialog / Popover 内部 Esc 由 Radix 优先消费）
   useEffect(() => {
@@ -71,7 +68,7 @@ export function Shell() {
         return;
       }
 
-      if (chainOpen || menuOpen) return;
+      if (menuOpen) return;
 
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -82,6 +79,9 @@ export function Shell() {
             navigate(BLUEPRINTS_PATH);
           }
         } else if (routeKey !== 'game') {
+          if (shouldReturnToMenu(routeKey, entryOrigin)) {
+            openMenu();
+          }
           navigate(GAME_PATH);
         } else {
           openMenu();
@@ -114,8 +114,8 @@ export function Shell() {
     activeRegionId,
     overlayDepth,
     popEntity,
-    chainOpen,
     menuOpen,
+    entryOrigin,
     openMenu,
     navigate,
     selection,
@@ -132,7 +132,6 @@ export function Shell() {
           <Outlet />
         </main>
         <MainMenuOverlay />
-        <ChainDialog />
         <EntityDialog />
         <ViewportGuard />
       </div>

@@ -42,6 +42,7 @@ function tileDelay(ms: number): CSSProperties {
 export function MainMenuOverlay() {
   const open = useOverlayStore((s) => s.menuOpen);
   const closeMenu = useOverlayStore((s) => s.closeMenu);
+  const enterFromMenu = useOverlayStore((s) => s.enterFromMenu);
 
   const availableRegions = useBlueprintStore((s) => s.availableRegions);
   const loading = useBlueprintStore((s) => s.regionsLoading);
@@ -53,7 +54,7 @@ export function MainMenuOverlay() {
   const navigate = useNavigate();
 
   const go = (path: string) => {
-    closeMenu();
+    enterFromMenu();
     navigate(path);
   };
 

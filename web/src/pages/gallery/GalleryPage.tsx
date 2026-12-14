@@ -4,7 +4,6 @@
 
 import { Search, X } from 'lucide-react';
 import { useMemo } from 'react';
-import { useNavigate } from 'react-router';
 import {
   BUILDING_CATEGORY_ORDER,
   ITEM_CATEGORY_LABELS,
@@ -20,7 +19,7 @@ import {
 import { filterBuildings, filterItems, pickActive } from '@/domain/gallery';
 import { CATEGORY_STYLES } from '@/domain/palette';
 import type { BuildingCategory, ItemCategory } from '@/domain/types';
-import { GAME_PATH } from '@/shell/routes';
+import { usePageBack } from '@/shell/usePageBack';
 import { openEntity } from '@/store/entityNavStore';
 import { type GalleryTab, useGalleryStore } from '@/store/galleryStore';
 import { PageHeader } from '@/ui/PageHeader';
@@ -33,7 +32,7 @@ import { BuildingCardGrid } from './BuildingCardGrid';
 import { ItemCardGrid } from './ItemCardGrid';
 
 export function GalleryPage() {
-  const navigate = useNavigate();
+  const { backLabel, onBack } = usePageBack();
   const tab = useGalleryStore((s) => s.tab);
   const bldCat = useGalleryStore((s) => s.buildingCat);
   const itemCat = useGalleryStore((s) => s.itemCat);
@@ -93,8 +92,8 @@ export function GalleryPage() {
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
       <PageHeader
-        backLabel="返回游戏"
-        onBack={() => navigate(GAME_PATH)}
+        backLabel={backLabel}
+        onBack={onBack}
         title="图鉴"
       >
         <Tabs

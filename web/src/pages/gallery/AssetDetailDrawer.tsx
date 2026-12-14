@@ -25,7 +25,7 @@ import {
   RecipeList,
 } from '@/features/recipe/RecipeList';
 import { PLAN_PATH } from '@/shell/routes';
-import { openItemChain } from '@/store/chainStore';
+import { openItemChain } from '@/store/entityNavStore';
 import type { GalleryTab } from '@/store/galleryStore';
 import { usePlanStore } from '@/store/planStore';
 import { Button } from '@/ui/Button';

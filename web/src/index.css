@@ -36,6 +36,7 @@
 
 /* 终末地集成工业（AIC）亮色工程机能主题与统一动效变量 */
 :root {
+  color-scheme: light;
   --background: #f3f4f6;
   --foreground: #141619;
   --card: #ffffff;
@@ -62,9 +63,9 @@
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   /* 右侧检视面板宽度：四档离散取值，均为 10 的整数倍 */
   --layout-inspector: 280px;
-  /* 实体弹窗统一外框 */
-  --overlay-width: 920px;
-  --overlay-height: 720px;
+  /* 实体与合成树共享弹窗外框尺寸 */
+  --overlay-width: min(92vw, 1180px);
+  --overlay-height: min(86vh, 780px);
 }
 
 @media (min-width: 1440px) {
@@ -225,9 +226,16 @@
   animation: aic-standby-pulse 2.4s ease-in-out infinite;
 }
 
-/* 横向合成树画布控件：统一纯白背景、2px 圆角与边框色 */
+/* 横向合成树画布控件：强制亮色工程画布，防止系统暗色模式触发黑底 */
 .react-flow {
-  background-color: var(--card);
+  color-scheme: light;
+  background-color: #f8f9fb;
+  --xy-background-color: #f8f9fb;
+  --xy-background-color-default: #f8f9fb;
+}
+
+.react-flow__background {
+  background-color: #f8f9fb;
 }
 
 .react-flow__controls {

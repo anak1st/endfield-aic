@@ -13,8 +13,11 @@ import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalogData';
 import { candidateRecipesForItem } from '@/domain/itemTree';
 import { ItemRecipeSections } from '@/features/recipe/ItemRecipeSections';
 import { PLAN_PATH } from '@/shell/routes';
-import { openItemChain } from '@/store/chainStore';
-import { pushEntity, useEntityNavStore } from '@/store/entityNavStore';
+import {
+  pushEntity,
+  pushItemChain,
+  useEntityNavStore,
+} from '@/store/entityNavStore';
 import { usePlanStore } from '@/store/planStore';
 import { Badge } from '@/ui/Badge';
 import { Button } from '@/ui/Button';
@@ -69,10 +72,7 @@ export function ItemView({ itemId }: ItemViewProps) {
             <Button
               size="default"
               variant="outline"
-              onClick={() => {
-                closeEntity();
-                openItemChain(item.id);
-              }}
+              onClick={() => pushItemChain(item.id)}
             >
               <GitFork className="h-3.5 w-3.5" />
               <span>合成树</span>

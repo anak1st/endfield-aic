@@ -8,6 +8,7 @@ import {
   blueprintDetailPath,
   resolveRouteKey,
 } from '../src/shell/routes';
+import { shouldReturnToMenu } from '../src/store/overlayStore';
 
 describe('一级页面路径', () => {
   it('路径常量与详情路径构造保持稳定', () => {
@@ -35,5 +36,16 @@ describe('一级页面路径', () => {
     expect(resolveRouteKey('/planx')).toBe('game');
     expect(resolveRouteKey('/settings')).toBe('settings');
     expect(resolveRouteKey('/settings2')).toBe('game');
+  });
+
+  it('页面返回目标严格区分从主菜单进入与从游戏主舞台进入', () => {
+    expect(shouldReturnToMenu('blueprints', 'menu')).toBe(true);
+    expect(shouldReturnToMenu('blueprints', 'game')).toBe(false);
+    expect(shouldReturnToMenu('blueprints', null)).toBe(false);
+    expect(shouldReturnToMenu('gallery', 'menu')).toBe(true);
+    expect(shouldReturnToMenu('gallery', null)).toBe(true);
+    expect(shouldReturnToMenu('plan', 'menu')).toBe(true);
+    expect(shouldReturnToMenu('plan', 'game')).toBe(false);
+    expect(shouldReturnToMenu('settings', null)).toBe(true);
   });
 });

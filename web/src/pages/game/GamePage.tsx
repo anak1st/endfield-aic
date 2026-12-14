@@ -18,6 +18,7 @@ const STAGE_GRID_STYLE = {
 export function GamePage() {
   const navigate = useNavigate();
   const openMenu = useOverlayStore((s) => s.openMenu);
+  const enterFromGame = useOverlayStore((s) => s.enterFromGame);
 
   return (
     <div
@@ -50,7 +51,10 @@ export function GamePage() {
       >
         <button
           type="button"
-          onClick={() => navigate(BLUEPRINTS_PATH)}
+          onClick={() => {
+            enterFromGame();
+            navigate(BLUEPRINTS_PATH);
+          }}
           title="打开蓝图库"
           className="group relative flex w-16 flex-col items-center gap-2 border border-border bg-card/95 py-3 text-xs font-medium text-foreground shadow-sm backdrop-blur-xs transition-colors hover:border-foreground/60 hover:bg-card cursor-pointer"
         >
@@ -65,16 +69,11 @@ export function GamePage() {
       </div>
 
       {/* 干净的游戏主舞台占位（后续直接挂载实时基地画布） */}
-      <div className="pointer-events-none flex flex-col items-center gap-2 text-center select-none">
-        <div className="flex items-center gap-2">
-          <span className="h-3.5 w-1 bg-signal ring-1 ring-foreground/20" />
-          <span className="font-mono text-xs font-semibold tracking-[0.2em] text-foreground/80">
-            ENDFIELD // AIC
-          </span>
-        </div>
-        <p className="text-2xs text-muted-foreground">
-          按 ESC 打开主菜单 · 点击右侧「蓝图」管理与预览蓝图
-        </p>
+      <div className="pointer-events-none flex items-center gap-2 select-none">
+        <span className="h-3.5 w-1 bg-signal ring-1 ring-foreground/20" />
+        <span className="font-mono text-xs font-semibold tracking-[0.2em] text-foreground/75">
+          ENDFIELD // AIC
+        </span>
       </div>
     </div>
   );

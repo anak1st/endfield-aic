@@ -1,58 +1,33 @@
 /**
  * 配方分析工作台（`/plan`）共享状态：
- * 保存当前地区、目标产速列表、表内配方覆写与外供截断集合，
- * 支持从图鉴或合成树弹窗一键带入目标与已选工艺。
+ * 保存当前地区、目标产速列表、工艺覆写与外供截断集合；
+ * 切换地区时自动跟随该地区的毕业配方，也支持从图鉴或合成树带入单个目标。
  */
 
 import { create } from 'zustand';
 import type { PlanTarget } from '@/domain/planTypes';
 
-export interface PlanPreset {
-  id: string;
-  label: string;
-  region: string;
-  targets: PlanTarget[];
-}
+/** 各地区默认毕业配置。 */
+export const GRADUATION_PRESETS: Record<string, PlanTarget[]> = {
+  wuling: [
+    { item: 'cuprium_bright_cube', rate_per_min: 60 },
+    { item: 'cupkg_luminarite_component', rate_per_min: 30 },
+    { item: 'cupkg_heavy_ic', rate_per_min: 30 },
+    { item: 'cuprium_scorched_component', rate_per_min: 6 },
+    { item: 'battery_wuling_hc', rate_per_min: 6 },
+    { item: 'battery_wuling_sc', rate_per_min: 6 },
+  ],
+  valley_iv: [
+    { item: 'battery_valley_hc', rate_per_min: 18 },
+    { item: 'buck_capsule_a', rate_per_min: 18 },
+    { item: 'buck_capsule', rate_per_min: 24 },
+  ],
+};
 
-export const PLAN_PRESETS: PlanPreset[] = [
-  {
-    id: 'wuling_sc',
-    label: '中容武陵电池',
-    region: 'wuling',
-    targets: [{ item: 'battery_wuling_sc', rate_per_min: 6 }],
-  },
-  {
-    id: 'wuling_hc',
-    label: '高容武陵电池',
-    region: 'wuling',
-    targets: [{ item: 'battery_wuling_hc', rate_per_min: 6 }],
-  },
-  {
-    id: 'bright_cube',
-    label: '辉铜亮块',
-    region: 'wuling',
-    targets: [{ item: 'cuprium_bright_cube', rate_per_min: 60 }],
-  },
-  {
-    id: 'wuling_grad',
-    label: '武陵毕业 6 目标',
-    region: 'wuling',
-    targets: [
-      { item: 'cuprium_bright_cube', rate_per_min: 60 },
-      { item: 'cupkg_luminarite_component', rate_per_min: 30 },
-      { item: 'cupkg_heavy_ic', rate_per_min: 30 },
-      { item: 'cuprium_scorched_component', rate_per_min: 6 },
-      { item: 'battery_wuling_hc', rate_per_min: 6 },
-      { item: 'battery_wuling_sc', rate_per_min: 6 },
-    ],
-  },
-  {
-    id: 'valley_lc',
-    label: '低容谷地电池',
-    region: 'valley_iv',
-    targets: [{ item: 'battery_valley_lc', rate_per_min: 12 }],
-  },
-];
+function cloneGraduation(region: string): PlanTarget[] {
+  const preset = GRADUATION_PRESETS[region] ?? GRADUATION_PRESETS.wuling!;
+  return preset.map((t) => ({ ...t }));
+}
 
 interface PlanStoreState {
   region: string;
@@ -60,6 +35,7 @@ interface PlanStoreState {
   recipeOverrides: Record<string, string>;
   externalInputs: string[];
   setRegion: (region: string) => void;
+  resetToGraduation: () => void;
   setTargetRate: (index: number, rate: number) => void;
   addTarget: (itemId: string, rate?: number) => void;
   removeTarget: (index: number) => void;
@@ -67,7 +43,6 @@ interface PlanStoreState {
   removeOverride: (itemId: string) => void;
   toggleExternal: (itemId: string) => void;
   resetAdjustments: () => void;
-  applyPreset: (preset: PlanPreset) => void;
   seedForItem: (
     itemId: string,
     overrides?: Record<string, string>,
@@ -77,10 +52,22 @@ interface PlanStoreState {
 
 export const usePlanStore = create<PlanStoreState>((set) => ({
   region: 'wuling',
-  targets: [{ item: 'battery_wuling_hc', rate_per_min: 6 }],
+  targets: cloneGraduation('wuling'),
   recipeOverrides: {},
   externalInputs: [],
-  setRegion: (region) => set({ region }),
+  setRegion: (region) =>
+    set({
+      region,
+      targets: cloneGraduation(region),
+      recipeOverrides: {},
+      externalInputs: [],
+    }),
+  resetToGraduation: () =>
+    set((s) => ({
+      targets: cloneGraduation(s.region),
+      recipeOverrides: {},
+      externalInputs: [],
+    })),
   setTargetRate: (index, rate) =>
     set((s) => ({
       targets: s.targets.map((t, i) =>
@@ -102,6 +89,8 @@ export const usePlanStore = create<PlanStoreState>((set) => ({
   selectRecipe: (itemId, recipeId) =>
     set((s) => ({
       recipeOverrides: { ...s.recipeOverrides, [itemId]: recipeId },
+      // 选择具体配方时自动取消该物品的「已有库存」标记
+      externalInputs: s.externalInputs.filter((id) => id !== itemId),
     })),
   removeOverride: (itemId) =>
     set((s) => {
@@ -116,13 +105,6 @@ export const usePlanStore = create<PlanStoreState>((set) => ({
         : [...s.externalInputs, itemId],
     })),
   resetAdjustments: () => set({ recipeOverrides: {}, externalInputs: [] }),
-  applyPreset: (preset) =>
-    set({
-      region: preset.region,
-      targets: preset.targets.map((t) => ({ ...t })),
-      recipeOverrides: {},
-      externalInputs: [],
-    }),
   seedForItem: (itemId, overrides, region) =>
     set((s) => ({
       region: region ?? s.region,

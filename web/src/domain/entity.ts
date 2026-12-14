@@ -1,5 +1,5 @@
 /**
- * 跨页面导航的实体引用：物品、配方、设备。
+ * 跨页面导航的实体引用：物品、配方、设备与物品横向合成树。
  */
 
 export interface EntityInstanceRef {
@@ -14,7 +14,8 @@ export interface EntityInstanceRef {
 export type EntityRef =
   | { kind: 'item'; id: string }
   | { kind: 'recipe'; id: string }
-  | { kind: 'building'; id: string; instance?: EntityInstanceRef };
+  | { kind: 'building'; id: string; instance?: EntityInstanceRef }
+  | { kind: 'chain'; id: string; overrides?: Record<string, string> };
 
 /** 实体在视图栈中的稳定键：同一定义的不同实例互不覆盖。 */
 export function entityKey(ref: EntityRef): string {
