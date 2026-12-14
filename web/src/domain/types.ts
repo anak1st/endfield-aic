@@ -305,6 +305,18 @@ export interface ValidationIssue {
   message: string;
 }
 
+/** 蓝图图标引用：直接复用任意设备或物品的官方图标。 */
+export type BlueprintIcon = { building: string } | { item: string };
+
+/** 蓝图展示元数据。 */
+export interface BlueprintInfo {
+  name?: string;
+  icon?: BlueprintIcon;
+  description?: string;
+  author?: string;
+  tags?: string[];
+}
+
 export interface BlueprintBaseSummary {
   zone: string;
   zone_name: string;
@@ -315,6 +327,7 @@ export interface BlueprintBaseSummary {
   belt_segments: number;
   pipe_segments: number;
   valid: boolean;
+  info?: BlueprintInfo;
 }
 
 export interface BlueprintRegionSummary {

@@ -2,7 +2,7 @@
  * 素材大图对照覆盖层：基于 Radix Dialog，把「图标 / 结构图」并排放大对照。
  */
 
-import * as Dialog from '@radix-ui/react-dialog';
+import { Dialog } from 'radix-ui';
 import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/ui/Button';

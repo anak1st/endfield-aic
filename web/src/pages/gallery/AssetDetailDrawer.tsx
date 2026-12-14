@@ -4,8 +4,9 @@
  * - 选中建筑或物品时展示 128px 识别预览、两列规格、端口与一跳配方，放大对照走全屏灯箱。
  */
 
-import { BookOpen, Maximize2, X } from 'lucide-react';
+import { BookOpen, GitFork, Maximize2, TableProperties, X } from 'lucide-react';
 import { useState } from 'react';
+import { useNavigate } from 'react-router';
 import {
   ITEM_CATEGORY_LABELS,
   buildingIconUrl,
@@ -13,6 +14,7 @@ import {
   itemFormZh,
   itemIconUrl,
 } from '@/domain/catalog';
+import { candidateRecipesForItem } from '@/domain/itemTree';
 import { modeZh } from '@/domain/palette';
 import { recipesForBuilding, type RecipeIndex } from '@/domain/recipes';
 import type { BuildingDef, ItemDef } from '@/domain/types';
@@ -22,7 +24,10 @@ import {
   EMPTY_BUILDING_RECIPES,
   RecipeList,
 } from '@/features/recipe/RecipeList';
+import { PLAN_PATH } from '@/shell/routes';
+import { openItemChain } from '@/store/chainStore';
 import type { GalleryTab } from '@/store/galleryStore';
+import { usePlanStore } from '@/store/planStore';
 import { Button } from '@/ui/Button';
 import { KVGrid, type KVEntry } from '@/ui/KVGrid';
 import { PanelEmptyState } from '@/ui/PanelEmptyState';
@@ -75,6 +80,8 @@ export function AssetDetailDrawer({
   onOpenRecipe,
   onOpenBuilding,
 }: AssetDetailDrawerProps) {
+  const navigate = useNavigate();
+  const seedForItem = usePlanStore((s) => s.seedForItem);
   const [previewTab, setPreviewTab] = useState<PreviewTab>('icon');
   const [zoomed, setZoomed] = useState(false);
 
@@ -200,16 +207,16 @@ export function AssetDetailDrawer({
                     />
                   )}
                 </div>
-                <div className="mt-1 flex items-center gap-1">
+                <div className="mt-1.5 flex items-center gap-1.5">
                   {PREVIEW_TABS.map((entry) => (
                     <button
                       key={entry.key}
                       type="button"
                       onClick={() => setPreviewTab(entry.key)}
-                      className={`border px-1.5 py-0.5 text-3xs cursor-pointer ${
+                      className={`inline-flex h-6 items-center rounded-[2px] border px-2 text-2xs font-medium transition-colors cursor-pointer ${
                         previewTab === entry.key
                           ? 'border-foreground bg-secondary text-foreground'
-                          : 'border-border bg-card text-muted-foreground hover:bg-accent'
+                          : 'border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground'
                       }`}
                     >
                       {entry.label}
@@ -256,7 +263,7 @@ export function AssetDetailDrawer({
             <>
               <section>
                 <div
-                  className="flex items-center justify-center border border-border p-2"
+                  className="flex items-center justify-center rounded-[2px] border border-border p-2"
                   style={{ height: PREVIEW_HEIGHT, ...CHECKER_BG_STYLE }}
                 >
                   <AssetImage
@@ -265,6 +272,29 @@ export function AssetDetailDrawer({
                     className="h-full w-full object-contain"
                   />
                 </div>
+                {candidateRecipesForItem(item.id).length > 0 && (
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <Button
+                      size="default"
+                      variant="outline"
+                      onClick={() => openItemChain(item.id)}
+                    >
+                      <GitFork className="h-3.5 w-3.5" />
+                      <span>横向合成树</span>
+                    </Button>
+                    <Button
+                      size="default"
+                      variant="signal"
+                      onClick={() => {
+                        seedForItem(item.id);
+                        navigate(PLAN_PATH);
+                      }}
+                    >
+                      <TableProperties className="h-3.5 w-3.5" />
+                      <span>配方分析</span>
+                    </Button>
+                  </div>
+                )}
               </section>
 
               <KVGrid entries={itemSpecs} />

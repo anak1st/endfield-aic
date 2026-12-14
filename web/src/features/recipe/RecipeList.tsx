@@ -55,13 +55,15 @@ export function RecipeList({
   );
 
   const className =
-    columns === 2 ? 'grid grid-cols-2 items-start gap-2' : 'space-y-2';
+    columns === 2 ? 'grid grid-cols-2 items-stretch gap-2' : 'space-y-2';
 
   if (limit === undefined) {
     return (
       <div className={className}>
         {recipes.map((recipe) => (
-          <div key={recipe.id}>{renderCard(recipe)}</div>
+          <div key={recipe.id} className="h-full">
+            {renderCard(recipe)}
+          </div>
         ))}
       </div>
     );

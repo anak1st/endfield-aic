@@ -36,11 +36,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "aic-planner"
+version = "0.1.0"
+dependencies = [
+ "aic-data",
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "aic-server"
 version = "0.1.0"
 dependencies = [
  "aic-blueprint",
  "aic-data",
+ "aic-planner",
  "aic-sim",
  "axum",
  "clap",

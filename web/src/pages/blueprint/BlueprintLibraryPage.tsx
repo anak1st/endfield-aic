@@ -8,13 +8,17 @@
 import { Eye, Layers, Map as MapIcon, RefreshCw, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { itemIconUrl } from '@/domain/catalog';
+import { BUILDING_MAP, ITEM_MAP } from '@/domain/catalogData';
 import type {
   BlueprintBaseSummary,
+  BlueprintIcon,
   BlueprintRegionSummary,
 } from '@/domain/types';
 import { GAME_PATH, blueprintDetailPath } from '@/shell/routes';
 import { useBlueprintStore } from '@/store/blueprintStore';
 import { Badge } from '@/ui/Badge';
+import { BuildingIcon } from '@/ui/BuildingIcon';
 import { Button } from '@/ui/Button';
 import { KVGrid, type KVEntry } from '@/ui/KVGrid';
 import { PageHeader } from '@/ui/PageHeader';
@@ -42,18 +46,52 @@ interface BlueprintIconTileProps {
   onOpenEditor: () => void;
 }
 
+function BlueprintTileGlyph({
+  icon,
+  sizeClass = 'h-12 w-12',
+}: {
+  icon?: BlueprintIcon;
+  sizeClass?: string;
+}) {
+  if (icon && 'item' in icon) {
+    const label = ITEM_MAP.get(icon.item)?.name ?? icon.item;
+    return (
+      <img
+        src={itemIconUrl(icon.item)}
+        alt={label}
+        className={`${sizeClass} object-contain`}
+        draggable={false}
+      />
+    );
+  }
+  if (icon && 'building' in icon) {
+    const label = BUILDING_MAP.get(icon.building)?.name ?? icon.building;
+    return (
+      <BuildingIcon
+        buildingId={icon.building}
+        alt={label}
+        className={`${sizeClass} object-contain`}
+      />
+    );
+  }
+  return (
+    <MapIcon className="h-6 w-6 text-muted-foreground transition-colors group-hover:text-foreground" />
+  );
+}
+
 function BlueprintIconTile({
   base,
   active,
   onSelect,
   onOpenEditor,
 }: BlueprintIconTileProps) {
+  const displayName = base.info?.name || base.base_name;
   return (
     <button
       type="button"
       onClick={onSelect}
       onDoubleClick={onOpenEditor}
-      title={`${base.base_name} (${base.width}×${base.height})`}
+      title={`${displayName} (${base.width}×${base.height})`}
       className={`group flex flex-col items-center gap-2 border bg-card p-3 text-center transition-colors cursor-pointer ${
         active
           ? 'border-foreground shadow-[inset_0_0_0_1.5px_var(--signal)]'
@@ -64,7 +102,7 @@ function BlueprintIconTile({
         className="relative grid h-20 w-20 place-items-center border border-border bg-background"
         style={BLUEPRINT_TILE_STYLE}
       >
-        <MapIcon className="h-6 w-6 text-muted-foreground transition-colors group-hover:text-foreground" />
+        <BlueprintTileGlyph icon={base.info?.icon} />
         {!base.valid && (
           <span
             className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-destructive"
@@ -77,7 +115,7 @@ function BlueprintIconTile({
       </div>
 
       <span className="w-full truncate text-xs font-medium text-foreground">
-        {base.base_name}
+        {displayName}
       </span>
     </button>
   );
@@ -258,12 +296,20 @@ export function BlueprintLibraryPage() {
           {selectedBase && selected ? (
             <div className="flex h-full flex-col">
               <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-semibold text-foreground">
-                    {selectedBase.base_name}
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="grid h-10 w-10 shrink-0 place-items-center border border-border bg-background">
+                    <BlueprintTileGlyph
+                      icon={selectedBase.info?.icon}
+                      sizeClass="h-7 w-7"
+                    />
                   </div>
-                  <div className="font-mono mt-0.5 truncate text-3xs text-muted-foreground select-text">
-                    {selectedRegion?.name} / {selectedBase.zone_name}
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-semibold text-foreground">
+                      {selectedBase.info?.name || selectedBase.base_name}
+                    </div>
+                    <div className="font-mono mt-0.5 truncate text-3xs text-muted-foreground select-text">
+                      {selectedRegion?.name} / {selectedBase.zone_name}
+                    </div>
                   </div>
                 </div>
                 <Button
@@ -279,6 +325,21 @@ export function BlueprintLibraryPage() {
 
               <ScrollArea className="min-h-0 flex-1">
                 <div className="space-y-4 p-4">
+                  {selectedBase.info?.description && (
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      {selectedBase.info.description}
+                    </p>
+                  )}
+                  {selectedBase.info?.tags &&
+                    selectedBase.info.tags.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {selectedBase.info.tags.map((tag) => (
+                          <Badge key={tag} variant="secondary">
+                            {tag}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
                   <Section title="基础信息">
                     <KVGrid entries={specs} />
                   </Section>

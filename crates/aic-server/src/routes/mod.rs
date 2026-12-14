@@ -1,10 +1,11 @@
 //! HTTP 路由装配模块。
 
 pub mod blueprints;
+pub mod plan;
 
 use std::sync::Arc;
 
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Serialize;
 
@@ -32,6 +33,7 @@ pub fn api_router() -> Router<Arc<AppState>> {
             "/blueprints/{region}",
             get(blueprints::get_region_blueprint),
         )
+        .route("/plan", post(plan::run_plan))
         .fallback(unknown_endpoint)
 }
 

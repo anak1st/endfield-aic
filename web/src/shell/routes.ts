@@ -11,6 +11,9 @@ export const BLUEPRINTS_PATH = '/blueprints';
 /** 图鉴全屏页路径。 */
 export const GALLERY_PATH = '/gallery';
 
+/** 配方分析全屏页路径。 */
+export const PLAN_PATH = '/plan';
+
 /** 设置全屏页路径。 */
 export const SETTINGS_PATH = '/settings';
 
@@ -25,6 +28,7 @@ export type RouteKey =
   | 'blueprints'
   | 'blueprint_detail'
   | 'gallery'
+  | 'plan'
   | 'settings';
 
 /** 将当前路径归类到对应的视图键。 */
@@ -37,6 +41,9 @@ export function resolveRouteKey(pathname: string): RouteKey {
   }
   if (pathname === GALLERY_PATH || pathname.startsWith(`${GALLERY_PATH}/`)) {
     return 'gallery';
+  }
+  if (pathname === PLAN_PATH || pathname.startsWith(`${PLAN_PATH}/`)) {
+    return 'plan';
   }
   if (pathname === SETTINGS_PATH || pathname.startsWith(`${SETTINGS_PATH}/`)) {
     return 'settings';

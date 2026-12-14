@@ -305,4 +305,63 @@ mod tests {
 
         fs::remove_dir_all(&dir).ok();
     }
+
+    #[tokio::test]
+    async fn plan_endpoint_returns_graph_trees_and_rejects_empty_targets() {
+        let app = build_router(AppState::new(workspace_root()));
+
+        let ok_body = serde_json::json!({
+            "region": "wuling",
+            "targets": [{ "item": "battery_wuling_sc", "rate_per_min": 6.0 }]
+        });
+        let resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/plan")
+                    .header("content-type", "application/json")
+                    .body(Body::from(ok_body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK, "合法规划请求应返回 200");
+        let bytes = to_bytes(resp.into_body(), 4 * 1024 * 1024).await.unwrap();
+        let result: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(result["region"].as_str(), Some("wuling"));
+        assert!(
+            result["graph"]["nodes"]
+                .as_array()
+                .is_some_and(|n| !n.is_empty()),
+            "规划结果应包含非空依赖图节点"
+        );
+        assert!(
+            result["tree_roots"]
+                .as_array()
+                .is_some_and(|t| !t.is_empty()),
+            "规划结果应包含非空多树视图根节点"
+        );
+
+        let bad_body = serde_json::json!({
+            "region": "wuling",
+            "targets": []
+        });
+        let bad_resp = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/plan")
+                    .header("content-type", "application/json")
+                    .body(Body::from(bad_body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            bad_resp.status(),
+            StatusCode::BAD_REQUEST,
+            "空目标规划请求应返回 400"
+        );
+    }
 }

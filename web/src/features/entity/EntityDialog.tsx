@@ -4,7 +4,7 @@
  * 基于 Radix Dialog 管理焦点陷阱与焦点归还；`Esc` 逐层返回上一视图，栈空时关闭弹窗。
  */
 
-import * as Dialog from '@radix-ui/react-dialog';
+import { Dialog } from 'radix-ui';
 import { ChevronLeft, X } from 'lucide-react';
 import { useMemo } from 'react';
 import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalogData';

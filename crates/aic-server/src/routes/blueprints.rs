@@ -5,6 +5,7 @@
 
 use std::sync::Arc;
 
+use aic_blueprint::BlueprintInfo;
 use aic_data::{CATALOG, RegionId};
 use aic_sim::{RegionSave, ValidationReport};
 use axum::Json;
@@ -60,6 +61,9 @@ pub struct BlueprintBaseSummary {
     pub pipe_segments: usize,
     /// 是否通过静态校验。
     pub valid: bool,
+    /// 蓝图展示信息（自定义名称、物品/设备图标、描述、作者与标签）。
+    #[serde(default, skip_serializing_if = "BlueprintInfo::is_empty")]
+    pub info: BlueprintInfo,
 }
 
 /// 单地区蓝图完整响应（原生地区存档 + 各基地静态校验报告 + 目录版本戳）。
@@ -107,6 +111,7 @@ pub async fn list_blueprints(
                             belt_segments: factory.map_or(0, |f| f.belts.len()),
                             pipe_segments: factory.map_or(0, |f| f.pipes.len()),
                             valid: report.is_valid(),
+                            info: cached.infos.get(&report.zone).cloned().unwrap_or_default(),
                         });
                     }
 

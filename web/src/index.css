@@ -225,6 +225,36 @@
   animation: aic-standby-pulse 2.4s ease-in-out infinite;
 }
 
+/* 横向合成树画布控件：统一纯白背景、2px 圆角与边框色 */
+.react-flow {
+  background-color: var(--card);
+}
+
+.react-flow__controls {
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background-color: var(--card);
+  box-shadow: 0 1px 2px rgba(20, 22, 25, 0.06);
+  overflow: hidden;
+}
+
+.react-flow__controls-button {
+  width: 28px;
+  height: 28px;
+  background-color: var(--card);
+  border-bottom: 1px solid var(--border);
+  color: var(--foreground);
+}
+
+.react-flow__controls-button:hover {
+  background-color: var(--accent);
+}
+
+.react-flow__controls-button svg {
+  max-width: 13px;
+  max-height: 13px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

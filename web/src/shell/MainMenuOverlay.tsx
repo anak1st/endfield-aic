@@ -4,7 +4,7 @@
  * 半透明覆盖在游戏主舞台之上；后端仿真持续运行，不因打开菜单暂停。
  */
 
-import * as Dialog from '@radix-ui/react-dialog';
+import { Dialog } from 'radix-ui';
 import {
   ArrowUpRight,
   BookOpen,
@@ -20,6 +20,7 @@ import { BUILDINGS, ITEMS, RECIPES, REGIONS } from '@/domain/catalogData';
 import {
   BLUEPRINTS_PATH,
   GALLERY_PATH,
+  PLAN_PATH,
   SETTINGS_PATH,
 } from '@/shell/routes';
 import { useBlueprintStore } from '@/store/blueprintStore';
@@ -191,28 +192,30 @@ export function MainMenuOverlay() {
                   </div>
                 </button>
 
-                {/* 3. 右下中框：产线计划（后续占位） */}
+                {/* 3. 右下中框：配方分析 */}
                 <button
                   type="button"
-                  disabled
+                  onClick={() => go(PLAN_PATH)}
                   style={tileDelay(80)}
-                  className="aic-tile-in relative col-span-12 flex flex-col justify-between border border-border bg-muted/45 p-5 text-left text-muted-foreground md:col-span-4 cursor-not-allowed"
+                  className="aic-tile-in group relative col-span-12 flex flex-col justify-between border border-border bg-card p-5 text-left transition-colors hover:border-foreground focus-visible:outline-none focus-visible:border-foreground md:col-span-4 cursor-pointer"
                 >
+                  <span className="absolute inset-x-0 top-0 h-[3px] bg-transparent transition-colors group-hover:bg-signal group-focus-visible:bg-signal" />
                   <div className="flex items-center justify-between">
-                    <span className="flex h-10 w-10 items-center justify-center border border-border bg-card/70">
+                    <span className="flex h-10 w-10 items-center justify-center border border-border bg-background text-foreground transition-colors group-hover:border-foreground/50">
                       <Compass className="h-4.5 w-4.5" />
                     </span>
-                    <span className="font-mono border border-border bg-card px-1.5 py-0.5 text-3xs text-muted-foreground">
-                      后续开放
+                    <span className="font-mono inline-flex items-center gap-1 text-3xs tracking-wider text-muted-foreground group-hover:text-foreground">
+                      ANALYSIS
+                      <ArrowUpRight className="h-3.5 w-3.5" />
                     </span>
                   </div>
 
                   <div className="mt-4">
-                    <div className="text-base font-semibold text-foreground/75">
-                      产线计划
+                    <div className="text-base font-semibold text-foreground">
+                      配方分析
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      目标产速求解、配平树与设备 BOM 规划。
+                      目标产速求解、配平树、设备 BOM 与资源配额分析。
                     </p>
                   </div>
                 </button>

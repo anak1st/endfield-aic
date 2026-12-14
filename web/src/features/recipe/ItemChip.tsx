@@ -17,17 +17,20 @@ interface ItemChipProps {
   trailing?: 'amount' | 'rate';
   /** 点击回调；未提供时渲染为静态标签。 */
   onPick?: (itemId: string) => void;
-  /** 视觉语义：配方输入、配方产出或普通物品。 */
-  tone?: 'input' | 'output' | 'plain';
+  /** 视觉语义：配方输入、配方产出、激活消耗或普通物品。 */
+  tone?: 'input' | 'output' | 'activation' | 'plain';
+  /** 可选前置微标签（例如「激活」），与物品条共享同一边框和行高。 */
+  prefix?: string;
   /** 在链条中的弱化样式（更紧凑）。 */
   dense?: boolean;
   /** 是否绘制外框；嵌在已有边框的行内时关闭。 */
   bordered?: boolean;
 }
 
-const TONE_CLASS: Record<'input' | 'output' | 'plain', string> = {
+const TONE_CLASS: Record<'input' | 'output' | 'activation' | 'plain', string> = {
   input: 'border-border bg-background/70 hover:bg-accent',
   output: 'border-border bg-card hover:bg-accent',
+  activation: 'border-amber-600/40 bg-amber-500/8 hover:bg-amber-500/15',
   plain: 'border-border bg-card hover:bg-accent',
 };
 
@@ -39,6 +42,7 @@ export function ItemChip({
   trailing = 'amount',
   onPick,
   tone = 'plain',
+  prefix,
   dense = false,
   bordered = true,
 }: ItemChipProps) {
@@ -61,6 +65,11 @@ export function ItemChip({
 
   const content = (
     <>
+      {prefix && (
+        <span className="font-mono shrink-0 text-3xs font-medium text-amber-800">
+          {prefix}
+        </span>
+      )}
       <img
         src={itemIconUrl(itemId)}
         alt=""

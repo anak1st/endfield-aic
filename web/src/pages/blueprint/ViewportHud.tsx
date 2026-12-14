@@ -6,7 +6,7 @@
  * - 实时工程遥测读数（缩放比例、旋转角度、鼠标悬停格坐标）。
  */
 
-import * as Popover from '@radix-ui/react-popover';
+import { Popover } from 'radix-ui';
 import {
   Check,
   Crosshair,

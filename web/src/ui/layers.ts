@@ -11,6 +11,8 @@ export const Z_LAYER = {
   POPOVER: 'z-30',
   /** ESC 呼出的全屏磁贴主菜单。 */
   MAIN_MENU: 'z-40',
+  /** 物品横向合成树宽幅弹窗（允许在其上方继续打开实体详情弹窗）。 */
+  CHAIN_DIALOG: 'z-[45]',
   /** 跨页面全局实体详情弹窗。 */
   ENTITY_DIALOG: 'z-50',
   /** 图鉴素材大图对照灯箱。 */

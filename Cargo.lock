@@ -68,6 +68,7 @@ version = "0.1.0"
 dependencies = [
  "aic-blueprint",
  "aic-data",
+ "aic-planner",
  "aic-sim",
  "axum",
  "clap",

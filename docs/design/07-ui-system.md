@@ -30,10 +30,12 @@ BrowserRouter（配合 aic-server / Vite 原生 SPA 回退）
 ├── /blueprints                  全屏蓝图库（图标网格；点击图标后右侧展开基础信息侧栏）
 ├── /blueprints/:region/:zone    全屏蓝图预览与编辑页（画布 + 检视面板 + 预览/编辑模式位）
 ├── /gallery                     全屏图鉴页（设备 / 物品网格 + 侧栏）
+├── /plan                        全屏配方分析页（多目标求解 + 配方汇总表 / 层级分解树 / BOM / 资源）
 └── /settings                    全屏设置页（本地数据刷新与运行概况）
 
 全局跨页面覆盖层（不占 URL）：
 ├── MainMenuOverlay              ESC 地平线风格全屏磁贴主菜单（半透明透出实时主舞台）
+├── ChainDialog                  物品横向合成树宽幅弹窗（无环无数字、节点配方选择）
 ├── EntityDialog                 实体详情弹窗（物品 / 配方 / 设备导航栈）
 └── AssetZoomOverlay             图鉴素材大图灯箱
 ```
@@ -59,10 +61,10 @@ BrowserRouter（配合 aic-server / Vite 原生 SPA 回退）
 
 ## 五、层级与 `Esc` 规则
 
-所有覆盖层共享统一的 z-index 阶梯（定义在 `web/src/ui/layers.ts`），弹层全部基于 `@radix-ui/react-dialog` / `@radix-ui/react-popover` 提供焦点陷阱与焦点归还：
+所有覆盖层共享统一的 z-index 阶梯（定义在 `web/src/ui/layers.ts`），弹层全部基于统一单包 `radix-ui` 提供焦点陷阱与焦点归还：
 
 ```text
-HUD 悬浮按钮 < 局部 Popover < 主菜单（全屏磁贴） < 实体弹窗 < 大图灯箱 < Tooltip < 最小视口守卫
+HUD 悬浮按钮 < 局部 Popover < 主菜单（全屏磁贴） < 横向合成树弹窗 < 实体弹窗 < 大图灯箱 < Tooltip < 最小视口守卫
 ```
 
 `Esc` 由壳层按「自顶向下、每次只消费一层」的原则统一处理：

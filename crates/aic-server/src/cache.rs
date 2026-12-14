@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::{Arc, RwLock};
 use std::time::UNIX_EPOCH;
 
-use aic_blueprint::load_region_blueprints;
+use aic_blueprint::{BlueprintInfo, load_region_blueprints};
 use aic_data::{CATALOG, RegionId};
 use aic_sim::{RegionSave, ValidationReport};
 
@@ -19,6 +19,8 @@ pub struct CachedRegionBlueprint {
     pub name: &'static str,
     /// 按地区内置基地顺序排列的区域标识列表。
     pub ordered_zones: Vec<String>,
+    /// 各基地蓝图的展示元数据（名称、图标、描述、作者、标签），按 `zone` 索引。
+    pub infos: HashMap<String, BlueprintInfo>,
     /// 装配好的初始地区存档。
     pub save: RegionSave,
     /// 与 `ordered_zones` 一一对应的静态校验报告。
@@ -48,6 +50,11 @@ impl BlueprintCache {
 
         let loaded = load_region_blueprints(dir, Some(region.as_str()), None)
             .map_err(|err| format!("加载地区蓝图失败：{err}"))?;
+        let infos: HashMap<String, BlueprintInfo> = loaded
+            .bases
+            .iter()
+            .map(|(base, bp)| (base.zone.to_string(), bp.info.clone()))
+            .collect();
         let save = loaded
             .to_save()
             .map_err(|err| format!("装配地区存档失败：{err}"))?;
@@ -59,6 +66,7 @@ impl BlueprintCache {
             layout_rev: rev,
             name: CATALOG.region(region).name,
             ordered_zones,
+            infos,
             save,
             validations,
         });

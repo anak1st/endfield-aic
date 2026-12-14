@@ -55,13 +55,12 @@ export function RecipeCard({
       ? recipe.kind.power_generation.power_w
       : null;
   const environment = recipe.environment;
-  const emitterName = environment
-    ? (buildingMap?.get(environment.emitter)?.name ?? environment.emitter)
-    : '';
   const cycles = formatPerMin(cyclesPerMin(recipe));
+  const hasInputs =
+    recipe.inputs.length > 0 || recipe.activation_inputs.length > 0;
 
   return (
-    <div className="flex flex-col rounded-[2px] border border-l-2 border-border border-l-foreground/60 bg-secondary/30 px-2 py-1.5">
+    <div className="flex h-full flex-col rounded-[2px] border border-l-2 border-border border-l-foreground/60 bg-secondary/30 px-2 py-1.5">
       <div className="flex min-h-5 min-w-0 items-center gap-1.5">
         <span className="inline-flex shrink-0 items-center gap-1 font-mono text-3xs uppercase tracking-wider text-muted-foreground">
           <Cog className="h-3 w-3" />
@@ -81,7 +80,7 @@ export function RecipeCard({
             {recipe.name}
           </span>
         )}
-        <Badge variant="secondary" className="ml-auto shrink-0 px-1 py-0 text-3xs">
+        <Badge variant="secondary" className="ml-auto">
           {recipeKindLabel(recipe.kind)}
         </Badge>
       </div>
@@ -104,26 +103,55 @@ export function RecipeCard({
             <EmptySlot />
           )}
           {phase && (
-            <Badge variant="outline" className="px-1 py-0 text-3xs">
+            <Badge variant="outline">
               {formationPhaseLabel(phase)}阵列
             </Badge>
+          )}
+          {environment && (
+            <>
+              <BuildingChip
+                buildingId={environment.emitter}
+                building={buildingMap?.get(environment.emitter)}
+                onPick={onOpenBuilding}
+                dense
+                tone="muted"
+              />
+              <Badge variant="environment">
+                环境·{environmentKindLabel(environment.kind)} ×{environment.units}
+              </Badge>
+            </>
           )}
         </div>
 
         <span className={LABEL_CLASS}>输入</span>
         <div className="flex min-h-5 min-w-0 flex-wrap items-center gap-1">
-          {recipe.inputs.length > 0 ? (
-            recipe.inputs.map((input) => (
-              <ItemChip
-                key={`in-${input.item}`}
-                itemId={input.item}
-                item={itemMap.get(input.item)}
-                amount={input.amount}
-                perMin={amountPerMin(recipe, input.amount)}
-                tone="input"
-                onPick={onPickItem}
-              />
-            ))
+          {hasInputs ? (
+            <>
+              {recipe.inputs.map((input) => (
+                <ItemChip
+                  key={`in-${input.item}`}
+                  itemId={input.item}
+                  item={itemMap.get(input.item)}
+                  amount={input.amount}
+                  perMin={amountPerMin(recipe, input.amount)}
+                  tone="input"
+                  onPick={onPickItem}
+                />
+              ))}
+              {recipe.activation_inputs.map((input) => (
+                <ItemChip
+                  key={`act-${input.item}`}
+                  itemId={input.item}
+                  item={itemMap.get(input.item)}
+                  perMin={input.per_min}
+                  trailing="rate"
+                  tone="activation"
+                  prefix="激活"
+                  dense
+                  onPick={onPickItem}
+                />
+              ))}
+            </>
           ) : (
             <EmptySlot />
           )}
@@ -149,48 +177,7 @@ export function RecipeCard({
         </div>
       </div>
 
-      {(environment || recipe.activation_inputs.length > 0) && (
-        <div className="mt-1 space-y-0.5 text-3xs text-muted-foreground">
-          {environment && (
-            <div className="flex min-h-5 min-w-0 items-center gap-1">
-              <span>环境</span>
-              {onOpenBuilding ? (
-                <button
-                  type="button"
-                  onClick={() => onOpenBuilding(environment.emitter)}
-                  className="min-w-0 truncate text-left underline decoration-border underline-offset-2 hover:decoration-foreground cursor-pointer"
-                  title={`查看设备：${emitterName}`}
-                >
-                  {emitterName}
-                </button>
-              ) : (
-                <span className="truncate">{emitterName}</span>
-              )}
-              <span className="shrink-0">
-                {environmentKindLabel(environment.kind)} ×{environment.units}
-              </span>
-            </div>
-          )}
-          {recipe.activation_inputs.length > 0 && (
-            <div className="flex min-h-5 min-w-0 flex-wrap items-center gap-1">
-              <span>激活</span>
-              {recipe.activation_inputs.map((input) => (
-                <ItemChip
-                  key={`act-${input.item}`}
-                  itemId={input.item}
-                  item={itemMap.get(input.item)}
-                  perMin={input.per_min}
-                  trailing="rate"
-                  dense
-                  onPick={onPickItem}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      <div className="mt-1.5">
+      <div className="mt-auto pt-1.5">
         <div className="flex min-h-5 flex-wrap items-center gap-x-3 gap-y-0.5 border-t border-border/60 pt-1.5 text-3xs text-muted-foreground">
           {recipe.building_mode && recipe.building_mode !== 'normal' && (
             <span>

@@ -2,13 +2,14 @@
  * 极薄 HTTP 接口客户端：直接消费 `aic-server` 返回的原生领域 JSON。
  */
 
+import type { PlanRequest, PlanResult } from '@/domain/planTypes';
 import type {
   BlueprintRegionSummary,
   RegionBlueprintResponse,
 } from '@/domain/types';
 
-async function fetchJson<T>(url: string): Promise<T> {
-  const res = await fetch(url);
+async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, init);
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;
     try {
@@ -32,4 +33,12 @@ export function fetchRegionBlueprint(
   return fetchJson<RegionBlueprintResponse>(
     `/api/blueprints/${encodeURIComponent(region)}`,
   );
+}
+
+export function postPlan(req: PlanRequest): Promise<PlanResult> {
+  return fetchJson<PlanResult>('/api/plan', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(req),
+  });
 }

@@ -2,7 +2,7 @@
  * 工程机能风格下拉选择控件：基于 Radix Popover，统一处理定位、外部点击、焦点与 Esc。
  */
 
-import * as Popover from '@radix-ui/react-popover';
+import { Popover } from 'radix-ui';
 import { Check, ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '@/ui/cn';
@@ -40,7 +40,7 @@ export function Select({
           type="button"
           aria-haspopup="listbox"
           className={cn(
-            'inline-flex h-7 shrink-0 items-center justify-between gap-2 rounded-[2px] border border-border bg-background/70 px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent/80 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring cursor-pointer',
+            'inline-flex h-7 shrink-0 items-center justify-between gap-2 rounded-[2px] border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring cursor-pointer',
             open && 'border-foreground/45 bg-card',
             className,
           )}

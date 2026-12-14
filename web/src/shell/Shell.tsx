@@ -5,12 +5,14 @@
 import { useEffect } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { REGION_MAP } from '@/domain/catalogData';
+import { ChainDialog } from '@/features/chain/ChainDialog';
 import { EntityDialog } from '@/features/entity/EntityDialog';
 import { MainMenuOverlay } from '@/shell/MainMenuOverlay';
 import { ViewportGuard } from '@/shell/ViewportGuard';
 import { BLUEPRINTS_PATH, GAME_PATH, resolveRouteKey } from '@/shell/routes';
 import { useBlueprintStore } from '@/store/blueprintStore';
 import { useBlueprintViewStore } from '@/store/blueprintViewStore';
+import { useChainStore } from '@/store/chainStore';
 import { useEntityNavStore } from '@/store/entityNavStore';
 import { useOverlayStore } from '@/store/overlayStore';
 import { TooltipProvider } from '@/ui/Tooltip';
@@ -42,6 +44,9 @@ export function Shell() {
   const popEntity = useEntityNavStore((s) => s.pop);
   const closeEntity = useEntityNavStore((s) => s.close);
 
+  const chainOpen = useChainStore((s) => s.itemId !== null);
+  const closeChain = useChainStore((s) => s.closeChain);
+
   const menuOpen = useOverlayStore((s) => s.menuOpen);
   const openMenu = useOverlayStore((s) => s.openMenu);
   const closeMenu = useOverlayStore((s) => s.closeMenu);
@@ -49,8 +54,9 @@ export function Shell() {
   // 路由变化时收口跨页覆盖层，避免弹窗残留
   useEffect(() => {
     closeEntity();
+    closeChain();
     closeMenu();
-  }, [location.pathname, closeEntity, closeMenu]);
+  }, [location.pathname, closeEntity, closeChain, closeMenu]);
 
   // 页面级 Esc 返回、实体栈 Alt+← 与蓝图画布快捷键（Dialog / Popover 内部 Esc 由 Radix 优先消费）
   useEffect(() => {
@@ -65,7 +71,7 @@ export function Shell() {
         return;
       }
 
-      if (menuOpen) return;
+      if (chainOpen || menuOpen) return;
 
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -108,6 +114,7 @@ export function Shell() {
     activeRegionId,
     overlayDepth,
     popEntity,
+    chainOpen,
     menuOpen,
     openMenu,
     navigate,
@@ -125,6 +132,7 @@ export function Shell() {
           <Outlet />
         </main>
         <MainMenuOverlay />
+        <ChainDialog />
         <EntityDialog />
         <ViewportGuard />
       </div>
