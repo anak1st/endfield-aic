@@ -1,6 +1,7 @@
 //! HTTP 路由装配模块。
 
 pub mod blueprints;
+pub mod data;
 pub mod plan;
 
 use std::sync::Arc;
@@ -33,6 +34,8 @@ pub fn api_router() -> Router<Arc<AppState>> {
             "/blueprints/{region}",
             get(blueprints::get_region_blueprint),
         )
+        .route("/data/status", get(data::get_data_status))
+        .route("/data/restore", post(data::restore_bundled_data))
         .route("/plan", post(plan::run_plan))
         .fallback(unknown_endpoint)
 }

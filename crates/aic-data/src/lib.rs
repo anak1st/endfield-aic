@@ -1,15 +1,14 @@
-//! `aic-data` —— 终末地工业（AIC）内置静态游戏数据底座。
+//! `aic-data` —— 终末地工业（AIC）内置静态游戏数据。
 //!
-//! 本 crate 作为整个工作区的**单一事实来源（Single Source of Truth）**，
-//! 采用**按领域内聚（Domain-First）**的目录划分：
-//! - `common`：跨领域基础值类型（`GameVersion`、`Direction`、`ItemAmount`、`RateAmount`）；
-//! - `items`：物品标识（`ItemId`）、结构（`ItemDef`）及官方 4 大物品分类表；
-//! - `buildings`：建筑标识（`BuildingId`）、结构（`BuildingDef`/端口/覆盖）及官方 8 大建筑分类表；
-//! - `recipes`：配方标识（`RecipeId`）、结构（`RecipeDef`/环境依赖）、默认优先级及按具体设备拆分的配方表；
-//! - `regions`：地区标识（`RegionId`）、基地约束结构（`RegionDef`/`BaseAreaDef`）及四号谷地/武陵预设；
-//! - `catalog`：只读统一查询目录 `Catalog` 与全局单例 `CATALOG`。
+//! 整个工作区共用的静态数据定义，按领域拆分模块：
+//! - `common`：基础值类型（`GameVersion`、`Direction`、`ItemAmount`、`RateAmount`）；
+//! - `items`：物品标识（`ItemId`）、定义（`ItemDef`）与物品分类表；
+//! - `buildings`：建筑标识（`BuildingId`）、定义（`BuildingDef`、端口与覆盖）与建筑分类表；
+//! - `recipes`：配方标识（`RecipeId`）、定义（`RecipeDef`）、默认优先级与配方表；
+//! - `regions`：地区标识（`RegionId`）、基地规格与地区预设；
+//! - `catalog`：只读统一查询入口 `Catalog` 与全局单例 `CATALOG`。
 //!
-//! 顶层重导出所有对外常用类型与标识，外部 crate 直接通过 `aic_data::*` 使用即可。
+//! 顶层重导出常用类型与标识，外部通过 `aic_data::*` 访问即可。
 
 pub mod buildings;
 pub mod catalog;

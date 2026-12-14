@@ -317,6 +317,8 @@ export interface BlueprintInfo {
   tags?: string[];
 }
 
+export type BlueprintSource = 'builtin' | 'user';
+
 export interface BlueprintBaseSummary {
   zone: string;
   zone_name: string;
@@ -327,7 +329,26 @@ export interface BlueprintBaseSummary {
   belt_segments: number;
   pipe_segments: number;
   valid: boolean;
+  source?: BlueprintSource;
   info?: BlueprintInfo;
+}
+
+export interface BundledScopeStatus {
+  id: string;
+  name: string;
+  description: string;
+  available: boolean;
+  file_count: number;
+}
+
+export interface BundledDataStatus {
+  has_bundled_source: boolean;
+  scopes: BundledScopeStatus[];
+}
+
+export interface RestoreDataResponse {
+  restored_scopes: string[];
+  files_written: number;
 }
 
 export interface BlueprintRegionSummary {

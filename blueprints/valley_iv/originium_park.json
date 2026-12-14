@@ -1789,7 +1789,18 @@
     "pipes": [],
     "conduits": []
   },
-  "info": {},
+  "info": {
+    "name": "源石研究园 · 晶瓶与零件产线",
+    "icon": {
+      "item": "cryston_bottle"
+    },
+    "description": "面向谷地副基地的矿物精炼、塑型与装瓶产线模板。",
+    "tags": [
+      "四号谷地",
+      "副基地",
+      "塑型装瓶"
+    ]
+  },
   "requirements": {
     "stash": [
       {

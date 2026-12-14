@@ -2,20 +2,32 @@ import { ScrollArea as ScrollAreaPrimitive } from 'radix-ui';
 import * as React from 'react';
 import { cn } from '@/ui/cn';
 
+interface ScrollAreaProps
+  extends React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root> {
+  /** 控制显示的滚动条方向，默认仅纵向。 */
+  orientation?: 'vertical' | 'horizontal' | 'both';
+}
+
 export const ScrollArea = React.forwardRef<
   React.ComponentRef<typeof ScrollAreaPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root>
->(({ className, children, ...props }, ref) => (
+  ScrollAreaProps
+>(({ className, children, orientation = 'vertical', ...props }, ref) => (
   <ScrollAreaPrimitive.Root
     ref={ref}
     className={cn('relative overflow-hidden', className)}
     {...props}
   >
-    <ScrollAreaPrimitive.Viewport className="h-full w-full rounded-[inherit]">
+    {/* isolate 隔离内部 z-index，避免粘性表头压住外侧滚动条 */}
+    <ScrollAreaPrimitive.Viewport className="isolate h-full w-full rounded-[inherit]">
       {children}
     </ScrollAreaPrimitive.Viewport>
-    <ScrollBar />
-    <ScrollAreaPrimitive.Corner />
+    {(orientation === 'vertical' || orientation === 'both') && (
+      <ScrollBar orientation="vertical" />
+    )}
+    {(orientation === 'horizontal' || orientation === 'both') && (
+      <ScrollBar orientation="horizontal" />
+    )}
+    <ScrollAreaPrimitive.Corner className="z-20 bg-transparent" />
   </ScrollAreaPrimitive.Root>
 ));
 ScrollArea.displayName = ScrollAreaPrimitive.Root.displayName;
@@ -28,7 +40,7 @@ export const ScrollBar = React.forwardRef<
     ref={ref}
     orientation={orientation}
     className={cn(
-      'flex touch-none select-none transition-colors',
+      'z-20 flex touch-none select-none transition-colors',
       orientation === 'vertical' &&
         'h-full w-2 border-l border-l-transparent p-[1px]',
       orientation === 'horizontal' &&

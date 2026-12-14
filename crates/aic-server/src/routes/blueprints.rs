@@ -1,8 +1,9 @@
 //! 地区蓝图加载与静态校验只读接口。
 //!
-//! - 磁盘扫描、解析与校验全部在 `spawn_blocking` 中执行，并按文件 mtime 指纹缓存；
-//! - `/api/blueprints` 按地区做错误隔离：单个地区目录损坏仅降级该地区，不拖垮其他健康地区。
+//! 磁盘扫描、解析与校验放在阻塞线程池执行，并按目录指纹缓存结果；
+//! `/api/blueprints` 按地区分别加载，单个地区出错不影响其他地区返回。
 
+use std::path::Path as FsPath;
 use std::sync::Arc;
 
 use aic_blueprint::BlueprintInfo;
@@ -40,6 +41,16 @@ pub struct BlueprintRegionSummary {
     pub error: Option<String>,
 }
 
+/// 蓝图来源分类：区分随包提供且可由用户编辑的内置蓝图与用户自建蓝图。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BlueprintSource {
+    /// 软件内置蓝图（本地可修改，也可从随包资源恢复）。
+    Builtin,
+    /// 用户自建或导入的蓝图。
+    User,
+}
+
 /// 地区摘要下的单座基地概览。
 #[derive(Debug, Serialize)]
 pub struct BlueprintBaseSummary {
@@ -61,6 +72,8 @@ pub struct BlueprintBaseSummary {
     pub pipe_segments: usize,
     /// 是否通过静态校验。
     pub valid: bool,
+    /// 蓝图来源（内置或用户自建）。
+    pub source: BlueprintSource,
     /// 蓝图展示信息（自定义名称、物品/设备图标、描述、作者与标签）。
     #[serde(default, skip_serializing_if = "BlueprintInfo::is_empty")]
     pub info: BlueprintInfo,
@@ -101,6 +114,11 @@ pub async fn list_blueprints(
                         let factory = cached.save.bases.get(&report.zone);
                         error_count += report.errors.len();
                         warning_count += report.warnings.len();
+                        let source = resolve_blueprint_source(
+                            state.bundled_dir.as_deref(),
+                            region_def.id.as_str(),
+                            &report.zone,
+                        );
                         bases.push(BlueprintBaseSummary {
                             zone: report.zone.clone(),
                             zone_name: report.zone_name.clone(),
@@ -111,6 +129,7 @@ pub async fn list_blueprints(
                             belt_segments: factory.map_or(0, |f| f.belts.len()),
                             pipe_segments: factory.map_or(0, |f| f.pipes.len()),
                             valid: report.is_valid(),
+                            source,
                             info: cached.infos.get(&report.zone).cloned().unwrap_or_default(),
                         });
                     }
@@ -184,4 +203,25 @@ pub async fn get_region_blueprint(
         save: cached.save.clone(),
         validations: cached.validations.clone(),
     }))
+}
+
+/// 判定蓝图属于随包内置（本地可编辑副本）还是用户自建。
+fn resolve_blueprint_source(
+    bundled_dir: Option<&FsPath>,
+    region: &str,
+    zone: &str,
+) -> BlueprintSource {
+    if let Some(root) = bundled_dir {
+        let bundled_file = root
+            .join("blueprints")
+            .join(region)
+            .join(format!("{zone}.json"));
+        if bundled_file.is_file() {
+            BlueprintSource::Builtin
+        } else {
+            BlueprintSource::User
+        }
+    } else {
+        BlueprintSource::Builtin
+    }
 }

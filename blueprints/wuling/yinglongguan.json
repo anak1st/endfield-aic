@@ -2713,7 +2713,18 @@
       ]
     ]
   },
-  "info": {},
+  "info": {
+    "name": "应龙关 · 辉铜气反应产线",
+    "icon": {
+      "item": "cuprium_bright"
+    },
+    "description": "暗管输气与气相反应釜联动，稳定产出辉铜与浊铜系材料。",
+    "tags": [
+      "武陵",
+      "副基地",
+      "辉铜"
+    ]
+  },
   "requirements": {
     "boundary": [
       {

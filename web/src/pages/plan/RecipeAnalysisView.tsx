@@ -1,11 +1,8 @@
 /**
- * 配方分析工作台主数据表视图（四张子表：配方汇总、依赖树、设备清单、资源与副产）。
+ * 配方分析主视图，包含「配方汇总、依赖树、设备清单、资源与副产」四张表格。
  *
- * 表格布局规范：
- * - 表头、分组/分栏行、普通数据行严格统一 `h-9`（36px）；
- * - 全部采用 `table-fixed` + 显式列宽 + `whitespace-nowrap` 截断，并按当前可见列动态计算 `minWidth`，
- *   杜绝窄屏挤压折行导致行高不一致；
- * - 「已有库存（不展开上游）」作为供给方式合入工艺选择器，在配方汇总表中原地保留，随时可切换或撤销。
+ * 四张表统一采用固定列宽、统一行高与贴边吸顶表头，并按当前可见列动态计算最小宽度，
+ * 避免窄屏挤压折行；「已有库存」直接合入工艺选择器并在汇总表中原地保留，方便随时切换或撤销。
  */
 
 import {
@@ -34,6 +31,7 @@ import { openEntity, openItemChain } from '@/store/entityNavStore';
 import { Badge } from '@/ui/Badge';
 import { BuildingIcon } from '@/ui/BuildingIcon';
 import { Button } from '@/ui/Button';
+import { ScrollArea } from '@/ui/ScrollArea';
 import { Z_LAYER } from '@/ui/layers';
 
 export type AnalysisTab = 'summary' | 'tree' | 'bom' | 'resources';
@@ -76,6 +74,41 @@ export const DEFAULT_VISIBLE_COLUMNS: Record<OptionalColumnKey, boolean> = {
   bom_exact: true,
   bom_limit: true,
 };
+
+const HEAD_TABLE_CLASS =
+  'w-full table-fixed border-separate border-spacing-0 bg-[#f8f9fb] text-left text-xs';
+
+const TABLE_CLASS =
+  'w-full table-fixed border-separate border-spacing-0 bg-card text-left text-xs [&_tbody_td]:border-b [&_tbody_td]:border-border/60';
+
+const STICKY_THEAD_CLASS = `sticky top-0 ${Z_LAYER.STICKY_HEADER} bg-[#f8f9fb] text-3xs font-medium text-muted-foreground shadow-[0_1px_3px_rgba(20,22,25,0.06)]`;
+
+const TH_CELL_CLASS =
+  'h-9 whitespace-nowrap border-b border-border bg-[#f8f9fb] py-0';
+
+function TableSectionHeaderRow({
+  colSpan,
+  title,
+  countText,
+}: {
+  colSpan: number;
+  title: string;
+  countText: string;
+}) {
+  return (
+    <tr className="h-9">
+      <th
+        colSpan={colSpan}
+        className="h-9 whitespace-nowrap border-b border-border bg-[#f1f3f6] px-4 py-0 text-3xs font-semibold text-muted-foreground"
+      >
+        <div className="flex items-center justify-between">
+          <span>{title}</span>
+          <span className="font-mono opacity-75">{countText}</span>
+        </div>
+      </th>
+    </tr>
+  );
+}
 
 export function fmtNum(v: number): string {
   if (Math.abs(v - Math.round(v)) < 0.01) return String(Math.round(v));
@@ -404,7 +437,7 @@ export function RecipeAnalysisView({
   };
 
   return (
-    <div className="h-full min-h-0 flex-1 overflow-auto bg-card">
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-card">
       {tab === 'summary' && (
         <SummaryRecipeTable
           recipes={sortedRecipes}
@@ -480,51 +513,61 @@ function SummaryRecipeTable({
     196 +
     (showUtilization ? 96 : 0) +
     (showPower ? 80 : 0) +
-    64;
+    68;
+
+  const colGroup = (
+    <colgroup>
+      <col />
+      <col className="w-[84px]" />
+      {showLogistics && <col className="w-[76px]" />}
+      <col className="w-[176px]" />
+      <col className="w-[196px]" />
+      {showUtilization && <col className="w-[96px]" />}
+      {showPower && <col className="w-[80px]" />}
+      <col className="w-[68px]" />
+    </colgroup>
+  );
 
   return (
-    <table
-      style={{ minWidth }}
-      className="w-full table-fixed border-collapse bg-card text-left text-xs"
-    >
-      <colgroup>
-        <col />
-        <col className="w-[84px]" />
-        {showLogistics && <col className="w-[76px]" />}
-        <col className="w-[176px]" />
-        <col className="w-[196px]" />
-        {showUtilization && <col className="w-[96px]" />}
-        {showPower && <col className="w-[80px]" />}
-        <col className="w-[64px]" />
-      </colgroup>
-      <thead className="sticky top-0 z-10 border-b border-border bg-[#f8f9fb] text-3xs font-medium text-muted-foreground">
-        <tr className="h-9">
-          <th className="h-9 whitespace-nowrap py-0 pl-4 pr-3">产出</th>
-          <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
-            产速 (/m)
-          </th>
-          {showLogistics && (
-            <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
-              带 / 管
-            </th>
-          )}
-          <th className="h-9 whitespace-nowrap px-3 py-0">工艺 / 供给</th>
-          <th className="h-9 whitespace-nowrap px-3 py-0">设备与台数</th>
-          {showUtilization && (
-            <th className="h-9 whitespace-nowrap px-3 py-0">满载率</th>
-          )}
-          {showPower && (
-            <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
-              耗电 (W)
-            </th>
-          )}
-          <th
-            className="h-9 whitespace-nowrap px-3 py-0 text-right"
-            aria-label="操作"
-          />
-        </tr>
-      </thead>
-      <tbody className="divide-y divide-border/60">
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-x-auto overflow-y-hidden bg-card">
+      <div style={{ minWidth }} className="flex min-h-0 w-full flex-1 flex-col">
+        <div className="shrink-0 bg-[#f8f9fb] shadow-[0_1px_3px_rgba(20,22,25,0.06)]">
+          <table className={HEAD_TABLE_CLASS}>
+            {colGroup}
+            <thead className="text-3xs font-medium text-muted-foreground">
+              <tr className="h-9">
+                <th className={`${TH_CELL_CLASS} pl-4 pr-3`}>产出</th>
+                <th className={`${TH_CELL_CLASS} px-3 text-right`}>
+                  产速 (/m)
+                </th>
+                {showLogistics && (
+                  <th className={`${TH_CELL_CLASS} px-3 text-right`}>
+                    带 / 管
+                  </th>
+                )}
+                <th className={`${TH_CELL_CLASS} px-3`}>工艺 / 供给</th>
+                <th className={`${TH_CELL_CLASS} px-3`}>设备与台数</th>
+                {showUtilization && (
+                  <th className={`${TH_CELL_CLASS} px-3`}>满载率</th>
+                )}
+                {showPower && (
+                  <th className={`${TH_CELL_CLASS} px-3 text-right`}>
+                    耗电 (W)
+                  </th>
+                )}
+                <th
+                  className={`${TH_CELL_CLASS} pl-3 pr-4 text-right`}
+                  aria-label="操作"
+                />
+              </tr>
+            </thead>
+          </table>
+        </div>
+
+        <ScrollArea className="min-h-0 flex-1">
+          <table className={TABLE_CLASS}>
+            {colGroup}
+            <tbody>
         {recipes.map((rs) => {
           const primary = rs.outputs[0];
           const primaryItemId = primary?.[0] ?? null;
@@ -668,7 +711,7 @@ function SummaryRecipeTable({
               </td>
 
               {showUtilization && (
-                <td className="h-9 whitespace-nowrap px-3 py-0">
+                <td className="h-9 whitespace-nowrap py-0 pl-3 pr-4">
                   <UtilizationBar
                     exact={rs.machines}
                     actual={rs.actual_machines}
@@ -682,7 +725,7 @@ function SummaryRecipeTable({
                 </td>
               )}
 
-              <td className="h-9 whitespace-nowrap px-3 py-0 text-right">
+              <td className="h-9 whitespace-nowrap py-0 pl-3 pr-4 text-right">
                 {primaryItemId && (
                   <Button
                     size="icon-sm"
@@ -769,7 +812,7 @@ function SummaryRecipeTable({
                 </td>
               )}
 
-              <td className="h-9 whitespace-nowrap px-3 py-0 text-right">
+              <td className="h-9 whitespace-nowrap py-0 pl-3 pr-4 text-right">
                 <div className="inline-flex items-center justify-end gap-0.5">
                   <Button
                     size="icon-sm"
@@ -795,7 +838,10 @@ function SummaryRecipeTable({
           );
         })}
       </tbody>
-    </table>
+          </table>
+        </ScrollArea>
+      </div>
+    </div>
   );
 }
 
@@ -889,41 +935,50 @@ function GroupedTreeTable({
   ].filter((g) => g.items.length > 0);
 
   const visibleColCount = 5 + (showLogistics ? 1 : 0);
-  const minWidth = 280 + 84 + (showLogistics ? 76 : 0) + 172 + 196 + 64;
+  const minWidth = 280 + 84 + (showLogistics ? 76 : 0) + 172 + 196 + 68;
+  const colGroup = (
+    <colgroup>
+      <col />
+      <col className="w-[84px]" />
+      {showLogistics && <col className="w-[76px]" />}
+      <col className="w-[172px]" />
+      <col className="w-[196px]" />
+      <col className="w-[68px]" />
+    </colgroup>
+  );
 
   return (
-    <table
-      style={{ minWidth }}
-      className="w-full table-fixed border-collapse bg-card text-left text-xs"
-    >
-      <colgroup>
-        <col />
-        <col className="w-[84px]" />
-        {showLogistics && <col className="w-[76px]" />}
-        <col className="w-[172px]" />
-        <col className="w-[196px]" />
-        <col className="w-[64px]" />
-      </colgroup>
-      <thead className="sticky top-0 z-10 border-b border-border bg-[#f8f9fb] text-3xs font-medium text-muted-foreground">
-        <tr className="h-9">
-          <th className="h-9 whitespace-nowrap py-0 pl-4 pr-3">产物层级</th>
-          <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
-            速率 (/m)
-          </th>
-          {showLogistics && (
-            <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
-              带 / 管
-            </th>
-          )}
-          <th className="h-9 whitespace-nowrap px-3 py-0">工艺 / 供给</th>
-          <th className="h-9 whitespace-nowrap px-3 py-0">设备与台数</th>
-          <th
-            className="h-9 whitespace-nowrap px-3 py-0 text-right"
-            aria-label="操作"
-          />
-        </tr>
-      </thead>
-      <tbody>
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-x-auto overflow-y-hidden bg-card">
+      <div style={{ minWidth }} className="flex min-h-0 w-full flex-1 flex-col">
+        <div className="shrink-0 bg-[#f8f9fb] shadow-[0_1px_3px_rgba(20,22,25,0.06)]">
+          <table className={HEAD_TABLE_CLASS}>
+            {colGroup}
+            <thead className="text-3xs font-medium text-muted-foreground">
+              <tr className="h-9">
+                <th className={`${TH_CELL_CLASS} pl-4 pr-3`}>产物层级</th>
+                <th className={`${TH_CELL_CLASS} px-3 text-right`}>
+                  速率 (/m)
+                </th>
+                {showLogistics && (
+                  <th className={`${TH_CELL_CLASS} px-3 text-right`}>
+                    带 / 管
+                  </th>
+                )}
+                <th className={`${TH_CELL_CLASS} px-3`}>工艺 / 供给</th>
+                <th className={`${TH_CELL_CLASS} px-3`}>设备与台数</th>
+                <th
+                  className={`${TH_CELL_CLASS} pl-3 pr-4 text-right`}
+                  aria-label="操作"
+                />
+              </tr>
+            </thead>
+          </table>
+        </div>
+
+        <ScrollArea className="min-h-0 flex-1">
+          <table className={TABLE_CLASS}>
+            {colGroup}
+            <tbody>
         {groups.map((group) => {
           const rows: FlatTreeRow[] = [];
 
@@ -990,7 +1045,10 @@ function GroupedTreeTable({
           );
         })}
       </tbody>
-    </table>
+          </table>
+        </ScrollArea>
+      </div>
+    </div>
   );
 }
 
@@ -1025,10 +1083,10 @@ function SectionRows({
 }) {
   return (
     <>
-      <tr className="h-9 border-y border-border bg-secondary/40">
+      <tr className="h-9">
         <td
           colSpan={colSpan}
-          className="h-9 whitespace-nowrap px-4 py-0 text-3xs font-semibold text-muted-foreground"
+          className="h-9 whitespace-nowrap !border-border bg-[#f1f3f6] px-4 py-0 text-3xs font-semibold text-muted-foreground"
         >
           <span>{title}</span>
           <span className="font-mono ml-1.5 opacity-75">{count}</span>
@@ -1065,7 +1123,7 @@ function SectionRows({
             <tr
               key={pathKey}
               id={anchorId}
-              className={`h-9 border-b border-border/50 transition-colors hover:bg-[#f8f9fb] ${
+              className={`h-9 transition-colors hover:bg-[#f8f9fb] ${
                 isFlashed
                   ? 'bg-signal/20'
                   : isExternal
@@ -1118,7 +1176,7 @@ function SectionRows({
                         type="button"
                         onClick={() => onToggleCollapse(pathKey)}
                         aria-label={isClosed ? '展开子依赖' : '收起子依赖'}
-                        className="relative z-10 inline-flex h-4 w-4 items-center justify-center rounded-[2px] border border-border bg-card text-muted-foreground transition-colors hover:border-foreground/50 hover:text-foreground cursor-pointer"
+                        className="relative z-[1] inline-flex h-4 w-4 items-center justify-center rounded-[2px] border border-border bg-card text-muted-foreground transition-colors hover:border-foreground/50 hover:text-foreground cursor-pointer"
                       >
                         {isClosed ? (
                           <ChevronRight className="h-3 w-3" />
@@ -1263,7 +1321,7 @@ function SectionRows({
                 )}
               </td>
 
-              <td className="h-9 whitespace-nowrap px-3 py-0 text-right">
+              <td className="h-9 whitespace-nowrap py-0 pl-3 pr-4 text-right">
                 {node.item && (
                   <div className="inline-flex items-center justify-end gap-0.5">
                     <Button
@@ -1310,220 +1368,209 @@ function BomAndFormationTable({
 }) {
   const bomMinWidth =
     200 + (showExact ? 88 : 0) + 84 + 104 + (showLimit ? 88 : 0) + 92;
+  const bomColCount = 4 + (showExact ? 1 : 0) + (showLimit ? 1 : 0);
+  const minWidth =
+    plan.formation_lanes.length > 0 ? Math.max(bomMinWidth, 680) : bomMinWidth;
 
   return (
-    <div className="space-y-5 bg-card p-4">
-      <div className="overflow-x-auto rounded-[2px] border border-border">
-        <div className="flex h-9 items-center justify-between border-b border-border bg-secondary/40 px-3 text-3xs font-semibold text-muted-foreground">
-          <span>实体设备清单</span>
-          <span className="font-mono">{plan.bom.length} 类</span>
-        </div>
-        <table
-          style={{ minWidth: bomMinWidth }}
-          className="w-full table-fixed border-collapse bg-card text-left text-xs"
-        >
-          <colgroup>
-            <col />
-            {showExact && <col className="w-[88px]" />}
-            <col className="w-[84px]" />
-            <col className="w-[104px]" />
-            {showLimit && <col className="w-[88px]" />}
-            <col className="w-[92px]" />
-          </colgroup>
-          <thead className="border-b border-border bg-[#f8f9fb] text-3xs font-medium text-muted-foreground">
-            <tr className="h-9">
-              <th className="h-9 whitespace-nowrap py-0 pl-3 pr-3">设备</th>
+    <ScrollArea orientation="both" className="min-h-0 flex-1 bg-card">
+      <div style={{ minWidth }} className="w-full bg-card">
+        <table className={TABLE_CLASS}>
+        <colgroup>
+          <col />
+          {showExact && <col className="w-[88px]" />}
+          <col className="w-[84px]" />
+          <col className="w-[104px]" />
+          {showLimit && <col className="w-[88px]" />}
+          <col className="w-[92px]" />
+        </colgroup>
+        <thead className={STICKY_THEAD_CLASS}>
+          <TableSectionHeaderRow
+            colSpan={bomColCount}
+            title="实体设备清单"
+            countText={`${plan.bom.length} 类`}
+          />
+          <tr className="h-9">
+            <th className={`${TH_CELL_CLASS} pl-4 pr-3`}>设备</th>
+            {showExact && (
+              <th className={`${TH_CELL_CLASS} px-3 text-right`}>理论台数</th>
+            )}
+            <th className={`${TH_CELL_CLASS} px-3 text-right`}>实建台数</th>
+            <th className={`${TH_CELL_CLASS} px-3`}>满载率</th>
+            {showLimit && (
+              <th className={`${TH_CELL_CLASS} px-3 text-right`}>地区上限</th>
+            )}
+            <th className={`${TH_CELL_CLASS} pl-3 pr-4 text-right`}>耗电 (W)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {plan.bom.map((entry) => (
+            <tr
+              key={entry.building}
+              className="h-9 bg-card transition-colors hover:bg-[#f8f9fb]"
+            >
+              <td className="h-9 overflow-hidden whitespace-nowrap py-0 pl-4 pr-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <BuildingIcon
+                    buildingId={entry.building}
+                    alt={entry.building_name}
+                    className="h-4.5 w-4.5 shrink-0 object-contain"
+                  />
+                  <button
+                    type="button"
+                    title={entry.building_name}
+                    onClick={() =>
+                      openEntity({ kind: 'building', id: entry.building })
+                    }
+                    className="min-w-0 truncate font-medium text-foreground hover:underline cursor-pointer"
+                  >
+                    {entry.building_name}
+                  </button>
+                  {entry.at_or_over_limit && (
+                    <Badge variant="destructive">触顶</Badge>
+                  )}
+                </div>
+              </td>
               {showExact && (
-                <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
-                  理论台数
-                </th>
+                <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-muted-foreground">
+                  {fmtNum(entry.exact_count)}
+                </td>
               )}
-              <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
-                实建台数
-              </th>
-              <th className="h-9 whitespace-nowrap px-3 py-0">满载率</th>
+              <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right font-semibold text-foreground">
+                {entry.actual_count}
+              </td>
+              <td className="h-9 whitespace-nowrap px-3 py-0">
+                <UtilizationBar
+                  exact={entry.exact_count}
+                  actual={entry.actual_count}
+                  capped={entry.at_or_over_limit}
+                />
+              </td>
               {showLimit && (
-                <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
-                  地区上限
-                </th>
+                <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-muted-foreground">
+                  {entry.region_limit !== null
+                    ? `≤ ${entry.region_limit}`
+                    : '—'}
+                </td>
               )}
-              <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
-                耗电 (W)
+              <td className="font-mono h-9 whitespace-nowrap py-0 pl-3 pr-4 text-right text-foreground">
+                {entry.total_power_usage.toLocaleString()}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {plan.formation_lanes.length > 0 && (
+        <table className={TABLE_CLASS}>
+          <colgroup>
+            <col className="w-[120px]" />
+            <col />
+            <col className="w-[92px]" />
+            <col className="w-[96px]" />
+            <col className="w-[104px]" />
+            <col className="w-[120px]" />
+          </colgroup>
+          <thead className={STICKY_THEAD_CLASS}>
+            <TableSectionHeaderRow
+              colSpan={6}
+              title="明晦阵列"
+              countText={`${plan.formation_lanes.length} 类`}
+            />
+            <tr className="h-9">
+              <th className={`${TH_CELL_CLASS} pl-4 pr-3`}>阵列</th>
+              <th className={`${TH_CELL_CLASS} px-3`}>转化</th>
+              <th className={`${TH_CELL_CLASS} px-3 text-right`}>
+                净产速 (/m)
+              </th>
+              <th className={`${TH_CELL_CLASS} px-3 text-right`}>
+                含返料带速
+              </th>
+              <th className={`${TH_CELL_CLASS} px-3 text-right`}>
+                理论 / 整带
+              </th>
+              <th className={`${TH_CELL_CLASS} pl-3 pr-4 text-right`}>
+                最少片 / 投影
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border/60">
-            {plan.bom.map((entry) => (
-              <tr
-                key={entry.building}
-                className="h-9 bg-card transition-colors hover:bg-[#f8f9fb]"
-              >
-                <td className="h-9 overflow-hidden whitespace-nowrap py-0 pl-3 pr-3">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <BuildingIcon
-                      buildingId={entry.building}
-                      alt={entry.building_name}
-                      className="h-4.5 w-4.5 shrink-0 object-contain"
-                    />
+          <tbody>
+            {plan.formation_lanes.map((lane) => {
+              const formulaText = lane.items
+                .map((it) => `${it.input_name} → ${it.output_name}`)
+                .join('；');
+              return (
+                <tr
+                  key={lane.building}
+                  className="h-9 bg-card transition-colors hover:bg-[#f8f9fb]"
+                >
+                  <td className="h-9 overflow-hidden whitespace-nowrap py-0 pl-4 pr-3">
                     <button
                       type="button"
-                      title={entry.building_name}
                       onClick={() =>
-                        openEntity({ kind: 'building', id: entry.building })
+                        openEntity({ kind: 'building', id: lane.building })
                       }
-                      className="min-w-0 truncate font-medium text-foreground hover:underline cursor-pointer"
+                      className="cursor-pointer"
                     >
-                      {entry.building_name}
+                      <Badge
+                        variant="environment"
+                        className="hover:border-foreground/50"
+                      >
+                        {lane.building_name}
+                      </Badge>
                     </button>
-                    {entry.at_or_over_limit && (
-                      <Badge variant="destructive">触顶</Badge>
-                    )}
-                  </div>
-                </td>
-                {showExact && (
-                  <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-muted-foreground">
-                    {fmtNum(entry.exact_count)}
                   </td>
-                )}
-                <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right font-semibold text-foreground">
-                  {entry.actual_count}
-                </td>
-                <td className="h-9 whitespace-nowrap px-3 py-0">
-                  <UtilizationBar
-                    exact={entry.exact_count}
-                    actual={entry.actual_count}
-                    capped={entry.at_or_over_limit}
-                  />
-                </td>
-                {showLimit && (
-                  <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-muted-foreground">
-                    {entry.region_limit !== null
-                      ? `≤ ${entry.region_limit}`
-                      : '—'}
+                  <td
+                    title={formulaText}
+                    className="h-9 overflow-hidden whitespace-nowrap px-3 py-0 text-muted-foreground"
+                  >
+                    <div className="truncate">
+                      {lane.items.map((it, idx) => (
+                        <span key={`${it.input_item}->${it.output_item}`}>
+                          {idx > 0 && <span className="mx-1.5">·</span>}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openEntity({ kind: 'item', id: it.input_item })
+                            }
+                            className="text-foreground hover:underline cursor-pointer"
+                          >
+                            {it.input_name}
+                          </button>
+                          <span className="mx-1 text-muted-foreground">→</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openEntity({ kind: 'item', id: it.output_item })
+                            }
+                            className="text-foreground hover:underline cursor-pointer"
+                          >
+                            {it.output_name}
+                          </button>
+                        </span>
+                      ))}
+                    </div>
                   </td>
-                )}
-                <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-foreground">
-                  {entry.total_power_usage.toLocaleString()}
-                </td>
-              </tr>
-            ))}
+                  <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-foreground">
+                    {fmtNum(lane.net_output_per_min)}
+                  </td>
+                  <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-muted-foreground">
+                    {fmtNum(lane.gross_belt_rate_per_min)}
+                  </td>
+                  <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-foreground">
+                    {fmtNum(lane.continuous_belts)} / {lane.discrete_belts} 带
+                  </td>
+                  <td className="font-mono h-9 whitespace-nowrap py-0 pl-3 pr-4 text-right text-foreground">
+                    {lane.min_zones} 片 · {lane.projections} 投影
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
-      </div>
-
-      {plan.formation_lanes.length > 0 && (
-        <div className="overflow-x-auto rounded-[2px] border border-border">
-          <div className="flex h-9 items-center justify-between border-b border-border bg-secondary/40 px-3 text-3xs font-semibold text-muted-foreground">
-            <span>明晦阵列</span>
-            <span className="font-mono">{plan.formation_lanes.length} 类</span>
-          </div>
-          <table
-            style={{ minWidth: 680 }}
-            className="w-full table-fixed border-collapse bg-card text-left text-xs"
-          >
-            <colgroup>
-              <col className="w-[120px]" />
-              <col />
-              <col className="w-[92px]" />
-              <col className="w-[96px]" />
-              <col className="w-[104px]" />
-              <col className="w-[120px]" />
-            </colgroup>
-            <thead className="border-b border-border bg-[#f8f9fb] text-3xs font-medium text-muted-foreground">
-              <tr className="h-9">
-                <th className="h-9 whitespace-nowrap py-0 pl-3 pr-3">阵列</th>
-                <th className="h-9 whitespace-nowrap px-3 py-0">转化</th>
-                <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
-                  净产速 (/m)
-                </th>
-                <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
-                  含返料带速
-                </th>
-                <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
-                  理论 / 整带
-                </th>
-                <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
-                  最少片 / 投影
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/60">
-              {plan.formation_lanes.map((lane) => {
-                const formulaText = lane.items
-                  .map((it) => `${it.input_name} → ${it.output_name}`)
-                  .join('；');
-                return (
-                  <tr
-                    key={lane.building}
-                    className="h-9 bg-card hover:bg-[#f8f9fb]"
-                  >
-                    <td className="h-9 overflow-hidden whitespace-nowrap py-0 pl-3 pr-3">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          openEntity({ kind: 'building', id: lane.building })
-                        }
-                        className="cursor-pointer"
-                      >
-                        <Badge
-                          variant="environment"
-                          className="hover:border-foreground/50"
-                        >
-                          {lane.building_name}
-                        </Badge>
-                      </button>
-                    </td>
-                    <td
-                      title={formulaText}
-                      className="h-9 overflow-hidden whitespace-nowrap px-3 py-0 text-muted-foreground"
-                    >
-                      <div className="truncate">
-                        {lane.items.map((it, idx) => (
-                          <span key={`${it.input_item}->${it.output_item}`}>
-                            {idx > 0 && <span className="mx-1.5">·</span>}
-                            <button
-                              type="button"
-                              onClick={() =>
-                                openEntity({ kind: 'item', id: it.input_item })
-                              }
-                              className="text-foreground hover:underline cursor-pointer"
-                            >
-                              {it.input_name}
-                            </button>
-                            <span className="mx-1 text-muted-foreground">→</span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                openEntity({ kind: 'item', id: it.output_item })
-                              }
-                              className="text-foreground hover:underline cursor-pointer"
-                            >
-                              {it.output_name}
-                            </button>
-                          </span>
-                        ))}
-                      </div>
-                    </td>
-                    <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-foreground">
-                      {fmtNum(lane.net_output_per_min)}
-                    </td>
-                    <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-muted-foreground">
-                      {fmtNum(lane.gross_belt_rate_per_min)}
-                    </td>
-                    <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-foreground">
-                      {fmtNum(lane.continuous_belts)} / {lane.discrete_belts} 带
-                    </td>
-                    <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-foreground">
-                      {lane.min_zones} 片 · {lane.projections} 投影
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
       )}
-    </div>
+      </div>
+    </ScrollArea>
   );
 }
 
@@ -1531,166 +1578,167 @@ function BomAndFormationTable({
 
 function ResourcesAndByproductsTable({ plan }: { plan: PlanResult }) {
   return (
-    <div className="space-y-5 bg-card p-4">
-      <div className="overflow-x-auto rounded-[2px] border border-border">
-        <div className="flex h-9 items-center justify-between border-b border-border bg-secondary/40 px-3 text-3xs font-semibold text-muted-foreground">
-          <span>自然资源消耗</span>
-          <span className="font-mono">{plan.resources.length} 项</span>
-        </div>
-        <table
-          style={{ minWidth: 580 }}
-          className="w-full table-fixed border-collapse bg-card text-left text-xs"
-        >
-          <colgroup>
-            <col />
-            <col className="w-[96px]" />
-            <col className="w-[96px]" />
-            <col className="w-[220px]" />
-          </colgroup>
-          <thead className="border-b border-border bg-[#f8f9fb] text-3xs font-medium text-muted-foreground">
-            <tr className="h-9">
-              <th className="h-9 whitespace-nowrap py-0 pl-3 pr-3">资源</th>
-              <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
-                消耗 (/m)
-              </th>
-              <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
-                地区上限
-              </th>
-              <th className="h-9 whitespace-nowrap px-3 py-0">配额占比</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border/60">
-            {plan.resources.map((res) => {
-              const pct = res.utilization_pct ?? 0;
-              return (
-                <tr key={res.item} className="h-9 bg-card hover:bg-[#f8f9fb]">
-                  <td className="h-9 overflow-hidden whitespace-nowrap py-0 pl-3 pr-3">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <img
-                        src={itemIconUrl(res.item)}
-                        alt=""
-                        className="h-4.5 w-4.5 shrink-0 object-contain"
-                      />
-                      <button
-                        type="button"
-                        title={res.item_name}
-                        onClick={() =>
-                          openEntity({ kind: 'item', id: res.item })
-                        }
-                        className="min-w-0 truncate text-left font-medium text-foreground hover:underline cursor-pointer"
-                      >
-                        {res.item_name}
-                      </button>
-                      <Badge variant="secondary">
-                        {matterLabel(res.matter)}
-                      </Badge>
-                      {res.exceeded && (
-                        <Badge variant="destructive">超上限</Badge>
-                      )}
-                    </div>
-                  </td>
-                  <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right font-medium text-foreground">
-                    {fmtNum(res.rate_per_min)}
-                  </td>
-                  <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-muted-foreground">
-                    {res.region_limit !== null ? fmtNum(res.region_limit) : '不限'}
-                  </td>
-                  <td className="h-9 whitespace-nowrap px-3 py-0">
-                    {res.region_limit !== null ? (
-                      <div className="flex items-center gap-2">
-                        <div className="h-1.5 flex-1 overflow-hidden rounded-[2px] bg-secondary">
-                          <div
-                            className={`h-full ${
-                              res.exceeded
-                                ? 'bg-destructive'
-                                : pct >= 90
-                                  ? 'bg-amber-600'
-                                  : 'bg-emerald-600'
-                            }`}
-                            style={{ width: `${Math.min(100, pct)}%` }}
-                          />
-                        </div>
-                        <span
-                          className={`font-mono w-12 shrink-0 text-right text-3xs ${
-                            res.exceeded
-                              ? 'font-semibold text-destructive'
-                              : 'text-foreground'
-                          }`}
-                        >
-                          {fmtNum(pct)}%
-                        </span>
-                      </div>
-                    ) : (
-                      <Badge variant="success">无限供应</Badge>
+    <ScrollArea orientation="both" className="min-h-0 flex-1 bg-card">
+      <div style={{ minWidth: 580 }} className="w-full bg-card">
+        <table className={TABLE_CLASS}>
+        <colgroup>
+          <col />
+          <col className="w-[96px]" />
+          <col className="w-[96px]" />
+          <col className="w-[220px]" />
+        </colgroup>
+        <thead className={STICKY_THEAD_CLASS}>
+          <TableSectionHeaderRow
+            colSpan={4}
+            title="自然资源消耗"
+            countText={`${plan.resources.length} 项`}
+          />
+          <tr className="h-9">
+            <th className={`${TH_CELL_CLASS} pl-4 pr-3`}>资源</th>
+            <th className={`${TH_CELL_CLASS} px-3 text-right`}>消耗 (/m)</th>
+            <th className={`${TH_CELL_CLASS} px-3 text-right`}>地区上限</th>
+            <th className={`${TH_CELL_CLASS} pl-3 pr-4`}>配额占比</th>
+          </tr>
+        </thead>
+        <tbody>
+          {plan.resources.map((res) => {
+            const pct = res.utilization_pct ?? 0;
+            return (
+              <tr
+                key={res.item}
+                className="h-9 bg-card transition-colors hover:bg-[#f8f9fb]"
+              >
+                <td className="h-9 overflow-hidden whitespace-nowrap py-0 pl-4 pr-3">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <img
+                      src={itemIconUrl(res.item)}
+                      alt=""
+                      className="h-4.5 w-4.5 shrink-0 object-contain"
+                    />
+                    <button
+                      type="button"
+                      title={res.item_name}
+                      onClick={() =>
+                        openEntity({ kind: 'item', id: res.item })
+                      }
+                      className="min-w-0 truncate text-left font-medium text-foreground hover:underline cursor-pointer"
+                    >
+                      {res.item_name}
+                    </button>
+                    <Badge variant="secondary">
+                      {matterLabel(res.matter)}
+                    </Badge>
+                    {res.exceeded && (
+                      <Badge variant="destructive">超上限</Badge>
                     )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="overflow-x-auto rounded-[2px] border border-border">
-        <div className="flex h-9 items-center justify-between border-b border-border bg-secondary/40 px-3 text-3xs font-semibold text-muted-foreground">
-          <span>未消纳副产物</span>
-          <span className="font-mono">{plan.byproducts.length} 项</span>
-        </div>
-        {plan.byproducts.length === 0 ? (
-          <div className="flex h-9 items-center bg-card px-3 text-xs text-muted-foreground">
-            无净副产物盈余
-          </div>
-        ) : (
-          <table
-            style={{ minWidth: 360 }}
-            className="w-full table-fixed border-collapse bg-card text-left text-xs"
-          >
-            <colgroup>
-              <col />
-              <col className="w-[120px]" />
-            </colgroup>
-            <thead className="border-b border-border bg-[#f8f9fb] text-3xs font-medium text-muted-foreground">
-              <tr className="h-9">
-                <th className="h-9 whitespace-nowrap py-0 pl-3 pr-3">副产物</th>
-                <th className="h-9 whitespace-nowrap px-3 py-0 text-right">
-                  净盈余 (/m)
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/60">
-              {plan.byproducts.map((bp) => (
-                <tr key={bp.item} className="h-9 bg-card hover:bg-[#f8f9fb]">
-                  <td className="h-9 overflow-hidden whitespace-nowrap py-0 pl-3 pr-3">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <img
-                        src={itemIconUrl(bp.item)}
-                        alt=""
-                        className="h-4.5 w-4.5 shrink-0 object-contain"
-                      />
-                      <button
-                        type="button"
-                        title={bp.item_name}
-                        onClick={() =>
-                          openEntity({ kind: 'item', id: bp.item })
-                        }
-                        className="min-w-0 truncate text-left font-medium text-foreground hover:underline cursor-pointer"
+                  </div>
+                </td>
+                <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right font-medium text-foreground">
+                  {fmtNum(res.rate_per_min)}
+                </td>
+                <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-muted-foreground">
+                  {res.region_limit !== null ? fmtNum(res.region_limit) : '不限'}
+                </td>
+                <td className="h-9 whitespace-nowrap py-0 pl-3 pr-4">
+                  {res.region_limit !== null ? (
+                    <div className="flex items-center gap-2">
+                      <div className="h-1.5 flex-1 overflow-hidden rounded-[2px] bg-secondary">
+                        <div
+                          className={`h-full ${
+                            res.exceeded
+                              ? 'bg-destructive'
+                              : pct >= 90
+                                ? 'bg-amber-600'
+                                : 'bg-emerald-600'
+                          }`}
+                          style={{ width: `${Math.min(100, pct)}%` }}
+                        />
+                      </div>
+                      <span
+                        className={`font-mono w-12 shrink-0 text-right text-3xs ${
+                          res.exceeded
+                            ? 'font-semibold text-destructive'
+                            : 'text-foreground'
+                        }`}
                       >
-                        {bp.item_name}
-                      </button>
-                      <Badge variant="secondary">
-                        {matterLabel(bp.matter)}
-                      </Badge>
+                        {fmtNum(pct)}%
+                      </span>
                     </div>
-                  </td>
-                  <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right font-medium text-foreground">
-                    +{fmtNum(bp.rate_per_min)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+                  ) : (
+                    <Badge variant="success">无限供应</Badge>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+
+      <table className={TABLE_CLASS}>
+        <colgroup>
+          <col />
+          <col className="w-[120px]" />
+        </colgroup>
+        <thead className={STICKY_THEAD_CLASS}>
+          <TableSectionHeaderRow
+            colSpan={2}
+            title="未消纳副产物"
+            countText={`${plan.byproducts.length} 项`}
+          />
+          {plan.byproducts.length > 0 && (
+            <tr className="h-9">
+              <th className={`${TH_CELL_CLASS} pl-4 pr-3`}>副产物</th>
+              <th className={`${TH_CELL_CLASS} pl-3 pr-4 text-right`}>
+                净盈余 (/m)
+              </th>
+            </tr>
+          )}
+        </thead>
+        <tbody>
+          {plan.byproducts.length === 0 ? (
+            <tr className="h-9 bg-card">
+              <td
+                colSpan={2}
+                className="h-9 whitespace-nowrap py-0 pl-4 pr-3 text-xs text-muted-foreground"
+              >
+                无净副产物盈余
+              </td>
+            </tr>
+          ) : (
+            plan.byproducts.map((bp) => (
+              <tr
+                key={bp.item}
+                className="h-9 bg-card transition-colors hover:bg-[#f8f9fb]"
+              >
+                <td className="h-9 overflow-hidden whitespace-nowrap py-0 pl-4 pr-3">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <img
+                      src={itemIconUrl(bp.item)}
+                      alt=""
+                      className="h-4.5 w-4.5 shrink-0 object-contain"
+                    />
+                    <button
+                      type="button"
+                      title={bp.item_name}
+                      onClick={() =>
+                        openEntity({ kind: 'item', id: bp.item })
+                      }
+                      className="min-w-0 truncate text-left font-medium text-foreground hover:underline cursor-pointer"
+                    >
+                      {bp.item_name}
+                    </button>
+                    <Badge variant="secondary">{matterLabel(bp.matter)}</Badge>
+                  </div>
+                </td>
+                <td className="font-mono h-9 whitespace-nowrap py-0 pl-3 pr-4 text-right font-medium text-foreground">
+                  +{fmtNum(bp.rate_per_min)}
+                </td>
+              </tr>
+            ))
+          )}
+        </tbody>
+      </table>
       </div>
-    </div>
+    </ScrollArea>
   );
 }

@@ -1,8 +1,5 @@
 /**
- * 蓝图库全屏页（`/blueprints`）：
- *
- * 按地区以紧凑图标网格展示已有蓝图；右侧检视侧边栏永远常驻，
- * 默认无选中时展示工业终端待机空态与统计，点击图标后展示基础信息并进入预览与编辑页。
+ * 蓝图库全屏页（`/blueprints`）：按地区与来源展示可用蓝图，右侧栏查看基础信息并进入预览。
  */
 
 import { Eye, Layers, Map as MapIcon, RefreshCw, X } from 'lucide-react';
@@ -14,6 +11,7 @@ import type {
   BlueprintBaseSummary,
   BlueprintIcon,
   BlueprintRegionSummary,
+  BlueprintSource,
 } from '@/domain/types';
 import { blueprintDetailPath } from '@/shell/routes';
 import { usePageBack } from '@/shell/usePageBack';
@@ -27,6 +25,7 @@ import { PanelEmptyState } from '@/ui/PanelEmptyState';
 import { ScrollArea } from '@/ui/ScrollArea';
 import { Section } from '@/ui/Section';
 import { SidePanel } from '@/ui/SidePanel';
+import { Tabs, TabsList, TabsTrigger } from '@/ui/Tabs';
 
 /** 蓝图图标底纹：细网格暗示可建区。 */
 const BLUEPRINT_TILE_STYLE = {
@@ -87,6 +86,7 @@ function BlueprintIconTile({
   onOpenEditor,
 }: BlueprintIconTileProps) {
   const displayName = base.info?.name || base.base_name;
+  const source: BlueprintSource = base.source ?? 'builtin';
   return (
     <button
       type="button"
@@ -103,6 +103,15 @@ function BlueprintIconTile({
         className="relative grid h-20 w-20 place-items-center border border-border bg-background"
         style={BLUEPRINT_TILE_STYLE}
       >
+        <span
+          className={`absolute left-1 top-1 px-1 text-[10px] leading-tight ${
+            source === 'user'
+              ? 'bg-signal/85 font-medium text-foreground'
+              : 'bg-card/90 text-muted-foreground'
+          }`}
+        >
+          {source === 'user' ? '自建' : '内置'}
+        </span>
         <BlueprintTileGlyph icon={base.info?.icon} />
         {!base.valid && (
           <span
@@ -122,10 +131,13 @@ function BlueprintIconTile({
   );
 }
 
+type SourceFilter = 'all' | BlueprintSource;
+
 export function BlueprintLibraryPage() {
   const navigate = useNavigate();
   const { backLabel, onBack } = usePageBack();
   const [selected, setSelected] = useState<SelectedBlueprint | null>(null);
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
 
   const availableRegions = useBlueprintStore((s) => s.availableRegions);
   const loading = useBlueprintStore((s) => s.regionsLoading);
@@ -155,6 +167,24 @@ export function BlueprintLibraryPage() {
     (sum, region) => sum + region.bases.length,
     0,
   );
+  const builtinCount = availableRegions.reduce(
+    (sum, region) =>
+      sum +
+      region.bases.filter((b) => (b.source ?? 'builtin') === 'builtin').length,
+    0,
+  );
+  const userCount = totalBases - builtinCount;
+  const filteredRegions = availableRegions
+    .map((region) => ({
+      ...region,
+      bases:
+        sourceFilter === 'all'
+          ? region.bases
+          : region.bases.filter(
+              (b) => (b.source ?? 'builtin') === sourceFilter,
+            ),
+    }))
+    .filter((region) => region.error || region.bases.length > 0);
   const totalErrors = availableRegions.reduce(
     (sum, region) => sum + region.error_count,
     0,
@@ -164,8 +194,13 @@ export function BlueprintLibraryPage() {
     navigate(blueprintDetailPath(region, zone));
   };
 
+  const selectedSource: BlueprintSource = selectedBase?.source ?? 'builtin';
   const specs: KVEntry[] = selectedBase
     ? [
+        {
+          label: '来源',
+          value: selectedSource === 'user' ? '用户自建' : '内置（可修改）',
+        },
         { label: '地区', value: selectedRegion?.name ?? selectedBase.zone_name },
         { label: '区域标识', value: selectedBase.zone, mono: true },
         {
@@ -215,7 +250,34 @@ export function BlueprintLibraryPage() {
             <span>刷新</span>
           </Button>
         }
-      />
+      >
+        <Tabs
+          className="shrink-0"
+          value={sourceFilter}
+          onValueChange={(v) => setSourceFilter(v as SourceFilter)}
+        >
+          <TabsList>
+            <TabsTrigger value="all" className="gap-1.5">
+              <span>全部</span>
+              <span className="font-mono text-3xs text-muted-foreground">
+                {totalBases}
+              </span>
+            </TabsTrigger>
+            <TabsTrigger value="builtin" className="gap-1.5">
+              <span>内置</span>
+              <span className="font-mono text-3xs text-muted-foreground">
+                {builtinCount}
+              </span>
+            </TabsTrigger>
+            <TabsTrigger value="user" className="gap-1.5">
+              <span>用户</span>
+              <span className="font-mono text-3xs text-muted-foreground">
+                {userCount}
+              </span>
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </PageHeader>
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <ScrollArea className="flex-1">
@@ -234,8 +296,14 @@ export function BlueprintLibraryPage() {
               <div className="flex h-64 items-center justify-center font-mono text-xs text-muted-foreground">
                 {loading ? 'LOADING BLUEPRINTS...' : '暂无可用蓝图'}
               </div>
+            ) : filteredRegions.length === 0 ? (
+              <div className="flex h-64 items-center justify-center text-xs text-muted-foreground">
+                {sourceFilter === 'user'
+                  ? '暂无用户自建蓝图'
+                  : '当前筛选下没有蓝图'}
+              </div>
             ) : (
-              availableRegions.map((region) => (
+              filteredRegions.map((region) => (
                 <section key={region.region}>
                   <header className="mb-3 flex items-center gap-2">
                     <span className="text-xs font-semibold text-foreground">

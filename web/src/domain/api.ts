@@ -5,7 +5,9 @@
 import type { PlanRequest, PlanResult } from '@/domain/planTypes';
 import type {
   BlueprintRegionSummary,
+  BundledDataStatus,
   RegionBlueprintResponse,
+  RestoreDataResponse,
 } from '@/domain/types';
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -40,5 +42,19 @@ export function postPlan(req: PlanRequest): Promise<PlanResult> {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(req),
+  });
+}
+
+export function fetchDataStatus(): Promise<BundledDataStatus> {
+  return fetchJson<BundledDataStatus>('/api/data/status');
+}
+
+export function restoreBundledData(
+  scopes?: string[],
+): Promise<RestoreDataResponse> {
+  return fetchJson<RestoreDataResponse>('/api/data/restore', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ scopes: scopes ?? [] }),
   });
 }

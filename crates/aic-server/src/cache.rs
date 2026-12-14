@@ -76,6 +76,13 @@ impl BlueprintCache {
         }
         Ok(entry)
     }
+
+    /// 清空进程内蓝图缓存（用于覆盖恢复内置数据后立即失效旧缓存）。
+    pub fn clear(&self) {
+        if let Ok(mut guard) = self.entries.write() {
+            guard.clear();
+        }
+    }
 }
 
 /// 按目录下全部 `.json` 文件的名称、字节数与修改时间戳计算稳定版本指纹（FNV-1a 64 位）。

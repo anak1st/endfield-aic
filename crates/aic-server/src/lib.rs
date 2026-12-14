@@ -1,13 +1,14 @@
-//! `aic-server` 薄领域接口服务库。
+//! `aic-server` 本地 HTTP 接口服务库。
 //!
-//! 仅向上层客户端暴露蓝图装配存档（`aic-blueprint` / `RegionSave`）及静态校验报告
-//! （`ValidationReport`），不持有静态目录、图片贴图与前端视图渲染状态。
+//! 负责暴露蓝图存档、产线规划与随包默认数据恢复接口，并可选托管前端静态产物；
+//! 不持有游戏静态目录，也不参与前端渲染。
 
 pub mod cache;
 pub mod error;
 pub mod routes;
 
-use std::path::PathBuf;
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use axum::Router;
@@ -24,15 +25,23 @@ use crate::cache::BlueprintCache;
 pub struct AppState {
     /// 可读写数据根目录（内部蓝图默认位于 `<data_dir>/blueprints/<region>/`）。
     pub data_dir: PathBuf,
+    /// 可选的随包只读默认资源目录（打包桌面端等环境用于恢复覆盖本地默认数据）。
+    pub bundled_dir: Option<PathBuf>,
     /// 按目录修改指纹缓存的蓝图装配与校验结果。
     pub blueprint_cache: BlueprintCache,
 }
 
 impl AppState {
-    /// 以指定数据目录初始化共享服务态。
+    /// 以指定数据目录初始化共享服务态（不含独立随包资源目录）。
     pub fn new(data_dir: PathBuf) -> Self {
+        Self::with_bundled_dir(data_dir, None)
+    }
+
+    /// 以指定数据目录与可选随包资源目录初始化共享服务态。
+    pub fn with_bundled_dir(data_dir: PathBuf, bundled_dir: Option<PathBuf>) -> Self {
         Self {
             data_dir,
+            bundled_dir,
             blueprint_cache: BlueprintCache::default(),
         }
     }
@@ -40,6 +49,19 @@ impl AppState {
     /// 返回数据目录下的蓝图子目录路径。
     pub fn blueprints_dir(&self) -> PathBuf {
         self.data_dir.join("blueprints")
+    }
+
+    /// 当配置了有效且不同于 `data_dir` 的随包资源目录时返回其路径，避免开发态自我覆盖。
+    pub fn distinct_bundled_dir(&self) -> Option<&Path> {
+        let bundled = self.bundled_dir.as_deref()?;
+        if !bundled.is_dir() {
+            return None;
+        }
+        let same_path = match (fs::canonicalize(bundled), fs::canonicalize(&self.data_dir)) {
+            (Ok(a), Ok(b)) => a == b,
+            _ => bundled == self.data_dir,
+        };
+        if same_path { None } else { Some(bundled) }
     }
 }
 
@@ -363,5 +385,98 @@ mod tests {
             StatusCode::BAD_REQUEST,
             "空目标规划请求应返回 400"
         );
+    }
+
+    #[tokio::test]
+    async fn bundled_data_status_and_restore_overwrite_builtin_without_touching_user_files() {
+        let base = std::env::temp_dir().join(format!(
+            "aic-server-restore-{}-{}",
+            std::process::id(),
+            line!()
+        ));
+        let bundled = base.join("bundled");
+        let data = base.join("data");
+        let bundled_wuling = bundled.join("blueprints/wuling");
+        let data_wuling = data.join("blueprints/wuling");
+        let user_dir = data.join("user_blueprints");
+
+        fs::create_dir_all(&bundled_wuling).unwrap();
+        fs::create_dir_all(&data_wuling).unwrap();
+        fs::create_dir_all(&user_dir).unwrap();
+
+        let src_city = workspace_root().join("blueprints/wuling/city.json");
+        fs::copy(&src_city, bundled_wuling.join("city.json")).unwrap();
+        // 模拟本地被用户修改/旧版本覆盖的内置蓝图与额外的用户自建蓝图
+        fs::write(data_wuling.join("city.json"), "{ invalid json").unwrap();
+        fs::write(user_dir.join("my_custom.json"), "{\"keep\":true}").unwrap();
+
+        let app = build_router(AppState::with_bundled_dir(data.clone(), Some(bundled)));
+
+        let status_resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/data/status")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(status_resp.status(), StatusCode::OK);
+        let status_json: Value = serde_json::from_slice(
+            &to_bytes(status_resp.into_body(), 1024 * 1024)
+                .await
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(status_json["has_bundled_source"], true);
+        assert_eq!(status_json["scopes"][0]["id"], "blueprints");
+        assert_eq!(status_json["scopes"][0]["file_count"], 1);
+
+        let restore_resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/data/restore")
+                    .header("content-type", "application/json")
+                    .body(Body::from(r#"{"scopes":["blueprints"]}"#))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(restore_resp.status(), StatusCode::OK);
+        let restore_json: Value = serde_json::from_slice(
+            &to_bytes(restore_resp.into_body(), 1024 * 1024)
+                .await
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(restore_json["files_written"], 1);
+
+        // 恢复后应能正常读取蓝图，且自带 builtin 来源和图标；用户目录文件完好保留
+        let list_resp = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/blueprints")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(list_resp.status(), StatusCode::OK);
+        let list_json: Value = serde_json::from_slice(
+            &to_bytes(list_resp.into_body(), 4 * 1024 * 1024)
+                .await
+                .unwrap(),
+        )
+        .unwrap();
+        let wuling = list_json.as_array().unwrap().first().unwrap();
+        assert_eq!(wuling["valid"], true);
+        assert_eq!(wuling["bases"][0]["source"], "builtin");
+        assert!(wuling["bases"][0]["info"]["icon"].is_object());
+        assert!(user_dir.join("my_custom.json").is_file());
+
+        fs::remove_dir_all(&base).ok();
     }
 }

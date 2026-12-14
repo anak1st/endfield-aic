@@ -1,10 +1,10 @@
-//! `aic-sim` —— 终末地工业基地实体工厂校验、存档快照与 2Hz 固定步长离散仿真内核。
+//! `aic-sim` —— 终末地工业基地校验、地区存档与 2Hz 离散仿真内核。
 //!
-//! 本 crate 独立于蓝图插件，直接围绕地区存档（`RegionSave`）与基地实体建设状态（`BaseFactory`）工作：
-//! - 维护单座基地实体建设结构与 2D 双层空间展开快照（`factory` / `BaseGrid` / `factory_inspect`）；
-//! - 双层空间碰撞（地面层 + 高架管道层）、端口对接与地区上限静态校验（`factory::factory_validate`）；
-//! - 将多座基地编译为扁平整数索引拓扑（`compiler::region_compile`）；
-//! - 提供「存档 → 推进 → 新存档」的确定性离散仿真流水线与面向手工编辑存档的鲁棒恢复能力（`save` / `world` / `tick` / `metrics`）。
+//! 本 crate 独立于蓝图模块，直接围绕地区存档（`RegionSave`）与基地工厂（`BaseFactory`）工作：
+//! - 维护单座基地建设状态与双层网格快照（`factory`）；
+//! - 校验双层碰撞、端口对接、供电覆盖与地区上限（`factory::factory_validate`）；
+//! - 将多座基地编译为紧凑索引拓扑（`compiler`）；
+//! - 提供「存档 → 推进 → 新存档」的确定性仿真与容错恢复（`save` / `world` / `tick` / `metrics`）。
 
 pub mod compiler;
 pub mod error;

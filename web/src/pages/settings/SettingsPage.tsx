@@ -1,16 +1,21 @@
 /**
- * 设置全屏页（`/settings`）：管理本地蓝图刷新与运行概况。
+ * 设置全屏页（`/settings`）：管理本地数据刷新、随包默认数据恢复与运行概况。
  */
 
-import { RefreshCw } from 'lucide-react';
-import { useState } from 'react';
+import { AlertTriangle, RefreshCw, RotateCcw } from 'lucide-react';
+import { Dialog } from 'radix-ui';
+import { useEffect, useState } from 'react';
+import { fetchDataStatus, restoreBundledData } from '@/domain/api';
 import { BUILDINGS, ITEMS, RECIPES, REGIONS } from '@/domain/catalogData';
+import type { BundledDataStatus } from '@/domain/types';
 import { usePageBack } from '@/shell/usePageBack';
 import { useBlueprintStore } from '@/store/blueprintStore';
+import { Badge } from '@/ui/Badge';
 import { Button } from '@/ui/Button';
 import { KVGrid, type KVEntry } from '@/ui/KVGrid';
 import { PageHeader } from '@/ui/PageHeader';
 import { ScrollArea } from '@/ui/ScrollArea';
+import { Z_LAYER } from '@/ui/layers';
 
 const RUNTIME_SPECS: KVEntry[] = [
   { label: '运行模式', value: '后端常驻 · 切页不暂停' },
@@ -26,9 +31,32 @@ export function SettingsPage() {
   const loadRegions = useBlueprintStore((s) => s.loadRegions);
   const loading = useBlueprintStore((s) => s.regionsLoading);
   const regionsError = useBlueprintStore((s) => s.regionsError);
+
   const [reloadState, setReloadState] = useState<
     { status: 'idle' } | { status: 'ok'; at: string } | { status: 'err' }
   >({ status: 'idle' });
+  const [dataStatus, setDataStatus] = useState<BundledDataStatus | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const [restoreState, setRestoreState] = useState<
+    | { status: 'idle' }
+    | { status: 'ok'; files: number; at: string }
+    | { status: 'err'; message: string }
+  >({ status: 'idle' });
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchDataStatus()
+      .then((res) => {
+        if (!cancelled) setDataStatus(res);
+      })
+      .catch(() => {
+        if (!cancelled) setDataStatus(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleReload = async () => {
     const ok = await loadRegions(true);
@@ -42,6 +70,34 @@ export function SettingsPage() {
     }
   };
 
+  const handleRestore = async () => {
+    setRestoring(true);
+    setRestoreState({ status: 'idle' });
+    try {
+      const res = await restoreBundledData();
+      await loadRegions(true);
+      setRestoreState({
+        status: 'ok',
+        files: res.files_written,
+        at: new Date().toLocaleTimeString('zh-CN', { hour12: false }),
+      });
+      setConfirmOpen(false);
+    } catch (err) {
+      setRestoreState({
+        status: 'err',
+        message: err instanceof Error ? err.message : '覆盖恢复失败',
+      });
+      setConfirmOpen(false);
+    } finally {
+      setRestoring(false);
+    }
+  };
+
+  const availableScopes =
+    dataStatus?.scopes.filter((scope) => scope.available) ?? [];
+  const canRestore =
+    Boolean(dataStatus?.has_bundled_source) && availableScopes.length > 0;
+
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
       <PageHeader
@@ -54,23 +110,42 @@ export function SettingsPage() {
         <div className="mx-auto max-w-2xl space-y-4 p-6">
           <section className="border border-border bg-card p-5">
             <h2 className="text-sm font-semibold text-foreground">
-              本地蓝图数据
+              本地数据与内置资源
             </h2>
             <p className="mt-1 text-xs text-muted-foreground">
-              重新从本地服务扫描各地区蓝图摘要并清空前端缓存。
+              更新桌面端安装包或手动调整本地目录后，可刷新缓存，或用随包资源覆盖本地默认数据。
             </p>
-            <div className="mt-4 flex items-center gap-3">
+
+            <div className="mt-4 flex flex-wrap items-center gap-3">
               <Button
                 size="default"
                 variant="outline"
-                disabled={loading}
+                disabled={loading || restoring}
                 onClick={() => void handleReload()}
               >
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`}
                 />
-                <span>{loading ? '正在刷新...' : '重新加载蓝图'}</span>
+                <span>{loading ? '正在刷新...' : '刷新本地缓存'}</span>
               </Button>
+
+              <Button
+                size="default"
+                variant="outline"
+                disabled={!canRestore || restoring}
+                onClick={() => setConfirmOpen(true)}
+                title={
+                  canRestore
+                    ? '用随包资源覆盖本地同名内置数据'
+                    : '当前运行环境直接读取工作区目录，无需覆盖'
+                }
+              >
+                <RotateCcw
+                  className={`h-3.5 w-3.5 ${restoring ? 'animate-spin' : ''}`}
+                />
+                <span>{restoring ? '正在恢复...' : '恢复随包默认数据'}</span>
+              </Button>
+
               {reloadState.status === 'ok' && (
                 <span className="font-mono text-2xs text-emerald-700">
                   已刷新 ({reloadState.at})
@@ -81,7 +156,48 @@ export function SettingsPage() {
                   刷新失败：{regionsError ?? '无法连接本地服务'}
                 </span>
               )}
+              {restoreState.status === 'ok' && (
+                <span className="font-mono text-2xs text-emerald-700">
+                  已覆盖 {restoreState.files} 份默认文件 ({restoreState.at})
+                </span>
+              )}
+              {restoreState.status === 'err' && (
+                <span className="text-2xs text-destructive select-text">
+                  恢复失败：{restoreState.message}
+                </span>
+              )}
             </div>
+
+            {dataStatus && (
+              <div className="mt-4 border-t border-border pt-3">
+                {dataStatus.has_bundled_source ? (
+                  <div className="space-y-1.5">
+                    <div className="text-3xs font-medium text-muted-foreground">
+                      随包可恢复项（仅覆盖同名内置文件，保留用户自建内容）
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {dataStatus.scopes.map((scope) => (
+                        <div
+                          key={scope.id}
+                          className="flex items-center gap-1.5 rounded-[2px] border border-border bg-background px-2.5 py-1 text-2xs"
+                        >
+                          <span className="font-medium text-foreground">
+                            {scope.name}
+                          </span>
+                          <Badge variant={scope.available ? 'secondary' : 'outline'}>
+                            {scope.available ? `${scope.file_count} 份` : '无资源'}
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-2xs text-muted-foreground">
+                    当前服务直接读取工作区或未配置独立随包资源目录，内置数据已与本地一致。
+                  </p>
+                )}
+              </div>
+            )}
           </section>
 
           <section className="border border-border bg-card p-5">
@@ -92,6 +208,63 @@ export function SettingsPage() {
           </section>
         </div>
       </ScrollArea>
+
+      <Dialog.Root open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <Dialog.Portal>
+          <Dialog.Overlay
+            className={`fixed inset-0 ${Z_LAYER.ENTITY_DIALOG} aic-backdrop-in bg-foreground/50 backdrop-blur-[1px]`}
+          />
+          <Dialog.Content
+            className={`fixed left-1/2 top-1/2 ${Z_LAYER.DIALOG_POPOVER} w-[420px] max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-[2px] border border-foreground/25 bg-card p-5 shadow-xl outline-none`}
+          >
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+              <div className="min-w-0 flex-1">
+                <Dialog.Title className="text-sm font-semibold text-foreground">
+                  覆盖恢复随包默认数据
+                </Dialog.Title>
+                <Dialog.Description className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                  将使用安装包自带的最新资源覆盖本地同名默认文件，如果你曾修改过内置蓝图，这些修改会被还原；用户自建数据不会被删除。
+                </Dialog.Description>
+                {availableScopes.length > 0 && (
+                  <ul className="mt-3 space-y-1 border-t border-border pt-2.5 text-2xs text-foreground">
+                    {availableScopes.map((scope) => (
+                      <li
+                        key={scope.id}
+                        className="flex items-center justify-between"
+                      >
+                        <span>{scope.name}</span>
+                        <span className="font-mono text-muted-foreground">
+                          {scope.file_count} 份文件
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <Button
+                size="default"
+                variant="outline"
+                disabled={restoring}
+                onClick={() => setConfirmOpen(false)}
+              >
+                取消
+              </Button>
+              <Button
+                size="default"
+                variant="default"
+                disabled={restoring}
+                onClick={() => void handleRestore()}
+              >
+                {restoring ? '正在覆盖...' : '确认覆盖恢复'}
+              </Button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </div>
   );
 }

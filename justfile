@@ -9,9 +9,13 @@ default:
 
 # ==================== 01 开发 ====================
 
-# 首次准备：安装 web/ 与 desktop/ 的前端依赖并补齐字体
+# 首次准备：安装 web/ 与 desktop/ 的前端依赖并下载字体
 [group('01 开发')]
 setup: install fonts
+
+# 安装 web/ 与 desktop/ 的前端依赖
+[group('01 开发')]
+install: install-web install-desktop
 
 # 统一格式化 Rust 代码（工作区 + 桌面壳）与 justfile
 [group('01 开发')]
@@ -20,11 +24,11 @@ fmt:
     cargo fmt --manifest-path desktop/Cargo.toml
     just --fmt
 
-# 提交前门禁：格式、Clippy、测试、桌面壳与前端检查及构建
+# 提交前检查：格式、Clippy、测试、桌面壳与前端检查及构建
 [group('01 开发')]
 check: fmt-check clippy test desktop-check web-check web-build
 
-# 严格 Clippy 静态检查（零告警）
+# Rust 工作区 Clippy 静态检查（零告警）
 [group('01 开发')]
 clippy:
     cargo clippy --workspace --all-targets -- -D warnings
@@ -44,7 +48,7 @@ cli *args:
 cli-release *args:
     cargo run --release -p aic-cli -- {{ args }}
 
-# 启动本地 HTTP 领域接口服务（默认 127.0.0.1:3001）
+# 启动本地 HTTP 接口服务（默认 127.0.0.1:3001）
 [group('01 开发')]
 server *args:
     cargo run -p aic-server -- {{ args }}
@@ -56,7 +60,7 @@ server *args:
 web: fonts catalog
     cd web && pnpm dev
 
-# 构建前端生产静态产物（web/dist）
+# 构建前端静态产物（web/dist）
 [group('02 前端与桌面')]
 web-build: fonts catalog
     cd web && pnpm build
@@ -66,7 +70,22 @@ web-build: fonts catalog
 web-check: catalog
     cd web && pnpm typecheck && pnpm lint && pnpm test
 
-# 开发态启动桌面窗口（前端构建 + 二进制搬运 + Tauri Dev）
+# 从 aic-data 生成前端静态游戏目录（web/src/generated）
+[group('02 前端与桌面')]
+catalog:
+    cargo run -q -p aic-cli -- data export --out web/src/generated
+
+# 校验前端静态目录是否与游戏数据一致（不写入文件）
+[group('02 前端与桌面')]
+catalog-check:
+    cargo run -q -p aic-cli -- data export --out web/src/generated --check
+
+# 下载或刷新自托管字体（MiSans + JetBrains Mono，已存在时跳过；--force 强制刷新）
+[group('02 前端与桌面')]
+fonts *args:
+    {{ python }} scripts/fetch_fonts.py {{ args }}
+
+# 启动桌面端开发窗口（前端构建 + 二进制搬运 + Tauri Dev）
 [group('02 前端与桌面')]
 desktop-dev: web-build desktop-stage
     cd desktop && pnpm dev
@@ -76,11 +95,19 @@ desktop-dev: web-build desktop-stage
 desktop-build: web-build desktop-stage-release
     cd desktop && pnpm build
 
-# ==================== 内部辅助（不在 just --list 中显示） ====================
+# 桌面壳 Clippy 检查（独立工作区）
+[group('02 前端与桌面')]
+desktop-check:
+    cargo clippy --manifest-path desktop/Cargo.toml --all-targets -- -D warnings
 
-# 安装 web/ 与 desktop/ 的前端依赖
-[private]
-install: install-web install-desktop
+# ==================== 03 维护工具 ====================
+
+# 下载或更新 refs/ 外部参考仓库（不入 Git；--update 更新，--only <名> 只处理其一）
+[group('03 维护工具')]
+fetch-refs *args:
+    {{ python }} scripts/fetch_refs.py {{ args }}
+
+# ==================== 内部步骤（不在 just --list 中显示） ====================
 
 # 安装 web/ 前端依赖
 [private]
@@ -92,27 +119,12 @@ install-web:
 install-desktop:
     cd desktop && pnpm install
 
-# 格式检查（check 门禁使用，只报差异不修改）
+# 格式检查（check 使用，只报差异不修改）
 [private]
 fmt-check:
     cargo fmt --all -- --check
     cargo fmt --manifest-path desktop/Cargo.toml -- --check
     just --fmt --check
-
-# 桌面壳 Clippy（独立工作区，需要单独检查）
-[private]
-desktop-check:
-    cargo clippy --manifest-path desktop/Cargo.toml --all-targets -- -D warnings
-
-# 校验前端静态目录与游戏数据一致（不写入文件）
-[private]
-catalog-check:
-    cargo run -q -p aic-cli -- data export --out web/src/generated --check
-
-# 生成前端静态目录（web 与 web-build 内部步骤，也可单独运行）
-[private]
-catalog:
-    cargo run -q -p aic-cli -- data export --out web/src/generated
 
 # Debug 编译随附可执行文件（aic-cli + aic-server）
 [private]
@@ -133,13 +145,3 @@ desktop-stage: build-bins
 [private]
 desktop-stage-release: build-bins-release
     node desktop/scripts/stage-bin.mjs --release
-
-# 下载或刷新自托管字体（MiSans + JetBrains Mono，已存在时跳过；--force 强制刷新）
-[private]
-fonts *args:
-    {{ python }} scripts/fetch_fonts.py {{ args }}
-
-# 下载或更新 refs/ 外部参考仓库（不入 Git，供本地查阅；--update 更新，--only <名> 只处理其一）
-[private]
-fetch-refs *args:
-    {{ python }} scripts/fetch_refs.py {{ args }}

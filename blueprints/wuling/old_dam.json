@@ -5154,7 +5154,18 @@
       ]
     ]
   },
-  "info": {},
+  "info": {
+    "name": "旧水坝 · 明晦阵列产线",
+    "icon": {
+      "item": "cuprium_lumin"
+    },
+    "description": "双极明晦阵列与天衡阵列联动，产出明铜与衍生零件。",
+    "tags": [
+      "武陵",
+      "副基地",
+      "明晦阵列"
+    ]
+  },
   "requirements": {
     "boundary": [
       {

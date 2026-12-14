@@ -115,6 +115,11 @@ fn main() {
             let app_data_dir = app.path().app_data_dir().ok();
             let data_dir = resolve_data_dir(resource_dir.as_deref(), app_data_dir.as_deref());
             let web_dir = resolve_web_dir(resource_dir.as_deref());
+            let bundled_dir = if !cfg!(debug_assertions) {
+                resource_dir.clone()
+            } else {
+                None
+            };
 
             // 同步绑定本机随机空闲端口，消除端口冲突与异步启动竞态。
             let std_listener = StdTcpListener::bind("127.0.0.1:0")?;
@@ -127,7 +132,10 @@ fn main() {
                 web_dir.display()
             );
 
-            let router = build_router_with_web(AppState::new(data_dir), Some(web_dir));
+            let router = build_router_with_web(
+                AppState::with_bundled_dir(data_dir, bundled_dir),
+                Some(web_dir),
+            );
             tauri::async_runtime::spawn(async move {
                 match TcpListener::from_std(std_listener) {
                     Ok(listener) => {

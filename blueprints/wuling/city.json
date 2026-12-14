@@ -8670,7 +8670,18 @@
     ],
     "conduits": []
   },
-  "info": {},
+  "info": {
+    "name": "武陵城 · 息壤与高容武陵电池",
+    "icon": {
+      "item": "battery_wuling_sc"
+    },
+    "description": "武陵核心基地：息壤合成、天有洪炉冶炼与高容武陵电池发电。",
+    "tags": [
+      "武陵",
+      "主基地",
+      "高容电池"
+    ]
+  },
   "requirements": {
     "initial_stock": {
       "originium_ore": 2000,

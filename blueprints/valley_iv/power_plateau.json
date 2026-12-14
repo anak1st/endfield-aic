@@ -1789,7 +1789,18 @@
     "pipes": [],
     "conduits": []
   },
-  "info": {},
+  "info": {
+    "name": "供能高地 · 基础供电产线",
+    "icon": {
+      "item": "battery_valley_sc"
+    },
+    "description": "面向谷地副基地的精选零件与稳态供电保障产线模板。",
+    "tags": [
+      "四号谷地",
+      "副基地",
+      "供电保障"
+    ]
+  },
   "requirements": {
     "stash": [
       {

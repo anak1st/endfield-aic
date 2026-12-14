@@ -21,6 +21,9 @@ struct Args {
     /// 可读写数据根目录（默认当前目录 `.`，蓝图位于 `<data-dir>/blueprints`）。
     #[arg(long, default_value = ".")]
     data_dir: PathBuf,
+    /// 可选：随包只读默认资源目录（传入后支持通过接口恢复覆盖本地内置数据）。
+    #[arg(long)]
+    bundled_dir: Option<PathBuf>,
     /// 可选：前端构建产物目录（传入后由本服务同时托管静态页面，如 `web/dist`）。
     #[arg(long)]
     web_dir: Option<PathBuf>,
@@ -44,7 +47,10 @@ async fn main() {
         }
     };
 
-    let app = build_router_with_web(AppState::new(args.data_dir.clone()), args.web_dir.clone());
+    let app = build_router_with_web(
+        AppState::with_bundled_dir(args.data_dir.clone(), args.bundled_dir.clone()),
+        args.web_dir.clone(),
+    );
 
     let listener = match TcpListener::bind(addr).await {
         Ok(listener) => listener,
