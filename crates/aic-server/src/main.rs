@@ -36,20 +36,23 @@ async fn main() {
         .init();
 
     let args = Args::parse();
-    let addr: SocketAddr = format!("{}:{}", args.host, args.port)
-        .parse()
-        .expect("监听地址格式非法");
+    let addr: SocketAddr = match format!("{}:{}", args.host, args.port).parse() {
+        Ok(addr) => addr,
+        Err(err) => {
+            tracing::error!("监听地址格式非法（{}:{}）：{err}", args.host, args.port);
+            std::process::exit(1);
+        }
+    };
 
-    let app = build_router_with_web(
-        AppState {
-            data_dir: args.data_dir.clone(),
-        },
-        args.web_dir.clone(),
-    );
+    let app = build_router_with_web(AppState::new(args.data_dir.clone()), args.web_dir.clone());
 
-    let listener = TcpListener::bind(addr)
-        .await
-        .expect("绑定 TCP 监听端口失败");
+    let listener = match TcpListener::bind(addr).await {
+        Ok(listener) => listener,
+        Err(err) => {
+            tracing::error!("绑定监听地址 {addr} 失败：{err}");
+            std::process::exit(1);
+        }
+    };
     tracing::info!(
         "aic-server 已启动：http://{addr}（数据目录：{}，静态目录：{}）",
         args.data_dir.display(),

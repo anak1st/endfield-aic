@@ -3,6 +3,7 @@
 //! 仅向上层客户端暴露蓝图装配存档（`aic-blueprint` / `RegionSave`）及静态校验报告
 //! （`ValidationReport`），不持有静态目录、图片贴图与前端视图渲染状态。
 
+pub mod cache;
 pub mod error;
 pub mod routes;
 
@@ -10,26 +11,60 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use axum::Router;
+use axum::http::{HeaderValue, Method};
 use tower_http::compression::CompressionLayer;
-use tower_http::cors::CorsLayer;
+use tower_http::cors::{AllowHeaders, AllowOrigin, CorsLayer};
 use tower_http::services::{ServeDir, ServeFile};
 use tower_http::trace::TraceLayer;
 
+use crate::cache::BlueprintCache;
+
 /// 服务端共享配置态。
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct AppState {
     /// 可读写数据根目录（内部蓝图默认位于 `<data_dir>/blueprints/<region>/`）。
     pub data_dir: PathBuf,
+    /// 按目录修改指纹缓存的蓝图装配与校验结果。
+    pub blueprint_cache: BlueprintCache,
 }
 
 impl AppState {
+    /// 以指定数据目录初始化共享服务态。
+    pub fn new(data_dir: PathBuf) -> Self {
+        Self {
+            data_dir,
+            blueprint_cache: BlueprintCache::default(),
+        }
+    }
+
     /// 返回数据目录下的蓝图子目录路径。
     pub fn blueprints_dir(&self) -> PathBuf {
         self.data_dir.join("blueprints")
     }
 }
 
-/// 构建带跨域与请求日志中间件的纯 API Axum 路由。
+/// 仅放行本机回环地址与 Tauri 桌面来源，防止任意外部网页跨域访问本地服务。
+fn is_allowed_local_origin(origin: &HeaderValue) -> bool {
+    let Ok(text) = origin.to_str() else {
+        return false;
+    };
+    let lower = text.to_ascii_lowercase();
+    let Some(rest) = lower
+        .strip_prefix("http://")
+        .or_else(|| lower.strip_prefix("https://"))
+        .or_else(|| lower.strip_prefix("tauri://"))
+    else {
+        return false;
+    };
+    let host = if let Some(after_bracket) = rest.strip_prefix('[') {
+        after_bracket.split(']').next().unwrap_or("")
+    } else {
+        rest.split([':', '/']).next().unwrap_or("")
+    };
+    matches!(host, "localhost" | "127.0.0.1" | "::1" | "tauri.localhost")
+}
+
+/// 构建带本机跨域保护与请求日志中间件的纯 API Axum 路由。
 pub fn build_router(state: AppState) -> Router {
     build_router_with_web(state, None)
 }
@@ -43,9 +78,21 @@ pub fn build_router_with_web(state: AppState, web_dir: Option<PathBuf>) -> Route
         let serve = ServeDir::new(dir).fallback(ServeFile::new(index_file));
         router = router.fallback_service(serve);
     }
+    let cors = CorsLayer::new()
+        .allow_origin(AllowOrigin::predicate(|origin, _| {
+            is_allowed_local_origin(origin)
+        }))
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::DELETE,
+            Method::OPTIONS,
+        ])
+        .allow_headers(AllowHeaders::mirror_request());
     router
         .layer(CompressionLayer::new())
-        .layer(CorsLayer::permissive())
+        .layer(cors)
         .layer(TraceLayer::new_for_http())
 }
 
@@ -68,9 +115,7 @@ mod tests {
     }
 
     async fn get_json(uri: &str) -> (StatusCode, Value) {
-        let app = build_router(AppState {
-            data_dir: workspace_root(),
-        });
+        let app = build_router(AppState::new(workspace_root()));
         let resp = app
             .oneshot(
                 Request::builder()
@@ -142,12 +187,7 @@ mod tests {
         fs::create_dir_all(&dir).expect("创建临时静态目录失败");
         fs::write(dir.join("index.html"), "<html>index-ok</html>").expect("写入 index.html 失败");
 
-        let app = build_router_with_web(
-            AppState {
-                data_dir: workspace_root(),
-            },
-            Some(dir.clone()),
-        );
+        let app = build_router_with_web(AppState::new(workspace_root()), Some(dir.clone()));
         let resp = app
             .clone()
             .oneshot(
@@ -185,6 +225,83 @@ mod tests {
             StatusCode::NOT_FOUND,
             "未知接口不应被静态回退吞掉"
         );
+
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[tokio::test]
+    async fn corrupt_region_is_isolated_in_list_endpoint_and_rev_is_stable() {
+        let dir = std::env::temp_dir().join(format!(
+            "aic-server-isolate-{}-{}",
+            std::process::id(),
+            line!()
+        ));
+        let wuling_src = workspace_root().join("blueprints/wuling");
+        let wuling_dst = dir.join("blueprints/wuling");
+        let valley_dst = dir.join("blueprints/valley_iv");
+        fs::create_dir_all(&wuling_dst).expect("创建临时武陵目录失败");
+        fs::create_dir_all(&valley_dst).expect("创建临时谷地目录失败");
+        for entry in fs::read_dir(&wuling_src).expect("读取武陵蓝图失败") {
+            let entry = entry.expect("读取目录项失败");
+            if entry.path().extension().and_then(|s| s.to_str()) == Some("json") {
+                fs::copy(entry.path(), wuling_dst.join(entry.file_name())).expect("复制蓝图失败");
+            }
+        }
+        // 故意在四号谷地写入损坏 JSON
+        fs::write(valley_dst.join("hub.json"), "{ invalid json").expect("写入损坏文件失败");
+
+        let app = build_router(AppState::new(dir.clone()));
+        let resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/blueprints")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            resp.status(),
+            StatusCode::OK,
+            "单区损坏时 /api/blueprints 仍应返回 200 并隔离错误"
+        );
+        let bytes = to_bytes(resp.into_body(), 16 * 1024 * 1024).await.unwrap();
+        let list: Value = serde_json::from_slice(&bytes).unwrap();
+        let regions = list.as_array().unwrap();
+        assert_eq!(regions.len(), 2);
+
+        let valley = regions
+            .iter()
+            .find(|r| r["region"] == "valley_iv")
+            .expect("应保留降级的四号谷地条目");
+        assert_eq!(valley["valid"], false);
+        assert!(
+            valley["error"].as_str().is_some(),
+            "降级地区应附带中文错误原因"
+        );
+
+        let wuling = regions
+            .iter()
+            .find(|r| r["region"] == "wuling")
+            .expect("健康的武陵地区应正常返回");
+        assert_eq!(wuling["valid"], true);
+        let rev1 = wuling["layout_rev"].as_str().expect("应返回 layout_rev");
+
+        // 第二次请求命中缓存且 layout_rev 保持不变
+        let resp2 = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/blueprints/wuling")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp2.status(), StatusCode::OK);
+        let bytes2 = to_bytes(resp2.into_body(), 16 * 1024 * 1024).await.unwrap();
+        let body2: Value = serde_json::from_slice(&bytes2).unwrap();
+        assert_eq!(body2["layout_rev"].as_str(), Some(rev1));
 
         fs::remove_dir_all(&dir).ok();
     }

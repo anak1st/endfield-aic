@@ -482,7 +482,7 @@ fn compile_path_segments(
     Ok(())
 }
 
-/// 完成单座基地连线后的二次绑定：协议储存箱出料标志、暗管配对、气体环境覆盖与阵列投影区。
+/// 完成单座基地连线后的二次绑定：暗管配对、气体环境覆盖与阵列投影区。
 fn finalize_base_links(
     base_idx: usize,
     factory: &BaseFactory,
@@ -491,24 +491,7 @@ fn finalize_base_links(
     formations: &mut Vec<CompiledFormationZone>,
     ctx: &BaseWireContext,
 ) {
-    // 1. 标记本基地协议储存箱是否连有下游输出路径。
-    for dev in devices.iter_mut() {
-        if dev.base_idx != base_idx {
-            continue;
-        }
-        if let DeviceBehavior::ProtocolStash {
-            has_connected_output,
-            ..
-        } = &mut dev.behavior
-        {
-            *has_connected_output = dev
-                .ports
-                .iter()
-                .any(|p| p.flow == PortFlow::Output && p.link.is_some());
-        }
-    }
-
-    // 2. 将基地内部暗管配对坐标解析为设备索引对，按进出口较小端口数确定单拍吞吐。
+    // 1. 将基地内部暗管配对坐标解析为设备索引对，按进出口较小端口数确定单拍吞吐。
     for &[from_pos, to_pos] in &factory.conduits {
         if let (Some(&inlet_device), Some(&outlet_device)) = (
             ctx.conduit_dev_by_pos.get(&from_pos),

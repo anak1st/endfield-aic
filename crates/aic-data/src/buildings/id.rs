@@ -81,5 +81,6 @@ define_id_enum! {
         ArrayLightT4 => "array_light_t4",
         ArrayDarkT4 => "array_dark_t4",
         ArrayEquilibriumT1 => "array_equilibrium_t1",
+        ArrayEquilibriumT2 => "array_equilibrium_t2",
     }
 }

@@ -434,14 +434,6 @@ fn all_regions_exist_and_have_bases() {
                 id,
                 base.zone
             );
-            if !region.supports_pipes {
-                assert!(
-                    base.max_pipe_logistics.is_none(),
-                    "不支持管道的地区 {:?} 中的基地 {} 不应设置管道上限",
-                    id,
-                    base.name
-                );
-            }
             if let WarehouseBusSpec::FixedPerimeter { edges } = base.warehouse_bus {
                 assert!(
                     !edges.is_empty(),

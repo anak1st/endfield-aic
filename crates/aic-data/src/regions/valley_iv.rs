@@ -22,7 +22,6 @@ pub const BASES: &[BaseAreaDef] = &[
         warehouse_bus: WarehouseBusSpec::FixedPerimeter {
             edges: &[Direction::North, Direction::West],
         },
-        max_pipe_logistics: None,
         building_limits: &[],
     },
     BaseAreaDef {
@@ -38,7 +37,6 @@ pub const BASES: &[BaseAreaDef] = &[
         warehouse_bus: WarehouseBusSpec::FixedPerimeter {
             edges: &[Direction::North],
         },
-        max_pipe_logistics: None,
         building_limits: &[],
     },
     BaseAreaDef {
@@ -54,7 +52,6 @@ pub const BASES: &[BaseAreaDef] = &[
         warehouse_bus: WarehouseBusSpec::FixedPerimeter {
             edges: &[Direction::North],
         },
-        max_pipe_logistics: None,
         building_limits: &[],
     },
     BaseAreaDef {
@@ -70,7 +67,6 @@ pub const BASES: &[BaseAreaDef] = &[
         warehouse_bus: WarehouseBusSpec::FixedPerimeter {
             edges: &[Direction::North],
         },
-        max_pipe_logistics: None,
         building_limits: &[],
     },
 ];
@@ -79,7 +75,7 @@ pub const BASES: &[BaseAreaDef] = &[
 pub const REGION: RegionDef = RegionDef {
     id: RegionId::ValleyIv,
     name: "四号谷地",
-    warehouse_cap_per_item: 90_000,
+    warehouse_cap_per_item: 80_000,
     supports_pipes: false,
     resource_limits: &[
         RateAmount {

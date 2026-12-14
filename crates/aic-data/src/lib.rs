@@ -23,8 +23,8 @@ mod tests;
 
 pub use buildings::{
     BuildingCategory, BuildingDef, BuildingId, BuildingMode, BuildingRange, BuildingRole,
-    ConduitFlow, LocalRect, LogisticsKind, PlacementLayer, PortDef, PortFlow, PortKind,
-    PowerProfile, ProjectionKind, RangeEffect, RangeMatch, WarehouseRole,
+    ConduitFlow, LocalRect, LogisticsKind, PlacementLayer, PlacementScope, PortDef, PortFlow,
+    PortKind, PowerProfile, ProjectionKind, RangeEffect, RangeMatch, WarehouseRole,
 };
 pub use catalog::{CATALOG, Catalog};
 pub use common::{Direction, GameVersion, ItemAmount, RateAmount};
@@ -34,7 +34,7 @@ pub use items::{
 };
 pub use recipes::{
     CompositeMember, CompositeRecipeDef, EnvironmentEmission, EnvironmentKind,
-    EnvironmentRequirement, FORMATION_RULES, FormationPhase, FormationPhaseRule, PriorityRule,
-    RecipeDef, RecipeId, RecipeKind, formation_rule,
+    EnvironmentRequirement, FORMATION_RULES, FormationPhase, FormationPhaseRule, OutputBranch,
+    PriorityRule, RecipeDef, RecipeId, RecipeKind, discrete_output_branches, formation_rule,
 };
 pub use regions::{BaseAreaDef, BaseKind, RegionDef, RegionId, WarehouseBusSpec};

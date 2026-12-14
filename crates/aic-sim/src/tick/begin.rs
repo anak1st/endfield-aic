@@ -1,21 +1,24 @@
 //! Phase A：周期资源补给、实时电网校验、暗管传输、冷却刷新、到期配方结算与反应池阻塞清槽。
 
-use aic_data::{CATALOG, ItemId};
+use aic_data::{CATALOG, ItemId, discrete_output_branches};
 
 use crate::compiler::DeviceBehavior;
 use crate::world::{
-    CONDUIT_BUFFER_CAP, MAX_COLD_START_BLACKOUT_TICKS, PERIOD_10S_TICKS, PowerMode, SimWorld,
+    CONDUIT_BUFFER_CAP, CONDUIT_MAX_SLOTS, MAX_COLD_START_BLACKOUT_TICKS, PERIOD_10S_TICKS,
+    PowerMode, SimWorld,
 };
 
-/// 执行前置结算：资源补给、电网状态校验、暗管传输、物流冷却刷新、配方到期结算与反应池阻塞清槽。
+/// 执行前置结算：电网校验、资源补给、暗管传输、物流冷却刷新、配方到期结算与反应池阻塞清槽。
+///
+/// 必须先校验电网再发放周期资源，确保断电终止拍不会在 `tick` 未推进时提前修改仓库与配额。
 pub(super) fn tick_begin(world: &mut SimWorld<'_>) {
     let measure = world.in_measure_window();
 
-    supply_regional_resources(world, measure);
     refresh_power_grid(world);
     if world.terminated_by_blackout {
         return;
     }
+    supply_regional_resources(world, measure);
     transfer_conduits(world, measure);
     refresh_logistics_nodes(world, measure);
     advance_and_settle_devices(world, measure);
@@ -83,15 +86,26 @@ fn transfer_conduits(world: &mut SimWorld<'_>, measure: bool) {
             let max_in = dev.ports.len() as u32;
             let current = world.devices[dev_idx].inputs.count(item);
             let want = max_in.min(CONDUIT_BUFFER_CAP.saturating_sub(current));
-            if want == 0 {
+            if want == 0
+                || !world.devices[dev_idx].inputs.can_add(
+                    item,
+                    1,
+                    CONDUIT_BUFFER_CAP,
+                    CONDUIT_MAX_SLOTS,
+                )
+            {
                 continue;
             }
             let granted = take_external_resource(world, item, want);
             if granted > 0 {
-                world.devices[dev_idx]
-                    .inputs
-                    .try_add(item, granted, CONDUIT_BUFFER_CAP, 4);
-                if measure {
+                let added = world.devices[dev_idx].inputs.try_add(
+                    item,
+                    granted,
+                    CONDUIT_BUFFER_CAP,
+                    CONDUIT_MAX_SLOTS,
+                );
+                debug_assert!(added, "外部供料已预检容量却写入失败");
+                if added && measure {
                     let idx = item.index();
                     world.metrics.external_in[idx] += granted as u64;
                     world.metrics.produced[idx] += granted as u64;
@@ -108,15 +122,27 @@ fn transfer_conduits(world: &mut SimWorld<'_>, measure: bool) {
                 .slots
                 .iter()
                 .find(|&&(it, c)| {
-                    c > 0 && world.devices[link.outlet_device].inputs.count(it) < CONDUIT_BUFFER_CAP
+                    c > 0
+                        && world.devices[link.outlet_device].inputs.can_add(
+                            it,
+                            1,
+                            CONDUIT_BUFFER_CAP,
+                            CONDUIT_MAX_SLOTS,
+                        )
                 })
                 .map(|&(it, _)| it);
             let Some(item) = candidate else { break };
-            world.devices[link.inlet_device].inputs.remove(item, 1);
-            world.devices[link.outlet_device]
-                .inputs
-                .try_add(item, 1, CONDUIT_BUFFER_CAP, 8);
-            moved += 1;
+            if world.devices[link.outlet_device].inputs.try_add(
+                item,
+                1,
+                CONDUIT_BUFFER_CAP,
+                CONDUIT_MAX_SLOTS,
+            ) {
+                world.devices[link.inlet_device].inputs.remove(item, 1);
+                moved += 1;
+            } else {
+                break;
+            }
         }
     }
 }
@@ -176,9 +202,12 @@ fn advance_and_settle_devices(world: &mut SimWorld<'_>, measure: bool) {
         for cd in &mut st.port_cooldowns {
             *cd = cd.saturating_sub(1);
         }
-        if st.active_ticks > 0 {
-            st.active_ticks -= 1;
-            if st.active_ticks == 0 {
+        if !st.activation_channels.is_empty() {
+            for rem in &mut st.activation_channels {
+                *rem = rem.saturating_sub(1);
+            }
+            st.activation_channels.retain(|&rem| rem > 0);
+            if st.activation_channels.is_empty() {
                 st.active_emission = None;
             }
         }
@@ -214,23 +243,32 @@ fn advance_and_settle_devices(world: &mut SimWorld<'_>, measure: bool) {
                 continue;
             }
             let recipe = CATALOG.recipe(st.channels[i].recipe);
+            let resolved_outputs = st.channels[i]
+                .output_branch
+                .and_then(|idx| discrete_output_branches(recipe.id).get(idx as usize))
+                .map_or(recipe.outputs, |b| b.outputs);
             match &dev.behavior {
                 DeviceBehavior::Machine {
                     slot_cap,
                     max_output_slots,
                     ..
                 } => {
-                    let can_fit = recipe.outputs.iter().all(|o| {
-                        let amt = o.amount.round() as u32;
-                        st.outputs.count(o.item) + amt <= *slot_cap
-                    });
+                    let outputs: Vec<(ItemId, u32)> = resolved_outputs
+                        .iter()
+                        .map(|o| (o.item, o.amount.round() as u32))
+                        .collect();
+                    let can_fit = st
+                        .outputs
+                        .can_add_all(&outputs, *slot_cap, *max_output_slots);
                     if can_fit {
-                        for o in recipe.outputs {
-                            let amt = o.amount.round() as u32;
-                            st.outputs
-                                .try_add(o.item, amt, *slot_cap, *max_output_slots);
-                            if measure {
-                                world.metrics.produced[o.item.index()] += amt as u64;
+                        for &(item, amt) in &outputs {
+                            if amt == 0 {
+                                continue;
+                            }
+                            let added = st.outputs.try_add(item, amt, *slot_cap, *max_output_slots);
+                            debug_assert!(added, "机器产物已预检槽位却写入失败");
+                            if added && measure {
+                                world.metrics.produced[item.index()] += amt as u64;
                             }
                         }
                         st.channels.remove(i);
@@ -246,18 +284,20 @@ fn advance_and_settle_devices(world: &mut SimWorld<'_>, measure: bool) {
                     max_channels,
                     ..
                 } => {
-                    let can_fit = recipe.outputs.iter().all(|o| {
-                        let amt = o.amount.round() as u32;
-                        st.inputs.count(o.item) + amt <= *slot_cap
-                            && (st.inputs.count(o.item) > 0
-                                || st.inputs.slots.len() < *max_channels)
-                    });
+                    let outputs: Vec<(ItemId, u32)> = resolved_outputs
+                        .iter()
+                        .map(|o| (o.item, o.amount.round() as u32))
+                        .collect();
+                    let can_fit = st.inputs.can_add_all(&outputs, *slot_cap, *max_channels);
                     if can_fit {
-                        for o in recipe.outputs {
-                            let amt = o.amount.round() as u32;
-                            st.inputs.try_add(o.item, amt, *slot_cap, *max_channels);
-                            if measure {
-                                world.metrics.produced[o.item.index()] += amt as u64;
+                        for &(item, amt) in &outputs {
+                            if amt == 0 {
+                                continue;
+                            }
+                            let added = st.inputs.try_add(item, amt, *slot_cap, *max_channels);
+                            debug_assert!(added, "反应釜产物已预检槽位却写入失败");
+                            if added && measure {
+                                world.metrics.produced[item.index()] += amt as u64;
                             }
                         }
                         st.channels.remove(i);

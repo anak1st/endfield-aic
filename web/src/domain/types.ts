@@ -152,7 +152,6 @@ export interface BaseAreaDef {
   height: number;
   outer_ring: number;
   warehouse_bus: WarehouseBusSpec;
-  max_pipe_logistics: number | null;
   building_limits: [string, number][];
 }
 
@@ -326,9 +325,15 @@ export interface BlueprintRegionSummary {
   valid: boolean;
   error_count: number;
   warning_count: number;
+  /** 目录内容指纹版本戳。 */
+  layout_rev?: string;
+  /** 单区加载损坏时的降级错误描述。 */
+  error?: string;
 }
 
 export interface RegionBlueprintResponse {
+  /** 目录内容指纹版本戳。 */
+  layout_rev?: string;
   name: string;
   ordered_zones: string[];
   save: RegionSave;

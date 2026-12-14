@@ -216,25 +216,33 @@ export function BlueprintLibraryPage() {
                     )}
                   </header>
 
-                  <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8">
-                    {region.bases.map((base) => (
-                      <BlueprintIconTile
-                        key={base.zone}
-                        base={base}
-                        active={
-                          selected?.region === region.region &&
-                          selected.zone === base.zone
-                        }
-                        onSelect={() =>
-                          setSelected({
-                            region: region.region,
-                            zone: base.zone,
-                          })
-                        }
-                        onOpenEditor={() => openEditor(region.region, base.zone)}
-                      />
-                    ))}
-                  </div>
+                  {region.error ? (
+                    <div className="border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-xs text-destructive select-text">
+                      该地区蓝图加载失败（不影响其他地区）：{region.error}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8">
+                      {region.bases.map((base) => (
+                        <BlueprintIconTile
+                          key={base.zone}
+                          base={base}
+                          active={
+                            selected?.region === region.region &&
+                            selected.zone === base.zone
+                          }
+                          onSelect={() =>
+                            setSelected({
+                              region: region.region,
+                              zone: base.zone,
+                            })
+                          }
+                          onOpenEditor={() =>
+                            openEditor(region.region, base.zone)
+                          }
+                        />
+                      ))}
+                    </div>
+                  )}
                 </section>
               ))
             )}

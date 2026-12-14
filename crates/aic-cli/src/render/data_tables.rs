@@ -169,7 +169,6 @@ pub fn render_regions() -> String {
                 "尺寸",
                 "外圈",
                 "仓库存取线",
-                "管道上限",
             ],
             &[
                 Align::Left,
@@ -179,7 +178,6 @@ pub fn render_regions() -> String {
                 Align::Right,
                 Align::Right,
                 Align::Left,
-                Align::Right,
             ],
         );
         for base in region.bases {
@@ -191,8 +189,6 @@ pub fn render_regions() -> String {
                 format!("{}×{}", base.width, base.height),
                 base.outer_ring.to_string(),
                 warehouse_bus_zh(base.warehouse_bus),
-                base.max_pipe_logistics
-                    .map_or_else(|| "-".into(), |v| v.to_string()),
             ]);
         }
         out.push_str(&base_table.render());

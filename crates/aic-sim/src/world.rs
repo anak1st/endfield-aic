@@ -9,8 +9,16 @@ use aic_data::{BuildingId, CATALOG, EnvironmentEmission, ItemId, RecipeId, Regio
 
 use crate::compiler::{CompiledRegion, DeviceBehavior};
 
-/// 暗管端点的流体缓冲容量（保持与单机槽位一致，加快稳态收敛且不影响满速吞吐）。
-pub const CONDUIT_BUFFER_CAP: u32 = 50;
+/// 暗管端点的流体/气体缓冲容量（对齐实机规则：单端缓存 500）。
+pub const CONDUIT_BUFFER_CAP: u32 = 500;
+/// 暗管端点可同时缓存的流体/气体种类数（对齐实机规则：仅支持 1 种，运行、外部供料与存档恢复共用）。
+pub const CONDUIT_MAX_SLOTS: usize = 1;
+/// 激活口（转化机与环境发射器）专用缓冲容量（单槽上限 5 件）。
+pub const ACTIVATION_BUFFER_CAP: u32 = 5;
+/// 激活口专用缓冲可容纳的物品种类数（仅 1 种）。
+pub const ACTIVATION_MAX_SLOTS: usize = 1;
+/// 激活口并行 10s 消耗通道数（至少 1 路维持 6/min 激活，不限速时满载 5 路空烧至 30/min）。
+pub const ACTIVATION_MAX_CHANNELS: usize = 5;
 /// 2Hz 固定步长下的每秒 tick 数。
 pub const TICKS_PER_SEC: u64 = 2;
 /// 周期性结算边界（10 秒 = 20 ticks）。
@@ -58,6 +66,8 @@ pub struct SimOptions {
     pub warehouse_cap_override: Option<u64>,
     /// 额外覆盖/注入的地区总仓冷启动初始库存（合并于基地声明的 `initial_warehouse` 之上）。
     pub initial_warehouse_override: BTreeMap<ItemId, u64>,
+    /// 离散随机分支产出种子（`None` 按期望值确定性产出，`Some(seed)` 按真实概率掷骰产出）。
+    pub stochastic_seed: Option<u64>,
 }
 
 impl Default for SimOptions {
@@ -69,6 +79,7 @@ impl Default for SimOptions {
             warehouse_policy: FullWarehousePolicy::OutBeforeIn,
             warehouse_cap_override: None,
             initial_warehouse_override: BTreeMap::new(),
+            stochastic_seed: None,
         }
     }
 }
@@ -104,6 +115,8 @@ pub struct ActiveChannel {
     pub recipe: RecipeId,
     /// 剩余加工 tick 数；为 0 表示加工完成但输出槽满（阻塞等待）。
     pub remaining_ticks: u32,
+    /// 若该周期按真实概率抽中了随机产出分支，则锁定对应分支下标（输出阻塞期间不重抽）。
+    pub output_branch: Option<u8>,
 }
 
 /// 紧凑多槽物品存储（零哈希查找热路径操作）。
@@ -125,6 +138,52 @@ impl ItemBuffer {
     /// 统计缓冲内所有物品总件数。
     pub fn total_count(&self) -> u32 {
         self.slots.iter().map(|&(_, c)| c).sum()
+    }
+
+    /// 预检单种物品能否按 `(cap_per_item, max_distinct)` 约束写入。
+    pub fn can_add(
+        &self,
+        item: ItemId,
+        amount: u32,
+        cap_per_item: u32,
+        max_distinct: usize,
+    ) -> bool {
+        if let Some(&(_, c)) = self.slots.iter().find(|(id, _)| *id == item) {
+            c.saturating_add(amount) <= cap_per_item
+        } else {
+            self.slots.len() < max_distinct && amount <= cap_per_item
+        }
+    }
+
+    /// 预检一批产出能否同时写入（完整校验每种物品堆叠上限与新增槽位总数，避免半途丢料）。
+    pub fn can_add_all(
+        &self,
+        items: &[(ItemId, u32)],
+        cap_per_item: u32,
+        max_distinct: usize,
+    ) -> bool {
+        let mut added: Vec<(ItemId, u32)> = Vec::with_capacity(items.len());
+        for &(item, amt) in items {
+            if amt == 0 {
+                continue;
+            }
+            if let Some((_, sum)) = added.iter_mut().find(|(id, _)| *id == item) {
+                *sum = sum.saturating_add(amt);
+            } else {
+                added.push((item, amt));
+            }
+        }
+        let mut new_distinct = 0usize;
+        for (item, amt) in added {
+            let cur = self.count(item);
+            if cur == 0 {
+                new_distinct += 1;
+            }
+            if cur.saturating_add(amt) > cap_per_item {
+                return false;
+            }
+        }
+        self.slots.len() + new_distinct <= max_distinct
     }
 
     /// 按“每格最多堆叠 `slot_cap`、总格数不超过 `max_slots`、每种物品独占 1 格”尝试存入。
@@ -206,10 +265,10 @@ pub struct DeviceState {
     pub inputs: ItemBuffer,
     /// 输出缓存（常规单通道生产机独立于输入缓存）。
     pub outputs: ItemBuffer,
-    /// 激活口专用缓存。
+    /// 激活口专用缓存（单槽上限 `ACTIVATION_BUFFER_CAP`）。
     pub activation: ItemBuffer,
-    /// 当前激活状态剩余 tick（>0 表示已激活）。
-    pub active_ticks: u32,
+    /// 激活口并行消耗通道剩余 tick 列表（最多 `ACTIVATION_MAX_CHANNELS` 路，非空即处于激活态）。
+    pub activation_channels: Vec<u32>,
     /// 环境发射器当前生效的环境域类型（由维持配方数据驱动）。
     pub active_emission: Option<EnvironmentEmission>,
     /// 正在运行或输出阻塞中的配方通道。
@@ -218,6 +277,18 @@ pub struct DeviceState {
     pub out_cursor: usize,
     /// 端口级传送带/管道冷却计时器（确保每个物理口严格遵循通道速率上限）。
     pub port_cooldowns: Vec<u8>,
+}
+
+impl DeviceState {
+    /// 判断设备激活通道当前是否处于生效状态（至少有一路并行通道未到期）。
+    pub fn is_activated(&self) -> bool {
+        !self.activation_channels.is_empty()
+    }
+
+    /// 返回所有激活并行通道中的最大剩余 tick（用于兼容摘要与快照视图）。
+    pub fn max_active_ticks(&self) -> u32 {
+        self.activation_channels.iter().copied().max().unwrap_or(0)
+    }
 }
 
 /// 单个设备在观测窗口内的统计计数（仅用于生成稳态报告，不影响物理演化也不写入存档）。
@@ -346,6 +417,8 @@ pub struct SimWorld<'a> {
     pub consecutive_blackout_ticks: u64,
     /// 是否因不可恢复的断电提前终止仿真。
     pub terminated_by_blackout: bool,
+    /// 随机分支产出伪随机数状态（仅在 `options.stochastic_seed` 开启时推进）。
+    pub rng_state: Option<u64>,
     /// 地区共享总仓库存（按 `ItemId::index()` 索引）。
     pub warehouse: Vec<u64>,
     /// 各有限自然资源的 `1/6` 余数配额池（按 `ItemId::index()` 索引）。
@@ -440,8 +513,13 @@ impl<'a> SimWorld<'a> {
                         DeviceBehavior::ThermalGenerator { slot_cap, .. } => {
                             st.inputs.try_add(item, count, slot_cap, 4);
                         }
-                        DeviceBehavior::EnvironmentEmitter { slot_cap, .. } => {
-                            st.activation.try_add(item, count, slot_cap, 2);
+                        DeviceBehavior::EnvironmentEmitter { .. } => {
+                            st.activation.try_add(
+                                item,
+                                count,
+                                ACTIVATION_BUFFER_CAP,
+                                ACTIVATION_MAX_SLOTS,
+                            );
                         }
                         _ => {}
                     }
@@ -456,6 +534,7 @@ impl<'a> SimWorld<'a> {
         let total_power_demand_w = compiled.bases.iter().map(|b| b.power_demand).sum();
         let device_count = devices.len();
 
+        let rng_state = options.stochastic_seed;
         Self {
             compiled,
             region_def,
@@ -468,6 +547,7 @@ impl<'a> SimWorld<'a> {
             power_outage: false,
             consecutive_blackout_ticks: 0,
             terminated_by_blackout: false,
+            rng_state,
             warehouse_at_measure_start: warehouse.clone(),
             warehouse,
             quotas,
@@ -487,16 +567,33 @@ impl<'a> SimWorld<'a> {
         self.measuring = true;
     }
 
+    /// 按 SplitMix64 推进伪随机状态并抽取 `[0, total_weight)` 区间整数（未开启随机模式时返回 `None`）。
+    pub fn next_weighted_roll(&mut self, total_weight: u32) -> Option<u32> {
+        let state = self.rng_state.as_mut()?;
+        if total_weight == 0 {
+            return None;
+        }
+        *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = *state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        let r = z ^ (z >> 31);
+        Some((r % u64::from(total_weight)) as u32)
+    }
+
     /// 当前拍是否计入稳态指标统计窗口。
     #[inline]
     pub fn in_measure_window(&self) -> bool {
         self.measuring
     }
 
-    /// 计算全地区当前实时总发电功率（协议核心常驻基础供电 + 所有运行中热能池配方发电）。
+    /// 计算全地区当前实时总发电功率（协议核心常驻基础供电 + 所有未停机热能池配方发电）。
     pub fn current_power_generation(&self) -> u32 {
         let mut total_gen = self.base_power_supply_w;
         for &idx in &self.compiled.thermal_generators {
+            if self.compiled.devices[idx].disabled {
+                continue;
+            }
             if let Some(ch) = self.devices[idx].channels.first() {
                 total_gen += CATALOG.recipe(ch.recipe).kind.power_output_w();
             }
@@ -570,5 +667,22 @@ mod tests {
             !buf.try_add_slotted(ItemId::CupriumOre, 1, 50, 6),
             "总占格已达 6 槽时应拒收跨入第 7 槽的物品"
         );
+    }
+
+    /// 校验批量产出预检（`can_add_all`）同时拦截多新产物超槽与同物品堆叠溢出。
+    #[test]
+    fn item_buffer_can_add_all_checks_combined_distinct_slots() {
+        let mut buf = ItemBuffer::default();
+        assert!(buf.try_add(ItemId::OriginiumOre, 45, 50, 2));
+
+        // 仅剩 1 个空闲槽：同时写入 2 种新产物必须整体拒绝，避免半途丢料
+        assert!(
+            !buf.can_add_all(&[(ItemId::CupriumOre, 1), (ItemId::Carbon, 1)], 50, 2),
+            "剩余 1 槽无法同时容纳 2 种新产物"
+        );
+        // 已有物品 + 1 种新产物恰好占满 2 槽，允许通过
+        assert!(buf.can_add_all(&[(ItemId::OriginiumOre, 5), (ItemId::Carbon, 10)], 50, 2));
+        // 已有物品超堆叠上限则拒绝
+        assert!(!buf.can_add_all(&[(ItemId::OriginiumOre, 6)], 50, 2));
     }
 }

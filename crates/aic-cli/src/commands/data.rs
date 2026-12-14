@@ -76,7 +76,7 @@ fn export_catalog(out_dir: &Path, check: bool) -> Result<()> {
         for file in &files {
             let path = out_dir.join(file.name);
             match fs::read_to_string(&path) {
-                Ok(actual) if actual == file.body => {}
+                Ok(actual) if actual.replace("\r\n", "\n") == file.body => {}
                 Ok(_) => stale.push(format!("{}（内容不一致）", file.name)),
                 Err(_) => stale.push(format!("{}（缺失）", file.name)),
             }

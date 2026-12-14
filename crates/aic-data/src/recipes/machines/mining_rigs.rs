@@ -66,7 +66,10 @@ pub const RECIPES: &[RecipeDef] = &[
         buildings: &[BuildingId::MiningRigHydro],
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 3.0,
-        inputs: &[],
+        inputs: &[ItemAmount {
+            item: ItemId::WaterClean,
+            amount: 1.0,
+        }],
         outputs: &[ItemAmount {
             item: ItemId::CupriumOre,
             amount: 1.0,

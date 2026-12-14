@@ -1,10 +1,10 @@
 //! 地区蓝图加载与静态校验只读接口。
 //!
-//! 仅返回原生领域对象（`RegionSave` 与 `ValidationReport`），不承载任何前端渲染视图或贴图资源。
+//! - 磁盘扫描、解析与校验全部在 `spawn_blocking` 中执行，并按文件 mtime 指纹缓存；
+//! - `/api/blueprints` 按地区做错误隔离：单个地区目录损坏仅降级该地区，不拖垮其他健康地区。
 
 use std::sync::Arc;
 
-use aic_blueprint::load_region_blueprints;
 use aic_data::{CATALOG, RegionId};
 use aic_sim::{RegionSave, ValidationReport};
 use axum::Json;
@@ -25,12 +25,18 @@ pub struct BlueprintRegionSummary {
     pub supports_pipes: bool,
     /// 已收录的基地蓝图列表。
     pub bases: Vec<BlueprintBaseSummary>,
-    /// 全区是否存在静态校验错误。
+    /// 全区是否存在静态校验错误或加载故障。
     pub valid: bool,
     /// 全区静态错误总数。
     pub error_count: usize,
     /// 全区静态告警总数。
     pub warning_count: usize,
+    /// 当前地区目录的文件版本指纹。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub layout_rev: Option<String>,
+    /// 单区加载损坏时的中文错误描述（不影响同接口中其他健康地区）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 /// 地区摘要下的单座基地概览。
@@ -56,9 +62,11 @@ pub struct BlueprintBaseSummary {
     pub valid: bool,
 }
 
-/// 单地区蓝图完整响应（原生地区存档 + 各基地静态校验报告）。
+/// 单地区蓝图完整响应（原生地区存档 + 各基地静态校验报告 + 目录版本戳）。
 #[derive(Debug, Serialize)]
 pub struct RegionBlueprintResponse {
+    /// 当前地区目录的文件版本指纹。
+    pub layout_rev: String,
     /// 地区中文名。
     pub name: &'static str,
     /// 按地区内置基地顺序排列的区域标识列表。
@@ -69,55 +77,75 @@ pub struct RegionBlueprintResponse {
     pub validations: Vec<ValidationReport>,
 }
 
-/// `GET /api/blueprints`：列出蓝图根目录下可用地区蓝图及基础状态摘要。
+/// `GET /api/blueprints`：列出蓝图根目录下可用地区蓝图及状态摘要（单区错误隔离）。
 pub async fn list_blueprints(
     State(state): State<Arc<AppState>>,
 ) -> Result<Json<Vec<BlueprintRegionSummary>>, ApiError> {
-    let mut regions = Vec::new();
-    for region_def in CATALOG.regions() {
-        let dir = state.blueprints_dir().join(region_def.id.as_str());
-        if !dir.is_dir() {
-            continue;
-        }
-        let loaded = load_region_blueprints(&dir, Some(region_def.id.as_str()), None)
-            .map_err(|err| ApiError::Internal(format!("加载地区蓝图失败：{err}")))?;
-        let save = loaded
-            .to_save()
-            .map_err(|err| ApiError::Internal(format!("装配地区存档失败：{err}")))?;
-        let reports = save
-            .validate()
-            .map_err(|err| ApiError::Internal(format!("校验地区蓝图失败：{err}")))?;
+    let regions = tokio::task::spawn_blocking(move || {
+        let mut out = Vec::new();
+        for region_def in CATALOG.regions() {
+            let dir = state.blueprints_dir().join(region_def.id.as_str());
+            if !dir.is_dir() {
+                continue;
+            }
+            match state.blueprint_cache.load_or_refresh(region_def.id, &dir) {
+                Ok(cached) => {
+                    let mut error_count = 0usize;
+                    let mut warning_count = 0usize;
+                    let mut bases = Vec::with_capacity(cached.validations.len());
+                    for report in &cached.validations {
+                        let factory = cached.save.bases.get(&report.zone);
+                        error_count += report.errors.len();
+                        warning_count += report.warnings.len();
+                        bases.push(BlueprintBaseSummary {
+                            zone: report.zone.clone(),
+                            zone_name: report.zone_name.clone(),
+                            base_name: report.base_name.clone(),
+                            width: report.width,
+                            height: report.height,
+                            building_count: factory.map_or(0, |f| f.buildings.len()),
+                            belt_segments: factory.map_or(0, |f| f.belts.len()),
+                            pipe_segments: factory.map_or(0, |f| f.pipes.len()),
+                            valid: report.is_valid(),
+                        });
+                    }
 
-        let mut error_count = 0usize;
-        let mut warning_count = 0usize;
-        let mut bases = Vec::with_capacity(reports.len());
-        for report in reports {
-            let factory = save.bases.get(&report.zone);
-            error_count += report.errors.len();
-            warning_count += report.warnings.len();
-            bases.push(BlueprintBaseSummary {
-                zone: report.zone.clone(),
-                zone_name: report.zone_name.clone(),
-                base_name: report.base_name.clone(),
-                width: report.width,
-                height: report.height,
-                building_count: factory.map_or(0, |f| f.buildings.len()),
-                belt_segments: factory.map_or(0, |f| f.belts.len()),
-                pipe_segments: factory.map_or(0, |f| f.pipes.len()),
-                valid: report.is_valid(),
-            });
+                    out.push(BlueprintRegionSummary {
+                        region: region_def.id,
+                        name: region_def.name,
+                        supports_pipes: region_def.supports_pipes,
+                        bases,
+                        valid: error_count == 0,
+                        error_count,
+                        warning_count,
+                        layout_rev: Some(cached.layout_rev.clone()),
+                        error: None,
+                    });
+                }
+                Err(message) => {
+                    tracing::warn!(
+                        region = region_def.id.as_str(),
+                        "地区蓝图加载降级：{message}"
+                    );
+                    out.push(BlueprintRegionSummary {
+                        region: region_def.id,
+                        name: region_def.name,
+                        supports_pipes: region_def.supports_pipes,
+                        bases: Vec::new(),
+                        valid: false,
+                        error_count: 1,
+                        warning_count: 0,
+                        layout_rev: None,
+                        error: Some(message),
+                    });
+                }
+            }
         }
+        out
+    })
+    .await
+    .map_err(|err| ApiError::Internal(format!("蓝图扫描任务异常中断：{err}")))?;
 
-        regions.push(BlueprintRegionSummary {
-            region: region_def.id,
-            name: region_def.name,
-            supports_pipes: region_def.supports_pipes,
-            bases,
-            valid: error_count == 0,
-            error_count,
-            warning_count,
-        });
-    }
     Ok(Json(regions))
 }
 
@@ -128,30 +156,27 @@ pub async fn get_region_blueprint(
 ) -> Result<Json<RegionBlueprintResponse>, ApiError> {
     let region = RegionId::from_slug(&region_slug)
         .ok_or_else(|| ApiError::BadRequest(format!("未知地区标识：{region_slug}")))?;
-    let dir = state.blueprints_dir().join(region.as_str());
-    if !dir.is_dir() {
-        return Err(ApiError::NotFound(format!(
-            "未找到地区 {} 的蓝图目录：{}",
-            region,
-            dir.display()
-        )));
-    }
 
-    let loaded = load_region_blueprints(&dir, Some(region.as_str()), None)
-        .map_err(|err| ApiError::Internal(format!("加载地区蓝图失败：{err}")))?;
-    let save = loaded
-        .to_save()
-        .map_err(|err| ApiError::Internal(format!("装配地区存档失败：{err}")))?;
-    let validations = save
-        .validate()
-        .map_err(|err| ApiError::Internal(format!("校验地区蓝图失败：{err}")))?;
-    let ordered_zones = validations.iter().map(|r| r.zone.clone()).collect();
-    let region_def = CATALOG.region(region);
+    let cached = tokio::task::spawn_blocking(move || {
+        let dir = state.blueprints_dir().join(region.as_str());
+        if !dir.is_dir() {
+            return Err(ApiError::NotFound(format!(
+                "未找到地区 {region} 的蓝图目录"
+            )));
+        }
+        state
+            .blueprint_cache
+            .load_or_refresh(region, &dir)
+            .map_err(ApiError::Internal)
+    })
+    .await
+    .map_err(|err| ApiError::Internal(format!("蓝图加载任务异常中断：{err}")))??;
 
     Ok(Json(RegionBlueprintResponse {
-        name: region_def.name,
-        ordered_zones,
-        save,
-        validations,
+        layout_rev: cached.layout_rev.clone(),
+        name: cached.name,
+        ordered_zones: cached.ordered_zones.clone(),
+        save: cached.save.clone(),
+        validations: cached.validations.clone(),
     }))
 }

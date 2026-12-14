@@ -26,6 +26,7 @@ pub mod thermal_bank;
 pub mod transmuting_unit_fluid_gas;
 pub mod transmuting_unit_solid_gas;
 pub mod waste_treatment_unit;
+pub mod water_purifier_node;
 
 use crate::recipes::RecipeDef;
 
@@ -33,6 +34,7 @@ use crate::recipes::RecipeDef;
 pub const RECIPE_GROUPS: &[&[RecipeDef]] = &[
     mining_rigs::RECIPES,
     pumps::RECIPES,
+    water_purifier_node::RECIPES,
     refining_unit::RECIPES,
     shredding_unit::RECIPES,
     fitting_unit::RECIPES,

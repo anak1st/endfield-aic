@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use aic_data::{
-    BuildingDef, BuildingId, BuildingMode, BuildingRole, CATALOG, ConduitFlow, ItemId, PortFlow,
-    PortKind, RangeEffect, RecipeId, WarehouseRole,
+    BuildingDef, BuildingId, BuildingMode, BuildingRole, CATALOG, ConduitFlow, ItemId, ItemMatter,
+    PortFlow, PortKind, RangeEffect, RecipeId, WarehouseRole,
 };
 
 use crate::compiler::schema::{CompiledDevice, CompiledPort, DeviceBehavior, Endpoint};
@@ -127,15 +127,22 @@ fn compile_device_behavior(
             slot_cap,
             upload_interval_secs,
         }) => DeviceBehavior::ProtocolStash {
-            has_connected_output: false,
+            accepted_matter: ItemMatter::Solid,
             can_upload: in_power_range && !b.disabled && !b.storage_mode,
             slot_count: usize::from(slot_count),
             slot_cap,
             upload_interval_ticks: u64::from(upload_interval_secs) * TICKS_PER_SEC,
         },
         BuildingRole::Warehouse(WarehouseRole::Tank { capacity }) => {
+            let accepted_matter = if def.modes.contains(&BuildingMode::Liquid) {
+                ItemMatter::Liquid
+            } else if def.modes.contains(&BuildingMode::Gas) {
+                ItemMatter::Gas
+            } else {
+                ItemMatter::Solid
+            };
             DeviceBehavior::ProtocolStash {
-                has_connected_output: false,
+                accepted_matter,
                 can_upload: false,
                 slot_count: 1,
                 slot_cap: capacity,
@@ -195,8 +202,6 @@ fn compile_device_behavior(
             DeviceBehavior::EnvironmentEmitter {
                 maintenance_recipes,
                 accepted_gases,
-                projections: b.projections.clone(),
-                slot_cap: 50,
             }
         }
         BuildingRole::ThermalGenerator { slot_cap } => {
@@ -246,7 +251,6 @@ fn compile_device_behavior(
                 });
                 ctx.machine_rects.push((dev_idx, b.pos, fw, fh));
                 DeviceBehavior::Machine {
-                    mode,
                     candidate_recipes,
                     accepted_inputs,
                     activation,

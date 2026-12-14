@@ -1,9 +1,14 @@
 //! Phase C：激活通道续期、空转设备锁料开机、10s 协议储存箱积压上传与 5×5 阵列原地转化。
 
-use aic_data::{CATALOG, FormationPhase, ProjectionKind, RecipeDef, RecipeId, formation_rule};
+use aic_data::{
+    CATALOG, FormationPhase, ProjectionKind, RecipeDef, RecipeId, discrete_output_branches,
+    formation_rule,
+};
 
 use crate::compiler::{DeviceBehavior, emission_matches_requirement};
-use crate::world::{ActiveChannel, ItemBuffer, PERIOD_10S_TICKS, SimWorld, TICKS_PER_SEC};
+use crate::world::{
+    ACTIVATION_MAX_CHANNELS, ActiveChannel, ItemBuffer, PERIOD_10S_TICKS, SimWorld, TICKS_PER_SEC,
+};
 
 /// 执行后置结算：激活通道续期、空转设备锁料开机、协议储存箱周期上传与阵列原地转化。
 pub(super) fn tick_finish(world: &mut SimWorld<'_>) {
@@ -16,10 +21,10 @@ pub(super) fn tick_finish(world: &mut SimWorld<'_>) {
     }
 }
 
-/// 环境发射器与设备激活口独立续期（完全由配方元数据驱动）。
+/// 环境发射器与设备激活口独立续期（最多 `ACTIVATION_MAX_CHANNELS` 路并行消耗，不限速时可达 `30/min`）。
 fn renew_activations(world: &mut SimWorld<'_>, measure: bool) {
     for dev_idx in 0..world.compiled.devices.len() {
-        if !world.device_can_operate(dev_idx) || world.devices[dev_idx].active_ticks > 0 {
+        if !world.device_can_operate(dev_idx) {
             continue;
         }
         match &world.compiled.devices[dev_idx].behavior {
@@ -27,10 +32,13 @@ fn renew_activations(world: &mut SimWorld<'_>, measure: bool) {
                 maintenance_recipes,
                 ..
             } => {
-                let chosen = maintenance_recipes.iter().copied().find(|&rid| {
-                    has_all_inputs(&world.devices[dev_idx].activation, CATALOG.recipe(rid))
-                });
-                if let Some(rid) = chosen {
+                while world.devices[dev_idx].activation_channels.len() < ACTIVATION_MAX_CHANNELS {
+                    let chosen = maintenance_recipes.iter().copied().find(|&rid| {
+                        has_all_inputs(&world.devices[dev_idx].activation, CATALOG.recipe(rid))
+                    });
+                    let Some(rid) = chosen else {
+                        break;
+                    };
                     let recipe = CATALOG.recipe(rid);
                     for i in recipe.inputs {
                         let amt = i.amount.round() as u32;
@@ -42,7 +50,7 @@ fn renew_activations(world: &mut SimWorld<'_>, measure: bool) {
                     let ticks = (recipe.duration_secs * TICKS_PER_SEC as f64)
                         .round()
                         .max(1.0) as u32;
-                    world.devices[dev_idx].active_ticks = ticks;
+                    world.devices[dev_idx].activation_channels.push(ticks);
                     world.devices[dev_idx].active_emission = recipe.kind.emitted_environment();
                 }
             }
@@ -51,8 +59,11 @@ fn renew_activations(world: &mut SimWorld<'_>, measure: bool) {
                 ..
             } => {
                 let (act_item, ticks) = (*act_item, *ticks);
-                if world.devices[dev_idx].activation.remove(act_item, 1) {
-                    world.devices[dev_idx].active_ticks = ticks;
+                while world.devices[dev_idx].activation_channels.len() < ACTIVATION_MAX_CHANNELS {
+                    if !world.devices[dev_idx].activation.remove(act_item, 1) {
+                        break;
+                    }
+                    world.devices[dev_idx].activation_channels.push(ticks);
                     if measure {
                         world.metrics.consumed[act_item.index()] += 1;
                     }
@@ -81,7 +92,7 @@ fn start_idle_devices(world: &mut SimWorld<'_>, measure: bool) {
                 {
                     continue;
                 }
-                if activation.is_some() && world.devices[dev_idx].active_ticks == 0 {
+                if activation.is_some() && !world.devices[dev_idx].is_activated() {
                     continue;
                 }
                 let chosen = candidate_recipes.iter().copied().find(|&rid| {
@@ -147,7 +158,8 @@ fn environment_satisfied(
         return true;
     };
     covering_emitters.iter().any(|&d| {
-        world.devices[d].active_ticks > 0
+        world.device_can_operate(d)
+            && world.devices[d].is_activated()
             && world.devices[d]
                 .active_emission
                 .is_some_and(|em| emission_matches_requirement(em, env.kind))
@@ -175,10 +187,29 @@ fn start_recipe(world: &mut SimWorld<'_>, dev_idx: usize, rid: RecipeId, measure
     let duration_ticks = (recipe.duration_secs * TICKS_PER_SEC as f64)
         .round()
         .max(1.0) as u32;
+    let output_branch = pick_output_branch(world, rid);
     world.devices[dev_idx].channels.push(ActiveChannel {
         recipe: rid,
         remaining_ticks: duration_ticks,
+        output_branch,
     });
+}
+
+/// 若仿真开启了随机分支模式且配方声明了概率产出分支，则按权重抽取并锁定本周期分支下标。
+fn pick_output_branch(world: &mut SimWorld<'_>, rid: RecipeId) -> Option<u8> {
+    let branches = discrete_output_branches(rid);
+    if branches.is_empty() {
+        return None;
+    }
+    let total_weight: u32 = branches.iter().map(|b| b.weight).sum();
+    let mut roll = world.next_weighted_roll(total_weight)?;
+    for (idx, branch) in branches.iter().enumerate() {
+        if roll < branch.weight {
+            return u8::try_from(idx).ok();
+        }
+        roll -= branch.weight;
+    }
+    u8::try_from(branches.len().saturating_sub(1)).ok()
 }
 
 /// 按固定周期将协议储存箱当前槽位中滞留的物品上传至地区共享总仓。
@@ -235,7 +266,7 @@ fn settle_formation(world: &mut SimWorld<'_>, measure: bool) {
         let mut light_layers = 0usize;
         let mut dark_layers = 0usize;
         for &(forge_idx, proj) in &zone.contributors {
-            if world.devices[forge_idx].active_ticks > 0 {
+            if world.device_can_operate(forge_idx) && world.devices[forge_idx].is_activated() {
                 match proj {
                     ProjectionKind::Light => light_layers += 1,
                     ProjectionKind::Dark => dark_layers += 1,

@@ -1,6 +1,5 @@
 //! 产线规划器强类型中文错误定义。
 
-use aic_data::{ItemId, RecipeId, RegionId};
 use thiserror::Error;
 
 /// 静态产线规划过程中可能返回的错误。
@@ -10,8 +9,8 @@ pub enum PlanError {
     #[error("规划请求中未指定任何目标产物")]
     EmptyTargets,
 
-    /// 目标产物的需求速率非法（非正数或非有限值）。
-    #[error("目标产物「{item}」的需求速率非法（必须为正有限数，当前为 {rate}）")]
+    /// 目标产物的需求速率非法（非正数、非有限值或低于最小有效速率）。
+    #[error("目标产物「{item}」的需求速率非法（必须为正有限数且不低于 1e-4，当前为 {rate}）")]
     InvalidTargetRate { item: &'static str, rate: f64 },
 
     /// 用户覆写的配方并不能净产出指定目标物品。
@@ -40,16 +39,4 @@ pub enum PlanError {
     /// 内部或用户指定的非法上限参数。
     #[error("物品「{item}」的资源上限覆写值非法（必须为非负有限数，当前为 {limit}）")]
     InvalidResourceLimit { item: &'static str, limit: f64 },
-
-    /// 规划器内部无法解析的标识符提示（通常由外层构造请求时触发）。
-    #[error("无效的地区标识：{0:?}")]
-    UnknownRegion(RegionId),
-
-    /// 未被使用但为外部调用预留的配方/物品冲突变体。
-    #[error("目标物品「{item:?}」与配方「{recipe:?}」规则冲突：{reason}")]
-    RuleConflict {
-        item: ItemId,
-        recipe: RecipeId,
-        reason: String,
-    },
 }

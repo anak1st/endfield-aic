@@ -11,7 +11,7 @@ use crate::common::{Direction, GameVersion};
 const PORTS_3X3_PIPE_OUT_EAST: &[PortDef] = &[pipe_out(2, 1, Direction::East)];
 /// 3×3 给水器 / 水驱矿机西侧单管入口。
 const PORTS_3X3_PIPE_IN_WEST: &[PortDef] = &[pipe_in(0, 1, Direction::West)];
-/// 27×3 净水节点南侧端口：3 个污水管道输入（`x = 1, 9, 17`）+ 1 个清水管道输出（`x = 25`）。
+/// 27×3 净水节点南侧端口：3 个污水管道输入（`x = 1, 9, 17`）+ 1 个壤晶废液管道输出（`x = 25`）。
 const PORTS_27X3_WATER_PURIFIER_NODE: &[PortDef] = &[
     pipe_in(1, 2, Direction::South),
     pipe_in(9, 2, Direction::South),

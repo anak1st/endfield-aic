@@ -753,3 +753,43 @@ fn custom_composite_recipe_matches_atomic_bom_and_steady_state_items() {
         );
     }
 }
+
+#[test]
+fn rejects_tiny_target_rates_and_respects_disabled_environment_maintenance() {
+    // 1. 极小正目标速率不应被静默吞成空报告，应明确返回 InvalidTargetRate。
+    let tiny = PlanRequest::new(
+        RegionId::Wuling,
+        vec![PlanTarget {
+            item: ItemId::Xiranite,
+            rate_per_min: 1e-9,
+        }],
+    );
+    assert!(
+        matches!(plan(&tiny), Err(PlanError::InvalidTargetRate { .. })),
+        "低于最小有效速率的目标应报错"
+    );
+
+    // 2. 禁用环境维持配方时，依赖该环境的生产配方也应被剪枝而不是绕过禁用规则。
+    let maint_ids: Vec<RecipeId> = aic_data::CATALOG
+        .recipes()
+        .filter(|r| r.kind.emitted_environment().is_some())
+        .map(|r| r.id)
+        .collect();
+    assert!(!maint_ids.is_empty(), "应存在环境维持配方");
+
+    let mut req = PlanRequest::new(
+        RegionId::Wuling,
+        vec![PlanTarget {
+            item: ItemId::Equiranite,
+            rate_per_min: 30.0,
+        }],
+    );
+    for rid in maint_ids {
+        req.disabled_recipes.insert(ProcessId::Atomic(rid));
+    }
+    let result = plan(&req);
+    assert!(
+        matches!(result, Err(PlanError::NoAvailableRecipe { .. })),
+        "禁用全部环境维持配方后，依赖环境域的目标不应绕过禁用规则：{result:?}"
+    );
+}

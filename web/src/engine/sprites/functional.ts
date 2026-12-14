@@ -199,4 +199,10 @@ export const FUNCTIONAL_VISUALS: readonly BuildingVisualDef[] = [
     chassis: { kind: 'custom' },
     drawCore: (h) => drawVirtualArrayCore(h, 'eq'),
   },
+  {
+    id: 'array_equilibrium_t2',
+    category: 'functional',
+    chassis: { kind: 'custom' },
+    drawCore: (h) => drawVirtualArrayCore(h, 'eq'),
+  },
 ];

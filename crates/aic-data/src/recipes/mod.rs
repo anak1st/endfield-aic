@@ -17,5 +17,13 @@ pub use machines::RECIPE_GROUPS;
 pub use priorities::DEFAULT_PRIORITIES;
 pub use schema::{
     EnvironmentEmission, EnvironmentKind, EnvironmentRequirement, FormationPhase,
-    FormationPhaseRule, PriorityRule, RecipeDef, RecipeKind,
+    FormationPhaseRule, OutputBranch, PriorityRule, RecipeDef, RecipeKind,
 };
+
+/// 查询配方在离散仿真中的随机分支产出表（返回空切片表示确定性按 `RecipeDef::outputs` 产出）。
+pub fn discrete_output_branches(recipe: RecipeId) -> &'static [OutputBranch] {
+    match recipe {
+        RecipeId::ReactBrightCupriumGas => machines::gas_reactor::BRIGHT_CUPRIUM_GAS_BRANCHES,
+        _ => &[],
+    }
+}

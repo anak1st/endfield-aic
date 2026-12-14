@@ -397,7 +397,7 @@ pub(crate) fn build_report(
             let input_item = r.inputs.first().map(|i| i.item).unwrap_or(ItemId::Xiranite);
             let output_item = rs.outputs.first().map(|o| o.0).unwrap_or(input_item);
             let net_out: f64 = rs.outputs.iter().map(|(_, rate)| *rate).sum();
-            let gross_rate = rs.machines * 6.0;
+            let gross_rate = rs.machines * r.input_rate_per_min(input_item);
             let continuous_belts = gross_rate / BELT_CAPACITY_PER_MIN;
             let discrete_belts = safe_ceil(continuous_belts);
             let layers = r.environment.map_or(1, |e| u32::from(e.units));

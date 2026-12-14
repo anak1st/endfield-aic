@@ -74,7 +74,8 @@ pub fn render_sim_report(report: &SimReport, elapsed_ms: f64) -> String {
                 format!("{l:.0}"),
                 format!("{:.1}%", stat.consumed_per_min * 100.0 / l),
             ),
-            _ => ("不限".to_string(), "-".to_string()),
+            Some(_) => ("0".to_string(), "-".to_string()),
+            None => ("不限".to_string(), "-".to_string()),
         };
         res_tbl.add_row(vec![
             def.name.to_string(),

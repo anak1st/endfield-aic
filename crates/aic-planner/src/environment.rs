@@ -9,6 +9,8 @@ use std::collections::BTreeMap;
 use aic_data::{BuildingId, CATALOG, EnvironmentKind, ItemId, RecipeDef, RecipeId};
 use serde::{Deserialize, Serialize};
 
+use crate::request::EffectiveRules;
+
 /// 浮点取整容差，防止 `1.000000000001` 误向上取整为 `2`。
 pub(crate) const CEIL_EPS: f64 = 1e-9;
 
@@ -53,9 +55,10 @@ pub(crate) struct AuxiliarySummary {
     pub extra_demands: BTreeMap<ItemId, f64>,
 }
 
-/// 根据当前各生产配方的运行台数，核算固定激活消耗与环境发射设备需求。
+/// 根据当前各生产配方的运行台数，核算固定激活消耗与环境发射设备需求（遵循禁用配方与建筑上限）。
 pub(crate) fn compute_auxiliary_demands(
     recipe_machines: &BTreeMap<RecipeId, f64>,
+    rules: &EffectiveRules,
 ) -> AuxiliarySummary {
     let mut summary = AuxiliarySummary::default();
 
@@ -155,17 +158,25 @@ pub(crate) fn compute_auxiliary_demands(
             }
         }
 
+        let mut remaining_emitter_cap = rules.building_limits.get(&emitter).copied();
+
         // 气体散布类按气种独立配置设备台数（惰气与酸气不能由同一台散布机同时散布）。
         for (kind, units) in gas_reqs {
-            let count = units.div_ceil(capacity);
-            let maint_recipe = maintenance_recipe_for(emitter, kind, default_maint);
-            push_env_allocation(
-                &mut summary,
-                emitter,
-                env_kind_label(kind).to_string(),
-                maint_recipe,
-                count,
-            );
+            let mut count = units.div_ceil(capacity);
+            if let Some(rem) = remaining_emitter_cap.as_mut() {
+                count = count.min(*rem);
+                *rem = rem.saturating_sub(count);
+            }
+            if let Some(maint_recipe) = maintenance_recipe_for(emitter, kind, default_maint, rules)
+            {
+                push_env_allocation(
+                    &mut summary,
+                    emitter,
+                    env_kind_label(kind).to_string(),
+                    maint_recipe,
+                    count,
+                );
+            }
         }
 
         // 投影类：每座双侧炉投射 2 片且两侧可任选明/晦，总台数为 ceil((明片 + 晦片) / 2)。
@@ -173,28 +184,46 @@ pub(crate) fn compute_auxiliary_demands(
         let total_dark = dark_sides + dual_units.div_ceil(2);
         let total_projections = total_light + total_dark;
         if total_projections > 0 {
-            let count = total_projections.div_ceil(capacity);
-            let label = format!("明{total_light}/晦{total_dark}");
-            push_env_allocation(&mut summary, emitter, label, default_maint, count);
+            let mut count = total_projections.div_ceil(capacity);
+            if let Some(rem) = remaining_emitter_cap.as_mut() {
+                count = count.min(*rem);
+                *rem = rem.saturating_sub(count);
+            }
+            if let Some(maint_recipe) = maintenance_recipe_for(
+                emitter,
+                EnvironmentKind::DualProjection,
+                default_maint,
+                rules,
+            ) {
+                let label = format!("明{total_light}/晦{total_dark}");
+                push_env_allocation(&mut summary, emitter, label, maint_recipe, count);
+            }
         }
     }
 
     summary
 }
 
-/// 根据发射设备与环境类别从数据目录自动匹配对应的环境维持配方。
+/// 根据发射设备、环境类别与当前允许的原子配方，匹配未被禁用的环境维持配方。
 fn maintenance_recipe_for(
     emitter: BuildingId,
     kind: EnvironmentKind,
     default_recipe: RecipeId,
-) -> RecipeId {
+    rules: &EffectiveRules,
+) -> Option<RecipeId> {
     if let Some(found) = CATALOG.recipes().find(|r| {
-        r.buildings.contains(&emitter)
-            && r.kind.emitted_environment() == Some(aic_data::EnvironmentEmission::Gas(kind))
+        rules.allowed_atomic.contains(&r.id)
+            && r.buildings.contains(&emitter)
+            && r.kind
+                .emitted_environment()
+                .is_some_and(|em| em.satisfies(kind))
     }) {
-        return found.id;
+        return Some(found.id);
     }
-    default_recipe
+    rules
+        .allowed_atomic
+        .contains(&default_recipe)
+        .then_some(default_recipe)
 }
 
 /// 将环境设备分配结果写入汇总并回灌其维持原料需求。

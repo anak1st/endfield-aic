@@ -14,7 +14,10 @@ use crate::save::schema::{
     ActiveChannelSnapshot, CellSnapshot, DeviceSnapshot, FormationSnapshot, NodeSnapshot,
     QuotaSnapshot, SlotSnapshot, WorldSnapshot,
 };
-use crate::world::{ActiveChannel, CONDUIT_BUFFER_CAP, CellSlot, ItemBuffer, PowerMode, SimWorld};
+use crate::world::{
+    ACTIVATION_BUFFER_CAP, ACTIVATION_MAX_CHANNELS, ACTIVATION_MAX_SLOTS, ActiveChannel,
+    CONDUIT_BUFFER_CAP, CONDUIT_MAX_SLOTS, CellSlot, ItemBuffer, PowerMode, SimWorld,
+};
 
 /// 将当前 `SimWorld` 的实时物理状态拍摄为可持久化的地区共享总仓与 `WorldSnapshot`。
 pub fn capture_world_snapshot(world: &SimWorld<'_>) -> (BTreeMap<ItemId, u64>, WorldSnapshot) {
@@ -47,7 +50,7 @@ pub fn capture_world_snapshot(world: &SimWorld<'_>) -> (BTreeMap<ItemId, u64>, W
         if st.inputs.slots.is_empty()
             && st.outputs.slots.is_empty()
             && st.activation.slots.is_empty()
-            && st.active_ticks == 0
+            && st.activation_channels.is_empty()
             && st.active_emission.is_none()
             && st.channels.is_empty()
             && st.out_cursor == 0
@@ -63,7 +66,8 @@ pub fn capture_world_snapshot(world: &SimWorld<'_>) -> (BTreeMap<ItemId, u64>, W
             inputs: buffer_to_slots(&st.inputs),
             outputs: buffer_to_slots(&st.outputs),
             activation: buffer_to_slots(&st.activation),
-            active_ticks: st.active_ticks,
+            active_ticks: st.max_active_ticks(),
+            activation_channels: st.activation_channels.clone(),
             active_emission: st.active_emission,
             channels: st
                 .channels
@@ -71,6 +75,7 @@ pub fn capture_world_snapshot(world: &SimWorld<'_>) -> (BTreeMap<ItemId, u64>, W
                 .map(|c| ActiveChannelSnapshot {
                     recipe: c.recipe,
                     remaining_ticks: c.remaining_ticks,
+                    output_branch: c.output_branch,
                 })
                 .collect(),
             out_cursor: st.out_cursor,
@@ -139,6 +144,7 @@ pub fn capture_world_snapshot(world: &SimWorld<'_>) -> (BTreeMap<ItemId, u64>, W
         tick: world.tick,
         power_outage: world.power_outage,
         consecutive_blackout_ticks: world.consecutive_blackout_ticks,
+        rng_state: world.rng_state,
         quotas,
         devices,
         nodes,
@@ -156,8 +162,11 @@ pub fn capture_world_snapshot(world: &SimWorld<'_>) -> (BTreeMap<ItemId, u64>, W
 /// 4. 按 `(zone, channel, kind, start_pos, end_pos, cell_len)` 恢复各物流节点状态与在途格槽，剔除跨形态物品与溢出冷却；
 /// 5. 按 `(zone, rect)` 恢复明晦投影阵列余数累加器。
 pub fn restore_world_snapshot(world: &mut SimWorld<'_>, snap: &WorldSnapshot) {
-    // 1. 世界时钟与电网状态
+    // 1. 世界时钟、随机状态与电网状态
     world.tick = snap.tick;
+    if let Some(rng) = snap.rng_state {
+        world.rng_state = Some(rng);
+    }
     if world.options.power_mode == PowerMode::Infinite {
         world.power_outage = false;
         world.consecutive_blackout_ticks = 0;
@@ -275,7 +284,7 @@ fn restore_single_device(
     st.inputs.slots.clear();
     st.outputs.slots.clear();
     st.activation.slots.clear();
-    st.active_ticks = 0;
+    st.activation_channels.clear();
     st.active_emission = None;
     st.channels.clear();
     st.out_cursor = 0;
@@ -316,15 +325,24 @@ fn restore_single_device(
                 fill_checked_buffer(
                     &mut st.activation,
                     &ds.activation,
-                    *slot_cap,
-                    1,
+                    ACTIVATION_BUFFER_CAP,
+                    ACTIVATION_MAX_SLOTS,
                     |item| item == act_item,
                     &dev_label,
                     "激活槽",
                     warnings,
                 );
-                st.active_ticks = ds.active_ticks;
-            } else if !ds.activation.is_empty() || ds.active_ticks > 0 {
+                restore_activation_channels(
+                    &mut st.activation_channels,
+                    &ds.activation_channels,
+                    ds.active_ticks,
+                    &dev_label,
+                    warnings,
+                );
+            } else if !ds.activation.is_empty()
+                || !ds.activation_channels.is_empty()
+                || ds.active_ticks > 0
+            {
                 warnings.push(format!(
                     "存档恢复：{dev_label} 不具备激活通道，已清理多余激活态"
                 ));
@@ -399,38 +417,46 @@ fn restore_single_device(
                 warnings,
             );
         }
-        DeviceBehavior::EnvironmentEmitter {
-            accepted_gases,
-            slot_cap,
-            ..
-        } => {
+        DeviceBehavior::EnvironmentEmitter { accepted_gases, .. } => {
             fill_checked_buffer(
                 &mut st.activation,
                 &ds.activation,
-                *slot_cap,
-                2,
+                ACTIVATION_BUFFER_CAP,
+                ACTIVATION_MAX_SLOTS,
                 |item| accepted_gases[item.index()],
                 &dev_label,
                 "供气槽",
                 warnings,
             );
-            if ds.active_ticks > 0 {
-                st.active_ticks = ds.active_ticks;
+            restore_activation_channels(
+                &mut st.activation_channels,
+                &ds.activation_channels,
+                ds.active_ticks,
+                &dev_label,
+                warnings,
+            );
+            if st.is_activated() {
                 st.active_emission = ds.active_emission;
             }
         }
         DeviceBehavior::ProtocolStash {
+            accepted_matter,
             slot_count,
             slot_cap,
             ..
         } => {
+            let matter_label = match accepted_matter {
+                ItemMatter::Solid => "固态",
+                ItemMatter::Liquid => "液态",
+                ItemMatter::Gas => "气态",
+            };
             for &SlotSnapshot { item, count } in &ds.inputs {
                 if count == 0 {
                     continue;
                 }
-                if CATALOG.item(item).matter() != ItemMatter::Solid {
+                if CATALOG.item(item).matter() != *accepted_matter {
                     warnings.push(format!(
-                        "存档恢复：{dev_label} 仅允许存放固态物品，已丢弃「{}」x{count}",
+                        "存档恢复：{dev_label} 仅允许存放{matter_label}物品，已丢弃「{}」x{count}",
                         CATALOG.item(item).name
                     ));
                     continue;
@@ -479,7 +505,7 @@ fn restore_single_device(
                 &mut st.inputs,
                 &ds.inputs,
                 CONDUIT_BUFFER_CAP,
-                4,
+                CONDUIT_MAX_SLOTS,
                 |item| {
                     matches!(
                         CATALOG.item(item).matter(),
@@ -571,6 +597,32 @@ fn fill_checked_buffer<F>(
     }
 }
 
+/// 校验并恢复激活口并行消耗通道列表（兼容仅带 `active_ticks` 的旧版快照）。
+fn restore_activation_channels(
+    target: &mut Vec<u32>,
+    channels: &[u32],
+    legacy_active_ticks: u32,
+    dev_label: &str,
+    warnings: &mut Vec<String>,
+) {
+    if !channels.is_empty() {
+        for &ticks in channels {
+            if ticks == 0 {
+                continue;
+            }
+            if target.len() >= ACTIVATION_MAX_CHANNELS {
+                warnings.push(format!(
+                    "存档恢复：{dev_label} 激活通道数超出上限 {ACTIVATION_MAX_CHANNELS}，已丢弃多余通道"
+                ));
+                break;
+            }
+            target.push(ticks);
+        }
+    } else if legacy_active_ticks > 0 {
+        target.push(legacy_active_ticks);
+    }
+}
+
 /// 校验并恢复设备配方加工通道，剔除不再属于候选配方的非法通道及超限通道。
 fn restore_channels(
     target: &mut Vec<ActiveChannel>,
@@ -609,6 +661,7 @@ fn restore_channels(
         target.push(ActiveChannel {
             recipe: ch.recipe,
             remaining_ticks: remaining,
+            output_branch: ch.output_branch,
         });
     }
 }
@@ -798,6 +851,7 @@ mod tests {
             tick: 100,
             power_outage: false,
             consecutive_blackout_ticks: 0,
+            rng_state: None,
             quotas: BTreeMap::from([(
                 ItemId::OriginiumOre,
                 QuotaSnapshot {
@@ -825,11 +879,13 @@ mod tests {
                     outputs: Vec::new(),
                     activation: Vec::new(),
                     active_ticks: 20,
+                    activation_channels: Vec::new(),
                     active_emission: None,
                     channels: vec![ActiveChannelSnapshot {
                         // 水泵抽水配方不属于精炼炉，应被清理
                         recipe: RecipeId::PumpCleanWater,
                         remaining_ticks: 10,
+                        output_branch: None,
                     }],
                     out_cursor: 99,
                     port_cooldowns: vec![99],
@@ -843,6 +899,7 @@ mod tests {
                     outputs: Vec::new(),
                     activation: Vec::new(),
                     active_ticks: 0,
+                    activation_channels: Vec::new(),
                     active_emission: None,
                     channels: Vec::new(),
                     out_cursor: 0,

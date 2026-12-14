@@ -1,34 +1,13 @@
 # TODO — 当前执行清单
 
-> 只记“还要做什么、按什么次序做”。完整审计明细见 `HANDOVER.md`，设计说明见 `docs/design/`。
+> 只记“还要做什么、按什么次序做”。完整审计与进展见 `HANDOVER.md`，设计说明见 `docs/design/`。
 > 每轮推进后更新；完成的事项压成一行，不再逐条归档。
 
 最后更新：2026-12-14
 
 ---
 
-## 一、下一批优先：Rust 后端、仿真与工程债务（Batch 2）
-
-### P. `aic-sim` 仿真正确性（影响存档可续跑与物理规则）
-
-- [ ] **P1 储罐与暗管存档往返**：储液/储气罐恢复不再按固态过滤清空，并补运行时物态校验（液罐拒气、气罐拒液）；暗管运行/外部源/恢复统一 8 槽口径
-- [ ] **P2 断电终止拍与关闭热能池**：断电终止拍先判供电再发区域资源（避免 `tick` 未自增却双发资源）；`current_power_generation` 跳过 `disabled` 热能池；断电/禁用环境发射器停止生效
-- [ ] **P3 静默丢料与校验边界**：暗管搬运/外部源、机器产物写入（含 `max_output_slots` 预检）、反应釜多新产物槽位累加预检；校验接入区域/基地 `building_limits` 与 `u16` 防溢出检查，配套回归测试
-
-### R. `aic-blueprint` 与 `aic-planner` 正确性
-
-- [ ] **R1 蓝图旋转与抓取修复**：修复 `Blueprint::rotate_cw`（同时旋转 `placement.rot` 与多格矩形占地）及 `capture` 地面/高架管道同格 ID 覆盖，补充非 4×90° 回归测试
-- [ ] **R2 规划器收敛与规则一致性**：外层 32 轮不收敛返回错误；环境维持遵守 `disabled_recipes` 与 `building_limits`；显式 `recipe_overrides` 不被副产专属短路；修正极小正目标阈值与共享腔室 BOM `ceil`
-
-### Q. `aic-server`、`aic-data`、`desktop` 与工程基建
-
-- [ ] **Q1 服务端边界收口**：`/api/blueprints` 按地区错误隔离不再整体 500；蓝图解析/校验移入 `spawn_blocking` 并按 mtime 缓存与返回 `layout_rev`；收紧 CORS 并去除 404 本机绝对路径泄漏
-- [ ] **Q2 数据热路径与 CLI 修复**：`CATALOG.item/building/recipe` 改用 `index()` 做 $O(1)$ 查找；修正 `aic-cli` 把 `Some(0.0)` 资源上限误显为“不限”的 Bug；评估 `ts-rs` 自动生成前端 TS 类型
-- [ ] **Q3 桌面壳与工作区工程化**：消除 `desktop/tauri.conf.json` 重复打包 `web/dist`；`Cargo.toml` 统一 `[workspace.dependencies]`（消除 `serde` 版本漂移）；将 `catalog-check` 接入 `just check`
-
----
-
-## 二、前端产品深化（Batch 3+）
+## 一、下一阶段：产品能力深化
 
 ### D. 蓝图库与编辑器深化
 
@@ -50,11 +29,21 @@
 
 ---
 
-## 三、刚完成（Batch 1 前端全量清债与体验精修）
+## 二、遗留低优架构项（按需排期）
 
-- 2026-12-14 前端架构收口与体验精修：
-  - 基于后端永驻统一路由（`/`、`/blueprints`、`/blueprints/:region/:zone`、`/gallery`、`/settings`）与共享 `PageHeader`（左上角返回锚点统一对齐）
-  - 重做地平线风格全屏磁贴 `MainMenuOverlay`，接入 `@radix-ui/react-dialog` / `@radix-ui/react-popover` 替换全部手写弹层，建立统一 motion token 与全局 `prefers-reduced-motion`
-  - 蓝图库与图鉴右侧侧边栏改为永远常驻且默认不自动选首项，新增工业终端待机空态 `PanelEmptyState`
-  - 拆分 `workspaceStore` 为 `galleryStore` + `blueprintViewStore`；修复 `blueprintStore` 并发加载与刷新竞态、刷新假成功、快捷键修饰键与 `pipeFocus` 串扰、`BuildingRecipeSection` 模式过滤、`geometry.ts` 索引与越界回绕、`TopDownViewport` 悬停整层重建/WebGL 异常兜底与画布 HUD 遥测（坐标/角度/缩放）
-  - 统一 `BuildingIcon` 防裂图并恢复 5 个磁盘已有建筑图标；消除 `<aside>` 嵌套、接通 BOM 与建筑头实体弹窗跳转、迁移 `PathDetail` 至 `KVGrid`；新增全局 `ErrorBoundary` 与 `ViewportGuard`；清理废弃依赖与死代码，补齐 `types.ts` 漂移字段
+- [ ] **T1 类型自动生成（`ts-rs`）**：评估用 `ts-rs` 从 Rust 自动生成 `web/src/domain/types.ts` 并纳入 `just check`
+- [ ] **T2 布局/拓扑单源化**：等未来服务端实时会话落地时，由服务端随 `layout_rev` 下发编译后的连通结果，收掉前端复刻实现
+- [ ] **T3 规划器共享腔室离散上限**：多配方共享反应釜腔室时的 BOM `ceil` 与连续/离散上限进一步对齐
+- [ ] **T4 桌面打包与 CI**：核对 `desktop/tauri.conf.json` 静态产物双份体积与 GitHub Actions CI 配置
+
+---
+
+## 三、刚完成（Batch 1 & Batch 2 全量清债）
+
+- 2026-12-14 **Batch 2（Rust 后端、仿真、规划器、游戏数据实机对齐与工程债全清）**：
+  - `aic-sim`：修复储液/储气罐存档恢复清空与运行时物态校验；暗管对齐实机（单端 500 容量、1 种流体/气体）；实现激活口 5 路并行 10s 消耗通道（`6~30/min`，不限速空烧 30/min）；新增数据驱动 `SimOptions::stochastic_seed` 支持辉铜气 50/50 真实概率分支压测与无损断点续跑；修复断电终止拍、关闭热能池发电、断电发射器残留、暗管/机器/反应釜静默丢料与 `building_limits`/`u16` 校验，补全回归测试
+  - `aic-data` & `docs/game`：补齐水驱矿机 `清水 x1` 输入、净水节点 `30 污水 → 1 壤晶废液` 配方、`2阶阵列·衡`（80% + 20% 返料）与暗管 `PlacementScope::Both`；四号谷地总仓上限改 `80,000`；移除 `max_pipe_logistics` 强校验并在文档保留参考记号；`CATALOG` 热路径改 `OnceLock` $O(1)$ 索引并同步修正全部文档口径
+  - `aic-blueprint`：修复 `rotate_cw` 同步更新 `placement.rot` 与多格占地矩形变换；修复 `capture`/`from_factory` 暗管与高架物流件同格 ID 覆盖，补全 90°/180°/270° 回归测试
+  - `aic-planner`：外层 32 轮不收敛返回 `CycleNotConverged`；环境维持遵守 `disabled_recipes` 与 `building_limits`；显式 `recipe_overrides` 不被副产专属短路；增加最小正目标速率校验；清理死错误变体并补回归测试
+  - `aic-server` / `aic-cli` / 工程：服务端实现 `/api/blueprints` 地区错误隔离、mtime/`layout_rev` 缓存、`spawn_blocking`、回环 CORS 收紧与去路径泄漏（前端蓝图库同步展示单区降级错误）；修复 `aic-cli` `0.0` 资源上限误显“不限”与溢出检查；`Cargo.toml` 统一 `[workspace.dependencies]`，`desktop` 修复空 `AIC_DATA_DIR`
+- 2026-12-14 **Batch 1（前端全量清债与体验精修）**：统一路由与 `PageHeader`、地平线磁贴主菜单、Radix Dialog/Popover 与 motion token、常驻侧栏待机空态、状态拆分与渲染性能修复

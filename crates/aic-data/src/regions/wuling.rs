@@ -26,7 +26,6 @@ pub const BASES: &[BaseAreaDef] = &[
             max_sources: Some(2),
             max_segments: Some(25),
         },
-        max_pipe_logistics: Some(128),
         building_limits: &[],
     },
     BaseAreaDef {
@@ -43,7 +42,6 @@ pub const BASES: &[BaseAreaDef] = &[
             max_sources: Some(2),
             max_segments: Some(12),
         },
-        max_pipe_logistics: Some(64),
         building_limits: &[],
     },
     BaseAreaDef {
@@ -60,7 +58,6 @@ pub const BASES: &[BaseAreaDef] = &[
             max_sources: Some(2),
             max_segments: Some(12),
         },
-        max_pipe_logistics: Some(64),
         building_limits: &[],
     },
     BaseAreaDef {
@@ -77,7 +74,6 @@ pub const BASES: &[BaseAreaDef] = &[
             max_sources: Some(2),
             max_segments: Some(12),
         },
-        max_pipe_logistics: Some(64),
         building_limits: &[],
     },
     BaseAreaDef {
@@ -94,7 +90,6 @@ pub const BASES: &[BaseAreaDef] = &[
             max_sources: Some(3),
             max_segments: Some(35),
         },
-        max_pipe_logistics: Some(96),
         building_limits: &[],
     },
 ];

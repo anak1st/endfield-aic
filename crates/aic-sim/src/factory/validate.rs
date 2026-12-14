@@ -135,7 +135,9 @@ pub fn factory_validate(
         }
 
         let [x0, y0] = b.pos;
-        if x0 + fw > bw || y0 + fh > bh {
+        if x0.checked_add(fw).is_none_or(|x1| x1 > bw)
+            || y0.checked_add(fh).is_none_or(|y1| y1 > bh)
+        {
             issues.error(
                 IssueCode::Boundary,
                 &[b.pos],
@@ -153,7 +155,10 @@ pub fn factory_validate(
         };
         for dx in 0..fw {
             for dy in 0..fh {
-                let cell = (x0 + dx, y0 + dy);
+                let (Some(cx), Some(cy)) = (x0.checked_add(dx), y0.checked_add(dy)) else {
+                    continue;
+                };
+                let cell = (cx, cy);
                 if let Some((prev_kind, prev_pos)) = target_grid.get(&cell) {
                     issues.error(
                         IssueCode::Overlap,
@@ -579,25 +584,16 @@ fn validate_base_specs(
     building_counts: &BTreeMap<BuildingId, u32>,
     issues: &mut IssueSink,
 ) {
-    if let Some(limit) = base.max_pipe_logistics {
-        let pipe_logistics_count: u32 = building_counts
-            .iter()
-            .filter_map(|(&id, &cnt)| {
-                matches!(
-                    CATALOG.building(id).role,
-                    BuildingRole::Logistics {
-                        channel: PortKind::Pipe,
-                        ..
-                    }
-                )
-                .then_some(cnt)
-            })
-            .sum();
-        if pipe_logistics_count > u32::from(limit) {
+    for &(kind, limit) in base.building_limits {
+        let count = *building_counts.get(&kind).unwrap_or(&0);
+        if count > limit {
             issues.error(
                 IssueCode::Limit,
                 &[],
-                format!("管道物流功能件数量 {pipe_logistics_count} 超出基地上限 {limit}"),
+                format!(
+                    "{}数量 {count} 超出基地上限 {limit}",
+                    CATALOG.building(kind).name
+                ),
             );
         }
     }
@@ -644,9 +640,9 @@ fn validate_fixed_perimeter_bus(
                 let aligned = edges.iter().any(|&edge| {
                     let flush = match edge {
                         Direction::North => y0 == 0 && fh == 1,
-                        Direction::South => y0 + fh == base.height && fh == 1,
+                        Direction::South => y0.checked_add(fh) == Some(base.height) && fh == 1,
                         Direction::West => x0 == 0 && fw == 1,
-                        Direction::East => x0 + fw == base.width && fw == 1,
+                        Direction::East => x0.checked_add(fw) == Some(base.width) && fw == 1,
                     };
                     flush && port_dir == edge.opposite()
                 });
@@ -716,14 +712,18 @@ fn validate_buildable_bus(
             BuildingId::WarehouseBusSource => {
                 for dx in 0..fw {
                     for dy in 0..fh {
-                        source_cells.insert((x0 + dx, y0 + dy));
+                        if let (Some(cx), Some(cy)) = (x0.checked_add(dx), y0.checked_add(dy)) {
+                            source_cells.insert((cx, cy));
+                        }
                     }
                 }
             }
             BuildingId::WarehouseBusSegment => {
                 for dx in 0..fw {
                     for dy in 0..fh {
-                        segment_cells.insert((x0 + dx, y0 + dy));
+                        if let (Some(cx), Some(cy)) = (x0.checked_add(dx), y0.checked_add(dy)) {
+                            segment_cells.insert((cx, cy));
+                        }
                     }
                 }
                 segment_instances.push((b.pos, fw, fh));

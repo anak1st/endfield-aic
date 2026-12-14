@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use aic_data::{
-    BuildingId, BuildingMode, EnvironmentEmission, EnvironmentKind, ItemId, PortFlow, PortKind,
+    BuildingId, EnvironmentEmission, EnvironmentKind, ItemId, ItemMatter, PortFlow, PortKind,
     ProjectionKind, RecipeId, RegionId,
 };
 use serde::{Deserialize, Serialize};
@@ -135,8 +135,6 @@ pub struct CompiledPort {
 pub enum DeviceBehavior {
     /// 常规单通道生产设备（独立输入/输出缓存，按候选配方白名单收料）。
     Machine {
-        /// 当前实例生效的运行模式。
-        mode: BuildingMode,
         /// 该设备在此模式下可自动执行的候选配方列表（环境依赖优先、多原料优先）。
         candidate_recipes: Vec<RecipeId>,
         /// 允许送入常规输入口的物品白名单（按 `ItemId::index()` 索引）。
@@ -171,10 +169,6 @@ pub enum DeviceBehavior {
         maintenance_recipes: Vec<RecipeId>,
         /// 允许送入激活口的气体白名单（按 `ItemId::index()` 索引）。
         accepted_gases: [bool; ItemId::COUNT],
-        /// 投影槽位相位配置（非投影类发射器为空）。
-        projections: Vec<ProjectionKind>,
-        /// 激活缓存单槽堆叠上限。
-        slot_cap: u32,
     },
     /// 燃料热能发电站（接收可燃燃料并按对应发电配方动态发电）。
     ThermalGenerator {
@@ -194,10 +188,10 @@ pub enum DeviceBehavior {
     },
     /// 仓库存货口（将输入的固态物品直接写入地区共享总仓）。
     WarehouseLoader,
-    /// 协议储存箱（本地多槽缓存；无线模式下按周期上传滞留积压件，关闭电源仍允许传送带直通）。
+    /// 协议储存箱与储液/储气罐（本地多槽缓存；无线模式下按周期上传滞留积压件，按物态过滤入库）。
     ProtocolStash {
-        /// 是否连接了至少一条输出路径。
-        has_connected_output: bool,
+        /// 允许存放的物品物态（储存箱为固态，储液罐为液态，储气罐为气态）。
+        accepted_matter: ItemMatter,
         /// 是否允许按周期无线上传至总仓（需通电、未手动关闭且未启用仓储模式）。
         can_upload: bool,
         /// 本地独立缓存槽数量。

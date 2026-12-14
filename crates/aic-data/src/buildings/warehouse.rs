@@ -204,7 +204,7 @@ pub const WAREHOUSE_BUILDINGS: &[BuildingDef] = &[
         role: BuildingRole::Conduit {
             flow: ConduitFlow::Inlet,
         },
-        placement: PlacementScope::Field,
+        placement: PlacementScope::Both,
         ports: PORTS_3X3_CONDUIT_IN,
         ranges: &[],
     },
@@ -221,7 +221,7 @@ pub const WAREHOUSE_BUILDINGS: &[BuildingDef] = &[
         role: BuildingRole::Conduit {
             flow: ConduitFlow::Outlet,
         },
-        placement: PlacementScope::Field,
+        placement: PlacementScope::Both,
         ports: PORTS_3X3_CONDUIT_OUT,
         ranges: &[],
     },
@@ -238,7 +238,7 @@ pub const WAREHOUSE_BUILDINGS: &[BuildingDef] = &[
         role: BuildingRole::Conduit {
             flow: ConduitFlow::Inlet,
         },
-        placement: PlacementScope::Field,
+        placement: PlacementScope::Both,
         ports: PORTS_3X5_CONDUIT_IN,
         ranges: &[],
     },
@@ -255,7 +255,7 @@ pub const WAREHOUSE_BUILDINGS: &[BuildingDef] = &[
         role: BuildingRole::Conduit {
             flow: ConduitFlow::Outlet,
         },
-        placement: PlacementScope::Field,
+        placement: PlacementScope::Both,
         ports: PORTS_3X5_CONDUIT_OUT,
         ranges: &[],
     },

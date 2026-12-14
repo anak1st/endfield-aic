@@ -297,10 +297,12 @@ pub fn parse_duration_secs(raw: &str) -> Result<u64, String> {
     let s = raw.trim();
     if let Some(m) = s.strip_suffix('m') {
         let v: u64 = m.parse().map_err(|_| format!("非法时长：{raw}"))?;
-        Ok(v * 60)
+        v.checked_mul(60)
+            .ok_or_else(|| format!("时长数值溢出：{raw}"))
     } else if let Some(h) = s.strip_suffix('h') {
         let v: u64 = h.parse().map_err(|_| format!("非法时长：{raw}"))?;
-        Ok(v * 3600)
+        v.checked_mul(3600)
+            .ok_or_else(|| format!("时长数值溢出：{raw}"))
     } else if let Some(sec) = s.strip_suffix('s') {
         sec.parse().map_err(|_| format!("非法时长：{raw}"))
     } else {

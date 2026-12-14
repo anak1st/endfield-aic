@@ -78,7 +78,6 @@ export function makeBase(
     height,
     outer_ring: 0,
     warehouse_bus: { FixedPerimeter: { edges: [] } },
-    max_pipe_logistics: null,
     building_limits: [],
     ...overrides,
   };

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use aic_data::CATALOG;
+use aic_data::{BuildingRole, CATALOG};
 use aic_sim::factory::{BaseFactory, BuildingPlacement, rotate_footprint};
 
 use crate::model::{
@@ -45,6 +45,7 @@ impl Blueprint {
         let pos_to_id = selected
             .iter()
             .enumerate()
+            .filter(|(_, b)| matches!(CATALOG.building(b.kind).role, BuildingRole::Conduit { .. }))
             .map(|(index, b)| (b.pos, building_id(index)))
             .collect::<BTreeMap<_, _>>();
 
@@ -89,6 +90,7 @@ impl Blueprint {
             .buildings
             .iter()
             .enumerate()
+            .filter(|(_, b)| matches!(CATALOG.building(b.kind).role, BuildingRole::Conduit { .. }))
             .map(|(index, b)| (b.pos, building_id(index)))
             .collect::<BTreeMap<_, _>>();
 

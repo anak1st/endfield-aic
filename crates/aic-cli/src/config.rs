@@ -120,7 +120,9 @@ pub fn load_plan_scenario(path: &Path) -> Result<PlanRequest> {
         if lim < 0 {
             req.building_limit_overrides.insert(b, None);
         } else {
-            req.building_limit_overrides.insert(b, Some(lim as u32));
+            let cap = u32::try_from(lim)
+                .with_context(|| format!("建筑「{bk}」上限超出有效范围：{lim}"))?;
+            req.building_limit_overrides.insert(b, Some(cap));
         }
     }
 

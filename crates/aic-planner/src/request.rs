@@ -226,11 +226,16 @@ pub(crate) struct EffectiveRules {
     pub external_inputs: BTreeSet<ItemId>,
     /// 仅作为其他配方副产物出现、无独立主生产路线的物品集合。
     pub byproduct_only_items: BTreeSet<ItemId>,
+    /// 当前地区和禁用规则下允许执行的底层原子配方集合。
+    pub allowed_atomic: BTreeSet<RecipeId>,
     /// 全量已注册的工艺单元字典（原子 + 内置组合 + 用户自定义组合）。
     pub processes: BTreeMap<ProcessId, ProcessDef>,
     /// 每个物品合并后的最终有序候选工艺列表。
     pub candidates_by_item: BTreeMap<ItemId, Vec<ProcessId>>,
 }
+
+/// 规划请求可接受的最小正目标速率（避免低于求解精度被静默吞成空报告）。
+const MIN_TARGET_RATE: f64 = 1e-4;
 
 impl EffectiveRules {
     /// 校验请求并与 `aic-data` 默认规则合并，构建确定性规划规则上下文。
@@ -239,7 +244,7 @@ impl EffectiveRules {
             return Err(PlanError::EmptyTargets);
         }
         for target in &request.targets {
-            if !target.rate_per_min.is_finite() || target.rate_per_min <= 0.0 {
+            if !target.rate_per_min.is_finite() || target.rate_per_min < MIN_TARGET_RATE {
                 return Err(PlanError::InvalidTargetRate {
                     item: CATALOG.item(target.item).name,
                     rate: target.rate_per_min,
@@ -247,7 +252,7 @@ impl EffectiveRules {
             }
         }
         for (&item, &rate) in &request.production_targets {
-            if !rate.is_finite() || rate <= 0.0 {
+            if !rate.is_finite() || rate < MIN_TARGET_RATE {
                 return Err(PlanError::InvalidTargetRate {
                     item: CATALOG.item(item).name,
                     rate,
@@ -406,6 +411,7 @@ impl EffectiveRules {
             }
 
             let before = allowed_atomic.len();
+            let snapshot_allowed = allowed_atomic.clone();
             allowed_atomic.retain(|&rid| {
                 let r = CATALOG.recipe(rid);
                 let inputs_ok = r.inputs.iter().all(|i| producible.contains(&i.item));
@@ -416,7 +422,18 @@ impl EffectiveRules {
                 let env_ok = match r.environment {
                     Some(env) => {
                         let emitter = CATALOG.building(env.emitter);
-                        region_def.supports_pipes || emitter.modes.contains(&BuildingMode::Normal)
+                        let cap_ok = building_limits.get(&env.emitter).is_none_or(|&lim| lim > 0);
+                        let pipe_ok = region_def.supports_pipes
+                            || emitter.modes.contains(&BuildingMode::Normal);
+                        let maint_ok = snapshot_allowed.iter().any(|&mid| {
+                            let mr = CATALOG.recipe(mid);
+                            mr.buildings.contains(&env.emitter)
+                                && mr
+                                    .kind
+                                    .emitted_environment()
+                                    .is_some_and(|em| em.satisfies(env.kind))
+                        });
+                        cap_ok && pipe_ok && maint_ok
                     }
                     None => true,
                 };
@@ -440,10 +457,12 @@ impl EffectiveRules {
             .map(|(pid, _)| pid.clone())
             .collect();
 
-        // 5. 识别“仅由其他配方副产产生、无独立主生产配方”的物品集合。
+        // 5. 识别“仅由其他配方副产产生、无独立主生产配方”的物品集合（用户显式覆写时不短路）。
         let mut byproduct_only_items = BTreeSet::new();
         for &item in ItemId::ALL {
-            if request.external_inputs.contains(&item) {
+            if request.external_inputs.contains(&item)
+                || request.recipe_overrides.contains_key(&item)
+            {
                 continue;
             }
             let producers: Vec<&RecipeDef> = allowed_atomic
@@ -500,6 +519,7 @@ impl EffectiveRules {
             resource_limits,
             external_inputs: request.external_inputs.clone(),
             byproduct_only_items,
+            allowed_atomic,
             processes,
             candidates_by_item,
         })

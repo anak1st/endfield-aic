@@ -65,7 +65,10 @@ fn resolve_data_dir(resource_dir: Option<&Path>, app_data_dir: Option<&Path>) ->
         .map(|r| r.join("blueprints"))
         .filter(|p| p.is_dir());
 
-    let data_dir = if let Ok(override_dir) = env::var("AIC_DATA_DIR") {
+    let data_dir = if let Some(override_dir) = env::var("AIC_DATA_DIR")
+        .ok()
+        .filter(|v| !v.trim().is_empty())
+    {
         PathBuf::from(override_dir)
     } else if cfg!(debug_assertions) {
         repo_root
@@ -124,7 +127,7 @@ fn main() {
                 web_dir.display()
             );
 
-            let router = build_router_with_web(AppState { data_dir }, Some(web_dir));
+            let router = build_router_with_web(AppState::new(data_dir), Some(web_dir));
             tauri::async_runtime::spawn(async move {
                 match TcpListener::from_std(std_listener) {
                     Ok(listener) => {

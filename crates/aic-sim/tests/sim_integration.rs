@@ -141,12 +141,13 @@ fn simulate_wuling_graduation_hits_full_theoretical_targets() {
         csp.net_warehouse_per_min
     );
 
-    // 核验源矿与赤铜矿均精确吃满 600/min，惰气精确 39/min，沉积酸精确 6/min
+    // 核验源矿与赤铜矿均精确吃满 600/min，惰气精确 39/min；
+    // 应龙关酸气散布机未接 6/min 限流准入口，按实机激活口 5 通道并行空烧规则消耗 30/min 沉积酸。
     for (item, expected_cons) in [
         (ItemId::OriginiumOre, 600.0),
         (ItemId::CupriumOre, 600.0),
         (ItemId::Inergen, 39.0),
-        (ItemId::AcidPrecipitation, 6.0),
+        (ItemId::AcidPrecipitation, 30.0),
     ] {
         let actual = report.item_stat(item).map_or(0.0, |s| s.consumed_per_min);
         assert!(
@@ -432,4 +433,46 @@ fn warmup_only_affects_report_window_not_world_state() {
     assert_eq!(rep_with_warmup.measure_secs, 10 * 60);
     assert_eq!(save_no_warmup.warehouse, save_with_warmup.warehouse);
     assert_eq!(save_no_warmup.runtime, save_with_warmup.runtime);
+}
+
+#[test]
+fn simulate_wuling_graduation_stochastic_bright_cuprium_stays_stable() {
+    let zones = ["city", "yinglongguan", "old_dam"];
+    let blueprints: Vec<_> = zones
+        .iter()
+        .map(|&z| {
+            (
+                CATALOG.base(RegionId::Wuling, z).unwrap(),
+                load_factory("wuling", z),
+            )
+        })
+        .collect();
+    let pairs: Vec<_> = blueprints.iter().map(|(b, bp)| (*b, bp)).collect();
+
+    // 使用真实 50% 清型×2 / 50% 浊型×2 概率分支进行武陵毕业三基地联合压测（2h 稳态窗）
+    let report = region_simulate(
+        RegionId::Wuling,
+        &pairs,
+        SimOptions {
+            duration_secs: 160 * 60,
+            warmup_secs: 40 * 60,
+            warehouse_policy: FullWarehousePolicy::OutBeforeIn,
+            stochastic_seed: Some(42),
+            ..SimOptions::default()
+        },
+    )
+    .expect("武陵随机分支仿真应成功完成");
+
+    assert!(
+        report.warnings.is_empty(),
+        "随机分支稳态运行不应产生告警：{:?}",
+        report.warnings
+    );
+    let cube = report
+        .item_stat(ItemId::CupriumBrightCube)
+        .map_or(0.0, |s| s.produced_per_min);
+    assert!(
+        cube > 57.0 && cube <= 60.5,
+        "真实概率模式下辉铜亮块稳态产出应在合理波动区间内，实测 {cube:.2}/min"
+    );
 }

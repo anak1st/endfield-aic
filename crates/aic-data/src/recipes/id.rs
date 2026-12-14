@@ -14,6 +14,7 @@ define_id_enum! {
         PumpPrecipitationAcid => "pump_precipitation_acid",
         ExtractXiragen => "extract_xiragen",
         ExtractInergen => "extract_inergen",
+        PurifySewageAtNode => "purify_sewage_at_node",
 
         // 种植与采种
         PlantSandleaf => "plant_sandleaf",
@@ -207,9 +208,11 @@ define_id_enum! {
         FormLuminariteT4 => "form_luminarite_t4",
         FormTurbidariteT4 => "form_turbidarite_t4",
         FormEquiraniteT1 => "form_equiranite_t1",
+        FormEquiraniteT2 => "form_equiranite_t2",
         FormCupriumLuminT4 => "form_cuprium_lumin_t4",
         FormCupriumTurbidT4 => "form_cuprium_turbid_t4",
         FormEqupriumT1 => "form_equprium_t1",
+        FormEqupriumT2 => "form_equprium_t2",
 
         // 热能池发电
         BurnOriginiumOre => "burn_originium_ore",

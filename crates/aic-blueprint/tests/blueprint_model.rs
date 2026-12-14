@@ -162,3 +162,74 @@ fn rotation_keeps_ids_and_conduit_references() {
         before
     );
 }
+
+#[test]
+fn rotation_updates_building_rot_and_transforms_multi_cell_footprint() {
+    // 仓库取货口为 3×1（rot=0），配合 1×1 传送带位于 (0,1) 构成 3×2 包围盒
+    let blueprint = Blueprint {
+        placement: Placement {
+            buildings: vec![BlueprintBuilding {
+                id: "u0".to_string(),
+                placement: placement(BuildingId::WarehouseUnloader, [0, 0], 0),
+            }],
+            belts: vec![PathSegment {
+                dir_in: Direction::North,
+                dir_out: Direction::South,
+                pts: vec![[0, 1]],
+            }],
+            ..Default::default()
+        },
+        info: Default::default(),
+        requirements: Default::default(),
+    };
+
+    let rot90 = blueprint.rotate_cw(90).expect("90° 旋转应成功");
+    let b90 = &rot90.placement.buildings[0].placement;
+    assert_eq!(b90.rot, 90, "旋转 90° 后建筑朝向应同步更新");
+    assert_eq!(
+        b90.pos,
+        [1, 0],
+        "3×1 建筑在 3×2 包围盒顺时针转 90° 后应落于 [1,0]"
+    );
+    assert_eq!(rot90.bounds().width, 2);
+    assert_eq!(rot90.bounds().height, 3);
+
+    let rot180 = blueprint.rotate_cw(180).expect("180° 旋转应成功");
+    let b180 = &rot180.placement.buildings[0].placement;
+    assert_eq!(b180.rot, 180);
+    assert_eq!(b180.pos, [0, 1]);
+    assert_eq!(rot180.bounds().width, 3);
+    assert_eq!(rot180.bounds().height, 2);
+
+    let rot270 = blueprint.rotate_cw(270).expect("270° 旋转应成功");
+    let b270 = &rot270.placement.buildings[0].placement;
+    assert_eq!(b270.rot, 270);
+    assert_eq!(b270.pos, [0, 0]);
+    assert_eq!(rot270.bounds().width, 2);
+    assert_eq!(rot270.bounds().height, 3);
+}
+
+#[test]
+fn capture_and_from_factory_resolve_conduits_even_when_sharing_cell_with_pipe_fitting() {
+    let factory = BaseFactory {
+        buildings: vec![
+            placement(BuildingId::ConduitInlet, [2, 2], 0),
+            placement(BuildingId::PipeSplitter, [2, 2], 0),
+            placement(BuildingId::ConduitOutlet, [6, 2], 0),
+        ],
+        conduits: vec![[[2, 2], [6, 2]]],
+        ..BaseFactory::default()
+    };
+
+    let full = Blueprint::from_factory(&factory);
+    assert_eq!(
+        full.placement.conduits,
+        vec![["b0".to_string(), "b2".to_string()]]
+    );
+
+    let captured = Blueprint::capture(&factory, [0, 0, 10, 10]);
+    assert_eq!(
+        captured.placement.conduits,
+        vec![["b0".to_string(), "b2".to_string()]]
+    );
+}

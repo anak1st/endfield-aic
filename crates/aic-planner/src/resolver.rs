@@ -106,6 +106,7 @@ pub(crate) fn solve(
     let mut alloc: BTreeMap<(ItemId, ProcessId), f64> = BTreeMap::new();
     let mut extra_demands: BTreeMap<ItemId, f64> = BTreeMap::new();
     let mut auxiliary = AuxiliarySummary::default();
+    let mut outer_converged = false;
 
     for _ in 0..MAX_OUTER_ITERS {
         converge_inner(
@@ -119,14 +120,21 @@ pub(crate) fn solve(
 
         // 将全部活跃工艺（含组合配方）展开为底层原子配方台数，统一核算激活与环境消耗。
         let prod_recipe_machines = expand_to_atomic_recipe_machines(&alloc, rules);
-        let next_aux = environment::compute_auxiliary_demands(&prod_recipe_machines);
+        let next_aux = environment::compute_auxiliary_demands(&prod_recipe_machines, rules);
 
         if maps_close(&extra_demands, &next_aux.extra_demands, 1e-8) {
             auxiliary = next_aux;
+            outer_converged = true;
             break;
         }
         extra_demands = next_aux.extra_demands.clone();
         auxiliary = next_aux;
+    }
+
+    if !outer_converged {
+        return Err(PlanError::CycleNotConverged {
+            cycle: "环境维持与激活消耗外层迭代在 32 轮内未收敛".to_string(),
+        });
     }
 
     let snapshot = single_pass(

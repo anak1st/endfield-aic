@@ -1,7 +1,27 @@
 use crate::buildings::{BuildingId, BuildingMode};
 use crate::common::{GameVersion, ItemAmount};
 use crate::items::ItemId;
-use crate::recipes::{EnvironmentKind, EnvironmentRequirement, RecipeDef, RecipeId, RecipeKind};
+use crate::recipes::{
+    EnvironmentKind, EnvironmentRequirement, OutputBranch, RecipeDef, RecipeId, RecipeKind,
+};
+
+/// 辉铜气离散仿真真实概率分支（50% 清型 ×2 / 50% 浊型 ×2）。
+pub const BRIGHT_CUPRIUM_GAS_BRANCHES: &[OutputBranch] = &[
+    OutputBranch {
+        weight: 1,
+        outputs: &[ItemAmount {
+            item: ItemId::CupriumBrightGasClear,
+            amount: 2.0,
+        }],
+    },
+    OutputBranch {
+        weight: 1,
+        outputs: &[ItemAmount {
+            item: ItemId::CupriumBrightGasTurbid,
+            amount: 2.0,
+        }],
+    },
+];
 
 /// 气体反应炉配方（共 2 条，按版本 v1.4 → v1.7 顺序排列）。
 pub const RECIPES: &[RecipeDef] = &[

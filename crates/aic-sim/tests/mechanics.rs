@@ -813,3 +813,555 @@ fn validate_enforces_port_slots_field_roles_and_region_bus_rules() {
         v3.errors
     );
 }
+
+/// 回归测试：储液罐/储气罐存档恢复保留液/气内容并拒绝错误物态；暗管恢复按实机规则保留 1 种、上限 500 缓存。
+#[test]
+fn tank_and_conduit_save_roundtrip_preserves_matter_and_conduit_cap() {
+    use aic_data::ItemMatter;
+    use aic_sim::save::{
+        DeviceSnapshot, RegionSave, SAVE_FORMAT_VERSION, SlotSnapshot, WorldSnapshot,
+    };
+
+    let liquid = CATALOG
+        .items()
+        .find(|it| it.matter() == ItemMatter::Liquid)
+        .expect("应存在液态物品")
+        .id;
+    let gas = CATALOG
+        .items()
+        .find(|it| it.matter() == ItemMatter::Gas)
+        .expect("应存在气态物品")
+        .id;
+
+    let mut bases = BTreeMap::new();
+    bases.insert(
+        "yinglongguan".to_string(),
+        BaseFactory {
+            buildings: vec![
+                place(BuildingId::TankLiquid, [0, 0]),
+                place(BuildingId::TankGas, [6, 0]),
+                place(BuildingId::ConduitInlet, [12, 0]),
+            ],
+            ..BaseFactory::default()
+        },
+    );
+
+    let runtime = WorldSnapshot {
+        tick: 10,
+        power_outage: false,
+        consecutive_blackout_ticks: 0,
+        rng_state: None,
+        quotas: BTreeMap::new(),
+        nodes: Vec::new(),
+        devices: vec![
+            DeviceSnapshot {
+                zone: "yinglongguan".to_string(),
+                kind: BuildingId::TankLiquid,
+                pos: [0, 0],
+                inputs: vec![
+                    SlotSnapshot {
+                        item: liquid,
+                        count: 120,
+                    },
+                    SlotSnapshot {
+                        item: gas,
+                        count: 10,
+                    },
+                ],
+                outputs: Vec::new(),
+                activation: Vec::new(),
+                channels: Vec::new(),
+                active_ticks: 0,
+                activation_channels: Vec::new(),
+                active_emission: None,
+                out_cursor: 0,
+                port_cooldowns: Vec::new(),
+            },
+            DeviceSnapshot {
+                zone: "yinglongguan".to_string(),
+                kind: BuildingId::TankGas,
+                pos: [6, 0],
+                inputs: vec![SlotSnapshot {
+                    item: gas,
+                    count: 80,
+                }],
+                outputs: Vec::new(),
+                activation: Vec::new(),
+                channels: Vec::new(),
+                active_ticks: 0,
+                activation_channels: Vec::new(),
+                active_emission: None,
+                out_cursor: 0,
+                port_cooldowns: Vec::new(),
+            },
+            DeviceSnapshot {
+                zone: "yinglongguan".to_string(),
+                kind: BuildingId::ConduitInlet,
+                pos: [12, 0],
+                inputs: vec![
+                    SlotSnapshot {
+                        item: liquid,
+                        count: 350,
+                    },
+                    SlotSnapshot {
+                        item: gas,
+                        count: 20,
+                    },
+                ],
+                outputs: Vec::new(),
+                activation: Vec::new(),
+                channels: Vec::new(),
+                active_ticks: 0,
+                activation_channels: Vec::new(),
+                active_emission: None,
+                out_cursor: 0,
+                port_cooldowns: Vec::new(),
+            },
+        ],
+        formations: Vec::new(),
+    };
+
+    let save = RegionSave {
+        version: SAVE_FORMAT_VERSION,
+        region: RegionId::Wuling,
+        warehouse: BTreeMap::new(),
+        bases,
+        runtime: Some(runtime),
+    };
+
+    let (_report, next_save) = save
+        .simulate(SimOptions {
+            duration_secs: 1,
+            warmup_secs: 0,
+            power_mode: PowerMode::Infinite,
+            ..SimOptions::default()
+        })
+        .expect("含储罐与暗管快照的存档应可正常续跑");
+
+    let snap = next_save.runtime.expect("续跑后应产出新快照");
+    let liquid_tank = snap
+        .devices
+        .iter()
+        .find(|d| d.kind == BuildingId::TankLiquid)
+        .expect("应保留储液罐运行态");
+    assert_eq!(
+        liquid_tank.inputs,
+        vec![SlotSnapshot {
+            item: liquid,
+            count: 120
+        }],
+        "储液罐应完整保留液态物品并丢弃非法混入的气态物品"
+    );
+
+    let gas_tank = snap
+        .devices
+        .iter()
+        .find(|d| d.kind == BuildingId::TankGas)
+        .expect("应保留储气罐运行态");
+    assert_eq!(
+        gas_tank.inputs,
+        vec![SlotSnapshot {
+            item: gas,
+            count: 80
+        }],
+        "储气罐应完整保留气态物品"
+    );
+
+    let conduit = snap
+        .devices
+        .iter()
+        .find(|d| d.kind == BuildingId::ConduitInlet)
+        .expect("应保留暗管运行态");
+    assert_eq!(
+        conduit.inputs,
+        vec![SlotSnapshot {
+            item: liquid,
+            count: 350
+        }],
+        "暗管恢复应保留单种流体且支持 500 容量，丢弃超出单槽限制的第 2 种流体"
+    );
+}
+
+/// 回归测试：断电终止拍不提前补给地区资源，且被手动关闭的热能池不再计入发电功率。
+#[test]
+fn blackout_termination_does_not_grant_resources_and_disabled_thermal_yields_zero_power() {
+    use aic_sim::save::{
+        ActiveChannelSnapshot, DeviceSnapshot, RegionSave, SAVE_FORMAT_VERSION, WorldSnapshot,
+    };
+
+    // 1. tick == 0 严格电网下无热能池立即断电中止，不得提前发放 10s 地区矿产。
+    let mut bases = BTreeMap::new();
+    bases.insert(
+        "yinglongguan".to_string(),
+        BaseFactory {
+            buildings: vec![
+                place(BuildingId::ReactorCrucibleExpanded, [0, 0]),
+                place(BuildingId::ReactorCrucibleExpanded, [7, 0]),
+                place(BuildingId::ReactorCrucibleExpanded, [14, 0]),
+            ],
+            ..BaseFactory::default()
+        },
+    );
+    let save = RegionSave {
+        version: SAVE_FORMAT_VERSION,
+        region: RegionId::Wuling,
+        warehouse: BTreeMap::new(),
+        bases,
+        runtime: None,
+    };
+    let (report, next_save) = save
+        .simulate(SimOptions {
+            duration_secs: 60,
+            warmup_secs: 0,
+            power_mode: PowerMode::Strict,
+            ..SimOptions::default()
+        })
+        .expect("断电中止应返回诊断报告");
+    assert!(report.terminated_by_blackout, "应触发立即断电中止");
+    assert_eq!(report.duration_secs, 0, "断电终止拍不应推进仿真时长");
+    assert!(
+        next_save.warehouse.is_empty(),
+        "断电终止拍不得提前向总仓发放 10 秒地区矿产：{:?}",
+        next_save.warehouse
+    );
+
+    // 2. 手动关闭的燃烧中热能池不再发电，仍应触发断电中止。
+    let mut disabled_bank = place(BuildingId::ThermalBank, [22, 0]);
+    disabled_bank.disabled = true;
+    let mut bases2 = BTreeMap::new();
+    bases2.insert(
+        "yinglongguan".to_string(),
+        BaseFactory {
+            buildings: vec![
+                place(BuildingId::ReactorCrucibleExpanded, [0, 0]),
+                place(BuildingId::ReactorCrucibleExpanded, [7, 0]),
+                place(BuildingId::ReactorCrucibleExpanded, [14, 0]),
+                disabled_bank,
+            ],
+            ..BaseFactory::default()
+        },
+    );
+    let burning_recipe = CATALOG
+        .recipes()
+        .find(|r| r.buildings.contains(&BuildingId::ThermalBank))
+        .expect("应存在热能池发电配方")
+        .id;
+    let save2 = RegionSave {
+        version: SAVE_FORMAT_VERSION,
+        region: RegionId::Wuling,
+        warehouse: BTreeMap::new(),
+        bases: bases2,
+        runtime: Some(WorldSnapshot {
+            tick: 0,
+            power_outage: false,
+            consecutive_blackout_ticks: 0,
+            rng_state: None,
+            quotas: BTreeMap::new(),
+            nodes: Vec::new(),
+            devices: vec![DeviceSnapshot {
+                zone: "yinglongguan".to_string(),
+                kind: BuildingId::ThermalBank,
+                pos: [22, 0],
+                inputs: Vec::new(),
+                outputs: Vec::new(),
+                activation: Vec::new(),
+                channels: vec![ActiveChannelSnapshot {
+                    recipe: burning_recipe,
+                    remaining_ticks: 20,
+                    output_branch: None,
+                }],
+                active_ticks: 0,
+                activation_channels: Vec::new(),
+                active_emission: None,
+                out_cursor: 0,
+                port_cooldowns: Vec::new(),
+            }],
+            formations: Vec::new(),
+        }),
+    };
+    let (report2, _) = save2
+        .simulate(SimOptions {
+            duration_secs: 30,
+            warmup_secs: 0,
+            power_mode: PowerMode::Strict,
+            ..SimOptions::default()
+        })
+        .expect("关闭热能池测试应正常结束");
+    assert!(
+        report2.terminated_by_blackout,
+        "关闭的热能池不应继续发电维持超载电网"
+    );
+}
+
+/// 回归测试：暗管出口已被另一种流体占位时不扣除入口流体，避免静默丢料。
+#[test]
+fn conduit_transfer_does_not_drop_items_when_outlet_slots_full() {
+    use aic_sim::save::{
+        DeviceSnapshot, RegionSave, SAVE_FORMAT_VERSION, SlotSnapshot, WorldSnapshot,
+    };
+
+    let mut bases = BTreeMap::new();
+    bases.insert(
+        "yinglongguan".to_string(),
+        BaseFactory {
+            buildings: vec![
+                place(BuildingId::ConduitInlet, [0, 0]),
+                place(BuildingId::ConduitOutlet, [4, 0]),
+            ],
+            conduits: vec![[[0, 0], [4, 0]]],
+            ..BaseFactory::default()
+        },
+    );
+    let fluids: Vec<ItemId> = CATALOG
+        .items()
+        .filter(|it| {
+            matches!(
+                it.matter(),
+                aic_data::ItemMatter::Liquid | aic_data::ItemMatter::Gas
+            )
+        })
+        .take(2)
+        .map(|it| it.id)
+        .collect();
+    assert!(fluids.len() >= 2, "目录应至少有 2 种非固态物品");
+    let (fluid_a, fluid_b) = (fluids[0], fluids[1]);
+
+    let save = RegionSave {
+        version: SAVE_FORMAT_VERSION,
+        region: RegionId::Wuling,
+        warehouse: BTreeMap::new(),
+        bases,
+        runtime: Some(WorldSnapshot {
+            tick: 0,
+            power_outage: false,
+            consecutive_blackout_ticks: 0,
+            rng_state: None,
+            quotas: BTreeMap::new(),
+            nodes: Vec::new(),
+            devices: vec![
+                DeviceSnapshot {
+                    zone: "yinglongguan".to_string(),
+                    kind: BuildingId::ConduitInlet,
+                    pos: [0, 0],
+                    inputs: vec![SlotSnapshot {
+                        item: fluid_b,
+                        count: 5,
+                    }],
+                    outputs: Vec::new(),
+                    activation: Vec::new(),
+                    channels: Vec::new(),
+                    active_ticks: 0,
+                    activation_channels: Vec::new(),
+                    active_emission: None,
+                    out_cursor: 0,
+                    port_cooldowns: Vec::new(),
+                },
+                DeviceSnapshot {
+                    zone: "yinglongguan".to_string(),
+                    kind: BuildingId::ConduitOutlet,
+                    pos: [4, 0],
+                    inputs: vec![SlotSnapshot {
+                        item: fluid_a,
+                        count: 10,
+                    }],
+                    outputs: Vec::new(),
+                    activation: Vec::new(),
+                    channels: Vec::new(),
+                    active_ticks: 0,
+                    activation_channels: Vec::new(),
+                    active_emission: None,
+                    out_cursor: 0,
+                    port_cooldowns: Vec::new(),
+                },
+            ],
+            formations: Vec::new(),
+        }),
+    };
+
+    let (_report, next_save) = save
+        .simulate(SimOptions {
+            duration_secs: 2,
+            warmup_secs: 0,
+            power_mode: PowerMode::Infinite,
+            ..SimOptions::default()
+        })
+        .expect("暗管出口占位仿真应正常完成");
+
+    let snap = next_save.runtime.unwrap();
+    let inlet = snap
+        .devices
+        .iter()
+        .find(|d| d.kind == BuildingId::ConduitInlet)
+        .unwrap();
+    assert_eq!(
+        inlet.inputs,
+        vec![SlotSnapshot {
+            item: fluid_b,
+            count: 5
+        }],
+        "暗管出口已被另一种流体占用单槽时，入口流体应完整保留而非静默丢弃"
+    );
+}
+
+/// 回归测试：激活口具备 5 路并行 10s 消耗通道——不限速时最高空烧 30/min，加 6/min 准入口则精确控在 6/min。
+#[test]
+fn activation_port_burns_30_per_min_unthrottled_and_6_per_min_throttled() {
+    let base = CATALOG.base(RegionId::Wuling, "yinglongguan").unwrap();
+
+    // 场景 A：外部酸气直接经暗管出口送入气体散布机（不经 6/min 限流）
+    let mut outlet_unthrottled = place(BuildingId::ConduitOutlet, [0, 0]);
+    outlet_unthrottled.source = Some(ItemId::Acridgen);
+    let disperser = place(BuildingId::GasDispersingUnit, [4, 0]);
+    let factory_unthrottled = BaseFactory {
+        buildings: vec![outlet_unthrottled, disperser.clone()],
+        pipes: vec![PathSegment {
+            dir_in: Direction::West,
+            dir_out: Direction::East,
+            pts: vec![[3, 1]],
+        }],
+        ..BaseFactory::default()
+    };
+    let report_unthrottled = region_simulate(
+        RegionId::Wuling,
+        &[(base, &factory_unthrottled)],
+        SimOptions {
+            duration_secs: 600,
+            warmup_secs: 120,
+            power_mode: PowerMode::Infinite,
+            ..SimOptions::default()
+        },
+    )
+    .expect("无限流激活口仿真应成功");
+    let unthrottled_cons = report_unthrottled
+        .item_stat(ItemId::Acridgen)
+        .map_or(0.0, |s| s.consumed_per_min);
+    assert!(
+        (unthrottled_cons - 30.0).abs() < 0.2,
+        "不限速的激活口应触发 5 路并行空烧 30/min，实测 {unthrottled_cons:.2}/min"
+    );
+
+    // 场景 B：在管道中串入 6/min 管道准入口，消耗精确控制在 6/min
+    let mut outlet_throttled = place(BuildingId::ConduitOutlet, [0, 0]);
+    outlet_throttled.source = Some(ItemId::Acridgen);
+    let mut limiter = place(BuildingId::PipeAdmission, [3, 1]);
+    limiter.rot = 270; // 270° 旋转使西侧进料、东侧出料
+    limiter.item = Some(ItemId::Acridgen);
+    limiter.rate = Some(6);
+    let factory_throttled = BaseFactory {
+        buildings: vec![outlet_throttled, limiter, disperser],
+        ..BaseFactory::default()
+    };
+    let report_throttled = region_simulate(
+        RegionId::Wuling,
+        &[(base, &factory_throttled)],
+        SimOptions {
+            duration_secs: 600,
+            warmup_secs: 120,
+            power_mode: PowerMode::Infinite,
+            ..SimOptions::default()
+        },
+    )
+    .expect("6/min 限流激活口仿真应成功");
+    let throttled_cons = report_throttled
+        .item_stat(ItemId::Acridgen)
+        .map_or(0.0, |s| s.consumed_per_min);
+    assert!(
+        (throttled_cons - 6.0).abs() < 0.2,
+        "接入 6/min 管道准入口后激活口应精确消耗 6/min，实测 {throttled_cons:.2}/min"
+    );
+}
+
+/// 回归测试：辉铜气随机分支模式按 50% 清型×2 / 50% 浊型×2 产出，同种子断点续跑逐拍完全一致。
+#[test]
+fn stochastic_bright_cuprium_gas_branches_and_checkpoint_determinism() {
+    use aic_sim::RegionSave;
+
+    let base = CATALOG.base(RegionId::Wuling, "old_dam").unwrap();
+    let mut src_eq_cu = place(BuildingId::ConduitOutlet, [0, 0]);
+    src_eq_cu.source = Some(ItemId::EqupriumGas);
+    let mut src_eq_xi = place(BuildingId::ConduitOutlet, [0, 3]);
+    src_eq_xi.source = Some(ItemId::EquiraniteGas);
+    let reactor = place(BuildingId::GasReactor, [4, 0]);
+    let mut sink_top = place(BuildingId::ConduitInlet, [10, 0]);
+    sink_top.sink = true;
+    let mut sink_bot = place(BuildingId::ConduitInlet, [10, 3]);
+    sink_bot.sink = true;
+
+    let factory = BaseFactory {
+        buildings: vec![src_eq_cu, src_eq_xi, reactor, sink_top, sink_bot],
+        pipes: vec![
+            PathSegment {
+                dir_in: Direction::West,
+                dir_out: Direction::East,
+                pts: vec![[3, 1]],
+            },
+            PathSegment {
+                dir_in: Direction::West,
+                dir_out: Direction::East,
+                pts: vec![[3, 4], [3, 3]],
+            },
+            PathSegment {
+                dir_in: Direction::West,
+                dir_out: Direction::East,
+                pts: vec![[9, 1]],
+            },
+            PathSegment {
+                dir_in: Direction::West,
+                dir_out: Direction::East,
+                pts: vec![[9, 3], [9, 4]],
+            },
+        ],
+        ..BaseFactory::default()
+    };
+
+    let init = RegionSave::from_bases(RegionId::Wuling, &[(base, &factory)]);
+    let (rep_full, save_full) = init
+        .simulate(SimOptions {
+            duration_secs: 600,
+            warmup_secs: 0,
+            power_mode: PowerMode::Infinite,
+            stochastic_seed: Some(42),
+            ..SimOptions::default()
+        })
+        .expect("随机分支连续仿真应成功");
+
+    // 校验总产出为 60/min 且清/浊两支都实际出现（且不为完全 1:1 恒等）
+    let clear = rep_full
+        .item_stat(ItemId::CupriumBrightGasClear)
+        .map_or(0.0, |s| s.produced_per_min);
+    let turbid = rep_full
+        .item_stat(ItemId::CupriumBrightGasTurbid)
+        .map_or(0.0, |s| s.produced_per_min);
+    assert!(
+        clear > 15.0 && turbid > 15.0 && (clear + turbid - 60.0).abs() < 1.0,
+        "随机分支下清/浊辉铜气合计应接近 60/min：清={clear:.2}, 浊={turbid:.2}"
+    );
+    assert!(
+        (clear - turbid).abs() > 0.01,
+        "随机分支 600s 内清/浊产出应存在真实统计波动而非恒定 1:1：清={clear:.2}, 浊={turbid:.2}"
+    );
+
+    // 校验分段断点续跑与连续跑完全一致（rng_state 与 output_branch 无损保存）
+    let (_, mid_save) = init
+        .simulate(SimOptions {
+            duration_secs: 250,
+            warmup_secs: 0,
+            power_mode: PowerMode::Infinite,
+            stochastic_seed: Some(42),
+            ..SimOptions::default()
+        })
+        .expect("前半段随机仿真应成功");
+    let (_, save_resumed) = mid_save
+        .simulate(SimOptions {
+            duration_secs: 350,
+            warmup_secs: 0,
+            power_mode: PowerMode::Infinite,
+            stochastic_seed: Some(42),
+            ..SimOptions::default()
+        })
+        .expect("后半段随机续跑应成功");
+    assert_eq!(
+        save_full.runtime, save_resumed.runtime,
+        "带随机种子的分段存档续跑应与连续推进 100% 一致"
+    );
+}

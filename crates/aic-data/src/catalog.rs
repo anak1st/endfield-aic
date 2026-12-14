@@ -3,10 +3,49 @@
 //! 统一封装对物品、建筑、配方、默认配方优先级与地区预设的零分配迭代与按名称/ID 检索入口，
 //! 供 `aic-planner`、`aic-sim` 与 `aic-cli` 直接调用。
 
+use std::sync::OnceLock;
+
 use crate::buildings::{self, BuildingDef, BuildingId};
 use crate::items::{self, ItemDef, ItemId};
 use crate::recipes::{self, CompositeRecipeDef, PriorityRule, RecipeDef, RecipeId};
 use crate::regions::{self, BaseAreaDef, RegionDef, RegionId};
+
+/// 惰性构建的 O(1) 物品索引表（按 `ItemId::index()` 直接寻址）。
+fn item_index() -> &'static [&'static ItemDef; ItemId::COUNT] {
+    static INDEX: OnceLock<[&'static ItemDef; ItemId::COUNT]> = OnceLock::new();
+    INDEX.get_or_init(|| {
+        let mut table: [Option<&'static ItemDef>; ItemId::COUNT] = [None; ItemId::COUNT];
+        for def in items::ITEM_GROUPS.iter().flat_map(|g| g.iter()) {
+            table[def.id.index()] = Some(def);
+        }
+        table.map(|slot| slot.expect("每个 ItemId 枚举项都必须在 ITEM_GROUPS 中注册"))
+    })
+}
+
+/// 惰性构建的 O(1) 建筑索引表（按 `BuildingId::index()` 直接寻址）。
+fn building_index() -> &'static [&'static BuildingDef; BuildingId::COUNT] {
+    static INDEX: OnceLock<[&'static BuildingDef; BuildingId::COUNT]> = OnceLock::new();
+    INDEX.get_or_init(|| {
+        let mut table: [Option<&'static BuildingDef>; BuildingId::COUNT] =
+            [None; BuildingId::COUNT];
+        for def in buildings::BUILDING_GROUPS.iter().flat_map(|g| g.iter()) {
+            table[def.id.index()] = Some(def);
+        }
+        table.map(|slot| slot.expect("每个 BuildingId 枚举项都必须在 BUILDING_GROUPS 中注册"))
+    })
+}
+
+/// 惰性构建的 O(1) 配方索引表（按 `RecipeId::index()` 直接寻址）。
+fn recipe_index() -> &'static [&'static RecipeDef; RecipeId::COUNT] {
+    static INDEX: OnceLock<[&'static RecipeDef; RecipeId::COUNT]> = OnceLock::new();
+    INDEX.get_or_init(|| {
+        let mut table: [Option<&'static RecipeDef>; RecipeId::COUNT] = [None; RecipeId::COUNT];
+        for def in recipes::RECIPE_GROUPS.iter().flat_map(|g| g.iter()) {
+            table[def.id.index()] = Some(def);
+        }
+        table.map(|slot| slot.expect("每个 RecipeId 枚举项都必须在 RECIPE_GROUPS 中注册"))
+    })
+}
 
 /// 只读静态游戏数据目录，提供全量数据的统一查询入口。
 #[derive(Debug, Clone, Copy, Default)]
@@ -70,25 +109,22 @@ impl Catalog {
         recipes::RECIPE_GROUPS.iter().flat_map(|group| group.iter())
     }
 
-    /// 按强类型 ID 获取物品定义（单元测试保证所有枚举项必存在）。
+    /// 按强类型 ID 以 O(1) 获取物品定义（单元测试保证所有枚举项必存在）。
+    #[inline]
     pub fn item(&self, id: ItemId) -> &'static ItemDef {
-        self.items()
-            .find(|def| def.id == id)
-            .expect("每个 ItemId 枚举项都必须在 ITEM_GROUPS 中注册")
+        item_index()[id.index()]
     }
 
-    /// 按强类型 ID 获取建筑定义（单元测试保证所有枚举项必存在）。
+    /// 按强类型 ID 以 O(1) 获取建筑定义（单元测试保证所有枚举项必存在）。
+    #[inline]
     pub fn building(&self, id: BuildingId) -> &'static BuildingDef {
-        self.buildings()
-            .find(|def| def.id == id)
-            .expect("每个 BuildingId 枚举项都必须在 BUILDING_GROUPS 中注册")
+        building_index()[id.index()]
     }
 
-    /// 按强类型 ID 获取配方定义（单元测试保证所有枚举项必存在）。
+    /// 按强类型 ID 以 O(1) 获取配方定义（单元测试保证所有枚举项必存在）。
+    #[inline]
     pub fn recipe(&self, id: RecipeId) -> &'static RecipeDef {
-        self.recipes()
-            .find(|def| def.id == id)
-            .expect("每个 RecipeId 枚举项都必须在 RECIPE_GROUPS 中注册")
+        recipe_index()[id.index()]
     }
 
     /// 按强类型 ID 获取地区预设（单元测试保证所有枚举项必存在）。

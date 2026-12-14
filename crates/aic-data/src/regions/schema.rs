@@ -10,7 +10,7 @@ use crate::regions::RegionId;
 ///
 /// 主基地与副基地的基础工业建造能力基本一致，“主/副”仅作为基地层级标记；
 /// 真正决定可建造范围的工程约束体现在：网格大小、仓库存取线形态与数量上限、
-/// 所属地区能力（如四号谷地不支持管道与息壤系设备）、管道物流上限以及设备数量上限。
+/// 所属地区能力（如四号谷地不支持管道与息壤系设备）以及设备数量上限。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BaseKind {
@@ -65,8 +65,6 @@ pub struct BaseAreaDef {
     pub outer_ring: u8,
     /// 仓库存取线的部署位置与数量约束。
     pub warehouse_bus: WarehouseBusSpec,
-    /// 单基地管道物流件数量上限（不支持管道的地区记为 `None`）。
-    pub max_pipe_logistics: Option<u16>,
     /// 单基地维度的特定设备建造数量上限（若无特殊上限或待补充则为 `&[]`）。
     pub building_limits: &'static [(BuildingId, u32)],
 }

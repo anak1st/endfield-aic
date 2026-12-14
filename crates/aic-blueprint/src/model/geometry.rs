@@ -118,9 +118,22 @@ impl Blueprint {
             .iter()
             .map(|item| {
                 let mut placed = item.clone();
-                let (x, y) =
-                    rotate_point(item.placement.pos[0], item.placement.pos[1], bw, bh, rot);
-                placed.placement.pos = [x, y];
+                let def = CATALOG.building(item.placement.kind);
+                let (fw, fh) = rotate_footprint(
+                    u16::from(def.width),
+                    u16::from(def.height),
+                    item.placement.rot,
+                );
+                let [x, y] = item.placement.pos;
+                let (nx, ny) = match rot {
+                    0 => (x, y),
+                    90 => (bh - (y + fh), x),
+                    180 => (bw - (x + fw), bh - (y + fh)),
+                    270 => (y, bw - (x + fw)),
+                    _ => unreachable!("rot 已提前校验"),
+                };
+                placed.placement.pos = [nx, ny];
+                placed.placement.rot = (item.placement.rot + rot) % 360;
                 placed
             })
             .collect();

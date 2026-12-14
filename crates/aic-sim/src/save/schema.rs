@@ -245,6 +245,9 @@ pub struct WorldSnapshot {
     /// 连续断电累计 tick 数。
     #[serde(default, skip_serializing_if = "is_zero_u64")]
     pub consecutive_blackout_ticks: u64,
+    /// 随机分支产出伪随机数状态（仅开启随机仿真时记录）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rng_state: Option<u64>,
     /// 有限自然资源的 `1/6` 余数与可用配额池快照。
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub quotas: BTreeMap<ItemId, QuotaSnapshot>,
@@ -278,6 +281,9 @@ pub struct ActiveChannelSnapshot {
     /// 剩余加工 tick 数（`0` 表示已完工但等待输出槽腾出空间）。
     #[serde(default, skip_serializing_if = "is_zero_u32")]
     pub remaining_ticks: u32,
+    /// 已锁定的随机分支下标（确定性配方为 `None`）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output_branch: Option<u8>,
 }
 
 /// 单个设备内部缓存槽位快照（保留原始槽位顺序以保证多槽出料逐 tick 确定性）。
@@ -307,9 +313,12 @@ pub struct DeviceSnapshot {
     /// 激活口专用缓存（按槽位顺序记录）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub activation: Vec<SlotSnapshot>,
-    /// 当前激活状态剩余 tick。
+    /// 当前激活状态最大剩余 tick（与 `activation_channels` 同步维护，便于兼容旧存档）。
     #[serde(default, skip_serializing_if = "is_zero_u32")]
     pub active_ticks: u32,
+    /// 激活口各并行消耗通道剩余 tick 列表。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub activation_channels: Vec<u32>,
     /// 环境发射器当前生效的环境域类型。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_emission: Option<EnvironmentEmission>,

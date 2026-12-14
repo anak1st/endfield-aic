@@ -101,7 +101,7 @@ impl RegionSave {
             let keep_running = tick::tick_step(&mut world);
             let done = step + 1;
             if !keep_running {
-                on_progress(done, total_ticks);
+                on_progress(executed_ticks, total_ticks);
                 break;
             }
             executed_ticks = done;

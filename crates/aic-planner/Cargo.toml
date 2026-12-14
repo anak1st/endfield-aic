@@ -6,5 +6,5 @@ license.workspace = true
 
 [dependencies]
 aic-data = { version = "0.1.0", path = "../aic-data" }
-serde = { version = "1.0.229", features = ["derive"] }
-thiserror = "2.0.21"
+serde = { workspace = true }
+thiserror = { workspace = true }

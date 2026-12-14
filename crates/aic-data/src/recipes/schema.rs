@@ -91,6 +91,21 @@ pub enum EnvironmentEmission {
     LuminanceProjection,
 }
 
+impl EnvironmentEmission {
+    /// 判断该发射环境域是否可满足目标环境需求。
+    pub const fn satisfies(self, req: EnvironmentKind) -> bool {
+        match self {
+            Self::Gas(k) => k as u8 == req as u8,
+            Self::LuminanceProjection => matches!(
+                req,
+                EnvironmentKind::LightProjection
+                    | EnvironmentKind::DarkProjection
+                    | EnvironmentKind::DualProjection
+            ),
+        }
+    }
+}
+
 /// 配方的功能大类与语义载荷。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -149,6 +164,15 @@ impl RecipeKind {
             _ => None,
         }
     }
+}
+
+/// 离散仿真中的随机产出分支（静态规划仍使用 `RecipeDef::outputs` 期望值）。
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct OutputBranch {
+    /// 该分支被抽中的相对权重（须为正整数）。
+    pub weight: u32,
+    /// 抽中该分支时本周期实际产出的物品列表。
+    pub outputs: &'static [ItemAmount],
 }
 
 /// 配方静态定义。
