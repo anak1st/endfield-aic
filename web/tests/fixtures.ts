@@ -23,6 +23,7 @@ export function makeBuilding(
     height: 1,
     power: 'passive',
     layer: { ground: { allows_pipe_overhead: false } },
+    placement: 'base',
     role: 'infrastructure',
     ports: [],
     ranges: [],
@@ -36,8 +37,9 @@ export function makeItem(id: string, overrides: Partial<ItemDef> = {}): ItemDef 
     name: id,
     category: 'industrial_product',
     form: { solid: { stack: 50 } },
+    fuel: null,
     ...overrides,
-  } as ItemDef;
+  };
 }
 
 export function makeRecipe(

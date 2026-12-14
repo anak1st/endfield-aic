@@ -96,4 +96,45 @@ describe('基地展开', () => {
     );
     expect(layout.errorCells.has('2,2')).toBe(true);
   });
+
+  it('存档混入未知建筑类型时，后续建筑索引与网格反查表仍严格对齐', () => {
+    const layout = resolveBaseLayout(
+      makeBase(8, 8),
+      {
+        buildings: [
+          { kind: 'unknown_legacy_building', pos: [0, 0] },
+          { kind: 'furnace', pos: [2, 2] },
+        ],
+      },
+      buildingMap,
+    );
+    expect(layout.buildings).toHaveLength(1);
+    expect(layout.buildings[0].index).toBe(0);
+    expect(layout.groundBuildingAt[2 * 8 + 2]).toBe(0);
+  });
+
+  it('负横坐标的高架管道物流件不会跨行回绕污染上一行错误格', () => {
+    const pipeMap = new Map([
+      ...buildingMap,
+      [
+        'pipe_splitter',
+        makeBuilding('pipe_splitter', {
+          width: 1,
+          height: 1,
+          layer: 'overhead_pipe',
+        }),
+      ],
+    ]);
+    const layout = resolveBaseLayout(
+      makeBase(8, 8),
+      {
+        buildings: [
+          { kind: 'furnace', pos: [6, 0] },
+          { kind: 'pipe_splitter', pos: [-1, 1] },
+        ],
+      },
+      pipeMap,
+    );
+    expect(layout.errorCells.size).toBe(0);
+  });
 });

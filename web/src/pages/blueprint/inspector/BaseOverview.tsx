@@ -3,23 +3,24 @@
  */
 
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
-import { Badge } from '@/ui/Badge';
-import { CollapsibleSection } from '@/ui/CollapsibleSection';
-import { ScrollArea } from '@/ui/ScrollArea';
-import { buildingIconUrl } from '@/domain/catalog';
 import type { ResolvedBaseLayout } from '@/domain/geometry';
-import { CATEGORY_STYLES, CANVAS_PALETTE, cssHex } from '@/domain/palette';
+import { CANVAS_PALETTE, CATEGORY_STYLES, cssHex } from '@/domain/palette';
 import type {
   BuildingDef,
   IssueSeverity,
   ValidationReport,
 } from '@/domain/types';
+import { Badge } from '@/ui/Badge';
+import { BuildingIcon } from '@/ui/BuildingIcon';
+import { CollapsibleSection } from '@/ui/CollapsibleSection';
+import { ScrollArea } from '@/ui/ScrollArea';
 
 interface BaseOverviewProps {
   layout: ResolvedBaseLayout;
   validation: ValidationReport | undefined;
   buildingMap: Map<string, BuildingDef>;
   onFocusCell: (x: number, y: number) => void;
+  onOpenBuilding: (buildingId: string) => void;
 }
 
 /** 校验问题的统一展示形态；`cells` 为空时不可点击定位。 */
@@ -87,6 +88,7 @@ export function BaseOverview({
   validation,
   buildingMap,
   onFocusCell,
+  onOpenBuilding,
 }: BaseOverviewProps) {
   const occPct =
     validation && validation.total_cells > 0
@@ -98,27 +100,20 @@ export function BaseOverview({
   const diagnostics = toDiagnostics(validation);
 
   return (
-    <aside className="flex h-full w-full flex-col">
-      <div className="border-b border-border px-3 py-2">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <h2 className="truncate text-sm font-semibold text-foreground">
-              {layout.baseDef.zone_name} · {layout.baseDef.name}
-            </h2>
-            <p className="font-mono mt-0.5 text-2xs text-muted-foreground">
-              {layout.baseDef.region} / {layout.baseDef.zone}
-            </p>
-          </div>
-          {validation && (
-            <Badge
-              variant={validation.errors.length === 0 ? 'success' : 'destructive'}
-            >
-              {validation.errors.length === 0
-                ? '校验通过'
-                : `${validation.errors.length} 错误`}
-            </Badge>
-          )}
-        </div>
+    <div className="flex h-full w-full flex-col">
+      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3">
+        <span className="font-mono text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
+          OVERVIEW // 基地概览
+        </span>
+        {validation && (
+          <Badge
+            variant={validation.errors.length === 0 ? 'success' : 'destructive'}
+          >
+            {validation.errors.length === 0
+              ? '校验通过'
+              : `${validation.errors.length} 错误`}
+          </Badge>
+        )}
       </div>
 
       <ScrollArea className="flex-1">
@@ -218,15 +213,18 @@ export function BaseOverview({
                   ? CATEGORY_STYLES[def.category]
                   : CATEGORY_STYLES.functional;
                 return (
-                  <div
+                  <button
                     key={id}
-                    className="flex items-center justify-between gap-2 py-1 text-2xs"
+                    type="button"
+                    onClick={() => onOpenBuilding(id)}
+                    title={`查看设备：${def?.name ?? id}`}
+                    className="flex w-full items-center justify-between gap-2 px-1 py-1 text-left text-2xs transition-colors hover:bg-accent/70 cursor-pointer"
                   >
                     <div className="flex min-w-0 items-center gap-2">
-                      <img
-                        src={buildingIconUrl(id)}
-                        alt=""
-                        className="h-4 w-4 shrink-0 object-contain"
+                      <BuildingIcon
+                        buildingId={id}
+                        className="h-4 w-4 shrink-0"
+                        fallbackIconClassName="h-3.5 w-3.5"
                       />
                       <span
                         className="h-2 w-2 shrink-0"
@@ -239,7 +237,7 @@ export function BaseOverview({
                     <span className="font-mono shrink-0 text-2xs text-muted-foreground">
                       ×{count}
                     </span>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -289,6 +287,6 @@ export function BaseOverview({
           </CollapsibleSection>
         </div>
       </ScrollArea>
-    </aside>
+    </div>
   );
 }

@@ -1,9 +1,5 @@
 /**
  * 跨页面导航的实体引用：物品、配方、设备。
- *
- * - 图鉴里只带定义 `id`；
- * - 游戏画布里可带实例（地区/基地/序号），用于「在蓝图中定位」；
- * - 计划页后续可带来源节点，但仍复用同一套引用与弹窗。
  */
 
 export interface EntityInstanceRef {
@@ -27,11 +23,4 @@ export function entityKey(ref: EntityRef): string {
   return instance
     ? `building:${ref.id}@${instance.region}/${instance.zone}#${instance.index}`
     : `building:${ref.id}`;
-}
-
-/** 实体类型的中文名（用于面包屑与空态提示）。 */
-export function entityKindLabel(ref: EntityRef): string {
-  if (ref.kind === 'item') return '物品';
-  if (ref.kind === 'recipe') return '配方';
-  return '设备';
 }

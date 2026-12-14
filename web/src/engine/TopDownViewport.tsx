@@ -10,8 +10,8 @@
  */
 
 import { Application, Container, Graphics, Text } from 'pixi.js';
-import { useEffect, useRef } from 'react';
-import { CANVAS_PALETTE } from '@/domain/palette';
+import { useEffect, useRef, useState } from 'react';
+import { CANVAS_PALETTE, cssHex } from '@/domain/palette';
 import type { CameraCommand } from '@/domain/types';
 import type { BaseViewportProps } from '@/engine/types';
 import { simFrameBuffer } from '@/domain/simBuffer';
@@ -31,7 +31,7 @@ import { buildHoverInfo, hitTestCell } from './interaction';
 import { buildGroundBuildingsLayer, buildPortsLayer } from './layers/buildingLayer';
 import { buildGridLayer, type GridLayerHandle } from './layers/gridLayer';
 import { buildBeltsLayer, buildPipesLayer } from './layers/logisticsLayer';
-import { buildOverlayLayer } from './layers/overlayLayer';
+import { buildOverlayLayer, drawHoverCell } from './layers/overlayLayer';
 import { CELL_SIZE } from './layers/primitives';
 import { buildEnvironmentLayer, buildPowerLayer } from './layers/zoneLayer';
 import { createTween, easeOutCubic } from './tween';
@@ -45,6 +45,14 @@ const ROTATION_DURATION = 320;
 
 /** 面板收放等尺寸变化后，自动适配相机的去抖等待时长（毫秒）。 */
 const RESIZE_FIT_DELAY = 180;
+
+/** 是否开启系统级减少动效偏好。 */
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
 
 /** 按当前 props 重建静态底图、区域覆盖、建筑与双层物流图层，并返回动态网格控制句柄。 */
 function populateStaticLayers(
@@ -96,7 +104,6 @@ export function TopDownViewport(props: BaseViewportProps) {
   const {
     layout,
     topology,
-    itemMap,
     layers,
     selection,
     traceEnabled,
@@ -104,6 +111,7 @@ export function TopDownViewport(props: BaseViewportProps) {
     viewRotation,
   } = props;
 
+  const [initError, setInitError] = useState<string | null>(null);
   const hostRef = useRef<HTMLDivElement | null>(null);
   const appRef = useRef<Application | null>(null);
   const worldRef = useRef<Container | null>(null);
@@ -111,6 +119,7 @@ export function TopDownViewport(props: BaseViewportProps) {
   const staticRootRef = useRef<Container | null>(null);
   const gridHandleRef = useRef<GridLayerHandle | null>(null);
   const overlayRootRef = useRef<Container | null>(null);
+  const hoverGraphicsRef = useRef<Graphics | null>(null);
   const hoverCellRef = useRef<[number, number] | null>(null);
   const userMovedCameraRef = useRef(false);
   const animatingRef = useRef(false);
@@ -179,11 +188,13 @@ export function TopDownViewport(props: BaseViewportProps) {
   const animateCamera = (target: Camera, duration = 220) => {
     const from = readCamera();
     if (
-      Math.abs(from.centerX - target.centerX) < 0.01 &&
-      Math.abs(from.centerY - target.centerY) < 0.01 &&
-      Math.abs(from.scale - target.scale) < 1e-4 &&
-      Math.abs(from.rotation - target.rotation) < 1e-4
+      prefersReducedMotion() ||
+      (Math.abs(from.centerX - target.centerX) < 0.01 &&
+        Math.abs(from.centerY - target.centerY) < 0.01 &&
+        Math.abs(from.scale - target.scale) < 1e-4 &&
+        Math.abs(from.rotation - target.rotation) < 1e-4)
     ) {
+      cameraTweenRef.current.cancel();
       applyCamera(target);
       return;
     }
@@ -249,14 +260,14 @@ export function TopDownViewport(props: BaseViewportProps) {
     overlayRoot.removeChildren().forEach((c) => c.destroy({ children: true }));
     const p = propsRef.current;
     overlayRoot.addChild(
-      buildOverlayLayer(
-        p.layout,
-        p.topology,
-        p.selection,
-        p.traceEnabled,
-        hoverCellRef.current,
-      ),
+      buildOverlayLayer(p.layout, p.topology, p.selection, p.traceEnabled),
     );
+  };
+
+  const updateHoverOverlay = () => {
+    if (hoverGraphicsRef.current) {
+      drawHoverCell(hoverGraphicsRef.current, hoverCellRef.current);
+    }
   };
 
   // 1. 初始化 PixiJS 8 Application 与原生指针 / 滚轮交互
@@ -320,7 +331,7 @@ export function TopDownViewport(props: BaseViewportProps) {
         return;
       }
       hoverCellRef.current = cell;
-      rebuildOverlay();
+      updateHoverOverlay();
       propsRef.current.onHover?.(
         cell ? buildHoverInfo(propsRef.current.layout, cell[0], cell[1]) : null,
       );
@@ -356,7 +367,7 @@ export function TopDownViewport(props: BaseViewportProps) {
     const onPointerLeave = () => {
       if (hoverCellRef.current !== null) {
         hoverCellRef.current = null;
-        rebuildOverlay();
+        updateHoverOverlay();
         propsRef.current.onHover?.(null);
       }
     };
@@ -413,20 +424,30 @@ export function TopDownViewport(props: BaseViewportProps) {
     });
 
     (async () => {
-      await app.init({
-        background: CANVAS_PALETTE.viewportBg,
-        antialias: true,
-        roundPixels: true,
-        resolution: Math.min(window.devicePixelRatio || 1, 3),
-        autoDensity: true,
-        width: Math.max(1, host.clientWidth),
-        height: Math.max(1, host.clientHeight),
-      });
+      try {
+        await app.init({
+          background: CANVAS_PALETTE.viewportBg,
+          antialias: true,
+          roundPixels: true,
+          resolution: Math.min(window.devicePixelRatio || 1, 3),
+          autoDensity: true,
+          width: Math.max(1, host.clientWidth),
+          height: Math.max(1, host.clientHeight),
+        });
+      } catch (err) {
+        if (!disposed) {
+          setInitError(
+            err instanceof Error ? err.message : '渲染上下文初始化失败',
+          );
+        }
+        return;
+      }
       if (disposed) {
         app.destroy(true);
         return;
       }
 
+      setInitError(null);
       host.innerHTML = '';
       host.appendChild(app.canvas);
       appRef.current = app;
@@ -436,9 +457,10 @@ export function TopDownViewport(props: BaseViewportProps) {
       const staticRoot = new Container();
       const dynamicLayer = new Container();
       const overlayRoot = new Container();
+      const hoverGraphics = new Graphics();
       dynamicLayer.addChild(dynamicGraphics);
 
-      rotator.addChild(staticRoot, dynamicLayer, overlayRoot);
+      rotator.addChild(staticRoot, dynamicLayer, overlayRoot, hoverGraphics);
       world.addChild(rotator);
       app.stage.addChild(world);
 
@@ -446,10 +468,23 @@ export function TopDownViewport(props: BaseViewportProps) {
       rotatorRef.current = rotator;
       staticRootRef.current = staticRoot;
       overlayRootRef.current = overlayRoot;
+      hoverGraphicsRef.current = hoverGraphics;
 
-      // 预留 60fps 模拟帧渲染钩子
+      // 单帧循环统一推进补间与模拟帧，空闲时提前返回不重绘
+      let hadSimFrame = false;
       app.ticker.add(() => {
-        if (!simFrameBuffer.active) return;
+        const now = performance.now();
+        tweenRef.current.update(now);
+        cameraTweenRef.current.update(now);
+
+        if (!simFrameBuffer.active) {
+          if (hadSimFrame) {
+            dynamicGraphics.clear();
+            hadSimFrame = false;
+          }
+          return;
+        }
+        hadSimFrame = true;
         dynamicGraphics.clear();
         const zone = propsRef.current.layout.baseDef.zone;
         for (const item of simFrameBuffer.cellItems) {
@@ -463,13 +498,6 @@ export function TopDownViewport(props: BaseViewportProps) {
             .fill({ color: CANVAS_PALETTE.signalYellow })
             .stroke({ width: 1, color: CANVAS_PALETTE.signalStroke });
         }
-      });
-
-      // 相机与视图旋转共用同一帧驱动
-      app.ticker.add(() => {
-        const now = performance.now();
-        tweenRef.current.update(now);
-        cameraTweenRef.current.update(now);
       });
 
       host.addEventListener('pointerdown', onPointerDown);
@@ -486,6 +514,7 @@ export function TopDownViewport(props: BaseViewportProps) {
       );
       refreshUprightTexts();
       rebuildOverlay();
+      updateHoverOverlay();
       fitView(false);
     })();
 
@@ -512,6 +541,7 @@ export function TopDownViewport(props: BaseViewportProps) {
       staticRootRef.current = null;
       gridHandleRef.current = null;
       overlayRootRef.current = null;
+      hoverGraphicsRef.current = null;
       uprightTextsRef.current = [];
       cameraRef.current = null;
     };
@@ -528,7 +558,7 @@ export function TopDownViewport(props: BaseViewportProps) {
       world.scale.x,
     );
     refreshUprightTexts();
-  }, [layout, topology, itemMap, layers]);
+  }, [layout, topology, layers]);
 
   // 3. 选中态或链路追踪变更时重绘覆盖层
   useEffect(() => {
@@ -576,7 +606,7 @@ export function TopDownViewport(props: BaseViewportProps) {
     animatingRef.current = true;
     cameraTweenRef.current.cancel();
     tweenRef.current.start({
-      duration: ROTATION_DURATION,
+      duration: prefersReducedMotion() ? 0 : ROTATION_DURATION,
       easing: easeOutCubic,
       onUpdate: (t) => {
         applyCamera(
@@ -602,10 +632,29 @@ export function TopDownViewport(props: BaseViewportProps) {
     });
   }, [viewRotation]);
 
+  if (initError) {
+    return (
+      <div
+        className="flex h-full w-full items-center justify-center p-6 text-center"
+        style={{ backgroundColor: cssHex(CANVAS_PALETTE.viewportBg) }}
+      >
+        <div className="max-w-sm border border-border bg-card p-4 text-left">
+          <div className="font-mono text-2xs font-semibold uppercase tracking-wider text-destructive">
+            VIEWPORT FAULT // 渲染器初始化失败
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground select-text">
+            {initError}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       ref={hostRef}
-      className="relative h-full w-full cursor-grab active:cursor-grabbing overflow-hidden bg-[#ecedf0]"
+      className="relative h-full w-full cursor-grab active:cursor-grabbing overflow-hidden"
+      style={{ backgroundColor: cssHex(CANVAS_PALETTE.viewportBg) }}
     />
   );
 }

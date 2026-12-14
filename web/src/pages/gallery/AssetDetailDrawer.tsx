@@ -1,16 +1,11 @@
 /**
- * 素材图鉴右侧检视面板：128px 单图预览 + 两列规格 + 端口分组 + 一跳配方，详情对照走全屏覆盖层。
- *
- * 侧栏图片只承担「识别」职责；图标与结构对照通过「放大对照」进入 `AssetZoomOverlay`，
- * 避免面板被两张 288px 大图撑到必须滚动。
+ * 素材图鉴右侧常驻检视面板：
+ * - 未选中目标时展示终末地工业终端待机空态与收录概况；
+ * - 选中建筑或物品时展示 128px 识别预览、两列规格、端口与一跳配方，放大对照走全屏灯箱。
  */
 
-import { Maximize2 } from 'lucide-react';
+import { BookOpen, Maximize2, X } from 'lucide-react';
 import { useState } from 'react';
-import { Button } from '@/ui/Button';
-import { KVGrid, type KVEntry } from '@/ui/KVGrid';
-import { ScrollArea } from '@/ui/ScrollArea';
-import { Section } from '@/ui/Section';
 import {
   ITEM_CATEGORY_LABELS,
   buildingIconUrl,
@@ -27,16 +22,26 @@ import {
   EMPTY_BUILDING_RECIPES,
   RecipeList,
 } from '@/features/recipe/RecipeList';
+import type { GalleryTab } from '@/store/galleryStore';
+import { Button } from '@/ui/Button';
+import { KVGrid, type KVEntry } from '@/ui/KVGrid';
+import { PanelEmptyState } from '@/ui/PanelEmptyState';
+import { ScrollArea } from '@/ui/ScrollArea';
+import { Section } from '@/ui/Section';
 import { AssetImage, CHECKER_BG_STYLE } from './AssetImage';
 import { AssetZoomOverlay, type ZoomEntry } from './AssetZoomOverlay';
 import { VectorPreviewImage } from './VectorPreviewImage';
 
 interface AssetDetailDrawerProps {
+  tab: GalleryTab;
+  filteredCount: number;
+  totalCount: number;
   building: BuildingDef | null;
   item: ItemDef | null;
   recipeIndex: RecipeIndex;
   itemMap: Map<string, ItemDef>;
   buildingMap: Map<string, BuildingDef>;
+  onClearSelection: () => void;
   onPickItem: (itemId: string) => void;
   onOpenRecipe: (recipeId: string) => void;
   onOpenBuilding: (buildingId: string) => void;
@@ -57,33 +62,61 @@ const PREVIEW_TABS: { key: PreviewTab; label: string }[] = [
 ];
 
 export function AssetDetailDrawer({
+  tab: galleryTab,
+  filteredCount,
+  totalCount,
   building,
   item,
   recipeIndex,
   itemMap,
   buildingMap,
+  onClearSelection,
   onPickItem,
   onOpenRecipe,
   onOpenBuilding,
 }: AssetDetailDrawerProps) {
-  const [tab, setTab] = useState<PreviewTab>('icon');
+  const [previewTab, setPreviewTab] = useState<PreviewTab>('icon');
   const [zoomed, setZoomed] = useState(false);
+
+  if (!building && !item) {
+    const isBuildings = galleryTab === 'buildings';
+    return (
+      <PanelEmptyState
+        code="ARCHIVE // STANDBY"
+        icon={BookOpen}
+        title={filteredCount === 0 ? '未匹配到素材' : '等待选择检视目标'}
+        description={
+          filteredCount === 0
+            ? '调整分类或清空关键词后，点击任意卡片查看完整规格与配方。'
+            : `点击左侧任意${isBuildings ? '建筑' : '物品'}卡片，在此展开规格、端口与关联配方。`
+        }
+        metricsTitle="CATALOG // 收录概况"
+        metrics={[
+          { label: '当前视图', value: isBuildings ? '建筑设备' : '工业物品' },
+          {
+            label: '筛选命中',
+            value: `${filteredCount} / ${totalCount}`,
+            mono: true,
+          },
+          {
+            label: '全量配方',
+            value: `${recipeIndex.all.length} 条`,
+            mono: true,
+          },
+        ]}
+      />
+    );
+  }
 
   const buildingRecipes = building
     ? recipesForBuilding(recipeIndex, building.id)
     : [];
 
-  if (!building && !item) {
-    return (
-      <aside className="flex h-full w-full items-center justify-center px-4 text-center text-xs text-muted-foreground">
-        未匹配到符合条件的素材
-      </aside>
-    );
-  }
-
   const buildingEntries: ZoomEntry[] = building
     ? [
-        { key: 'icon', label: '图标', src: buildingIconUrl(building.id) },
+        ...(hasBuildingUiIcon(building.id)
+          ? [{ key: 'icon', label: '图标', src: buildingIconUrl(building.id) }]
+          : []),
         {
           key: 'vector',
           label: '结构',
@@ -99,7 +132,11 @@ export function AssetDetailDrawer({
 
   const buildingSpecs: KVEntry[] = building
     ? [
-        { label: '碰撞占地', value: `${building.width} × ${building.height}`, mono: true },
+        {
+          label: '碰撞占地',
+          value: `${building.width} × ${building.height}`,
+          mono: true,
+        },
         { label: '引入版本', value: building.introduced_in, mono: true },
         { label: '运行模式', value: building.modes.map(modeZh).join(' / ') },
       ]
@@ -113,14 +150,25 @@ export function AssetDetailDrawer({
     : [];
 
   return (
-    <aside className="flex h-full w-full flex-col">
-      <div className="border-b border-border px-3 py-1.5">
-        <h3 className="truncate text-sm font-semibold text-foreground">
-          {building?.name ?? item?.name}
-        </h3>
-        <p className="font-mono truncate text-3xs text-muted-foreground">
-          {building?.id ?? item?.id}
-        </p>
+    <div className="flex h-full w-full flex-col">
+      <div className="flex items-start justify-between gap-2 border-b border-border px-3 py-2">
+        <div className="min-w-0">
+          <h3 className="truncate text-sm font-semibold text-foreground">
+            {building?.name ?? item?.name}
+          </h3>
+          <p className="font-mono truncate text-3xs text-muted-foreground select-text">
+            {building?.id ?? item?.id}
+          </p>
+        </div>
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          title="取消选中"
+          aria-label="取消选中"
+          onClick={onClearSelection}
+        >
+          <X className="h-3.5 w-3.5" />
+        </Button>
       </div>
 
       <ScrollArea className="flex-1">
@@ -132,7 +180,7 @@ export function AssetDetailDrawer({
                   className="flex items-center justify-center border border-border p-2"
                   style={{ height: PREVIEW_HEIGHT, ...CHECKER_BG_STYLE }}
                 >
-                  {tab === 'icon' &&
+                  {previewTab === 'icon' &&
                     (hasBuildingUiIcon(building.id) ? (
                       <AssetImage
                         src={buildingIconUrl(building.id)}
@@ -142,10 +190,10 @@ export function AssetDetailDrawer({
                       />
                     ) : (
                       <span className="font-mono text-3xs text-muted-foreground">
-                        不可建造 · 无面板图标
+                        暂无面板图标
                       </span>
                     ))}
-                  {tab === 'vector' && (
+                  {previewTab === 'vector' && (
                     <VectorPreviewImage
                       building={building}
                       className="h-full w-full object-contain"
@@ -157,9 +205,9 @@ export function AssetDetailDrawer({
                     <button
                       key={entry.key}
                       type="button"
-                      onClick={() => setTab(entry.key)}
+                      onClick={() => setPreviewTab(entry.key)}
                       className={`border px-1.5 py-0.5 text-3xs cursor-pointer ${
-                        tab === entry.key
+                        previewTab === entry.key
                           ? 'border-foreground bg-secondary text-foreground'
                           : 'border-border bg-card text-muted-foreground hover:bg-accent'
                       }`}
@@ -237,13 +285,14 @@ export function AssetDetailDrawer({
         </div>
       </ScrollArea>
 
-      {zoomed && building && (
+      {building && (
         <AssetZoomOverlay
+          open={zoomed}
           title={`${building.name} · 图标与结构对照`}
           entries={buildingEntries}
           onClose={() => setZoomed(false)}
         />
       )}
-    </aside>
+    </div>
   );
 }

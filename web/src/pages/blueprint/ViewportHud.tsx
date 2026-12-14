@@ -1,13 +1,12 @@
 /**
- * 蓝图画布左下角极简悬浮控制栏（Viewport HUD）。
+ * 蓝图画布左下角悬浮控制栏（Viewport HUD）：
  *
- * 将原本堆在顶栏的图层与视角按钮收纳为：
- * - 「图层」弹出面板（含 3 组快速视图预设 + 5 项独立图层开关，管道专注即其「管道」预设）；
- * - 「归位 (F)」按钮与视图旋转按钮组（逆时针 Q / 顺时针 E，仅 90° 步进，角度读数在底部状态栏）。
- *
- * 按钮沿用工具栏控件高度与正文字号档位。
+ * - 基于 Radix Popover 的图层控制面板（3 组预设 + 5 项独立图层开关）；
+ * - 归位 (F) 与 90° 视角旋转 (Q/E)；
+ * - 实时工程遥测读数（缩放比例、旋转角度、鼠标悬停格坐标）。
  */
 
+import * as Popover from '@radix-ui/react-popover';
 import {
   Check,
   Crosshair,
@@ -19,89 +18,67 @@ import {
   Sparkles,
   Zap,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { Button } from '@/ui/Button';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/ui/Tooltip';
-import { cn } from '@/ui/cn';
-import { ToolbarDivider } from '@/ui/ToolbarDivider';
+import { useState } from 'react';
+import { REGION_MAP } from '@/domain/catalogData';
 import {
   DEFAULT_LAYERS,
   pipeFocusLayers,
   powerFocusLayers,
 } from '@/domain/layers';
-import type { LayerVisibility } from '@/domain/types';
+import type { HoverInfo, LayerVisibility } from '@/domain/types';
 import { useBlueprintStore } from '@/store/blueprintStore';
-import { useWorkspaceStore } from '@/store/workspaceStore';
+import { useBlueprintViewStore } from '@/store/blueprintViewStore';
+import { Button } from '@/ui/Button';
+import { ToolbarDivider } from '@/ui/ToolbarDivider';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/Tooltip';
+import { cn } from '@/ui/cn';
+import { Z_LAYER } from '@/ui/layers';
 
 interface LayerRowDef {
   key: Exclude<keyof LayerVisibility, 'pipeFocus'>;
   label: string;
-  desc: string;
   icon: typeof Layers;
   pipeOnly?: boolean;
 }
 
 const LAYER_ROWS: LayerRowDef[] = [
-  { key: 'ground', label: '地面建筑与传送带', desc: '地面层实体与带线', icon: Layers },
+  { key: 'ground', label: '地面建筑与传送带', icon: Layers },
   {
     key: 'pipe',
     label: '高架管道与暗管',
-    desc: '高架管道层与暗管配对',
     icon: Eye,
     pipeOnly: true,
   },
-  { key: 'ports', label: '物理端口朝向', desc: '输入/输出口与连通点', icon: Plug },
-  { key: 'power', label: '供电覆盖范围', desc: '供电桩 12×12 网格场', icon: Zap },
+  { key: 'ports', label: '物理端口朝向', icon: Plug },
+  { key: 'power', label: '供电覆盖范围', icon: Zap },
   {
     key: 'environment',
     label: '气体与明晦投影',
-    desc: '气体场与 5×5 投影区',
     icon: Sparkles,
   },
 ];
 
-export function ViewportHud() {
+interface ViewportHudProps {
+  /** 当前画布缩放百分比。 */
+  zoomPercent: number;
+  /** 鼠标当前悬停的格信息。 */
+  hover: HoverInfo | null;
+}
+
+export function ViewportHud({ zoomPercent, hover }: ViewportHudProps) {
   const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement | null>(null);
 
-  const availableRegions = useBlueprintStore((s) => s.availableRegions);
   const activeRegionId = useBlueprintStore((s) => s.activeRegionId);
-  const layers = useWorkspaceStore((s) => s.layers);
-  const toggleLayer = useWorkspaceStore((s) => s.toggleLayer);
-  const rotateView = useWorkspaceStore((s) => s.rotateView);
-  const setLayers = useWorkspaceStore((s) => s.setLayers);
-  const requestFit = useWorkspaceStore((s) => s.requestFit);
+  const layers = useBlueprintViewStore((s) => s.layers);
+  const viewRotation = useBlueprintViewStore((s) => s.viewRotation);
+  const toggleLayer = useBlueprintViewStore((s) => s.toggleLayer);
+  const rotateView = useBlueprintViewStore((s) => s.rotateView);
+  const setLayers = useBlueprintViewStore((s) => s.setLayers);
+  const requestFit = useBlueprintViewStore((s) => s.requestFit);
 
-  const activeRegionSummary = availableRegions.find(
-    (item) => item.region === activeRegionId,
-  );
-  const supportsPipes = activeRegionSummary?.supports_pipes ?? true;
-
-  // 点击浮层外部或按 Esc 时自动收起图层面板
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (e: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setOpen(false);
-      }
-    };
-    window.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => {
-      window.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('keydown', onKeyDown, true);
-    };
-  }, [open]);
+  const supportsPipes = activeRegionId
+    ? (REGION_MAP.get(activeRegionId)?.supports_pipes ?? true)
+    : true;
 
   const activeLayerCount = LAYER_ROWS.filter(
     (row) => !(row.pipeOnly && !supportsPipes) && layers[row.key],
@@ -119,108 +96,118 @@ export function ViewportHud() {
 
   return (
     <div
-      ref={rootRef}
-      className="pointer-events-none absolute bottom-4 left-4 z-20 flex flex-col items-start gap-2"
+      className={`pointer-events-none absolute inset-x-4 bottom-4 ${Z_LAYER.HUD} flex items-end justify-between gap-3`}
     >
-      {/* 向上展开的图层浮层卡片 */}
-      {open && (
-        <div className="pointer-events-auto w-60 rounded-[2px] border border-border bg-card/95 p-3 shadow-md backdrop-blur-xs">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="font-mono text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
-              LAYERS // 显示图层
-            </span>
-            <span className="font-mono text-3xs text-muted-foreground">
-              已开 {activeLayerCount}
-            </span>
-          </div>
-
-          {/* 快捷预设（3 个等高 h-7 按钮） */}
-          <div className="mb-2 grid grid-cols-3 gap-1">
-            <Button
-              size="default"
-              variant="outline"
-              className="px-2"
-              onClick={() => applyPreset('default')}
-            >
-              默认
-            </Button>
-            <Button
-              size="default"
-              variant="outline"
-              disabled={!supportsPipes}
-              className="px-2"
-              onClick={() => applyPreset('pipe')}
-            >
-              管道
-            </Button>
-            <Button
-              size="default"
-              variant="outline"
-              className="px-2"
-              onClick={() => applyPreset('power')}
-            >
-              供电
-            </Button>
-          </div>
-
-          {/* 独立图层开关清单 */}
-          <div className="space-y-1 border-t border-border pt-2">
-            {LAYER_ROWS.map((row) => {
-              const Icon = row.icon;
-              const disabled = Boolean(row.pipeOnly && !supportsPipes);
-              const active = !disabled && layers[row.key];
-              return (
-                <button
-                  key={row.key}
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => toggleLayer(row.key)}
-                  className={cn(
-                    'flex w-full items-center justify-between gap-2 rounded-[2px] px-2 py-2 text-left text-xs transition-colors cursor-pointer disabled:pointer-events-none disabled:opacity-40',
-                    active
-                      ? 'bg-accent text-foreground'
-                      : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
-                  )}
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <Icon className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate font-medium">{row.label}</span>
-                  </div>
-                  <span
-                    className={cn(
-                      'flex h-4 w-4 shrink-0 items-center justify-center rounded-[2px] border',
-                      active
-                        ? 'border-foreground/40 bg-primary text-primary-foreground'
-                        : 'border-border bg-card',
-                    )}
-                  >
-                    {active && <Check className="h-3 w-3" />}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* 底部极简悬浮操作条（全部统一 h-7 = 28px） */}
+      {/* 左下角：图层面板 + 归位与旋转操作条 */}
       <div className="pointer-events-auto flex items-center gap-2 rounded-[2px] border border-border bg-card/95 px-2 py-1 shadow-sm backdrop-blur-xs">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              size="default"
-              variant={open ? 'default' : 'outline'}
-              onClick={() => setOpen((v) => !v)}
+        <Popover.Root open={open} onOpenChange={setOpen}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Popover.Trigger asChild>
+                <Button
+                  size="default"
+                  variant={open ? 'default' : 'outline'}
+                >
+                  <Layers className="h-3.5 w-3.5" />
+                  <span>图层</span>
+                  <span className="font-mono text-3xs opacity-75">
+                    {activeLayerCount}
+                  </span>
+                </Button>
+              </Popover.Trigger>
+            </TooltipTrigger>
+            <TooltipContent>显示图层与视图预设</TooltipContent>
+          </Tooltip>
+
+          <Popover.Portal>
+            <Popover.Content
+              side="top"
+              align="start"
+              sideOffset={10}
+              onEscapeKeyDown={(event) => event.stopPropagation()}
+              className={cn(
+                Z_LAYER.POPOVER,
+                'aic-popover-in w-60 rounded-[2px] border border-border bg-card/95 p-3 shadow-md backdrop-blur-xs focus-visible:outline-none',
+              )}
             >
-              <Layers className="h-3.5 w-3.5" />
-              <span>图层</span>
-              <span className="font-mono text-3xs opacity-75">
-                {activeLayerCount}
-              </span>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>显示图层与视图预设</TooltipContent>
-        </Tooltip>
+              <div className="mb-2 flex items-center justify-between">
+                <span className="font-mono text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  LAYERS // 显示图层
+                </span>
+                <span className="font-mono text-3xs text-muted-foreground">
+                  已开 {activeLayerCount}
+                </span>
+              </div>
+
+              <div className="mb-2 grid grid-cols-3 gap-1">
+                <Button
+                  size="default"
+                  variant="outline"
+                  className="px-2"
+                  onClick={() => applyPreset('default')}
+                >
+                  默认
+                </Button>
+                <Button
+                  size="default"
+                  variant="outline"
+                  disabled={!supportsPipes}
+                  className="px-2"
+                  onClick={() => applyPreset('pipe')}
+                >
+                  管道
+                </Button>
+                <Button
+                  size="default"
+                  variant="outline"
+                  className="px-2"
+                  onClick={() => applyPreset('power')}
+                >
+                  供电
+                </Button>
+              </div>
+
+              <div className="space-y-1 border-t border-border pt-2">
+                {LAYER_ROWS.map((row) => {
+                  const Icon = row.icon;
+                  const disabled = Boolean(row.pipeOnly && !supportsPipes);
+                  const active = !disabled && layers[row.key];
+                  return (
+                    <button
+                      key={row.key}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => toggleLayer(row.key)}
+                      className={cn(
+                        'flex w-full items-center justify-between gap-2 rounded-[2px] px-2 py-2 text-left text-xs transition-colors cursor-pointer disabled:pointer-events-none disabled:opacity-40',
+                        active
+                          ? 'bg-accent text-foreground'
+                          : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
+                      )}
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate font-medium">
+                          {row.label}
+                        </span>
+                      </div>
+                      <span
+                        className={cn(
+                          'flex h-4 w-4 shrink-0 items-center justify-center rounded-[2px] border',
+                          active
+                            ? 'border-foreground/40 bg-primary text-primary-foreground'
+                            : 'border-border bg-card',
+                        )}
+                      >
+                        {active && <Check className="h-3 w-3" />}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </Popover.Content>
+          </Popover.Portal>
+        </Popover.Root>
 
         <Tooltip>
           <TooltipTrigger asChild>
@@ -261,6 +248,17 @@ export function ViewportHud() {
           </TooltipTrigger>
           <TooltipContent>顺时针转 90° (E)</TooltipContent>
         </Tooltip>
+      </div>
+
+      {/* 右下角：实时缩放、视角旋转与悬停格坐标遥测条 */}
+      <div className="pointer-events-auto flex h-9 items-center gap-3 rounded-[2px] border border-border bg-card/90 px-3 font-mono text-2xs text-muted-foreground shadow-sm backdrop-blur-xs">
+        <span className="text-foreground select-text">
+          {hover ? `(${hover.x}, ${hover.y})` : '(--, --)'}
+        </span>
+        <span aria-hidden className="h-3.5 w-px bg-border" />
+        <span>{viewRotation}°</span>
+        <span aria-hidden className="h-3.5 w-px bg-border" />
+        <span>{zoomPercent}%</span>
       </div>
     </div>
   );

@@ -60,6 +60,8 @@ export type PowerProfile =
   | { consumer: { demand_w: number } }
   | { base_supply: { output_w: number } };
 
+export type PlacementScope = 'base' | 'field' | 'both';
+
 export type PlacementLayer =
   | 'overhead_pipe'
   | { ground: { allows_pipe_overhead: boolean } };
@@ -103,6 +105,7 @@ export interface BuildingDef {
   height: number;
   power: PowerProfile;
   layer: PlacementLayer;
+  placement: PlacementScope;
   role: BuildingRole;
   ports: PortDef[];
   ranges: BuildingRange[];
@@ -221,13 +224,6 @@ export interface RecipeDef {
   environment: EnvironmentRequirement | null;
 }
 
-export interface CatalogResponse {
-  items: ItemDef[];
-  buildings: BuildingDef[];
-  recipes: RecipeDef[];
-  regions: RegionDef[];
-}
-
 export interface BuildingPlacement {
   kind: string;
   pos: [number, number];
@@ -265,6 +261,8 @@ export interface RegionSave {
   region: string;
   warehouse?: Record<string, number>;
   bases: Record<string, BaseFactory>;
+  /** 运行态快照（存档续跑用，静态检视阶段按不透明对象保留）。 */
+  runtime?: Record<string, unknown> | null;
 }
 
 export interface ValidationReport {

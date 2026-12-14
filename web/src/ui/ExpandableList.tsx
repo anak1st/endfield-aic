@@ -26,7 +26,7 @@ interface ExpandableListProps<T> {
 }
 
 /** 一次性展开按钮：点击后由调用方切换为完全展开，按钮不再出现。 */
-export function ExpandMoreButton({
+function ExpandMoreButton({
   label,
   onClick,
 }: {

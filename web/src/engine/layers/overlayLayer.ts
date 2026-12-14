@@ -75,7 +75,6 @@ export function buildOverlayLayer(
   topology: StaticTopology,
   selection: SelectionRef | null,
   traceEnabled: boolean,
-  hoverCell: [number, number] | null,
 ): Container {
   const container = new Container();
   const g = new Graphics();
@@ -151,22 +150,27 @@ export function buildOverlayLayer(
     }
   }
 
-  // 4. 悬停格极细瞄准框
-  if (hoverCell) {
-    const [hx, hy] = hoverCell;
-    g.roundRect(
-      hx * CELL_SIZE + 0.5,
-      hy * CELL_SIZE + 0.5,
-      CELL_SIZE - 1,
-      CELL_SIZE - 1,
-      2,
-    ).stroke({
-      width: 1.15,
-      color: CANVAS_PALETTE.signalStroke,
-      alpha: 0.45,
-    });
-  }
-
   container.addChild(g);
   return container;
+}
+
+/** 轻量重绘悬停格瞄准框（避免鼠标移动时重建整层覆盖图与重跑链路追踪）。 */
+export function drawHoverCell(
+  g: Graphics,
+  hoverCell: [number, number] | null,
+): void {
+  g.clear();
+  if (!hoverCell) return;
+  const [hx, hy] = hoverCell;
+  g.roundRect(
+    hx * CELL_SIZE + 0.5,
+    hy * CELL_SIZE + 0.5,
+    CELL_SIZE - 1,
+    CELL_SIZE - 1,
+    2,
+  ).stroke({
+    width: 1.15,
+    color: CANVAS_PALETTE.signalStroke,
+    alpha: 0.45,
+  });
 }

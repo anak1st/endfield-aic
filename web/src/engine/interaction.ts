@@ -43,7 +43,7 @@ export function hitTestCell(
   return null;
 }
 
-/** 从指定格坐标构造状态栏悬停摘要信息。 */
+/** 从指定格坐标构造画布悬停格命中摘要。 */
 export function buildHoverInfo(
   layout: ResolvedBaseLayout,
   gx: number,

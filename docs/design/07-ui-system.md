@@ -43,8 +43,9 @@ BrowserRouter（配合 aic-server / Vite 原生 SPA 回退）
 ## 三、全屏页头与蓝图两层页面
 
 1. **统一页头与固定返回锚点（`PageHeader`）**：所有全屏界面（ESC 主菜单、`/blueprints`、`/blueprints/:region/:zone`、`/gallery`、`/settings`）共用 `h-12` 页头，**返回按钮全部固定在左上角同一位置（`left-4`、`h-7`）**，与游戏主页左上角 `ESC` 入口完全重合；右侧与中间控件统一 `h-7` 高度与同档字号，切页或连续返回时无需移动鼠标。
-2. **蓝图库（`/blueprints`）**：按地区以紧凑图标网格展示已有蓝图；默认不显示空白侧栏，点击图标后右侧展开基础信息侧栏，再点击「打开预览与编辑」或双击图标进入 `/blueprints/:region/:zone`。
-3. **蓝图预览与编辑（`/blueprints/:region/:zone`）**：按路由参数直接加载蓝图，复用 `BlueprintPage`（2D 俯视画布 + `ViewportHud` + 右侧检视面板），顶栏右侧提供「预览 / 编辑（后续）」切换位。
+2. **永远常驻侧边栏与待机空态（`SidePanel` + `PanelEmptyState`）**：蓝图库、图鉴与蓝图预览页右侧侧栏永远显示、不折叠隐藏；蓝图库与图鉴默认不自动选中首项，未选中时展示终末地工业终端待机空态与实时统计，点击卡片后平滑切入详情。
+3. **蓝图库（`/blueprints`）**：按地区以紧凑图标网格展示已有蓝图；点击图标后右侧常驻侧栏切换为基础信息，再点击「打开预览与编辑」或双击图标进入 `/blueprints/:region/:zone`。
+4. **蓝图预览与编辑（`/blueprints/:region/:zone`）**：按路由参数直接加载蓝图，复用 `BlueprintPage`（2D 俯视画布 + 左下角 `ViewportHud` + 右下角坐标/角度/缩放遥测 + 右侧常驻检视面板），顶栏右侧提供「预览 / 编辑（后续）」切换位。
 
 ---
 
@@ -58,10 +59,10 @@ BrowserRouter（配合 aic-server / Vite 原生 SPA 回退）
 
 ## 五、层级与 `Esc` 规则
 
-所有覆盖层共享统一的 z-index 阶梯（定义在 `web/src/ui/layers.ts`）：
+所有覆盖层共享统一的 z-index 阶梯（定义在 `web/src/ui/layers.ts`），弹层全部基于 `@radix-ui/react-dialog` / `@radix-ui/react-popover` 提供焦点陷阱与焦点归还：
 
 ```text
-HUD 悬浮按钮 < 主菜单（全屏磁贴） < 实体弹窗 < 大图灯箱 < Tooltip
+HUD 悬浮按钮 < 局部 Popover < 主菜单（全屏磁贴） < 实体弹窗 < 大图灯箱 < Tooltip < 最小视口守卫
 ```
 
 `Esc` 由壳层按「自顶向下、每次只消费一层」的原则统一处理：
@@ -81,7 +82,6 @@ HUD 悬浮按钮 < 主菜单（全屏磁贴） < 实体弹窗 < 大图灯箱 < T
 
 ## 六、待推进（详见 `TODO.md`）
 
-- 接入统一的 Dialog / Popover 原语实现焦点陷阱、焦点归还与进出场动画；
-- 在蓝图画布 HUD 中补回缩放比例、旋转角度与格坐标读数；
-- 最小可用视口提示与全局 ErrorBoundary；
-- 蓝图真实缩略图与编辑器交互设计。
+- 蓝图真实缩略图与编辑器交互设计；
+- 合成链数据层与弹窗（`domain/recipeChain.ts`）；
+- 图鉴补齐「配方」子页与组件交互测试。

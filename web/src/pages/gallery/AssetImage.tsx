@@ -2,7 +2,7 @@
  * 素材图鉴通用图像展示组件（透明棋盘格底纹 + 缺失优雅降级）。
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 /** 轻量棋盘格底纹样式，便于看清 PNG/WebP 透明通道边缘。 */
 export const CHECKER_BG_STYLE = {
@@ -25,6 +25,10 @@ export function AssetImage({
   fallbackText?: string;
 }) {
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
 
   if (failed) {
     return (

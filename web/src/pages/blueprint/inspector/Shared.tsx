@@ -1,5 +1,5 @@
 /**
- * 检视面板公共小组件与坐标/实体跳转辅助函数。
+ * 检视面板坐标聚焦与实体摘要辅助函数。
  */
 
 import type { ResolvedBaseLayout } from '@/domain/geometry';
@@ -37,39 +37,4 @@ export function describeSelectionRef(
   }
   const seg = layout.pipes[ref.index];
   return `高架管道 #${ref.index} (${seg?.cells.length ?? 0}格)`;
-}
-
-/** 检视面板通用键值展示行（可选前置 16×16 物品/设备小图标）。 */
-export function KVRow({
-  label,
-  value,
-  mono = false,
-  iconSrc,
-}: {
-  label: string;
-  value: string;
-  mono?: boolean;
-  iconSrc?: string;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-2 py-1 text-xs">
-      <span className="shrink-0 text-muted-foreground">{label}</span>
-      <span
-        className={
-          mono
-            ? 'font-mono flex items-center justify-end gap-2 text-right font-medium text-foreground'
-            : 'flex items-center justify-end gap-2 text-right font-medium text-foreground'
-        }
-      >
-        {iconSrc && (
-          <img
-            src={iconSrc}
-            alt=""
-            className="h-4 w-4 shrink-0 object-contain"
-          />
-        )}
-        <span>{value}</span>
-      </span>
-    </div>
-  );
 }

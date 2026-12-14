@@ -7,6 +7,8 @@
 export const Z_LAYER = {
   /** 游戏主页与画布内的悬浮按钮或 HUD。 */
   HUD: 'z-20',
+  /** 下拉选择与画布图层等局部 Popover。 */
+  POPOVER: 'z-30',
   /** ESC 呼出的全屏磁贴主菜单。 */
   MAIN_MENU: 'z-40',
   /** 跨页面全局实体详情弹窗。 */
@@ -15,4 +17,6 @@ export const Z_LAYER = {
   LIGHTBOX: 'z-[60]',
   /** 轻提示浮层。 */
   TOOLTIP: 'z-[70]',
+  /** 最小视口守卫。 */
+  VIEWPORT_GUARD: 'z-[80]',
 } as const;

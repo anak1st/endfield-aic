@@ -1,4 +1,7 @@
-import { Slot } from '@radix-ui/react-slot';
+/**
+ * 统一按钮原语：提供默认、信号黄、描边、幽灵与危险五种风格，以及四档固定高度。
+ */
+
 import { type VariantProps, cva } from 'class-variance-authority';
 import * as React from 'react';
 import { cn } from '@/ui/cn';
@@ -35,20 +38,16 @@ const buttonVariants = cva(
 
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {
-  asChild?: boolean;
-}
+    VariantProps<typeof buttonVariants> {}
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, ...props }, ref) => {
-    const Comp = asChild ? Slot : 'button';
-    return (
-      <Comp
-        className={cn(buttonVariants({ variant, size, className }))}
-        ref={ref}
-        {...props}
-      />
-    );
-  },
+  ({ className, variant, size, type = 'button', ...props }, ref) => (
+    <button
+      ref={ref}
+      type={type}
+      className={cn(buttonVariants({ variant, size, className }))}
+      {...props}
+    />
+  ),
 );
 Button.displayName = 'Button';

@@ -25,12 +25,22 @@ const RUNTIME_SPECS: KVEntry[] = [
 export function SettingsPage() {
   const navigate = useNavigate();
   const loadRegions = useBlueprintStore((s) => s.loadRegions);
-  const loading = useBlueprintStore((s) => s.loading);
-  const [reloadedAt, setReloadedAt] = useState<string | null>(null);
+  const loading = useBlueprintStore((s) => s.regionsLoading);
+  const regionsError = useBlueprintStore((s) => s.regionsError);
+  const [reloadState, setReloadState] = useState<
+    { status: 'idle' } | { status: 'ok'; at: string } | { status: 'err' }
+  >({ status: 'idle' });
 
   const handleReload = async () => {
-    await loadRegions(true);
-    setReloadedAt(new Date().toLocaleTimeString('zh-CN', { hour12: false }));
+    const ok = await loadRegions(true);
+    if (ok) {
+      setReloadState({
+        status: 'ok',
+        at: new Date().toLocaleTimeString('zh-CN', { hour12: false }),
+      });
+    } else {
+      setReloadState({ status: 'err' });
+    }
   };
 
   return (
@@ -44,7 +54,9 @@ export function SettingsPage() {
       <ScrollArea className="flex-1">
         <div className="mx-auto max-w-2xl space-y-4 p-6">
           <section className="border border-border bg-card p-5">
-            <h2 className="text-sm font-semibold text-foreground">本地蓝图数据</h2>
+            <h2 className="text-sm font-semibold text-foreground">
+              本地蓝图数据
+            </h2>
             <p className="mt-1 text-xs text-muted-foreground">
               重新从本地服务扫描各地区蓝图摘要并清空前端缓存。
             </p>
@@ -60,9 +72,14 @@ export function SettingsPage() {
                 />
                 <span>{loading ? '正在刷新...' : '重新加载蓝图'}</span>
               </Button>
-              {reloadedAt && (
-                <span className="font-mono text-2xs text-muted-foreground">
-                  已刷新 ({reloadedAt})
+              {reloadState.status === 'ok' && (
+                <span className="font-mono text-2xs text-emerald-700">
+                  已刷新 ({reloadState.at})
+                </span>
+              )}
+              {reloadState.status === 'err' && (
+                <span className="text-2xs text-destructive select-text">
+                  刷新失败：{regionsError ?? '无法连接本地服务'}
                 </span>
               )}
             </div>

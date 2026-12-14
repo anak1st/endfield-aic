@@ -78,7 +78,7 @@ export function BuildingCardGrid({
                     />
                   ) : (
                     <span className="font-mono text-center text-3xs text-muted-foreground">
-                      不可建造
+                      暂无面板图标
                     </span>
                   )}
                 </div>

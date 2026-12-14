@@ -4,9 +4,7 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
@@ -18,18 +16,13 @@
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
-  --color-input: var(--input);
   --color-ring: var(--ring);
   --color-signal: var(--signal);
   --color-signal-foreground: var(--signal-foreground);
-  --radius-sm: calc(var(--radius) - 1px);
-  --radius-md: var(--radius);
-  --radius-lg: calc(var(--radius) + 2px);
 }
 
 /* 界面字号阶梯：正文与控件、辅助信息、微型标注、小节标题四级语义档位。
- * 约定：同一行文本只使用同一档字号，靠字重与颜色区分层级；跨行才允许降一档。
- * 具体数值在此统一声明，界面只引用档位名，后续调整优先改这里。 */
+ * 约定：同一行文本只使用同一档字号，靠字重与颜色区分层级；跨行才允许降一档。 */
 @theme {
   --text-3xs: 0.6875rem;
   --text-3xs--line-height: 0.875rem;
@@ -41,14 +34,12 @@
   --text-sm--line-height: 1.1875rem;
 }
 
-/* 终末地集成工业（AIC）单一亮色工程机能主题 */
+/* 终末地集成工业（AIC）亮色工程机能主题与统一动效变量 */
 :root {
   --background: #f3f4f6;
   --foreground: #141619;
   --card: #ffffff;
-  --card-foreground: #141619;
   --popover: #ffffff;
-  --popover-foreground: #141619;
   --primary: #181b20;
   --primary-foreground: #ffffff;
   --secondary: #ebedf0;
@@ -60,16 +51,18 @@
   --destructive: #d92d20;
   --destructive-foreground: #ffffff;
   --border: #d5d9e0;
-  --input: #d5d9e0;
   --ring: #181b20;
   /* 终末地标志性工业信号黄（克制点缀：仅用于激活指示与焦点高亮） */
   --signal: #ffe100;
   --signal-foreground: #141619;
-  --radius: 2px;
-  /* 右侧检视面板宽度：四档离散取值，均为 10 的整数倍，由下方媒体查询切换。
-     280px 为下限：两列键值各约 122px、配方条目可折行；再窄两列布局即失效。 */
+  /* 统一动效时长与缓动曲线 */
+  --motion-fast: 140ms;
+  --motion-base: 200ms;
+  --motion-slow: 280ms;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  /* 右侧检视面板宽度：四档离散取值，均为 10 的整数倍 */
   --layout-inspector: 280px;
-  /* 覆盖层统一外框：实体详情与合成链共用，切换视图不改变窗口尺寸。 */
+  /* 实体弹窗统一外框 */
   --overlay-width: 920px;
   --overlay-height: 720px;
 }
@@ -116,16 +109,17 @@
 }
 
 .font-mono {
-  font-family: "JetBrains Mono", "MiSans VF", "PingFang SC", "Microsoft YaHei",
-    system-ui, sans-serif;
+  font-family:
+    "JetBrains Mono", "MiSans VF", "PingFang SC", "Microsoft YaHei", system-ui,
+    sans-serif;
   font-variant-numeric: tabular-nums;
 }
 
-/* 内容换页的轻量入场：标签切换、检视对象切换时使用，避免瞬间硬切 */
+/* 侧栏内容与页签切换入场 */
 @keyframes aic-fade-swap {
   from {
     opacity: 0;
-    transform: translateY(2px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -133,12 +127,111 @@
   }
 }
 
+/* 遮罩淡入 */
+@keyframes aic-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* 居中弹窗精密缩放入场 */
+@keyframes aic-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 全屏主菜单入场（微缩收敛，贴近主机/PC 游戏暂停面板手感） */
+@keyframes aic-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(1.012);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 主菜单磁贴交错入场 */
+@keyframes aic-tile-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 下拉 / 悬浮工具面板弹入 */
+@keyframes aic-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 待机空态指示灯轻呼吸 */
+@keyframes aic-standby-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
 .aic-fade-swap {
-  animation: aic-fade-swap 160ms ease-out;
+  animation: aic-fade-swap var(--motion-base) var(--ease-out-expo);
+}
+
+.aic-backdrop-in {
+  animation: aic-backdrop-in var(--motion-fast) ease-out;
+}
+
+.aic-dialog-in {
+  animation: aic-dialog-in var(--motion-base) var(--ease-out-expo);
+}
+
+.aic-menu-in {
+  animation: aic-menu-in var(--motion-base) var(--ease-out-expo);
+}
+
+.aic-tile-in {
+  animation: aic-tile-in var(--motion-slow) var(--ease-out-expo) both;
+  animation-delay: var(--tile-delay, 0ms);
+}
+
+.aic-popover-in {
+  animation: aic-popover-in var(--motion-fast) var(--ease-out-expo);
+}
+
+.aic-standby-pulse {
+  animation: aic-standby-pulse 2.4s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .aic-fade-swap {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

@@ -30,15 +30,20 @@ export function buildPowerLayer(layout: ResolvedBaseLayout): Container {
   return container;
 }
 
-/** 绘制气体扩散与明/晦投影范围层。 */
+/** 绘制气体扩散与明/晦投影范围层（裁切到基地可建边界内）。 */
 export function buildEnvironmentLayer(layout: ResolvedBaseLayout): Container {
   const container = new Container();
   const g = new Graphics();
   for (const r of layout.environmentRanges) {
-    const x = r.rect.x * CELL_SIZE;
-    const y = r.rect.y * CELL_SIZE;
-    const w = r.rect.width * CELL_SIZE;
-    const h = r.rect.height * CELL_SIZE;
+    const x0 = Math.max(0, r.rect.x);
+    const y0 = Math.max(0, r.rect.y);
+    const x1 = Math.min(layout.width, r.rect.x + r.rect.width);
+    const y1 = Math.min(layout.height, r.rect.y + r.rect.height);
+    if (x1 <= x0 || y1 <= y0) continue;
+    const x = x0 * CELL_SIZE;
+    const y = y0 * CELL_SIZE;
+    const w = (x1 - x0) * CELL_SIZE;
+    const h = (y1 - y0) * CELL_SIZE;
     if (r.kind === 'gas') {
       g.rect(x, y, w, h)
         .fill({ color: CANVAS_PALETTE.gasFill, alpha: 0.12 })

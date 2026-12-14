@@ -91,22 +91,6 @@ export function screenToLocal(
   return [camera.centerX + rx, camera.centerY + ry];
 }
 
-/** 世界坐标换算为屏幕坐标（含旋转）。 */
-export function localToScreen(
-  localX: number,
-  localY: number,
-  viewportW: number,
-  viewportH: number,
-  camera: Camera,
-): [number, number] {
-  const [rx, ry] = rotateVec(
-    localX - camera.centerX,
-    localY - camera.centerY,
-    camera.rotation,
-  );
-  return [viewportW / 2 + rx * camera.scale, viewportH / 2 + ry * camera.scale];
-}
-
 /** 计算将完整基地（含指定视图角度）居中适配进视口矩形的相机。 */
 export function fitCamera(
   viewportW: number,

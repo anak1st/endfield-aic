@@ -1,15 +1,16 @@
 /**
- * 蓝图检视工作区装配：承载可替换视口渲染器、悬浮 HUD、右侧检视面板及连接错误/加载态。
+ * 蓝图检视工作区装配：承载可替换视口渲染器、悬浮 HUD、右侧常驻检视面板及错误/加载态。
  */
 
-import { Button } from '@/ui/Button';
-import { SidePanel } from '@/ui/SidePanel';
+import { useState } from 'react';
+import type { HoverInfo } from '@/domain/types';
+import { TopDownViewport } from '@/engine/TopDownViewport';
 import { ViewportHud } from '@/pages/blueprint/ViewportHud';
 import { InspectorPanel } from '@/pages/blueprint/inspector/InspectorPanel';
-import { TopDownViewport } from '@/engine/TopDownViewport';
-import { ITEM_MAP } from '@/domain/catalogData';
 import { useBlueprintStore } from '@/store/blueprintStore';
-import { useWorkspaceStore } from '@/store/workspaceStore';
+import { useBlueprintViewStore } from '@/store/blueprintViewStore';
+import { Button } from '@/ui/Button';
+import { SidePanel } from '@/ui/SidePanel';
 
 interface BlueprintPageProps {
   /** 加载失败时的原地重试回调。 */
@@ -17,18 +18,20 @@ interface BlueprintPageProps {
 }
 
 export function BlueprintPage({ onRetry }: BlueprintPageProps) {
-  const loading = useBlueprintStore((s) => s.loading);
-  const error = useBlueprintStore((s) => s.error);
+  const loading = useBlueprintStore((s) => s.baseLoading);
+  const error = useBlueprintStore((s) => s.baseError);
   const layout = useBlueprintStore((s) => s.layout);
   const topology = useBlueprintStore((s) => s.topology);
 
-  const layers = useWorkspaceStore((s) => s.layers);
-  const selection = useWorkspaceStore((s) => s.selection);
-  const traceEnabled = useWorkspaceStore((s) => s.traceEnabled);
-  const viewRotation = useWorkspaceStore((s) => s.viewRotation);
-  const cameraCommand = useWorkspaceStore((s) => s.cameraCommand);
+  const layers = useBlueprintViewStore((s) => s.layers);
+  const selection = useBlueprintViewStore((s) => s.selection);
+  const traceEnabled = useBlueprintViewStore((s) => s.traceEnabled);
+  const viewRotation = useBlueprintViewStore((s) => s.viewRotation);
+  const cameraCommand = useBlueprintViewStore((s) => s.cameraCommand);
+  const setSelection = useBlueprintViewStore((s) => s.setSelection);
 
-  const setSelection = useWorkspaceStore((s) => s.setSelection);
+  const [zoomPercent, setZoomPercent] = useState(100);
+  const [hover, setHover] = useState<HoverInfo | null>(null);
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
@@ -39,7 +42,9 @@ export function BlueprintPage({ onRetry }: BlueprintPageProps) {
               <div className="font-mono text-2xs font-semibold uppercase tracking-wider text-destructive">
                 BLUEPRINT ERROR // 蓝图加载失败
               </div>
-              <p className="mt-2 text-xs text-muted-foreground">{error}</p>
+              <p className="mt-2 text-xs text-muted-foreground select-text">
+                {error}
+              </p>
               <p className="font-mono mt-3 bg-muted px-2 py-2 text-2xs text-foreground">
                 请检查数据目录与蓝图文件后重试
               </p>
@@ -59,19 +64,20 @@ export function BlueprintPage({ onRetry }: BlueprintPageProps) {
             <TopDownViewport
               layout={layout}
               topology={topology}
-              itemMap={ITEM_MAP}
               layers={layers}
               selection={selection}
               traceEnabled={traceEnabled}
               viewRotation={viewRotation}
               cameraCommand={cameraCommand}
               onSelect={setSelection}
+              onHover={setHover}
+              onZoomChange={setZoomPercent}
             />
-            <ViewportHud />
+            <ViewportHud zoomPercent={zoomPercent} hover={hover} />
           </>
         ) : (
           <div className="flex h-full items-center justify-center font-mono text-xs text-muted-foreground">
-            {loading ? 'LOADING BLUEPRINTS...' : '暂无可用地区蓝图'}
+            {loading ? 'LOADING BLUEPRINT...' : '暂无可用地区蓝图'}
           </div>
         )}
       </div>

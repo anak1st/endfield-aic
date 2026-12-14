@@ -10,7 +10,6 @@ import type { StaticTopology } from '@/domain/topology';
 import type {
   CameraCommand,
   HoverInfo,
-  ItemDef,
   LayerVisibility,
   SelectionRef,
 } from '@/domain/types';
@@ -18,7 +17,6 @@ import type {
 export interface BaseViewportProps {
   layout: ResolvedBaseLayout;
   topology: StaticTopology;
-  itemMap: Map<string, ItemDef>;
   layers: LayerVisibility;
   selection: SelectionRef | null;
   traceEnabled: boolean;

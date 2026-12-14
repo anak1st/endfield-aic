@@ -1,8 +1,15 @@
 /**
- * 素材图鉴的筛选与当前项选择（纯函数，图鉴页与状态栏共用）。
+ * 素材图鉴的筛选与当前项匹配（纯函数）。
+ *
+ * 默认不自动选中首项：当 `selectedId` 为空或不在当前筛选结果内时返回 `null`。
  */
 
-import type { BuildingCategory, BuildingDef, ItemCategory, ItemDef } from './types';
+import type {
+  BuildingCategory,
+  BuildingDef,
+  ItemCategory,
+  ItemDef,
+} from './types';
 
 /** 关键词是否命中中文名或内部 ID；空关键词恒为真。 */
 export function matchesQuery(
@@ -11,7 +18,9 @@ export function matchesQuery(
 ): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  return entry.name.toLowerCase().includes(q) || entry.id.toLowerCase().includes(q);
+  return (
+    entry.name.toLowerCase().includes(q) || entry.id.toLowerCase().includes(q)
+  );
 }
 
 /** 按官方分类与关键词筛选建筑。 */
@@ -21,7 +30,9 @@ export function filterBuildings(
   query: string,
 ): BuildingDef[] {
   return buildings.filter(
-    (b) => (category === 'all' || b.category === category) && matchesQuery(b, query),
+    (b) =>
+      (category === 'all' || b.category === category) &&
+      matchesQuery(b, query),
   );
 }
 
@@ -32,14 +43,17 @@ export function filterItems(
   query: string,
 ): ItemDef[] {
   return items.filter(
-    (i) => (category === 'all' || i.category === category) && matchesQuery(i, query),
+    (i) =>
+      (category === 'all' || i.category === category) &&
+      matchesQuery(i, query),
   );
 }
 
-/** 取选中项；选中项不在当前筛选结果里时退回首项。 */
+/** 在当前列表中查找选中项；未选中或被筛选排除时返回 `null`。 */
 export function pickActive<T extends { id: string }>(
   list: readonly T[],
   selectedId: string | null,
 ): T | null {
-  return list.find((entry) => entry.id === selectedId) ?? list[0] ?? null;
+  if (!selectedId) return null;
+  return list.find((entry) => entry.id === selectedId) ?? null;
 }

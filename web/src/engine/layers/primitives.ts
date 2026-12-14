@@ -63,20 +63,6 @@ export function drawArrowByVector(
   ]).fill({ color, alpha });
 }
 
-/** 在指定中心沿给定朝向绘制实心三角形流向箭头。 */
-export function drawArrowHead(
-  g: Graphics,
-  cx: number,
-  cy: number,
-  dir: Direction,
-  size: number,
-  color: number,
-  alpha = 1,
-): void {
-  const [dx, dy] = directionDelta(dir);
-  drawArrowByVector(g, cx, cy, dx, dy, size, color, alpha);
-}
-
 /** 按任意单位方向向量 `(dx, dy)` 绘制管道双箭头 `>>`（支持 45° 转弯切线方向）。 */
 function drawPipeDoubleChevronByVector(
   g: Graphics,
@@ -189,27 +175,12 @@ export function drawPathSegment(
   seg: ResolvedPath,
   channel: PortKind,
   alpha: number,
-  overrideColor?: number,
-  extraWidth = 0,
 ): void {
   if (seg.cells.length === 0) return;
 
   const isPipe = channel === 'pipe';
   const pts = buildPathPoints(seg);
   const cornerRadius = isPipe ? 9 : 6;
-
-  // 高亮/选中覆盖模式（单色醒目轮廓线）
-  if (overrideColor !== undefined) {
-    traceSmoothPolyline(g, pts, cornerRadius);
-    g.stroke({
-      width: (isPipe ? 11 : 15) + extraWidth,
-      color: overrideColor,
-      alpha,
-      join: 'round',
-      cap: 'butt',
-    });
-    return;
-  }
 
   if (isPipe) {
     // 静态空管态：极轻悬浮投影 → 极淡冰蓝透明外管壁 → 通透管腔 → 顶部细白镜面反光丝

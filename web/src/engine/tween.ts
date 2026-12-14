@@ -38,6 +38,12 @@ export function createTween(): TweenHandle {
       return step !== null;
     },
     start(next) {
+      if (next.duration <= 0) {
+        step = null;
+        next.onUpdate(1);
+        next.onDone?.();
+        return;
+      }
       step = next;
       startedAt = performance.now();
       // 立即以 0 进度对齐起始状态，避免第一帧出现跳变
@@ -48,7 +54,10 @@ export function createTween(): TweenHandle {
     },
     update(now) {
       if (!step) return;
-      const raw = Math.min(1, Math.max(0, (now - startedAt) / step.duration));
+      const raw =
+        step.duration <= 0
+          ? 1
+          : Math.min(1, Math.max(0, (now - startedAt) / step.duration));
       const eased = (step.easing ?? easeOutCubic)(raw);
       step.onUpdate(eased);
       if (raw >= 1) {

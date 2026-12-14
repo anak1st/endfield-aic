@@ -2,11 +2,13 @@
  * 右侧检视面板顶层分发壳：根据当前选中对象路由至建筑详情、路径详情或基地概览。
  */
 
+import { Map as MapIcon } from 'lucide-react';
 import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalogData';
 import type { SelectionRef } from '@/domain/types';
 import { useBlueprintStore } from '@/store/blueprintStore';
+import { useBlueprintViewStore } from '@/store/blueprintViewStore';
 import { openEntity } from '@/store/entityNavStore';
-import { useWorkspaceStore } from '@/store/workspaceStore';
+import { PanelEmptyState } from '@/ui/PanelEmptyState';
 import { BaseOverview } from './BaseOverview';
 import { BuildingDetail } from './BuildingDetail';
 import { PathDetail } from './PathDetail';
@@ -18,17 +20,33 @@ export function InspectorPanel() {
   const regionCache = useBlueprintStore((s) => s.regionCache);
   const layout = useBlueprintStore((s) => s.layout);
   const topology = useBlueprintStore((s) => s.topology);
-  const selection = useWorkspaceStore((s) => s.selection);
-  const traceEnabled = useWorkspaceStore((s) => s.traceEnabled);
-  const setSelection = useWorkspaceStore((s) => s.setSelection);
-  const toggleTrace = useWorkspaceStore((s) => s.toggleTrace);
-  const focusCell = useWorkspaceStore((s) => s.focusCell);
+  const baseLoading = useBlueprintStore((s) => s.baseLoading);
+  const baseError = useBlueprintStore((s) => s.baseError);
+
+  const selection = useBlueprintViewStore((s) => s.selection);
+  const traceEnabled = useBlueprintViewStore((s) => s.traceEnabled);
+  const setSelection = useBlueprintViewStore((s) => s.setSelection);
+  const toggleTrace = useBlueprintViewStore((s) => s.toggleTrace);
+  const focusCell = useBlueprintViewStore((s) => s.focusCell);
 
   if (!layout || !topology) {
     return (
-      <aside className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
-        等待加载基地数据...
-      </aside>
+      <PanelEmptyState
+        code="INSPECTOR // STANDBY"
+        icon={MapIcon}
+        title={
+          baseError
+            ? '蓝图未能加载'
+            : baseLoading
+              ? '正在展开基地数据'
+              : '等待基地就绪'
+        }
+        description={
+          baseError
+            ? '修复或重新加载蓝图后，此处将显示基地规格、校验报告与实体详情。'
+            : '展开完成后点击画布建筑、传送带或管道，可在此查看实时连通与配方详情。'
+        }
+      />
     );
   }
 
@@ -41,6 +59,10 @@ export function InspectorPanel() {
   if (selection?.type === 'building') {
     const building = layout.buildings[selection.index];
     if (building) {
+      const instance =
+        activeRegionId && activeZone
+          ? { region: activeRegionId, zone: activeZone, index: building.index }
+          : undefined;
       return (
         <BuildingDetail
           key={`building:${selection.index}`}
@@ -56,8 +78,15 @@ export function InspectorPanel() {
           onToggleTrace={toggleTrace}
           onJumpTo={jumpToRef}
           onPickItem={(itemId) => openEntity({ kind: 'item', id: itemId })}
-          onOpenRecipe={(recipeId) => openEntity({ kind: 'recipe', id: recipeId })}
-          onOpenBuilding={(buildingId) => openEntity({ kind: 'building', id: buildingId })}
+          onOpenRecipe={(recipeId) =>
+            openEntity({ kind: 'recipe', id: recipeId })
+          }
+          onOpenBuilding={(buildingId) =>
+            openEntity({ kind: 'building', id: buildingId })
+          }
+          onInspectSelf={() =>
+            openEntity({ kind: 'building', id: building.def.id, instance })
+          }
         />
       );
     }
@@ -97,6 +126,9 @@ export function InspectorPanel() {
       validation={validation}
       buildingMap={BUILDING_MAP}
       onFocusCell={focusCell}
+      onOpenBuilding={(buildingId) =>
+        openEntity({ kind: 'building', id: buildingId })
+      }
     />
   );
 }

@@ -2,19 +2,19 @@
  * 设备实体视图：属性、模式、端口摘要与候选配方；带实例时显示实例位置。
  */
 
-import { Badge } from '@/ui/Badge';
-import { KVGrid, type KVEntry } from '@/ui/KVGrid';
-import { Section } from '@/ui/Section';
-import { buildingIconUrl } from '@/domain/catalog';
+import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalogData';
 import type { EntityInstanceRef } from '@/domain/entity';
 import { CATEGORY_STYLES, modeZh } from '@/domain/palette';
 import { recipesForBuilding } from '@/domain/recipes';
-import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalogData';
-import { pushEntity } from '@/store/entityNavStore';
 import {
   EMPTY_BUILDING_RECIPES,
   RecipeList,
 } from '@/features/recipe/RecipeList';
+import { pushEntity } from '@/store/entityNavStore';
+import { Badge } from '@/ui/Badge';
+import { BuildingIcon } from '@/ui/BuildingIcon';
+import { KVGrid, type KVEntry } from '@/ui/KVGrid';
+import { Section } from '@/ui/Section';
 import { PortGroups } from './PortGroups';
 
 interface BuildingViewProps {
@@ -42,15 +42,16 @@ export function BuildingView({ buildingId, instance }: BuildingViewProps) {
     <div className="space-y-4">
       <header className="flex items-stretch gap-3">
         <div className="flex w-14 shrink-0 items-center justify-center border border-border bg-muted/40 p-1">
-          <img
-            src={buildingIconUrl(def.id)}
+          <BuildingIcon
+            buildingId={def.id}
             alt={def.name}
-            className="h-full w-full object-contain"
+            className="h-full w-full"
+            fallbackIconClassName="h-5 w-5"
           />
         </div>
         <div className="min-w-0">
           <h2 className="truncate text-base font-semibold text-foreground">{def.name}</h2>
-          <p className="font-mono text-3xs text-muted-foreground">{def.id}</p>
+          <p className="font-mono text-3xs text-muted-foreground select-text">{def.id}</p>
           <div className="mt-1.5 flex flex-wrap items-center gap-1">
             <Badge variant="secondary">{catStyle.label}</Badge>
             <Badge variant="outline">

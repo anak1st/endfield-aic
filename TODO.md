@@ -1,87 +1,60 @@
 # TODO — 当前执行清单
 
-> 只记“还要做什么、按什么次序做、有哪些债”。设计理由见 `docs/design/`，问题明细见 `HANDOVER.md`，长期路线见 `docs/01-plan.md`。
+> 只记“还要做什么、按什么次序做”。完整审计明细见 `HANDOVER.md`，设计说明见 `docs/design/`。
 > 每轮推进后更新；完成的事项压成一行，不再逐条归档。
 
 最后更新：2026-12-14
 
 ---
 
-## 一、当前方向
+## 一、下一批优先：Rust 后端、仿真与工程债务（Batch 2）
 
-将前端收敛为**游戏化无顶栏结构**：
+### P. `aic-sim` 仿真正确性（影响存档可续跑与物理规则）
 
-1. 默认主页（`/`）为干净的游戏主舞台，无全局顶栏与全局底栏；
-2. 左上角 `ESC` 按钮（及 `Esc` 键）呼出全屏主菜单，收纳图鉴、设置与后续入口；
-3. 主页右侧「蓝图」按钮打开第一层全屏蓝图库（图标卡片，点击后右侧展开基础信息侧边栏），再进入第二层全屏蓝图预览与编辑页面；
-4. `BrowserRouter` 承接页面级路由，覆盖层与 `Esc` 行为按清晰层级统一调度，不再打补丁。
+- [ ] **P1 储罐与暗管存档往返**：储液/储气罐恢复不再按固态过滤清空，并补运行时物态校验（液罐拒气、气罐拒液）；暗管运行/外部源/恢复统一 8 槽口径
+- [ ] **P2 断电终止拍与关闭热能池**：断电终止拍先判供电再发区域资源（避免 `tick` 未自增却双发资源）；`current_power_generation` 跳过 `disabled` 热能池；断电/禁用环境发射器停止生效
+- [ ] **P3 静默丢料与校验边界**：暗管搬运/外部源、机器产物写入（含 `max_output_slots` 预检）、反应釜多新产物槽位累加预检；校验接入区域/基地 `building_limits` 与 `u16` 防溢出检查，配套回归测试
+
+### R. `aic-blueprint` 与 `aic-planner` 正确性
+
+- [ ] **R1 蓝图旋转与抓取修复**：修复 `Blueprint::rotate_cw`（同时旋转 `placement.rot` 与多格矩形占地）及 `capture` 地面/高架管道同格 ID 覆盖，补充非 4×90° 回归测试
+- [ ] **R2 规划器收敛与规则一致性**：外层 32 轮不收敛返回错误；环境维持遵守 `disabled_recipes` 与 `building_limits`；显式 `recipe_overrides` 不被副产专属短路；修正极小正目标阈值与共享腔室 BOM `ceil`
+
+### Q. `aic-server`、`aic-data`、`desktop` 与工程基建
+
+- [ ] **Q1 服务端边界收口**：`/api/blueprints` 按地区错误隔离不再整体 500；蓝图解析/校验移入 `spawn_blocking` 并按 mtime 缓存与返回 `layout_rev`；收紧 CORS 并去除 404 本机绝对路径泄漏
+- [ ] **Q2 数据热路径与 CLI 修复**：`CATALOG.item/building/recipe` 改用 `index()` 做 $O(1)$ 查找；修正 `aic-cli` 把 `Some(0.0)` 资源上限误显为“不限”的 Bug；评估 `ts-rs` 自动生成前端 TS 类型
+- [ ] **Q3 桌面壳与工作区工程化**：消除 `desktop/tauri.conf.json` 重复打包 `web/dist`；`Cargo.toml` 统一 `[workspace.dependencies]`（消除 `serde` 版本漂移）；将 `catalog-check` 接入 `just check`
 
 ---
 
-## 二、前端重构与技术债清理（按依赖次序）
-
-### A. 游戏化布局骨架、统一路由与页头对齐（当前批次）
-
-- [x] **A1 统一路由架构**：切换 `BrowserRouter`，基于后端永驻将全屏功能页统一收敛为 `/`、`/blueprints`、`/blueprints/:region/:zone`、`/gallery`、`/settings`，消除半路由半覆盖层分裂与双画布共存风险
-- [x] **A2 去顶栏与地平线磁贴主菜单**：移除 `TopBar` / `StatusBar` / `SettingsMenu`，新增全屏磁贴主菜单 `MainMenuOverlay`、`overlayStore` 与统一 `z-index` 层阶，收口 `Shell` 自顶向下 Esc 调度
-- [x] **A3 统一 `PageHeader` 与全屏页对齐**：抽取 `ui/PageHeader.tsx` 统一 `h-12` 页头、`h-7` 控件与基线对齐；完成游戏主页、蓝图库（图标网格 + 点击出右侧栏）、蓝图预览与编辑页、图鉴页、设置页样式对齐，并清理 `workspaceStore` 死状态与原地重试
-
-### B. 覆盖层统一、动效与交互修正（下一批优先）
-
-- [ ] **B1 统一覆盖层原语与焦点管理**：评估并接入 `@radix-ui/react-dialog`（及 popover），统一全屏悬浮层、`MainMenuOverlay`、`EntityDialog`、`AssetZoomOverlay` 的 Portal、焦点陷阱、焦点归还与 Esc 协作，彻底替换散落的自绘 `keydown` 监听（含 `ViewportHud`、`Select`）
-- [ ] **B2 Motion Token 与进出场动画**：在 `index.css` 建立统一 motion token，为两层全屏蓝图弹窗、右侧基础信息侧边栏展开、主菜单、实体弹窗补齐进出场动画与全局 `prefers-reduced-motion`
-- [ ] **B3 画布内状态指示回归**：去掉全局 `StatusBar` 后，将当前缩放比例、视图旋转角度、鼠标格坐标以轻量方式回归到蓝图画布 HUD
-- [ ] **B4 UI 语义与细节清理**：消除 `<aside>` 嵌套（`SidePanel` 与内部视图）、去掉蓝图预览顶栏与 `BaseOverview` 重复标题、让 `BaseOverview` 设备 BOM 支持点击进 `EntityDialog`
-
-### C. 前端工程健壮性与状态解耦
-
-- [ ] **C1 全局 ErrorBoundary 与最小视口守卫（原 G2）**：防止渲染异常整页白屏；Web 与 Tauri 分开定最小可用视口阈值，低于阈值暂停交互并提示扩大窗口
-- [ ] **C2 拆分 `workspaceStore`**：拆分为独立的 `galleryStore`（图鉴筛选与选中）与 `blueprintViewStore`（图层、选中、链路、相机），不再堆在单一 God Store
-- [ ] **C3 修复 `blueprintStore` 刷新竞态**：消除模块级单例副作用；强制刷新蓝图列表时保持或平滑重拉当前打开的基地，不再把画布清空成空白
-- [ ] **C4 补齐组件与交互测试**：覆盖路由跳转、Esc 逐层退出、两层蓝图弹窗切换、实体弹窗栈行为
-- [ ] **C5 清理过时文档与注释**：同步 `docs/design/06-entity-navigation.md`、`web/README.md` 与旧组件注释，清除对 `TopBar` / `StatusBar` / `HashRouter` / `catalogStore` 的过时引用
+## 二、前端产品深化（Batch 3+）
 
 ### D. 蓝图库与编辑器深化
 
-- [ ] **D1 蓝图真实缩略图**：为蓝图库图标生成基于实际布局的轻量预览图，替代统一网格占位图标
+- [ ] **D1 蓝图真实缩略图**：基于实际基地布局生成轻量迷你预览图，替代统一网格占位图标
 - [ ] **D2 蓝图搜索与排序**：蓝图库内支持按地区/名称筛选与最近打开
 - [ ] **D3 蓝图编辑器交互设计**：先完成产品与交互方案（编辑命令、undo/redo、草稿与保存边界），再开放「编辑」模式
 
 ### E. 知识探索：合成链与图鉴三子页
 
-- [ ] **E1 合成链数据层（原 B1）**：`domain/recipeChain.ts` 产出上游树、全部产出路线、共享节点去重与循环标记
-- [ ] **E2 合成链弹窗与入口（原 B2–B3）**：`features/chain/ChainDialog.tsx`（左树右详情、展开/收起、以某物品为根），接入物品与配方视图
-- [ ] **E3 图鉴三子页（原 D1–D4）**：在现有「建筑 / 物品」基础上补齐「配方」子页与筛选联动
+- [ ] **E1 合成链数据层**：`domain/recipeChain.ts` 产出上游树、全部产出路线、共享节点去重与循环标记
+- [ ] **E2 合成链弹窗与入口**：`features/chain/ChainDialog.tsx`（左树右详情、展开/收起、以某物品为根），接入物品与配方视图
+- [ ] **E3 图鉴三子页**：在现有「建筑 / 物品」基础上补齐「配方」子页与筛选联动
+- [ ] **E4 组件与端到端回归测试**：补充路由跳转、Esc 逐层返回、实体弹窗栈的交互测试
 
 ### F. 计划页与产线图（中后期）
 
-- [ ] **F1 计划页入口与配置表单（原 C3、E1–E3）**：从 ESC 主菜单开放 `/plan`，接入 `POST /api/plan` 与规划报告
-- [ ] **F2 计划产线图（原 F1–F4）**：`PlanResult.decisions`、图布局选型、多路径对比与实时仿真接入
+- [ ] **F1 计划页入口与配置表单**：从 ESC 主菜单开放 `/plan`，接入 `POST /api/plan` 与规划报告
+- [ ] **F2 计划产线图**：`PlanResult.decisions`、图布局选型、多路径对比与实时仿真接入
 
 ---
 
-## 三、后端边界与仿真正确性（跨端债务）
+## 三、刚完成（Batch 1 前端全量清债与体验精修）
 
-### P. 仿真正确性（评审 P0，影响“存档可续跑”承诺）
-
-- [ ] **P1 存档往返**：储液/储气罐物态、暗管运行 8 槽 vs 恢复 4 槽、断电终止拍资源重发、热能池关闭残留发电
-- [ ] **P2 静默丢料**：暗管搬运出口满时回滚、设备产物写入前完整预检（含 `max_output_slots`）
-- [ ] **P3 回归测试**：满槽、多新产物、满物槽、终止拍、任意切点续跑
-
-### Q. 服务端与数据边界收口（评审结论）
-
-- [ ] **Q3 地区错误隔离**：单区蓝图损坏只降级该地区，`/api/blueprints` 不再整体 500
-- [ ] **Q4 蓝图版本与刷新**：按文件 mtime 缓存（并移出 async handler 同步 IO）、响应带 `layout_rev`，前端按版本刷新
-- [ ] **Q5 CORS 收紧**：写接口落地前把通配跨域收回同源
-- [ ] **Q6 布局/拓扑单源化**：会话期由服务端随 `layout_rev` 下发编译后的连通结果，消除前后端双实现漂移
-- [ ] **Q7 类型生成**：用 `ts-rs` 等方案替代手抄 `web/src/domain/types.ts`（已存在字段漂移），纳入门禁
-
----
-
-## 四、刚完成
-
-- 2026-12-14 前端全面体检与游戏化骨架重构：切换 `BrowserRouter`、移除顶栏与全局底栏、新增 ESC 主菜单与 `/settings`、实现干净游戏主页与两层全屏蓝图弹窗（蓝图库图标网格 + 点击后展开基础信息侧栏 → 全屏蓝图预览与编辑）、清理死状态与统一 Esc 调度
-- 2026-12-14 静态目录改为构建期产物：`aic data export` 按类别生成 JSON（不入库），下线 `/api/catalog`；未知 `/api/*` 返回中文 JSON 404，SPA 回退改 200，开启 gzip
-- 2026-12-14 实体弹窗与三视图互跳、配方卡三段式与面包屑折叠、俯视参考贴图移出构建产物
-
-细节见 `git log`，完整问题审计见 `HANDOVER.md`，设计说明见 `docs/design/`。
+- 2026-12-14 前端架构收口与体验精修：
+  - 基于后端永驻统一路由（`/`、`/blueprints`、`/blueprints/:region/:zone`、`/gallery`、`/settings`）与共享 `PageHeader`（左上角返回锚点统一对齐）
+  - 重做地平线风格全屏磁贴 `MainMenuOverlay`，接入 `@radix-ui/react-dialog` / `@radix-ui/react-popover` 替换全部手写弹层，建立统一 motion token 与全局 `prefers-reduced-motion`
+  - 蓝图库与图鉴右侧侧边栏改为永远常驻且默认不自动选首项，新增工业终端待机空态 `PanelEmptyState`
+  - 拆分 `workspaceStore` 为 `galleryStore` + `blueprintViewStore`；修复 `blueprintStore` 并发加载与刷新竞态、刷新假成功、快捷键修饰键与 `pipeFocus` 串扰、`BuildingRecipeSection` 模式过滤、`geometry.ts` 索引与越界回绕、`TopDownViewport` 悬停整层重建/WebGL 异常兜底与画布 HUD 遥测（坐标/角度/缩放）
+  - 统一 `BuildingIcon` 防裂图并恢复 5 个磁盘已有建筑图标；消除 `<aside>` 嵌套、接通 BOM 与建筑头实体弹窗跳转、迁移 `PathDetail` 至 `KVGrid`；新增全局 `ErrorBoundary` 与 `ViewportGuard`；清理废弃依赖与死代码，补齐 `types.ts` 漂移字段

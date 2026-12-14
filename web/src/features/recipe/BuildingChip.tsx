@@ -2,8 +2,8 @@
  * 可点击设备条：图标 + 名称，是配方卡与配方视图的统一设备单元。
  */
 
-import { buildingIconUrl } from '@/domain/catalog';
 import type { BuildingDef } from '@/domain/types';
+import { BuildingIcon } from '@/ui/BuildingIcon';
 
 interface BuildingChipProps {
   buildingId: string;
@@ -32,10 +32,10 @@ export function BuildingChip({
 
   const content = (
     <>
-      <img
-        src={buildingIconUrl(buildingId)}
-        alt=""
-        className={`${dense ? 'h-3.5 w-3.5' : 'h-4 w-4'} shrink-0 object-contain`}
+      <BuildingIcon
+        buildingId={buildingId}
+        className={`${dense ? 'h-3.5 w-3.5' : 'h-4 w-4'} shrink-0`}
+        fallbackIconClassName="h-3 w-3"
       />
       <span className="max-w-[140px] truncate">{label}</span>
     </>

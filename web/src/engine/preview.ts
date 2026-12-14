@@ -35,6 +35,9 @@ function getOffscreenRenderer(): Promise<Renderer> {
       backgroundAlpha: 0,
       antialias: true,
       resolution: 2,
+    }).catch((err) => {
+      rendererPromise = null;
+      throw err;
     });
   }
   return rendererPromise;

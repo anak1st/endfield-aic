@@ -34,7 +34,6 @@ export const CANVAS_PALETTE = {
   beltBase: 0xf59e0b,
   beltBorder: 0xd97706,
   beltSurface: 0xfff7ed,
-  beltSurfaceTint: 0xfed7aa,
   beltArrow: 0xea580c,
 
   /** 高架管道静态空管态（极淡冰蓝透明玻璃壁 + 白色镜面高光）。 */
@@ -88,7 +87,6 @@ export const CANVAS_PALETTE = {
   portInput: 0x16a34a,
   portOutput: 0xd97706,
   portActivation: 0x0284c7,
-  portUnconnected: 0x9ca3af,
 
   /** 链路追踪高亮（上游青绿、下游琥珀橙）。 */
   traceUpstream: 0x059669,

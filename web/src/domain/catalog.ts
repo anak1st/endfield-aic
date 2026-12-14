@@ -2,14 +2,14 @@
  * 前端静态图像资源路径解析与分类文案辅助。
  *
  * 本文件只维护展示层约定（分类顺序、文案与图标路径），不含游戏数值。
- * 所有图标统一按 `aic-data` 内部 `snake_case` ID 直接命名，零额外映射表：
- * - `icons/items/<item_id>.webp`：原始 256×256 游戏物品图标；
- * - `icons/buildings/<building_id>.webp`：原始 256×256 游戏建筑面板图标；
+ * 所有图标统一按 `aic-data` 内部 `snake_case` ID 直接命名：
+ * - `icons/items/<item_id>.webp`：256×256 游戏物品图标；
+ * - `icons/buildings/<building_id>.webp`：256×256 游戏建筑面板图标。
  */
 
 import type { BuildingCategory, ItemCategory, ItemForm } from '@/domain/types';
 
-/** 建筑官方分类排序（供顶栏筛选与图鉴共用）。 */
+/** 建筑官方分类排序（供图鉴筛选与分组展示共用）。 */
 export const BUILDING_CATEGORY_ORDER: BuildingCategory[] = [
   'logistics',
   'resource_extraction',
@@ -18,9 +18,10 @@ export const BUILDING_CATEGORY_ORDER: BuildingCategory[] = [
   'advanced_manufacturing',
   'power',
   'functional',
+  'combat_support',
 ];
 
-/** 物品官方分类排序（供顶栏筛选与图鉴共用）。 */
+/** 物品官方分类排序（供图鉴筛选与分组展示共用）。 */
 export const ITEM_CATEGORY_ORDER: ItemCategory[] = [
   'natural_resource',
   'industrial_product',
@@ -28,19 +29,14 @@ export const ITEM_CATEGORY_ORDER: ItemCategory[] = [
   'functional_item',
 ];
 
-/** 不可通过建造栏摆放的固定设施或抽象占位实体（无面板图标，仅含俯视图与结构图）。 */
-export const UNBUILDABLE_BUILDING_IDS = new Set<string>([
+/** 当前素材包缺失面板图标的建筑 ID（仅保留确实无图资源的条目）。 */
+export const MISSING_BUILDING_ICON_IDS = new Set<string>([
   'water_purifier_node',
-  'protocol_core',
-  'protocol_core_sub',
-  'array_light_t4',
-  'array_dark_t4',
-  'array_equilibrium_t1',
 ]);
 
-/** 判断建筑是否具备可建造 UI 面板图标。 */
+/** 判断建筑是否具备可用的 UI 面板图标。 */
 export function hasBuildingUiIcon(buildingId: string): boolean {
-  return !UNBUILDABLE_BUILDING_IDS.has(buildingId);
+  return !MISSING_BUILDING_ICON_IDS.has(buildingId);
 }
 
 /** 返回物品原始 UI 图标 URL。 */

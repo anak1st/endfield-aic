@@ -129,8 +129,15 @@ function isWarehouseBusId(id: string): boolean {
   return id === 'warehouse_bus_source' || id === 'warehouse_bus_segment';
 }
 
-function isWarehouseIoId(id: string): boolean {
-  return id === 'warehouse_loader' || id === 'warehouse_unloader';
+function getWarehouseIoRole(
+  def: ResolvedBuilding['def'],
+): 'loader' | 'unloader' | null {
+  if (typeof def.role === 'object' && 'warehouse' in def.role) {
+    if (def.role.warehouse === 'loader' || def.role.warehouse === 'unloader') {
+      return def.role.warehouse;
+    }
+  }
+  return null;
 }
 
 /**
@@ -361,7 +368,8 @@ export function buildStaticTopology(layout: ResolvedBaseLayout): StaticTopology 
       [0, -1],
     ];
     for (const b of layout.buildings) {
-      if (!isWarehouseIoId(b.def.id)) continue;
+      const ioRole = getWarehouseIoRole(b.def);
+      if (!ioRole) continue;
       const touchedBuses = new Set<number>();
       for (let dy = 0; dy < b.height; dy++) {
         for (let dx = 0; dx < b.width; dx++) {
@@ -376,7 +384,7 @@ export function buildStaticTopology(layout: ResolvedBaseLayout): StaticTopology 
       const ioKey = `building:${b.index}`;
       for (const busIdx of touchedBuses) {
         const busKey = `building:${busIdx}`;
-        if (b.def.id === 'warehouse_loader') {
+        if (ioRole === 'loader') {
           // 仓库存货口将传送带来料送入存取线：存货口 -> 存取线
           addEdgeKey(upstreamOf, downstreamOf, ioKey, busKey);
         } else {
@@ -469,7 +477,7 @@ export function traceConnectedChain(
       return true;
     }
     // 仅当起点本身是存取线源桩/基段时，穿透其贴合的存货口/取货口直达传送带与机器
-    return originIsBus && isWarehouseIoId(b.def.id);
+    return originIsBus && getWarehouseIoRole(b.def) !== null;
   };
 
   const walk = (adj: Map<NodeRefKey, Set<NodeRefKey>>): Set<NodeRefKey> => {

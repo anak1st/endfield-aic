@@ -37,8 +37,9 @@ describe('当前选中项', () => {
     expect(pickActive([smelter, belt], 'belt')).toBe(belt);
   });
 
-  it('选中项不在结果中时回退到首项', () => {
-    expect(pickActive([smelter, belt], 'missing')).toBe(smelter);
+  it('未选中或选中项不在当前筛选结果中时返回 null（不默认选首项）', () => {
+    expect(pickActive([smelter, belt], null)).toBeNull();
+    expect(pickActive([smelter, belt], 'missing')).toBeNull();
   });
 
   it('空列表返回 null', () => {

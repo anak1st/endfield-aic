@@ -95,9 +95,7 @@ export interface ResolvedBaseLayout {
   conduits: ResolvedConduitPair[];
   powerRanges: ResolvedRange[];
   environmentRanges: ResolvedRange[];
-  /** 逐格供电覆盖标记（行优先 `y * width + x`）。 */
-  powerCovered: Uint8Array;
-  /** 存在碰撞、跨层违规、越界或断电异常的网格坐标键 `"x,y"`。 */
+  /** 存在碰撞、跨层违规或断电异常的网格坐标键 `"x,y"`。 */
   errorCells: Set<string>;
   /** 地面层格到建筑/传送带的快速反查表。 */
   groundBuildingAt: Int32Array;
@@ -323,7 +321,6 @@ export function resolveBaseLayout(
   const { width, height } = baseDef;
   const total = width * height;
 
-  const powerCovered = new Uint8Array(total);
   const groundBuildingAt = new Int32Array(total).fill(-1);
   const groundBeltAt = new Int32Array(total).fill(-1);
   const pipeFittingAt = new Int32Array(total).fill(-1);
@@ -333,12 +330,23 @@ export function resolveBaseLayout(
   const powerRanges: ResolvedRange[] = [];
   const environmentRanges: ResolvedRange[] = [];
 
-  // 1. 收集有效供电覆盖与环境/投影覆盖范围
-  factory.buildings.forEach((placement, index) => {
+  // 先为有效建筑分配连续序号，避免存档中混入未知类型时下标与网格反查表错位
+  const validPlacements: {
+    index: number;
+    placement: BuildingPlacement;
+    def: BuildingDef;
+  }[] = [];
+  for (const placement of factory.buildings) {
     const def = buildingMap.get(placement.kind);
-    if (!def) return;
+    if (!def) continue;
+    validPlacements.push({ index: validPlacements.length, placement, def });
+  }
+
+  // 1. 收集有效供电覆盖与环境/投影覆盖范围（已禁用设备不产出覆盖范围）
+  for (const { index, placement, def } of validPlacements) {
     const rot = placement.rot ?? 0;
     const disabled = Boolean(placement.disabled);
+    if (disabled) continue;
 
     for (const range of def.ranges) {
       const localRotated = rotateRect(range.rect, def.width, def.height, rot);
@@ -349,23 +357,12 @@ export function resolveBaseLayout(
         height: localRotated.height,
       };
       if (range.effect === 'power_grid') {
-        if (!disabled) {
-          powerRanges.push({
-            buildingIndex: index,
-            rect: worldRect,
-            matchRule: range.match_rule,
-            kind: 'power',
-          });
-          const x0 = Math.max(0, worldRect.x);
-          const y0 = Math.max(0, worldRect.y);
-          const x1 = Math.min(width, worldRect.x + worldRect.width);
-          const y1 = Math.min(height, worldRect.y + worldRect.height);
-          for (let y = y0; y < y1; y++) {
-            for (let x = x0; x < x1; x++) {
-              powerCovered[y * width + x] = 1;
-            }
-          }
-        }
+        powerRanges.push({
+          buildingIndex: index,
+          rect: worldRect,
+          matchRule: range.match_rule,
+          kind: 'power',
+        });
       } else if (range.effect === 'gas_field') {
         environmentRanges.push({
           buildingIndex: index,
@@ -388,13 +385,11 @@ export function resolveBaseLayout(
         });
       }
     }
-  });
+  }
 
   // 2. 展开全部建筑占位、旋转端口与供电状态
   const buildings: ResolvedBuilding[] = [];
-  factory.buildings.forEach((placement, index) => {
-    const def = buildingMap.get(placement.kind);
-    if (!def) return;
+  for (const { index, placement, def } of validPlacements) {
     const rot = placement.rot ?? 0;
     const mode = placement.mode ?? def.modes[0] ?? 'normal';
     const disabled = Boolean(placement.disabled);
@@ -468,7 +463,7 @@ export function resolveBaseLayout(
         }
       }
     }
-  });
+  }
 
   // 3. 展开地面传送带
   const belts: ResolvedPath[] = (factory.belts ?? []).map((segment, index) => {
@@ -509,8 +504,8 @@ export function resolveBaseLayout(
   // 检查高架管道物流件下方地面建筑是否允许跨越
   for (const b of buildings) {
     if (!b.isPipeLayer) continue;
+    if (b.x < 0 || b.y < 0 || b.x >= width || b.y >= height) continue;
     const flat = b.y * width + b.x;
-    if (flat < 0 || flat >= total) continue;
     const groundBIdx = groundBuildingAt[flat];
     if (groundBIdx !== -1) {
       const gb = buildings[groundBIdx];
@@ -534,7 +529,6 @@ export function resolveBaseLayout(
     conduits,
     powerRanges,
     environmentRanges,
-    powerCovered,
     errorCells,
     groundBuildingAt,
     groundBeltAt,

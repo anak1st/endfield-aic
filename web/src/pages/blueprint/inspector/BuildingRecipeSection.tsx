@@ -36,7 +36,7 @@ export function BuildingRecipeSection({
   onOpenBuilding,
   limit = 3,
 }: BuildingRecipeSectionProps) {
-  const recipes = recipesForBuilding(index, building.def.id);
+  const recipes = recipesForBuilding(index, building.def.id, building.mode);
 
   return (
     <Section title="RECIPE // 候选配方" count={recipes.length}>

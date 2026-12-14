@@ -1,11 +1,11 @@
 /**
  * 蓝图库全屏页（`/blueprints`）：
  *
- * 按地区以紧凑图标网格展示已有蓝图；点击任意蓝图图标后右侧展开基础信息侧边栏，
- * 进一步点击进入全屏「蓝图预览与编辑」页。
+ * 按地区以紧凑图标网格展示已有蓝图；右侧检视侧边栏永远常驻，
+ * 默认无选中时展示工业终端待机空态与统计，点击图标后展示基础信息并进入预览与编辑页。
  */
 
-import { Eye, Map as MapIcon, RefreshCw, X } from 'lucide-react';
+import { Eye, Layers, Map as MapIcon, RefreshCw, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type {
@@ -18,6 +18,7 @@ import { Badge } from '@/ui/Badge';
 import { Button } from '@/ui/Button';
 import { KVGrid, type KVEntry } from '@/ui/KVGrid';
 import { PageHeader } from '@/ui/PageHeader';
+import { PanelEmptyState } from '@/ui/PanelEmptyState';
 import { ScrollArea } from '@/ui/ScrollArea';
 import { Section } from '@/ui/Section';
 import { SidePanel } from '@/ui/SidePanel';
@@ -87,15 +88,15 @@ export function BlueprintLibraryPage() {
   const [selected, setSelected] = useState<SelectedBlueprint | null>(null);
 
   const availableRegions = useBlueprintStore((s) => s.availableRegions);
-  const loading = useBlueprintStore((s) => s.loading);
-  const error = useBlueprintStore((s) => s.error);
+  const loading = useBlueprintStore((s) => s.regionsLoading);
+  const error = useBlueprintStore((s) => s.regionsError);
   const loadRegions = useBlueprintStore((s) => s.loadRegions);
 
   useEffect(() => {
     void loadRegions();
   }, [loadRegions]);
 
-  // 列表刷新后若当前选中蓝图已不存在则收起侧边栏
+  // 列表刷新后若当前选中蓝图已不存在则回到待机空态
   useEffect(() => {
     if (!selected) return;
     const region = availableRegions.find((r) => r.region === selected.region);
@@ -112,6 +113,10 @@ export function BlueprintLibraryPage() {
 
   const totalBases = availableRegions.reduce(
     (sum, region) => sum + region.bases.length,
+    0,
+  );
+  const totalErrors = availableRegions.reduce(
+    (sum, region) => sum + region.error_count,
     0,
   );
 
@@ -177,7 +182,9 @@ export function BlueprintLibraryPage() {
           <div className="space-y-6 p-5">
             {error ? (
               <div className="flex h-64 flex-col items-center justify-center gap-3 text-center">
-                <p className="text-xs text-muted-foreground">{error}</p>
+                <p className="text-xs text-muted-foreground select-text">
+                  {error}
+                </p>
                 <Button variant="outline" onClick={() => void loadRegions(true)}>
                   <RefreshCw className="h-3.5 w-3.5" />
                   <span>重新加载</span>
@@ -234,23 +241,28 @@ export function BlueprintLibraryPage() {
           </div>
         </ScrollArea>
 
-        {/* 点击蓝图图标后展开右侧基础信息侧边栏 */}
-        {selectedBase && selected && (
-          <SidePanel contentKey={`${selected.region}:${selected.zone}`}>
+        {/* 右侧检视侧边栏永远常驻；默认无选中时显示工业终端待机空态 */}
+        <SidePanel
+          contentKey={
+            selected ? `${selected.region}:${selected.zone}` : 'standby'
+          }
+        >
+          {selectedBase && selected ? (
             <div className="flex h-full flex-col">
               <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
                 <div className="min-w-0">
                   <div className="truncate text-sm font-semibold text-foreground">
                     {selectedBase.base_name}
                   </div>
-                  <div className="font-mono mt-0.5 truncate text-3xs text-muted-foreground">
+                  <div className="font-mono mt-0.5 truncate text-3xs text-muted-foreground select-text">
                     {selectedRegion?.name} / {selectedBase.zone_name}
                   </div>
                 </div>
                 <Button
-                  size="icon"
+                  size="icon-sm"
                   variant="ghost"
-                  title="收起侧栏"
+                  title="取消选中"
+                  aria-label="取消选中蓝图"
                   onClick={() => setSelected(null)}
                 >
                   <X className="h-3.5 w-3.5" />
@@ -277,8 +289,28 @@ export function BlueprintLibraryPage() {
                 </Button>
               </footer>
             </div>
-          </SidePanel>
-        )}
+          ) : (
+            <PanelEmptyState
+              code="LIBRARY // STANDBY"
+              icon={Layers}
+              title="等待选择蓝图"
+              description="点击左侧任意蓝图图标查看基础规格，双击或点击底部按钮进入预览与编辑。"
+              metricsTitle="SUMMARY // 本地蓝图库"
+              metrics={[
+                {
+                  label: '覆盖地区',
+                  value: `${availableRegions.length} 个`,
+                  mono: true,
+                },
+                { label: '蓝图总数', value: `${totalBases} 张`, mono: true },
+                {
+                  label: '静态校验',
+                  value: totalErrors > 0 ? `${totalErrors} 处错误` : '全部通过',
+                },
+              ]}
+            />
+          )}
+        </SidePanel>
       </div>
     </div>
   );

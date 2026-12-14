@@ -3,13 +3,14 @@
  */
 
 import { ArrowDownLeft, ArrowUpRight, GitBranch, X } from 'lucide-react';
-import { Button } from '@/ui/Button';
-import { ScrollArea } from '@/ui/ScrollArea';
 import type { ResolvedBaseLayout, ResolvedPath } from '@/domain/geometry';
 import { directionZh } from '@/domain/palette';
 import type { PathConnectionInfo } from '@/domain/topology';
 import type { SelectionRef } from '@/domain/types';
-import { KVRow, describeSelectionRef } from './Shared';
+import { Button } from '@/ui/Button';
+import { KVGrid, type KVEntry } from '@/ui/KVGrid';
+import { ScrollArea } from '@/ui/ScrollArea';
+import { describeSelectionRef } from './Shared';
 
 interface PathDetailProps {
   isPipe: boolean;
@@ -35,8 +36,42 @@ export function PathDetail({
   const first = seg.cells[0];
   const last = seg.cells[seg.cells.length - 1];
 
+  const entries: KVEntry[] = [
+    { label: '展开格数', value: `${seg.cells.length} 格`, mono: true },
+    ...(first
+      ? [
+          {
+            label: '起点 / 来料面',
+            value: `(${first.x},${first.y}) ${directionZh(seg.segment.in)}`,
+            mono: true,
+          },
+        ]
+      : []),
+    ...(last
+      ? [
+          {
+            label: '终点 / 出料面',
+            value: `(${last.x},${last.y}) ${directionZh(seg.segment.out)}`,
+            mono: true,
+          },
+        ]
+      : []),
+    {
+      label: '上游连接',
+      value: link?.upstream
+        ? describeSelectionRef(layout, link.upstream)
+        : '未接通（悬空）',
+    },
+    {
+      label: '下游连接',
+      value: link?.downstream
+        ? describeSelectionRef(layout, link.downstream)
+        : '未接通（悬空）',
+    },
+  ];
+
   return (
-    <aside className="flex h-full w-full flex-col">
+    <div className="flex h-full w-full flex-col">
       <div className="border-b border-border px-3 py-2">
         <div className="flex items-start justify-between gap-2">
           <div>
@@ -47,7 +82,13 @@ export function PathDetail({
               {isPipe ? '120 / min · 1 tick/格' : '30 / min · 4 tick/格'}
             </p>
           </div>
-          <Button size="icon-sm" variant="ghost" onClick={onClose}>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            title="取消选中 (ESC)"
+            aria-label="取消选中"
+            onClick={onClose}
+          >
             <X className="h-3.5 w-3.5" />
           </Button>
         </div>
@@ -69,39 +110,7 @@ export function PathDetail({
             </Button>
           </div>
 
-          <div className="divide-y divide-border/60 border-y border-border">
-            <KVRow label="展开格数" value={`${seg.cells.length} 格`} mono />
-            {first && (
-              <KVRow
-                label="起点 / 来料面"
-                value={`(${first.x},${first.y}) ${directionZh(seg.segment.in)}`}
-                mono
-              />
-            )}
-            {last && (
-              <KVRow
-                label="终点 / 出料面"
-                value={`(${last.x},${last.y}) ${directionZh(seg.segment.out)}`}
-                mono
-              />
-            )}
-            <KVRow
-              label="上游连接"
-              value={
-                link?.upstream
-                  ? describeSelectionRef(layout, link.upstream)
-                  : '未接通（悬空）'
-              }
-            />
-            <KVRow
-              label="下游连接"
-              value={
-                link?.downstream
-                  ? describeSelectionRef(layout, link.downstream)
-                  : '未接通（悬空）'
-              }
-            />
-          </div>
+          <KVGrid entries={entries} />
 
           <div className="flex gap-2">
             {link?.upstream && (
@@ -129,6 +138,6 @@ export function PathDetail({
           </div>
         </div>
       </ScrollArea>
-    </aside>
+    </div>
   );
 }

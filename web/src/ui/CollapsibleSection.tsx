@@ -16,8 +16,6 @@ interface CollapsibleSectionProps {
   hint?: string;
   /** 是否默认展开。 */
   defaultOpen?: boolean;
-  /** 展开后在内容区顶部额外展示的操作区。 */
-  toolbar?: ReactNode;
   children: ReactNode;
 }
 
@@ -25,7 +23,6 @@ export function CollapsibleSection({
   title,
   hint,
   defaultOpen = false,
-  toolbar,
   children,
 }: CollapsibleSectionProps) {
   const [open, setOpen] = useState(defaultOpen);
@@ -55,12 +52,7 @@ export function CollapsibleSection({
           </span>
         )}
       </button>
-      {open && (
-        <div className="mt-2 space-y-2">
-          {toolbar}
-          {children}
-        </div>
-      )}
+      {open && <div className="mt-2 space-y-2">{children}</div>}
     </section>
   );
 }

@@ -4,24 +4,39 @@
 
 import { useEffect } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
+import { REGION_MAP } from '@/domain/catalogData';
 import { EntityDialog } from '@/features/entity/EntityDialog';
 import { MainMenuOverlay } from '@/shell/MainMenuOverlay';
+import { ViewportGuard } from '@/shell/ViewportGuard';
 import { BLUEPRINTS_PATH, GAME_PATH, resolveRouteKey } from '@/shell/routes';
+import { useBlueprintStore } from '@/store/blueprintStore';
+import { useBlueprintViewStore } from '@/store/blueprintViewStore';
 import { useEntityNavStore } from '@/store/entityNavStore';
 import { useOverlayStore } from '@/store/overlayStore';
-import { useWorkspaceStore } from '@/store/workspaceStore';
 import { TooltipProvider } from '@/ui/Tooltip';
+
+/** 判断当前键盘事件是否落在可输入控件内。 */
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement ||
+    target.isContentEditable
+  );
+}
 
 export function Shell() {
   const location = useLocation();
   const navigate = useNavigate();
   const routeKey = resolveRouteKey(location.pathname);
 
-  const selection = useWorkspaceStore((s) => s.selection);
-  const setSelection = useWorkspaceStore((s) => s.setSelection);
-  const requestFit = useWorkspaceStore((s) => s.requestFit);
-  const toggleLayer = useWorkspaceStore((s) => s.toggleLayer);
-  const rotateView = useWorkspaceStore((s) => s.rotateView);
+  const activeRegionId = useBlueprintStore((s) => s.activeRegionId);
+  const selection = useBlueprintViewStore((s) => s.selection);
+  const setSelection = useBlueprintViewStore((s) => s.setSelection);
+  const requestFit = useBlueprintViewStore((s) => s.requestFit);
+  const toggleLayer = useBlueprintViewStore((s) => s.toggleLayer);
+  const rotateView = useBlueprintViewStore((s) => s.rotateView);
 
   const overlayDepth = useEntityNavStore((s) => s.stack.length);
   const popEntity = useEntityNavStore((s) => s.pop);
@@ -37,36 +52,24 @@ export function Shell() {
     closeMenu();
   }, [location.pathname, closeEntity, closeMenu]);
 
-  // 全局 Esc 分层回退与蓝图画布快捷键（自顶向下，每次仅消费最顶层）
+  // 页面级 Esc 返回、实体栈 Alt+← 与蓝图画布快捷键（Dialog / Popover 内部 Esc 由 Radix 优先消费）
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
-      if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
-      ) {
-        return;
-      }
+      if (e.defaultPrevented || isEditableTarget(e.target)) return;
 
       if (overlayDepth > 0) {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          popEntity();
-          return;
-        }
         if (e.altKey && e.key === 'ArrowLeft') {
           e.preventDefault();
           popEntity();
-          return;
         }
         return;
       }
 
+      if (menuOpen) return;
+
       if (e.key === 'Escape') {
         e.preventDefault();
-        if (menuOpen) {
-          closeMenu();
-        } else if (routeKey === 'blueprint_detail') {
+        if (routeKey === 'blueprint_detail') {
           if (selection) {
             setSelection(null);
           } else {
@@ -80,11 +83,16 @@ export function Shell() {
         return;
       }
 
-      if (routeKey !== 'blueprint_detail' || menuOpen) return;
+      if (routeKey !== 'blueprint_detail') return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      const supportsPipes = activeRegionId
+        ? (REGION_MAP.get(activeRegionId)?.supports_pipes ?? true)
+        : true;
 
       if (e.key === 'f' || e.key === 'F') {
         requestFit();
-      } else if (e.key === 'p' || e.key === 'P') {
+      } else if ((e.key === 'p' || e.key === 'P') && supportsPipes) {
         toggleLayer('pipeFocus');
       } else if (e.key === 'q' || e.key === 'Q') {
         rotateView(-1);
@@ -97,11 +105,11 @@ export function Shell() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     routeKey,
+    activeRegionId,
     overlayDepth,
     popEntity,
     menuOpen,
     openMenu,
-    closeMenu,
     navigate,
     selection,
     setSelection,
@@ -118,6 +126,7 @@ export function Shell() {
         </main>
         <MainMenuOverlay />
         <EntityDialog />
+        <ViewportGuard />
       </div>
     </TooltipProvider>
   );

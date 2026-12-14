@@ -5,12 +5,8 @@
  */
 
 import { ArrowDownLeft, ArrowUpRight, GitBranch, X } from 'lucide-react';
-import { Badge } from '@/ui/Badge';
-import { Button } from '@/ui/Button';
-import { CollapsibleSection } from '@/ui/CollapsibleSection';
-import { KVGrid, type KVEntry } from '@/ui/KVGrid';
-import { ScrollArea } from '@/ui/ScrollArea';
-import { buildingIconUrl, itemIconUrl } from '@/domain/catalog';
+import { useMemo } from 'react';
+import { itemIconUrl } from '@/domain/catalog';
 import type { ResolvedBaseLayout, ResolvedBuilding } from '@/domain/geometry';
 import { CATEGORY_STYLES, directionZh, modeZh } from '@/domain/palette';
 import type { RecipeIndex } from '@/domain/recipes';
@@ -20,6 +16,12 @@ import {
   traceConnectedChain,
 } from '@/domain/topology';
 import type { BuildingDef, ItemDef, SelectionRef } from '@/domain/types';
+import { Badge } from '@/ui/Badge';
+import { BuildingIcon } from '@/ui/BuildingIcon';
+import { Button } from '@/ui/Button';
+import { CollapsibleSection } from '@/ui/CollapsibleSection';
+import { KVGrid, type KVEntry } from '@/ui/KVGrid';
+import { ScrollArea } from '@/ui/ScrollArea';
 import { BuildingRecipeSection } from './BuildingRecipeSection';
 import { describeSelectionRef } from './Shared';
 
@@ -38,6 +40,7 @@ interface BuildingDetailProps {
   onPickItem: (itemId: string) => void;
   onOpenRecipe: (recipeId: string) => void;
   onOpenBuilding: (buildingId: string) => void;
+  onInspectSelf: () => void;
 }
 
 export function BuildingDetail({
@@ -55,11 +58,15 @@ export function BuildingDetail({
   onPickItem,
   onOpenRecipe,
   onOpenBuilding,
+  onInspectSelf,
 }: BuildingDetailProps) {
   const catStyle = CATEGORY_STYLES[b.def.category];
   const portConns = topology.buildingPorts.get(b.index) ?? [];
   const connectedPorts = portConns.filter((c) => c.connected).length;
-  const chain = traceConnectedChain(layout, topology, selection);
+  const chain = useMemo(
+    () => traceConnectedChain(layout, topology, selection),
+    [layout, topology, selection],
+  );
 
   const demandW =
     typeof b.def.power === 'object' && 'consumer' in b.def.power
@@ -114,46 +121,54 @@ export function BuildingDetail({
   }
 
   return (
-    <aside className="flex h-full w-full flex-col">
-      <div className="border-b border-border px-3 py-1.5">
+    <div className="flex h-full w-full flex-col">
+      <div className="border-b border-border px-3 py-2">
         <div className="flex items-start justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            {b.def.id !== 'water_purifier_node' ? (
-              <img
-                src={buildingIconUrl(b.def.id)}
+          <button
+            type="button"
+            onClick={onInspectSelf}
+            title={`查看设备百科：${b.def.name}`}
+            className="group flex min-w-0 items-center gap-2 text-left cursor-pointer"
+          >
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center border border-border bg-muted/40 p-0.5 transition-colors group-hover:border-foreground/50">
+              <BuildingIcon
+                buildingId={b.def.id}
                 alt={b.def.name}
-                className="h-10 w-10 shrink-0 border border-border bg-muted/40 object-contain p-0.5"
+                className="h-full w-full"
               />
-            ) : (
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center border border-border bg-muted/40 font-mono text-3xs font-medium text-muted-foreground">
-                {b.def.width}×{b.def.height}
-              </div>
-            )}
+            </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <span
                   className="h-2 w-2 shrink-0"
                   style={{ backgroundColor: catStyle.accentCss }}
                 />
-                <h2 className="truncate text-sm font-semibold text-foreground">
+                <h2 className="truncate text-sm font-semibold text-foreground underline-offset-2 group-hover:underline">
                   {b.def.name}
                 </h2>
               </div>
-              <p className="font-mono truncate text-3xs text-muted-foreground">
+              <p className="font-mono truncate text-3xs text-muted-foreground select-text">
                 {b.def.id} · #{b.index}
               </p>
             </div>
-          </div>
+          </button>
           <div className="flex shrink-0 items-center gap-0.5">
             <Button
               size="icon-sm"
               variant={traceEnabled ? 'signal' : 'ghost'}
               title={traceEnabled ? '关闭链路高亮' : '开启链路高亮'}
+              aria-label={traceEnabled ? '关闭链路高亮' : '开启链路高亮'}
               onClick={onToggleTrace}
             >
               <GitBranch className="h-3.5 w-3.5" />
             </Button>
-            <Button size="icon-sm" variant="ghost" onClick={onClose}>
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              title="取消选中 (ESC)"
+              aria-label="取消选中"
+              onClick={onClose}
+            >
               <X className="h-3.5 w-3.5" />
             </Button>
           </div>
@@ -253,7 +268,7 @@ export function BuildingDetail({
           )}
         </div>
       </ScrollArea>
-    </aside>
+    </div>
   );
 }
 
