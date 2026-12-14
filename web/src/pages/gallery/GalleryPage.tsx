@@ -2,8 +2,11 @@
  * 素材图鉴主视图：页内筛选条 + 左侧素材网格 + 右侧可收起检视面板。
  */
 
-import { Search, X } from 'lucide-react';
+import { ArrowLeft, Search, X } from 'lucide-react';
 import { useMemo } from 'react';
+import { useNavigate } from 'react-router';
+import { GAME_PATH } from '@/shell/routes';
+import { Button } from '@/ui/Button';
 import { ScrollArea } from '@/ui/ScrollArea';
 import { Select, type SelectOption } from '@/ui/Select';
 import { SidePanel } from '@/ui/SidePanel';
@@ -31,6 +34,7 @@ import { BuildingCardGrid } from './BuildingCardGrid';
 import { ItemCardGrid } from './ItemCardGrid';
 
 export function GalleryPage() {
+  const navigate = useNavigate();
   const tab = useWorkspaceStore((s) => s.galleryTab);
   const bldCat = useWorkspaceStore((s) => s.galleryBuildingCat);
   const itemCat = useWorkspaceStore((s) => s.galleryItemCat);
@@ -91,7 +95,23 @@ export function GalleryPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
-      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3">
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-card px-4">
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => navigate(GAME_PATH)}
+          title="返回游戏 (ESC)"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span>返回游戏</span>
+        </Button>
+
+        <ToolbarDivider />
+
+        <h1 className="shrink-0 text-sm font-semibold text-foreground">图鉴</h1>
+
+        <ToolbarDivider />
+
         <Tabs
           className="shrink-0"
           value={tab}

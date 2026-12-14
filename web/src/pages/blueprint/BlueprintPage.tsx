@@ -24,8 +24,6 @@ export function BlueprintPage() {
   const cameraCommand = useWorkspaceStore((s) => s.cameraCommand);
 
   const setSelection = useWorkspaceStore((s) => s.setSelection);
-  const setHover = useWorkspaceStore((s) => s.setHover);
-  const setZoomPercent = useWorkspaceStore((s) => s.setZoomPercent);
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
@@ -63,8 +61,6 @@ export function BlueprintPage() {
               viewRotation={viewRotation}
               cameraCommand={cameraCommand}
               onSelect={setSelection}
-              onHover={setHover}
-              onZoomChange={setZoomPercent}
             />
             <ViewportHud />
           </>

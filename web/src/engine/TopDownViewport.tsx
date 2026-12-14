@@ -171,7 +171,7 @@ export function TopDownViewport(props: BaseViewportProps) {
     }
     gridHandleRef.current?.updateScale(camera.scale);
     if (notifyZoom) {
-      propsRef.current.onZoomChange(Math.round(camera.scale * 100));
+      propsRef.current.onZoomChange?.(Math.round(camera.scale * 100));
     }
   };
 
@@ -321,7 +321,7 @@ export function TopDownViewport(props: BaseViewportProps) {
       }
       hoverCellRef.current = cell;
       rebuildOverlay();
-      propsRef.current.onHover(
+      propsRef.current.onHover?.(
         cell ? buildHoverInfo(propsRef.current.layout, cell[0], cell[1]) : null,
       );
     };
@@ -357,7 +357,7 @@ export function TopDownViewport(props: BaseViewportProps) {
       if (hoverCellRef.current !== null) {
         hoverCellRef.current = null;
         rebuildOverlay();
-        propsRef.current.onHover(null);
+        propsRef.current.onHover?.(null);
       }
     };
 
@@ -392,7 +392,7 @@ export function TopDownViewport(props: BaseViewportProps) {
         false,
       );
       userMovedCameraRef.current = true;
-      propsRef.current.onZoomChange(Math.round(nextScale * 100));
+      propsRef.current.onZoomChange?.(Math.round(nextScale * 100));
     };
 
     const resizeObserver = new ResizeObserver(() => {

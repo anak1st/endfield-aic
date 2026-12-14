@@ -8,6 +8,7 @@ import { X } from 'lucide-react';
 import { type ReactNode, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/ui/Button';
+import { Z_LAYER } from '@/ui/layers';
 import { CHECKER_BG_STYLE } from './AssetImage';
 
 export interface ZoomEntry {
@@ -30,15 +31,18 @@ interface AssetZoomOverlayProps {
 export function AssetZoomOverlay({ title, entries, onClose }: AssetZoomOverlayProps) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+      }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [onClose]);
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/70 p-6"
+      className={`fixed inset-0 ${Z_LAYER.LIGHTBOX} flex items-center justify-center bg-foreground/70 p-6`}
       onClick={onClose}
       role="presentation"
     >

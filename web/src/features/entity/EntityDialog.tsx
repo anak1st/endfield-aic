@@ -11,6 +11,7 @@ import { ChevronLeft, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { entityKey } from '@/domain/entity';
 import { Button } from '@/ui/Button';
+import { Z_LAYER } from '@/ui/layers';
 import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalogData';
 import { useEntityNavStore } from '@/store/entityNavStore';
 import { type EntityView, resolveEntityView } from './resolveView';
@@ -60,7 +61,7 @@ export function EntityDialog() {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/55 p-4"
+      className={`fixed inset-0 ${Z_LAYER.ENTITY_DIALOG} flex items-center justify-center bg-foreground/55 p-4`}
       onClick={close}
       role="presentation"
     >

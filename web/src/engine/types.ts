@@ -26,6 +26,6 @@ export interface BaseViewportProps {
   viewRotation: number;
   cameraCommand: CameraCommand | null;
   onSelect: (ref: SelectionRef | null) => void;
-  onHover: (info: HoverInfo | null) => void;
-  onZoomChange: (percent: number) => void;
+  onHover?: (info: HoverInfo | null) => void;
+  onZoomChange?: (percent: number) => void;
 }
