@@ -1,26 +1,26 @@
 /**
- * 第一层全屏悬浮层：蓝图库。
+ * 蓝图库全屏页（`/blueprints`）：
  *
- * 按地区以紧凑图标网格呈现已有蓝图；点击任意蓝图图标后右侧展开基础信息侧边栏，
- * 进一步点击进入第二层全屏「蓝图预览与编辑」悬浮层。
+ * 按地区以紧凑图标网格展示已有蓝图；点击任意蓝图图标后右侧展开基础信息侧边栏，
+ * 进一步点击进入全屏「蓝图预览与编辑」页。
  */
 
 import { Eye, Map as MapIcon, RefreshCw, X } from 'lucide-react';
-import { useEffect } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router';
 import type {
   BlueprintBaseSummary,
   BlueprintRegionSummary,
 } from '@/domain/types';
+import { GAME_PATH, blueprintDetailPath } from '@/shell/routes';
 import { useBlueprintStore } from '@/store/blueprintStore';
-import { useOverlayStore } from '@/store/overlayStore';
 import { Badge } from '@/ui/Badge';
 import { Button } from '@/ui/Button';
 import { KVGrid, type KVEntry } from '@/ui/KVGrid';
+import { PageHeader } from '@/ui/PageHeader';
 import { ScrollArea } from '@/ui/ScrollArea';
 import { Section } from '@/ui/Section';
 import { SidePanel } from '@/ui/SidePanel';
-import { Z_LAYER } from '@/ui/layers';
 
 /** 蓝图图标底纹：细网格暗示可建区。 */
 const BLUEPRINT_TILE_STYLE = {
@@ -28,6 +28,11 @@ const BLUEPRINT_TILE_STYLE = {
     'linear-gradient(to right, var(--border) 1px, transparent 1px), linear-gradient(to bottom, var(--border) 1px, transparent 1px)',
   backgroundSize: '10px 10px',
 };
+
+interface SelectedBlueprint {
+  region: string;
+  zone: string;
+}
 
 interface BlueprintIconTileProps {
   base: BlueprintBaseSummary;
@@ -77,35 +82,27 @@ function BlueprintIconTile({
   );
 }
 
-export function BlueprintLibraryOverlay() {
-  const open = useOverlayStore((s) => s.blueprintLibraryOpen);
-  const selected = useOverlayStore((s) => s.selectedBlueprint);
-  const closeLibrary = useOverlayStore((s) => s.closeBlueprintLibrary);
-  const selectBlueprint = useOverlayStore((s) => s.selectBlueprint);
-  const openBlueprintEditor = useOverlayStore((s) => s.openBlueprintEditor);
+export function BlueprintLibraryPage() {
+  const navigate = useNavigate();
+  const [selected, setSelected] = useState<SelectedBlueprint | null>(null);
 
   const availableRegions = useBlueprintStore((s) => s.availableRegions);
   const loading = useBlueprintStore((s) => s.loading);
   const error = useBlueprintStore((s) => s.error);
   const loadRegions = useBlueprintStore((s) => s.loadRegions);
-  const selectBase = useBlueprintStore((s) => s.selectBase);
 
   useEffect(() => {
-    if (open) {
-      void loadRegions();
-    }
-  }, [open, loadRegions]);
+    void loadRegions();
+  }, [loadRegions]);
 
-  // 列表刷新后若当前选中蓝图已不存在则清空选中
+  // 列表刷新后若当前选中蓝图已不存在则收起侧边栏
   useEffect(() => {
     if (!selected) return;
     const region = availableRegions.find((r) => r.region === selected.region);
     if (!region?.bases.some((b) => b.zone === selected.zone)) {
-      selectBlueprint(null);
+      setSelected(null);
     }
-  }, [availableRegions, selected, selectBlueprint]);
-
-  if (!open) return null;
+  }, [availableRegions, selected]);
 
   const selectedRegion: BlueprintRegionSummary | undefined = selected
     ? availableRegions.find((item) => item.region === selected.region)
@@ -113,15 +110,14 @@ export function BlueprintLibraryOverlay() {
   const selectedBase: BlueprintBaseSummary | undefined =
     selectedRegion?.bases.find((base) => base.zone === selected?.zone);
 
-  const handleOpenEditor = (region: string, zone: string) => {
-    openBlueprintEditor({ region, zone });
-    void selectBase(region, zone);
-  };
-
   const totalBases = availableRegions.reduce(
     (sum, region) => sum + region.bases.length,
     0,
   );
+
+  const openEditor = (region: string, zone: string) => {
+    navigate(blueprintDetailPath(region, zone));
+  };
 
   const specs: KVEntry[] = selectedBase
     ? [
@@ -153,43 +149,28 @@ export function BlueprintLibraryOverlay() {
       ]
     : [];
 
-  return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="蓝图库"
-      className={`fixed inset-0 ${Z_LAYER.BLUEPRINT_LIBRARY} flex flex-col bg-background`}
-    >
-      <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="h-3.5 w-1.5 bg-signal ring-1 ring-foreground/25" />
-          <h1 className="text-sm font-semibold text-foreground">蓝图库</h1>
-          <span className="font-mono text-3xs text-muted-foreground">
-            {availableRegions.length} 地区 / {totalBases} 蓝图
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2">
+  return (
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
+      <PageHeader
+        backLabel="返回游戏"
+        onBack={() => navigate(GAME_PATH)}
+        title="蓝图库"
+        subtitle={`${availableRegions.length} 地区 · ${totalBases} 蓝图`}
+        actions={
           <Button
-            size="sm"
+            size="default"
             variant="outline"
+            disabled={loading}
             onClick={() => void loadRegions(true)}
             title="重新扫描本地蓝图"
           >
-            <RefreshCw className="h-3 w-3" />
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`}
+            />
             <span>刷新</span>
           </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={closeLibrary}
-            title="返回游戏 (ESC)"
-          >
-            <X className="h-3.5 w-3.5" />
-            <span>返回</span>
-          </Button>
-        </div>
-      </header>
+        }
+      />
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <ScrollArea className="flex-1">
@@ -238,14 +219,12 @@ export function BlueprintLibraryOverlay() {
                           selected.zone === base.zone
                         }
                         onSelect={() =>
-                          selectBlueprint({
+                          setSelected({
                             region: region.region,
                             zone: base.zone,
                           })
                         }
-                        onOpenEditor={() =>
-                          handleOpenEditor(region.region, base.zone)
-                        }
+                        onOpenEditor={() => openEditor(region.region, base.zone)}
                       />
                     ))}
                   </div>
@@ -255,11 +234,11 @@ export function BlueprintLibraryOverlay() {
           </div>
         </ScrollArea>
 
-        {/* 点击蓝图图标后才展开右侧基础信息侧边栏 */}
+        {/* 点击蓝图图标后展开右侧基础信息侧边栏 */}
         {selectedBase && selected && (
           <SidePanel contentKey={`${selected.region}:${selected.zone}`}>
             <div className="flex h-full flex-col">
-              <header className="flex items-start justify-between gap-2 border-b border-border px-4 py-3">
+              <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
                 <div className="min-w-0">
                   <div className="truncate text-sm font-semibold text-foreground">
                     {selectedBase.base_name}
@@ -269,10 +248,10 @@ export function BlueprintLibraryOverlay() {
                   </div>
                 </div>
                 <Button
-                  size="icon-sm"
+                  size="icon"
                   variant="ghost"
-                  title="收起详情"
-                  onClick={() => selectBlueprint(null)}
+                  title="收起侧栏"
+                  onClick={() => setSelected(null)}
                 >
                   <X className="h-3.5 w-3.5" />
                 </Button>
@@ -288,10 +267,10 @@ export function BlueprintLibraryOverlay() {
 
               <footer className="border-t border-border p-4">
                 <Button
-                  className="w-full"
-                  onClick={() =>
-                    handleOpenEditor(selected.region, selected.zone)
-                  }
+                  size="default"
+                  variant="default"
+                  className="h-8 w-full"
+                  onClick={() => openEditor(selected.region, selected.zone)}
                 >
                   <Eye className="h-3.5 w-3.5" />
                   <span>打开预览与编辑</span>
@@ -301,7 +280,6 @@ export function BlueprintLibraryOverlay() {
           </SidePanel>
         )}
       </div>
-    </div>,
-    document.body,
+    </div>
   );
 }

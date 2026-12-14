@@ -2,16 +2,15 @@
  * 素材图鉴主视图：页内筛选条 + 左侧素材网格 + 右侧可收起检视面板。
  */
 
-import { ArrowLeft, Search, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import { GAME_PATH } from '@/shell/routes';
-import { Button } from '@/ui/Button';
+import { PageHeader } from '@/ui/PageHeader';
 import { ScrollArea } from '@/ui/ScrollArea';
 import { Select, type SelectOption } from '@/ui/Select';
 import { SidePanel } from '@/ui/SidePanel';
 import { Tabs, TabsList, TabsTrigger } from '@/ui/Tabs';
-import { ToolbarDivider } from '@/ui/ToolbarDivider';
 import {
   BUILDING_CATEGORY_ORDER,
   ITEM_CATEGORY_LABELS,
@@ -95,23 +94,11 @@ export function GalleryPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-card px-4">
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => navigate(GAME_PATH)}
-          title="返回游戏 (ESC)"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          <span>返回游戏</span>
-        </Button>
-
-        <ToolbarDivider />
-
-        <h1 className="shrink-0 text-sm font-semibold text-foreground">图鉴</h1>
-
-        <ToolbarDivider />
-
+      <PageHeader
+        backLabel="返回游戏"
+        onBack={() => navigate(GAME_PATH)}
+        title="图鉴"
+      >
         <Tabs
           className="shrink-0"
           value={tab}
@@ -132,8 +119,6 @@ export function GalleryPage() {
             </TabsTrigger>
           </TabsList>
         </Tabs>
-
-        <ToolbarDivider />
 
         {tab === 'buildings' ? (
           <Select
@@ -172,7 +157,7 @@ export function GalleryPage() {
             </button>
           )}
         </div>
-      </div>
+      </PageHeader>
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <ScrollArea className="flex-1">

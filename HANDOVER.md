@@ -10,15 +10,17 @@
 前端已从「后台工具壳层（顶栏 + 底栏 + 首页即蓝图列表）」切换为**游戏化无顶栏布局**：
 
 ```text
-BrowserRouter（配合 aic-server / Vite 原生 SPA 回退，废弃 HashRouter）
-├── /               游戏主舞台（干净全屏，无顶栏、无全局底栏）
-│   ├── 左上角 ESC 按钮 / Esc 键 → 全屏主菜单（图鉴 / 设置 / 产线计划占位）
-│   └── 右侧「蓝图」按钮 → 第一层全屏悬浮层：蓝图库（图标网格；点击图标后右侧展开基础信息侧栏）
-│                         └── 第二层全屏悬浮层：蓝图预览与编辑页面（复用画布与检视面板）
-├── /gallery        图鉴全屏页（页内自带返回游戏按钮与筛选条）
-└── /settings       设置全屏页（数据刷新、本地状态与版本信息）
+BrowserRouter（配合 aic-server / Vite 原生 SPA 回退；后端仿真永远常驻，切页不暂停）
+├── /                            游戏主舞台（干净全屏，无顶栏、无全局底栏）
+│   ├── 左上角 ESC 按钮 / Esc 键 → 全屏磁贴主菜单（地平线风格大小框格，不占 URL）
+│   └── 右侧「蓝图」按钮 → /blueprints
+├── /blueprints                  全屏蓝图库（图标网格；点击图标后右侧展开基础信息侧栏）
+├── /blueprints/:region/:zone    全屏蓝图预览与编辑页（避免双 WebGL 画布共存，支持刷新/侧键返回）
+├── /gallery                     图鉴全屏页（共用 PageHeader + 筛选条 + 网格 + 侧栏）
+└── /settings                    设置全屏页（共用 PageHeader + 数据刷新与运行概况）
 
-全局顶层覆盖层（不依赖具体页面）：
+全局顶层覆盖层（不占 URL）：
+├── MainMenuOverlay     ESC 全屏磁贴主菜单
 ├── EntityDialog        实体详情弹窗（物品 / 配方 / 设备导航栈）
 └── AssetZoomOverlay    图鉴素材大图灯箱
 ```
@@ -29,10 +31,9 @@ BrowserRouter（配合 aic-server / Vite 原生 SPA 回退，废弃 HashRouter�
 
 ### P0｜结构与交互缺陷（影响正确性与可用性）
 
-1. **多处自研覆盖层仍未统一抽象（无焦点陷阱、无进出场动画、无统一 Portal 容器）**
-   - `EntityDialog`、`AssetZoomOverlay`、`BlueprintLibraryOverlay`、`BlueprintEditorOverlay`、`MainMenuOverlay` 各自管理 DOM 与遮罩；
-   - `ViewportHud` 的图层浮层与 `ui/Select` 仍是自绘 popover，打开时按 `Esc` 缺少统一焦点/层级协作（已在 `Shell` 集中收口主 Esc 调度，但局部自绘 popover 与灯箱的 Esc 仍需迁入统一覆盖层原语，建议下一批引入 `@radix-ui/react-dialog` / `@radix-ui/react-popover` 替换自绘弹层）；
-   - 当前所有弹窗没有焦点陷阱（Tab 可跑到底层）与关闭后焦点归还。
+1. **自研覆盖层仍未统一抽象（无焦点陷阱、无进出场动画、无统一 Portal 容器）**
+   - `MainMenuOverlay`、`EntityDialog`、`AssetZoomOverlay` 各自管理 Portal 与遮罩；
+   - `ViewportHud` 的图层浮层与 `ui/Select` 仍是自绘 popover（Esc 已做捕获期拦截避免穿透），下一批建议引入 `@radix-ui/react-dialog` / `@radix-ui/react-popover` 统一焦点陷阱、焦点归还与进出场动画。
 2. **缺少全局 ErrorBoundary 与最小可用视口守卫（G2）**
    - PixiJS 初始化失败、WebGL 上下文丢失或运行期异常会导致整页白屏；
    - Tauri 窗口设置了 `min_inner_size(960, 640)`，但浏览器端没有最小视口拦截提示。
@@ -48,8 +49,8 @@ BrowserRouter（配合 aic-server / Vite 原生 SPA 回退，废弃 HashRouter�
    - `regionsPromise` 与 `loadSequence` 写在 store 外部模块作用域；
    - `loadRegions(true)` 强制刷新时会直接清空 `activeRegionId` / `activeZone` / `layout` / `topology`，若用户正打开蓝图预览，刷新后画布直接变空且不会自动重拉当前基地；
    - `regionCache` 只增不减，服务端尚无 `layout_rev` / mtime 版本校验（对应 TODO Q4）。
-6. **`BlueprintPage` 错误态恢复手段粗糙**
-   - 当前报错卡片仍可能退回整页 reload 或缺少直接调用 `selectBase` / `loadRegions(true)` 的原地重试。
+6. **`BlueprintPage` 独立挂载兜底**
+   - `/blueprints/:region/:zone` 已接入原地 `onRetry` 重试，不再强制 `window.location.reload()`；未传回调时的回退仍保留兜底。
 7. **`simFrameBuffer` 预留空壳在每帧空转**
    - `engine/TopDownViewport.tsx` 渲染 ticker 每帧都在检查 `simFrameBuffer.active`，而当前完全没有实时仿真接入；属轻量预留，但接入 WebSocket 前需确认接口契约不漂移。
 
@@ -81,16 +82,14 @@ BrowserRouter（配合 aic-server / Vite 原生 SPA 回退，废弃 HashRouter�
 
 ---
 
-## 三、本轮已完成（骨架第一批）
+## 三、本轮已完成（骨架与视觉对齐收口）
 
-- **Router 修正**：`Main.tsx` 改用 `BrowserRouter`；`App.tsx` 与 `shell/routes.ts` 清理为 `/`（游戏主页）、`/gallery`（图鉴）、`/settings`（设置），移除历史 `/blueprint` 重定向与 `isGalleryPath` 二元判定。
-- **壳层重做**：删除 `TopBar`、`StatusBar`、`SettingsMenu`、`pages/home/HomePage`、`pages/home/BlueprintDialog`；`Shell.tsx` 改为全屏无顶栏承载 + 统一 Esc 层级调度 + `MainMenuOverlay`。
-- **覆盖层状态收口**：新增 `store/overlayStore.ts` 管理主菜单、全屏蓝图库、全屏蓝图预览与编辑、蓝图选中项；清理 `workspaceStore.ts` 里的死状态 `hover` / `zoomPercent` 与迁移后的 `blueprintOpen`；统一 z-index 阶梯。
-- **游戏主页与两层全屏蓝图弹窗**：
-  - `pages/game/GamePage.tsx`：干净游戏主舞台，左上角 ESC 主菜单按钮、右侧蓝图悬浮按钮；
-  - `pages/blueprint/BlueprintLibraryOverlay.tsx`：第一层全屏蓝图库，每个蓝图以图标图块呈现，点击图标后右侧展开基础信息侧边栏；
-  - `pages/blueprint/BlueprintEditorOverlay.tsx`：第二层全屏蓝图预览与编辑弹窗（复用现有 `BlueprintPage`，预留「预览 / 编辑」模式切换）；
-  - `pages/gallery/GalleryPage.tsx` 与 `pages/settings/SettingsPage.tsx`：自带页内返回游戏入口，不依赖全局顶栏。
+- **统一路由边界（基于后端永驻前提）**：`Main.tsx` 改用 `BrowserRouter`；`App.tsx` 与 `shell/routes.ts` 统一承载 `/`（游戏主页）、`/blueprints`（全屏蓝图库）、`/blueprints/:region/:zone`（全屏蓝图预览与编辑）、`/gallery`（图鉴）、`/settings`（设置），避免双 WebGL 画布共存并支持多开与原生后退。
+- **壳层与覆盖层收口**：删除 `TopBar`、`StatusBar`、`SettingsMenu`、`pages/home/*`；`overlayStore` 精简为仅管理 `menuOpen`；统一 `ui/layers.ts` z-index 阶梯与 `Shell.tsx` 自顶向下 Esc 调度；清理 `workspaceStore` 死状态 `hover` / `zoomPercent` / `blueprintOpen`。
+- **统一页头与视觉精修**：
+  - 新增 `ui/PageHeader.tsx`（固定 `h-12`、控件统一 `h-7`、统一左上返回与标题对齐），全部全屏功能页共用；
+  - `shell/MainMenuOverlay.tsx` 改为全屏地平线风格磁贴框格布局（顶栏与 12 列网格同宽对齐、无重复返回入口、底行独立紧凑行高）；
+  - `pages/game/GamePage.tsx`（干净游戏主舞台 + 左上 ESC 按钮 + 右侧蓝图按钮）、`pages/blueprint/BlueprintLibraryPage.tsx`、`pages/blueprint/BlueprintEditorPage.tsx`、`pages/gallery/GalleryPage.tsx`、`pages/settings/SettingsPage.tsx` 全部对齐。
 
 ---
 

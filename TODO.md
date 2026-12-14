@@ -20,18 +20,18 @@
 
 ## 二、前端重构与技术债清理（按依赖次序）
 
-### A. 游戏化布局骨架与路由修正（当前批次）
+### A. 游戏化布局骨架、统一路由与页头对齐（当前批次）
 
-- [x] **A1 路由修正**：切换 `BrowserRouter`，收敛为 `/`（游戏主页）、`/gallery`（图鉴）、`/settings`（设置）；移除 `/blueprint` 兼容跳转与 `isGalleryPath` 二元判定
-- [x] **A2 去顶栏与统一 Esc 调度**：移除 `TopBar` / `StatusBar` / `SettingsMenu`，新增 `overlayStore` 与统一 `z-index` 层阶，收口 `Shell` 全局键盘与主菜单入口
-- [x] **A3 游戏主页与两层全屏蓝图弹窗**：干净游戏主舞台 + 右侧蓝图按钮 → 第一层全屏蓝图库（图标网格 + 点击后滑出/展开侧栏）→ 第二层全屏蓝图预览与编辑页；清理 `workspaceStore` 死状态（`hover` / `zoomPercent` / `blueprintOpen`）
+- [x] **A1 统一路由架构**：切换 `BrowserRouter`，基于后端永驻将全屏功能页统一收敛为 `/`、`/blueprints`、`/blueprints/:region/:zone`、`/gallery`、`/settings`，消除半路由半覆盖层分裂与双画布共存风险
+- [x] **A2 去顶栏与地平线磁贴主菜单**：移除 `TopBar` / `StatusBar` / `SettingsMenu`，新增全屏磁贴主菜单 `MainMenuOverlay`、`overlayStore` 与统一 `z-index` 层阶，收口 `Shell` 自顶向下 Esc 调度
+- [x] **A3 统一 `PageHeader` 与全屏页对齐**：抽取 `ui/PageHeader.tsx` 统一 `h-12` 页头、`h-7` 控件与基线对齐；完成游戏主页、蓝图库（图标网格 + 点击出右侧栏）、蓝图预览与编辑页、图鉴页、设置页样式对齐，并清理 `workspaceStore` 死状态与原地重试
 
 ### B. 覆盖层统一、动效与交互修正（下一批优先）
 
 - [ ] **B1 统一覆盖层原语与焦点管理**：评估并接入 `@radix-ui/react-dialog`（及 popover），统一全屏悬浮层、`MainMenuOverlay`、`EntityDialog`、`AssetZoomOverlay` 的 Portal、焦点陷阱、焦点归还与 Esc 协作，彻底替换散落的自绘 `keydown` 监听（含 `ViewportHud`、`Select`）
 - [ ] **B2 Motion Token 与进出场动画**：在 `index.css` 建立统一 motion token，为两层全屏蓝图弹窗、右侧基础信息侧边栏展开、主菜单、实体弹窗补齐进出场动画与全局 `prefers-reduced-motion`
 - [ ] **B3 画布内状态指示回归**：去掉全局 `StatusBar` 后，将当前缩放比例、视图旋转角度、鼠标格坐标以轻量方式回归到蓝图画布 HUD
-- [ ] **B4 UI 语义与细节清理**：消除 `<aside>` 嵌套（`SidePanel` 与内部视图）、去掉蓝图预览顶栏与 `BaseOverview` 重复标题、让 `BaseOverview` 设备 BOM 支持点击进 `EntityDialog`、修复 `BlueprintPage` 错误态原地重试（不用 `window.location.reload()`）
+- [ ] **B4 UI 语义与细节清理**：消除 `<aside>` 嵌套（`SidePanel` 与内部视图）、去掉蓝图预览顶栏与 `BaseOverview` 重复标题、让 `BaseOverview` 设备 BOM 支持点击进 `EntityDialog`
 
 ### C. 前端工程健壮性与状态解耦
 

@@ -1,12 +1,12 @@
 /**
- * 应用壳层：无顶栏全屏容器、全局覆盖层宿主与统一键盘 / Esc 调度。
+ * 应用壳层：无顶栏全屏容器、主菜单与实体弹窗宿主，以及统一键盘 / Esc 调度。
  */
 
 import { useEffect } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { EntityDialog } from '@/features/entity/EntityDialog';
 import { MainMenuOverlay } from '@/shell/MainMenuOverlay';
-import { GAME_PATH, resolveRouteKey } from '@/shell/routes';
+import { BLUEPRINTS_PATH, GAME_PATH, resolveRouteKey } from '@/shell/routes';
 import { useEntityNavStore } from '@/store/entityNavStore';
 import { useOverlayStore } from '@/store/overlayStore';
 import { useWorkspaceStore } from '@/store/workspaceStore';
@@ -28,19 +28,14 @@ export function Shell() {
   const closeEntity = useEntityNavStore((s) => s.close);
 
   const menuOpen = useOverlayStore((s) => s.menuOpen);
-  const blueprintLibraryOpen = useOverlayStore((s) => s.blueprintLibraryOpen);
-  const blueprintEditorOpen = useOverlayStore((s) => s.blueprintEditorOpen);
   const openMenu = useOverlayStore((s) => s.openMenu);
   const closeMenu = useOverlayStore((s) => s.closeMenu);
-  const closeBlueprintLibrary = useOverlayStore((s) => s.closeBlueprintLibrary);
-  const closeBlueprintEditor = useOverlayStore((s) => s.closeBlueprintEditor);
-  const closeAllOverlays = useOverlayStore((s) => s.closeAllOverlays);
 
-  // 路由切换时收口所有跨页覆盖层，避免弹窗残留
+  // 路由变化时收口跨页覆盖层，避免弹窗残留
   useEffect(() => {
     closeEntity();
-    closeAllOverlays();
-  }, [routeKey, closeEntity, closeAllOverlays]);
+    closeMenu();
+  }, [location.pathname, closeEntity, closeMenu]);
 
   // 全局 Esc 分层回退与蓝图画布快捷键（自顶向下，每次仅消费最顶层）
   useEffect(() => {
@@ -71,23 +66,21 @@ export function Shell() {
         e.preventDefault();
         if (menuOpen) {
           closeMenu();
-        } else if (routeKey !== 'game') {
-          navigate(GAME_PATH);
-        } else if (blueprintEditorOpen) {
+        } else if (routeKey === 'blueprint_detail') {
           if (selection) {
             setSelection(null);
           } else {
-            closeBlueprintEditor();
+            navigate(BLUEPRINTS_PATH);
           }
-        } else if (blueprintLibraryOpen) {
-          closeBlueprintLibrary();
+        } else if (routeKey !== 'game') {
+          navigate(GAME_PATH);
         } else {
           openMenu();
         }
         return;
       }
 
-      if (routeKey !== 'game' || !blueprintEditorOpen || menuOpen) return;
+      if (routeKey !== 'blueprint_detail' || menuOpen) return;
 
       if (e.key === 'f' || e.key === 'F') {
         requestFit();
@@ -110,10 +103,6 @@ export function Shell() {
     openMenu,
     closeMenu,
     navigate,
-    blueprintEditorOpen,
-    blueprintLibraryOpen,
-    closeBlueprintEditor,
-    closeBlueprintLibrary,
     selection,
     setSelection,
     requestFit,

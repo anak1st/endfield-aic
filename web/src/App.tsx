@@ -1,8 +1,10 @@
 /**
- * 路由表：默认游戏主页与由主菜单进入的全屏功能页（图鉴、设置）。
+ * 路由表：游戏主页与全屏功能页面（蓝图库、蓝图预览与编辑、图鉴、设置）。
  */
 
 import { Navigate, Route, Routes } from 'react-router';
+import { BlueprintEditorPage } from '@/pages/blueprint/BlueprintEditorPage';
+import { BlueprintLibraryPage } from '@/pages/blueprint/BlueprintLibraryPage';
 import { GalleryPage } from '@/pages/gallery/GalleryPage';
 import { GamePage } from '@/pages/game/GamePage';
 import { SettingsPage } from '@/pages/settings/SettingsPage';
@@ -14,6 +16,11 @@ export function App() {
     <Routes>
       <Route element={<Shell />}>
         <Route index element={<GamePage />} />
+        <Route path="blueprints" element={<BlueprintLibraryPage />} />
+        <Route
+          path="blueprints/:region/:zone"
+          element={<BlueprintEditorPage />}
+        />
         <Route path="gallery" element={<GalleryPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to={GAME_PATH} replace />} />

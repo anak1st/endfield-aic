@@ -11,7 +11,12 @@ import { ITEM_MAP } from '@/domain/catalogData';
 import { useBlueprintStore } from '@/store/blueprintStore';
 import { useWorkspaceStore } from '@/store/workspaceStore';
 
-export function BlueprintPage() {
+interface BlueprintPageProps {
+  /** 加载失败时的原地重试回调。 */
+  onRetry?: () => void;
+}
+
+export function BlueprintPage({ onRetry }: BlueprintPageProps) {
   const loading = useBlueprintStore((s) => s.loading);
   const error = useBlueprintStore((s) => s.error);
   const layout = useBlueprintStore((s) => s.layout);
@@ -42,7 +47,7 @@ export function BlueprintPage() {
                 <Button
                   size="default"
                   variant="default"
-                  onClick={() => window.location.reload()}
+                  onClick={() => (onRetry ? onRetry() : window.location.reload())}
                 >
                   重新加载
                 </Button>
