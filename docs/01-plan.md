@@ -65,8 +65,8 @@ aic-cli sim info|check|preview|run <存档> ...
 
 已实现：
 - `GET /api/health`：存活检查
-- `GET /api/blueprints`：各地区与基地蓝图摘要（含内置/用户来源标记与展示信息）
-- `GET /api/blueprints/{region}`：指定地区的装配存档与静态校验报告
+- `GET /api/blueprints`：平铺扫描 `builtin/` 与 `user/` 目录的全部蓝图摘要（按来源与 `info.tags` 展示，单文件损坏隔离）
+- `GET /api/blueprints/{source}/{id}`、`POST /api/blueprints/user`、`DELETE /api/blueprints/user/{id}`：单张蓝图完整详情（含 `requirements.core` 建议核心位置）与用户蓝图保存/删除
 - `POST /api/plan`：多目标产线规划求解
 - `GET /api/data/status` 与 `POST /api/data/restore`：查询随包资源并覆盖恢复本地默认数据
 - `GET/POST /api/saves`、`GET/PATCH/DELETE /api/saves/{id}`、`DELETE /api/saves/{id}/snapshots/{snapshot_id}`：全游戏三层多存档与历史快照管理

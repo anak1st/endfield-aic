@@ -4,7 +4,6 @@
 
 import { useEffect } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
-import { REGION_MAP } from '@/domain/catalogData';
 import { EntityDialog } from '@/features/entity/EntityDialog';
 import { MainMenuOverlay } from '@/shell/MainMenuOverlay';
 import { ViewportGuard } from '@/shell/ViewportGuard';
@@ -12,6 +11,7 @@ import { BLUEPRINTS_PATH, GAME_PATH, resolveRouteKey } from '@/shell/routes';
 import { useBlueprintStore } from '@/store/blueprintStore';
 import { useBlueprintViewStore } from '@/store/blueprintViewStore';
 import { useEntityNavStore } from '@/store/entityNavStore';
+import { useGameStore } from '@/store/gameStore';
 import { shouldReturnToMenu, useOverlayStore } from '@/store/overlayStore';
 import { TooltipProvider } from '@/ui/Tooltip';
 
@@ -31,12 +31,19 @@ export function Shell() {
   const navigate = useNavigate();
   const routeKey = resolveRouteKey(location.pathname);
 
-  const activeRegionId = useBlueprintStore((s) => s.activeRegionId);
+  const supportsPipes = useBlueprintStore((s) => s.supportsPipes);
   const selection = useBlueprintViewStore((s) => s.selection);
   const setSelection = useBlueprintViewStore((s) => s.setSelection);
   const requestFit = useBlueprintViewStore((s) => s.requestFit);
   const toggleLayer = useBlueprintViewStore((s) => s.toggleLayer);
   const rotateView = useBlueprintViewStore((s) => s.rotateView);
+
+  const gameDrawer = useGameStore((s) => s.drawer);
+  const setGameDrawer = useGameStore((s) => s.setDrawer);
+  const gameSession = useGameStore((s) => s.session);
+  const gamePaused = useGameStore((s) => s.paused);
+  const setGamePlayback = useGameStore((s) => s.setPlayback);
+  const requestGameFit = useGameStore((s) => s.requestFit);
 
   const overlayDepth = useEntityNavStore((s) => s.stack.length);
   const popEntity = useEntityNavStore((s) => s.pop);
@@ -78,23 +85,34 @@ export function Shell() {
           } else {
             navigate(BLUEPRINTS_PATH);
           }
-        } else if (routeKey !== 'game') {
+        } else if (routeKey === 'game') {
+          if (gameDrawer) {
+            setGameDrawer(null);
+          } else {
+            openMenu();
+          }
+        } else {
           if (shouldReturnToMenu(routeKey, entryOrigin)) {
             openMenu();
           }
           navigate(GAME_PATH);
-        } else {
-          openMenu();
+        }
+        return;
+      }
+
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (routeKey === 'game' && gameSession) {
+        if (e.key === 'f' || e.key === 'F') {
+          requestGameFit();
+        } else if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) {
+          e.preventDefault();
+          void setGamePlayback(!gamePaused);
         }
         return;
       }
 
       if (routeKey !== 'blueprint_detail') return;
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-
-      const supportsPipes = activeRegionId
-        ? (REGION_MAP.get(activeRegionId)?.supports_pipes ?? true)
-        : true;
 
       if (e.key === 'f' || e.key === 'F') {
         requestFit();
@@ -111,7 +129,7 @@ export function Shell() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     routeKey,
-    activeRegionId,
+    supportsPipes,
     overlayDepth,
     popEntity,
     menuOpen,
@@ -123,6 +141,12 @@ export function Shell() {
     requestFit,
     toggleLayer,
     rotateView,
+    gameDrawer,
+    setGameDrawer,
+    gameSession,
+    gamePaused,
+    setGamePlayback,
+    requestGameFit,
   ]);
 
   return (

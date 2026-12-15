@@ -2747,6 +2747,10 @@
         "flow": "input",
         "item": "acid_precipitation"
       }
-    ]
+    ],
+    "intended": {
+      "region": "wuling",
+      "zone": "yinglongguan"
+    }
   }
 }

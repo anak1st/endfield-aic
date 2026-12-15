@@ -7,7 +7,7 @@ use aic_sim::factory::{BaseFactory, BuildingPlacement, rotate_footprint};
 
 use crate::model::{
     Blueprint, BlueprintBuilding, BlueprintRequirements, BoundaryFlow, BoundaryRequirement,
-    Placement, StashRequirement,
+    CoreRequirement, Placement, StashRequirement, is_protocol_core,
 };
 
 impl Blueprint {
@@ -42,12 +42,7 @@ impl Blueprint {
             .cloned()
             .collect::<Vec<_>>();
 
-        let pos_to_id = selected
-            .iter()
-            .enumerate()
-            .filter(|(_, b)| matches!(CATALOG.building(b.kind).role, BuildingRole::Conduit { .. }))
-            .map(|(index, b)| (b.pos, building_id(index)))
-            .collect::<BTreeMap<_, _>>();
+        let (buildings, requirements, pos_to_id) = split_requirements(selected);
 
         let conduits = factory
             .conduits
@@ -69,8 +64,6 @@ impl Blueprint {
             .cloned()
             .collect();
 
-        let (buildings, requirements) = split_requirements(selected);
-
         Self {
             placement: Placement {
                 buildings,
@@ -86,21 +79,13 @@ impl Blueprint {
 
     /// 将整座基地实景提取保存为一张完整蓝图。
     pub fn from_factory(factory: &BaseFactory) -> Self {
-        let pos_to_id = factory
-            .buildings
-            .iter()
-            .enumerate()
-            .filter(|(_, b)| matches!(CATALOG.building(b.kind).role, BuildingRole::Conduit { .. }))
-            .map(|(index, b)| (b.pos, building_id(index)))
-            .collect::<BTreeMap<_, _>>();
-
+        let (buildings, mut requirements, pos_to_id) =
+            split_requirements(factory.buildings.clone());
         let conduits = factory
             .conduits
             .iter()
             .filter_map(|&[a, b]| Some([pos_to_id.get(&a)?.clone(), pos_to_id.get(&b)?.clone()]))
             .collect();
-
-        let (buildings, mut requirements) = split_requirements(factory.buildings.clone());
         requirements.initial_stock = factory.initial_warehouse.clone();
 
         Self {
@@ -121,17 +106,38 @@ fn building_id(index: usize) -> String {
     format!("b{index}")
 }
 
-/// 把建筑上的启动配置剥离到 requirements，并补上稳定 id。
+/// 把不可建造的协议核心与启动配置剥离到 `requirements`，为剩余可建建筑补上稳定 id 并返回暗管坐标索引。
 fn split_requirements(
     placements: Vec<BuildingPlacement>,
-) -> (Vec<BlueprintBuilding>, BlueprintRequirements) {
+) -> (
+    Vec<BlueprintBuilding>,
+    BlueprintRequirements,
+    BTreeMap<[u16; 2], String>,
+) {
     let mut buildings = Vec::with_capacity(placements.len());
     let mut stash = Vec::new();
     let mut boundary = Vec::new();
+    let mut core = None;
+    let mut pos_to_id = BTreeMap::new();
 
-    for (index, placement) in placements.into_iter().enumerate() {
-        let id = building_id(index);
-        let mut placement = placement;
+    for mut placement in placements {
+        if is_protocol_core(placement.kind) {
+            core = Some(CoreRequirement {
+                kind: placement.kind,
+                pos: placement.pos,
+                rot: placement.rot,
+                outputs: placement.outputs,
+            });
+            continue;
+        }
+
+        let id = building_id(buildings.len());
+        if matches!(
+            CATALOG.building(placement.kind).role,
+            BuildingRole::Conduit { .. }
+        ) {
+            pos_to_id.insert(placement.pos, id.clone());
+        }
 
         if !placement.initial_items.is_empty() {
             stash.push(StashRequirement {
@@ -163,9 +169,11 @@ fn split_requirements(
     (
         buildings,
         BlueprintRequirements {
+            core,
             stash,
             boundary,
             ..Default::default()
         },
+        pos_to_id,
     )
 }

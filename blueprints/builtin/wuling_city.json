@@ -8877,6 +8877,10 @@
         "flow": "input",
         "item": "water_clean"
       }
-    ]
+    ],
+    "intended": {
+      "region": "wuling",
+      "zone": "city"
+    }
   }
 }

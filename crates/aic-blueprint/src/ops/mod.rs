@@ -7,7 +7,9 @@
 
 mod capture;
 
-use aic_sim::factory::{BaseFactory, PathSegment};
+use std::collections::BTreeMap;
+
+use aic_sim::factory::{BaseFactory, BuildingPlacement, PathSegment};
 
 use crate::error::BlueprintError;
 use crate::model::{Blueprint, BoundaryFlow};
@@ -108,6 +110,26 @@ impl Blueprint {
         for (&item, &count) in &self.requirements.initial_stock {
             let entry = factory.initial_warehouse.entry(item).or_insert(0);
             *entry = (*entry).max(count);
+        }
+
+        if let Some(core) = &self.requirements.core {
+            factory.buildings.push(BuildingPlacement {
+                kind: core.kind,
+                pos: core.pos,
+                rot: core.rot,
+                mode: None,
+                item: None,
+                rate: None,
+                limit: None,
+                disabled: false,
+                storage_mode: false,
+                initial_items: BTreeMap::new(),
+                projections: Vec::new(),
+                auto_clear: false,
+                outputs: core.outputs.clone(),
+                source: None,
+                sink: false,
+            });
         }
         Ok(())
     }

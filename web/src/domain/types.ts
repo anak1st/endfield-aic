@@ -325,18 +325,97 @@ export interface BlueprintInfo {
 
 export type BlueprintSource = 'builtin' | 'user';
 
-export interface BlueprintBaseSummary {
+/** 蓝图声明的建议适用地区与基地（纯参考，不限制跨区放置）。 */
+export interface BlueprintScope {
+  region: string;
   zone: string;
-  zone_name: string;
-  base_name: string;
+}
+
+/** 蓝图建议的基地协议核心位置与出货口配置。 */
+export interface CoreRequirement {
+  kind: string;
+  pos: [number, number];
+  rot?: number;
+  outputs?: Record<string, string>;
+}
+
+/** 箱子类建筑的启动预装建议。 */
+export interface StashRequirement {
+  building: string;
+  items: Record<string, number>;
+}
+
+/** 对外接口（外部水源/气源/排污）接入建议。 */
+export interface BoundaryRequirement {
+  building: string;
+  flow: 'input' | 'output';
+  item?: string;
+  per_min?: number;
+}
+
+/** 蓝图的启动要求与摆放建议（不改变世界状态）。 */
+export interface BlueprintRequirements {
+  intended?: BlueprintScope;
+  core?: CoreRequirement;
+  summary?: string;
+  initial_stock?: Record<string, number>;
+  stash?: StashRequirement[];
+  boundary?: BoundaryRequirement[];
+  notes?: string[];
+}
+
+/** 蓝图摆放本体中的单个建筑。 */
+export interface BlueprintBuilding extends BuildingPlacement {
+  id: string;
+}
+
+/** 蓝图摆放本体。 */
+export interface BlueprintPlacement {
+  buildings: BlueprintBuilding[];
+  belts?: PathSegment[];
+  pipes?: PathSegment[];
+  conduits?: [string, string][];
+}
+
+/** 完整原生蓝图文档。 */
+export interface BlueprintDocument {
+  placement: BlueprintPlacement;
+  info?: BlueprintInfo;
+  requirements?: BlueprintRequirements;
+}
+
+/** 蓝图最小包围盒。 */
+export interface BlueprintBounds {
+  min_x: number;
+  min_y: number;
+  width: number;
+  height: number;
+}
+
+/** 单张蓝图的平铺列表摘要（支持单文件损坏隔离）。 */
+export interface BlueprintSummary {
+  source: BlueprintSource;
+  id: string;
   width: number;
   height: number;
   building_count: number;
   belt_segments: number;
   pipe_segments: number;
   valid: boolean;
-  source?: BlueprintSource;
   info?: BlueprintInfo;
+  intended?: BlueprintScope;
+  has_core_suggestion: boolean;
+  error?: string;
+}
+
+/** 单张蓝图完整详情响应。 */
+export interface BlueprintDetailResponse {
+  source: BlueprintSource;
+  id: string;
+  bounds: BlueprintBounds;
+  blueprint: BlueprintDocument;
+  preview_factory: BaseFactory;
+  validation?: ValidationReport;
 }
 
 export interface BundledScopeStatus {
@@ -356,29 +435,6 @@ export interface RestoreDataResponse {
   restored_scopes: string[];
   files_written: number;
   direct_source?: boolean;
-}
-
-export interface BlueprintRegionSummary {
-  region: string;
-  name: string;
-  supports_pipes: boolean;
-  bases: BlueprintBaseSummary[];
-  valid: boolean;
-  error_count: number;
-  warning_count: number;
-  /** 目录内容指纹版本戳。 */
-  layout_rev?: string;
-  /** 单区加载损坏时的降级错误描述。 */
-  error?: string;
-}
-
-export interface RegionBlueprintResponse {
-  /** 目录内容指纹版本戳。 */
-  layout_rev?: string;
-  name: string;
-  ordered_zones: string[];
-  save: RegionSave;
-  validations: ValidationReport[];
 }
 
 /** 选中的画布实体标识（统一用于 2D 俯视、未来 3D 及检视面板）。 */

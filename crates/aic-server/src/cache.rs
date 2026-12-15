@@ -1,88 +1,222 @@
-//! 按目录文件修改指纹（mtime + 大小）缓存已装配与校验的地区蓝图。
+//! 蓝图平铺目录指纹缓存与地区种子装配辅助。
+//!
+//! 蓝图按来源只分为 `blueprints/builtin/`（只读内置）与 `blueprints/user/`（用户可读写）两个扁平目录，
+//! 不按地区拆分目录层级；单张蓝图损坏时独立隔离降级，不影响其余健康蓝图。
 
 use std::collections::HashMap;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 use std::time::UNIX_EPOCH;
 
-use aic_blueprint::{BlueprintInfo, load_region_blueprints};
+use aic_blueprint::{Blueprint, BlueprintInfo, BlueprintScope, load_region_blueprints};
 use aic_data::{CATALOG, RegionId};
 use aic_sim::{RegionSave, ValidationReport};
+use serde::{Deserialize, Serialize};
 
-/// 缓存的单地区蓝图装配与静态校验结果。
-#[derive(Debug, Clone)]
-pub struct CachedRegionBlueprint {
-    /// 目录指纹版本戳（文件内容/修改时间变更时变化）。
-    pub layout_rev: String,
-    /// 地区中文名。
-    pub name: &'static str,
-    /// 按地区内置基地顺序排列的区域标识列表。
-    pub ordered_zones: Vec<String>,
-    /// 各基地蓝图的展示元数据（名称、图标、描述、作者、标签），按 `zone` 索引。
-    pub infos: HashMap<String, BlueprintInfo>,
-    /// 装配好的初始地区存档。
-    pub save: RegionSave,
-    /// 与 `ordered_zones` 一一对应的静态校验报告。
-    pub validations: Vec<ValidationReport>,
+/// 蓝图来源分类：严格区分只读内置蓝图与用户自建蓝图。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BlueprintSource {
+    /// 软件内置蓝图（只读预设）。
+    Builtin,
+    /// 用户自建或导入的蓝图（可读写删除）。
+    User,
 }
 
-/// 进程内蓝图缓存（读写锁保护，命中时零磁盘解析与零重复校验）。
+impl BlueprintSource {
+    /// 从路径参数解析蓝图来源。
+    pub fn from_slug(slug: &str) -> Option<Self> {
+        match slug {
+            "builtin" => Some(Self::Builtin),
+            "user" => Some(Self::User),
+            _ => None,
+        }
+    }
+
+    /// 返回目录与接口使用的短标识。
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Builtin => "builtin",
+            Self::User => "user",
+        }
+    }
+}
+
+/// 单张蓝图的平铺列表摘要（支持单文件损坏隔离）。
+#[derive(Debug, Clone, Serialize)]
+pub struct BlueprintSummary {
+    /// 蓝图来源（`builtin` 或 `user`）。
+    pub source: BlueprintSource,
+    /// 蓝图文件唯一标识（不含 `.json` 后缀）。
+    pub id: String,
+    /// 蓝图最小包围盒宽度（格）。
+    pub width: u16,
+    /// 蓝图最小包围盒高度（格）。
+    pub height: u16,
+    /// 可建造建筑与物流件总数。
+    pub building_count: usize,
+    /// 地面传送带折线段数。
+    pub belt_segments: usize,
+    /// 高架管道折线段数。
+    pub pipe_segments: usize,
+    /// 结构校验是否合法（单文件损坏时为 `false`）。
+    pub valid: bool,
+    /// 展示信息（名称、图标、描述、作者、标签；地区统一作为标签收录在 `tags` 中）。
+    #[serde(default, skip_serializing_if = "BlueprintInfo::is_empty")]
+    pub info: BlueprintInfo,
+    /// 可选的建议适用地区与基地（仅作参考，不限制跨区使用）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub intended: Option<BlueprintScope>,
+    /// 是否包含建议协议核心定位配置。
+    pub has_core_suggestion: bool,
+    /// 单文件损坏时的中文错误描述。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+/// 缓存的单目录平铺蓝图列表快照。
+#[derive(Debug, Clone)]
+struct CachedSourceList {
+    rev: String,
+    entries: Arc<Vec<BlueprintSummary>>,
+}
+
+/// 进程内蓝图列表与种子缓存（按目录修改指纹自动失效）。
 #[derive(Debug, Default)]
 pub struct BlueprintCache {
-    entries: RwLock<HashMap<RegionId, Arc<CachedRegionBlueprint>>>,
+    lists: RwLock<HashMap<(BlueprintSource, PathBuf), CachedSourceList>>,
 }
 
 impl BlueprintCache {
-    /// 读取指定地区蓝图；若目录指纹未变化则直接命中缓存，否则重新加载装配并回写缓存。
-    pub fn load_or_refresh(
-        &self,
-        region: RegionId,
-        dir: &Path,
-    ) -> Result<Arc<CachedRegionBlueprint>, String> {
-        let rev = compute_dir_rev(dir)?;
-        if let Ok(guard) = self.entries.read()
-            && let Some(hit) = guard.get(&region)
-            && hit.layout_rev == rev
-        {
-            return Ok(Arc::clone(hit));
-        }
-
-        let loaded = load_region_blueprints(dir, Some(region.as_str()), None)
-            .map_err(|err| format!("加载地区蓝图失败：{err}"))?;
-        let infos: HashMap<String, BlueprintInfo> = loaded
-            .bases
-            .iter()
-            .map(|(base, bp)| (base.zone.to_string(), bp.info.clone()))
-            .collect();
-        let save = loaded
-            .to_save()
-            .map_err(|err| format!("装配地区存档失败：{err}"))?;
-        let validations = save
-            .validate()
-            .map_err(|err| format!("校验地区蓝图失败：{err}"))?;
-        let ordered_zones = validations.iter().map(|r| r.zone.clone()).collect();
-        let entry = Arc::new(CachedRegionBlueprint {
-            layout_rev: rev,
-            name: CATALOG.region(region).name,
-            ordered_zones,
-            infos,
-            save,
-            validations,
-        });
-
-        if let Ok(mut guard) = self.entries.write() {
-            guard.insert(region, Arc::clone(&entry));
-        }
-        Ok(entry)
+    /// 校验蓝图文件 ID 是否安全（仅允许 `1..=64` 位 ASCII 小写字母、数字、`-` 与 `_`）。
+    pub fn is_valid_id(id: &str) -> bool {
+        !id.is_empty()
+            && id.len() <= 64
+            && id
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
     }
 
-    /// 清空进程内蓝图缓存（用于覆盖恢复内置数据后立即失效旧缓存）。
+    /// 扫描指定来源的扁平蓝图目录并返回列表摘要（单文件损坏隔离，按目录指纹缓存）。
+    pub fn list_source(
+        &self,
+        source: BlueprintSource,
+        dir: &Path,
+    ) -> Result<Arc<Vec<BlueprintSummary>>, String> {
+        if !dir.is_dir() {
+            return Ok(Arc::new(Vec::new()));
+        }
+        let rev = compute_dir_rev(dir)?;
+        let cache_key = (source, dir.to_path_buf());
+        if let Ok(guard) = self.lists.read()
+            && let Some(hit) = guard.get(&cache_key)
+            && hit.rev == rev
+        {
+            return Ok(Arc::clone(&hit.entries));
+        }
+
+        let mut files: Vec<PathBuf> = fs::read_dir(dir)
+            .map_err(|err| format!("读取蓝图目录失败：{err}"))?
+            .filter_map(|e| e.ok().map(|item| item.path()))
+            .filter(|p| p.is_file() && p.extension().and_then(|s| s.to_str()) == Some("json"))
+            .collect();
+        files.sort();
+
+        let mut out = Vec::with_capacity(files.len());
+        for path in files {
+            let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+                continue;
+            };
+            if !Self::is_valid_id(stem) {
+                continue;
+            }
+            match Blueprint::from_file(&path) {
+                Ok(bp) => {
+                    let bounds = bp.bounds();
+                    out.push(BlueprintSummary {
+                        source,
+                        id: stem.to_string(),
+                        width: bounds.width,
+                        height: bounds.height,
+                        building_count: bp.placement.buildings.len(),
+                        belt_segments: bp.placement.belts.len(),
+                        pipe_segments: bp.placement.pipes.len(),
+                        valid: true,
+                        info: bp.info,
+                        intended: bp.requirements.intended,
+                        has_core_suggestion: bp.requirements.core.is_some(),
+                        error: None,
+                    });
+                }
+                Err(err) => {
+                    out.push(BlueprintSummary {
+                        source,
+                        id: stem.to_string(),
+                        width: 0,
+                        height: 0,
+                        building_count: 0,
+                        belt_segments: 0,
+                        pipe_segments: 0,
+                        valid: false,
+                        info: BlueprintInfo::default(),
+                        intended: None,
+                        has_core_suggestion: false,
+                        error: Some(err.to_string()),
+                    });
+                }
+            }
+        }
+
+        let entries = Arc::new(out);
+        if let Ok(mut guard) = self.lists.write() {
+            guard.insert(
+                cache_key,
+                CachedSourceList {
+                    rev,
+                    entries: Arc::clone(&entries),
+                },
+            );
+        }
+        Ok(entries)
+    }
+
+    /// 从扁平内置蓝图目录按 `requirements.intended` 装配指定地区的种子初始存档（供新游戏蓝图开局使用）。
+    pub fn load_region_seed(
+        &self,
+        region: RegionId,
+        builtin_dir: &Path,
+    ) -> Result<RegionSave, String> {
+        let loaded =
+            load_region_blueprints(builtin_dir, Some(region.as_str()), None).map_err(|err| {
+                format!(
+                    "加载地区 {} 内置蓝图失败：{err}",
+                    CATALOG.region(region).name
+                )
+            })?;
+        loaded.to_save().map_err(|err| {
+            format!(
+                "装配地区 {} 蓝图存档失败：{err}",
+                CATALOG.region(region).name
+            )
+        })
+    }
+
+    /// 清空进程内全部蓝图缓存（覆盖恢复或用户蓝图增删后调用）。
     pub fn clear(&self) {
-        if let Ok(mut guard) = self.entries.write() {
+        if let Ok(mut guard) = self.lists.write() {
             guard.clear();
         }
     }
+}
+
+/// 若蓝图声明了合法的 `requirements.intended` 基地，则在对应基地规格上运行一次参考静态校验。
+pub fn validate_against_intended(bp: &Blueprint) -> Option<ValidationReport> {
+    let scope = bp.requirements.intended.as_ref()?;
+    let region = RegionId::from_slug(&scope.region)?;
+    let base = CATALOG.base(region, &scope.zone)?;
+    let factory = bp.to_test_factory().ok()?;
+    aic_sim::factory_validate(base, &factory).ok()
 }
 
 /// 按目录下全部 `.json` 文件的名称、字节数与修改时间戳计算稳定版本指纹（FNV-1a 64 位）。
@@ -92,7 +226,7 @@ fn compute_dir_rev(dir: &Path) -> Result<String, String> {
     for entry in entries {
         let entry = entry.map_err(|err| format!("扫描蓝图目录项失败：{err}"))?;
         let path = entry.path();
-        if path.extension().and_then(|s| s.to_str()) != Some("json") {
+        if !path.is_file() || path.extension().and_then(|s| s.to_str()) != Some("json") {
             continue;
         }
         let name = entry.file_name().to_string_lossy().into_owned();

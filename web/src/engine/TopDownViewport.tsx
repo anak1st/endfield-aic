@@ -14,7 +14,6 @@ import { useEffect, useRef, useState } from 'react';
 import { CANVAS_PALETTE, cssHex } from '@/domain/palette';
 import type { CameraCommand } from '@/domain/types';
 import type { BaseViewportProps } from '@/engine/types';
-import { simFrameBuffer } from '@/domain/simBuffer';
 import {
   type Camera,
   MAX_SCALE,
@@ -33,6 +32,7 @@ import { buildGridLayer, type GridLayerHandle } from './layers/gridLayer';
 import { buildBeltsLayer, buildPipesLayer } from './layers/logisticsLayer';
 import { buildOverlayLayer, drawHoverCell } from './layers/overlayLayer';
 import { CELL_SIZE } from './layers/primitives';
+import { createSimItemsLayer } from './layers/simItemsLayer';
 import { buildEnvironmentLayer, buildPowerLayer } from './layers/zoneLayer';
 import { createTween, easeOutCubic } from './tween';
 
@@ -277,7 +277,7 @@ export function TopDownViewport(props: BaseViewportProps) {
 
     let disposed = false;
     const app = new Application();
-    const dynamicGraphics = new Graphics();
+    const simItemsLayer = createSimItemsLayer();
 
     let dragging = false;
     let moved = false;
@@ -455,12 +455,15 @@ export function TopDownViewport(props: BaseViewportProps) {
       const world = new Container();
       const rotator = new Container();
       const staticRoot = new Container();
-      const dynamicLayer = new Container();
       const overlayRoot = new Container();
       const hoverGraphics = new Graphics();
-      dynamicLayer.addChild(dynamicGraphics);
 
-      rotator.addChild(staticRoot, dynamicLayer, overlayRoot, hoverGraphics);
+      rotator.addChild(
+        staticRoot,
+        simItemsLayer.container,
+        overlayRoot,
+        hoverGraphics,
+      );
       world.addChild(rotator);
       app.stage.addChild(world);
 
@@ -470,34 +473,20 @@ export function TopDownViewport(props: BaseViewportProps) {
       overlayRootRef.current = overlayRoot;
       hoverGraphicsRef.current = hoverGraphics;
 
-      // 单帧循环统一推进补间与模拟帧，空闲时提前返回不重绘
-      let hadSimFrame = false;
+      // 单帧循环统一推进补间与 2Hz 仿真动态层，空闲时内部零开销提前返回
       app.ticker.add(() => {
         const now = performance.now();
         tweenRef.current.update(now);
         cameraTweenRef.current.update(now);
 
-        if (!simFrameBuffer.active) {
-          if (hadSimFrame) {
-            dynamicGraphics.clear();
-            hadSimFrame = false;
-          }
-          return;
-        }
-        hadSimFrame = true;
-        dynamicGraphics.clear();
-        const zone = propsRef.current.layout.baseDef.zone;
-        for (const item of simFrameBuffer.cellItems) {
-          if (item.zone !== zone) continue;
-          dynamicGraphics
-            .circle(
-              (item.x + 0.5) * CELL_SIZE,
-              (item.y + 0.5) * CELL_SIZE,
-              item.channel === 'pipe' ? 3 : 4,
-            )
-            .fill({ color: CANVAS_PALETTE.signalYellow })
-            .stroke({ width: 1, color: CANVAS_PALETTE.signalStroke });
-        }
+        const p = propsRef.current;
+        simItemsLayer.sync(
+          Boolean(p.liveSim),
+          p.layout,
+          p.layers,
+          cameraRef.current?.scale ?? world.scale.x,
+          rotator.rotation,
+        );
       });
 
       host.addEventListener('pointerdown', onPointerDown);

@@ -233,3 +233,61 @@ fn capture_and_from_factory_resolve_conduits_even_when_sharing_cell_with_pipe_fi
         vec![["b0".to_string(), "b2".to_string()]]
     );
 }
+
+#[test]
+fn protocol_core_is_split_into_requirements_rotated_and_rejected_in_placement() {
+    let mut core = placement(BuildingId::ProtocolCore, [2, 2], 0);
+    core.outputs.insert("e1".to_string(), ItemId::OriginiumOre);
+    let factory = BaseFactory {
+        buildings: vec![core, placement(BuildingId::RefiningUnit, [12, 2], 0)],
+        ..BaseFactory::default()
+    };
+
+    let bp = Blueprint::from_factory(&factory);
+    assert_eq!(
+        bp.placement.buildings.len(),
+        1,
+        "协议核心应从 placement 中剥离"
+    );
+    let core_req = bp
+        .requirements
+        .core
+        .as_ref()
+        .expect("协议核心位置与出货口应写入 requirements.core");
+    assert_eq!(core_req.kind, BuildingId::ProtocolCore);
+    assert_eq!(core_req.pos, [2, 2]);
+    assert_eq!(core_req.outputs.get("e1"), Some(&ItemId::OriginiumOre));
+    bp.validate_structure().expect("剥离核心后的蓝图结构应合法");
+
+    // 粘贴到游戏只放可建造设备，不重复新建协议核心
+    let stamped = bp.to_factory().expect("常规落位应成功");
+    assert_eq!(stamped.buildings.len(), 1);
+    assert_eq!(stamped.buildings[0].kind, BuildingId::RefiningUnit);
+
+    // 测试装配会自动还原建议协议核心
+    let test_factory = bp.to_test_factory().expect("测试装配应成功");
+    assert_eq!(test_factory.buildings.len(), 2);
+    assert!(
+        test_factory
+            .buildings
+            .iter()
+            .any(|b| b.kind == BuildingId::ProtocolCore && b.pos == [2, 2])
+    );
+
+    // 旋转应同步变换 requirements.core 坐标与角度
+    let rotated = bp.rotate_cw(90).expect("旋转蓝图应成功");
+    let rot_core = rotated.requirements.core.as_ref().unwrap();
+    assert_eq!(rot_core.rot, 90);
+    assert_eq!(rot_core.pos, [0, 0]);
+
+    // 若手工把协议核心塞进 placement.buildings，校验必须报错拦截
+    let mut invalid = bp;
+    invalid.placement.buildings.push(BlueprintBuilding {
+        id: "bad_core".to_string(),
+        placement: placement(BuildingId::ProtocolCore, [0, 0], 0),
+    });
+    assert!(
+        invalid.validate_structure().is_err(),
+        "不可建造的协议核心写入 placement.buildings 必须被校验拦截"
+    );
+}

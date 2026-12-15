@@ -115,12 +115,15 @@ pub enum BlueprintIcon {
     Item(ItemId),
 }
 
-/// 蓝图的启动要求：说明“用之前要知道什么”，不改变世界状态。
+/// 蓝图的启动要求与摆放建议：说明“用之前要知道什么”，不改变世界状态。
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct BlueprintRequirements {
     /// 设计适用的地区与基地；省略表示通用模板。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub intended: Option<BlueprintScope>,
+    /// 建议的基地协议核心位置、朝向与出货口配置（核心不可由蓝图建造，仅作定位建议与测试落位）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub core: Option<CoreRequirement>,
     /// 启动前的一段说明。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub summary: Option<String>,
@@ -139,15 +142,46 @@ pub struct BlueprintRequirements {
 }
 
 impl BlueprintRequirements {
-    /// 是否没有任何启动要求。
+    /// 是否没有任何启动要求或摆放建议。
     pub fn is_empty(&self) -> bool {
         self.intended.is_none()
+            && self.core.is_none()
             && self.summary.is_none()
             && self.initial_stock.is_empty()
             && self.stash.is_empty()
             && self.boundary.is_empty()
             && self.notes.is_empty()
     }
+}
+
+/// 辅助序列化判定：旋转角为 `0` 时省略。
+fn is_zero_u16(v: &u16) -> bool {
+    *v == 0
+}
+
+fn default_core_kind() -> BuildingId {
+    BuildingId::ProtocolCore
+}
+
+/// 蓝图建议的基地协议核心位置与出货口配置。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CoreRequirement {
+    /// 建议核心建筑类型（默认 `protocol_core`，副基地可为 `protocol_core_sub`）。
+    #[serde(default = "default_core_kind")]
+    pub kind: BuildingId,
+    /// 相对蓝图原点的建议左上角网格坐标 `[x, y]`。
+    pub pos: [u16; 2],
+    /// 顺时针旋转角（`0` / `90` / `180` / `270`，默认 `0`）。
+    #[serde(default, skip_serializing_if = "is_zero_u16")]
+    pub rot: u16,
+    /// 协议核心输出口选品建议（键匹配端口 `slot` 名称）。
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub outputs: BTreeMap<String, ItemId>,
+}
+
+/// 判断建筑是否属于不可由蓝图新建的基地协议核心。
+pub const fn is_protocol_core(kind: BuildingId) -> bool {
+    matches!(kind, BuildingId::ProtocolCore | BuildingId::ProtocolCoreSub)
 }
 
 /// 蓝图声明的适用地区与基地。

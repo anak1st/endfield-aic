@@ -102,10 +102,10 @@ export function MainMenuOverlay() {
   const closeMenu = useOverlayStore((s) => s.closeMenu);
   const enterFromMenu = useOverlayStore((s) => s.enterFromMenu);
 
-  const availableRegions = useBlueprintStore((s) => s.availableRegions);
-  const loading = useBlueprintStore((s) => s.regionsLoading);
-  const regionsError = useBlueprintStore((s) => s.regionsError);
-  const loadRegions = useBlueprintStore((s) => s.loadRegions);
+  const entries = useBlueprintStore((s) => s.entries);
+  const loading = useBlueprintStore((s) => s.listLoading);
+  const listError = useBlueprintStore((s) => s.listError);
+  const loadBlueprints = useBlueprintStore((s) => s.loadBlueprints);
   const [reloadStatus, setReloadStatus] = useState<'idle' | 'ok' | 'err'>(
     'idle',
   );
@@ -117,14 +117,12 @@ export function MainMenuOverlay() {
   };
 
   const handleReload = async () => {
-    const ok = await loadRegions(true);
+    const ok = await loadBlueprints(true);
     setReloadStatus(ok ? 'ok' : 'err');
   };
 
-  const baseCount = availableRegions.reduce(
-    (sum, region) => sum + region.bases.length,
-    0,
-  );
+  const builtinCount = entries.filter((e) => e.source === 'builtin').length;
+  const userCount = entries.filter((e) => e.source === 'user').length;
 
   return (
     <Dialog.Root
@@ -274,12 +272,12 @@ export function MainMenuOverlay() {
                         蓝图库
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        按地区查看现有蓝图，进入全屏预览与编辑工作区。
+                        按来源与标签浏览内置及自建蓝图，进入静态预览工作区。
                       </p>
                     </div>
                     <span className="font-mono shrink-0 bg-card/85 px-1.5 py-0.5 text-2xs text-muted-foreground">
-                      {baseCount > 0
-                        ? `${availableRegions.length} 地区 · ${baseCount} 蓝图`
+                      {entries.length > 0
+                        ? `内置 ${builtinCount} · 自建 ${userCount}`
                         : `${REGIONS.length} 个地区预设`}
                     </span>
                   </div>
@@ -370,7 +368,7 @@ export function MainMenuOverlay() {
                         }`}
                       >
                         {reloadStatus === 'err'
-                          ? (regionsError ?? '刷新失败，请检查本地服务')
+                          ? (listError ?? '刷新失败，请检查本地服务')
                           : reloadStatus === 'ok'
                             ? '已更新本地蓝图缓存'
                             : '重新扫描数据目录并更新缓存'}

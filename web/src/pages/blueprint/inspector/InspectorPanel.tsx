@@ -1,5 +1,5 @@
 /**
- * 右侧检视面板顶层分发壳：根据当前选中对象路由至建筑详情、路径详情或基地概览。
+ * 右侧检视面板顶层分发壳：根据当前选中对象路由至建筑详情、路径详情或蓝图概览与使用建议。
  */
 
 import { Map as MapIcon } from 'lucide-react';
@@ -9,19 +9,18 @@ import { useBlueprintStore } from '@/store/blueprintStore';
 import { useBlueprintViewStore } from '@/store/blueprintViewStore';
 import { openEntity } from '@/store/entityNavStore';
 import { PanelEmptyState } from '@/ui/PanelEmptyState';
+import { Section } from '@/ui/Section';
 import { BaseOverview } from './BaseOverview';
 import { BuildingDetail } from './BuildingDetail';
 import { PathDetail } from './PathDetail';
 import { getSelectionFocusCell } from './Shared';
 
 export function InspectorPanel() {
-  const activeRegionId = useBlueprintStore((s) => s.activeRegionId);
-  const activeZone = useBlueprintStore((s) => s.activeZone);
-  const regionCache = useBlueprintStore((s) => s.regionCache);
+  const activeDetail = useBlueprintStore((s) => s.activeDetail);
   const layout = useBlueprintStore((s) => s.layout);
   const topology = useBlueprintStore((s) => s.topology);
-  const baseLoading = useBlueprintStore((s) => s.baseLoading);
-  const baseError = useBlueprintStore((s) => s.baseError);
+  const detailLoading = useBlueprintStore((s) => s.detailLoading);
+  const detailError = useBlueprintStore((s) => s.detailError);
 
   const selection = useBlueprintViewStore((s) => s.selection);
   const traceEnabled = useBlueprintViewStore((s) => s.traceEnabled);
@@ -35,16 +34,16 @@ export function InspectorPanel() {
         code="INSPECTOR // STANDBY"
         icon={MapIcon}
         title={
-          baseError
+          detailError
             ? '蓝图未能加载'
-            : baseLoading
-              ? '正在展开基地数据'
-              : '等待基地就绪'
+            : detailLoading
+              ? '正在展开蓝图数据'
+              : '等待蓝图就绪'
         }
         description={
-          baseError
-            ? '修复或重新加载蓝图后，此处将显示基地规格、校验报告与实体详情。'
-            : '展开完成后点击画布建筑、传送带或管道，可在此查看实时连通与配方详情。'
+          detailError
+            ? '修复或重新加载蓝图后，此处将显示规格、建议与实体详情。'
+            : '展开完成后点击画布建筑、传送带或管道，可在此查看静态连通与配方详情。'
         }
       />
     );
@@ -59,10 +58,14 @@ export function InspectorPanel() {
   if (selection?.type === 'building') {
     const building = layout.buildings[selection.index];
     if (building) {
-      const instance =
-        activeRegionId && activeZone
-          ? { region: activeRegionId, zone: activeZone, index: building.index }
-          : undefined;
+      const intended = activeDetail?.blueprint.requirements?.intended;
+      const instance = intended
+        ? {
+            region: intended.region,
+            zone: intended.zone,
+            index: building.index,
+          }
+        : undefined;
       return (
         <BuildingDetail
           key={`building:${selection.index}`}
@@ -116,19 +119,77 @@ export function InspectorPanel() {
     }
   }
 
-  const regionData = activeRegionId ? regionCache[activeRegionId] : undefined;
-  const validation = regionData?.validations.find((v) => v.zone === activeZone);
+  const req = activeDetail?.blueprint.requirements;
+  const hasSuggestions = Boolean(
+    req &&
+      (req.core ||
+        (req.initial_stock && Object.keys(req.initial_stock).length > 0) ||
+        (req.stash && req.stash.length > 0) ||
+        (req.boundary && req.boundary.length > 0)),
+  );
 
   return (
-    <BaseOverview
-      key={activeZone ?? 'overview'}
-      layout={layout}
-      validation={validation}
-      buildingMap={BUILDING_MAP}
-      onFocusCell={focusCell}
-      onOpenBuilding={(buildingId) =>
-        openEntity({ kind: 'building', id: buildingId })
-      }
-    />
+    <div className="flex h-full flex-col overflow-hidden">
+      <div className="min-h-0 flex-1 overflow-hidden">
+        <BaseOverview
+          key={activeDetail?.id ?? 'overview'}
+          layout={layout}
+          validation={activeDetail?.validation}
+          buildingMap={BUILDING_MAP}
+          onFocusCell={focusCell}
+          onOpenBuilding={(buildingId) =>
+            openEntity({ kind: 'building', id: buildingId })
+          }
+        />
+      </div>
+      {hasSuggestions && req && (
+        <div className="shrink-0 border-t border-border bg-muted/25 px-4 py-3">
+          <Section title="摆放与启动建议">
+            <div className="space-y-1.5 text-xs text-muted-foreground">
+              {req.core && (
+                <button
+                  type="button"
+                  onClick={() => focusCell(req.core!.pos[0], req.core!.pos[1])}
+                  className="flex w-full items-center justify-between rounded-[2px] border border-border bg-card px-2.5 py-1.5 text-left transition-colors hover:border-foreground/50 cursor-pointer"
+                >
+                  <span className="font-medium text-foreground">
+                    建议协议核心位置
+                  </span>
+                  <span className="font-mono text-2xs">
+                    ({req.core.pos[0]}, {req.core.pos[1]})
+                    {req.core.rot ? ` · ${req.core.rot}°` : ''}
+                  </span>
+                </button>
+              )}
+              {req.boundary && req.boundary.length > 0 && (
+                <div className="flex items-center justify-between px-1">
+                  <span>外部液气 / 排污接口</span>
+                  <span className="font-mono text-foreground">
+                    {req.boundary.length} 处
+                  </span>
+                </div>
+              )}
+              {req.stash && req.stash.length > 0 && (
+                <div className="flex items-center justify-between px-1">
+                  <span>启动箱内预装建议</span>
+                  <span className="font-mono text-foreground">
+                    {req.stash.length} 台
+                  </span>
+                </div>
+              )}
+              {req.initial_stock &&
+                Object.keys(req.initial_stock).length > 0 && (
+                  <div className="flex items-center justify-between px-1">
+                    <span>建议总仓启动底料</span>
+                    <span className="font-mono text-foreground">
+                      {Object.keys(req.initial_stock).length} 种
+                    </span>
+                  </div>
+                )}
+            </div>
+          </Section>
+        </div>
+      )}
+    </div>
   );
 }

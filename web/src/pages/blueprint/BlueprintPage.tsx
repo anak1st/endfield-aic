@@ -18,8 +18,8 @@ interface BlueprintPageProps {
 }
 
 export function BlueprintPage({ onRetry }: BlueprintPageProps) {
-  const loading = useBlueprintStore((s) => s.baseLoading);
-  const error = useBlueprintStore((s) => s.baseError);
+  const loading = useBlueprintStore((s) => s.detailLoading);
+  const error = useBlueprintStore((s) => s.detailError);
   const layout = useBlueprintStore((s) => s.layout);
   const topology = useBlueprintStore((s) => s.topology);
 

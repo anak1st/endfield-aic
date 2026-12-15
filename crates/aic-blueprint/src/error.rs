@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use aic_data::RegionId;
+use aic_data::{BuildingId, RegionId};
 use thiserror::Error;
 
 /// 蓝图解析、目录发现或几何变换错误。
@@ -81,4 +81,12 @@ pub enum BlueprintError {
     /// `info.icon` 引用了目录中不存在的设备或物品。
     #[error("蓝图图标引用了不存在的设备或物品")]
     UnknownIcon,
+
+    /// 不可由蓝图建造的核心设施出现在 `placement.buildings` 中。
+    #[error("不可建造的核心设施 {0:?} 不应出现在 placement.buildings，应写入 requirements.core")]
+    NonBuildableInPlacement(BuildingId),
+
+    /// `requirements.core` 中的协议核心建议配置不合法。
+    #[error("蓝图建议协议核心配置非法：{0}")]
+    InvalidCoreRequirement(String),
 }

@@ -1,193 +1,112 @@
+/**
+ * 蓝图库纯函数筛选、标签汇总、搜索与排序单元测试。
+ */
+
 import { describe, expect, it } from 'vitest';
 import {
   blueprintDisplayName,
-  filterAndSortBlueprintRegions,
-} from '../src/domain/blueprintLibrary';
-import type {
-  BlueprintBaseSummary,
-  BlueprintRegionSummary,
-} from '../src/domain/types';
+  collectBlueprintTags,
+  filterAndSortBlueprints,
+} from '@/domain/blueprintLibrary';
+import type { BlueprintSummary } from '@/domain/types';
 
-function makeBlueprintBase(
-  zone: string,
-  overrides: Partial<BlueprintBaseSummary> = {},
-): BlueprintBaseSummary {
+function makeEntry(
+  overrides: Partial<BlueprintSummary> = {},
+): BlueprintSummary {
   return {
-    zone,
-    zone_name: zone,
-    base_name: zone,
-    width: 40,
-    height: 40,
-    building_count: 10,
-    belt_segments: 20,
-    pipe_segments: 0,
-    valid: true,
     source: 'builtin',
-    ...overrides,
-  };
-}
-
-function makeRegion(
-  region: string,
-  name: string,
-  bases: BlueprintBaseSummary[],
-  overrides: Partial<BlueprintRegionSummary> = {},
-): BlueprintRegionSummary {
-  return {
-    region,
-    name,
-    supports_pipes: true,
-    bases,
+    id: 'wuling_city',
+    width: 80,
+    height: 80,
+    building_count: 100,
+    belt_segments: 50,
+    pipe_segments: 10,
     valid: true,
-    error_count: 0,
-    warning_count: 0,
+    has_core_suggestion: false,
     ...overrides,
   };
 }
 
-const wulingHub = makeBlueprintBase('wuling_hub', {
-  base_name: '武陵主城',
-  building_count: 85,
-  info: {
-    name: '高容电池产线',
-    description: '稳定供应高容武陵电池',
-    tags: ['毕业', '电池'],
-  },
-});
-
-const wulingOutpost = makeBlueprintBase('wuling_outpost', {
-  base_name: '息壤副区',
-  building_count: 24,
-  source: 'user',
-  info: { name: '自建息壤副区' },
-});
-
-const valleyHub = makeBlueprintBase('valley_hub', {
-  base_name: '枢纽区',
-  building_count: 42,
-});
-
-const regions: BlueprintRegionSummary[] = [
-  makeRegion('valley_iv', '四号谷地', [valleyHub], { supports_pipes: false }),
-  makeRegion('wuling', '武陵', [wulingOutpost, wulingHub]),
+const entries: BlueprintSummary[] = [
+  makeEntry({
+    source: 'user',
+    id: 'my_battery',
+    building_count: 42,
+    info: { name: '自建电池模块', tags: ['武陵', '电池'] },
+  }),
+  makeEntry({
+    source: 'builtin',
+    id: 'valley_iv_hub',
+    building_count: 180,
+    has_core_suggestion: true,
+    info: { name: '协议核心区', tags: ['四号谷地', '主基地', '高容电池'] },
+  }),
+  makeEntry({
+    source: 'builtin',
+    id: 'wuling_city',
+    building_count: 260,
+    info: { name: '武陵城核心', tags: ['武陵', '主基地'] },
+  }),
+  makeEntry({
+    source: 'builtin',
+    id: 'broken_bp',
+    building_count: 0,
+    valid: false,
+    error: 'JSON 格式错误',
+  }),
 ];
 
-describe('蓝图库筛选与排序', () => {
-  it('优先展示蓝图元信息名称，缺失时回退基地名', () => {
-    expect(blueprintDisplayName(wulingHub)).toBe('高容电池产线');
-    expect(blueprintDisplayName(valleyHub)).toBe('枢纽区');
+describe('blueprintLibrary 平铺来源与标签筛选', () => {
+  it('按频次汇总所有不重复标签', () => {
+    const tags = collectBlueprintTags(entries);
+    expect(tags.slice(0, 2)).toEqual(['武陵', '主基地']);
+    expect(tags).toContain('四号谷地');
+    expect(tags).toContain('电池');
   });
 
-  it('按来源与地区组合筛选', () => {
-    const userOnly = filterAndSortBlueprintRegions(regions, {
+  it('按来源筛选内置与用户蓝图', () => {
+    const userOnly = filterAndSortBlueprints(entries, {
       source: 'user',
-      regionId: 'all',
+      tag: 'all',
       query: '',
       sort: 'default',
     });
-    expect(userOnly).toHaveLength(1);
-    expect(userOnly[0].region).toBe('wuling');
-    expect(userOnly[0].bases.map((b) => b.zone)).toEqual(['wuling_outpost']);
+    expect(userOnly.map((e) => e.id)).toEqual(['my_battery']);
 
-    const valleyOnly = filterAndSortBlueprintRegions(regions, {
-      source: 'all',
-      regionId: 'valley_iv',
+    const builtinOnly = filterAndSortBlueprints(entries, {
+      source: 'builtin',
+      tag: 'all',
       query: '',
       sort: 'default',
     });
-    expect(valleyOnly.map((r) => r.region)).toEqual(['valley_iv']);
+    expect(builtinOnly.length).toBe(3);
   });
 
-  it('关键词可匹配名称、标签、简介、区域标识与地区名', () => {
-    const byTag = filterAndSortBlueprintRegions(regions, {
+  it('按标签（含地区标签）筛选蓝图', () => {
+    const wulingTagged = filterAndSortBlueprints(entries, {
       source: 'all',
-      regionId: 'all',
-      query: '毕业',
+      tag: '武陵',
+      query: '',
       sort: 'default',
     });
-    expect(byTag[0].bases.map((b) => b.zone)).toEqual(['wuling_hub']);
-
-    const byRegionName = filterAndSortBlueprintRegions(regions, {
-      source: 'all',
-      regionId: 'all',
-      query: '四号谷地',
-      sort: 'default',
-    });
-    expect(byRegionName[0].bases.map((b) => b.zone)).toEqual(['valley_hub']);
-
-    const byZoneId = filterAndSortBlueprintRegions(regions, {
-      source: 'all',
-      regionId: 'all',
-      query: 'OUTPOST',
-      sort: 'default',
-    });
-    expect(byZoneId[0].bases.map((b) => b.zone)).toEqual(['wuling_outpost']);
+    expect(wulingTagged.map((e) => e.id)).toEqual(['my_battery', 'wuling_city']);
   });
 
-  it('支持默认顺序、按名称与按建筑规模排序', () => {
-    const defaultOrder = filterAndSortBlueprintRegions(regions, {
+  it('关键词命中名称、ID 与标签，并支持按规模与名称排序', () => {
+    const bySize = filterAndSortBlueprints(entries, {
       source: 'all',
-      regionId: 'wuling',
-      query: '',
-      sort: 'default',
-    });
-    expect(defaultOrder[0].bases.map((b) => b.zone)).toEqual([
-      'wuling_outpost',
-      'wuling_hub',
-    ]);
-
-    const bySize = filterAndSortBlueprintRegions(regions, {
-      source: 'all',
-      regionId: 'wuling',
-      query: '',
+      tag: 'all',
+      query: '电池',
       sort: 'size',
     });
-    expect(bySize[0].bases.map((b) => b.zone)).toEqual([
-      'wuling_hub',
-      'wuling_outpost',
-    ]);
+    expect(bySize.map((e) => e.id)).toEqual(['valley_iv_hub', 'my_battery']);
 
-    const byName = filterAndSortBlueprintRegions(regions, {
+    const byName = filterAndSortBlueprints(entries, {
       source: 'all',
-      regionId: 'wuling',
+      tag: '主基地',
       query: '',
       sort: 'name',
     });
-    expect(byName[0].bases.map((b) => b.zone)).toEqual([
-      'wuling_hub',
-      'wuling_outpost',
-    ]);
-  });
-
-  it('损坏地区在非搜索且非用户筛选下保留错误卡片，搜索时隐藏', () => {
-    const broken = makeRegion('broken', '异常区', [], {
-      valid: false,
-      error_count: 1,
-      error: '读取失败',
-    });
-
-    const visible = filterAndSortBlueprintRegions([broken], {
-      source: 'all',
-      regionId: 'all',
-      query: '',
-      sort: 'default',
-    });
-    expect(visible).toHaveLength(1);
-
-    const hiddenOnQuery = filterAndSortBlueprintRegions([broken], {
-      source: 'all',
-      regionId: 'all',
-      query: '电池',
-      sort: 'default',
-    });
-    expect(hiddenOnQuery).toHaveLength(0);
-
-    const hiddenOnUser = filterAndSortBlueprintRegions([broken], {
-      source: 'user',
-      regionId: 'all',
-      query: '',
-      sort: 'default',
-    });
-    expect(hiddenOnUser).toHaveLength(0);
+    expect(byName.map(blueprintDisplayName)).toEqual(['武陵城核心', '协议核心区']);
   });
 });

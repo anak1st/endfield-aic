@@ -22,6 +22,8 @@ export interface BaseViewportProps {
   traceEnabled: boolean;
   /** 视图旋转角（度，90° 整数倍）；几何数据本身不旋转。 */
   viewRotation: number;
+  /** 是否开启 2Hz 实时仿真动态层（仅游戏主舞台启用，蓝图静态预览关闭）。 */
+  liveSim?: boolean;
   cameraCommand: CameraCommand | null;
   onSelect: (ref: SelectionRef | null) => void;
   onHover?: (info: HoverInfo | null) => void;

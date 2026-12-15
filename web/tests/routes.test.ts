@@ -17,8 +17,8 @@ describe('一级页面路径', () => {
     expect(GALLERY_PATH).toBe('/gallery');
     expect(PLAN_PATH).toBe('/plan');
     expect(SETTINGS_PATH).toBe('/settings');
-    expect(blueprintDetailPath('wuling', 'city')).toBe(
-      '/blueprints/wuling/city',
+    expect(blueprintDetailPath('builtin', 'wuling_city')).toBe(
+      '/blueprints/builtin/wuling_city',
     );
   });
 
@@ -26,7 +26,9 @@ describe('一级页面路径', () => {
     expect(resolveRouteKey('/')).toBe('game');
     expect(resolveRouteKey('/blueprints')).toBe('blueprints');
     expect(resolveRouteKey('/blueprints/')).toBe('blueprints');
-    expect(resolveRouteKey('/blueprints/wuling/city')).toBe('blueprint_detail');
+    expect(resolveRouteKey('/blueprints/builtin/wuling_city')).toBe(
+      'blueprint_detail',
+    );
     expect(resolveRouteKey('/blueprintsx')).toBe('game');
     expect(resolveRouteKey('/gallery')).toBe('gallery');
     expect(resolveRouteKey('/gallery/items')).toBe('gallery');

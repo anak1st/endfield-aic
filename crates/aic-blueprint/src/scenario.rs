@@ -1,6 +1,6 @@
-//! 地区种子装配：按目录或单文件加载蓝图，并落位成整区存档。
+//! 地区种子装配：从扁平蓝图目录或单文件按建议适用范围（`requirements.intended`）装配整区存档。
 //!
-//! 这一层处理“地区与基地”的组织关系，蓝图文档本身不关心自己会被放进哪个基地。
+//! 这一层仅处理“按地区装配测试/种子存档”的组织关系，蓝图文档本身不绑定具体目录结构。
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -11,7 +11,7 @@ use aic_sim::{BaseFactory, RegionSave};
 use crate::error::BlueprintError;
 use crate::model::Blueprint;
 
-/// 从单文件或整区蓝图目录加载的一组基地蓝图集合。
+/// 从单文件或蓝图目录加载的一组基地蓝图集合。
 #[derive(Debug, Clone)]
 pub struct LoadedRegionBlueprints {
     /// 所属地区标识。
@@ -29,7 +29,7 @@ impl LoadedRegionBlueprints {
             .collect()
     }
 
-    /// 在摆放本体之上应用启动要求，生成供 CLI 测试与种子存档使用的工厂列表。
+    /// 在摆放本体之上应用启动要求（含建议协议核心、箱内预装、外部接口与总仓库存），供 CLI 测试与种子存档使用。
     pub fn to_test_factories(
         &self,
     ) -> Result<Vec<(&'static BaseAreaDef, BaseFactory)>, BlueprintError> {
@@ -52,10 +52,14 @@ impl LoadedRegionBlueprints {
     }
 }
 
-/// 从单个蓝图 JSON 文件或地区蓝图目录加载一组 `(BaseAreaDef, Blueprint)`。
+/// 从单个蓝图 JSON 文件或扁平蓝图目录加载指定地区的 `(BaseAreaDef, Blueprint)` 集合。
 ///
-/// - 传入目录时：默认从目录名推断地区标识，读取目录下所有 `.json` 文件并按地区内置基地顺序排序；
-/// - 传入单文件时：默认从父目录名推断地区标识、从文件名推断区域标识，并支持显式覆写。
+/// - 传入目录时：
+///   - 若提供了 `region_override`，或目录名本身是有效地区标识，则扫描目录下全部 `.json` 文件，
+///     按 `requirements.intended` 匹配目标地区与基地（若未声明 `intended`，退化为以文件名匹配基地）；
+/// - 传入单文件时：
+///   - 优先使用 `region_override` / `zone_override`，否则从 `blueprint.requirements.intended` 推断，
+///     再退化为父目录名 / 文件名。
 pub fn load_region_blueprints(
     path: &Path,
     region_override: Option<&str>,
@@ -67,6 +71,7 @@ pub fn load_region_blueprints(
             .or_else(|| {
                 path.file_name()
                     .and_then(|s| s.to_str())
+                    .filter(|name| RegionId::from_slug(name).is_some())
                     .map(str::to_string)
             })
             .ok_or_else(|| BlueprintError::CannotInferRegion(path.to_path_buf()))?;
@@ -79,27 +84,48 @@ pub fn load_region_blueprints(
                 source,
             })?
             .filter_map(|entry| entry.ok().map(|item| item.path()))
-            .filter(|path| path.extension().and_then(|s| s.to_str()) == Some("json"))
+            .filter(|file| file.extension().and_then(|s| s.to_str()) == Some("json"))
             .collect();
         files.sort();
         if files.is_empty() {
             return Err(BlueprintError::EmptyDirectory(path.to_path_buf()));
         }
 
-        let mut bases = Vec::with_capacity(files.len());
+        let mut bases = Vec::new();
         for file in files {
-            let zone = file
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .ok_or_else(|| BlueprintError::CannotInferZone(file.clone()))?;
-            let base = CATALOG
-                .base(region, zone)
-                .ok_or_else(|| BlueprintError::UnknownBase {
-                    region,
-                    zone: zone.to_string(),
-                })?;
             let blueprint = Blueprint::from_file(&file)?;
+            let matched_zone = if let Some(intended) = &blueprint.requirements.intended {
+                if intended.region != region.as_str() {
+                    continue;
+                }
+                intended.zone.clone()
+            } else {
+                // 兼容未写 intended 的纯文件：按文件名匹配（支持 `<region>_<zone>` 或 `<zone>`）
+                let stem = file
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or_default();
+                let prefix = format!("{}_", region.as_str());
+                if let Some(rest) = stem.strip_prefix(&prefix) {
+                    rest.to_string()
+                } else if CATALOG.base(region, stem).is_some() {
+                    stem.to_string()
+                } else {
+                    continue;
+                }
+            };
+
+            let base = CATALOG
+                .base(region, &matched_zone)
+                .ok_or(BlueprintError::UnknownBase {
+                    region,
+                    zone: matched_zone,
+                })?;
             bases.push((base, blueprint));
+        }
+
+        if bases.is_empty() {
+            return Err(BlueprintError::EmptyDirectory(path.to_path_buf()));
         }
 
         let region_def = CATALOG.region(region);
@@ -112,12 +138,21 @@ pub fn load_region_blueprints(
         });
         Ok(LoadedRegionBlueprints { region, bases })
     } else {
+        let blueprint = Blueprint::from_file(path)?;
         let region_slug = region_override
             .map(str::to_string)
+            .or_else(|| {
+                blueprint
+                    .requirements
+                    .intended
+                    .as_ref()
+                    .map(|s| s.region.clone())
+            })
             .or_else(|| {
                 path.parent()
                     .and_then(|p| p.file_name())
                     .and_then(|s| s.to_str())
+                    .filter(|name| RegionId::from_slug(name).is_some())
                     .map(str::to_string)
             })
             .ok_or_else(|| BlueprintError::CannotInferRegion(path.to_path_buf()))?;
@@ -127,15 +162,21 @@ pub fn load_region_blueprints(
         let zone = zone_override
             .map(str::to_string)
             .or_else(|| {
-                path.file_stem()
-                    .and_then(|s| s.to_str())
-                    .map(str::to_string)
+                blueprint
+                    .requirements
+                    .intended
+                    .as_ref()
+                    .map(|s| s.zone.clone())
+            })
+            .or_else(|| {
+                let stem = path.file_stem()?.to_str()?;
+                let prefix = format!("{}_", region.as_str());
+                Some(stem.strip_prefix(&prefix).unwrap_or(stem).to_string())
             })
             .ok_or_else(|| BlueprintError::CannotInferZone(path.to_path_buf()))?;
         let base = CATALOG
             .base(region, &zone)
             .ok_or(BlueprintError::UnknownBase { region, zone })?;
-        let blueprint = Blueprint::from_file(path)?;
         Ok(LoadedRegionBlueprints {
             region,
             bases: vec![(base, blueprint)],

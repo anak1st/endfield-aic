@@ -186,34 +186,50 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn blueprints_endpoints_load_both_regions_and_reject_unknown() {
+    async fn blueprints_endpoints_list_flat_entries_and_load_detail() {
         let (status, list) = get_json("/api/blueprints").await;
-        assert_eq!(status, StatusCode::OK, "蓝图摘要列表应返回 200");
-        let regions = list.as_array().expect("蓝图列表应为数组");
-        assert_eq!(regions.len(), 2, "应扫描到四号谷地与武陵两套地区蓝图");
+        assert_eq!(status, StatusCode::OK, "蓝图平铺摘要列表应返回 200");
+        let entries = list.as_array().expect("蓝图列表应为数组");
+        assert_eq!(entries.len(), 7, "应扫描到全部 7 张内置扁平蓝图");
+        assert!(
+            entries
+                .iter()
+                .all(|e| e["source"] == "builtin" && e["valid"] == true),
+            "全部内置蓝图应标为 builtin 且结构合法"
+        );
 
-        let (status, wuling) = get_json("/api/blueprints/wuling").await;
-        assert_eq!(status, StatusCode::OK, "武陵蓝图接口应返回 200");
-        assert_eq!(wuling["save"]["region"].as_str(), Some("wuling"));
-        assert_eq!(
-            wuling["ordered_zones"].as_array().map(Vec::len),
-            Some(3),
-            "武陵应返回 3 座有序基地"
+        let valley_hub = entries
+            .iter()
+            .find(|e| e["id"] == "valley_iv_hub")
+            .expect("应包含四号谷地枢纽区内置蓝图");
+        assert_eq!(valley_hub["has_core_suggestion"], true);
+        assert!(
+            valley_hub["info"]["tags"]
+                .as_array()
+                .is_some_and(|tags| tags.iter().any(|t| t == "四号谷地")),
+            "地区应作为 tag 收录在 info.tags 中"
+        );
+
+        let (status, detail) = get_json("/api/blueprints/builtin/valley_iv_hub").await;
+        assert_eq!(status, StatusCode::OK, "单张蓝图详情接口应返回 200");
+        assert_eq!(detail["source"], "builtin");
+        assert_eq!(detail["id"], "valley_iv_hub");
+        assert!(
+            detail["blueprint"]["requirements"]["core"].is_object(),
+            "四号谷地枢纽区协议核心应位于 requirements.core 建议区"
         );
         assert!(
-            wuling["validations"]
+            detail["validation"]["errors"]
                 .as_array()
-                .expect("校验报告应为数组")
-                .iter()
-                .all(|r| r["errors"].as_array().is_some_and(Vec::is_empty)),
-            "武陵内置蓝图静态校验应全部无阻塞错误"
+                .is_some_and(Vec::is_empty),
+            "在建议基地下的参考校验应无阻塞错误"
         );
 
-        let (bad_status, _) = get_json("/api/blueprints/unknown_region").await;
+        let (bad_status, _) = get_json("/api/blueprints/unknown_source/valley_iv_hub").await;
         assert_eq!(
             bad_status,
             StatusCode::BAD_REQUEST,
-            "未知地区标识应返回 400"
+            "未知蓝图来源应返回 400"
         );
     }
 
@@ -282,27 +298,54 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn corrupt_region_is_isolated_in_list_endpoint_and_rev_is_stable() {
+    async fn corrupt_blueprint_file_is_isolated_and_user_crud_works() {
         let dir = std::env::temp_dir().join(format!(
             "aic-server-isolate-{}-{}",
             std::process::id(),
             line!()
         ));
-        let wuling_src = workspace_root().join("blueprints/builtin/wuling");
-        let wuling_dst = dir.join("blueprints/builtin/wuling");
-        let valley_dst = dir.join("blueprints/builtin/valley_iv");
-        fs::create_dir_all(&wuling_dst).expect("创建临时武陵目录失败");
-        fs::create_dir_all(&valley_dst).expect("创建临时谷地目录失败");
-        for entry in fs::read_dir(&wuling_src).expect("读取武陵蓝图失败") {
-            let entry = entry.expect("读取目录项失败");
-            if entry.path().extension().and_then(|s| s.to_str()) == Some("json") {
-                fs::copy(entry.path(), wuling_dst.join(entry.file_name())).expect("复制蓝图失败");
-            }
-        }
-        // 故意在四号谷地写入损坏 JSON
-        fs::write(valley_dst.join("hub.json"), "{ invalid json").expect("写入损坏文件失败");
+        let builtin_dst = dir.join("blueprints/builtin");
+        let user_dst = dir.join("blueprints/user");
+        fs::create_dir_all(&builtin_dst).expect("创建临时内置目录失败");
+        fs::create_dir_all(&user_dst).expect("创建临时用户目录失败");
+
+        let src_city = workspace_root().join("blueprints/builtin/wuling_city.json");
+        fs::copy(&src_city, builtin_dst.join("wuling_city.json")).expect("复制蓝图失败");
+        fs::write(builtin_dst.join("broken_bp.json"), "{ invalid json").expect("写入损坏文件失败");
 
         let app = build_router(AppState::new(dir.clone()));
+
+        // 保存一张自定义用户蓝图（不绑定地区，仅带标签）
+        let save_resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/blueprints/user")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        serde_json::json!({
+                            "id": "my_module",
+                            "blueprint": {
+                                "placement": {
+                                    "buildings": [
+                                        { "id": "b0", "kind": "refining_unit", "pos": [0, 0] }
+                                    ]
+                                },
+                                "info": {
+                                    "name": "通用精炼模块",
+                                    "tags": ["通用", "精炼"]
+                                }
+                            }
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(save_resp.status(), StatusCode::OK);
+
         let resp = app
             .clone()
             .oneshot(
@@ -313,47 +356,37 @@ mod tests {
             )
             .await
             .unwrap();
-        assert_eq!(
-            resp.status(),
-            StatusCode::OK,
-            "单区损坏时 /api/blueprints 仍应返回 200 并隔离错误"
-        );
+        assert_eq!(resp.status(), StatusCode::OK);
         let bytes = to_bytes(resp.into_body(), 16 * 1024 * 1024).await.unwrap();
-        let list: Value = serde_json::from_slice(&bytes).unwrap();
-        let regions = list.as_array().unwrap();
-        assert_eq!(regions.len(), 2);
-
-        let valley = regions
-            .iter()
-            .find(|r| r["region"] == "valley_iv")
-            .expect("应保留降级的四号谷地条目");
-        assert_eq!(valley["valid"], false);
-        assert!(
-            valley["error"].as_str().is_some(),
-            "降级地区应附带中文错误原因"
+        let entries: Value = serde_json::from_slice(&bytes).unwrap();
+        let arr = entries.as_array().unwrap();
+        assert_eq!(
+            arr.len(),
+            3,
+            "应返回 1 张用户蓝图 + 1 张健康内置 + 1 张降级损坏内置"
         );
 
-        let wuling = regions
-            .iter()
-            .find(|r| r["region"] == "wuling")
-            .expect("健康的武陵地区应正常返回");
-        assert_eq!(wuling["valid"], true);
-        let rev1 = wuling["layout_rev"].as_str().expect("应返回 layout_rev");
+        let broken = arr.iter().find(|r| r["id"] == "broken_bp").unwrap();
+        assert_eq!(broken["valid"], false);
+        assert!(broken["error"].as_str().is_some());
 
-        // 第二次请求命中缓存且 layout_rev 保持不变
-        let resp2 = app
+        let custom = arr.iter().find(|r| r["id"] == "my_module").unwrap();
+        assert_eq!(custom["source"], "user");
+        assert_eq!(custom["valid"], true);
+
+        // 删除用户蓝图
+        let del_resp = app
             .oneshot(
                 Request::builder()
-                    .uri("/api/blueprints/wuling")
+                    .method("DELETE")
+                    .uri("/api/blueprints/user/my_module")
                     .body(Body::empty())
                     .unwrap(),
             )
             .await
             .unwrap();
-        assert_eq!(resp2.status(), StatusCode::OK);
-        let bytes2 = to_bytes(resp2.into_body(), 16 * 1024 * 1024).await.unwrap();
-        let body2: Value = serde_json::from_slice(&bytes2).unwrap();
-        assert_eq!(body2["layout_rev"].as_str(), Some(rev1));
+        assert_eq!(del_resp.status(), StatusCode::OK);
+        assert!(!user_dst.join("my_module.json").exists());
 
         fs::remove_dir_all(&dir).ok();
     }
@@ -426,19 +459,19 @@ mod tests {
         ));
         let bundled = base.join("bundled");
         let data = base.join("data");
-        let bundled_wuling = bundled.join("blueprints/builtin/wuling");
-        let data_wuling = data.join("blueprints/builtin/wuling");
+        let bundled_builtin = bundled.join("blueprints/builtin");
+        let data_builtin = data.join("blueprints/builtin");
         let user_dir = data.join("blueprints/user");
 
-        fs::create_dir_all(&bundled_wuling).unwrap();
-        fs::create_dir_all(&data_wuling).unwrap();
+        fs::create_dir_all(&bundled_builtin).unwrap();
+        fs::create_dir_all(&data_builtin).unwrap();
         fs::create_dir_all(&user_dir).unwrap();
 
-        let src_city = workspace_root().join("blueprints/builtin/wuling/city.json");
-        fs::copy(&src_city, bundled_wuling.join("city.json")).unwrap();
+        let src_city = workspace_root().join("blueprints/builtin/wuling_city.json");
+        fs::copy(&src_city, bundled_builtin.join("wuling_city.json")).unwrap();
         // 模拟本地被用户修改/旧版本覆盖的内置蓝图与额外的用户自建蓝图
-        fs::write(data_wuling.join("city.json"), "{ invalid json").unwrap();
-        fs::write(user_dir.join("my_custom.json"), "{\"keep\":true}").unwrap();
+        fs::write(data_builtin.join("wuling_city.json"), "{ invalid json").unwrap();
+        fs::write(user_dir.join("my_custom.json"), "{\"placement\":{}}").unwrap();
 
         let app = build_router(AppState::with_bundled_dir(data.clone(), Some(bundled)));
 
@@ -525,10 +558,14 @@ mod tests {
                 .unwrap(),
         )
         .unwrap();
-        let wuling = list_json.as_array().unwrap().first().unwrap();
-        assert_eq!(wuling["valid"], true);
-        assert_eq!(wuling["bases"][0]["source"], "builtin");
-        assert!(wuling["bases"][0]["info"]["icon"].is_object());
+        let entries = list_json.as_array().unwrap();
+        let city = entries
+            .iter()
+            .find(|e| e["id"] == "wuling_city")
+            .expect("应恢复内置武陵城蓝图");
+        assert_eq!(city["valid"], true);
+        assert_eq!(city["source"], "builtin");
+        assert!(city["info"]["icon"].is_object());
         assert!(user_dir.join("my_custom.json").is_file());
 
         fs::remove_dir_all(&base).ok();

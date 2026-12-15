@@ -159,18 +159,14 @@ pub async fn create_save(
             let save = match seed_mode {
                 SaveSeedMode::Blank => RegionSave::new_blank_region(rid),
                 SaveSeedMode::Blueprint => {
-                    let dir = state_bg.builtin_blueprints_dir().join(rid.as_str());
+                    let dir = state_bg.builtin_blueprints_dir();
                     if !dir.is_dir() {
-                        return Err(ApiError::NotFound(format!(
-                            "未找到地区 {} 的内置蓝图目录",
-                            rid.as_str()
-                        )));
+                        return Err(ApiError::NotFound("未找到内置蓝图目录".to_string()));
                     }
-                    let cached = state_bg
+                    state_bg
                         .blueprint_cache
-                        .load_or_refresh(rid, &dir)
-                        .map_err(ApiError::Internal)?;
-                    cached.save.clone()
+                        .load_region_seed(rid, &dir)
+                        .map_err(ApiError::Internal)?
                 }
             };
 

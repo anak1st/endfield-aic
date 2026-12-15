@@ -28,9 +28,9 @@ const RUNTIME_SPECS: KVEntry[] = [
 
 export function SettingsPage() {
   const { backLabel, onBack } = usePageBack();
-  const loadRegions = useBlueprintStore((s) => s.loadRegions);
-  const loading = useBlueprintStore((s) => s.regionsLoading);
-  const regionsError = useBlueprintStore((s) => s.regionsError);
+  const loadBlueprints = useBlueprintStore((s) => s.loadBlueprints);
+  const loading = useBlueprintStore((s) => s.listLoading);
+  const listError = useBlueprintStore((s) => s.listError);
 
   const [reloadState, setReloadState] = useState<
     { status: 'idle' } | { status: 'ok'; at: string } | { status: 'err' }
@@ -59,7 +59,7 @@ export function SettingsPage() {
   }, []);
 
   const handleReload = async () => {
-    const ok = await loadRegions(true);
+    const ok = await loadBlueprints(true);
     if (ok) {
       setReloadState({
         status: 'ok',
@@ -75,7 +75,7 @@ export function SettingsPage() {
     setRestoreState({ status: 'idle' });
     try {
       const res = await restoreBundledData();
-      await loadRegions(true);
+      await loadBlueprints(true);
       setRestoreState({
         status: 'ok',
         files: res.files_written,
@@ -144,7 +144,7 @@ export function SettingsPage() {
               )}
               {reloadState.status === 'err' && (
                 <span className="text-2xs text-destructive select-text">
-                  刷新失败：{regionsError ?? '无法连接本地服务'}
+                  刷新失败：{listError ?? '无法连接本地服务'}
                 </span>
               )}
               {restoreState.status === 'ok' && (

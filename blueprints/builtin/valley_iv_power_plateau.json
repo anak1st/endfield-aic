@@ -716,14 +716,6 @@
           20,
           27
         ]
-      },
-      {
-        "id": "b83",
-        "kind": "protocol_core",
-        "pos": [
-          15,
-          29
-        ]
       }
     ],
     "belts": [
@@ -1851,6 +1843,17 @@
           "citrome_seed": 50
         }
       }
-    ]
+    ],
+    "core": {
+      "kind": "protocol_core",
+      "pos": [
+        15,
+        29
+      ]
+    },
+    "intended": {
+      "region": "valley_iv",
+      "zone": "power_plateau"
+    }
   }
 }

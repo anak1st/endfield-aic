@@ -17,9 +17,9 @@ export const PLAN_PATH = '/plan';
 /** 设置全屏页路径。 */
 export const SETTINGS_PATH = '/settings';
 
-/** 构造指定蓝图预览与编辑页路径。 */
-export function blueprintDetailPath(region: string, zone: string): string {
-  return `${BLUEPRINTS_PATH}/${encodeURIComponent(region)}/${encodeURIComponent(zone)}`;
+/** 构造指定蓝图预览与编辑页路径（按 `builtin | user` 来源与文件 ID 定位）。 */
+export function blueprintDetailPath(source: string, id: string): string {
+  return `${BLUEPRINTS_PATH}/${encodeURIComponent(source)}/${encodeURIComponent(id)}`;
 }
 
 /** 一级路由视图键。 */

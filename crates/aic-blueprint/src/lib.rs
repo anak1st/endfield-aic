@@ -17,7 +17,7 @@ pub mod scenario;
 pub use error::BlueprintError;
 pub use model::{
     Blueprint, BlueprintBounds, BlueprintBuilding, BlueprintIcon, BlueprintInfo,
-    BlueprintRequirements, BlueprintScope, BoundaryFlow, BoundaryRequirement, Placement,
-    StashRequirement,
+    BlueprintRequirements, BlueprintScope, BoundaryFlow, BoundaryRequirement, CoreRequirement,
+    Placement, StashRequirement, is_protocol_core,
 };
 pub use scenario::{LoadedRegionBlueprints, load_region_blueprints};

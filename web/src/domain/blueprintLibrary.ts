@@ -1,67 +1,89 @@
 /**
- * 蓝图库筛选、搜索与排序（纯函数）。
+ * 蓝图库筛选、标签汇总、搜索与排序（纯函数）。
  *
- * 按来源、地区与关键词过滤蓝图，并按已有字段在地区分组内排序；
- * 不读写本地状态文件，排序保持克制：默认顺序、名称、建筑规模。
+ * 蓝图按来源只分 `builtin` 与 `user`，展示与筛选完全基于来源、标签（含地区标签）与关键词，
+ * 不按地区做结构性分组。
  */
 
-import type {
-  BlueprintBaseSummary,
-  BlueprintRegionSummary,
-  BlueprintSource,
-} from './types';
+import type { BlueprintSource, BlueprintSummary } from './types';
 
 /** 蓝图来源筛选条件。 */
 export type BlueprintSourceFilter = 'all' | BlueprintSource;
 
-/** 蓝图库排序方式（均基于已有字段，不引入额外持久化）。 */
+/** 蓝图库排序方式（默认顺序、名称、建筑规模）。 */
 export type BlueprintSort = 'default' | 'name' | 'size';
 
 /** 蓝图库筛选与排序参数。 */
 export interface BlueprintLibraryFilter {
   source: BlueprintSourceFilter;
-  regionId: string;
+  /** 标签筛选：`'all'` 表示不限标签。 */
+  tag: string;
   query: string;
   sort: BlueprintSort;
 }
 
 /** 蓝图卡片与排序共用的展示名称。 */
-export function blueprintDisplayName(base: BlueprintBaseSummary): string {
-  return base.info?.name?.trim() || base.base_name;
+export function blueprintDisplayName(entry: BlueprintSummary): string {
+  return entry.info?.name?.trim() || entry.id;
 }
 
-/** 关键词是否命中蓝图名称、区域信息、标签、简介或所属地区名；空关键词恒为真。 */
+/** 提取蓝图列表中的全部不重复标签（按出现频次降序、名称拼音升序）。 */
+export function collectBlueprintTags(
+  entries: readonly BlueprintSummary[],
+): string[] {
+  const counts = new Map<string, number>();
+  for (const entry of entries) {
+    for (const raw of entry.info?.tags ?? []) {
+      const tag = raw.trim();
+      if (!tag) continue;
+      counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-CN'))
+    .map(([tag]) => tag);
+}
+
+/** 关键词是否命中蓝图名称、ID、描述、作者或标签；空关键词恒为真。 */
 export function matchesBlueprintQuery(
-  region: BlueprintRegionSummary,
-  base: BlueprintBaseSummary,
+  entry: BlueprintSummary,
   query: string,
 ): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
   const fields: (string | undefined)[] = [
-    base.info?.name,
-    base.base_name,
-    base.zone_name,
-    base.zone,
-    region.name,
-    region.region,
-    base.info?.description,
-    ...(base.info?.tags ?? []),
+    entry.info?.name,
+    entry.id,
+    entry.info?.description,
+    entry.info?.author,
+    ...(entry.info?.tags ?? []),
   ];
   return fields.some((field) => field?.toLowerCase().includes(q));
 }
 
-/** 比较两个蓝图的展示名称（中文按拼音排序）。 */
-function compareByName(a: BlueprintBaseSummary, b: BlueprintBaseSummary): number {
+/** 比较两张蓝图的展示名称（中文按拼音排序）。 */
+function compareByName(a: BlueprintSummary, b: BlueprintSummary): number {
   return blueprintDisplayName(a).localeCompare(blueprintDisplayName(b), 'zh-CN');
 }
 
-/** 对单个地区内的蓝图列表应用排序。 */
-export function sortBlueprintBases(
-  bases: readonly BlueprintBaseSummary[],
-  sort: BlueprintSort,
-): BlueprintBaseSummary[] {
-  const list = [...bases];
+/** 按来源、标签、关键词与排序规则过滤蓝图平铺列表。 */
+export function filterAndSortBlueprints(
+  entries: readonly BlueprintSummary[],
+  filter: BlueprintLibraryFilter,
+): BlueprintSummary[] {
+  const { source, tag, query, sort } = filter;
+  const trimmedQuery = query.trim();
+
+  const matched = entries.filter((entry) => {
+    if (source !== 'all' && entry.source !== source) return false;
+    if (tag !== 'all') {
+      const tags = entry.info?.tags ?? [];
+      if (!tags.includes(tag)) return false;
+    }
+    return matchesBlueprintQuery(entry, trimmedQuery);
+  });
+
+  const list = [...matched];
   if (sort === 'name') {
     list.sort(compareByName);
   } else if (sort === 'size') {
@@ -70,36 +92,4 @@ export function sortBlueprintBases(
     );
   }
   return list;
-}
-
-/**
- * 按来源、地区与关键词筛选地区蓝图列表，并在各地区内按指定方式排序。
- *
- * 某地区本身加载损坏时（`region.error`），只要匹配地区筛选且未处于搜索/用户筛选下，
- * 仍保留展示错误卡片，避免吞掉加载异常。
- */
-export function filterAndSortBlueprintRegions(
-  regions: readonly BlueprintRegionSummary[],
-  filter: BlueprintLibraryFilter,
-): BlueprintRegionSummary[] {
-  const { source, regionId, query, sort } = filter;
-  const trimmedQuery = query.trim();
-
-  return regions
-    .filter((region) => regionId === 'all' || region.region === regionId)
-    .map((region) => {
-      const matched = region.bases.filter((base) => {
-        const baseSource: BlueprintSource = base.source ?? 'builtin';
-        if (source !== 'all' && baseSource !== source) return false;
-        return matchesBlueprintQuery(region, base, trimmedQuery);
-      });
-      return {
-        ...region,
-        bases: sortBlueprintBases(matched, sort),
-      };
-    })
-    .filter((region) => {
-      if (region.bases.length > 0) return true;
-      return Boolean(region.error) && source !== 'user' && !trimmedQuery;
-    });
 }

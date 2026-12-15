@@ -33,15 +33,13 @@ fn make_temp_data_dir(tag: &str) -> PathBuf {
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_nanos())
     ));
-    for slug in ["valley_iv", "wuling"] {
-        let src = workspace_root().join("blueprints/builtin").join(slug);
-        let dst = dir.join("blueprints/builtin").join(slug);
-        fs::create_dir_all(&dst).expect("创建临时内置蓝图目录失败");
-        for entry in fs::read_dir(&src).expect("读取内置蓝图目录失败") {
-            let entry = entry.expect("读取目录项失败");
-            if entry.path().extension().and_then(|s| s.to_str()) == Some("json") {
-                fs::copy(entry.path(), dst.join(entry.file_name())).expect("复制内置蓝图失败");
-            }
+    let src = workspace_root().join("blueprints/builtin");
+    let dst = dir.join("blueprints/builtin");
+    fs::create_dir_all(&dst).expect("创建临时内置蓝图目录失败");
+    for entry in fs::read_dir(&src).expect("读取内置蓝图目录失败") {
+        let entry = entry.expect("读取目录项失败");
+        if entry.path().extension().and_then(|s| s.to_str()) == Some("json") {
+            fs::copy(entry.path(), dst.join(entry.file_name())).expect("复制内置蓝图失败");
         }
     }
     dir
@@ -194,21 +192,19 @@ async fn per_connection_views_warehouse_isolation_history_and_rollback() {
     let store = state.save_store();
 
     // 1. 构造两区均由蓝图开局的整游存档并直接加载进会话
-    let valley_bp = state
+    let builtin_dir = dir.join("blueprints/builtin");
+    let valley_save = state
         .blueprint_cache
-        .load_or_refresh(
-            RegionId::ValleyIv,
-            &dir.join("blueprints/builtin/valley_iv"),
-        )
+        .load_region_seed(RegionId::ValleyIv, &builtin_dir)
         .unwrap();
-    let wuling_bp = state
+    let wuling_save = state
         .blueprint_cache
-        .load_or_refresh(RegionId::Wuling, &dir.join("blueprints/builtin/wuling"))
+        .load_region_seed(RegionId::Wuling, &builtin_dir)
         .unwrap();
 
     let mut regions = BTreeMap::new();
-    regions.insert(RegionId::ValleyIv, valley_bp.save.clone());
-    regions.insert(RegionId::Wuling, wuling_bp.save.clone());
+    regions.insert(RegionId::ValleyIv, valley_save);
+    regions.insert(RegionId::Wuling, wuling_save);
 
     let mut histories = BTreeMap::new();
     histories.insert(RegionId::ValleyIv, RegionHistory::default());

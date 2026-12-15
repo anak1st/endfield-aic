@@ -1,28 +1,39 @@
 /**
- * 蓝图库全屏页（`/blueprints`）：按来源、地区与关键词筛选蓝图，右侧栏查看基础信息并进入预览。
+ * 蓝图库全屏页（`/blueprints`）：
+ *
+ * 蓝图按来源只分 `builtin`（内置）与 `user`（用户），按来源、标签（含地区标签）与关键词平铺筛选，
+ * 右侧栏常驻展示基础规格、标签与建议项并进入单图预览。
  */
 
-import { Eye, Layers, Map as MapIcon, RefreshCw, Search, X } from 'lucide-react';
+import {
+  Eye,
+  Layers,
+  Map as MapIcon,
+  RefreshCw,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
   type BlueprintSort,
   type BlueprintSourceFilter,
   blueprintDisplayName,
-  filterAndSortBlueprintRegions,
+  collectBlueprintTags,
+  filterAndSortBlueprints,
 } from '@/domain/blueprintLibrary';
 import { itemIconUrl } from '@/domain/catalog';
-import { BUILDING_MAP, ITEM_MAP } from '@/domain/catalogData';
+import { BUILDING_MAP, ITEM_MAP, REGION_MAP } from '@/domain/catalogData';
 import type {
-  BlueprintBaseSummary,
   BlueprintIcon,
-  BlueprintRegionSummary,
   BlueprintSource,
+  BlueprintSummary,
 } from '@/domain/types';
 import { ASSET_STAGE_STYLE } from '@/pages/gallery/AssetImage';
 import { blueprintDetailPath } from '@/shell/routes';
 import { usePageBack } from '@/shell/usePageBack';
-import { useBlueprintStore } from '@/store/blueprintStore';
+import { blueprintKey, useBlueprintStore } from '@/store/blueprintStore';
 import { Badge } from '@/ui/Badge';
 import { BuildingIcon } from '@/ui/BuildingIcon';
 import { Button } from '@/ui/Button';
@@ -35,16 +46,9 @@ import { Select, type SelectOption } from '@/ui/Select';
 import { SidePanel } from '@/ui/SidePanel';
 import { Tabs, TabsList, TabsTrigger } from '@/ui/Tabs';
 
-interface SelectedBlueprint {
-  region: string;
-  zone: string;
-}
-
-interface BlueprintIconTileProps {
-  base: BlueprintBaseSummary;
-  active: boolean;
-  onSelect: () => void;
-  onOpenEditor: () => void;
+interface SelectedKey {
+  source: BlueprintSource;
+  id: string;
 }
 
 function BlueprintTileGlyph({
@@ -81,19 +85,23 @@ function BlueprintTileGlyph({
 }
 
 function BlueprintIconTile({
-  base,
+  entry,
   active,
   onSelect,
   onOpenEditor,
-}: BlueprintIconTileProps) {
-  const displayName = blueprintDisplayName(base);
-  const source: BlueprintSource = base.source ?? 'builtin';
+}: {
+  entry: BlueprintSummary;
+  active: boolean;
+  onSelect: () => void;
+  onOpenEditor: () => void;
+}) {
+  const displayName = blueprintDisplayName(entry);
   return (
     <button
       type="button"
       onClick={onSelect}
       onDoubleClick={onOpenEditor}
-      title={`${displayName} (${base.width}×${base.height})`}
+      title={`${displayName} (${entry.width}×${entry.height})`}
       className={`group flex flex-col items-center gap-2 border bg-card p-3 text-center transition-colors cursor-pointer ${
         active
           ? 'border-foreground shadow-[inset_0_0_0_1.5px_var(--signal)]'
@@ -106,22 +114,22 @@ function BlueprintIconTile({
       >
         <span
           className={`absolute left-1 top-1 px-1 text-[10px] leading-tight ${
-            source === 'user'
+            entry.source === 'user'
               ? 'bg-signal/85 font-medium text-foreground'
               : 'bg-card/90 text-muted-foreground'
           }`}
         >
-          {source === 'user' ? '自建' : '内置'}
+          {entry.source === 'user' ? '自建' : '内置'}
         </span>
-        <BlueprintTileGlyph icon={base.info?.icon} />
-        {!base.valid && (
+        <BlueprintTileGlyph icon={entry.info?.icon} />
+        {!entry.valid && (
           <span
             className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-destructive"
-            title="静态校验存在错误"
+            title={entry.error ?? '蓝图文件校验存在错误'}
           />
         )}
         <span className="font-mono absolute bottom-1 right-1 bg-card/90 px-1 text-3xs text-muted-foreground">
-          {base.width}×{base.height}
+          {entry.width}×{entry.height}
         </span>
       </div>
 
@@ -142,114 +150,121 @@ const SORT_OPTIONS: SelectOption[] = [
 export function BlueprintLibraryPage() {
   const navigate = useNavigate();
   const { backLabel, onBack } = usePageBack();
-  const [selected, setSelected] = useState<SelectedBlueprint | null>(null);
-  const [sourceFilter, setSourceFilter] = useState<BlueprintSourceFilter>('all');
-  const [regionFilter, setRegionFilter] = useState<string>('all');
+  const [selected, setSelected] = useState<SelectedKey | null>(null);
+  const [sourceFilter, setSourceFilter] =
+    useState<BlueprintSourceFilter>('all');
+  const [tagFilter, setTagFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<BlueprintSort>('default');
   const [query, setQuery] = useState<string>('');
 
-  const availableRegions = useBlueprintStore((s) => s.availableRegions);
-  const loading = useBlueprintStore((s) => s.regionsLoading);
-  const error = useBlueprintStore((s) => s.regionsError);
-  const loadRegions = useBlueprintStore((s) => s.loadRegions);
+  const entries = useBlueprintStore((s) => s.entries);
+  const loading = useBlueprintStore((s) => s.listLoading);
+  const error = useBlueprintStore((s) => s.listError);
+  const loadBlueprints = useBlueprintStore((s) => s.loadBlueprints);
+  const removeUserBlueprint = useBlueprintStore((s) => s.removeUserBlueprint);
 
   useEffect(() => {
-    void loadRegions();
-  }, [loadRegions]);
+    void loadBlueprints();
+  }, [loadBlueprints]);
 
-  // 地区列表更新后，若已选地区不存在则回到全部地区
-  const activeRegionFilter =
-    regionFilter === 'all' ||
-    availableRegions.some((r) => r.region === regionFilter)
-      ? regionFilter
-      : 'all';
+  const allTags = useMemo(() => collectBlueprintTags(entries), [entries]);
+  const activeTagFilter =
+    tagFilter === 'all' || allTags.includes(tagFilter) ? tagFilter : 'all';
 
-  const regionOptions = useMemo<SelectOption[]>(
+  const tagOptions = useMemo<SelectOption[]>(
     () => [
-      { value: 'all', label: '全部地区' },
-      ...availableRegions.map((region) => ({
-        value: region.region,
-        label: region.name,
-      })),
+      { value: 'all', label: '全部标签' },
+      ...allTags.map((tag) => ({ value: tag, label: tag })),
     ],
-    [availableRegions],
+    [allTags],
   );
 
-  const filteredRegions = useMemo(
+  const filtered = useMemo(
     () =>
-      filterAndSortBlueprintRegions(availableRegions, {
+      filterAndSortBlueprints(entries, {
         source: sourceFilter,
-        regionId: activeRegionFilter,
+        tag: activeTagFilter,
         query,
         sort: sortBy,
       }),
-    [availableRegions, sourceFilter, activeRegionFilter, query, sortBy],
+    [entries, sourceFilter, activeTagFilter, query, sortBy],
   );
 
-  const selectedRegion: BlueprintRegionSummary | undefined = selected
-    ? filteredRegions.find((item) => item.region === selected.region)
+  const selectedEntry = selected
+    ? filtered.find(
+        (item) => item.source === selected.source && item.id === selected.id,
+      )
     : undefined;
-  const selectedBase: BlueprintBaseSummary | undefined =
-    selectedRegion?.bases.find((base) => base.zone === selected?.zone);
 
-  const totalBases = availableRegions.reduce(
-    (sum, region) => sum + region.bases.length,
-    0,
-  );
-  const filteredBases = filteredRegions.reduce(
-    (sum, region) => sum + region.bases.length,
-    0,
-  );
   const hasFilter =
     sourceFilter !== 'all' ||
-    activeRegionFilter !== 'all' ||
+    activeTagFilter !== 'all' ||
     query.trim().length > 0;
-  const totalErrors = availableRegions.reduce(
-    (sum, region) => sum + region.error_count,
-    0,
-  );
+  const builtinCount = entries.filter((e) => e.source === 'builtin').length;
+  const userCount = entries.filter((e) => e.source === 'user').length;
+  const invalidCount = entries.filter((e) => !e.valid).length;
 
   const resetFilters = () => {
     setSourceFilter('all');
-    setRegionFilter('all');
+    setTagFilter('all');
     setQuery('');
   };
 
-  const openEditor = (region: string, zone: string) => {
-    navigate(blueprintDetailPath(region, zone));
+  const openPreview = (source: BlueprintSource, id: string) => {
+    navigate(blueprintDetailPath(source, id));
   };
 
-  const selectedSource: BlueprintSource = selectedBase?.source ?? 'builtin';
-  const specs: KVEntry[] = selectedBase
+  const intendedLabel = (() => {
+    const scope = selectedEntry?.intended;
+    if (!scope) return '通用（不限基地）';
+    const reg = REGION_MAP.get(scope.region);
+    const base = reg?.bases.find((b) => b.zone === scope.zone);
+    if (reg && base) return `${reg.name} · ${base.zone_name}`;
+    return `${scope.region} / ${scope.zone}`;
+  })();
+
+  const specs: KVEntry[] = selectedEntry
     ? [
         {
           label: '来源',
-          value: selectedSource === 'user' ? '用户自建' : '内置（只读）',
+          value:
+            selectedEntry.source === 'user' ? '用户自建' : '内置（只读）',
         },
-        { label: '地区', value: selectedRegion?.name ?? selectedBase.zone_name },
-        { label: '区域标识', value: selectedBase.zone, mono: true },
+        { label: '文件标识', value: selectedEntry.id, mono: true },
         {
-          label: '碰撞占地',
-          value: `${selectedBase.width} × ${selectedBase.height}`,
+          label: '包围盒尺寸',
+          value: `${selectedEntry.width} × ${selectedEntry.height}`,
           mono: true,
         },
-        { label: '建筑数量', value: `${selectedBase.building_count}`, mono: true },
-        { label: '传送带段', value: `${selectedBase.belt_segments}`, mono: true },
+        {
+          label: '建筑数量',
+          value: `${selectedEntry.building_count}`,
+          mono: true,
+        },
+        {
+          label: '传送带段',
+          value: `${selectedEntry.belt_segments}`,
+          mono: true,
+        },
         {
           label: '高架管道段',
           value:
-            selectedBase.pipe_segments > 0
-              ? `${selectedBase.pipe_segments}`
+            selectedEntry.pipe_segments > 0
+              ? `${selectedEntry.pipe_segments}`
               : '—',
           mono: true,
         },
         {
-          label: '静态校验',
-          value: selectedBase.valid ? '通过' : '存在错误',
+          label: '建议适用',
+          value: intendedLabel,
         },
         {
-          label: '管道支持',
-          value: selectedRegion?.supports_pipes ? '是' : '否',
+          label: '核心位置建议',
+          value: selectedEntry.has_core_suggestion ? '已标注' : '无',
+        },
+        {
+          label: '结构校验',
+          value: selectedEntry.valid ? '通过' : '存在错误',
         },
       ]
     : [];
@@ -265,8 +280,8 @@ export function BlueprintLibraryPage() {
             size="default"
             variant="outline"
             disabled={loading}
-            onClick={() => void loadRegions(true)}
-            title="重新扫描本地蓝图"
+            onClick={() => void loadBlueprints(true)}
+            title="重新扫描 builtin 与 user 蓝图目录"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`}
@@ -287,11 +302,11 @@ export function BlueprintLibraryPage() {
           </TabsList>
         </Tabs>
 
-        {availableRegions.length > 1 && (
+        {allTags.length > 0 && (
           <Select
-            value={activeRegionFilter}
-            options={regionOptions}
-            onValueChange={setRegionFilter}
+            value={activeTagFilter}
+            options={tagOptions}
+            onValueChange={setTagFilter}
           />
         )}
 
@@ -307,7 +322,7 @@ export function BlueprintLibraryPage() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜索蓝图名、区域或标签..."
+            placeholder="搜索蓝图名、ID 或标签..."
             aria-label="搜索蓝图"
             className="h-7 w-44 rounded-[2px] border border-border bg-background pl-7 pr-6 text-xs text-foreground outline-none focus:border-foreground/50 lg:w-52"
           />
@@ -327,25 +342,30 @@ export function BlueprintLibraryPage() {
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <ScrollArea className="flex-1">
-          <div className="space-y-6 p-5">
+          <div className="space-y-4 p-5">
             {error ? (
               <div className="flex h-64 flex-col items-center justify-center gap-3 text-center">
                 <p className="text-xs text-muted-foreground select-text">
                   {error}
                 </p>
-                <Button variant="outline" onClick={() => void loadRegions(true)}>
+                <Button
+                  variant="outline"
+                  onClick={() => void loadBlueprints(true)}
+                >
                   <RefreshCw className="h-3.5 w-3.5" />
                   <span>重新加载</span>
                 </Button>
               </div>
-            ) : availableRegions.length === 0 ? (
+            ) : entries.length === 0 ? (
               <div className="flex h-64 items-center justify-center font-mono text-xs text-muted-foreground">
                 {loading ? 'LOADING BLUEPRINTS...' : '暂无可用蓝图'}
               </div>
-            ) : filteredRegions.length === 0 ? (
+            ) : filtered.length === 0 ? (
               <div className="flex h-64 flex-col items-center justify-center gap-3 text-xs text-muted-foreground">
                 <span>
-                  {sourceFilter === 'user' && !query.trim() && activeRegionFilter === 'all'
+                  {sourceFilter === 'user' &&
+                  !query.trim() &&
+                  activeTagFilter === 'all'
                     ? '暂无用户自建蓝图'
                     : '当前筛选下没有匹配的蓝图'}
                 </span>
@@ -356,81 +376,52 @@ export function BlueprintLibraryPage() {
                 )}
               </div>
             ) : (
-              filteredRegions.map((region) => (
-                <section key={region.region}>
-                  <header className="mb-3 flex items-center gap-2">
-                    <span className="text-xs font-semibold text-foreground">
-                      {region.name}
-                    </span>
-                    <Badge
-                      variant={region.supports_pipes ? 'outline' : 'secondary'}
-                    >
-                      {region.supports_pipes ? '支持管道' : '无管道'}
-                    </Badge>
-                    {region.error_count > 0 && (
-                      <Badge variant="destructive">
-                        {region.error_count} 错误
-                      </Badge>
-                    )}
-                  </header>
-
-                  {region.error ? (
-                    <div className="border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-xs text-destructive select-text">
-                      该地区蓝图加载失败（不影响其他地区）：{region.error}
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8">
-                      {region.bases.map((base) => (
-                        <BlueprintIconTile
-                          key={base.zone}
-                          base={base}
-                          active={
-                            selected?.region === region.region &&
-                            selected.zone === base.zone
-                          }
-                          onSelect={() =>
-                            setSelected({
-                              region: region.region,
-                              zone: base.zone,
-                            })
-                          }
-                          onOpenEditor={() =>
-                            openEditor(region.region, base.zone)
-                          }
-                        />
-                      ))}
-                    </div>
-                  )}
-                </section>
-              ))
+              <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8">
+                {filtered.map((entry) => (
+                  <BlueprintIconTile
+                    key={blueprintKey(entry.source, entry.id)}
+                    entry={entry}
+                    active={
+                      selected?.source === entry.source &&
+                      selected.id === entry.id
+                    }
+                    onSelect={() =>
+                      setSelected({ source: entry.source, id: entry.id })
+                    }
+                    onOpenEditor={() => {
+                      if (entry.valid) openPreview(entry.source, entry.id);
+                    }}
+                  />
+                ))}
+              </div>
             )}
           </div>
         </ScrollArea>
 
-        {/* 右侧检视侧边栏永远常驻；默认无选中时显示工业终端待机空态 */}
+        {/* 右侧检视侧边栏永远常驻 */}
         <SidePanel
           contentKey={
-            selectedBase && selected
-              ? `${selected.region}:${selected.zone}`
+            selectedEntry
+              ? blueprintKey(selectedEntry.source, selectedEntry.id)
               : 'standby'
           }
         >
-          {selectedBase && selected ? (
+          {selectedEntry ? (
             <div className="flex h-full flex-col">
               <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <div className="grid h-10 w-10 shrink-0 place-items-center border border-border bg-background">
                     <BlueprintTileGlyph
-                      icon={selectedBase.info?.icon}
+                      icon={selectedEntry.info?.icon}
                       sizeClass="h-7 w-7"
                     />
                   </div>
                   <div className="min-w-0">
                     <div className="truncate text-sm font-semibold text-foreground">
-                      {selectedBase.info?.name || selectedBase.base_name}
+                      {blueprintDisplayName(selectedEntry)}
                     </div>
                     <div className="font-mono mt-0.5 truncate text-3xs text-muted-foreground select-text">
-                      {selectedRegion?.name} / {selectedBase.zone_name}
+                      {selectedEntry.source} / {selectedEntry.id}
                     </div>
                   </div>
                 </div>
@@ -447,18 +438,39 @@ export function BlueprintLibraryPage() {
 
               <ScrollArea className="min-h-0 flex-1">
                 <div className="space-y-4 p-4">
-                  {selectedBase.info?.description && (
+                  {selectedEntry.error && (
+                    <div className="border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive select-text">
+                      {selectedEntry.error}
+                    </div>
+                  )}
+                  {selectedEntry.info?.description && (
                     <p className="text-xs leading-relaxed text-muted-foreground">
-                      {selectedBase.info.description}
+                      {selectedEntry.info.description}
                     </p>
                   )}
-                  {selectedBase.info?.tags &&
-                    selectedBase.info.tags.length > 0 && (
+                  {selectedEntry.info?.tags &&
+                    selectedEntry.info.tags.length > 0 && (
                       <div className="flex flex-wrap gap-1.5">
-                        {selectedBase.info.tags.map((tag) => (
-                          <Badge key={tag} variant="secondary">
-                            {tag}
-                          </Badge>
+                        {selectedEntry.info.tags.map((tag) => (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() =>
+                              setTagFilter(tagFilter === tag ? 'all' : tag)
+                            }
+                            title={`按标签「${tag}」筛选`}
+                            className="cursor-pointer"
+                          >
+                            <Badge
+                              variant={
+                                activeTagFilter === tag
+                                  ? 'default'
+                                  : 'secondary'
+                              }
+                            >
+                              {tag}
+                            </Badge>
+                          </button>
                         ))}
                       </div>
                     )}
@@ -468,16 +480,35 @@ export function BlueprintLibraryPage() {
                 </div>
               </ScrollArea>
 
-              <footer className="border-t border-border p-4">
+              <footer className="flex items-center gap-2 border-t border-border p-4">
                 <Button
                   size="default"
                   variant="default"
-                  className="h-8 w-full"
-                  onClick={() => openEditor(selected.region, selected.zone)}
+                  disabled={!selectedEntry.valid}
+                  className="h-8 flex-1"
+                  onClick={() =>
+                    openPreview(selectedEntry.source, selectedEntry.id)
+                  }
                 >
                   <Eye className="h-3.5 w-3.5" />
-                  <span>打开预览与编辑</span>
+                  <span>打开预览</span>
                 </Button>
+                {selectedEntry.source === 'user' && (
+                  <Button
+                    size="icon"
+                    variant="outline"
+                    title="删除用户蓝图"
+                    aria-label="删除用户蓝图"
+                    className="h-8 w-8 text-destructive hover:border-destructive/60"
+                    onClick={() => {
+                      void removeUserBlueprint(selectedEntry.id).then((ok) => {
+                        if (ok) setSelected(null);
+                      });
+                    }}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                )}
               </footer>
             </div>
           ) : (
@@ -485,24 +516,25 @@ export function BlueprintLibraryPage() {
               code="LIBRARY // STANDBY"
               icon={Layers}
               title="等待选择蓝图"
-              description="点击左侧任意蓝图图标查看基础规格，双击或点击底部按钮进入预览与编辑。"
+              description="蓝图按来源只分内置与用户，可按标签筛选并在游戏中放置到任意真实地图。"
               metricsTitle="SUMMARY // 本地蓝图库"
               metrics={[
                 {
-                  label: '覆盖地区',
-                  value: `${availableRegions.length} 个`,
+                  label: '内置 / 用户',
+                  value: `${builtinCount} / ${userCount}`,
                   mono: true,
                 },
                 {
-                  label: '蓝图总数',
+                  label: '当前显示',
                   value: hasFilter
-                    ? `${filteredBases} / ${totalBases} 张`
-                    : `${totalBases} 张`,
+                    ? `${filtered.length} / ${entries.length} 张`
+                    : `${entries.length} 张`,
                   mono: true,
                 },
                 {
-                  label: '静态校验',
-                  value: totalErrors > 0 ? `${totalErrors} 处错误` : '全部通过',
+                  label: '结构校验',
+                  value:
+                    invalidCount > 0 ? `${invalidCount} 份损坏` : '全部通过',
                 },
               ]}
             />

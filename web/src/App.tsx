@@ -19,7 +19,7 @@ export function App() {
         <Route index element={<GamePage />} />
         <Route path="blueprints" element={<BlueprintLibraryPage />} />
         <Route
-          path="blueprints/:region/:zone"
+          path="blueprints/:source/:id"
           element={<BlueprintEditorPage />}
         />
         <Route path="gallery" element={<GalleryPage />} />

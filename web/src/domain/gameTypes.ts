@@ -1,0 +1,235 @@
+/**
+ * 实时游戏模式跨边界类型定义（对应 `aic-server` 三层多存档与正交 WS 协议）。
+ */
+
+import type { BaseFactory, ValidationReport } from '@/domain/types';
+
+/** 单次保存记录来源：手动保存永久保留，自动存档每 10 分钟触发、上限 10 份滚动清理。 */
+export type SaveSnapshotKind = 'manual' | 'auto';
+
+/** 新建存档时单个地区的初始化来源。 */
+export type SaveSeedMode = 'blank' | 'blueprint';
+
+/** 第一层：游戏存档槽位元信息。 */
+export interface SaveSlotMeta {
+  version: number;
+  id: string;
+  name: string;
+  created_at_ms: number;
+  updated_at_ms: number;
+  latest_snapshot_id: string;
+}
+
+/** 单个地区在快照元数据中的轻量概况。 */
+export interface SnapshotRegionSummary {
+  region_name: string;
+  base_count: number;
+  building_count: number;
+  warehouse_item_kinds: number;
+}
+
+/** 第二层：单次时间线保存点元信息。 */
+export interface SnapshotMeta {
+  version: number;
+  id: string;
+  kind: SaveSnapshotKind;
+  label?: string;
+  created_at_ms: number;
+  tick: number;
+  world_secs: number;
+  active_region: string;
+  active_zones: Record<string, string>;
+  regions: Record<string, SnapshotRegionSummary>;
+}
+
+/** 第一层存档槽位列表摘要条目（支持单条损坏目录隔离）。 */
+export interface GameSaveSummary {
+  id: string;
+  name: string;
+  created_at_ms: number;
+  updated_at_ms: number;
+  snapshot_count: number;
+  latest?: SnapshotMeta;
+  valid: boolean;
+  error?: string;
+}
+
+/** 单个游戏存档详情（槽位元信息 + 全部第二层时间线快照列表）。 */
+export interface GameSaveDetail {
+  slot: SaveSlotMeta;
+  snapshots: SnapshotMeta[];
+}
+
+/** `POST /api/saves` 创建整游存档请求体。 */
+export interface CreateSaveRequest {
+  name?: string;
+  active_region?: string;
+  seed?: SaveSeedMode;
+  region_seeds?: Record<string, SaveSeedMode>;
+  load?: boolean;
+  paused?: boolean;
+}
+
+/** `POST /api/saves` 创建整游存档响应体。 */
+export interface CreateSaveResponse {
+  slot: SaveSlotMeta;
+  snapshot: SnapshotMeta;
+  session?: SessionSnapshot;
+}
+
+/** `POST /api/session/save` 响应体。 */
+export interface SaveSessionResponse {
+  slot: SaveSlotMeta;
+  snapshot: SnapshotMeta;
+}
+
+/** 单个设备在当前拍的实时视觉运行状态。 */
+export type DeviceRunStatus =
+  | 'working'
+  | 'idle'
+  | 'blocked'
+  | 'unpowered'
+  | 'disabled'
+  | 'passive';
+
+/** 单个非空物流格槽（传送带或管道）的 2Hz 帧条目。 */
+export interface CellItemFrame {
+  channel: 'belt' | 'pipe';
+  x: number;
+  y: number;
+  item_id: string;
+  cooldown: number;
+}
+
+/** 当前订阅基地内单台设备的简明状态摘要。 */
+export interface DeviceStatusFrame {
+  pos: [number, number];
+  kind: string;
+  status: DeviceRunStatus;
+}
+
+/** 设备内部单个物品槽的实时数量。 */
+export interface SlotItemFrame {
+  item: string;
+  count: number;
+}
+
+/** 设备内部单条加工或发电通道的实时进度。 */
+export interface ChannelProgressFrame {
+  recipe: string;
+  remaining_ticks: number;
+  total_ticks: number;
+  blocked: boolean;
+}
+
+/** 单台状态设备的完整实时内部详情。 */
+export interface DeviceRuntimeDetail {
+  region: string;
+  zone: string;
+  pos: [number, number];
+  kind: string;
+  status: DeviceRunStatus;
+  activated: boolean;
+  activation_remaining_ticks: number;
+  inputs: SlotItemFrame[];
+  outputs: SlotItemFrame[];
+  activation: SlotItemFrame[];
+  channels: ChannelProgressFrame[];
+}
+
+/** 按连接私有视角投影的轻量化 2Hz 实时动态帧。 */
+export interface SimFrame {
+  session_id: string;
+  tick: number;
+  world_secs: number;
+  layout_rev: number;
+  paused: boolean;
+  speed: 1 | 2 | 4;
+  region: string;
+  zone: string;
+  power_generation_w: number;
+  power_demand_w: number;
+  power_outage: boolean;
+  cell_items: CellItemFrame[];
+  device_statuses: DeviceStatusFrame[];
+  warehouse: Record<string, number>;
+  warehouse_cap: number;
+  inspected_device?: DeviceRuntimeDetail;
+}
+
+/** 单个地区在会话静态骨架中的布局与校验视图。 */
+export interface SessionRegionSnapshot {
+  region: string;
+  region_name: string;
+  default_zone: string;
+  ordered_zones: string[];
+  bases: Record<string, BaseFactory>;
+  validations: ValidationReport[];
+}
+
+/** 当前活跃整游会话的静态骨架。 */
+export interface SessionSnapshot {
+  session_id: string;
+  save_id?: string;
+  save_name: string;
+  latest_snapshot_id?: string;
+  dirty: boolean;
+  layout_rev: number;
+  default_region: string;
+  default_zone: string;
+  paused: boolean;
+  speed: 1 | 2 | 4;
+  tick: number;
+  world_secs: number;
+  regions: Record<string, SessionRegionSnapshot>;
+}
+
+/** 服务端经 WebSocket 下行发送的有序事件消息。 */
+export type ServerMessage =
+  | { type: 'idle' }
+  | ({ type: 'snapshot' } & SessionSnapshot)
+  | ({ type: 'frame' } & SimFrame)
+  | {
+      type: 'ack';
+      req_id?: string;
+      ok: boolean;
+      error?: string;
+      layout_rev?: number;
+    }
+  | {
+      type: 'auto_saved';
+      save_id: string;
+      snapshot_id: string;
+      tick: number;
+    }
+  | { type: 'pong' };
+
+/** 客户端经 WebSocket 上行发送的局内订阅与操作命令。 */
+export type ClientMessage =
+  | {
+      type: 'subscribe';
+      req_id?: string;
+      region: string;
+      zone?: string;
+      inspect?: [number, number] | null;
+    }
+  | {
+      type: 'playback';
+      req_id?: string;
+      paused?: boolean;
+      speed?: 1 | 2 | 4;
+    }
+  | {
+      type: 'step';
+      req_id?: string;
+      ticks: number;
+    }
+  | {
+      type: 'adjust_warehouse';
+      req_id?: string;
+      region?: string;
+      item: string;
+      set?: number;
+      delta?: number;
+    }
+  | { type: 'ping' };

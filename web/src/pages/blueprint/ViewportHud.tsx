@@ -19,7 +19,6 @@ import {
   Zap,
 } from 'lucide-react';
 import { useState } from 'react';
-import { REGION_MAP } from '@/domain/catalogData';
 import {
   DEFAULT_LAYERS,
   pipeFocusLayers,
@@ -68,17 +67,13 @@ interface ViewportHudProps {
 export function ViewportHud({ zoomPercent, hover }: ViewportHudProps) {
   const [open, setOpen] = useState(false);
 
-  const activeRegionId = useBlueprintStore((s) => s.activeRegionId);
+  const supportsPipes = useBlueprintStore((s) => s.supportsPipes);
   const layers = useBlueprintViewStore((s) => s.layers);
   const viewRotation = useBlueprintViewStore((s) => s.viewRotation);
   const toggleLayer = useBlueprintViewStore((s) => s.toggleLayer);
   const rotateView = useBlueprintViewStore((s) => s.rotateView);
   const setLayers = useBlueprintViewStore((s) => s.setLayers);
   const requestFit = useBlueprintViewStore((s) => s.requestFit);
-
-  const supportsPipes = activeRegionId
-    ? (REGION_MAP.get(activeRegionId)?.supports_pipes ?? true)
-    : true;
 
   const activeLayerCount = LAYER_ROWS.filter(
     (row) => !(row.pipeOnly && !supportsPipes) && layers[row.key],

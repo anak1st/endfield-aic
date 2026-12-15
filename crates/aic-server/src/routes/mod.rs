@@ -32,9 +32,14 @@ pub fn api_router() -> Router<Arc<AppState>> {
     Router::new()
         .route("/health", get(health))
         .route("/blueprints", get(blueprints::list_blueprints))
+        .route("/blueprints/user", post(blueprints::save_user_blueprint))
         .route(
-            "/blueprints/{region}",
-            get(blueprints::get_region_blueprint),
+            "/blueprints/user/{id}",
+            axum::routing::delete(blueprints::delete_user_blueprint),
+        )
+        .route(
+            "/blueprints/{source}/{id}",
+            get(blueprints::get_blueprint_detail),
         )
         .route("/data/status", get(data::get_data_status))
         .route("/data/restore", post(data::restore_bundled_data))

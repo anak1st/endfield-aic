@@ -60,6 +60,11 @@ impl Blueprint {
             include_rect(from[0], from[1], 1, 1);
             include_rect(to[0], to[1], 1, 1);
         }
+        if let Some(core) = &self.requirements.core {
+            let def = CATALOG.building(core.kind);
+            let (fw, fh) = rotate_footprint(u16::from(def.width), u16::from(def.height), core.rot);
+            include_rect(core.pos[0], core.pos[1], fw, fh);
+        }
 
         if min_x == u16::MAX {
             BlueprintBounds::default()
@@ -81,6 +86,10 @@ impl Blueprint {
         }
         let dx = b.min_x;
         let dy = b.min_y;
+        let mut requirements = self.requirements.clone();
+        if let Some(core) = &mut requirements.core {
+            core.pos = [core.pos[0] - dx, core.pos[1] - dy];
+        }
         Self {
             placement: Placement {
                 buildings: self
@@ -99,7 +108,7 @@ impl Blueprint {
                 conduits: self.placement.conduits.clone(),
             },
             info: self.info.clone(),
-            requirements: self.requirements.clone(),
+            requirements,
         }
     }
 
@@ -151,6 +160,22 @@ impl Blueprint {
                 .collect(),
         };
 
+        let mut requirements = norm.requirements;
+        if let Some(core) = &mut requirements.core {
+            let def = CATALOG.building(core.kind);
+            let (fw, fh) = rotate_footprint(u16::from(def.width), u16::from(def.height), core.rot);
+            let [x, y] = core.pos;
+            let (nx, ny) = match rot {
+                0 => (x, y),
+                90 => (bh - (y + fh), x),
+                180 => (bw - (x + fw), bh - (y + fh)),
+                270 => (y, bw - (x + fw)),
+                _ => unreachable!("rot 已提前校验"),
+            };
+            core.pos = [nx, ny];
+            core.rot = (core.rot + rot) % 360;
+        }
+
         Ok(Self {
             placement: Placement {
                 buildings,
@@ -159,7 +184,7 @@ impl Blueprint {
                 conduits: norm.placement.conduits,
             },
             info: norm.info,
-            requirements: norm.requirements,
+            requirements,
         })
     }
 

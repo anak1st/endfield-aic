@@ -1,122 +1,165 @@
 /**
- * 蓝图数据状态：地区摘要列表、地区存档缓存与当前展开基地的布局和静态拓扑。
- *
- * 摘要列表加载与单基地加载使用独立的 loading / error 通道，避免并发请求互相覆盖；
- * 强制刷新会递增请求序号，防止在途旧请求把过期结果写回缓存。
+ * 蓝图数据状态：平铺双来源蓝图摘要列表、单图详情缓存与当前展开的 2D 几何布局和静态拓扑。
  */
 
 import { create } from 'zustand';
-import { fetchBlueprintList, fetchRegionBlueprint } from '@/domain/api';
+import {
+  deleteUserBlueprint,
+  fetchBlueprintDetail,
+  fetchBlueprintList,
+} from '@/domain/api';
 import { BUILDING_MAP, REGION_MAP } from '@/domain/catalogData';
 import { type ResolvedBaseLayout, resolveBaseLayout } from '@/domain/geometry';
 import { type StaticTopology, buildStaticTopology } from '@/domain/topology';
 import type {
-  BlueprintRegionSummary,
-  RegionBlueprintResponse,
+  BaseAreaDef,
+  BlueprintDetailResponse,
+  BlueprintSource,
+  BlueprintSummary,
 } from '@/domain/types';
 import { useBlueprintViewStore } from './blueprintViewStore';
 
+/** 构造单张蓝图缓存键。 */
+export function blueprintKey(source: BlueprintSource, id: string): string {
+  return `${source}:${id}`;
+}
+
+/** 为蓝图解析预览用基地规格：若声明了合法 `intended` 基地则复用其尺寸，否则按蓝图包围盒构造通用预览画布。 */
+function resolvePreviewBaseDef(detail: BlueprintDetailResponse): {
+  baseDef: BaseAreaDef;
+  supportsPipes: boolean;
+} {
+  const intended = detail.blueprint.requirements?.intended;
+  if (intended) {
+    const regDef = REGION_MAP.get(intended.region);
+    const base = regDef?.bases.find((b) => b.zone === intended.zone);
+    if (regDef && base) {
+      return { baseDef: base, supportsPipes: regDef.supports_pipes };
+    }
+  }
+
+  const minW = Math.max(
+    16,
+    detail.bounds.min_x + detail.bounds.width + 2,
+  );
+  const minH = Math.max(
+    16,
+    detail.bounds.min_y + detail.bounds.height + 2,
+  );
+  const hasPipes =
+    (detail.preview_factory.pipes?.length ?? 0) > 0 ||
+    (detail.preview_factory.conduits?.length ?? 0) > 0;
+  return {
+    baseDef: {
+      region: intended?.region ?? 'generic',
+      zone: detail.id,
+      zone_name: detail.source === 'user' ? '用户蓝图' : '内置蓝图',
+      name: detail.blueprint.info?.name?.trim() || detail.id,
+      kind: 'sub_base',
+      introduced_in: '1.0',
+      width: minW,
+      height: minH,
+      outer_ring: 2,
+      warehouse_bus: {
+        BuildableComponents: { max_sources: null, max_segments: null },
+      },
+      building_limits: [],
+    },
+    supportsPipes: hasPipes || true,
+  };
+}
+
 interface BlueprintState {
-  /** 可用地区摘要。 */
-  availableRegions: BlueprintRegionSummary[];
-  /** 按地区缓存的原生存档与校验结果。 */
-  regionCache: Record<string, RegionBlueprintResponse>;
-  /** 地区摘要是否加载中。 */
-  regionsLoading: boolean;
-  /** 地区摘要加载失败原因。 */
-  regionsError: string | null;
-  /** 当前地区标识。 */
-  activeRegionId: string | null;
-  /** 当前基地标识。 */
-  activeZone: string | null;
-  /** 当前基地展开后的几何布局。 */
+  /** 平铺双来源蓝图摘要列表（`user` + `builtin`）。 */
+  entries: BlueprintSummary[];
+  /** 单张蓝图完整详情缓存（键为 `source:id`）。 */
+  detailCache: Record<string, BlueprintDetailResponse>;
+  /** 列表加载状态。 */
+  listLoading: boolean;
+  /** 列表加载错误。 */
+  listError: string | null;
+  /** 当前打开预览的蓝图来源与 ID。 */
+  activeSource: BlueprintSource | null;
+  activeId: string | null;
+  /** 当前打开预览的蓝图完整详情。 */
+  activeDetail: BlueprintDetailResponse | null;
+  /** 当前蓝图预览环境是否支持管道图层。 */
+  supportsPipes: boolean;
+  /** 当前蓝图展开后的几何布局。 */
   layout: ResolvedBaseLayout | null;
   /** 由布局推导的静态连通关系。 */
   topology: StaticTopology | null;
-  /** 单基地存档是否加载中。 */
-  baseLoading: boolean;
-  /** 单基地加载失败原因。 */
-  baseError: string | null;
-  /** 加载地区摘要；`force` 为真时清空缓存并重新拉取，返回是否成功。 */
-  loadRegions: (force?: boolean) => Promise<boolean>;
-  /** 加载指定基地并展开布局；地区存档缺失时先拉取。 */
-  selectBase: (region: string, zone: string) => Promise<void>;
+  /** 单图加载状态与错误。 */
+  detailLoading: boolean;
+  detailError: string | null;
+  /** 加载平铺蓝图摘要；`force` 为真时清空缓存重新扫描。 */
+  loadBlueprints: (force?: boolean) => Promise<boolean>;
+  /** 加载并展开单张蓝图预览。 */
+  selectBlueprint: (source: BlueprintSource, id: string) => Promise<void>;
+  /** 删除一张用户蓝图并刷新列表。 */
+  removeUserBlueprint: (id: string) => Promise<boolean>;
 }
 
-/** 地区摘要并发去重句柄。 */
-let regionsPromise: Promise<BlueprintRegionSummary[]> | null = null;
-
-/** 单基地加载与刷新共享序号，用于丢弃过期的在途结果。 */
+let listPromise: Promise<BlueprintSummary[]> | null = null;
 let loadSequence = 0;
 
-/** 由地区存档与基地标识展开布局与拓扑。 */
-function resolveBase(
-  data: RegionBlueprintResponse,
-  zone: string,
-): { layout: ResolvedBaseLayout; topology: StaticTopology } | null {
-  const regionDef = REGION_MAP.get(data.save.region);
-  const baseDef = regionDef?.bases.find((item) => item.zone === zone);
-  const factory = data.save.bases[zone];
-  if (!baseDef || !factory) return null;
-  const layout = resolveBaseLayout(baseDef, factory, BUILDING_MAP);
-  return { layout, topology: buildStaticTopology(layout) };
-}
-
 export const useBlueprintStore = create<BlueprintState>((set, get) => ({
-  availableRegions: [],
-  regionCache: {},
-  regionsLoading: false,
-  regionsError: null,
-  activeRegionId: null,
-  activeZone: null,
+  entries: [],
+  detailCache: {},
+  listLoading: false,
+  listError: null,
+  activeSource: null,
+  activeId: null,
+  activeDetail: null,
+  supportsPipes: true,
   layout: null,
   topology: null,
-  baseLoading: false,
-  baseError: null,
+  detailLoading: false,
+  detailError: null,
 
-  loadRegions: async (force = false) => {
+  loadBlueprints: async (force = false) => {
     if (force) {
-      regionsPromise = null;
+      listPromise = null;
       loadSequence += 1;
       set({
-        regionCache: {},
-        activeRegionId: null,
-        activeZone: null,
+        detailCache: {},
+        activeSource: null,
+        activeId: null,
+        activeDetail: null,
         layout: null,
         topology: null,
-        regionsError: null,
-        baseError: null,
+        listError: null,
+        detailError: null,
       });
-    } else if (get().availableRegions.length > 0) {
+    } else if (get().entries.length > 0) {
       return true;
     }
 
-    set({ regionsLoading: true, regionsError: null });
-    regionsPromise ??= fetchBlueprintList();
+    set({ listLoading: true, listError: null });
+    listPromise ??= fetchBlueprintList();
     try {
-      const regions = await regionsPromise;
+      const entries = await listPromise;
       set({
-        availableRegions: regions,
-        regionsLoading: false,
-        regionsError: null,
+        entries,
+        listLoading: false,
+        listError: null,
       });
       return true;
     } catch (err) {
-      regionsPromise = null;
+      listPromise = null;
       set({
-        regionsLoading: false,
-        regionsError:
-          err instanceof Error ? err.message : '无法加载地区蓝图列表',
+        listLoading: false,
+        listError: err instanceof Error ? err.message : '无法加载蓝图列表',
       });
       return false;
     }
   },
 
-  selectBase: async (region, zone) => {
+  selectBlueprint: async (source, id) => {
     const current = get();
     if (
-      current.activeRegionId === region &&
-      current.activeZone === zone &&
+      current.activeSource === source &&
+      current.activeId === id &&
       current.layout &&
       current.topology
     ) {
@@ -125,53 +168,57 @@ export const useBlueprintStore = create<BlueprintState>((set, get) => ({
 
     const sequence = ++loadSequence;
     set({
-      baseLoading: true,
-      baseError: null,
+      detailLoading: true,
+      detailError: null,
       layout: null,
       topology: null,
     });
 
     try {
-      let data = get().regionCache[region];
-      if (!data) {
-        data = await fetchRegionBlueprint(region);
+      const key = blueprintKey(source, id);
+      let detail = get().detailCache[key];
+      if (!detail) {
+        detail = await fetchBlueprintDetail(source, id);
         if (sequence !== loadSequence) return;
-        set({ regionCache: { ...get().regionCache, [region]: data } });
+        set({ detailCache: { ...get().detailCache, [key]: detail } });
       }
 
-      if (!data.save.bases[zone]) {
-        set({
-          baseLoading: false,
-          baseError: `地区 ${region} 没有基地 ${zone}`,
-        });
-        return;
-      }
-      const base = resolveBase(data, zone);
-      if (!base) {
-        set({
-          baseLoading: false,
-          baseError: `无法解析 ${region}/${zone} 的基地定义`,
-        });
-        return;
-      }
+      const { baseDef, supportsPipes } = resolvePreviewBaseDef(detail);
+      const layout = resolveBaseLayout(
+        baseDef,
+        detail.preview_factory,
+        BUILDING_MAP,
+      );
+      const topology = buildStaticTopology(layout);
       if (sequence !== loadSequence) return;
 
-      const supportsPipes = REGION_MAP.get(region)?.supports_pipes ?? true;
       set({
-        baseLoading: false,
-        baseError: null,
-        activeRegionId: region,
-        activeZone: zone,
-        layout: base.layout,
-        topology: base.topology,
+        detailLoading: false,
+        detailError: null,
+        activeSource: source,
+        activeId: id,
+        activeDetail: detail,
+        supportsPipes,
+        layout,
+        topology,
       });
       useBlueprintViewStore.getState().resetForBaseChange(supportsPipes);
     } catch (err) {
       if (sequence !== loadSequence) return;
       set({
-        baseLoading: false,
-        baseError: err instanceof Error ? err.message : '加载地区蓝图失败',
+        detailLoading: false,
+        detailError: err instanceof Error ? err.message : '加载蓝图失败',
       });
+    }
+  },
+
+  removeUserBlueprint: async (id) => {
+    try {
+      await deleteUserBlueprint(id);
+      await get().loadBlueprints(true);
+      return true;
+    } catch {
+      return false;
     }
   },
 }));

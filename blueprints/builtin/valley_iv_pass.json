@@ -716,14 +716,6 @@
           20,
           27
         ]
-      },
-      {
-        "id": "b83",
-        "kind": "protocol_core",
-        "pos": [
-          15,
-          29
-        ]
       }
     ],
     "belts": [
@@ -1790,7 +1782,7 @@
     "conduits": []
   },
   "info": {
-    "name": "源石研究园 · 精选柑实罐头",
+    "name": "谷地通道 · 精选柑实罐头",
     "icon": {
       "item": "citrome_canned_a"
     },
@@ -1851,6 +1843,17 @@
           "citrome_seed": 50
         }
       }
-    ]
+    ],
+    "core": {
+      "kind": "protocol_core",
+      "pos": [
+        15,
+        29
+      ]
+    },
+    "intended": {
+      "region": "valley_iv",
+      "zone": "pass"
+    }
   }
 }

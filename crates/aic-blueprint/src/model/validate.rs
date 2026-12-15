@@ -4,11 +4,11 @@ use std::collections::BTreeSet;
 
 use aic_data::CATALOG;
 
-use super::{Blueprint, BlueprintIcon};
+use super::{Blueprint, BlueprintIcon, is_protocol_core};
 use crate::error::BlueprintError;
 
 impl Blueprint {
-    /// 校验建筑 id 唯一，以及暗管、启动要求与图标引用都存在。
+    /// 校验建筑 id 唯一、禁止不可建造核心进入摆放本体，以及暗管、启动要求与图标引用都合法。
     pub fn validate_structure(&self) -> Result<(), BlueprintError> {
         if let Some(icon) = &self.info.icon {
             let known = match icon {
@@ -20,10 +20,27 @@ impl Blueprint {
             }
         }
 
+        if let Some(core) = &self.requirements.core {
+            if !is_protocol_core(core.kind) {
+                return Err(BlueprintError::InvalidCoreRequirement(format!(
+                    "{:?} 不是协议核心建筑",
+                    core.kind
+                )));
+            }
+            if !matches!(core.rot, 0 | 90 | 180 | 270) {
+                return Err(BlueprintError::InvalidRotation(core.rot));
+            }
+        }
+
         let mut seen = BTreeSet::new();
         for building in &self.placement.buildings {
             if building.id.is_empty() {
                 return Err(BlueprintError::EmptyBuildingId);
+            }
+            if is_protocol_core(building.placement.kind) {
+                return Err(BlueprintError::NonBuildableInPlacement(
+                    building.placement.kind,
+                ));
             }
             if !seen.insert(building.id.as_str()) {
                 return Err(BlueprintError::DuplicateBuildingId(building.id.clone()));

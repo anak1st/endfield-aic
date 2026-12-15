@@ -1,40 +1,62 @@
 /**
- * 蓝图预览与编辑全屏页（`/blueprints/:region/:zone`）：
+ * 蓝图预览全屏页（`/blueprints/:source/:id`）：
  *
- * 按路由参数加载目标蓝图，复用蓝图画布与检视面板，并预留预览 / 编辑模式切换。
+ * 按来源（`builtin` / `user`）与文件 ID 加载单张蓝图，复用 2D 静态画布与右侧检视面板。
  */
 
 import { Eye, Pencil } from 'lucide-react';
 import { useEffect } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
+import type { BlueprintSource } from '@/domain/types';
 import { BlueprintPage } from '@/pages/blueprint/BlueprintPage';
 import { BLUEPRINTS_PATH } from '@/shell/routes';
 import { useBlueprintStore } from '@/store/blueprintStore';
 import { PageHeader } from '@/ui/PageHeader';
 
+function parseSource(raw?: string): BlueprintSource | null {
+  if (raw === 'builtin' || raw === 'user') return raw;
+  return null;
+}
+
 export function BlueprintEditorPage() {
-  const { region, zone } = useParams<{ region: string; zone: string }>();
+  const { source: rawSource, id } = useParams<{
+    source: string;
+    id: string;
+  }>();
+  const source = parseSource(rawSource);
   const navigate = useNavigate();
 
-  const availableRegions = useBlueprintStore((s) => s.availableRegions);
-  const loadRegions = useBlueprintStore((s) => s.loadRegions);
-  const selectBase = useBlueprintStore((s) => s.selectBase);
+  const activeDetail = useBlueprintStore((s) => s.activeDetail);
+  const entries = useBlueprintStore((s) => s.entries);
+  const loadBlueprints = useBlueprintStore((s) => s.loadBlueprints);
+  const selectBlueprint = useBlueprintStore((s) => s.selectBlueprint);
 
   useEffect(() => {
-    void loadRegions();
-  }, [loadRegions]);
+    void loadBlueprints();
+  }, [loadBlueprints]);
 
   useEffect(() => {
-    if (!region || !zone) return;
-    void selectBase(region, zone);
-  }, [region, zone, selectBase]);
+    if (!source || !id) return;
+    void selectBlueprint(source, id);
+  }, [source, id, selectBlueprint]);
 
-  if (!region || !zone) {
+  if (!source || !id) {
     return <Navigate to={BLUEPRINTS_PATH} replace />;
   }
 
-  const regionSummary = availableRegions.find((item) => item.region === region);
-  const baseSummary = regionSummary?.bases.find((item) => item.zone === zone);
+  const summary = entries.find(
+    (item) => item.source === source && item.id === id,
+  );
+  const title =
+    activeDetail?.blueprint.info?.name?.trim() ||
+    summary?.info?.name?.trim() ||
+    id;
+  const tags =
+    activeDetail?.blueprint.info?.tags ?? summary?.info?.tags ?? [];
+  const subtitle =
+    tags.length > 0
+      ? `${source === 'user' ? '用户自建' : '内置'} · ${tags.join(' / ')}`
+      : `${source === 'user' ? '用户自建' : '内置'} / ${id}`;
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-card">
@@ -42,8 +64,8 @@ export function BlueprintEditorPage() {
         backLabel="蓝图库"
         backTitle="返回蓝图库 (ESC)"
         onBack={() => navigate(BLUEPRINTS_PATH)}
-        title={baseSummary?.base_name ?? zone}
-        subtitle={`${regionSummary?.name ?? region} / ${baseSummary?.zone_name ?? zone}`}
+        title={title}
+        subtitle={subtitle}
         actions={
           <div className="inline-flex h-7 items-center rounded-[2px] border border-border bg-muted p-0.5">
             <span className="inline-flex h-full items-center gap-1.5 rounded-[1px] bg-card px-2.5 text-xs font-medium text-foreground shadow-[inset_0_-2px_0_0_var(--signal)]">
@@ -53,7 +75,7 @@ export function BlueprintEditorPage() {
             <button
               type="button"
               disabled
-              title="编辑交互设计中，暂未开放"
+              title="蓝图只读预览；建造与生成蓝图请在游戏主舞台中完成"
               className="inline-flex h-full items-center gap-1.5 rounded-[1px] px-2.5 text-xs font-medium text-muted-foreground opacity-50 cursor-not-allowed"
             >
               <Pencil className="h-3.5 w-3.5" />
@@ -66,7 +88,7 @@ export function BlueprintEditorPage() {
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <BlueprintPage
           onRetry={() => {
-            void selectBase(region, zone);
+            void selectBlueprint(source, id);
           }}
         />
       </div>

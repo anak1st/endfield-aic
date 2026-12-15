@@ -1,200 +1,219 @@
-//! 地区蓝图加载与静态校验只读接口。
+//! 双来源平铺蓝图管理接口（`builtin` 只读 + `user` 可读写）。
 //!
-//! 磁盘扫描、解析与校验放在阻塞线程池执行，并按目录指纹缓存结果；
-//! `/api/blueprints` 按地区分别加载，单个地区出错不影响其他地区返回。
+//! 蓝图本身不绑定任何地区或基地目录，列表统一平铺返回 `source`、`id`、`bounds` 与 `info.tags`；
+//! 地区仅作为展示标签与可选 `requirements.intended` 建议信息存在。
 
 use std::sync::Arc;
 
-use aic_blueprint::BlueprintInfo;
-use aic_data::{CATALOG, RegionId};
-use aic_sim::{RegionSave, ValidationReport};
+use aic_blueprint::Blueprint;
+use aic_sim::{BaseFactory, ValidationReport, atomic_write_string};
 use axum::Json;
 use axum::extract::{Path, State};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::AppState;
+use crate::cache::{BlueprintCache, BlueprintSource, BlueprintSummary, validate_against_intended};
 use crate::error::ApiError;
 
-/// 单个地区蓝图目录的摘要条目。
-#[derive(Debug, Serialize)]
-pub struct BlueprintRegionSummary {
-    /// 地区唯一标识（如 `valley_iv`、`wuling`）。
-    pub region: RegionId,
-    /// 地区中文名。
-    pub name: &'static str,
-    /// 该地区是否支持管道物流。
-    pub supports_pipes: bool,
-    /// 已收录的基地蓝图列表。
-    pub bases: Vec<BlueprintBaseSummary>,
-    /// 全区是否存在静态校验错误或加载故障。
-    pub valid: bool,
-    /// 全区静态错误总数。
-    pub error_count: usize,
-    /// 全区静态告警总数。
-    pub warning_count: usize,
-    /// 当前地区目录的文件版本指纹。
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub layout_rev: Option<String>,
-    /// 单区加载损坏时的中文错误描述（不影响同接口中其他健康地区）。
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
-}
-
-/// 蓝图来源分类：区分只读的软件内置蓝图与用户自建蓝图。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum BlueprintSource {
-    /// 软件内置蓝图（只读预设，不可直接修改）。
-    Builtin,
-    /// 用户自建或导入的蓝图（可编辑保存）。
-    User,
-}
-
-/// 地区摘要下的单座基地概览。
-#[derive(Debug, Serialize)]
-pub struct BlueprintBaseSummary {
-    /// 区域标识（如 `hub`、`city`）。
-    pub zone: String,
-    /// 区域中文名。
-    pub zone_name: String,
-    /// 建设点中文名。
-    pub base_name: String,
-    /// 基地网格宽度。
+/// 蓝图包围盒序列化结构。
+#[derive(Debug, Clone, Copy, Serialize)]
+pub struct BlueprintBoundsDto {
+    /// 左上角最小 X 坐标。
+    pub min_x: u16,
+    /// 左上角最小 Y 坐标。
+    pub min_y: u16,
+    /// 包围盒宽度（格）。
     pub width: u16,
-    /// 基地网格高度。
+    /// 包围盒高度（格）。
     pub height: u16,
-    /// 建筑实例数。
-    pub building_count: usize,
-    /// 传送带折线段数。
-    pub belt_segments: usize,
-    /// 高架管道折线段数。
-    pub pipe_segments: usize,
-    /// 是否通过静态校验。
-    pub valid: bool,
-    /// 蓝图来源（内置或用户自建）。
-    pub source: BlueprintSource,
-    /// 蓝图展示信息（自定义名称、物品/设备图标、描述、作者与标签）。
-    #[serde(default, skip_serializing_if = "BlueprintInfo::is_empty")]
-    pub info: BlueprintInfo,
 }
 
-/// 单地区蓝图完整响应（原生地区存档 + 各基地静态校验报告 + 目录版本戳）。
+/// 单张蓝图完整详情响应（与具体地区存档解耦）。
 #[derive(Debug, Serialize)]
-pub struct RegionBlueprintResponse {
-    /// 当前地区目录的文件版本指纹。
-    pub layout_rev: String,
-    /// 地区中文名。
-    pub name: &'static str,
-    /// 按地区内置基地顺序排列的区域标识列表。
-    pub ordered_zones: Vec<String>,
-    /// 由蓝图目录装配而成的原生初始地区存档（`tick = 0`，`runtime = None`）。
-    pub save: RegionSave,
-    /// 与 `ordered_zones` 一一对应的静态校验报告列表。
-    pub validations: Vec<ValidationReport>,
+pub struct BlueprintDetailResponse {
+    /// 蓝图来源（`builtin` 或 `user`）。
+    pub source: BlueprintSource,
+    /// 蓝图文件唯一标识。
+    pub id: String,
+    /// 蓝图自身包围盒尺寸。
+    pub bounds: BlueprintBoundsDto,
+    /// 完整原生蓝图文档（`placement` + `info` + `requirements`）。
+    pub blueprint: Blueprint,
+    /// 展开后的工厂实体视图（包含建议协议核心与端口，仅供 2D 静态预览渲染）。
+    pub preview_factory: BaseFactory,
+    /// 若蓝图声明了建议适用基地（`requirements.intended`），附带在该基地规格下的参考静态校验报告。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub validation: Option<ValidationReport>,
 }
 
-/// `GET /api/blueprints`：列出蓝图根目录下可用地区蓝图及状态摘要（单区错误隔离）。
+/// `POST /api/blueprints/user` 保存用户蓝图请求体。
+#[derive(Debug, Deserialize)]
+pub struct SaveUserBlueprintRequest {
+    /// 可选目标文件 ID（省略时按时间戳自动生成；覆盖已有用户蓝图时传入原 ID）。
+    #[serde(default)]
+    pub id: Option<String>,
+    /// 完整蓝图文档。
+    pub blueprint: Blueprint,
+}
+
+/// `DELETE /api/blueprints/user/{id}` 响应体。
+#[derive(Debug, Serialize)]
+pub struct DeleteBlueprintResponse {
+    /// 已删除的用户蓝图标识。
+    pub deleted_id: String,
+}
+
+/// `GET /api/blueprints`：平铺列出 `blueprints/builtin/` 与 `blueprints/user/` 下的全部蓝图摘要。
 pub async fn list_blueprints(
     State(state): State<Arc<AppState>>,
-) -> Result<Json<Vec<BlueprintRegionSummary>>, ApiError> {
-    let regions = tokio::task::spawn_blocking(move || {
-        let mut out = Vec::new();
-        for region_def in CATALOG.regions() {
-            let dir = state.builtin_blueprints_dir().join(region_def.id.as_str());
-            if !dir.is_dir() {
-                continue;
-            }
-            match state.blueprint_cache.load_or_refresh(region_def.id, &dir) {
-                Ok(cached) => {
-                    let mut error_count = 0usize;
-                    let mut warning_count = 0usize;
-                    let mut bases = Vec::with_capacity(cached.validations.len());
-                    for report in &cached.validations {
-                        let factory = cached.save.bases.get(&report.zone);
-                        error_count += report.errors.len();
-                        warning_count += report.warnings.len();
-                        bases.push(BlueprintBaseSummary {
-                            zone: report.zone.clone(),
-                            zone_name: report.zone_name.clone(),
-                            base_name: report.base_name.clone(),
-                            width: report.width,
-                            height: report.height,
-                            building_count: factory.map_or(0, |f| f.buildings.len()),
-                            belt_segments: factory.map_or(0, |f| f.belts.len()),
-                            pipe_segments: factory.map_or(0, |f| f.pipes.len()),
-                            valid: report.is_valid(),
-                            source: BlueprintSource::Builtin,
-                            info: cached.infos.get(&report.zone).cloned().unwrap_or_default(),
-                        });
-                    }
+) -> Result<Json<Vec<BlueprintSummary>>, ApiError> {
+    let list = tokio::task::spawn_blocking(move || -> Result<Vec<BlueprintSummary>, ApiError> {
+        let builtin = state
+            .blueprint_cache
+            .list_source(BlueprintSource::Builtin, &state.builtin_blueprints_dir())
+            .map_err(ApiError::Internal)?;
+        let user = state
+            .blueprint_cache
+            .list_source(BlueprintSource::User, &state.user_blueprints_dir())
+            .map_err(ApiError::Internal)?;
 
-                    out.push(BlueprintRegionSummary {
-                        region: region_def.id,
-                        name: region_def.name,
-                        supports_pipes: region_def.supports_pipes,
-                        bases,
-                        valid: error_count == 0,
-                        error_count,
-                        warning_count,
-                        layout_rev: Some(cached.layout_rev.clone()),
-                        error: None,
-                    });
-                }
-                Err(message) => {
-                    tracing::warn!(
-                        region = region_def.id.as_str(),
-                        "地区蓝图加载降级：{message}"
-                    );
-                    out.push(BlueprintRegionSummary {
-                        region: region_def.id,
-                        name: region_def.name,
-                        supports_pipes: region_def.supports_pipes,
-                        bases: Vec::new(),
-                        valid: false,
-                        error_count: 1,
-                        warning_count: 0,
-                        layout_rev: None,
-                        error: Some(message),
-                    });
-                }
-            }
-        }
-        out
+        let mut merged = Vec::with_capacity(builtin.len() + user.len());
+        merged.extend(user.iter().cloned());
+        merged.extend(builtin.iter().cloned());
+        Ok(merged)
     })
     .await
-    .map_err(|err| ApiError::Internal(format!("蓝图扫描任务异常中断：{err}")))?;
+    .map_err(|err| ApiError::Internal(format!("蓝图扫描任务异常中断：{err}")))??;
 
-    Ok(Json(regions))
+    Ok(Json(list))
 }
 
-/// `GET /api/blueprints/{region}`：加载指定地区目录的蓝图并返回原生 `RegionSave` 与校验报告。
-pub async fn get_region_blueprint(
+/// `GET /api/blueprints/{source}/{id}`：读取单张蓝图的完整结构与预览视图。
+pub async fn get_blueprint_detail(
     State(state): State<Arc<AppState>>,
-    Path(region_slug): Path<String>,
-) -> Result<Json<RegionBlueprintResponse>, ApiError> {
-    let region = RegionId::from_slug(&region_slug)
-        .ok_or_else(|| ApiError::BadRequest(format!("未知地区标识：{region_slug}")))?;
+    Path((source_slug, id)): Path<(String, String)>,
+) -> Result<Json<BlueprintDetailResponse>, ApiError> {
+    let source = BlueprintSource::from_slug(&source_slug)
+        .ok_or_else(|| ApiError::BadRequest(format!("未知蓝图来源：{source_slug}")))?;
+    if !BlueprintCache::is_valid_id(&id) {
+        return Err(ApiError::BadRequest(format!("非法的蓝图标识：{id}")));
+    }
 
-    let cached = tokio::task::spawn_blocking(move || {
-        let dir = state.builtin_blueprints_dir().join(region.as_str());
-        if !dir.is_dir() {
-            return Err(ApiError::NotFound(format!(
-                "未找到地区 {region} 的蓝图目录"
-            )));
+    let detail =
+        tokio::task::spawn_blocking(move || -> Result<BlueprintDetailResponse, ApiError> {
+            let dir = match source {
+                BlueprintSource::Builtin => state.builtin_blueprints_dir(),
+                BlueprintSource::User => state.user_blueprints_dir(),
+            };
+            let path = dir.join(format!("{id}.json"));
+            if !path.is_file() {
+                return Err(ApiError::NotFound(format!(
+                    "未找到蓝图：{}/{id}",
+                    source.as_str()
+                )));
+            }
+
+            let blueprint = Blueprint::from_file(&path)
+                .map_err(|err| ApiError::Internal(format!("解析蓝图失败：{err}")))?;
+            let bounds = blueprint.bounds();
+            let preview_factory = blueprint
+                .to_test_factory()
+                .map_err(|err| ApiError::Internal(format!("展开蓝图预览失败：{err}")))?;
+            let validation = validate_against_intended(&blueprint);
+
+            Ok(BlueprintDetailResponse {
+                source,
+                id,
+                bounds: BlueprintBoundsDto {
+                    min_x: bounds.min_x,
+                    min_y: bounds.min_y,
+                    width: bounds.width,
+                    height: bounds.height,
+                },
+                blueprint,
+                preview_factory,
+                validation,
+            })
+        })
+        .await
+        .map_err(|err| ApiError::Internal(format!("读取蓝图任务异常中断：{err}")))??;
+
+    Ok(Json(detail))
+}
+
+/// `POST /api/blueprints/user`：校验并原子保存一张用户蓝图到 `blueprints/user/`。
+pub async fn save_user_blueprint(
+    State(state): State<Arc<AppState>>,
+    Json(req): Json<SaveUserBlueprintRequest>,
+) -> Result<Json<BlueprintSummary>, ApiError> {
+    req.blueprint
+        .validate_structure()
+        .map_err(|err| ApiError::BadRequest(format!("蓝图结构不合法：{err}")))?;
+
+    let id = match req.id {
+        Some(raw) => {
+            if !BlueprintCache::is_valid_id(&raw) {
+                return Err(ApiError::BadRequest(format!("非法的蓝图标识：{raw}")));
+            }
+            raw
         }
-        state
-            .blueprint_cache
-            .load_or_refresh(region, &dir)
-            .map_err(ApiError::Internal)
+        None => format!("bp-{}", crate::saves::current_unix_ms()),
+    };
+
+    let summary = tokio::task::spawn_blocking(move || -> Result<BlueprintSummary, ApiError> {
+        let dir = state.user_blueprints_dir();
+        let path = dir.join(format!("{id}.json"));
+        let content = req
+            .blueprint
+            .to_json_pretty(&path)
+            .map_err(|err| ApiError::Internal(format!("序列化蓝图失败：{err}")))?;
+        atomic_write_string(&path, &content)
+            .map_err(|err| ApiError::Internal(format!("写入用户蓝图失败：{err}")))?;
+        state.blueprint_cache.clear();
+
+        let bounds = req.blueprint.bounds();
+        Ok(BlueprintSummary {
+            source: BlueprintSource::User,
+            id,
+            width: bounds.width,
+            height: bounds.height,
+            building_count: req.blueprint.placement.buildings.len(),
+            belt_segments: req.blueprint.placement.belts.len(),
+            pipe_segments: req.blueprint.placement.pipes.len(),
+            valid: true,
+            info: req.blueprint.info,
+            intended: req.blueprint.requirements.intended,
+            has_core_suggestion: req.blueprint.requirements.core.is_some(),
+            error: None,
+        })
     })
     .await
-    .map_err(|err| ApiError::Internal(format!("蓝图加载任务异常中断：{err}")))??;
+    .map_err(|err| ApiError::Internal(format!("保存用户蓝图任务异常中断：{err}")))??;
 
-    Ok(Json(RegionBlueprintResponse {
-        layout_rev: cached.layout_rev.clone(),
-        name: cached.name,
-        ordered_zones: cached.ordered_zones.clone(),
-        save: cached.save.clone(),
-        validations: cached.validations.clone(),
-    }))
+    Ok(Json(summary))
+}
+
+/// `DELETE /api/blueprints/user/{id}`：删除一张用户自建蓝图（内置蓝图只读不可删除）。
+pub async fn delete_user_blueprint(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<Json<DeleteBlueprintResponse>, ApiError> {
+    if !BlueprintCache::is_valid_id(&id) {
+        return Err(ApiError::BadRequest(format!("非法的蓝图标识：{id}")));
+    }
+    let id_bg = id.clone();
+    tokio::task::spawn_blocking(move || -> Result<(), ApiError> {
+        let path = state.user_blueprints_dir().join(format!("{id_bg}.json"));
+        if !path.is_file() {
+            return Err(ApiError::NotFound(format!("未找到用户蓝图：{id_bg}")));
+        }
+        std::fs::remove_file(&path)
+            .map_err(|err| ApiError::Internal(format!("删除用户蓝图失败：{err}")))?;
+        state.blueprint_cache.clear();
+        Ok(())
+    })
+    .await
+    .map_err(|err| ApiError::Internal(format!("删除用户蓝图任务异常中断：{err}")))??;
+
+    Ok(Json(DeleteBlueprintResponse { deleted_id: id }))
 }
