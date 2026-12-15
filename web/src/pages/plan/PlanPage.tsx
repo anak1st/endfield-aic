@@ -11,6 +11,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/ui/Tabs';
 import { PlanHeaderActions } from './PlanHeaderActions';
 import { PlanSidebar } from './PlanSidebar';
 import { PlanAnalysisView } from './analysis/PlanAnalysisView';
+import { buildSemanticTreeKeys } from './analysis/DependencyTreeTable';
 import {
   type AnalysisTab,
   DEFAULT_VISIBLE_COLUMNS,
@@ -65,15 +66,15 @@ export function PlanPage() {
   const collapseAll = () => {
     if (!plan) return;
     const keys = new Set<string>();
-    const walk = (node: TreeNode, path: string) => {
+    const walk = (node: TreeNode, pathKey: string) => {
       if (node.children.length > 0) {
-        keys.add(path);
-        node.children.forEach((child, index) =>
-          walk(child, `${path}.${index}`),
-        );
+        keys.add(pathKey);
+        const childKeys = buildSemanticTreeKeys(node.children, pathKey);
+        node.children.forEach((child, index) => walk(child, childKeys[index]));
       }
     };
-    plan.tree_roots.forEach((root, index) => walk(root, String(index)));
+    const rootKeys = buildSemanticTreeKeys(plan.tree_roots);
+    plan.tree_roots.forEach((root, index) => walk(root, rootKeys[index]));
     setCollapsed(keys);
   };
 

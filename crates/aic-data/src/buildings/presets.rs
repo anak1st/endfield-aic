@@ -14,12 +14,8 @@ pub(crate) const LAYER_GROUND_PASSABLE: PlacementLayer = PlacementLayer::Ground 
 /// 高架管道层。
 pub(crate) const LAYER_PIPE: PlacementLayer = PlacementLayer::OverheadPipe;
 
-/// 常规单通道生产机原型（50 堆栈 × 6 输入槽 / 6 输出槽）。
-pub(crate) const ROLE_MACHINE: BuildingRole = BuildingRole::Machine {
-    slot_cap: 50,
-    max_input_slots: 6,
-    max_output_slots: 6,
-};
+/// 常规单通道生产机原型（单槽 50 堆栈，输入/输出槽数由建筑当前运行模式下的配方结构决定）。
+pub(crate) const ROLE_MACHINE: BuildingRole = BuildingRole::Machine { slot_cap: 50 };
 
 /// 仅支持基础模式的常用模式切片。
 pub(crate) const MODES_NORMAL: &[BuildingMode] = &[BuildingMode::Normal];

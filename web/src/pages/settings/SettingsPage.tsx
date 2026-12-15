@@ -108,7 +108,7 @@ export function SettingsPage() {
               本地数据与内置资源
             </h2>
             <p className="mt-1 text-xs text-muted-foreground">
-              桌面端每次启动会自动将随包内置数据覆盖写入本地；运行期间也可手动刷新缓存或立即重新覆盖恢复。
+              桌面端每次启动会自动将随包内置蓝图覆盖写入本地；运行期间可手动重扫蓝图目录缓存或覆盖恢复内置蓝图（静态物品/建筑/配方目录随安装包内置）。
             </p>
 
             <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -121,7 +121,7 @@ export function SettingsPage() {
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`}
                 />
-                <span>{loading ? '正在刷新...' : '刷新本地缓存'}</span>
+                <span>{loading ? '正在刷新...' : '刷新蓝图缓存'}</span>
               </Button>
 
               <Button

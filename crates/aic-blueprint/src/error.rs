@@ -28,13 +28,9 @@ pub enum BlueprintError {
         source: serde_json::Error,
     },
 
-    /// 无法从路径推断地区标识。
-    #[error("无法从路径 {0} 推断地区标识，请通过 --region 显式指定")]
-    CannotInferRegion(PathBuf),
-
-    /// 无法从文件名推断基地标识。
-    #[error("无法从文件 {0} 推断基地标识，请通过 --zone 显式指定")]
-    CannotInferZone(PathBuf),
+    /// 蓝图文件未声明 `requirements.intended`，无法确定归属地区与基地。
+    #[error("蓝图文件 {0} 缺少目标地区与基地声明（requirements.intended）")]
+    MissingIntendedScope(PathBuf),
 
     /// 未知地区标识。
     #[error("未知地区标识：{0}")]
@@ -113,19 +109,4 @@ pub enum BlueprintError {
     /// 路径或通配符选择器未匹配到任何蓝图文件。
     #[error("未匹配到任何蓝图文件：{0}")]
     NoMatchingBlueprints(String),
-
-    /// 多文件输入中混入了不同地区的蓝图。
-    #[error("蓝图文件 {path} 属于地区 {found}，与目标地区 {expected} 不一致")]
-    MixedRegions {
-        /// 期望的目标地区。
-        expected: RegionId,
-        /// 冲突文件所属的地区。
-        found: RegionId,
-        /// 冲突的蓝图文件路径。
-        path: PathBuf,
-    },
-
-    /// 同时传入多份蓝图文件时不允许用 `--zone` 统一覆写基地标识。
-    #[error("同时加载多份蓝图文件时不能使用 --zone 统一覆写基地标识")]
-    ZoneOverrideOnMultipleFiles,
 }

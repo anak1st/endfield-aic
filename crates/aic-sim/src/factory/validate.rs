@@ -577,25 +577,18 @@ fn validate_building_config(
                 &[[x, y]],
                 format!("{}({x},{y}) 不支持预装启动物料（initial_items）", def.name),
             );
-        } else if let Some(accepted_matter) = crate::compiler::devices::stash_accepted_matter(def) {
-            let matter_label = match accepted_matter {
-                aic_data::ItemMatter::Solid => "固态",
-                aic_data::ItemMatter::Liquid => "液态",
-                aic_data::ItemMatter::Gas => "气态",
-            };
+        } else {
             for (&item, &count) in &b.initial_items {
                 if count == 0 {
                     continue;
                 }
-                if CATALOG.item(item).matter() != accepted_matter {
+                if let Err(reason) =
+                    crate::compiler::devices::check_initial_item_acceptance(def, b.mode, item)
+                {
                     issues.error(
                         IssueCode::Config,
                         &[[x, y]],
-                        format!(
-                            "{}({x},{y}) 仅允许预装{matter_label}物品，不支持「{}」",
-                            def.name,
-                            CATALOG.item(item).name
-                        ),
+                        format!("{}({x},{y}) {reason}", def.name),
                     );
                 }
             }

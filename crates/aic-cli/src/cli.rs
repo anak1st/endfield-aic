@@ -41,20 +41,12 @@ pub enum Commands {
     },
 }
 
-/// 蓝图文件、多文件通配符选择器或目录定位参数（供 `blueprint` 各子命令共用）。
+/// 蓝图文件、多文件通配符选择器或目录定位参数（严格按蓝图内部 `requirements.intended` 分地区装配）。
 #[derive(Debug, Args)]
 pub struct BlueprintTargetArgs {
-    /// 一个或多个蓝图 JSON 路径、通配符选择器（如 `blueprints/builtin/wuling_*.json`）或目录
+    /// 一个或多个蓝图 JSON 路径、通配符选择器（如 `blueprints/builtin/wuling_*.json`）或蓝图目录（如 `blueprints/builtin`）
     #[arg(required = true)]
     pub paths: Vec<String>,
-
-    /// 可选：显式指定地区标识（单文件/多文件默认从蓝图 `intended` 推断，目录模式需显式指定）
-    #[arg(long)]
-    pub region: Option<String>,
-
-    /// 可选：显式指定区域标识（仅单文件模式可用，默认从蓝图 `intended` 或文件名推断）
-    #[arg(long)]
-    pub zone: Option<String>,
 }
 
 /// 预览图层命令行枚举参数。

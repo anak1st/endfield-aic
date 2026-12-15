@@ -335,7 +335,7 @@ fn rejects_multiple_protocol_cores_on_capture_and_duplicate_zone_in_directory() 
     bp.save_to_file(&dir.join("b_city.json"))
         .expect("写入第二份冲突蓝图失败");
 
-    let err = aic_blueprint::load_region_blueprints(&dir, Some("wuling"), None)
+    let err = aic_blueprint::load_region_from_dir(&dir, aic_data::RegionId::Wuling)
         .expect_err("同地区同基地重复蓝图必须报错");
     assert!(
         matches!(
@@ -426,7 +426,7 @@ fn stamp_with_options_aligns_requirements_on_non_empty_factory_with_offset_and_r
 }
 
 #[test]
-fn load_specs_supports_glob_selectors_multi_files_and_rejects_mixed_regions() {
+fn load_blueprints_by_region_supports_multi_region_glob_and_forbids_filename_guessing() {
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("..")
         .join("..")
@@ -434,43 +434,55 @@ fn load_specs_supports_glob_selectors_multi_files_and_rejects_mixed_regions() {
 
     // 1. 通配符选择器加载武陵全部 3 座基地（不依赖 shell 展开）
     let pattern = format!("{}/wuling_*.json", root.display());
-    let loaded = aic_blueprint::load_region_blueprints_from_specs(&[pattern], None, None)
+    let wuling_only = aic_blueprint::load_blueprints_by_region(&[pattern])
         .expect("通配符选择器应加载武陵 3 座基地");
-    assert_eq!(loaded.region, aic_data::RegionId::Wuling);
-    assert_eq!(loaded.bases.len(), 3);
+    assert_eq!(wuling_only.len(), 1);
+    assert_eq!(wuling_only[0].region, aic_data::RegionId::Wuling);
+    assert_eq!(wuling_only[0].bases.len(), 3);
 
-    // 2. 多文件列表自动去重且保留正确地区
+    // 2. 多文件与整目录支持多地区统一分组加载（先四号谷地、后武陵）
+    let all_regions = aic_blueprint::load_blueprints_by_region(&[root.display().to_string()])
+        .expect("加载整个内置蓝图目录应按地区自动分组");
+    assert_eq!(all_regions.len(), 2, "内置目录应分出四号谷地与武陵两个地区");
+    assert_eq!(all_regions[0].region, aic_data::RegionId::ValleyIv);
+    assert_eq!(all_regions[0].bases.len(), 4);
+    assert_eq!(all_regions[1].region, aic_data::RegionId::Wuling);
+    assert_eq!(all_regions[1].bases.len(), 3);
+
+    // 3. 显式多文件自动去重并保留跨地区分组
     let f1 = root.join("wuling_city.json").display().to_string();
-    let f2 = root.join("wuling_old_dam.json").display().to_string();
-    let multi = aic_blueprint::load_region_blueprints_from_specs(
-        &[f1.clone(), f2.clone(), f1.clone()],
-        None,
-        None,
-    )
-    .expect("多文件显式加载应去重成功");
-    assert_eq!(multi.bases.len(), 2);
+    let f2 = root.join("valley_iv_hub.json").display().to_string();
+    let multi = aic_blueprint::load_blueprints_by_region(&[f1.clone(), f2, f1])
+        .expect("多文件显式加载应去重并按地区分组");
+    assert_eq!(multi.len(), 2);
+    assert_eq!(multi[0].bases.len(), 1);
+    assert_eq!(multi[1].bases.len(), 1);
 
-    // 3. 多文件不允许 --zone 覆写
-    let zone_err =
-        aic_blueprint::load_region_blueprints_from_specs(&[f1.clone(), f2], None, Some("city"))
-            .expect_err("多文件传 --zone 应报错");
-    assert!(matches!(
-        zone_err,
-        aic_blueprint::BlueprintError::ZoneOverrideOnMultipleFiles
+    // 4. 缺少 requirements.intended 的蓝图必须直接报错，绝不从文件名猜测
+    let tmp_dir = std::env::temp_dir().join(format!(
+        "aic-bp-no-intended-{}-{}",
+        std::process::id(),
+        line!()
     ));
+    std::fs::create_dir_all(&tmp_dir).expect("创建临时目录失败");
+    let no_intended_path = tmp_dir.join("wuling_city.json");
+    let mut bp = sample_blueprint();
+    bp.requirements.intended = None;
+    bp.save_to_file(&no_intended_path)
+        .expect("写入无 intended 测试蓝图失败");
 
-    // 4. 跨地区混选必须报错
-    let valley_file = root.join("valley_iv_hub.json").display().to_string();
-    let mix_err = aic_blueprint::load_region_blueprints_from_specs(&[f1, valley_file], None, None)
-        .expect_err("跨地区混选蓝图必须报错");
+    let missing_err =
+        aic_blueprint::load_blueprints_by_region(&[no_intended_path.display().to_string()])
+            .expect_err("缺少 requirements.intended 的蓝图必须报错，不得靠文件名猜测");
     assert!(matches!(
-        mix_err,
-        aic_blueprint::BlueprintError::MixedRegions { .. }
+        missing_err,
+        aic_blueprint::BlueprintError::MissingIntendedScope(_)
     ));
+    std::fs::remove_dir_all(&tmp_dir).ok();
 
     // 5. 无匹配通配符必须明确报错
     let miss_pattern = format!("{}/not_exist_*.json", root.display());
-    let miss_err = aic_blueprint::load_region_blueprints_from_specs(&[miss_pattern], None, None)
+    let miss_err = aic_blueprint::load_blueprints_by_region(&[miss_pattern])
         .expect_err("无匹配文件的通配符必须报错");
     assert!(matches!(
         miss_err,

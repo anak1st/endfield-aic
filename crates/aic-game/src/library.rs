@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 use std::time::UNIX_EPOCH;
 
-use aic_blueprint::{Blueprint, BlueprintInfo, BlueprintScope, load_region_blueprints};
+use aic_blueprint::{Blueprint, BlueprintInfo, BlueprintScope, load_region_from_dir};
 use aic_data::{CATALOG, RegionId};
 use aic_sim::{RegionSave, ValidationReport};
 use serde::{Deserialize, Serialize};
@@ -187,13 +187,12 @@ impl BlueprintCache {
         region: RegionId,
         builtin_dir: &Path,
     ) -> Result<RegionSave, String> {
-        let loaded =
-            load_region_blueprints(builtin_dir, Some(region.as_str()), None).map_err(|err| {
-                format!(
-                    "加载地区 {} 内置蓝图失败：{err}",
-                    CATALOG.region(region).name
-                )
-            })?;
+        let loaded = load_region_from_dir(builtin_dir, region).map_err(|err| {
+            format!(
+                "加载地区 {} 内置蓝图失败：{err}",
+                CATALOG.region(region).name
+            )
+        })?;
         loaded.to_save().map_err(|err| {
             format!(
                 "装配地区 {} 蓝图存档失败：{err}",

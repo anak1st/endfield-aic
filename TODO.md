@@ -20,7 +20,7 @@
   - 底部横向设备与物流快捷栏；放置模式（`R` 旋转、幽灵预览、连续放置）
   - 传送带与管道正交拖拽铺设（`R` 切换弯折方向）、自动分流/汇流/跨桥与基础撤销/重做
 - [ ] **Phase 4 · 生产报表与历史曲线**
-  - 服务端汇总实际 1 分钟速率、三档历史曲线（60m / 24h / 7d）与已运行设备的理论满载速率
+  - 服务端汇总实际 1 分钟速率、三档历史曲线（60m / 24h / 7d，按需将 `RegionHistory` 拆分为展示数据与采样检查点）与已运行设备的理论满载速率
   - 前端提供全物品产耗对比表与三档趋势曲线视图
 - [ ] **Phase 5 · 批量选择与游戏内蓝图联动**
   - `X` 划选进入批量选择态，长按已勾选组进入操控态（整体移动、`R` 旋转、`C`/`V` 复制粘贴、`D` 删除并保护协议核心）
@@ -36,14 +36,16 @@
 - [ ] **2D 俯视结构图完善**：继续补全建筑独立核心机芯矢量，并让建筑产物角标更清晰地呈现当前配方（见 [docs/design/03-visual-and-map.md](./docs/design/03-visual-and-map.md)）
 - [ ] **武陵外围资源带核查与建图**：实机核对武陵 5 座基地周边水体、酸液池与气井配额，后续支持在基地外围带绘制自然资源点与外置净水节点
 - [ ] **前端状态与交互打磨**
-  - 路由按需懒加载拆分首屏 bundle（`React.lazy`）
   - 为桌面端 `desktop/tauri.conf.json` 配置显式 CSP 策略
-  - 计划依赖树折叠键改为语义键（替代数组下标）、分析表列配置化、`simFrameBuffer` 升级为 `useSyncExternalStore`、`TopDownViewport` 增加初始化队列、统一路由来源至 `location.state`、补齐 Radix `Select` / `Tabs` 完整可访问性
+  - `gameStore` 按需进一步拆分存档 CRUD 与会话状态并消除单一 `actionBusy` 串扰
+  - 四张分析表列定义收口为 `Column[]` 配置
+  - 页面返回来源改用 React Router `location.state` 替代全局 `entryOrigin`；补齐 Radix `Select` / `Tabs` 完整键盘与无障碍语义；按需拆分偏大的 `SavesPage` / `BlueprintLibraryPage` 并统一 `AssetDetailDrawer` 命名
 
 ---
 
 ## 三、后端内核重构储备（低紧迫度）
 
-- [ ] **`aic-sim` 设备契约与记账收敛**：收口 `DeviceContract` 统一 `initial_items` 校验/初始化/恢复/传输，去掉贯穿 tick 的 `measure: bool`，收紧 `SimWorld` 公开可变字段并统一 `ValidationReport` 单一事实源
-- [ ] **`aic-planner` 求解与展示解耦**：拆分纯数值 `PlanSolution` 与中文 presenter，`EffectiveRules::build` 与 `single_pass` 拆为显式阶段，拆分 `GraphNodeKind::ExternalOrUnmet`
-- [ ] **测试夹具复用**：抽取共享建筑构造 builder 与类型化断言，减少 `mechanics.rs` 等大测试文件里的重复字面量
+- [ ] **`aic-sim` 设备契约与记账收敛**：用 `LedgerEvent` / `Meter` 取代贯穿 tick 的 `measure: bool`，收紧 `SimWorld` 公开可变字段并统一 `ValidationReport` 以 `issues` 为唯一事实源
+- [ ] **`aic-planner` 求解与展示解耦**：拆分纯数值 `PlanSolution`、类型化 `TreeDraft` 与中文 presenter，`EffectiveRules::build` 与 `single_pass` 拆为显式阶段，拆分 `GraphNodeKind::ExternalOrUnmet`
+- [ ] **`aic-blueprint` 与 `aic-data` 局部清理**：`capture` 改用 `Rect`、`StampOptions` 收敛为策略枚举；为 `aic-data` 配方表提供默认值构造辅助减少样板字段
+- [ ] **测试夹具复用**：抽取共享建筑构造 builder 与类型化断言，减少 `mechanics.rs` 等大测试文件里的重复字面量与中文文案耦合

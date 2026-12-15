@@ -29,7 +29,7 @@ just cli data regions
 # 运行内置毕业产线规划
 just cli plan plans/wuling_graduation.toml
 
-# 蓝图校验、终端预览与仿真（支持单文件、多文件、通配符选择器或目录 + --region）
+# 蓝图校验、终端预览与仿真（支持单文件、多文件、通配符选择器或目录，严格按蓝图内 intended 自动分地区运行）
 just cli bp check "blueprints/builtin/wuling_*.json"
 just cli bp preview "blueprints/builtin/wuling_*.json"
 just cli-release bp sim "blueprints/builtin/wuling_*.json" --duration 24h --save-out wuling_24h.save.json

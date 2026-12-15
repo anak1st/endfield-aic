@@ -1592,6 +1592,54 @@ fn initial_items_matter_validation_overflow_guard_and_save_version_check() {
         report.issues
     );
 
+    // Machine / ThermalGenerator / EnvironmentEmitter / Reactor 同样走统一 initial_items 接收契约
+    let mut bad_machine = place(BuildingId::RefiningUnit, [20, 6]);
+    bad_machine.initial_items.insert(ItemId::WaterClean, 5);
+    let mut bad_thermal = place(BuildingId::ThermalBank, [26, 6]);
+    bad_thermal.initial_items.insert(ItemId::AmethystOre, 5);
+    let mut bad_emitter = place(BuildingId::GasDispersingUnit, [32, 6]);
+    bad_emitter.initial_items.insert(ItemId::OriginiumOre, 5);
+    let mut bad_reactor = place(BuildingId::ReactorCrucible, [40, 6]);
+    bad_reactor.initial_items.insert(ItemId::Inergen, 5);
+    let contract_factory = BaseFactory {
+        buildings: vec![bad_machine, bad_thermal, bad_emitter, bad_reactor],
+        ..BaseFactory::default()
+    };
+    let contract_report =
+        factory_validate(wuling_city, &contract_factory).expect("统一预装契约校验不应返回 Err");
+    assert!(
+        contract_report
+            .issues
+            .iter()
+            .any(|e| e.message.contains("不接收预装原料")),
+        "精炼炉预装清水应被静态校验报错：{:?}",
+        contract_report.issues
+    );
+    assert!(
+        contract_report
+            .issues
+            .iter()
+            .any(|e| e.message.contains("仅允许预装合法燃料")),
+        "热能池预装非燃料应被静态校验报错：{:?}",
+        contract_report.issues
+    );
+    assert!(
+        contract_report
+            .issues
+            .iter()
+            .any(|e| e.message.contains("不接收预装环境气体")),
+        "气体散布机预装固态矿石应被静态校验报错：{:?}",
+        contract_report.issues
+    );
+    assert!(
+        contract_report
+            .issues
+            .iter()
+            .any(|e| e.message.contains("不接收预装流体/气体")),
+        "反应池预装非法气体应被静态校验报错：{:?}",
+        contract_report.issues
+    );
+
     // 编译入口默认执行静态校验，应直接拦截非法预装物料
     assert!(
         aic_sim::region_compile(RegionId::Wuling, &[(wuling_city, &factory)]).is_err(),
@@ -1649,5 +1697,89 @@ fn initial_items_matter_validation_overflow_guard_and_save_version_check() {
             aic_sim::SimError::UnsupportedSaveVersion { found: 999, .. }
         ),
         "应返回 UnsupportedSaveVersion 错误，实际：{err:?}"
+    );
+}
+
+#[test]
+fn machine_mode_slot_limits_and_thermal_bank_single_fuel_slot() {
+    let wuling_city = CATALOG.base(RegionId::Wuling, "city").unwrap();
+
+    let mut refining_normal = place(BuildingId::RefiningUnit, [6, 6]);
+    refining_normal.mode = Some(aic_data::BuildingMode::Normal);
+    let mut refining_liquid = place(BuildingId::RefiningUnit, [12, 6]);
+    refining_liquid.mode = Some(aic_data::BuildingMode::Liquid);
+    let forge = place(BuildingId::ForgeOfTheSky, [18, 6]);
+    let mut thermal = place(BuildingId::ThermalBank, [26, 6]);
+    thermal.initial_items.insert(ItemId::OriginiumOre, 30);
+    thermal.initial_items.insert(ItemId::BatteryWulingHc, 10);
+
+    let factory = BaseFactory {
+        buildings: vec![refining_normal, refining_liquid, forge, thermal],
+        ..BaseFactory::default()
+    };
+    let compiled = std::sync::Arc::new(
+        aic_sim::region_compile(RegionId::Wuling, &[(wuling_city, &factory)])
+            .expect("编译测试工厂应成功"),
+    );
+
+    // 1. 核对按模式推导的真实输入/输出槽数
+    match &compiled.devices[0].behavior {
+        aic_sim::compiler::DeviceBehavior::Machine {
+            max_solid_input_slots,
+            max_fluid_input_slots,
+            max_output_slots,
+            slot_cap,
+            ..
+        } => {
+            assert_eq!(*slot_cap, 50);
+            assert_eq!(
+                *max_solid_input_slots, 1,
+                "精炼炉基础模式只有 1 个固态输入槽"
+            );
+            assert_eq!(*max_fluid_input_slots, 0, "精炼炉基础模式无流体输入槽");
+            assert_eq!(*max_output_slots, 1, "精炼炉基础模式只有 1 个输出槽");
+        }
+        other => panic!("预期 Machine，实际：{other:?}"),
+    }
+    match &compiled.devices[1].behavior {
+        aic_sim::compiler::DeviceBehavior::Machine {
+            max_solid_input_slots,
+            max_fluid_input_slots,
+            max_output_slots,
+            ..
+        } => {
+            assert_eq!(*max_solid_input_slots, 1, "精炼炉液体模式有 1 个固态输入槽");
+            assert_eq!(*max_fluid_input_slots, 1, "精炼炉液体模式有 1 个流体输入槽");
+            assert_eq!(*max_output_slots, 2, "精炼炉液体模式有 2 个输出槽");
+        }
+        other => panic!("预期 Machine，实际：{other:?}"),
+    }
+
+    // 2. 热能池仅有 1 个燃料槽，初始化装入第一种燃料后不会再装入第二种燃料
+    let world = aic_sim::SimWorld::new(std::sync::Arc::clone(&compiled), SimOptions::default());
+    assert_eq!(
+        world.devices[3].inputs.slots.len(),
+        1,
+        "热能池仅有 1 个燃料槽，不能同时容纳两种燃料"
+    );
+
+    // 3. 天有洪炉（1 固态 + 1 液态输入槽）：固态与液态互不抢槽，单种上限均严格为 50
+    let mut buf = aic_sim::world::ItemBuffer::default();
+    assert!(buf.try_add_typed(ItemId::Carbon, 50, 50, 1, 1));
+    assert!(
+        !buf.try_add_typed(ItemId::Carbon, 1, 50, 1, 1),
+        "同种物品上限应严格为 50"
+    );
+    assert!(
+        !buf.try_add_typed(ItemId::CarbonStabilized, 1, 50, 1, 1),
+        "仅 1 个固态槽时不得装入第二种固态原料"
+    );
+    assert!(
+        buf.try_add_typed(ItemId::WaterClean, 50, 50, 1, 1),
+        "液态槽应独立容纳 50 清水"
+    );
+    assert!(
+        !buf.try_add_typed(ItemId::WaterClean, 1, 50, 1, 1),
+        "液态单槽上限同样为 50"
     );
 }

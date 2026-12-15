@@ -6,8 +6,7 @@ use aic_data::{CATALOG, ItemId, discrete_output_branches};
 
 use crate::compiler::DeviceBehavior;
 use crate::world::{
-    CONDUIT_BUFFER_CAP, CONDUIT_MAX_SLOTS, MAX_COLD_START_BLACKOUT_TICKS, PERIOD_10S_TICKS,
-    PowerMode, SimWorld,
+    CONDUIT_BUFFER_CAP, MAX_COLD_START_BLACKOUT_TICKS, PERIOD_10S_TICKS, PowerMode, SimWorld,
 };
 
 /// 执行前置结算：电网校验、资源补给、暗管传输、物流冷却刷新、配方到期结算与反应池阻塞清槽。
@@ -91,23 +90,18 @@ fn transfer_conduits(world: &mut SimWorld, measure: bool) {
             let current = world.devices[dev_idx].inputs.count(item);
             let want = max_in.min(CONDUIT_BUFFER_CAP.saturating_sub(current));
             if want == 0
-                || !world.devices[dev_idx].inputs.can_add(
-                    item,
-                    1,
-                    CONDUIT_BUFFER_CAP,
-                    CONDUIT_MAX_SLOTS,
-                )
+                || !world.devices[dev_idx]
+                    .inputs
+                    .can_add_single(item, 1, CONDUIT_BUFFER_CAP)
             {
                 continue;
             }
             let granted = take_external_resource(world, item, want);
             if granted > 0 {
-                let added = world.devices[dev_idx].inputs.try_add(
-                    item,
-                    granted,
-                    CONDUIT_BUFFER_CAP,
-                    CONDUIT_MAX_SLOTS,
-                );
+                let added =
+                    world.devices[dev_idx]
+                        .inputs
+                        .try_add_single(item, granted, CONDUIT_BUFFER_CAP);
                 debug_assert!(added, "外部供料已预检容量却写入失败");
                 if added && measure {
                     let idx = item.index();
@@ -127,21 +121,18 @@ fn transfer_conduits(world: &mut SimWorld, measure: bool) {
                 .iter()
                 .find(|&&(it, c)| {
                     c > 0
-                        && world.devices[link.outlet_device].inputs.can_add(
+                        && world.devices[link.outlet_device].inputs.can_add_single(
                             it,
                             1,
                             CONDUIT_BUFFER_CAP,
-                            CONDUIT_MAX_SLOTS,
                         )
                 })
                 .map(|&(it, _)| it);
             let Some(item) = candidate else { break };
-            if world.devices[link.outlet_device].inputs.try_add(
-                item,
-                1,
-                CONDUIT_BUFFER_CAP,
-                CONDUIT_MAX_SLOTS,
-            ) {
+            if world.devices[link.outlet_device]
+                .inputs
+                .try_add_single(item, 1, CONDUIT_BUFFER_CAP)
+            {
                 world.devices[link.inlet_device].inputs.remove(item, 1);
                 moved += 1;
             } else {

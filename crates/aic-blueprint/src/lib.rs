@@ -21,6 +21,4 @@ pub use model::{
     Placement, StashRequirement, is_protocol_core,
 };
 pub use ops::StampOptions;
-pub use scenario::{
-    LoadedRegionBlueprints, load_region_blueprints, load_region_blueprints_from_specs,
-};
+pub use scenario::{LoadedRegionBlueprints, load_blueprints_by_region, load_region_from_dir};

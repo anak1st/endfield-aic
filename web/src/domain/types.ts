@@ -88,7 +88,7 @@ export type BuildingRole =
   | 'extractor'
   | 'virtual_formation'
   | { logistics: { channel: PortKind; kind: LogisticsKind } }
-  | { machine: { slot_cap: number; max_input_slots: number; max_output_slots: number } }
+  | { machine: { slot_cap: number } }
   | { reactor: { slot_cap: number; max_channels: number; auto_clear_blocked_channels: number | null } }
   | { thermal_generator: { slot_cap: number } }
   | { environment_emitter: { planning_capacity: number; default_maintenance_recipe: string } }

@@ -13,14 +13,10 @@ use crate::factory::BaseFactory;
 use crate::save::restore::capture_world_snapshot;
 use crate::save::{RegionSave, SAVE_FORMAT_VERSION};
 
-/// 暗管端点的流体/气体缓冲容量（对齐实机规则：单端缓存 500）。
+/// 暗管端点的流体/气体缓冲容量（对齐实机规则：单槽缓存 500）。
 pub const CONDUIT_BUFFER_CAP: u32 = 500;
-/// 暗管端点可同时缓存的流体/气体种类数（对齐实机规则：仅支持 1 种，运行、外部供料与存档恢复共用）。
-pub const CONDUIT_MAX_SLOTS: usize = 1;
 /// 激活口（转化机与环境发射器）专用缓冲容量（单槽上限 5 件）。
 pub const ACTIVATION_BUFFER_CAP: u32 = 5;
-/// 激活口专用缓冲可容纳的物品种类数（仅 1 种）。
-pub const ACTIVATION_MAX_SLOTS: usize = 1;
 /// 激活口并行 10s 消耗通道数（至少 1 路维持 6/min 激活，不限速时满载 5 路空烧至 30/min）。
 pub const ACTIVATION_MAX_CHANNELS: usize = 5;
 /// 2Hz 固定步长下的每秒 tick 数。
@@ -191,6 +187,54 @@ impl ItemBuffer {
             }
         }
         self.slots.len() + new_distinct <= max_distinct
+    }
+
+    /// 预检单槽缓存（仅允许 1 种物品、上限 `cap`）能否写入。
+    pub fn can_add_single(&self, item: ItemId, amount: u32, cap: u32) -> bool {
+        self.can_add(item, amount, cap, 1)
+    }
+
+    /// 按单槽缓存（仅允许 1 种物品、上限 `cap`）尝试写入。
+    pub fn try_add_single(&mut self, item: ItemId, amount: u32, cap: u32) -> bool {
+        self.try_add(item, amount, cap, 1)
+    }
+
+    /// 按“固态/非固态分通道槽位数 + 单物品上限 `cap_per_item`”尝试存入常规设备输入缓存。
+    ///
+    /// 同种物品无论接入多少传送带或管道，均合并在同一槽内且上限恒为 `cap_per_item`；
+    /// 新增物品种类受其对应物态槽位上限约束（如 1 固态槽 + 1 流体槽互不抢占）。
+    pub fn try_add_typed(
+        &mut self,
+        item: ItemId,
+        amount: u32,
+        cap_per_item: u32,
+        max_solid_slots: usize,
+        max_fluid_slots: usize,
+    ) -> bool {
+        if let Some((_, c)) = self.slots.iter_mut().find(|(id, _)| *id == item) {
+            if *c + amount > cap_per_item {
+                return false;
+            }
+            *c += amount;
+            true
+        } else {
+            let is_solid = CATALOG.item(item).form.is_solid();
+            let used = self
+                .slots
+                .iter()
+                .filter(|(id, _)| CATALOG.item(*id).form.is_solid() == is_solid)
+                .count();
+            let limit = if is_solid {
+                max_solid_slots
+            } else {
+                max_fluid_slots
+            };
+            if used >= limit || amount > cap_per_item {
+                return false;
+            }
+            self.slots.push((item, amount));
+            true
+        }
     }
 
     /// 按“每格最多堆叠 `slot_cap`、总格数不超过 `max_slots`、每种物品独占 1 格”尝试存入。
@@ -508,10 +552,17 @@ impl SimWorld {
                         DeviceBehavior::Machine {
                             accepted_inputs,
                             slot_cap,
-                            max_input_slots,
+                            max_solid_input_slots,
+                            max_fluid_input_slots,
                             ..
                         } if accepted_inputs[item.index()] => {
-                            st.inputs.try_add(item, count, *slot_cap, *max_input_slots);
+                            st.inputs.try_add_typed(
+                                item,
+                                count,
+                                *slot_cap,
+                                *max_solid_input_slots,
+                                *max_fluid_input_slots,
+                            );
                         }
                         DeviceBehavior::Reactor {
                             accepted_pipe_inputs,
@@ -528,17 +579,13 @@ impl SimWorld {
                             slot_cap,
                             ..
                         } if accepted_fuels[item.index()] => {
-                            st.inputs.try_add(item, count, *slot_cap, 4);
+                            st.inputs.try_add_single(item, count, *slot_cap);
                         }
                         DeviceBehavior::EnvironmentEmitter { accepted_gases, .. }
                             if accepted_gases[item.index()] =>
                         {
-                            st.activation.try_add(
-                                item,
-                                count,
-                                ACTIVATION_BUFFER_CAP,
-                                ACTIVATION_MAX_SLOTS,
-                            );
+                            st.activation
+                                .try_add_single(item, count, ACTIVATION_BUFFER_CAP);
                         }
                         _ => {}
                     }

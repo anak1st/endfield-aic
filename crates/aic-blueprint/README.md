@@ -19,7 +19,7 @@
 - **几何**：包围盒（`bounds`）、左上角归一化（`normalize`）、0/90/180/270° 旋转（`rotate_cw`）、BOM 汇总（`bom`）。
 - **落位**：`stamp` 只写摆放本体；`stamp_with_options` 在提交前原子完成坐标与引用校验，可按选项应用启动要求；`to_factory` 生成空白基地；`to_test_factory` 额外应用启动要求，供 CLI 测试与种子存档使用。
 - **提取**：`capture` 框选、`from_factory` 整基地提取，建筑上的预装与对外接口会被剥离到 `requirements`（同一选区出现多个协议核心时显式报错）。
-- **种子装配（`scenario`）**：支持单文件、多文件、跨平台通配符选择器（如 `blueprints/builtin/wuling_*.json`）与地区目录加载，按基地顺序排序并校验无跨区/重复基地冲突后装配为 `RegionSave`；这一层处理基地身份，蓝图文档本身不关心自己会被放进哪个基地。
+- **种子装配（`scenario`）**：支持单文件、多文件、跨平台通配符选择器（如 `blueprints/builtin/wuling_*.json`）与目录加载，严格按文件内 `requirements.intended` 自动分地区排序并校验无重复基地后装配为 `RegionSave`（不从文件名或目录名猜测目标地区/基地）。
 
 ## 目录结构
 

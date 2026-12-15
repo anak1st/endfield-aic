@@ -22,7 +22,7 @@ cargo run -p aic-cli -- plan plans/valley_iv_graduation.toml
 cargo run -p aic-cli -- plan plans/wuling_graduation.toml
 
 # 3. 蓝图插件工具：静态校验、终端逐张预览、导出初始存档与一键验厂（短别名 bp）
-#    支持传入单个或多个 JSON 文件、通配符选择器（如 "blueprints/builtin/wuling_*.json"）或目录 + --region
+#    支持传入单个或多个 JSON 文件、通配符选择器（如 "blueprints/builtin/wuling_*.json"）或目录（如 blueprints/builtin，按 intended 自动分地区运行）
 cargo run -p aic-cli -- blueprint check "blueprints/builtin/wuling_*.json"
 cargo run -p aic-cli -- bp preview "blueprints/builtin/wuling_*.json"             # 含管道基地默认自动分出地面层 + 高架管道层两张独立图
 cargo run -p aic-cli -- bp preview blueprints/builtin/wuling_city.json --layer power

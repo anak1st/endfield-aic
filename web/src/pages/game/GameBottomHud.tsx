@@ -6,9 +6,14 @@
  */
 
 import { Crosshair } from 'lucide-react';
+import { useSyncExternalStore } from 'react';
 import { itemIconUrl } from '@/domain/catalog';
 import { ITEM_MAP, REGION_MAP } from '@/domain/catalogData';
-import { findCellItemsAt } from '@/domain/simBuffer';
+import {
+  findCellItemsAt,
+  getSimFrameBufferVersion,
+  subscribeSimFrameBuffer,
+} from '@/domain/simBuffer';
 import type { HoverInfo } from '@/domain/types';
 import { LayerVisibilityPopover } from '@/features/canvas/LayerVisibilityPopover';
 import { useGameStore } from '@/store/gameStore';
@@ -28,13 +33,12 @@ export function GameBottomHud({ zoomPercent, hover }: GameBottomHudProps) {
   const viewZone = useGameStore((s) => s.viewZone);
   const layers = useGameStore((s) => s.layers);
   const inTransitCount = useGameStore((s) => s.inTransitCount);
-  const tick = useGameStore((s) => s.tick);
   const toggleLayer = useGameStore((s) => s.toggleLayer);
   const setLayers = useGameStore((s) => s.setLayers);
   const requestFit = useGameStore((s) => s.requestFit);
 
-  // 订阅 tick 确保悬停固定格时随 2Hz 推进刷新格内物品名称
-  void tick;
+  // 通过 external store 订阅缓冲区版本号，仅在悬停格需要展示实时在途物品时刷新读数
+  useSyncExternalStore(subscribeSimFrameBuffer, getSimFrameBufferVersion);
 
   const supportsPipes = viewRegion
     ? (REGION_MAP.get(viewRegion)?.supports_pipes ?? true)

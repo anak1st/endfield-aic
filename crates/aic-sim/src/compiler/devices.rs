@@ -243,16 +243,14 @@ fn compile_device_behavior(
                     .map(usize::from),
             }
         }
-        BuildingRole::Machine {
-            slot_cap,
-            max_input_slots,
-            max_output_slots,
-        } => {
+        BuildingRole::Machine { slot_cap } => {
             let candidate_recipes = recipes_for_device(b.kind, mode);
             if candidate_recipes.is_empty() {
                 DeviceBehavior::Passive
             } else {
                 let accepted_inputs = input_whitelist(&candidate_recipes);
+                let (max_solid_input_slots, max_fluid_input_slots, max_output_slots) =
+                    derive_machine_slot_limits(&candidate_recipes);
                 let activation = candidate_recipes.iter().find_map(|&rid| {
                     let r = CATALOG.recipe(rid);
                     r.activation_inputs.first().map(|a| {
@@ -267,8 +265,9 @@ fn compile_device_behavior(
                     activation,
                     covering_emitters: Vec::new(),
                     slot_cap,
-                    max_input_slots: usize::from(max_input_slots),
-                    max_output_slots: usize::from(max_output_slots),
+                    max_solid_input_slots,
+                    max_fluid_input_slots,
+                    max_output_slots,
                 }
             }
         }
@@ -315,6 +314,42 @@ fn maintenance_recipes_for_device(kind: BuildingId, mode: BuildingMode) -> Vec<R
         .collect()
 }
 
+/// 根据设备当前运行模式下的候选配方集，推导真实的固态输入槽数、流体/气体输入槽数与输出槽数。
+fn derive_machine_slot_limits(recipes: &[RecipeId]) -> (usize, usize, usize) {
+    let mut max_solid_in = 0usize;
+    let mut max_fluid_in = 0usize;
+    let mut max_out = 0usize;
+
+    for &rid in recipes {
+        let r = CATALOG.recipe(rid);
+        let solid_in = r
+            .inputs
+            .iter()
+            .filter(|i| CATALOG.item(i.item).form.is_solid())
+            .count();
+        let fluid_in = r.inputs.len().saturating_sub(solid_in);
+        max_solid_in = max_solid_in.max(solid_in);
+        max_fluid_in = max_fluid_in.max(fluid_in);
+
+        let mut distinct_out = Vec::new();
+        for o in r.outputs {
+            if !distinct_out.contains(&o.item) {
+                distinct_out.push(o.item);
+            }
+        }
+        for branch in aic_data::discrete_output_branches(rid) {
+            for o in branch.outputs {
+                if !distinct_out.contains(&o.item) {
+                    distinct_out.push(o.item);
+                }
+            }
+        }
+        max_out = max_out.max(distinct_out.len());
+    }
+
+    (max_solid_in, max_fluid_in, max_out)
+}
+
 /// 根据候选配方列表汇总允许送入设备的原料白名单位图。
 fn input_whitelist(recipes: &[RecipeId]) -> [bool; ItemId::COUNT] {
     let mut mask = [false; ItemId::COUNT];
@@ -324,6 +359,81 @@ fn input_whitelist(recipes: &[RecipeId]) -> [bool; ItemId::COUNT] {
         }
     }
     mask
+}
+
+/// 统一校验单条 `initial_items` 预装物料是否符合该建筑及运行模式的接收契约。
+///
+/// 静态校验与 `SimWorld::new` 编译白名单共享本套规则，确保校验通过的预装物料不会在初始化阶段被静默丢弃。
+pub fn check_initial_item_acceptance(
+    def: &BuildingDef,
+    mode: Option<BuildingMode>,
+    item: ItemId,
+) -> Result<(), String> {
+    let resolved_mode = mode.unwrap_or_else(|| def.default_mode());
+    let item_def = CATALOG.item(item);
+    match def.role {
+        BuildingRole::Warehouse(WarehouseRole::Stash { .. } | WarehouseRole::Tank { .. }) => {
+            if let Some(accepted_matter) = stash_accepted_matter(def)
+                && item_def.matter() != accepted_matter
+            {
+                let matter_label = match accepted_matter {
+                    ItemMatter::Solid => "固态",
+                    ItemMatter::Liquid => "液态",
+                    ItemMatter::Gas => "气态",
+                };
+                return Err(format!(
+                    "仅允许预装{matter_label}物品，不支持「{}」",
+                    item_def.name
+                ));
+            }
+            Ok(())
+        }
+        BuildingRole::Machine { .. } => {
+            let recipes = recipes_for_device(def.id, resolved_mode);
+            let accepted = input_whitelist(&recipes);
+            if !accepted[item.index()] {
+                return Err(format!(
+                    "在当前运行模式下不接收预装原料「{}」",
+                    item_def.name
+                ));
+            }
+            Ok(())
+        }
+        BuildingRole::Reactor { .. } => {
+            if item_def.form.is_solid() {
+                return Ok(());
+            }
+            let recipes = recipes_for_device(def.id, resolved_mode);
+            let accepted_pipe = input_whitelist(&recipes);
+            if !accepted_pipe[item.index()] {
+                return Err(format!(
+                    "在当前运行模式下不接收预装流体/气体「{}」",
+                    item_def.name
+                ));
+            }
+            Ok(())
+        }
+        BuildingRole::ThermalGenerator { .. } => {
+            let recipes = recipes_for_device(def.id, resolved_mode);
+            let accepted_fuels = input_whitelist(&recipes);
+            if !accepted_fuels[item.index()] {
+                return Err(format!("仅允许预装合法燃料，不支持「{}」", item_def.name));
+            }
+            Ok(())
+        }
+        BuildingRole::EnvironmentEmitter { .. } => {
+            let recipes = maintenance_recipes_for_device(def.id, resolved_mode);
+            let accepted_gases = input_whitelist(&recipes);
+            if !accepted_gases[item.index()] {
+                return Err(format!(
+                    "在当前运行模式下不接收预装环境气体「{}」",
+                    item_def.name
+                ));
+            }
+            Ok(())
+        }
+        _ => Err("不支持预装启动物料（initial_items）".to_string()),
+    }
 }
 
 /// 根据端口流向、端口槽位名与建筑分口配置解析该输出口的物品过滤项。

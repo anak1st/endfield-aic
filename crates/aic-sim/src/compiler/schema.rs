@@ -145,11 +145,13 @@ pub enum DeviceBehavior {
         activation: Option<(ItemId, u32)>,
         /// 空间上覆盖该设备的环境发射器设备索引列表。
         covering_emitters: Vec<usize>,
-        /// 单槽最大堆叠数量。
+        /// 单槽最大堆叠数量（固态/液态/气态均为 50）。
         slot_cap: u32,
-        /// 输入缓存最大独立物品槽数。
-        max_input_slots: usize,
-        /// 输出缓存最大独立物品槽数。
+        /// 当前模式下输入缓存允许的固态原料槽位数。
+        max_solid_input_slots: usize,
+        /// 当前模式下输入缓存允许的液态/气态原料槽位数。
+        max_fluid_input_slots: usize,
+        /// 当前模式下输出缓存允许的独立产物槽位数。
         max_output_slots: usize,
     },
     /// 共享缓存多通道反应设备（传送带入口接受任意固态物品；多通道输出阻塞时可触发自动清槽）。

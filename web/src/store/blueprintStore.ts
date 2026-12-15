@@ -50,8 +50,8 @@ function resolvePreviewBaseDef(detail: BlueprintDetailResponse): {
     (detail.preview_factory.pipes?.length ?? 0) > 0 ||
     (detail.preview_factory.conduits?.length ?? 0) > 0;
   const intendedSupportsPipes = intended
-    ? (REGION_MAP.get(intended.region)?.supports_pipes ?? true)
-    : true;
+    ? REGION_MAP.get(intended.region)?.supports_pipes
+    : undefined;
   return {
     baseDef: {
       region: intended?.region ?? 'generic',
@@ -68,7 +68,7 @@ function resolvePreviewBaseDef(detail: BlueprintDetailResponse): {
       },
       building_limits: [],
     },
-    supportsPipes: intendedSupportsPipes || hasPipes,
+    supportsPipes: hasPipes || (intendedSupportsPipes ?? true),
   };
 }
 
@@ -108,6 +108,7 @@ interface BlueprintState {
 }
 
 let listPromise: Promise<BlueprintSummary[]> | null = null;
+let listSequence = 0;
 let loadSequence = 0;
 
 export const useBlueprintStore = create<BlueprintState>((set, get) => ({
@@ -130,6 +131,7 @@ export const useBlueprintStore = create<BlueprintState>((set, get) => ({
   loadBlueprints: async (force = false) => {
     if (force) {
       listPromise = null;
+      listSequence += 1;
       loadSequence += 1;
       set({
         detailCache: {},
@@ -141,14 +143,19 @@ export const useBlueprintStore = create<BlueprintState>((set, get) => ({
         listError: null,
         detailError: null,
       });
-    } else if (get().entries.length > 0) {
+    } else if (get().entries.length > 0 && !listPromise) {
       return true;
     }
 
+    const seq = listPromise ? listSequence : ++listSequence;
+    const inflight = (listPromise ??= fetchBlueprintList());
     set({ listLoading: true, listError: null });
-    listPromise ??= fetchBlueprintList();
     try {
-      const entries = await listPromise;
+      const entries = await inflight;
+      if (seq !== listSequence) {
+        return false;
+      }
+      listPromise = null;
       set({
         entries,
         listLoading: false,
@@ -156,6 +163,9 @@ export const useBlueprintStore = create<BlueprintState>((set, get) => ({
       });
       return true;
     } catch (err) {
+      if (seq !== listSequence) {
+        return false;
+      }
       listPromise = null;
       set({
         listLoading: false,

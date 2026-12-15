@@ -7,7 +7,9 @@ import type { SessionSnapshot, SimFrame } from '@/domain/gameTypes';
 import {
   clearSimFrameBuffer,
   findCellItemsAt,
+  getSimFrameBufferVersion,
   simFrameBuffer,
+  subscribeSimFrameBuffer,
 } from '@/domain/simBuffer';
 import { formatWorldClock, useGameStore } from '@/store/gameStore';
 
@@ -99,6 +101,9 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
 
   it('收到 snapshot 与 frame 后正确展开画布布局并写入高频帧缓冲', () => {
     const store = useGameStore.getState();
+    const onBufferChange = vi.fn();
+    const unsubscribe = subscribeSimFrameBuffer(onBufferChange);
+    const v0 = getSimFrameBufferVersion();
     store.applyServerMessage({ type: 'snapshot', ...makeSnapshot() });
 
     let state = useGameStore.getState();
@@ -108,6 +113,9 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
     expect(state.topology).not.toBeNull();
 
     store.applyServerMessage({ type: 'frame', ...makeFrame() });
+    expect(onBufferChange).toHaveBeenCalledTimes(1);
+    expect(getSimFrameBufferVersion()).toBe(v0 + 1);
+    unsubscribe();
     state = useGameStore.getState();
     expect(state.tick).toBe(24);
     expect(state.speed).toBe(2);

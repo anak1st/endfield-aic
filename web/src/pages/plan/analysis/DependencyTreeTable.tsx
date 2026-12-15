@@ -77,6 +77,21 @@ interface FlatTreeRow {
   isFlashed?: boolean;
 }
 
+/** 为同一父节点下的子列表生成稳定语义折叠键，避免树结构变化时按数组下标错位折叠。 */
+export function buildSemanticTreeKeys(
+  nodes: TreeNode[],
+  parentKey = '',
+): string[] {
+  const counts = new Map<string, number>();
+  return nodes.map((node) => {
+    const base = `${node.kind}:${node.item ?? node.label}:${node.recipe ?? node.building ?? ''}`;
+    const seen = counts.get(base) ?? 0;
+    counts.set(base, seen + 1);
+    const segment = seen === 0 ? base : `${base}#${seen}`;
+    return parentKey ? `${parentKey}/${segment}` : segment;
+  });
+}
+
 export function DependencyTreeTable({
   sections,
   collapsed,
@@ -106,6 +121,19 @@ export function DependencyTreeTable({
   onSelectRecipe: (itemId: string, recipeId: string) => void;
   onToggleExternal: (itemId: string) => void;
 }) {
+  const orderedRoots = [
+    ...sections.targets,
+    ...sections.shared,
+    ...sections.env,
+  ].sort((a, b) => a.rootIdx - b.rootIdx);
+  const rootKeyByIdx = new Map<number, string>();
+  const computedRootKeys = buildSemanticTreeKeys(
+    orderedRoots.map((entry) => entry.root),
+  );
+  orderedRoots.forEach((entry, idx) => {
+    rootKeyByIdx.set(entry.rootIdx, computedRootKeys[idx]);
+  });
+
   const groups = [
     { key: 'targets', title: '目标产线', items: sections.targets },
     { key: 'shared', title: '共享中间产物', items: sections.shared },
@@ -182,10 +210,11 @@ export function DependencyTreeTable({
               if (hasChildren && !collapsed.has(pathKey)) {
                 const nextAncestors =
                   depth === 0 ? [] : [...ancestorHasNext, !isLast];
+                const childKeys = buildSemanticTreeKeys(n.children, pathKey);
                 n.children.forEach((child, idx) =>
                   walk(
                     child,
-                    `${pathKey}.${idx}`,
+                    childKeys[idx],
                     depth + 1,
                     nextAncestors,
                     idx === n.children.length - 1,
@@ -193,7 +222,7 @@ export function DependencyTreeTable({
                 );
               }
             };
-            walk(root, String(rootIdx), 0, [], true);
+            walk(root, rootKeyByIdx.get(rootIdx) ?? String(rootIdx), 0, [], true);
           }
 
           return (

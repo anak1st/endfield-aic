@@ -504,7 +504,26 @@ export function TopDownViewport(props: BaseViewportProps) {
       refreshUprightTexts();
       rebuildOverlay();
       updateHoverOverlay();
-      fitView(false);
+      // 初始化完成时对齐当前最新 viewRotation，并补执行初始化窗口内排队到达的相机指令
+      const initRect = host.getBoundingClientRect();
+      if (initRect.width > 0 && initRect.height > 0) {
+        applyCamera(
+          fitCamera(
+            initRect.width,
+            initRect.height,
+            propsRef.current.layout,
+            propsRef.current.viewRotation,
+          ),
+        );
+        userMovedCameraRef.current = false;
+      } else {
+        fitView(false);
+      }
+      const queued = pendingCameraRef.current;
+      if (queued) {
+        pendingCameraRef.current = null;
+        applyCameraCommand(queued);
+      }
     })();
 
     return () => {
@@ -563,10 +582,10 @@ export function TopDownViewport(props: BaseViewportProps) {
     }
   };
 
-  // 4. 响应外部相机聚焦 / 归位指令
+  // 4. 响应外部相机聚焦 / 归位指令（渲染器未就绪或旋转过渡中均排队等待，避免静默丢弃）
   useEffect(() => {
     if (!cameraCommand) return;
-    if (animatingRef.current) {
+    if (!cameraRef.current || animatingRef.current) {
       pendingCameraRef.current = cameraCommand;
       return;
     }
