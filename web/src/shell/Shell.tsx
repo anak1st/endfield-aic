@@ -44,6 +44,9 @@ export function Shell() {
   const gamePaused = useGameStore((s) => s.paused);
   const setGamePlayback = useGameStore((s) => s.setPlayback);
   const requestGameFit = useGameStore((s) => s.requestFit);
+  const connectGame = useGameStore((s) => s.connect);
+  const disconnectGame = useGameStore((s) => s.disconnect);
+  const refreshSaves = useGameStore((s) => s.refreshSaves);
 
   const overlayDepth = useEntityNavStore((s) => s.stack.length);
   const popEntity = useEntityNavStore((s) => s.pop);
@@ -53,6 +56,22 @@ export function Shell() {
   const entryOrigin = useOverlayStore((s) => s.entryOrigin);
   const openMenu = useOverlayStore((s) => s.openMenu);
   const closeMenu = useOverlayStore((s) => s.closeMenu);
+
+  // 全站常驻实时会话连接与本地存档概览，切换存档/蓝图/图鉴页时不重复握手
+  useEffect(() => {
+    connectGame();
+    void refreshSaves();
+    return () => {
+      disconnectGame();
+    };
+  }, [connectGame, disconnectGame, refreshSaves]);
+
+  // 退出游戏局后若 ESC 菜单仍开启，自动收口回到干净的开始界面
+  useEffect(() => {
+    if (!gameSession && menuOpen) {
+      closeMenu();
+    }
+  }, [gameSession, menuOpen, closeMenu]);
 
   // 路由变化时收口弹窗；离开主舞台时关闭主菜单（回到主舞台时保留由返回逻辑设定的菜单态）
   useEffect(() => {
@@ -86,13 +105,16 @@ export function Shell() {
             navigate(BLUEPRINTS_PATH);
           }
         } else if (routeKey === 'game') {
+          if (!gameSession) {
+            return;
+          }
           if (gameDrawer) {
             setGameDrawer(null);
           } else {
             openMenu();
           }
         } else {
-          if (shouldReturnToMenu(routeKey, entryOrigin)) {
+          if (gameSession && shouldReturnToMenu(routeKey, entryOrigin)) {
             openMenu();
           }
           navigate(GAME_PATH);

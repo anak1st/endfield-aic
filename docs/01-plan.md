@@ -70,7 +70,7 @@ aic-cli sim info|check|preview|run <存档> ...
 - `POST /api/plan`：多目标产线规划求解
 - `GET /api/data/status` 与 `POST /api/data/restore`：查询随包资源并覆盖恢复本地默认数据
 - `GET/POST /api/saves`、`GET/PATCH/DELETE /api/saves/{id}`、`DELETE /api/saves/{id}/snapshots/{snapshot_id}`：全游戏三层多存档与历史快照管理
-- `POST /api/session/{load,save,close}`：游戏会话生命周期（读档/回档、保存/另存、关局）
+- `POST /api/session/{load,save,close}`：游戏会话生命周期（加载存档、保存至当前存档、关局）
 - `WS /api/session/ws`：局内唯一实时双向通道（连接私有视角订阅 `subscribe`、播放/步进/仓库命令与有序 `ack` / `snapshot` / 2Hz `frame` 推送）
 - 静态游戏数据：构建期由 `aic-cli data export` 导出到 `web/src/generated/`，随前端一起打包
 

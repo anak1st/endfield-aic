@@ -1,23 +1,24 @@
 /**
- * 游戏主舞台顶部悬浮控制条（紧邻左上角 ESC 菜单按钮右侧）：
+ * 游戏主舞台顶部悬浮控制条：
  *
- * 承载存档名与一键保存、地区与基地切换、统一世界时钟、暂停/倍速/单步控制及实时电网功率。
+ * - 左侧：ESC 菜单按钮 + 地区切换 + 基地自定义下拉；
+ * - 右侧：实时电网功率置左（数字位数变化时仅向左伸缩，不导致右侧播放控制抖动）+ 暂停/倍速/单步控制。
  */
 
 import {
   AlertTriangle,
-  Archive,
-  Clock,
+  Menu,
   Pause,
   Play,
-  Save,
   SkipForward,
   WifiOff,
   Zap,
 } from 'lucide-react';
 import { REGIONS } from '@/domain/catalogData';
-import { formatWorldClock, useGameStore } from '@/store/gameStore';
+import { useGameStore } from '@/store/gameStore';
+import { useOverlayStore } from '@/store/overlayStore';
 import { Button } from '@/ui/Button';
+import { Select, type SelectOption } from '@/ui/Select';
 import { ToolbarDivider } from '@/ui/ToolbarDivider';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/Tooltip';
 import { cn } from '@/ui/cn';
@@ -26,72 +27,61 @@ import { Z_LAYER } from '@/ui/layers';
 const SPEED_OPTIONS: readonly (1 | 2 | 4)[] = [1, 2, 4];
 
 export function GameTopHud() {
+  const openMenu = useOverlayStore((s) => s.openMenu);
+
   const wsStatus = useGameStore((s) => s.wsStatus);
   const session = useGameStore((s) => s.session);
   const viewRegion = useGameStore((s) => s.viewRegion);
   const viewZone = useGameStore((s) => s.viewZone);
-  const worldSecs = useGameStore((s) => s.worldSecs);
   const paused = useGameStore((s) => s.paused);
   const speed = useGameStore((s) => s.speed);
-  const dirty = useGameStore((s) => s.dirty);
   const powerGenW = useGameStore((s) => s.powerGenW);
   const powerDemandW = useGameStore((s) => s.powerDemandW);
   const powerOutage = useGameStore((s) => s.powerOutage);
-  const actionBusy = useGameStore((s) => s.actionBusy);
 
   const selectView = useGameStore((s) => s.selectView);
   const setPlayback = useGameStore((s) => s.setPlayback);
   const stepTicks = useGameStore((s) => s.stepTicks);
-  const saveCurrent = useGameStore((s) => s.saveCurrent);
-  const toggleDrawer = useGameStore((s) => s.toggleDrawer);
 
   if (!session || !viewRegion || !viewZone) return null;
 
   const currentRegionSnap = session.regions[viewRegion];
   const currentRegionDef = REGIONS.find((r) => r.id === viewRegion);
 
+  const zoneOptions: SelectOption[] =
+    currentRegionSnap?.ordered_zones.map((zoneId) => {
+      const baseDef = currentRegionDef?.bases.find((b) => b.zone === zoneId);
+      return {
+        value: zoneId,
+        label: baseDef ? `${baseDef.zone_name} · ${baseDef.name}` : zoneId,
+      };
+    }) ?? [];
+
   return (
     <div
-      className={`pointer-events-none fixed left-[118px] right-4 top-2.5 ${Z_LAYER.HUD} flex flex-wrap items-center justify-between gap-2`}
+      className={`pointer-events-none fixed inset-x-4 top-2.5 ${Z_LAYER.HUD} flex flex-wrap items-center justify-between gap-2`}
     >
-      {/* 左侧组合：存档名 + 地区/基地切换 */}
-      <div className="pointer-events-auto flex h-7 items-center gap-1.5 rounded-[2px] border border-border bg-card/95 px-2 shadow-sm backdrop-blur-xs">
+      {/* 左侧组合：ESC 菜单按钮 + 地区与基地切换 */}
+      <div className="pointer-events-auto flex items-center gap-2">
         <button
           type="button"
-          onClick={() => toggleDrawer('saves')}
-          title="打开多存档与时间线回档"
-          className="flex items-center gap-1.5 text-xs font-medium text-foreground transition-colors hover:text-foreground/75 cursor-pointer"
+          onClick={openMenu}
+          title="打开主菜单 (ESC)"
+          className="group relative flex h-7 shrink-0 items-center gap-2 rounded-[2px] border border-border bg-card/95 px-2.5 text-xs font-medium text-foreground shadow-sm backdrop-blur-xs transition-colors hover:border-foreground/60 hover:bg-card cursor-pointer"
         >
-          <Archive className="h-3.5 w-3.5 text-muted-foreground" />
-          <span className="max-w-[140px] truncate">{session.save_name}</span>
-          {dirty && (
-            <span
-              title="有未保存进度"
-              className="h-1.5 w-1.5 rounded-full bg-signal ring-1 ring-foreground/30"
-            />
-          )}
+          <span className="absolute inset-y-0 left-0 w-[2px] bg-transparent transition-colors group-hover:bg-signal" />
+          <Menu className="h-3.5 w-3.5 text-muted-foreground transition-colors group-hover:text-foreground" />
+          <span className="font-mono text-2xs font-semibold leading-none tracking-wider">
+            ESC
+          </span>
+          <span aria-hidden className="h-3 w-px bg-border" />
+          <span className="text-xs leading-none text-muted-foreground transition-colors group-hover:text-foreground">
+            菜单
+          </span>
         </button>
 
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              size="icon"
-              variant="ghost"
-              disabled={actionBusy}
-              aria-label="保存当前进度"
-              className="h-5 w-5"
-              onClick={() => void saveCurrent()}
-            >
-              <Save className="h-3 w-3" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>保存新时间线快照</TooltipContent>
-        </Tooltip>
-
-        <ToolbarDivider />
-
         {/* 地区切换（四号谷地 / 武陵） */}
-        <div className="flex items-center gap-0.5">
+        <div className="flex h-7 items-center gap-0.5 rounded-[2px] border border-border bg-card/95 px-1 shadow-sm backdrop-blur-xs">
           {REGIONS.map((reg) => {
             const active = reg.id === viewRegion;
             return (
@@ -112,40 +102,45 @@ export function GameTopHud() {
           })}
         </div>
 
-        {/* 基地选择 */}
-        {currentRegionSnap && currentRegionSnap.ordered_zones.length > 0 && (
-          <>
-            <ToolbarDivider />
-            <select
-              aria-label="切换基地"
-              value={viewZone}
-              onChange={(e) => selectView(viewRegion, e.target.value)}
-              className="h-5 rounded-[2px] bg-transparent pr-1 text-2xs font-medium text-foreground focus:outline-none cursor-pointer"
-            >
-              {currentRegionSnap.ordered_zones.map((zoneId) => {
-                const baseDef = currentRegionDef?.bases.find(
-                  (b) => b.zone === zoneId,
-                );
-                const label = baseDef
-                  ? `${baseDef.zone_name} · ${baseDef.name}`
-                  : zoneId;
-                return (
-                  <option key={zoneId} value={zoneId}>
-                    {label}
-                  </option>
-                );
-              })}
-            </select>
-          </>
+        {/* 基地切换（使用统一自定义下拉组件） */}
+        {zoneOptions.length > 0 && (
+          <Select
+            value={viewZone}
+            options={zoneOptions}
+            onValueChange={(nextZone) => selectView(viewRegion, nextZone)}
+            className="bg-card/95 shadow-sm backdrop-blur-xs"
+          />
         )}
       </div>
 
-      {/* 右侧组合：世界时钟 + 播放控制 + 电网功率 + 断线指示 */}
+      {/* 右侧组合：断线提示 + 实时电网功率（放左侧防右端播放控件抖动） + 播放控制 */}
       <div className="pointer-events-auto flex h-7 items-center gap-1.5 rounded-[2px] border border-border bg-card/95 px-2 shadow-sm backdrop-blur-xs">
-        {/* 世界时钟 */}
-        <div className="flex items-center gap-1 font-mono text-2xs text-foreground">
-          <Clock className="h-3 w-3 text-muted-foreground" />
-          <span>{formatWorldClock(worldSecs)}</span>
+        {wsStatus !== 'connected' && (
+          <>
+            <span className="flex items-center gap-1 font-mono text-3xs text-amber-700">
+              <WifiOff className="h-3 w-3" />
+              {wsStatus === 'reconnecting' ? '重连中' : '连接中'}
+            </span>
+            <ToolbarDivider />
+          </>
+        )}
+
+        {/* 电网功率读数：位于最左，数字位数变化仅向左伸展，锚定右侧播放按钮不位移 */}
+        <div
+          className={cn(
+            'flex min-w-[104px] items-center justify-end gap-1 font-mono text-2xs',
+            powerOutage ? 'font-semibold text-destructive' : 'text-foreground',
+          )}
+          title={powerOutage ? '当前地区发电不足' : '发电 / 耗电'}
+        >
+          {powerOutage ? (
+            <AlertTriangle className="h-3 w-3 shrink-0" />
+          ) : (
+            <Zap className="h-3 w-3 shrink-0 text-amber-600" />
+          )}
+          <span>
+            {powerGenW} / {powerDemandW} W
+          </span>
         </div>
 
         <ToolbarDivider />
@@ -156,7 +151,7 @@ export function GameTopHud() {
             <Button
               size="icon"
               variant={paused ? 'default' : 'ghost'}
-              aria-label={paused ? '继续仿真' : '暂停仿真'}
+              aria-label={paused ? '继续' : '暂停'}
               className="h-5 w-5"
               onClick={() => void setPlayback(!paused)}
             >
@@ -167,7 +162,9 @@ export function GameTopHud() {
               )}
             </Button>
           </TooltipTrigger>
-          <TooltipContent>{paused ? '继续 (Space)' : '暂停 (Space)'}</TooltipContent>
+          <TooltipContent>
+            {paused ? '继续 (Space)' : '暂停 (Space)'}
+          </TooltipContent>
         </Tooltip>
 
         {/* 1x / 2x / 4x 倍速 */}
@@ -195,49 +192,15 @@ export function GameTopHud() {
             <Button
               size="icon"
               variant="ghost"
-              aria-label="单步推进 1 拍"
+              aria-label="单步推进"
               className="h-5 w-5"
               onClick={() => void stepTicks(1)}
             >
               <SkipForward className="h-3 w-3" />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>单步推进 1 拍 (0.5s)</TooltipContent>
+          <TooltipContent>单步推进 0.5 秒</TooltipContent>
         </Tooltip>
-
-        <ToolbarDivider />
-
-        {/* 电网功率读数 */}
-        <div
-          className={cn(
-            'flex items-center gap-1 font-mono text-2xs',
-            powerOutage ? 'font-semibold text-destructive' : 'text-foreground',
-          )}
-          title={
-            powerOutage
-              ? '当前地区发电不足，处于断电停机状态'
-              : '当前地区实时发电 / 额定耗电'
-          }
-        >
-          {powerOutage ? (
-            <AlertTriangle className="h-3 w-3 shrink-0" />
-          ) : (
-            <Zap className="h-3 w-3 shrink-0 text-amber-600" />
-          )}
-          <span>
-            {powerGenW} / {powerDemandW} W
-          </span>
-        </div>
-
-        {wsStatus !== 'connected' && (
-          <>
-            <ToolbarDivider />
-            <span className="flex items-center gap-1 font-mono text-3xs text-amber-700">
-              <WifiOff className="h-3 w-3" />
-              {wsStatus === 'reconnecting' ? '重连中' : '连接中'}
-            </span>
-          </>
-        )}
       </div>
     </div>
   );

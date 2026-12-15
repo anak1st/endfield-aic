@@ -44,7 +44,7 @@ import type {
 } from '@/domain/types';
 
 export type WsConnectionStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting';
-export type GameDrawerTab = 'warehouse' | 'saves' | null;
+export type GameDrawerTab = 'warehouse' | null;
 
 interface PendingCommand {
   resolve: () => void;
@@ -183,11 +183,9 @@ export interface GameState {
   // —— 多存档管理（HTTP） ——
   refreshSaves: () => Promise<void>;
   loadSaveDetail: (saveId: string) => Promise<GameSaveDetail | null>;
-  createAndOpenSave: (req: CreateSaveRequest) => Promise<void>;
-  openSave: (saveId: string, snapshotId?: string) => Promise<void>;
+  createAndOpenSave: (req: CreateSaveRequest) => Promise<boolean>;
+  openSave: (saveId: string, snapshotId?: string) => Promise<boolean>;
   saveCurrent: (opts?: {
-    saveAs?: boolean;
-    name?: string;
     label?: string;
     kind?: SaveSnapshotKind;
   }) => Promise<void>;
@@ -372,11 +370,13 @@ export const useGameStore = create<GameState>((set, get) => {
         await createGameSave({ ...req, load: true });
         await get().refreshSaves();
         set({ actionBusy: false, drawer: null, notice: '已创建并进入新存档' });
+        return true;
       } catch (err) {
         set({
           actionBusy: false,
           actionError: err instanceof Error ? err.message : '创建存档失败',
         });
+        return false;
       }
     },
 
@@ -391,13 +391,15 @@ export const useGameStore = create<GameState>((set, get) => {
         set({
           actionBusy: false,
           drawer: null,
-          notice: snapshotId ? '已回档至所选历史保存点' : '已加载存档',
+          notice: snapshotId ? '已加载所选保存记录' : '已加载存档',
         });
+        return true;
       } catch (err) {
         set({
           actionBusy: false,
           actionError: err instanceof Error ? err.message : '加载存档失败',
         });
+        return false;
       }
     },
 
@@ -405,17 +407,12 @@ export const useGameStore = create<GameState>((set, get) => {
       set({ actionBusy: true, actionError: null });
       try {
         const res = await saveGameSession({
-          save_as: opts?.saveAs,
-          name: opts?.name,
           label: opts?.label,
           kind: opts?.kind,
         });
         set((s) => ({
           actionBusy: false,
           dirty: false,
-          notice: opts?.saveAs
-            ? `已另存为「${res.slot.name}」`
-            : '已保存当前进度',
           session: s.session
             ? {
                 ...s.session,

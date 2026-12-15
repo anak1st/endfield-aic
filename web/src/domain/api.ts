@@ -161,10 +161,8 @@ export function loadGameSession(req: {
   });
 }
 
-/** 保存当前实时运行态为新快照，或另存为新第一层存档槽位。 */
+/** 将当前实时运行态作为新保存点存入当前存档。 */
 export function saveGameSession(req?: {
-  save_as?: boolean;
-  name?: string;
   label?: string;
   kind?: SaveSnapshotKind;
 }): Promise<SaveSessionResponse> {

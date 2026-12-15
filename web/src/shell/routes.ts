@@ -5,6 +5,9 @@
 /** 游戏主页路径。 */
 export const GAME_PATH = '/';
 
+/** 存档管理全屏页路径。 */
+export const SAVES_PATH = '/saves';
+
 /** 蓝图库全屏页路径。 */
 export const BLUEPRINTS_PATH = '/blueprints';
 
@@ -25,6 +28,7 @@ export function blueprintDetailPath(source: string, id: string): string {
 /** 一级路由视图键。 */
 export type RouteKey =
   | 'game'
+  | 'saves'
   | 'blueprints'
   | 'blueprint_detail'
   | 'gallery'
@@ -33,6 +37,9 @@ export type RouteKey =
 
 /** 将当前路径归类到对应的视图键。 */
 export function resolveRouteKey(pathname: string): RouteKey {
+  if (pathname === SAVES_PATH || pathname.startsWith(`${SAVES_PATH}/`)) {
+    return 'saves';
+  }
   if (pathname === BLUEPRINTS_PATH || pathname === `${BLUEPRINTS_PATH}/`) {
     return 'blueprints';
   }

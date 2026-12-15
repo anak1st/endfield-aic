@@ -4,10 +4,10 @@ __pycache__/
 *.pyc
 .pytest_cache/
 *.local
-temp/
-refs/
-saves/
-target/
+/temp/
+/refs/
+/saves/
+/target/
 *.db
 *.db-wal
 *.db-shm

@@ -35,16 +35,10 @@ pub struct LoadSessionRequest {
     pub paused: bool,
 }
 
-/// `POST /api/session/save` 请求体。
+/// `POST /api/session/save` 请求体（仅在当前运行中的存档下追加新保存点）。
 #[derive(Debug, Deserialize)]
 pub struct SaveSessionRequest {
-    /// 是否强制另存为一份全新的第一层存档槽位（默认 `false`，在当前存档下追加新时间线快照）。
-    #[serde(default)]
-    pub save_as: bool,
-    /// 可选的新存档槽位名称。
-    #[serde(default)]
-    pub name: Option<String>,
-    /// 可选的本次保存备注标签（如「建完电池线」）。
+    /// 可选的本次保存名称或备注（如「建完电池线」）。
     #[serde(default)]
     pub label: Option<String>,
     /// 本次保存来源分类（默认 `manual`）。
@@ -92,7 +86,7 @@ pub async fn load_session(
     Ok(Json(snapshot))
 }
 
-/// `POST /api/session/save`：在当前存档下追加一条新时间线快照（或另存为新第一层存档槽位）。
+/// `POST /api/session/save`：在当前运行中的存档下追加一条新时间线快照（不跨总存档）。
 pub async fn save_session(
     State(state): State<Arc<AppState>>,
     Json(req): Json<SaveSessionRequest>,
@@ -101,46 +95,34 @@ pub async fn save_session(
         .session
         .capture_state()
         .map_err(ApiError::BadRequest)?;
+    let target_id = captured
+        .save_id
+        .ok_or_else(|| ApiError::BadRequest("当前存档已不存在，无法保存".to_string()))?;
     let store = state.save_store();
-    let save_as = req.save_as || captured.save_id.is_none();
     let kind = req.kind.unwrap_or(SaveSnapshotKind::Manual);
-    let label = req.label.or_else(|| {
-        Some(match kind {
-            SaveSnapshotKind::Manual => "手动保存".to_string(),
-            SaveSnapshotKind::Auto => "自动存档".to_string(),
-        })
-    });
+    let label = req
+        .label
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .or_else(|| {
+            Some(match kind {
+                SaveSnapshotKind::Manual => "手动保存".to_string(),
+                SaveSnapshotKind::Auto => "自动存档".to_string(),
+            })
+        });
 
     let saved = tokio::task::spawn_blocking(move || {
-        if save_as {
-            let new_name = req
-                .name
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty())
-                .unwrap_or(captured.save_name);
-            store.create_save(
-                new_name,
-                captured.active_region,
-                captured.active_zones,
-                captured.regions,
-                captured.histories,
-                captured.tick,
-                label,
-            )
-        } else {
-            let target_id = captured.save_id.expect("非另存为分支必含 save_id");
-            store.append_snapshot(
-                &target_id,
-                req.name,
-                kind,
-                label,
-                captured.active_region,
-                captured.active_zones,
-                captured.regions,
-                captured.histories,
-                captured.tick,
-            )
-        }
+        store.append_snapshot(
+            &target_id,
+            None,
+            kind,
+            label,
+            captured.active_region,
+            captured.active_zones,
+            captured.regions,
+            captured.histories,
+            captured.tick,
+        )
     })
     .await
     .map_err(|err| ApiError::Internal(format!("落盘保存任务异常中断：{err}")))?

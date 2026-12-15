@@ -4,6 +4,7 @@ import {
   GALLERY_PATH,
   GAME_PATH,
   PLAN_PATH,
+  SAVES_PATH,
   SETTINGS_PATH,
   blueprintDetailPath,
   resolveRouteKey,
@@ -13,6 +14,7 @@ import { shouldReturnToMenu } from '../src/store/overlayStore';
 describe('一级页面路径', () => {
   it('路径常量与详情路径构造保持稳定', () => {
     expect(GAME_PATH).toBe('/');
+    expect(SAVES_PATH).toBe('/saves');
     expect(BLUEPRINTS_PATH).toBe('/blueprints');
     expect(GALLERY_PATH).toBe('/gallery');
     expect(PLAN_PATH).toBe('/plan');
@@ -22,8 +24,11 @@ describe('一级页面路径', () => {
     );
   });
 
-  it('路径归类准确区分主页、蓝图库、蓝图详情、图鉴、配方分析与设置', () => {
+  it('路径归类准确区分主页、存档管理、蓝图库、蓝图详情、图鉴、配方分析与设置', () => {
     expect(resolveRouteKey('/')).toBe('game');
+    expect(resolveRouteKey('/saves')).toBe('saves');
+    expect(resolveRouteKey('/saves/')).toBe('saves');
+    expect(resolveRouteKey('/savesx')).toBe('game');
     expect(resolveRouteKey('/blueprints')).toBe('blueprints');
     expect(resolveRouteKey('/blueprints/')).toBe('blueprints');
     expect(resolveRouteKey('/blueprints/builtin/wuling_city')).toBe(
@@ -41,6 +46,9 @@ describe('一级页面路径', () => {
   });
 
   it('页面返回目标严格区分从主菜单进入与从游戏主舞台进入', () => {
+    expect(shouldReturnToMenu('saves', 'menu')).toBe(true);
+    expect(shouldReturnToMenu('saves', 'game')).toBe(false);
+    expect(shouldReturnToMenu('saves', null)).toBe(true);
     expect(shouldReturnToMenu('blueprints', 'menu')).toBe(true);
     expect(shouldReturnToMenu('blueprints', 'game')).toBe(false);
     expect(shouldReturnToMenu('blueprints', null)).toBe(false);

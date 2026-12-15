@@ -19,7 +19,10 @@ export function shouldReturnToMenu(
   if (entryOrigin === 'game') return false;
   // 直接访问 URL 时，主菜单专属页面默认回到主菜单
   return (
-    routeKey === 'gallery' || routeKey === 'plan' || routeKey === 'settings'
+    routeKey === 'saves' ||
+    routeKey === 'gallery' ||
+    routeKey === 'plan' ||
+    routeKey === 'settings'
   );
 }
 
