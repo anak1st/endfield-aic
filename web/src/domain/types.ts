@@ -223,6 +223,12 @@ export interface RecipeDef {
   environment: EnvironmentRequirement | null;
 }
 
+/** 多配方物品的显式默认优先级规则（镜像 `aic-data::recipes::PriorityRule`）。 */
+export interface PriorityRule {
+  item: string;
+  recipes: string[];
+}
+
 export interface BuildingPlacement {
   kind: string;
   pos: [number, number];

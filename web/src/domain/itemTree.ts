@@ -8,7 +8,11 @@
  *   零外部图布局依赖。
  */
 
-import { ITEM_MAP, RECIPE_INDEX } from '@/domain/catalogData';
+import {
+  DEFAULT_PRIORITY_MAP,
+  ITEM_MAP,
+  RECIPE_INDEX,
+} from '@/domain/catalogData';
 import type { RecipeDef } from '@/domain/types';
 
 export const TREE_NODE_WIDTH = 244;
@@ -25,6 +29,8 @@ export interface ItemTreeNode {
   depth: number;
   isRoot: boolean;
   isSource: boolean;
+  /** 纯副产来源叶节点（如污水，无独立主产线，未手动覆写时不反向展开无关主线）。 */
+  isByproductSource: boolean;
   cycleStop: boolean;
   isActivation: boolean;
   recipe: RecipeDef | null;
@@ -57,10 +63,69 @@ export interface ItemTreeLayoutResult {
   totalNodes: number;
 }
 
-/** 获取指定物品全部合法的正向产出配方（过滤废料处理、发电、环境维持及净产非正逆向配方）。 */
+export interface TreeViewport {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
+/** 100% 默认视口距画布边缘的安全留白（px）。 */
+const DEFAULT_VIEWPORT_EDGE_PADDING = 36;
+
+/**
+ * 计算合成树默认 100% 缩放时的初始视口：
+ * - 树宽不超过视口时水平居中，超过时将右侧重点产物紧贴右边缘留白对齐；
+ * - 树高不超过视口时垂直居中，超过时以重点产物垂直居中。
+ */
+export function computeDefaultTreeViewport(
+  layout: ItemTreeLayoutResult,
+  viewportWidth: number,
+  viewportHeight: number,
+  edgePadding = DEFAULT_VIEWPORT_EDGE_PADDING,
+): TreeViewport {
+  if (layout.nodes.length === 0 || viewportWidth <= 0 || viewportHeight <= 0) {
+    return { x: edgePadding, y: edgePadding, zoom: 1 };
+  }
+
+  let minX = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  let rootNode = layout.nodes[layout.nodes.length - 1]!;
+
+  for (const item of layout.nodes) {
+    if (item.x < minX) minX = item.x;
+    if (item.x + TREE_NODE_WIDTH > maxX) maxX = item.x + TREE_NODE_WIDTH;
+    if (item.y < minY) minY = item.y;
+    if (item.y + TREE_NODE_HEIGHT > maxY) maxY = item.y + TREE_NODE_HEIGHT;
+    if (item.node.isRoot) rootNode = item;
+  }
+
+  const treeWidth = maxX - minX;
+  const treeHeight = maxY - minY;
+
+  const x =
+    treeWidth + edgePadding * 2 <= viewportWidth
+      ? (viewportWidth - treeWidth) / 2 - minX
+      : viewportWidth - edgePadding - (rootNode.x + TREE_NODE_WIDTH);
+
+  const y =
+    treeHeight + edgePadding * 2 <= viewportHeight
+      ? (viewportHeight - treeHeight) / 2 - minY
+      : viewportHeight / 2 - (rootNode.y + TREE_NODE_HEIGHT / 2);
+
+  return { x, y, zoom: 1 };
+}
+
+/**
+ * 获取指定物品全部合法的正向产出配方（过滤废料处理、发电、环境维持及净产非正返料配方）。
+ *
+ * 排序与后端 `DEFAULT_PRIORITIES` 保持一致：声明在默认优先级中的配方按优先级排在前列，
+ * 其余非常规/逆向备选配方紧随其后。
+ */
 export function candidateRecipesForItem(itemId: string): RecipeDef[] {
   const raw = RECIPE_INDEX.producing.get(itemId) ?? [];
-  return raw.filter((r) => {
+  const filtered = raw.filter((r) => {
     if (r.kind === 'disposal') return false;
     if (
       typeof r.kind === 'object' &&
@@ -74,14 +139,65 @@ export function candidateRecipesForItem(itemId: string): RecipeDef[] {
     const inAmt = r.inputs
       .filter((i) => i.item === itemId)
       .reduce((s, i) => s + i.amount, 0);
-    if (r.kind === 'crafting' && outAmt <= inAmt) return false;
+    if (outAmt <= inAmt) return false;
     return true;
+  });
+
+  const priorityOrder = DEFAULT_PRIORITY_MAP.get(itemId);
+  if (!priorityOrder || filtered.length <= 1) {
+    return filtered;
+  }
+
+  const rank = new Map(priorityOrder.map((rid, idx) => [rid, idx]));
+  return [...filtered].sort((a, b) => {
+    const ra = rank.get(a.id);
+    const rb = rank.get(b.id);
+    if (ra !== undefined && rb !== undefined) return ra - rb;
+    if (ra !== undefined) return -1;
+    if (rb !== undefined) return 1;
+    return 0;
   });
 }
 
-/** 选取默认主路线（优先采矿/抽液/集气，其次前向主线，排除逆向液气转化与冷门碳源）。 */
+/**
+ * 判断物品是否为纯副产物：未声明在默认优先级中，且所有产出配方均仅将其作为次级副产输出。
+ */
+function isByproductOnlyItem(itemId: string): boolean {
+  if (DEFAULT_PRIORITY_MAP.has(itemId)) return false;
+  const candidates = candidateRecipesForItem(itemId);
+  if (candidates.length === 0) return false;
+  return candidates.every((r) => r.outputs[0]?.item !== itemId);
+}
+
+/**
+ * 判断某条配方是否属于单树视角下的“自副产回收”配方：
+ * 其输入消耗了一个纯副产物，而该纯副产物的所有来源配方本身都会产出当前目标物品。
+ */
+function isSelfByproductRecycleRecipe(
+  itemId: string,
+  recipe: RecipeDef,
+): boolean {
+  return recipe.inputs.some((inp) => {
+    if (!isByproductOnlyItem(inp.item)) return false;
+    const producers = candidateRecipesForItem(inp.item);
+    return (
+      producers.length > 0 &&
+      producers.every((p) => p.outputs.some((o) => o.item === itemId))
+    );
+  });
+}
+
+/**
+ * 选取合成树节点的默认配方：
+ * 1. 有用户手动覆写时直接命中；
+ * 2. 非根节点的纯副产物（如污水）默认保持叶节点，不倒推无关主产线；
+ * 3. 按 `DEFAULT_PRIORITIES` 顺序选取，跳过单树下会造成倒挂的自副产回收配方；
+ * 4. 未在优先级表中声明的常规物品按候选首位选取。
+ */
 function pickDefaultRecipe(
+  itemId: string,
   candidates: RecipeDef[],
+  isRoot: boolean,
   overrideRecipeId?: string,
 ): RecipeDef | null {
   if (candidates.length === 0) return null;
@@ -89,16 +205,23 @@ function pickDefaultRecipe(
     const hit = candidates.find((r) => r.id === overrideRecipeId);
     if (hit) return hit;
   }
-  const extraction = candidates.find((r) => r.kind === 'extraction');
-  if (extraction) return extraction;
-  const forward = candidates.find(
-    (r) =>
-      !r.buildings.includes('transmuting_unit_fluid_gas') &&
-      !r.id.startsWith('refine_carbon_from_buckflower') &&
-      !r.id.startsWith('refine_carbon_from_citrome') &&
-      !r.id.startsWith('refine_carbon_from_yazhen'),
-  );
-  return forward ?? candidates[0] ?? null;
+  if (!isRoot && isByproductOnlyItem(itemId)) {
+    return null;
+  }
+  const priorityOrder = DEFAULT_PRIORITY_MAP.get(itemId);
+  if (priorityOrder) {
+    for (const rid of priorityOrder) {
+      const hit = candidates.find((r) => r.id === rid);
+      if (hit && !isSelfByproductRecycleRecipe(itemId, hit)) {
+        return hit;
+      }
+    }
+    for (const rid of priorityOrder) {
+      const hit = candidates.find((r) => r.id === rid);
+      if (hit) return hit;
+    }
+  }
+  return candidates[0] ?? null;
 }
 
 function matterShortLabel(itemId: string): '固' | '液' | '气' {
@@ -132,15 +255,24 @@ export function buildItemTree(
     const item = ITEM_MAP.get(itemId);
     const alternatives = candidateRecipesForItem(itemId);
     const cycleStop = ancestors.has(itemId);
+    const isRoot = depth === 0;
     const chosen =
       cycleStop || depth >= 12
         ? null
-        : pickDefaultRecipe(alternatives, recipeOverrides[itemId]);
+        : pickDefaultRecipe(
+            itemId,
+            alternatives,
+            isRoot,
+            recipeOverrides[itemId],
+          );
+    const isByproductSource =
+      !cycleStop && !chosen && !isRoot && isByproductOnlyItem(itemId);
     const isExtractionNoInput =
       chosen?.kind === 'extraction' &&
       chosen.inputs.length === 0 &&
       chosen.activation_inputs.length === 0;
-    const isSource = !cycleStop && (!chosen || isExtractionNoInput);
+    const isSource =
+      !cycleStop && !isByproductSource && (!chosen || isExtractionNoInput);
 
     const children: ItemTreeNode[] = [];
     if (chosen && !isSource && !cycleStop) {
@@ -188,8 +320,9 @@ export function buildItemTree(
       itemName: item?.name ?? itemId,
       matterLabel: matterShortLabel(itemId),
       depth,
-      isRoot: depth === 0,
+      isRoot,
       isSource,
+      isByproductSource,
       cycleStop,
       isActivation,
       recipe: chosen,
@@ -203,7 +336,13 @@ export function buildItemTree(
   return buildNode(rootItemId, 'root', 0, new Set(), false);
 }
 
-/** 同步计算左→右（上游原料在左，目标成品在右）Tidy Tree 精确坐标。 */
+/**
+ * 同步计算左→右（上游原料在左，目标成品在右）Tidy Tree 精确坐标。
+ *
+ * 坐标原点 `(0, 0)` 固定锚定在最终产物（根节点）处：
+ * - 任意节点的横坐标为 `-depth * colStep`，不随最大深度变化而漂移；
+ * - 全部节点纵坐标按根节点居中归零，切换配方或折叠分支时最终产物保持原位不动。
+ */
 export function layoutItemTree(root: ItemTreeNode): ItemTreeLayoutResult {
   let maxDepth = 0;
   function measureDepth(node: ItemTreeNode): void {
@@ -221,7 +360,7 @@ export function layoutItemTree(root: ItemTreeNode): ItemTreeLayoutResult {
   let nextLeafIndex = 0;
 
   function place(node: ItemTreeNode): number {
-    const x = (maxDepth - node.depth) * colStep;
+    const x = node.depth === 0 ? 0 : -node.depth * colStep;
     let y: number;
 
     if (node.children.length === 0) {
@@ -245,7 +384,12 @@ export function layoutItemTree(root: ItemTreeNode): ItemTreeLayoutResult {
     return y;
   }
 
-  place(root);
+  const rootY = place(root);
+  if (rootY !== 0) {
+    for (const item of positionedNodes) {
+      item.y -= rootY;
+    }
+  }
 
   return {
     nodes: positionedNodes,

@@ -61,6 +61,10 @@ fn render_catalog_files() -> Result<Vec<CatalogFile>> {
             body: render_section(&recipes)?,
         },
         CatalogFile {
+            name: "priorities.json",
+            body: render_section(CATALOG.priorities())?,
+        },
+        CatalogFile {
             name: "regions.json",
             body: render_section(CATALOG.regions())?,
         },
@@ -126,7 +130,11 @@ mod tests {
             first_sections, second_sections,
             "同一进程内两次导出应完全一致"
         );
-        assert_eq!(first.len(), 4, "应按物品、建筑、配方、地区拆为四个文件");
+        assert_eq!(
+            first.len(),
+            5,
+            "应按物品、建筑、配方、优先级、地区拆为五个文件"
+        );
 
         for file in &first {
             let json: serde_json::Value =

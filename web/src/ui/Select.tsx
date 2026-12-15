@@ -20,6 +20,10 @@ interface SelectProps {
   options: SelectOption[];
   onValueChange: (value: string) => void;
   placeholder?: string;
+  /** 下拉面板默认弹出侧，默认在下方。 */
+  side?: 'top' | 'right' | 'bottom' | 'left';
+  /** 下拉面板相对触发按钮的对齐方式，默认左对齐；设为 `end` 时向左下方展开。 */
+  align?: 'start' | 'center' | 'end';
   className?: string;
 }
 
@@ -28,6 +32,8 @@ export function Select({
   options,
   onValueChange,
   placeholder = '请选择',
+  side = 'bottom',
+  align = 'start',
   className,
 }: SelectProps) {
   const [open, setOpen] = useState(false);
@@ -65,7 +71,8 @@ export function Select({
 
       <Popover.Portal>
         <Popover.Content
-          align="start"
+          side={side}
+          align={align}
           sideOffset={6}
           onEscapeKeyDown={(event) => {
             event.stopPropagation();

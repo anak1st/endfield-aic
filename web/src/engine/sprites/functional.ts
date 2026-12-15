@@ -182,10 +182,46 @@ export const FUNCTIONAL_VISUALS: readonly BuildingVisualDef[] = [
     drawCore: (h) => drawLuminanceForgeCore(h, true),
   },
   {
+    id: 'array_light_t1',
+    category: 'functional',
+    chassis: { kind: 'custom' },
+    drawCore: (h) => drawVirtualArrayCore(h, 'light'),
+  },
+  {
+    id: 'array_light_t2',
+    category: 'functional',
+    chassis: { kind: 'custom' },
+    drawCore: (h) => drawVirtualArrayCore(h, 'light'),
+  },
+  {
+    id: 'array_light_t3',
+    category: 'functional',
+    chassis: { kind: 'custom' },
+    drawCore: (h) => drawVirtualArrayCore(h, 'light'),
+  },
+  {
     id: 'array_light_t4',
     category: 'functional',
     chassis: { kind: 'custom' },
     drawCore: (h) => drawVirtualArrayCore(h, 'light'),
+  },
+  {
+    id: 'array_dark_t1',
+    category: 'functional',
+    chassis: { kind: 'custom' },
+    drawCore: (h) => drawVirtualArrayCore(h, 'dark'),
+  },
+  {
+    id: 'array_dark_t2',
+    category: 'functional',
+    chassis: { kind: 'custom' },
+    drawCore: (h) => drawVirtualArrayCore(h, 'dark'),
+  },
+  {
+    id: 'array_dark_t3',
+    category: 'functional',
+    chassis: { kind: 'custom' },
+    drawCore: (h) => drawVirtualArrayCore(h, 'dark'),
   },
   {
     id: 'array_dark_t4',

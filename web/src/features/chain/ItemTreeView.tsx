@@ -19,9 +19,16 @@ import {
   ReactFlowProvider,
   useReactFlow,
 } from '@xyflow/react';
-import { Check, ChevronDown, Maximize2, Minus, Plus } from 'lucide-react';
+import {
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  Maximize2,
+  Minus,
+  Plus,
+} from 'lucide-react';
 import { Popover } from 'radix-ui';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { itemIconUrl } from '@/domain/catalog';
 import { BUILDING_MAP, ITEM_MAP } from '@/domain/catalogData';
 import {
@@ -29,9 +36,11 @@ import {
   TREE_NODE_HEIGHT,
   TREE_NODE_WIDTH,
   buildItemTree,
+  computeDefaultTreeViewport,
   layoutItemTree,
 } from '@/domain/itemTree';
 import { environmentKindLabel, recipeKindLabel } from '@/domain/recipes';
+import { ASSET_STAGE_STYLE } from '@/pages/gallery/AssetImage';
 import { pushEntity } from '@/store/entityNavStore';
 import { Badge } from '@/ui/Badge';
 import { BuildingIcon } from '@/ui/BuildingIcon';
@@ -42,6 +51,11 @@ interface TreeNodePayload extends Record<string, unknown> {
   tree: ItemTreeNode;
   dimmed: boolean;
   highlighted: boolean;
+  pickerOpen: boolean;
+  portalContainer: HTMLElement | null;
+  onPickerOpenChange: (open: boolean) => void;
+  onOpenItem: (itemId: string) => void;
+  onOpenRecipe: (recipeId: string) => void;
   onSelectRecipe: (itemId: string, recipeId: string) => void;
   onToggleCollapse: (nodeId: string) => void;
 }
@@ -49,14 +63,25 @@ interface TreeNodePayload extends Record<string, unknown> {
 type SynthesisFlowNode = Node<TreeNodePayload, 'synthesis'>;
 
 function SynthesisTreeNodeCard({ data }: NodeProps<SynthesisFlowNode>) {
-  const { tree, dimmed, highlighted, onSelectRecipe, onToggleCollapse } = data;
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const {
+    tree,
+    dimmed,
+    highlighted,
+    pickerOpen,
+    portalContainer,
+    onPickerOpenChange,
+    onOpenItem,
+    onOpenRecipe,
+    onSelectRecipe,
+    onToggleCollapse,
+  } = data;
 
   const buildingId = tree.recipe?.buildings[0];
   const building = buildingId ? BUILDING_MAP.get(buildingId) : undefined;
   const env = tree.recipe?.environment;
   const altCount = tree.alternatives.length;
   const canToggleUpstream = tree.children.length > 0 || tree.collapsed;
+  const hasRecipe = Boolean(tree.recipe && !tree.cycleStop);
 
   return (
     <div
@@ -64,10 +89,10 @@ function SynthesisTreeNodeCard({ data }: NodeProps<SynthesisFlowNode>) {
       className={`relative flex flex-col justify-between rounded-[2px] border bg-card transition-opacity select-none ${
         tree.isRoot
           ? 'border-foreground/55 shadow-[0_2px_8px_rgba(20,22,25,0.08)]'
-          : highlighted
+          : highlighted || pickerOpen
             ? 'border-foreground/65 shadow-[0_1px_3px_rgba(20,22,25,0.06)]'
             : 'border-border shadow-[0_1px_2px_rgba(20,22,25,0.03)] hover:border-foreground/45'
-      } ${dimmed ? 'opacity-30' : 'opacity-100'}`}
+      } ${dimmed && !pickerOpen ? 'opacity-30' : 'opacity-100'}`}
     >
       {canToggleUpstream && (
         <Handle
@@ -114,30 +139,44 @@ function SynthesisTreeNodeCard({ data }: NodeProps<SynthesisFlowNode>) {
         </button>
       )}
 
-      {/* 上半区：物品图标 + 名称 + 状态标签 */}
-      <button
-        type="button"
-        onClick={() => pushEntity({ kind: 'item', id: tree.itemId })}
-        className="nodrag flex min-h-0 flex-1 items-center gap-2.5 px-2.5 pt-2 pb-1.5 text-left cursor-pointer"
-      >
-        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-[2px] border border-border/80 bg-[#f8f9fb]">
+      {/* 上半区：仅图标与物品名称为点击热区，点击打开物品详情；空白与徽章区域留给画布拖拽 */}
+      <div className="flex min-h-0 flex-1 items-center gap-2.5 px-2.5 pt-2 pb-1.5">
+        <button
+          type="button"
+          title={`查看物品：${tree.itemName}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenItem(tree.itemId);
+          }}
+          style={ASSET_STAGE_STYLE}
+          className="nodrag nopan grid h-10 w-10 shrink-0 place-items-center rounded-[2px] border border-transparent transition-colors hover:border-foreground/35 cursor-pointer"
+        >
           <img
             src={itemIconUrl(tree.itemId)}
             alt={tree.itemName}
             className="h-7 w-7 object-contain"
             draggable={false}
           />
-        </div>
+        </button>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-xs font-semibold text-foreground">
+          <button
+            type="button"
+            title={`查看物品：${tree.itemName}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenItem(tree.itemId);
+            }}
+            className="nodrag nopan block max-w-full truncate text-left text-xs font-semibold text-foreground hover:underline cursor-pointer"
+          >
             {tree.itemName}
-          </div>
+          </button>
           <div className="mt-1 flex flex-wrap items-center gap-1">
             <Badge variant="secondary">{tree.matterLabel}</Badge>
             {tree.isRoot && <Badge variant="default">成品</Badge>}
             {tree.isSource && !tree.isRoot && (
               <Badge variant="success">源头</Badge>
             )}
+            {tree.isByproductSource && <Badge variant="secondary">副产</Badge>}
             {tree.cycleStop && <Badge variant="warning">↻ 循环</Badge>}
             {tree.isActivation && <Badge variant="warning">激活</Badge>}
             {env && (
@@ -147,139 +186,19 @@ function SynthesisTreeNodeCard({ data }: NodeProps<SynthesisFlowNode>) {
             )}
           </div>
         </div>
-      </button>
+      </div>
 
-      {/* 下半区：固定高度 h-7 工艺条 */}
-      <div className="flex h-7 shrink-0 items-center border-t border-border/80 bg-[#f5f6f8] px-2">
-        {altCount > 1 && !tree.cycleStop ? (
-          <Popover.Root open={pickerOpen} onOpenChange={setPickerOpen}>
-            <Popover.Trigger asChild>
-              <button
-                type="button"
-                onClick={(e) => e.stopPropagation()}
-                title={`切换配方（共 ${altCount} 种）`}
-                className="group/picker nodrag nopan flex h-full w-full items-center gap-1.5 text-left text-3xs text-foreground cursor-pointer"
-              >
-                {building && (
-                  <BuildingIcon
-                    buildingId={building.id}
-                    alt={building.name}
-                    className="h-3.5 w-3.5 shrink-0 object-contain"
-                  />
-                )}
-                <span className="min-w-0 flex-1 truncate font-medium">
-                  {tree.recipe?.name ?? '选择配方'}
-                </span>
-                <span className="inline-flex h-5 shrink-0 items-center gap-0.5 rounded-[2px] border border-border bg-card px-1.5 text-3xs font-medium text-muted-foreground transition-colors group-hover/picker:border-foreground/45 group-hover/picker:text-foreground">
-                  <span>切换</span>
-                  <ChevronDown className="h-3 w-3" />
-                </span>
-              </button>
-            </Popover.Trigger>
-
-            <Popover.Portal>
-              <Popover.Content
-                side="bottom"
-                align="start"
-                sideOffset={6}
-                onClick={(e) => e.stopPropagation()}
-                onEscapeKeyDown={(event) => {
-                  event.stopPropagation();
-                }}
-                className={`${Z_LAYER.DIALOG_POPOVER} aic-popover-in w-80 rounded-[2px] border border-foreground/25 bg-card p-1.5 shadow-lg outline-none`}
-              >
-                <div className="mb-1 border-b border-border px-1.5 pb-1 text-3xs font-medium text-foreground">
-                  选择「{tree.itemName}」配方
-                </div>
-                <div className="max-h-64 space-y-1 overflow-y-auto">
-                  {tree.alternatives.map((alt) => {
-                    const selected = alt.id === tree.recipe?.id;
-                    const altBldId = alt.buildings[0];
-                    const altBld = altBldId
-                      ? BUILDING_MAP.get(altBldId)
-                      : undefined;
-                    return (
-                      <button
-                        key={alt.id}
-                        type="button"
-                        onClick={() => {
-                          onSelectRecipe(tree.itemId, alt.id);
-                          setPickerOpen(false);
-                        }}
-                        className={`flex w-full flex-col gap-1.5 rounded-[2px] border px-2 py-1.5 text-left transition-colors cursor-pointer ${
-                          selected
-                            ? 'border-foreground/45 bg-accent'
-                            : 'border-transparent hover:border-border hover:bg-secondary/45'
-                        }`}
-                      >
-                        <div className="flex items-center gap-1.5">
-                          {altBld && (
-                            <BuildingIcon
-                              buildingId={altBld.id}
-                              alt={altBld.name}
-                              className="h-4 w-4 shrink-0 object-contain"
-                            />
-                          )}
-                          <span className="min-w-0 flex-1 truncate text-2xs font-medium text-foreground">
-                            {alt.name}
-                          </span>
-                          <Badge variant="secondary">
-                            {recipeKindLabel(alt.kind)}
-                          </Badge>
-                          {selected && (
-                            <Check className="h-3.5 w-3.5 shrink-0 text-foreground" />
-                          )}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1 text-3xs text-muted-foreground">
-                          {alt.inputs.length > 0 ? (
-                            alt.inputs.map((inp) => {
-                              const inpItem = ITEM_MAP.get(inp.item);
-                              return (
-                                <span
-                                  key={inp.item}
-                                  className="inline-flex h-5 items-center gap-1 rounded-[2px] border border-border bg-card px-1.5 text-foreground"
-                                >
-                                  <img
-                                    src={itemIconUrl(inp.item)}
-                                    alt=""
-                                    className="h-3 w-3 shrink-0 object-contain"
-                                  />
-                                  <span className="max-w-20 truncate">
-                                    {inpItem?.name ?? inp.item}
-                                  </span>
-                                </span>
-                              );
-                            })
-                          ) : (
-                            <Badge variant="success">直接采集</Badge>
-                          )}
-                          {alt.activation_inputs.map((act) => (
-                            <Badge key={act.item} variant="warning">
-                              激活·{ITEM_MAP.get(act.item)?.name ?? act.item}
-                            </Badge>
-                          ))}
-                          {alt.environment && (
-                            <Badge variant="environment">
-                              {environmentKindLabel(alt.environment.kind)}
-                            </Badge>
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </Popover.Content>
-            </Popover.Portal>
-          </Popover.Root>
-        ) : tree.recipe && !tree.cycleStop ? (
+      {/* 下半区：左侧点击配方名查看配方详情，多配方时右侧独立按钮负责切换 */}
+      <div className="flex h-7 shrink-0 items-center gap-1.5 border-t border-border/80 bg-[#f5f6f8] px-2">
+        {hasRecipe && tree.recipe ? (
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              pushEntity({ kind: 'recipe', id: tree.recipe!.id });
+              onOpenRecipe(tree.recipe!.id);
             }}
             title={`查看配方：${tree.recipe.name}`}
-            className="nodrag nopan flex h-full w-full items-center gap-1.5 text-left text-3xs text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
+            className="nodrag nopan inline-flex h-full min-w-0 max-w-full items-center gap-1.5 text-left text-3xs text-foreground hover:underline cursor-pointer"
           >
             {building && (
               <BuildingIcon
@@ -288,10 +207,10 @@ function SynthesisTreeNodeCard({ data }: NodeProps<SynthesisFlowNode>) {
                 className="h-3.5 w-3.5 shrink-0 object-contain"
               />
             )}
-            <span className="truncate">{tree.recipe.name}</span>
+            <span className="truncate font-medium">{tree.recipe.name}</span>
           </button>
         ) : (
-          <div className="flex w-full items-center gap-1.5 text-3xs text-muted-foreground">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 text-3xs text-muted-foreground">
             {building && (
               <BuildingIcon
                 buildingId={building.id}
@@ -300,10 +219,149 @@ function SynthesisTreeNodeCard({ data }: NodeProps<SynthesisFlowNode>) {
               />
             )}
             <span className="truncate">
-              {tree.cycleStop ? '循环依赖' : '基础源头材料'}
+              {tree.cycleStop
+                ? '循环依赖'
+                : tree.isByproductSource
+                  ? '副产来源'
+                  : '基础源头材料'}
             </span>
           </div>
         )}
+
+        {!tree.cycleStop &&
+          (altCount > 1 || (tree.isByproductSource && altCount > 0)) && (
+            <Popover.Root
+              modal={false}
+              open={pickerOpen}
+              onOpenChange={onPickerOpenChange}
+            >
+              <Popover.Trigger asChild>
+                <button
+                  type="button"
+                  onClick={(e) => e.stopPropagation()}
+                  title={`切换配方（共 ${altCount} 种）`}
+                  className={`nodrag nopan ml-auto inline-flex h-5 shrink-0 items-center gap-0.5 rounded-[2px] border px-1.5 text-3xs font-medium text-foreground transition-colors cursor-pointer ${
+                    pickerOpen
+                      ? 'border-foreground/55 bg-accent'
+                      : 'border-border bg-card hover:border-foreground/45 hover:bg-accent'
+                  }`}
+                >
+                  <span>切换</span>
+                  <ChevronDown className="h-3 w-3" />
+                </button>
+              </Popover.Trigger>
+
+              <Popover.Portal container={portalContainer ?? undefined}>
+                <Popover.Content
+                  side="bottom"
+                  align="end"
+                  sideOffset={6}
+                  onClick={(e) => e.stopPropagation()}
+                  onOpenAutoFocus={(event) => event.preventDefault()}
+                  onCloseAutoFocus={(event) => event.preventDefault()}
+                  onEscapeKeyDown={(event) => {
+                    event.stopPropagation();
+                    onPickerOpenChange(false);
+                  }}
+                  className={`${Z_LAYER.DIALOG_POPOVER} aic-popover-in w-80 rounded-[2px] border border-foreground/25 bg-card p-1.5 shadow-lg outline-none`}
+                >
+                  <div className="mb-1 border-b border-border px-1.5 pb-1 text-3xs font-medium text-foreground">
+                    选择「{tree.itemName}」配方
+                  </div>
+                  <div className="max-h-64 space-y-1 overflow-y-auto">
+                    {tree.alternatives.map((alt) => {
+                      const selected = alt.id === tree.recipe?.id;
+                      const altBldId = alt.buildings[0];
+                      const altBld = altBldId
+                        ? BUILDING_MAP.get(altBldId)
+                        : undefined;
+                      return (
+                        <div
+                          key={alt.id}
+                          className={`flex items-start gap-1 rounded-[2px] border transition-colors ${
+                            selected
+                              ? 'border-foreground/45 bg-accent'
+                              : 'border-transparent hover:border-border hover:bg-secondary/45'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onSelectRecipe(tree.itemId, alt.id);
+                              onPickerOpenChange(false);
+                            }}
+                            className="flex min-w-0 flex-1 flex-col gap-1.5 px-2 py-1.5 text-left cursor-pointer"
+                          >
+                            <div className="flex items-center gap-1.5">
+                              {altBld && (
+                                <BuildingIcon
+                                  buildingId={altBld.id}
+                                  alt={altBld.name}
+                                  className="h-4 w-4 shrink-0 object-contain"
+                                />
+                              )}
+                              <span className="min-w-0 flex-1 truncate text-2xs font-medium text-foreground">
+                                {alt.name}
+                              </span>
+                              <Badge variant="secondary">
+                                {recipeKindLabel(alt.kind)}
+                              </Badge>
+                              {selected && (
+                                <Check className="h-3.5 w-3.5 shrink-0 text-foreground" />
+                              )}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1 text-3xs text-muted-foreground">
+                              {alt.inputs.length > 0 ? (
+                                alt.inputs.map((inp) => {
+                                  const inpItem = ITEM_MAP.get(inp.item);
+                                  return (
+                                    <span
+                                      key={inp.item}
+                                      className="inline-flex h-5 items-center gap-1 rounded-[2px] border border-border bg-card px-1.5 text-foreground"
+                                    >
+                                      <img
+                                        src={itemIconUrl(inp.item)}
+                                        alt=""
+                                        className="h-3 w-3 shrink-0 object-contain"
+                                      />
+                                      <span className="max-w-20 truncate">
+                                        {inpItem?.name ?? inp.item}
+                                      </span>
+                                    </span>
+                                  );
+                                })
+                              ) : (
+                                <Badge variant="success">直接采集</Badge>
+                              )}
+                              {alt.activation_inputs.map((act) => (
+                                <Badge key={act.item} variant="warning">
+                                  激活·{ITEM_MAP.get(act.item)?.name ?? act.item}
+                                </Badge>
+                              ))}
+                              {alt.environment && (
+                                <Badge variant="environment">
+                                  {environmentKindLabel(alt.environment.kind)}
+                                </Badge>
+                              )}
+                            </div>
+                          </button>
+                          <button
+                            type="button"
+                            title={`查看配方详情：${alt.name}`}
+                            aria-label={`查看配方详情：${alt.name}`}
+                            onClick={() => onOpenRecipe(alt.id)}
+                            className="mr-1 mt-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] text-muted-foreground transition-colors hover:bg-card hover:text-foreground cursor-pointer"
+                          >
+                            <ArrowUpRight className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </Popover.Content>
+              </Popover.Portal>
+            </Popover.Root>
+          )}
       </div>
     </div>
   );
@@ -322,26 +380,66 @@ function ItemTreeInner({
   recipeOverrides,
   onSelectRecipe,
 }: ItemTreeViewProps) {
-  const { fitView } = useReactFlow();
+  const { setViewport } = useReactFlow();
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const initializedRootRef = useRef<string | null>(null);
+  const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(
+    null,
+  );
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(
     () => new Set(),
   );
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [openPickerNodeId, setOpenPickerNodeId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPortalContainer(containerRef.current);
+  }, []);
 
   const layout = useMemo(() => {
     const root = buildItemTree(rootItemId, recipeOverrides, collapsedIds);
     return layoutItemTree(root);
   }, [rootItemId, recipeOverrides, collapsedIds]);
 
+  // 首次打开或切换目标物品时固定以 100% 显示，长树将重点产物对齐右侧边缘
   useEffect(() => {
+    if (initializedRootRef.current === rootItemId) return;
     const raf = requestAnimationFrame(() => {
-      void fitView({ padding: 0.14, duration: 180 });
+      const container = containerRef.current;
+      if (!container) return;
+      const viewport = computeDefaultTreeViewport(
+        layout,
+        container.clientWidth,
+        container.clientHeight,
+      );
+      void setViewport(viewport, { duration: 0 });
+      initializedRootRef.current = rootItemId;
     });
     return () => cancelAnimationFrame(raf);
-  }, [rootItemId, layout.maxDepth, fitView]);
+  }, [rootItemId, layout, setViewport]);
+
+  const handleOpenItem = useCallback((itemId: string) => {
+    setOpenPickerNodeId(null);
+    pushEntity({ kind: 'item', id: itemId });
+  }, []);
+
+  const handleOpenRecipe = useCallback((recipeId: string) => {
+    setOpenPickerNodeId(null);
+    pushEntity({ kind: 'recipe', id: recipeId });
+  }, []);
+
+  const handleSelectRecipe = useCallback(
+    (itemId: string, recipeId: string) => {
+      setOpenPickerNodeId(null);
+      setHoveredId(null);
+      onSelectRecipe(itemId, recipeId);
+    },
+    [onSelectRecipe],
+  );
 
   const highlightSet = useMemo(() => {
-    if (!hoveredId) return null;
+    // 切换弹层展开期间暂停链条置灰，避免其他节点看起来不可点击
+    if (!hoveredId || openPickerNodeId) return null;
     const nodeIds = new Set<string>([hoveredId]);
     const edgeIds = new Set<string>();
     const up = [hoveredId];
@@ -367,16 +465,17 @@ function ItemTreeInner({
       }
     }
     return { nodeIds, edgeIds };
-  }, [hoveredId, layout.edges]);
+  }, [hoveredId, openPickerNodeId, layout.edges]);
 
-  const handleToggleCollapse = (nodeId: string) => {
+  const handleToggleCollapse = useCallback((nodeId: string) => {
+    setOpenPickerNodeId(null);
     setCollapsedIds((prev) => {
       const next = new Set(prev);
       if (next.has(nodeId)) next.delete(nodeId);
       else next.add(nodeId);
       return next;
     });
-  };
+  }, []);
 
   const rfNodes = useMemo<SynthesisFlowNode[]>(
     () =>
@@ -390,11 +489,27 @@ function ItemTreeInner({
             ? highlightSet.nodeIds.has(node.nodeId)
             : false,
           dimmed: highlightSet ? !highlightSet.nodeIds.has(node.nodeId) : false,
-          onSelectRecipe,
+          pickerOpen: openPickerNodeId === node.nodeId,
+          portalContainer,
+          onPickerOpenChange: (nextOpen) => {
+            setOpenPickerNodeId(nextOpen ? node.nodeId : null);
+          },
+          onOpenItem: handleOpenItem,
+          onOpenRecipe: handleOpenRecipe,
+          onSelectRecipe: handleSelectRecipe,
           onToggleCollapse: handleToggleCollapse,
         },
       })),
-    [layout.nodes, highlightSet, onSelectRecipe],
+    [
+      layout.nodes,
+      highlightSet,
+      openPickerNodeId,
+      portalContainer,
+      handleOpenItem,
+      handleOpenRecipe,
+      handleSelectRecipe,
+      handleToggleCollapse,
+    ],
   );
 
   const rfEdges = useMemo<Edge[]>(
@@ -431,13 +546,15 @@ function ItemTreeInner({
   );
 
   return (
-    <div className="relative h-full w-full bg-[#f8f9fb]">
+    <div ref={containerRef} className="relative h-full w-full bg-[#f8f9fb]">
       <ReactFlow
         nodes={rfNodes}
         edges={rfEdges}
         nodeTypes={NODE_TYPES}
         onNodeMouseEnter={(_, n) => setHoveredId(n.id)}
         onNodeMouseLeave={() => setHoveredId(null)}
+        onPaneClick={() => setOpenPickerNodeId(null)}
+        onMoveStart={() => setOpenPickerNodeId(null)}
         nodesDraggable={false}
         nodesConnectable={false}
         elementsSelectable={false}

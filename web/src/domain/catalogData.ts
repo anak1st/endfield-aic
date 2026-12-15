@@ -6,10 +6,17 @@
 
 import buildingsJson from '@/generated/buildings.json';
 import itemsJson from '@/generated/items.json';
+import prioritiesJson from '@/generated/priorities.json';
 import recipesJson from '@/generated/recipes.json';
 import regionsJson from '@/generated/regions.json';
 import { type RecipeIndex, buildRecipeIndex } from './recipes';
-import type { BuildingDef, ItemDef, RecipeDef, RegionDef } from './types';
+import type {
+  BuildingDef,
+  ItemDef,
+  PriorityRule,
+  RecipeDef,
+  RegionDef,
+} from './types';
 
 /** 全量物品定义。 */
 export const ITEMS = itemsJson as unknown as ItemDef[];
@@ -20,8 +27,16 @@ export const BUILDINGS = buildingsJson as unknown as BuildingDef[];
 /** 全量配方定义。 */
 export const RECIPES = recipesJson as unknown as RecipeDef[];
 
+/** 多配方物品的内置默认优先级表（与规划器共享同一份静态定义）。 */
+export const PRIORITIES = prioritiesJson as unknown as PriorityRule[];
+
 /** 全量地区与基地预设。 */
 export const REGIONS = regionsJson as unknown as RegionDef[];
+
+/** 物品 ID → 默认配方优先级顺序。 */
+export const DEFAULT_PRIORITY_MAP: Map<string, string[]> = new Map(
+  PRIORITIES.map((rule) => [rule.item, rule.recipes]),
+);
 
 /** 物品 ID → 定义。 */
 export const ITEM_MAP: Map<string, ItemDef> = new Map(

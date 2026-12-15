@@ -359,6 +359,8 @@ fn return_loop_recipes_are_not_primary_producers() {
         .map(|r| r.id)
         .collect();
     assert!(!xiranite_producers.contains(&RecipeId::FormEquiraniteT1));
+    assert!(!xiranite_producers.contains(&RecipeId::FormLuminariteT1));
+    assert!(!xiranite_producers.contains(&RecipeId::FormTurbidariteT3));
     assert!(xiranite_producers.contains(&RecipeId::XiraniteFromCarbon));
 }
 

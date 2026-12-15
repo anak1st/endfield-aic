@@ -44,9 +44,21 @@ export function itemIconUrl(itemId: string): string {
   return `/assets/icons/items/${itemId}.webp`;
 }
 
+/** 同相位虚拟阵列共用一套相位图标文件名，避免重复存放多份相同图片。 */
+const SHARED_BUILDING_ICON_ID: Record<string, string> = {
+  array_light_t1: 'array_light_t4',
+  array_light_t2: 'array_light_t4',
+  array_light_t3: 'array_light_t4',
+  array_dark_t1: 'array_dark_t4',
+  array_dark_t2: 'array_dark_t4',
+  array_dark_t3: 'array_dark_t4',
+  array_equilibrium_t2: 'array_equilibrium_t1',
+};
+
 /** 返回建筑原始 UI 图标 URL。 */
 export function buildingIconUrl(buildingId: string): string {
-  return `/assets/icons/buildings/${buildingId}.webp`;
+  const iconId = SHARED_BUILDING_ICON_ID[buildingId] ?? buildingId;
+  return `/assets/icons/buildings/${iconId}.webp`;
 }
 
 /** 物品官方 4 大分类中文名。 */

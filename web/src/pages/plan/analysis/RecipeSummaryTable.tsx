@@ -213,7 +213,7 @@ export function RecipeSummaryTable({
                     onClick={() =>
                       openEntity({ kind: 'recipe', id: rs.recipe })
                     }
-                    className="block max-w-full truncate text-left text-muted-foreground hover:text-foreground hover:underline cursor-pointer"
+                    className="block max-w-full truncate text-left text-foreground hover:underline cursor-pointer"
                   >
                     {rs.recipe_name}
                   </button>

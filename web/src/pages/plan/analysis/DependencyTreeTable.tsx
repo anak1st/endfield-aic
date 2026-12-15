@@ -441,7 +441,7 @@ function TreeGroupRows({
                     onClick={() =>
                       openEntity({ kind: 'recipe', id: node.recipe! })
                     }
-                    className="block max-w-full truncate text-left text-muted-foreground hover:text-foreground hover:underline cursor-pointer"
+                    className="block max-w-full truncate text-left text-foreground hover:underline cursor-pointer"
                   >
                     {node.recipe_name}
                   </button>
