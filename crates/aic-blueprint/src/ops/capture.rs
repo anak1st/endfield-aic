@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use aic_data::{BuildingRole, CATALOG};
 use aic_sim::factory::{BaseFactory, BuildingPlacement, rotate_footprint};
 
+use crate::error::BlueprintError;
 use crate::model::{
     Blueprint, BlueprintBuilding, BlueprintRequirements, BoundaryFlow, BoundaryRequirement,
     CoreRequirement, Placement, StashRequirement, is_protocol_core,
@@ -13,11 +14,11 @@ use crate::model::{
 impl Blueprint {
     /// 从基地实体中框选矩形区域 `[x, y, width, height]`，提取完全落入框内的设施并归一化为相对坐标蓝图。
     ///
-    /// 箱内预装与对外接口会从建筑配置中剥离，写入 `requirements`。
-    pub fn capture(factory: &BaseFactory, rect: [u16; 4]) -> Self {
+    /// 箱内预装与对外接口会从建筑配置中剥离，写入 `requirements`；若框选内存在多台协议核心则返回错误。
+    pub fn capture(factory: &BaseFactory, rect: [u16; 4]) -> Result<Self, BlueprintError> {
         let [rx, ry, rw, rh] = rect;
         if rw == 0 || rh == 0 {
-            return Self::default();
+            return Ok(Self::default());
         }
         let rx_end = rx.saturating_add(rw);
         let ry_end = ry.saturating_add(rh);
@@ -42,7 +43,7 @@ impl Blueprint {
             .cloned()
             .collect::<Vec<_>>();
 
-        let (buildings, requirements, pos_to_id) = split_requirements(selected);
+        let (buildings, requirements, pos_to_id) = split_requirements(selected)?;
 
         let conduits = factory
             .conduits
@@ -64,7 +65,7 @@ impl Blueprint {
             .cloned()
             .collect();
 
-        Self {
+        Ok(Self {
             placement: Placement {
                 buildings,
                 belts,
@@ -74,13 +75,13 @@ impl Blueprint {
             info: Default::default(),
             requirements,
         }
-        .normalize()
+        .normalize())
     }
 
-    /// 将整座基地实景提取保存为一张完整蓝图。
-    pub fn from_factory(factory: &BaseFactory) -> Self {
+    /// 将整座基地实景提取保存为一张完整蓝图（若包含多台协议核心则返回错误）。
+    pub fn from_factory(factory: &BaseFactory) -> Result<Self, BlueprintError> {
         let (buildings, mut requirements, pos_to_id) =
-            split_requirements(factory.buildings.clone());
+            split_requirements(factory.buildings.clone())?;
         let conduits = factory
             .conduits
             .iter()
@@ -88,7 +89,7 @@ impl Blueprint {
             .collect();
         requirements.initial_stock = factory.initial_warehouse.clone();
 
-        Self {
+        Ok(Self {
             placement: Placement {
                 buildings,
                 belts: factory.belts.clone(),
@@ -97,7 +98,7 @@ impl Blueprint {
             },
             info: Default::default(),
             requirements,
-        }
+        })
     }
 }
 
@@ -107,27 +108,35 @@ fn building_id(index: usize) -> String {
 }
 
 /// 把不可建造的协议核心与启动配置剥离到 `requirements`，为剩余可建建筑补上稳定 id 并返回暗管坐标索引。
+#[allow(clippy::type_complexity)]
 fn split_requirements(
     placements: Vec<BuildingPlacement>,
-) -> (
-    Vec<BlueprintBuilding>,
-    BlueprintRequirements,
-    BTreeMap<[u16; 2], String>,
-) {
+) -> Result<
+    (
+        Vec<BlueprintBuilding>,
+        BlueprintRequirements,
+        BTreeMap<[u16; 2], String>,
+    ),
+    BlueprintError,
+> {
     let mut buildings = Vec::with_capacity(placements.len());
     let mut stash = Vec::new();
     let mut boundary = Vec::new();
     let mut core = None;
+    let mut core_count = 0usize;
     let mut pos_to_id = BTreeMap::new();
 
     for mut placement in placements {
         if is_protocol_core(placement.kind) {
-            core = Some(CoreRequirement {
-                kind: placement.kind,
-                pos: placement.pos,
-                rot: placement.rot,
-                outputs: placement.outputs,
-            });
+            core_count += 1;
+            if core.is_none() {
+                core = Some(CoreRequirement {
+                    kind: placement.kind,
+                    pos: placement.pos,
+                    rot: placement.rot,
+                    outputs: placement.outputs,
+                });
+            }
             continue;
         }
 
@@ -166,7 +175,11 @@ fn split_requirements(
         buildings.push(BlueprintBuilding { id, placement });
     }
 
-    (
+    if core_count > 1 {
+        return Err(BlueprintError::MultipleProtocolCores { count: core_count });
+    }
+
+    Ok((
         buildings,
         BlueprintRequirements {
             core,
@@ -175,5 +188,5 @@ fn split_requirements(
             ..Default::default()
         },
         pos_to_id,
-    )
+    ))
 }

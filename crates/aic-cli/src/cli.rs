@@ -41,17 +41,18 @@ pub enum Commands {
     },
 }
 
-/// 蓝图文件或地区蓝图目录定位参数（供 `blueprint` 各子命令共用）。
+/// 蓝图文件、多文件通配符选择器或目录定位参数（供 `blueprint` 各子命令共用）。
 #[derive(Debug, Args)]
 pub struct BlueprintTargetArgs {
-    /// 蓝图 JSON 文件或地区蓝图目录路径（如 blueprints/builtin/wuling）
-    pub path: PathBuf,
+    /// 一个或多个蓝图 JSON 路径、通配符选择器（如 `blueprints/builtin/wuling_*.json`）或目录
+    #[arg(required = true)]
+    pub paths: Vec<String>,
 
-    /// 可选：显式指定地区标识（默认从目录或父目录名推断）
+    /// 可选：显式指定地区标识（单文件/多文件默认从蓝图 `intended` 推断，目录模式需显式指定）
     #[arg(long)]
     pub region: Option<String>,
 
-    /// 可选：显式指定区域标识（单文件模式默认从文件名推断）
+    /// 可选：显式指定区域标识（仅单文件模式可用，默认从蓝图 `intended` 或文件名推断）
     #[arg(long)]
     pub zone: Option<String>,
 }
@@ -180,7 +181,7 @@ pub struct SimRunCommonArgs {
 /// `aic blueprint` 子命令集合。
 #[derive(Debug, Subcommand)]
 pub enum BlueprintAction {
-    /// 静态校验单个蓝图 JSON 文件或整个地区蓝图目录
+    /// 静态校验单个或多个蓝图 JSON 文件（支持通配符选择器或地区目录）
     Check {
         #[command(flatten)]
         target: BlueprintTargetArgs,

@@ -547,6 +547,20 @@ pub(crate) fn build_report(
             ),
         });
     }
+    for sf in &solved.auxiliary.environment_shortfalls {
+        warnings.push(PlanWarning {
+            level: WarningLevel::Warn,
+            message: format!(
+                "环境设备「{}」（{}）需 {} 台，受地区上限 {} 台限制仅分配 {} 台，环境覆盖存在 {} 台缺口",
+                CATALOG.building(sf.emitter).name,
+                sf.label,
+                sf.required_count,
+                sf.limit,
+                sf.allocated_count,
+                sf.required_count.saturating_sub(sf.allocated_count)
+            ),
+        });
+    }
     for res in &resources {
         if res.exceeded {
             let lim = res.region_limit.unwrap_or(0.0);

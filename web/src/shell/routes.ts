@@ -20,7 +20,7 @@ export const PLAN_PATH = '/plan';
 /** 设置全屏页路径。 */
 export const SETTINGS_PATH = '/settings';
 
-/** 构造指定蓝图预览与编辑页路径（按 `builtin | user` 来源与文件 ID 定位）。 */
+/** 构造单张蓝图 2D 俯视预览页路径（按 `builtin | user` 来源与文件 ID 定位）。 */
 export function blueprintDetailPath(source: string, id: string): string {
   return `${BLUEPRINTS_PATH}/${encodeURIComponent(source)}/${encodeURIComponent(id)}`;
 }

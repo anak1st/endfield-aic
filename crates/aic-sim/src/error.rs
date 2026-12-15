@@ -28,6 +28,17 @@ pub enum SimError {
         source: serde_json::Error,
     },
 
+    /// 存档格式版本不受当前引擎支持。
+    #[error("存档文件 {path} 的格式版本 {found} 不受支持（当前仅支持版本 1..={supported}）")]
+    UnsupportedSaveVersion {
+        /// 发生错误的文件路径。
+        path: PathBuf,
+        /// 文件中声明的格式版本号。
+        found: u32,
+        /// 当前引擎支持的最高版本号。
+        supported: u32,
+    },
+
     /// 未知地区标识。
     #[error("未找到地区标识：{0}")]
     UnknownRegion(String),

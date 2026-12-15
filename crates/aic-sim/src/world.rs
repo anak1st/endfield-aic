@@ -495,32 +495,44 @@ impl SimWorld {
                     if count == 0 {
                         continue;
                     }
-                    match d.behavior {
+                    match &d.behavior {
                         DeviceBehavior::ProtocolStash {
+                            accepted_matter,
                             slot_count,
                             slot_cap,
                             ..
-                        } => {
-                            st.inputs.try_add_slotted(item, count, slot_cap, slot_count);
+                        } if CATALOG.item(item).matter() == *accepted_matter => {
+                            st.inputs
+                                .try_add_slotted(item, count, *slot_cap, *slot_count);
                         }
                         DeviceBehavior::Machine {
+                            accepted_inputs,
                             slot_cap,
                             max_input_slots,
                             ..
-                        } => {
-                            st.inputs.try_add(item, count, slot_cap, max_input_slots);
+                        } if accepted_inputs[item.index()] => {
+                            st.inputs.try_add(item, count, *slot_cap, *max_input_slots);
                         }
                         DeviceBehavior::Reactor {
+                            accepted_pipe_inputs,
                             slot_cap,
                             max_channels,
                             ..
-                        } => {
-                            st.inputs.try_add(item, count, slot_cap, max_channels);
+                        } if CATALOG.item(item).form.is_solid()
+                            || accepted_pipe_inputs[item.index()] =>
+                        {
+                            st.inputs.try_add(item, count, *slot_cap, *max_channels);
                         }
-                        DeviceBehavior::ThermalGenerator { slot_cap, .. } => {
-                            st.inputs.try_add(item, count, slot_cap, 4);
+                        DeviceBehavior::ThermalGenerator {
+                            accepted_fuels,
+                            slot_cap,
+                            ..
+                        } if accepted_fuels[item.index()] => {
+                            st.inputs.try_add(item, count, *slot_cap, 4);
                         }
-                        DeviceBehavior::EnvironmentEmitter { .. } => {
+                        DeviceBehavior::EnvironmentEmitter { accepted_gases, .. }
+                            if accepted_gases[item.index()] =>
+                        {
                             st.activation.try_add(
                                 item,
                                 count,

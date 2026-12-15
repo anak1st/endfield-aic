@@ -45,7 +45,7 @@ web: fonts catalog
 desktop-dev: web-build desktop-stage
     cd desktop && pnpm dev
 
-# 运行 aic-cli（例：just cli data items 电池、just cli bp check blueprints/builtin/wuling）
+# 运行 aic-cli（例：just cli data items 电池、just cli bp check "blueprints/builtin/wuling_*.json"）
 [group('开发运行')]
 cli *args:
     cargo run -p aic-cli -- {{ args }}

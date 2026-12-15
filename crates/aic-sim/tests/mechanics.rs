@@ -1481,3 +1481,173 @@ fn save_to_file_uses_atomic_replace_without_leaving_temp_files() {
 
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// 校验气体散布机单气种锁定：生效期间不接受不同气体续期，待旧通道耗尽后才可切换新气体。
+#[test]
+fn environment_emitter_locks_active_gas_until_channels_expire() {
+    let base = CATALOG.base(RegionId::Wuling, "city").unwrap();
+    let mut emitter = place(BuildingId::GasDispersingUnit, [10, 10]);
+    emitter.initial_items.insert(ItemId::Inergen, 1);
+
+    // 管道从暗管出口持续向散布机激活口投送酸气（暗管出口 3×3 放 [5,10] 出于 (7,11)E，散布机 3×3 放 [10,10] 入于 (10,11)W）
+    let mut outlet = place(BuildingId::ConduitOutlet, [5, 10]);
+    outlet.source = Some(ItemId::Acridgen);
+    let pipe = PathSegment {
+        dir_in: Direction::West,
+        dir_out: Direction::East,
+        pts: vec![[8, 11], [9, 11]],
+    };
+
+    let factory = BaseFactory {
+        buildings: vec![emitter, outlet],
+        pipes: vec![pipe],
+        ..BaseFactory::default()
+    };
+
+    let compiled = aic_sim::region_compile(RegionId::Wuling, &[(base, &factory)])
+        .expect("气体散布机测试拓扑编译应成功");
+    let mut world = aic_sim::SimWorld::new(
+        std::sync::Arc::new(compiled),
+        SimOptions {
+            power_mode: PowerMode::Infinite,
+            stop_on_blackout: false,
+            ..SimOptions::default()
+        },
+    );
+    let emitter_idx = world
+        .compiled
+        .devices
+        .iter()
+        .position(|d| d.kind == BuildingId::GasDispersingUnit)
+        .expect("应存在气体散布机");
+
+    // 第 1 拍消耗预装惰气激活，持续 20 拍（10s）；激活期间即便管口有酸气也不能覆写环境类型
+    world.step();
+    assert_eq!(
+        world.devices[emitter_idx].active_emission,
+        Some(aic_data::EnvironmentEmission::Gas(
+            aic_data::EnvironmentKind::InertGas
+        )),
+        "惰气首拍激活后应维持惰气环境"
+    );
+
+    for _ in 0..18 {
+        world.step();
+        assert_eq!(
+            world.devices[emitter_idx].active_emission,
+            Some(aic_data::EnvironmentEmission::Gas(
+                aic_data::EnvironmentKind::InertGas
+            )),
+            "惰气通道尚未到期前不得被酸气覆盖或混入"
+        );
+    }
+
+    // 推进至旧惰气通道到期后，允许酸气重新进入并切换为酸气环境
+    for _ in 0..10 {
+        world.step();
+    }
+    assert_eq!(
+        world.devices[emitter_idx].active_emission,
+        Some(aic_data::EnvironmentEmission::Gas(
+            aic_data::EnvironmentKind::AcidGas
+        )),
+        "惰气通道耗尽后应正常切换为酸气环境"
+    );
+}
+
+/// 校验储液罐/储气罐的 `initial_items` 物态约束在静态校验与初始化世界保持一致，且拒绝高版本存档与极端坐标溢出。
+#[test]
+fn initial_items_matter_validation_overflow_guard_and_save_version_check() {
+    let wuling_city = CATALOG.base(RegionId::Wuling, "city").unwrap();
+
+    let mut liquid_tank_with_gas = place(BuildingId::TankLiquid, [6, 6]);
+    liquid_tank_with_gas
+        .initial_items
+        .insert(ItemId::Inergen, 10);
+    let mut gas_tank_with_liquid = place(BuildingId::TankGas, [10, 6]);
+    gas_tank_with_liquid
+        .initial_items
+        .insert(ItemId::WaterClean, 10);
+
+    let factory = BaseFactory {
+        buildings: vec![liquid_tank_with_gas, gas_tank_with_liquid],
+        ..BaseFactory::default()
+    };
+
+    let report = factory_validate(wuling_city, &factory).expect("静态校验调用应成功");
+    assert!(
+        report
+            .issues
+            .iter()
+            .any(|e| e.message.contains("仅允许预装液态物品")),
+        "储液罐预装气体应被静态校验报错：{:?}",
+        report.issues
+    );
+    assert!(
+        report
+            .issues
+            .iter()
+            .any(|e| e.message.contains("仅允许预装气态物品")),
+        "储气罐预装液体应被静态校验报错：{:?}",
+        report.issues
+    );
+
+    // 编译入口默认执行静态校验，应直接拦截非法预装物料
+    assert!(
+        aic_sim::region_compile(RegionId::Wuling, &[(wuling_city, &factory)]).is_err(),
+        "非法预装物态的工厂在 region_compile 阶段即应被拒绝"
+    );
+
+    // 即使绕过静态校验向已编译设备注入非法 initial_items，SimWorld::new 也必须过滤，与读档恢复保持一致
+    let clean_factory = BaseFactory {
+        buildings: vec![
+            place(BuildingId::TankLiquid, [6, 6]),
+            place(BuildingId::TankGas, [10, 6]),
+        ],
+        ..BaseFactory::default()
+    };
+    let mut compiled = aic_sim::region_compile(RegionId::Wuling, &[(wuling_city, &clean_factory)])
+        .expect("合法空储罐编译应成功");
+    for dev in &mut compiled.devices {
+        match dev.kind {
+            BuildingId::TankLiquid => dev.initial_items.push((ItemId::Inergen, 10)),
+            BuildingId::TankGas => dev.initial_items.push((ItemId::WaterClean, 10)),
+            _ => {}
+        }
+    }
+    let world = aic_sim::SimWorld::new(std::sync::Arc::new(compiled), SimOptions::default());
+    for st in &world.devices {
+        assert!(
+            st.inputs.slots.is_empty(),
+            "初始化世界不应装入不符合储罐物态约束的预装物料"
+        );
+    }
+
+    // 极端坐标 u16::MAX 的自建存取线校验不应发生 u16 溢出 panic
+    let valley_hub = CATALOG.base(RegionId::ValleyIv, "hub").unwrap();
+    let extreme_factory = BaseFactory {
+        buildings: vec![
+            place(BuildingId::WarehouseBusSegment, [u16::MAX, u16::MAX]),
+            place(BuildingId::WarehouseUnloader, [u16::MAX, u16::MAX]),
+        ],
+        ..BaseFactory::default()
+    };
+    let extreme_report =
+        factory_validate(valley_hub, &extreme_factory).expect("极端坐标静态校验应平稳返回报告");
+    assert!(
+        !extreme_report.errors.is_empty(),
+        "越界极端坐标应平稳报错而不 panic"
+    );
+
+    // 地区存档格式版本号超过当前支持上限时应明确报错
+    let bad_ver_json = r#"{"version":999,"region":"wuling","bases":{}}"#;
+    let err = aic_sim::RegionSave::from_json_str(bad_ver_json, std::path::Path::new("bad.json"))
+        .expect_err("不支持的未来存档版本必须报错");
+    assert!(
+        matches!(
+            err,
+            aic_sim::SimError::UnsupportedSaveVersion { found: 999, .. }
+        ),
+        "应返回 UnsupportedSaveVersion 错误，实际：{err:?}"
+    );
+}

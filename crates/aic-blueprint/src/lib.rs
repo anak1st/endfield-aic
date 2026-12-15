@@ -20,4 +20,7 @@ pub use model::{
     BlueprintRequirements, BlueprintScope, BoundaryFlow, BoundaryRequirement, CoreRequirement,
     Placement, StashRequirement, is_protocol_core,
 };
-pub use scenario::{LoadedRegionBlueprints, load_region_blueprints};
+pub use ops::StampOptions;
+pub use scenario::{
+    LoadedRegionBlueprints, load_region_blueprints, load_region_blueprints_from_specs,
+};

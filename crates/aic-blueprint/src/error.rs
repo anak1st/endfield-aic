@@ -89,4 +89,43 @@ pub enum BlueprintError {
     /// `requirements.core` 中的协议核心建议配置不合法。
     #[error("蓝图建议协议核心配置非法：{0}")]
     InvalidCoreRequirement(String),
+
+    /// 目录加载时同地区同基地匹配到多份冲突蓝图文件。
+    #[error("地区 {region} 基地 {zone} 存在多份重复蓝图：{first} 与 {second}")]
+    DuplicateZoneBlueprint {
+        /// 地区标识。
+        region: RegionId,
+        /// 冲突基地标识。
+        zone: String,
+        /// 先加载的蓝图文件路径。
+        first: PathBuf,
+        /// 后加载的冲突蓝图文件路径。
+        second: PathBuf,
+    },
+
+    /// 从基地提取蓝图时包含多台协议核心，无法唯一归入 `requirements.core`。
+    #[error("提取蓝图时检测到 {count} 台协议核心，单张蓝图最多允许包含 1 台协议核心")]
+    MultipleProtocolCores {
+        /// 检测到的协议核心台数。
+        count: usize,
+    },
+
+    /// 路径或通配符选择器未匹配到任何蓝图文件。
+    #[error("未匹配到任何蓝图文件：{0}")]
+    NoMatchingBlueprints(String),
+
+    /// 多文件输入中混入了不同地区的蓝图。
+    #[error("蓝图文件 {path} 属于地区 {found}，与目标地区 {expected} 不一致")]
+    MixedRegions {
+        /// 期望的目标地区。
+        expected: RegionId,
+        /// 冲突文件所属的地区。
+        found: RegionId,
+        /// 冲突的蓝图文件路径。
+        path: PathBuf,
+    },
+
+    /// 同时传入多份蓝图文件时不允许用 `--zone` 统一覆写基地标识。
+    #[error("同时加载多份蓝图文件时不能使用 --zone 统一覆写基地标识")]
+    ZoneOverrideOnMultipleFiles,
 }

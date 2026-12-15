@@ -44,15 +44,19 @@ export function BlueprintEditorPage() {
     return <Navigate to={BLUEPRINTS_PATH} replace />;
   }
 
+  const matchedDetail =
+    activeDetail && activeDetail.source === source && activeDetail.id === id
+      ? activeDetail
+      : null;
   const summary = entries.find(
     (item) => item.source === source && item.id === id,
   );
   const title =
-    activeDetail?.blueprint.info?.name?.trim() ||
+    matchedDetail?.blueprint.info?.name?.trim() ||
     summary?.info?.name?.trim() ||
     id;
   const tags =
-    activeDetail?.blueprint.info?.tags ?? summary?.info?.tags ?? [];
+    matchedDetail?.blueprint.info?.tags ?? summary?.info?.tags ?? [];
   const subtitle =
     tags.length > 0
       ? `${source === 'user' ? '用户自建' : '内置'} · ${tags.join(' / ')}`

@@ -1,10 +1,10 @@
 /**
- * 实时游戏模式状态中心：
+ * 实时游戏模式状态中心（单人单连接模型）：
  *
- * - 维护与 `/api/session/ws` 的单实例全双工连接（自动重连 + 有序命令回执）；
+ * - 维护与 `/api/session/ws` 的唯一实时连接（按连接代次隔离重连与命令回执）；
  * - 持有整局静态骨架（`SessionSnapshot`）与当前查看基地的几何/拓扑展开缓存；
- * - 高频在途物品数组直接写入 `simFrameBuffer` 绕过 React，仅将低频 HUD 标量与共享总仓库存同步进 store；
- * - 管理本地三层多存档列表、时间线快照详情、以及主舞台右侧抽屉（仓库 / 存档）。
+ * - 高频在途物品数组直接写入 `simFrameBuffer` 绕过 React，仅将低频 HUD 标量、权威保存版本与共享总仓库存同步进 store；
+ * - 管理本地三层多存档列表、时间线快照详情、以及局内仓库弹窗状态。
  */
 
 import { create } from 'zustand';
@@ -21,15 +21,16 @@ import {
   saveGameSession,
 } from '@/domain/api';
 import { BUILDING_MAP, REGION_MAP } from '@/domain/catalogData';
-import type {
-  ClientMessage,
-  CreateSaveRequest,
-  GameSaveDetail,
-  GameSaveSummary,
-  SaveSnapshotKind,
-  ServerMessage,
-  SessionSnapshot,
-  SimFrame,
+import {
+  type ClientMessage,
+  type CreateSaveRequest,
+  type GameSaveDetail,
+  type GameSaveSummary,
+  SIM_TICKS_PER_SEC,
+  type SaveSnapshotKind,
+  type ServerMessage,
+  type SessionSnapshot,
+  type SimFrame,
 } from '@/domain/gameTypes';
 import { type ResolvedBaseLayout, resolveBaseLayout } from '@/domain/geometry';
 import { DEFAULT_LAYERS } from '@/domain/layers';
@@ -96,6 +97,7 @@ export function formatWorldClock(totalSecs: number): string {
 }
 
 let activeSocket: WebSocket | null = null;
+let socketGen = 0;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let reconnectAttempt = 0;
 let manualDisconnected = true;
@@ -151,6 +153,8 @@ export interface GameState {
   worldSecs: number;
   paused: boolean;
   speed: 1 | 2 | 4;
+  stateRev: number;
+  savedRev: number;
   dirty: boolean;
   powerGenW: number;
   powerDemandW: number;
@@ -179,6 +183,7 @@ export interface GameState {
   disconnect: () => void;
   clearNotice: () => void;
   clearActionError: () => void;
+  clearSavesError: () => void;
   setDrawer: (tab: GameDrawerTab) => void;
   toggleDrawer: (tab: Exclude<GameDrawerTab, null>) => void;
 
@@ -190,12 +195,12 @@ export interface GameState {
   saveCurrent: (opts?: {
     label?: string;
     kind?: SaveSnapshotKind;
-  }) => Promise<void>;
+  }) => Promise<boolean>;
   renameSave: (saveId: string, name: string) => Promise<void>;
   removeSave: (saveId: string) => Promise<void>;
   removeSnapshot: (saveId: string, snapshotId: string) => Promise<void>;
-  exitSession: () => Promise<void>;
-  quitApp: (opts?: { saveFirst?: boolean }) => Promise<void>;
+  exitSession: () => Promise<boolean>;
+  quitApp: (opts?: { saveFirst?: boolean }) => Promise<boolean>;
   relaunchApp: () => void;
 
   // —— 局内实时控制（WS） ——
@@ -242,15 +247,18 @@ export const useGameStore = create<GameState>((set, get) => {
     set({
       wsStatus: reconnectAttempt === 0 ? 'connecting' : 'reconnecting',
     });
+    const gen = ++socketGen;
     const sock = new WebSocket(buildSessionWsUrl());
     activeSocket = sock;
 
     sock.onopen = () => {
+      if (activeSocket !== sock || gen !== socketGen) return;
       reconnectAttempt = 0;
       set({ wsStatus: 'connected' });
     };
 
     sock.onmessage = (ev) => {
+      if (activeSocket !== sock || gen !== socketGen) return;
       if (typeof ev.data !== 'string') return;
       try {
         const msg = JSON.parse(ev.data) as ServerMessage;
@@ -261,9 +269,8 @@ export const useGameStore = create<GameState>((set, get) => {
     };
 
     sock.onclose = () => {
-      if (activeSocket === sock) {
-        activeSocket = null;
-      }
+      if (activeSocket !== sock || gen !== socketGen) return;
+      activeSocket = null;
       rejectAllPending('实时连接已断开');
       if (!manualDisconnected) {
         scheduleReconnect();
@@ -275,6 +282,71 @@ export const useGameStore = create<GameState>((set, get) => {
     sock.onerror = () => {
       // 由 onclose 统一触发重连
     };
+  };
+
+  /** 将来自 HTTP 加载或 WS 推送的 `SessionSnapshot` 统一落入权威会话状态。 */
+  const applySnapshot = (
+    snapshot: SessionSnapshot,
+    syncViewOnMismatch: boolean,
+  ) => {
+    const prev = get();
+    const keepView =
+      prev.session?.session_id === snapshot.session_id &&
+      prev.viewRegion !== null &&
+      Boolean(snapshot.regions[prev.viewRegion]);
+    const nextRegion = keepView ? prev.viewRegion! : snapshot.default_region;
+    const regSnap = snapshot.regions[nextRegion];
+    const nextZone =
+      keepView &&
+      prev.viewZone &&
+      regSnap?.ordered_zones.includes(prev.viewZone)
+        ? prev.viewZone
+        : (regSnap?.default_zone ?? snapshot.default_zone);
+
+    const { layout, topology, validation } = resolveViewData(
+      snapshot,
+      nextRegion,
+      nextZone,
+    );
+    const supportsPipes = REGION_MAP.get(nextRegion)?.supports_pipes ?? true;
+
+    set((s) => ({
+      session: snapshot,
+      viewRegion: nextRegion,
+      viewZone: nextZone,
+      layout,
+      topology,
+      validation,
+      tick: snapshot.tick,
+      worldSecs: snapshot.world_secs,
+      paused: snapshot.paused,
+      speed: snapshot.speed,
+      stateRev: snapshot.state_rev,
+      savedRev: snapshot.saved_rev,
+      dirty: snapshot.dirty,
+      layers: supportsPipes
+        ? s.layers
+        : { ...s.layers, pipe: false, pipeFocus: false },
+      cameraCommand: keepView
+        ? s.cameraCommand
+        : { id: ++cameraSeq, kind: 'fit' },
+    }));
+
+    // 若重连后前端保留了本地视角且与服务端默认落点不一致，主动向服务端重新订阅以对齐帧投影。
+    if (
+      syncViewOnMismatch &&
+      keepView &&
+      (nextRegion !== snapshot.default_region ||
+        nextZone !== snapshot.default_zone) &&
+      activeSocket?.readyState === WebSocket.OPEN
+    ) {
+      void sendWsMessage({
+        type: 'subscribe',
+        region: nextRegion,
+        zone: nextZone,
+        inspect: null,
+      }).catch(() => {});
+    }
   };
 
   return {
@@ -290,6 +362,8 @@ export const useGameStore = create<GameState>((set, get) => {
     worldSecs: 0,
     paused: false,
     speed: 1,
+    stateRev: 0,
+    savedRev: 0,
     dirty: false,
     powerGenW: 0,
     powerDemandW: 0,
@@ -318,14 +392,16 @@ export const useGameStore = create<GameState>((set, get) => {
 
     disconnect: () => {
       manualDisconnected = true;
+      socketGen += 1;
       if (reconnectTimer !== null) {
         clearTimeout(reconnectTimer);
         reconnectTimer = null;
       }
       reconnectAttempt = 0;
-      if (activeSocket) {
-        activeSocket.close();
-        activeSocket = null;
+      const oldSocket = activeSocket;
+      activeSocket = null;
+      if (oldSocket) {
+        oldSocket.close();
       }
       rejectAllPending('已主动断开连接');
       clearSimFrameBuffer();
@@ -334,6 +410,7 @@ export const useGameStore = create<GameState>((set, get) => {
 
     clearNotice: () => set({ notice: null }),
     clearActionError: () => set({ actionError: null }),
+    clearSavesError: () => set({ savesError: null }),
 
     setDrawer: (tab) => set({ drawer: tab }),
     toggleDrawer: (tab) =>
@@ -372,7 +449,10 @@ export const useGameStore = create<GameState>((set, get) => {
     createAndOpenSave: async (req) => {
       set({ actionBusy: true, actionError: null });
       try {
-        await createGameSave({ ...req, load: true });
+        const created = await createGameSave({ ...req, load: true });
+        if (created.session) {
+          applySnapshot(created.session, false);
+        }
         await get().refreshSaves();
         set({ actionBusy: false, drawer: null, notice: '已创建并进入新存档' });
         return true;
@@ -388,11 +468,12 @@ export const useGameStore = create<GameState>((set, get) => {
     openSave: async (saveId, snapshotId) => {
       set({ actionBusy: true, actionError: null });
       try {
-        await loadGameSession({
+        const snapshot = await loadGameSession({
           save_id: saveId,
           snapshot_id: snapshotId,
           paused: false,
         });
+        applySnapshot(snapshot, false);
         set({
           actionBusy: false,
           drawer: null,
@@ -417,24 +498,30 @@ export const useGameStore = create<GameState>((set, get) => {
         });
         set((s) => ({
           actionBusy: false,
-          dirty: false,
+          stateRev: res.state_rev,
+          savedRev: res.saved_rev,
+          dirty: res.dirty,
           session: s.session
             ? {
                 ...s.session,
                 save_id: res.slot.id,
                 save_name: res.slot.name,
                 latest_snapshot_id: res.snapshot.id,
-                dirty: false,
+                state_rev: res.state_rev,
+                saved_rev: res.saved_rev,
+                dirty: res.dirty,
               }
             : null,
         }));
         await get().refreshSaves();
         await get().loadSaveDetail(res.slot.id);
+        return true;
       } catch (err) {
         set({
           actionBusy: false,
           actionError: err instanceof Error ? err.message : '保存存档失败',
         });
+        return false;
       }
     },
 
@@ -517,13 +604,18 @@ export const useGameStore = create<GameState>((set, get) => {
           layout: null,
           topology: null,
           validation: null,
+          stateRev: 0,
+          savedRev: 0,
+          dirty: false,
         });
         await get().refreshSaves();
+        return true;
       } catch (err) {
         set({
           actionBusy: false,
           actionError: err instanceof Error ? err.message : '退出会话失败',
         });
+        return false;
       }
     },
 
@@ -531,10 +623,12 @@ export const useGameStore = create<GameState>((set, get) => {
       set({ actionBusy: true, actionError: null });
       try {
         if (opts?.saveFirst && get().session) {
-          await get().saveCurrent();
+          const saved = await get().saveCurrent();
+          if (!saved) {
+            return false;
+          }
         }
-        await quitGameApp().catch(() => null);
-      } finally {
+        await quitGameApp();
         get().disconnect();
         set({
           actionBusy: false,
@@ -545,11 +639,21 @@ export const useGameStore = create<GameState>((set, get) => {
           layout: null,
           topology: null,
           validation: null,
+          stateRev: 0,
+          savedRev: 0,
+          dirty: false,
           appExited: true,
         });
         if (typeof window !== 'undefined') {
           window.close();
         }
+        return true;
+      } catch (err) {
+        set({
+          actionBusy: false,
+          actionError: err instanceof Error ? err.message : '结束游戏失败',
+        });
+        return false;
       }
     },
 
@@ -656,6 +760,9 @@ export const useGameStore = create<GameState>((set, get) => {
             layout: null,
             topology: null,
             validation: null,
+            stateRev: 0,
+            savedRev: 0,
+            dirty: false,
             inTransitCount: 0,
             warehouse: {},
           });
@@ -664,49 +771,7 @@ export const useGameStore = create<GameState>((set, get) => {
         case 'snapshot': {
           const { type: droppedType, ...snapshot } = msg;
           void droppedType;
-          const prev = get();
-          const keepView =
-            prev.session?.session_id === snapshot.session_id &&
-            prev.viewRegion &&
-            snapshot.regions[prev.viewRegion];
-          const nextRegion = keepView
-            ? prev.viewRegion!
-            : snapshot.default_region;
-          const regSnap = snapshot.regions[nextRegion];
-          const nextZone =
-            keepView &&
-            prev.viewZone &&
-            regSnap?.ordered_zones.includes(prev.viewZone)
-              ? prev.viewZone
-              : (regSnap?.default_zone ?? snapshot.default_zone);
-
-          const { layout, topology, validation } = resolveViewData(
-            snapshot,
-            nextRegion,
-            nextZone,
-          );
-          const supportsPipes =
-            REGION_MAP.get(nextRegion)?.supports_pipes ?? true;
-
-          set((s) => ({
-            session: snapshot,
-            viewRegion: nextRegion,
-            viewZone: nextZone,
-            layout,
-            topology,
-            validation,
-            tick: snapshot.tick,
-            worldSecs: snapshot.world_secs,
-            paused: snapshot.paused,
-            speed: snapshot.speed,
-            dirty: snapshot.dirty,
-            layers: supportsPipes
-              ? s.layers
-              : { ...s.layers, pipe: false, pipeFocus: false },
-            cameraCommand: keepView
-              ? s.cameraCommand
-              : { id: ++cameraSeq, kind: 'fit' },
-          }));
+          applySnapshot(snapshot, true);
           return;
         }
         case 'frame': {
@@ -714,21 +779,21 @@ export const useGameStore = create<GameState>((set, get) => {
           void droppedType;
           const simFrame: SimFrame = frame;
           writeSimFrameBuffer(simFrame);
-          set((s) => ({
+          set({
             tick: simFrame.tick,
             worldSecs: simFrame.world_secs,
             paused: simFrame.paused,
             speed: simFrame.speed,
-            dirty:
-              s.dirty ||
-              (s.session !== null && simFrame.tick > s.session.tick),
+            stateRev: simFrame.state_rev,
+            savedRev: simFrame.saved_rev,
+            dirty: simFrame.dirty,
             powerGenW: simFrame.power_generation_w,
             powerDemandW: simFrame.power_demand_w,
             powerOutage: simFrame.power_outage,
             warehouse: simFrame.warehouse,
             warehouseCap: simFrame.warehouse_cap,
             inTransitCount: simFrame.cell_items.length,
-          }));
+          });
           return;
         }
         case 'ack': {
@@ -749,19 +814,27 @@ export const useGameStore = create<GameState>((set, get) => {
           return;
         }
         case 'auto_saved': {
-          set((s) => ({
-            dirty: false,
-            notice: `自动存档完成（${formatWorldClock(Math.floor(msg.tick / 2))}）`,
-            session:
-              s.session && s.session.save_id === msg.save_id
-                ? {
-                    ...s.session,
-                    latest_snapshot_id: msg.snapshot_id,
-                    dirty: false,
-                  }
-                : s.session,
-          }));
+          set((s) => {
+            const sameSave = s.session?.save_id === msg.save_id;
+            return {
+              savedRev: sameSave ? msg.saved_rev : s.savedRev,
+              dirty: sameSave ? msg.dirty : s.dirty,
+              notice: `自动存档完成（${formatWorldClock(Math.floor(msg.tick / SIM_TICKS_PER_SEC))}）`,
+              session:
+                sameSave && s.session
+                  ? {
+                      ...s.session,
+                      latest_snapshot_id: msg.snapshot_id,
+                      saved_rev: msg.saved_rev,
+                      dirty: msg.dirty,
+                    }
+                  : s.session,
+            };
+          });
           void get().refreshSaves();
+          if (get().saveDetails[msg.save_id]) {
+            void get().loadSaveDetail(msg.save_id);
+          }
           return;
         }
         case 'pong':

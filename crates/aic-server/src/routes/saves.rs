@@ -238,11 +238,17 @@ pub async fn rename_save(
     Ok(Json(slot))
 }
 
-/// `DELETE /api/saves/{id}`：删除整个第一层存档目录；若当前会话正关联该存档则解绑但不强杀游玩。
+/// `DELETE /api/saves/{id}`：删除整个第一层存档目录；禁止删除当前正在游玩的活跃存档。
 pub async fn delete_save(
     State(state): State<Arc<AppState>>,
     Path(save_id): Path<String>,
 ) -> Result<Json<DeleteSaveResponse>, ApiError> {
+    if state.session.is_active_save(&save_id) {
+        return Err(ApiError::BadRequest(
+            "当前正在游玩该存档，请先退出当前会话后再删除".to_string(),
+        ));
+    }
+
     let store = state.save_store();
     let id_for_io = save_id.clone();
     tokio::task::spawn_blocking(move || store.delete_save(&id_for_io))
@@ -250,7 +256,6 @@ pub async fn delete_save(
         .map_err(|err| ApiError::Internal(format!("删除存档任务异常中断：{err}")))?
         .map_err(map_store_error)?;
 
-    state.session.detach_if_save(&save_id);
     Ok(Json(DeleteSaveResponse {
         deleted_id: save_id,
     }))

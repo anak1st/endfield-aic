@@ -48,12 +48,18 @@ type DeleteTarget =
   | { kind: 'save'; saveId: string; title: string }
   | { kind: 'snapshot'; saveId: string; snapshotId: string; title: string };
 
+interface PendingLoadTarget {
+  saveId: string;
+  snapshotId?: string;
+}
+
 export function SavesPage() {
   const navigate = useNavigate();
   const { backLabel, onBack } = usePageBack();
   const closeMenu = useOverlayStore((s) => s.closeMenu);
 
   const session = useGameStore((s) => s.session);
+  const dirty = useGameStore((s) => s.dirty);
   const saves = useGameStore((s) => s.saves);
   const savesLoading = useGameStore((s) => s.savesLoading);
   const savesError = useGameStore((s) => s.savesError);
@@ -69,6 +75,7 @@ export function SavesPage() {
   const removeSave = useGameStore((s) => s.removeSave);
   const removeSnapshot = useGameStore((s) => s.removeSnapshot);
   const clearActionError = useGameStore((s) => s.clearActionError);
+  const clearSavesError = useGameStore((s) => s.clearSavesError);
 
   const [selectedId, setSelectedId] = useState<string | null>(
     session?.save_id ?? null,
@@ -79,8 +86,9 @@ export function SavesPage() {
   // 保存点名称输入（直接存入当前存档，留空使用默认名称）
   const [saveLabel, setSaveLabel] = useState('');
 
-  // 删除二次确认弹窗状态
+  // 删除与切档未保存守卫弹窗状态
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
+  const [pendingLoad, setPendingLoad] = useState<PendingLoadTarget | null>(null);
 
   useEffect(() => {
     void refreshSaves();
@@ -110,20 +118,41 @@ export function SavesPage() {
     setEditingName(false);
   };
 
-  const handleLoad = async (saveId: string, snapshotId?: string) => {
+  const executeLoad = async (saveId: string, snapshotId?: string) => {
     const ok = await openSave(saveId, snapshotId);
     if (ok) {
+      setPendingLoad(null);
       closeMenu();
       navigate(GAME_PATH);
     }
   };
 
+  const handleLoad = async (saveId: string, snapshotId?: string) => {
+    if (session && dirty) {
+      clearActionError();
+      setPendingLoad({ saveId, snapshotId });
+      return;
+    }
+    await executeLoad(saveId, snapshotId);
+  };
+
+  const handleConfirmLoad = async (saveFirst: boolean) => {
+    if (!pendingLoad) return;
+    if (saveFirst && session) {
+      const saved = await saveCurrent();
+      if (!saved) return;
+    }
+    await executeLoad(pendingLoad.saveId, pendingLoad.snapshotId);
+  };
+
   const handleSave = async () => {
     const trimmed = saveLabel.trim();
-    await saveCurrent({
+    const ok = await saveCurrent({
       label: trimmed || undefined,
     });
-    setSaveLabel('');
+    if (ok) {
+      setSaveLabel('');
+    }
   };
 
   const startEditName = () => {
@@ -195,7 +224,10 @@ export function SavesPage() {
           <button
             type="button"
             aria-label="关闭提示"
-            onClick={clearActionError}
+            onClick={() => {
+              clearActionError();
+              clearSavesError();
+            }}
             className="text-muted-foreground hover:text-foreground cursor-pointer"
           >
             <X className="h-3.5 w-3.5" />
@@ -347,7 +379,12 @@ export function SavesPage() {
                   <Button
                     size="default"
                     variant="outline"
-                    disabled={actionBusy}
+                    disabled={actionBusy || session?.save_id === selectedSlot.id}
+                    title={
+                      session?.save_id === selectedSlot.id
+                        ? '正在游玩该存档，请先返回开始界面后再删除'
+                        : '删除该存档'
+                    }
                     className="text-muted-foreground hover:border-destructive/60 hover:text-destructive"
                     onClick={() =>
                       setDeleteTarget({
@@ -512,6 +549,76 @@ export function SavesPage() {
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 <span>确认删除</span>
+              </Button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      {/* 切换/回档未保存进度守卫弹窗 */}
+      <Dialog.Root
+        open={pendingLoad !== null}
+        onOpenChange={(open) => {
+          if (!open && !actionBusy) {
+            clearActionError();
+            setPendingLoad(null);
+          }
+        }}
+      >
+        <Dialog.Portal>
+          <Dialog.Overlay
+            className={`fixed inset-0 ${Z_LAYER.ENTITY_DIALOG} bg-foreground/25 backdrop-blur-[1px]`}
+          />
+          <Dialog.Content
+            aria-describedby={undefined}
+            className={`fixed left-1/2 top-1/2 ${Z_LAYER.ENTITY_DIALOG} w-full max-w-sm -translate-x-1/2 -translate-y-1/2 border border-border bg-card p-5 shadow-lg focus-visible:outline-none`}
+          >
+            <div className="flex items-center gap-2 text-foreground">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500" />
+              <Dialog.Title className="text-sm font-semibold">
+                当前进度尚未保存
+              </Dialog.Title>
+            </div>
+
+            <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+              加载其他存档或历史记录将替换当前运行中的会话。是否先保存当前进度？
+            </p>
+
+            {actionError && (
+              <div className="mt-3 border border-destructive/35 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+                {actionError}
+              </div>
+            )}
+
+            <div className="mt-5 flex justify-end gap-2">
+              <Button
+                size="default"
+                variant="outline"
+                disabled={actionBusy}
+                onClick={() => {
+                  clearActionError();
+                  setPendingLoad(null);
+                }}
+              >
+                取消
+              </Button>
+              <Button
+                size="default"
+                variant="default"
+                disabled={actionBusy}
+                onClick={() => void handleConfirmLoad(true)}
+              >
+                <Save className="h-3.5 w-3.5" />
+                <span>保存并加载</span>
+              </Button>
+              <Button
+                size="default"
+                variant="default"
+                disabled={actionBusy}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                onClick={() => void handleConfirmLoad(false)}
+              >
+                <span>丢弃并加载</span>
               </Button>
             </div>
           </Dialog.Content>

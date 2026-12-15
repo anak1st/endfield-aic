@@ -112,7 +112,7 @@ fn capture_moves_building_config_into_requirements() {
         pts: vec![[3, 1], [3, 3]],
     });
 
-    let blueprint = Blueprint::capture(&factory, [0, 0, 16, 16]);
+    let blueprint = Blueprint::capture(&factory, [0, 0, 16, 16]).expect("框选提取应成功");
 
     assert_eq!(blueprint.placement.buildings.len(), 1);
     assert!(
@@ -221,13 +221,13 @@ fn capture_and_from_factory_resolve_conduits_even_when_sharing_cell_with_pipe_fi
         ..BaseFactory::default()
     };
 
-    let full = Blueprint::from_factory(&factory);
+    let full = Blueprint::from_factory(&factory).expect("整基地提取应成功");
     assert_eq!(
         full.placement.conduits,
         vec![["b0".to_string(), "b2".to_string()]]
     );
 
-    let captured = Blueprint::capture(&factory, [0, 0, 10, 10]);
+    let captured = Blueprint::capture(&factory, [0, 0, 10, 10]).expect("框选提取应成功");
     assert_eq!(
         captured.placement.conduits,
         vec![["b0".to_string(), "b2".to_string()]]
@@ -243,7 +243,7 @@ fn protocol_core_is_split_into_requirements_rotated_and_rejected_in_placement() 
         ..BaseFactory::default()
     };
 
-    let bp = Blueprint::from_factory(&factory);
+    let bp = Blueprint::from_factory(&factory).expect("提取含单核心基地应成功");
     assert_eq!(
         bp.placement.buildings.len(),
         1,
@@ -290,4 +290,190 @@ fn protocol_core_is_split_into_requirements_rotated_and_rejected_in_placement() 
         invalid.validate_structure().is_err(),
         "不可建造的协议核心写入 placement.buildings 必须被校验拦截"
     );
+}
+
+#[test]
+fn rejects_multiple_protocol_cores_on_capture_and_duplicate_zone_in_directory() {
+    // 1. 多台协议核心提取蓝图必须明确报错，不得静默丢弃前一个核心
+    let multi_core_factory = BaseFactory {
+        buildings: vec![
+            placement(BuildingId::ProtocolCore, [2, 2], 0),
+            placement(BuildingId::ProtocolCoreSub, [14, 2], 0),
+        ],
+        ..BaseFactory::default()
+    };
+    assert!(
+        matches!(
+            Blueprint::from_factory(&multi_core_factory),
+            Err(aic_blueprint::BlueprintError::MultipleProtocolCores { count: 2 })
+        ),
+        "from_factory 遇到多台协议核心应返回 MultipleProtocolCores"
+    );
+    assert!(
+        matches!(
+            Blueprint::capture(&multi_core_factory, [0, 0, 30, 30]),
+            Err(aic_blueprint::BlueprintError::MultipleProtocolCores { count: 2 })
+        ),
+        "capture 遇到多台协议核心应返回 MultipleProtocolCores"
+    );
+
+    // 2. 目录模式下同地区同基地出现两份冲突蓝图必须报错，不得后写覆盖前写
+    let dir = std::env::temp_dir().join(format!(
+        "aic-bp-dup-zone-{}-{}",
+        std::process::id(),
+        line!()
+    ));
+    std::fs::create_dir_all(&dir).expect("创建临时蓝图目录失败");
+
+    let mut bp = sample_blueprint();
+    bp.requirements.intended = Some(aic_blueprint::BlueprintScope {
+        region: "wuling".to_string(),
+        zone: "city".to_string(),
+    });
+    bp.save_to_file(&dir.join("a_city.json"))
+        .expect("写入第一份冲突蓝图失败");
+    bp.save_to_file(&dir.join("b_city.json"))
+        .expect("写入第二份冲突蓝图失败");
+
+    let err = aic_blueprint::load_region_blueprints(&dir, Some("wuling"), None)
+        .expect_err("同地区同基地重复蓝图必须报错");
+    assert!(
+        matches!(
+            err,
+            aic_blueprint::BlueprintError::DuplicateZoneBlueprint {
+                region: aic_data::RegionId::Wuling,
+                ref zone,
+                ..
+            } if zone == "city"
+        ),
+        "应返回 DuplicateZoneBlueprint 错误，实际：{err:?}"
+    );
+
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn stamp_with_options_aligns_requirements_on_non_empty_factory_with_offset_and_rotation() {
+    // 已有 1 台建筑的目标工厂，再带偏移与 90° 旋转落位带 stash/boundary/core 的蓝图
+    let mut target = BaseFactory {
+        buildings: vec![placement(BuildingId::RefiningUnit, [0, 0], 0)],
+        ..BaseFactory::default()
+    };
+
+    let mut bp = Blueprint {
+        placement: Placement {
+            buildings: vec![BlueprintBuilding {
+                id: "s0".to_string(),
+                placement: placement(BuildingId::ProtocolStash, [0, 0], 0),
+            }],
+            ..Default::default()
+        },
+        info: Default::default(),
+        requirements: BlueprintRequirements {
+            stash: vec![aic_blueprint::StashRequirement {
+                building: "s0".to_string(),
+                items: [(ItemId::OriginiumOre, 12)].into(),
+            }],
+            boundary: vec![aic_blueprint::BoundaryRequirement {
+                building: "s0".to_string(),
+                flow: aic_blueprint::BoundaryFlow::Input,
+                item: Some(ItemId::OriginiumOre),
+                per_min: None,
+            }],
+            core: Some(aic_blueprint::CoreRequirement {
+                kind: BuildingId::ProtocolCore,
+                pos: [4, 0],
+                rot: 0,
+                outputs: std::collections::BTreeMap::new(),
+            }),
+            initial_stock: [(ItemId::OriginiumOre, 500)].into(),
+            ..Default::default()
+        },
+    };
+    bp.requirements.intended = None;
+
+    bp.stamp_with_options(
+        &mut target,
+        [10, 5],
+        90,
+        aic_blueprint::StampOptions::with_requirements(),
+    )
+    .expect("带偏移与旋转的 stamp_with_options 应成功");
+
+    assert!(
+        target.buildings[0].initial_items.is_empty(),
+        "目标基地原有建筑不应被后续蓝图的 requirements 串位污染"
+    );
+    assert_eq!(
+        target.buildings[1].initial_items.get(&ItemId::OriginiumOre),
+        Some(&12),
+        "新贴入建筑应准确获得对应的 stash 预装"
+    );
+    assert_eq!(target.buildings[1].source, Some(ItemId::OriginiumOre));
+    assert_eq!(target.buildings[1].rot, 90);
+    assert_eq!(
+        target.initial_warehouse.get(&ItemId::OriginiumOre),
+        Some(&500)
+    );
+
+    let stamped_core = target
+        .buildings
+        .iter()
+        .find(|b| b.kind == BuildingId::ProtocolCore)
+        .expect("应落位变换后的协议核心");
+    assert_eq!(stamped_core.rot, 90);
+    assert!(stamped_core.pos[0] >= 10 && stamped_core.pos[1] >= 5);
+}
+
+#[test]
+fn load_specs_supports_glob_selectors_multi_files_and_rejects_mixed_regions() {
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join("blueprints/builtin");
+
+    // 1. 通配符选择器加载武陵全部 3 座基地（不依赖 shell 展开）
+    let pattern = format!("{}/wuling_*.json", root.display());
+    let loaded = aic_blueprint::load_region_blueprints_from_specs(&[pattern], None, None)
+        .expect("通配符选择器应加载武陵 3 座基地");
+    assert_eq!(loaded.region, aic_data::RegionId::Wuling);
+    assert_eq!(loaded.bases.len(), 3);
+
+    // 2. 多文件列表自动去重且保留正确地区
+    let f1 = root.join("wuling_city.json").display().to_string();
+    let f2 = root.join("wuling_old_dam.json").display().to_string();
+    let multi = aic_blueprint::load_region_blueprints_from_specs(
+        &[f1.clone(), f2.clone(), f1.clone()],
+        None,
+        None,
+    )
+    .expect("多文件显式加载应去重成功");
+    assert_eq!(multi.bases.len(), 2);
+
+    // 3. 多文件不允许 --zone 覆写
+    let zone_err =
+        aic_blueprint::load_region_blueprints_from_specs(&[f1.clone(), f2], None, Some("city"))
+            .expect_err("多文件传 --zone 应报错");
+    assert!(matches!(
+        zone_err,
+        aic_blueprint::BlueprintError::ZoneOverrideOnMultipleFiles
+    ));
+
+    // 4. 跨地区混选必须报错
+    let valley_file = root.join("valley_iv_hub.json").display().to_string();
+    let mix_err = aic_blueprint::load_region_blueprints_from_specs(&[f1, valley_file], None, None)
+        .expect_err("跨地区混选蓝图必须报错");
+    assert!(matches!(
+        mix_err,
+        aic_blueprint::BlueprintError::MixedRegions { .. }
+    ));
+
+    // 5. 无匹配通配符必须明确报错
+    let miss_pattern = format!("{}/not_exist_*.json", root.display());
+    let miss_err = aic_blueprint::load_region_blueprints_from_specs(&[miss_pattern], None, None)
+        .expect_err("无匹配文件的通配符必须报错");
+    assert!(matches!(
+        miss_err,
+        aic_blueprint::BlueprintError::NoMatchingBlueprints(_)
+    ));
 }

@@ -199,7 +199,11 @@ pub fn factory_validate(
                 b.rot,
             );
             let rd = port.dir.rotate_cw(b.rot);
-            let key = ((x0 + rx) as i32, (y0 + ry) as i32, rd);
+            let key = (
+                i32::from(x0) + i32::from(rx),
+                i32::from(y0) + i32::from(ry),
+                rd,
+            );
             let map = match port.kind {
                 PortKind::Belt => &mut belt_ports,
                 PortKind::Pipe => &mut pipe_ports,
@@ -559,21 +563,43 @@ fn validate_building_config(
         );
     }
 
-    if !b.initial_items.is_empty()
-        && !matches!(
+    if !b.initial_items.is_empty() {
+        if !matches!(
             def.role,
             BuildingRole::Machine { .. }
                 | BuildingRole::Reactor { .. }
                 | BuildingRole::ThermalGenerator { .. }
                 | BuildingRole::EnvironmentEmitter { .. }
                 | BuildingRole::Warehouse(WarehouseRole::Stash { .. } | WarehouseRole::Tank { .. },)
-        )
-    {
-        issues.error(
-            IssueCode::Config,
-            &[[x, y]],
-            format!("{}({x},{y}) 不支持预装启动物料（initial_items）", def.name),
-        );
+        ) {
+            issues.error(
+                IssueCode::Config,
+                &[[x, y]],
+                format!("{}({x},{y}) 不支持预装启动物料（initial_items）", def.name),
+            );
+        } else if let Some(accepted_matter) = crate::compiler::devices::stash_accepted_matter(def) {
+            let matter_label = match accepted_matter {
+                aic_data::ItemMatter::Solid => "固态",
+                aic_data::ItemMatter::Liquid => "液态",
+                aic_data::ItemMatter::Gas => "气态",
+            };
+            for (&item, &count) in &b.initial_items {
+                if count == 0 {
+                    continue;
+                }
+                if CATALOG.item(item).matter() != accepted_matter {
+                    issues.error(
+                        IssueCode::Config,
+                        &[[x, y]],
+                        format!(
+                            "{}({x},{y}) 仅允许预装{matter_label}物品，不支持「{}」",
+                            def.name,
+                            CATALOG.item(item).name
+                        ),
+                    );
+                }
+            }
+        }
     }
 }
 
@@ -752,8 +778,15 @@ fn validate_buildable_bus(
     }
 
     for ([x0, y0], fw, fh) in segment_instances {
-        let is_connected =
-            (0..fw).any(|dx| (0..fh).any(|dy| connected.contains(&(x0 + dx, y0 + dy))));
+        let is_connected = (0..fw).any(|dx| {
+            let Some(cx) = x0.checked_add(dx) else {
+                return false;
+            };
+            (0..fh).any(|dy| {
+                y0.checked_add(dy)
+                    .is_some_and(|cy| connected.contains(&(cx, cy)))
+            })
+        });
         if !is_connected {
             issues.error(
                 IssueCode::Path,
@@ -765,13 +798,21 @@ fn validate_buildable_bus(
 
     for (name, [x0, y0], fw, fh) in io_instances {
         let touches_bus = (0..fw).any(|dx| {
+            let Some(cx) = x0.checked_add(dx).map(i32::from) else {
+                return false;
+            };
             (0..fh).any(|dy| {
-                let cx = (x0 + dx) as i32;
-                let cy = (y0 + dy) as i32;
+                let Some(cy) = y0.checked_add(dy).map(i32::from) else {
+                    return false;
+                };
                 [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(ox, oy)| {
                     let nx = cx + ox;
                     let ny = cy + oy;
-                    nx >= 0 && ny >= 0 && connected.contains(&(nx as u16, ny as u16))
+                    nx >= 0
+                        && ny >= 0
+                        && u16::try_from(nx).is_ok()
+                        && u16::try_from(ny).is_ok()
+                        && connected.contains(&(nx as u16, ny as u16))
                 })
             })
         });

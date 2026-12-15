@@ -82,7 +82,7 @@ struct CachedSourceList {
     entries: Arc<Vec<BlueprintSummary>>,
 }
 
-/// 进程内蓝图列表与种子缓存（按目录修改指纹自动失效）。
+/// 进程内蓝图列表摘要缓存（按来源目录修改指纹自动失效；单张蓝图详情与校验按需读取计算）。
 #[derive(Debug, Default)]
 pub struct BlueprintCache {
     lists: RwLock<HashMap<(BlueprintSource, PathBuf), CachedSourceList>>,

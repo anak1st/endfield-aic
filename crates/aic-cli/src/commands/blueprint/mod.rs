@@ -3,7 +3,7 @@
 //! 职责边界：仅负责通过 `aic-blueprint` 读取蓝图并落位装配为初始地区存档（`RegionSave`），
 //! 后续的校验、终端预览与 2Hz 离散仿真全部委托给 `commands::sim` 统一存档流水线执行。
 
-use aic_blueprint::load_region_blueprints;
+use aic_blueprint::load_region_blueprints_from_specs;
 use aic_sim::RegionSave;
 use anyhow::Result;
 
@@ -38,10 +38,10 @@ pub fn run(action: BlueprintAction) -> Result<()> {
     }
 }
 
-/// 加载单个蓝图文件或整区蓝图目录，并将其原位落位装配为初始地区存档。
+/// 加载一个或多个蓝图文件、通配符选择器或目录，并将其原位落位装配为初始地区存档。
 fn load_blueprint_as_save(target: &BlueprintTargetArgs) -> Result<RegionSave> {
-    let loaded = load_region_blueprints(
-        &target.path,
+    let loaded = load_region_blueprints_from_specs(
+        &target.paths,
         target.region.as_deref(),
         target.zone.as_deref(),
     )?;

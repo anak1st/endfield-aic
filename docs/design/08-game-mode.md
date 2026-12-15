@@ -12,7 +12,7 @@
    - 第二层：`<data_dir>/saves/<save_id>/snapshots/<timestamp_kind>/snapshot.json`（按时间排列的每次保存，区分手动保存与自动存档；自动存档每 **10 分钟**触发一次，最多滚动保留 **10 份**，手动保存永久保留）；
    - 第三层：同快照目录下的 `regions/<region>.json`（原生 `RegionSave`）与 `history/<region>.json`（多级降采样环形时间桶历史数据，随快照一同回档保证时空一致）。
 3. **背包并入仓库 & 手动启动补料**：不单独拆出角色背包，统一合并到各地区独立共享总仓；新建存档默认按地区满矿产上限开启采集，同时支持玩家随时手工向任意地区总仓放入/调节启动材料。
-4. **权威仍在服务端**：服务端持有运行中的 `GameSession` 并以 2Hz（支持暂停与倍速）同步推进全部地区 `SimWorld`；前端负责渲染、幽灵预览与发指令，不本地模拟物理规则。
+4. **单人单会话，权威在服务端**：软件定位为单人单会话本地工具，服务端 `GameSessionManager` 持有唯一活跃会话，并以 2Hz（支持暂停与倍速）同步推进全部地区 `SimWorld`；同一时刻至多保持 1 条活跃 WebSocket 连接（新连接自动接管并关闭旧连接）。前端不本地推算未保存状态或模拟物理规则，所有修改版本（`state_rev` / `saved_rev` / `dirty`）由服务端权威下发。
 
 ---
 
@@ -76,14 +76,14 @@ stateDiagram-v2
 
 ---
 
-## 四、架构改造要点（开工前准备）
+## 四、当前已落地的架构要点
 
-1. **`SimWorld` 脱离借用生命周期**：将 `&'a CompiledRegion` 调整为 `Arc<CompiledRegion>`，使仿真世界能由长期 `GameSession` 直接持有。
-2. **热编辑沿用快照恢复链路**：运行中增删改设施采用「拍 `WorldSnapshot` → 修改 `RegionSave` → 重编译 → 坐标锚点恢复其余设备运行态」的事务流程，携带 `layout_rev` 校验，失败原样回退。
+1. **`SimWorld` 共享拓扑生命周期**：`SimWorld` 直接持有 `Arc<CompiledRegion>`，由 `GameSessionManager` 长期驻留并按 2Hz 驱动。
+2. **保存事务与防删保护**：`SaveStore` 通过进程内写锁串行化建档、追加快照、重命名与删除；保存提交按 `(session_id, state_rev)` 校验防串档与防误清脏；服务端禁止删除当前正在游玩的活跃存档及存档内唯一一条快照；读档按 `snapshot.json` 地区清单严格校验（缺失或历史 JSON 损坏直接报错，不静默补空白开局）。
 3. **正交双通道边界（HTTP 管局外资源，WS 独占局内游玩）**：
-   - HTTP 只负责多存档管理（`/api/saves/*`）、会话生命周期（`/api/session/{load,save,close}`）及后续按需大报表查询；
-   - WebSocket（`/api/session/ws`）独占局内全部实时互动：每条连接私有维护观看视角订阅（`subscribe`，多窗口互不抢视角），串行发送局内操作命令并有序接收 `ack`、`snapshot` 与按视角投影的 2Hz `frame`，消除双通道乱序竞态。
-4. **前端画布分层扩展**：在现有 `TopDownViewport` 上接入工具模式机、幽灵预览层、划选高亮层与 Sprite 对象池，继续通过 `simFrameBuffer` 绕过 React 重渲染。
+   - HTTP 负责多存档管理（`/api/saves/*`）、会话生命周期（`/api/session/{load,save,close}`）及宿主退出（`/api/app/quit`）；
+   - WebSocket（`/api/session/ws`）独占局内实时互动：维护当前观看视角订阅（`subscribe`），接收局内操作命令并下发 `ack`、`snapshot`、`auto_saved` 与 2Hz `frame`，广播滞后时按 `(session_id, layout_rev)` 检查点自动补齐生命周期状态。
+4. **热编辑演进链路**：后续运行中增删改设施沿用「拍 `WorldSnapshot` → 修改 `RegionSave` → 重编译 → 坐标锚点恢复其余设备运行态」的事务流程，携带 `layout_rev` 校验，失败原样回退。
 
 ---
 
@@ -91,8 +91,8 @@ stateDiagram-v2
 
 | 阶段 | 聚焦目标 | 主要交付 |
 | :--- | :--- | :--- |
-| **Phase 0** | 会话与多存档基建 | `SimWorld` 持有 `Arc<CompiledRegion>`；`<data_dir>/saves/` 多存档读写；`GameSession` 2Hz 调度器与 WebSocket 推帧通道 |
-| **Phase 1** | 活的基地视图 + 仓库 | 主舞台 `/` 挂载实时基地画布与游戏 HUD（存档、地区/基地切换、时间、电力、暂停/倍速）；2Hz 传送带/管道物品显示（LOD 图标/色块）；合并背包的共享仓库抽屉 |
+| **Phase 0**（已落地） | 会话与多存档基建 | `SimWorld` 持有 `Arc<CompiledRegion>`；`<data_dir>/saves/` 三层多存档读写；`GameSessionManager` 2Hz 调度器与单连接 WebSocket 推帧通道 |
+| **Phase 1**（已落地） | 活的基地视图 + 仓库 | 主舞台 `/` 挂载实时基地画布与游戏 HUD（存档、地区/基地切换、电力、暂停/倍速）；2Hz 传送带/管道物品显示（LOD 图标/色块）；合并背包的共享仓库大弹窗与库存手工调节 |
 | **Phase 2** | 设备实时详情 | 单击设备弹出运行态详情（实时配方、进度条、各槽物品数量）；支持运行态控制与手工从仓库投料/取料 |
 | **Phase 3** | 单件建造与连线 | 底部横向设备栏；放置模式（`R` 旋转 + 幽灵预览）；传送带与管道正交拖拽连线与自动拆分合并；基础撤销/重做 |
 | **Phase 4** | 生产报表 | 服务端环形时间桶采样与理论满载汇总；全物品生产/消耗速率报表（实际、历史曲线、理论对比） |

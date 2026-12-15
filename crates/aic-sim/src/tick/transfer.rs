@@ -412,8 +412,21 @@ fn deliver_device(world: &mut SimWorld, dev_idx: usize, port_idx: usize, item: I
                 )
             }
         }
-        DeviceBehavior::EnvironmentEmitter { accepted_gases, .. } => {
+        DeviceBehavior::EnvironmentEmitter {
+            maintenance_recipes,
+            accepted_gases,
+            ..
+        } => {
+            let matches_active = match world.devices[dev_idx].active_emission {
+                None => true,
+                Some(cur_env) => maintenance_recipes.iter().any(|&rid| {
+                    let recipe = CATALOG.recipe(rid);
+                    recipe.kind.emitted_environment() == Some(cur_env)
+                        && recipe.inputs.iter().any(|inp| inp.item == item)
+                }),
+            };
             accepted_gases[item.index()]
+                && matches_active
                 && world.devices[dev_idx].activation.try_add(
                     item,
                     1,

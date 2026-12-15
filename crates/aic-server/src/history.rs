@@ -81,6 +81,15 @@ pub struct RegionHistory {
     /// 距下一个 12 小时点的中间累加器（满 12 个 1 小时桶归并）。
     #[serde(default)]
     pub pending_12h: PendingRollup,
+    /// 当前尚未凑满 1 分钟（120 拍）的已累计推进拍数（持久化保证任意拍存读档不丢相位）。
+    #[serde(default)]
+    pub ticks_since_sample: u64,
+    /// 当前未满 1 分钟桶内已累计的产出增量（持久化避免读档后丢弃半分钟累计产耗）。
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub pending_1m_produced: BTreeMap<ItemId, u64>,
+    /// 当前未满 1 分钟桶内已累计的消耗增量。
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub pending_1m_consumed: BTreeMap<ItemId, u64>,
 }
 
 fn default_history_version() -> u32 {
@@ -96,6 +105,9 @@ impl Default for RegionHistory {
             buckets_12h: VecDeque::new(),
             pending_1h: PendingRollup::default(),
             pending_12h: PendingRollup::default(),
+            ticks_since_sample: 0,
+            pending_1m_produced: BTreeMap::new(),
+            pending_1m_consumed: BTreeMap::new(),
         }
     }
 }
@@ -126,41 +138,27 @@ impl RegionHistory {
 /// 绑定到单个 `SimWorld` 的运行期历史采样器（按 120 拍 = 1 分钟边界自动切桶）。
 #[derive(Debug, Clone)]
 pub struct HistoryTracker {
-    /// 当前地区持久化历史数据本体。
+    /// 当前地区持久化历史数据本体（含未满 1 分钟的相位与中间累计量）。
     history: RegionHistory,
-    /// 上一次采样结算时的累计产出基线。
+    /// 上一拍结算时的世界累计产出基线。
     last_produced: Vec<u64>,
-    /// 上一次采样结算时的累计消耗基线。
+    /// 上一拍结算时的世界累计消耗基线。
     last_consumed: Vec<u64>,
-    /// 距下一次 1 分钟桶结算已累计的推进拍数。
-    ticks_since_sample: u64,
 }
 
 impl HistoryTracker {
-    /// 从已恢复的历史数据与当前仿真世界初始化采样器基线。
-    pub fn new(history: RegionHistory, world: &SimWorld) -> Self {
+    /// 从已恢复的历史数据与当前仿真世界初始化采样器基线（保留历史中持久化的采样相位与半桶增量）。
+    pub fn new(mut history: RegionHistory, world: &SimWorld) -> Self {
+        history.ticks_since_sample %= TICKS_PER_MIN;
         Self {
             history,
             last_produced: world.metrics.produced.clone(),
             last_consumed: world.metrics.consumed.clone(),
-            ticks_since_sample: 0,
         }
     }
 
-    /// 每推进 1 拍后调用；累计满 120 拍（1 分钟）时结算一个新 1 分钟桶并向上归并。
+    /// 每推进 1 拍后调用；逐拍吸收产耗增量，累计满 120 拍（1 分钟）时结算一个新 1 分钟桶并向上归并。
     pub fn on_tick(&mut self, world: &SimWorld, unified_tick: u64) {
-        self.ticks_since_sample += 1;
-        if self.ticks_since_sample < TICKS_PER_MIN {
-            return;
-        }
-        self.ticks_since_sample = 0;
-
-        let mut bucket = HistoryBucket {
-            end_tick: unified_tick,
-            produced: BTreeMap::new(),
-            consumed: BTreeMap::new(),
-        };
-
         for &item in ItemId::ALL {
             let idx = item.index();
             let cur_prod = world.metrics.produced[idx];
@@ -170,27 +168,30 @@ impl HistoryTracker {
             self.last_produced[idx] = cur_prod;
             self.last_consumed[idx] = cur_cons;
             if delta_prod > 0 {
-                bucket.produced.insert(item, delta_prod);
+                *self.history.pending_1m_produced.entry(item).or_insert(0) += delta_prod;
             }
             if delta_cons > 0 {
-                bucket.consumed.insert(item, delta_cons);
+                *self.history.pending_1m_consumed.entry(item).or_insert(0) += delta_cons;
             }
         }
 
+        self.history.ticks_since_sample += 1;
+        if self.history.ticks_since_sample < TICKS_PER_MIN {
+            return;
+        }
+        self.history.ticks_since_sample = 0;
+
+        let bucket = HistoryBucket {
+            end_tick: unified_tick,
+            produced: std::mem::take(&mut self.history.pending_1m_produced),
+            consumed: std::mem::take(&mut self.history.pending_1m_consumed),
+        };
         self.history.push_1m_bucket(bucket);
     }
 
     /// 获取当前完整历史数据的只读引用（用于落盘快照或报表读取）。
     pub fn history(&self) -> &RegionHistory {
         &self.history
-    }
-
-    /// 重置采样基线（布局重编译构造新 `SimWorld` 后调用，保留历史曲线并清零增量基准）。
-    pub fn resync_baseline(&mut self, world: &SimWorld) {
-        self.last_produced.clone_from(&world.metrics.produced);
-        self.last_consumed.clone_from(&world.metrics.consumed);
-        self.ticks_since_sample = 0;
-        let _ = &mut self.history.pending_1h.bucket;
     }
 }
 

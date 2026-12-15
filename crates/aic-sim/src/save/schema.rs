@@ -135,12 +135,20 @@ impl RegionSave {
         save
     }
 
-    /// 从 JSON 字符串反序列化地区存档。
+    /// 从 JSON 字符串反序列化地区存档，并校验格式版本号处于当前支持范围。
     pub fn from_json_str(content: &str, path_hint: &Path) -> Result<Self, SimError> {
-        serde_json::from_str(content).map_err(|source| SimError::Json {
+        let save: Self = serde_json::from_str(content).map_err(|source| SimError::Json {
             path: path_hint.to_path_buf(),
             source,
-        })
+        })?;
+        if save.version == 0 || save.version > SAVE_FORMAT_VERSION {
+            return Err(SimError::UnsupportedSaveVersion {
+                path: path_hint.to_path_buf(),
+                found: save.version,
+                supported: SAVE_FORMAT_VERSION,
+            });
+        }
+        Ok(save)
     }
 
     /// 从磁盘 JSON 文件读取地区存档。

@@ -6,7 +6,7 @@
 //! - `wiring`：地区/基地编译编排、物流元件与路径段实例化、桥接双通道推导、面贴合连线与空间绑定；
 //! - `schedule`：逆拓扑推拉分层调度表（Kahn 下游优先分层与纯物流闭环回边补偿）。
 
-mod devices;
+pub(crate) mod devices;
 pub mod schedule;
 pub mod schema;
 pub mod wiring;

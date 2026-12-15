@@ -53,6 +53,12 @@ pub struct SaveSessionResponse {
     pub slot: SaveSlotMeta,
     /// 新落盘的第二层快照元信息。
     pub snapshot: SnapshotMeta,
+    /// 保存提交后当前活跃会话的权威状态版本号。
+    pub state_rev: u64,
+    /// 保存提交后已落盘覆盖的状态版本号。
+    pub saved_rev: u64,
+    /// 保存提交后当前会话是否仍有未保存修改。
+    pub dirty: bool,
 }
 
 /// `POST /api/session/close` 响应体。
@@ -111,6 +117,9 @@ pub async fn save_session(
             })
         });
 
+    let captured_session_id = captured.session_id.clone();
+    let captured_state_rev = captured.state_rev;
+
     let saved = tokio::task::spawn_blocking(move || {
         store.append_snapshot(
             &target_id,
@@ -128,14 +137,22 @@ pub async fn save_session(
     .map_err(|err| ApiError::Internal(format!("落盘保存任务异常中断：{err}")))?
     .map_err(map_store_error)?;
 
-    state.session.mark_saved(
-        saved.slot.id.clone(),
-        saved.slot.name.clone(),
-        saved.snapshot.id.clone(),
-    );
+    let (state_rev, saved_rev, dirty) = state
+        .session
+        .mark_saved(
+            &captured_session_id,
+            captured_state_rev,
+            saved.slot.id.clone(),
+            saved.slot.name.clone(),
+            saved.snapshot.id.clone(),
+        )
+        .unwrap_or((captured_state_rev, captured_state_rev, false));
     Ok(Json(SaveSessionResponse {
         slot: saved.slot,
         snapshot: saved.snapshot,
+        state_rev,
+        saved_rev,
+        dirty,
     }))
 }
 
@@ -153,36 +170,41 @@ pub async fn session_ws(
     ws.on_upgrade(move |socket| handle_ws_connection(state, socket))
 }
 
-/// 处理单条 WebSocket 客户端连接：
-/// 1. 维护连接私有的 `ViewSubscription`（互不影响其他标签页/客户端）；
+/// 处理唯一活跃 WebSocket 客户端连接（新连接自动接管并关闭旧连接）：
+/// 1. 维护当前查看视角订阅与已下发的 `(session_id, layout_rev)` 检查点；
 /// 2. 连上即推送 `idle` 或 `snapshot + frame`；
-/// 3. 循环接收服务端内部拍点信号并按本连接视角投影发帧，同时串行处理本连接上行控制命令。
+/// 3. 循环响应服务端内部信号、接管关闭信号与客户端控制命令，广播滞后时按检查点补齐生命周期变化。
 async fn handle_ws_connection(state: Arc<AppState>, mut socket: WebSocket) {
+    let (conn_id, mut kicked_rx) = state.session.register_ws_connection();
     let mut rx = state.session.subscribe_signals();
     let mut view: Option<ViewSubscription> = state.session.default_view();
+    let mut sent_checkpoint: Option<(String, u64)> = None;
 
-    if push_initial_state(&state, &mut socket, &mut view)
+    if push_initial_state(&state, &mut socket, &mut view, &mut sent_checkpoint)
         .await
         .is_err()
     {
+        state.session.unregister_ws_connection(conn_id);
         return;
     }
 
     loop {
         tokio::select! {
+            _ = &mut kicked_rx => {
+                tracing::info!(conn_id, "单人会话已被新 WebSocket 连接接管，主动关闭旧连接");
+                let _ = socket.send(Message::Close(None)).await;
+                break;
+            }
             recv = rx.recv() => {
                 match recv {
                     Ok(signal) => {
-                        if handle_signal(&state, &mut socket, &mut view, signal).await.is_err() {
+                        if handle_signal(&state, &mut socket, &mut view, &mut sent_checkpoint, signal).await.is_err() {
                             break;
                         }
                     }
                     Err(RecvError::Lagged(skipped)) => {
-                        tracing::debug!(skipped, "WebSocket 客户端消费滞后，按当前视角补发最新帧");
-                        if let Some(sub) = view.as_ref()
-                            && let Some(frame) = state.session.project_frame(sub)
-                            && send_msg(&mut socket, &ServerMessage::Frame(Box::new(frame))).await.is_err()
-                        {
+                        tracing::debug!(skipped, "WebSocket 客户端消费滞后，按检查点同步最新生命周期与帧");
+                        if resync_after_lag(&state, &mut socket, &mut view, &mut sent_checkpoint).await.is_err() {
                             break;
                         }
                     }
@@ -208,35 +230,88 @@ async fn handle_ws_connection(state: Arc<AppState>, mut socket: WebSocket) {
             }
         }
     }
+
+    state.session.unregister_ws_connection(conn_id);
 }
 
-/// 连接建立或切换存档后，向当前连接下发初始状态（`idle` 或 `snapshot + frame`）。
+/// 广播队列滞后时，根据本地已下发检查点补发 `Idle`、`Snapshot + Frame` 或最新 `Frame`。
+async fn resync_after_lag(
+    state: &Arc<AppState>,
+    socket: &mut WebSocket,
+    view: &mut Option<ViewSubscription>,
+    sent_checkpoint: &mut Option<(String, u64)>,
+) -> Result<(), axum::Error> {
+    let Some(snapshot) = state.session.snapshot() else {
+        *view = None;
+        if sent_checkpoint.take().is_some() {
+            send_msg(socket, &ServerMessage::Idle).await?;
+        }
+        return Ok(());
+    };
+
+    let current_cp = (snapshot.session_id.clone(), snapshot.layout_rev);
+    let session_changed = sent_checkpoint
+        .as_ref()
+        .is_none_or(|(sid, _)| *sid != current_cp.0);
+    let needs_snapshot = sent_checkpoint.as_ref() != Some(&current_cp);
+
+    if needs_snapshot {
+        if session_changed || view.is_none() {
+            *view = Some(ViewSubscription {
+                region: snapshot.default_region,
+                zone: snapshot.default_zone.clone(),
+                inspect: None,
+            });
+        }
+        let sub = view.as_ref().expect("视角已初始化");
+        send_msg(socket, &ServerMessage::Snapshot(Box::new(snapshot))).await?;
+        *sent_checkpoint = Some(current_cp);
+        if let Some(frame) = state.session.project_frame(sub) {
+            send_msg(socket, &ServerMessage::Frame(Box::new(frame))).await?;
+        }
+        return Ok(());
+    }
+
+    if let Some(sub) = view.as_ref()
+        && let Some(frame) = state.session.project_frame(sub)
+    {
+        send_msg(socket, &ServerMessage::Frame(Box::new(frame))).await?;
+    }
+    Ok(())
+}
+
+/// 连接建立或切换存档后，向当前连接下发初始状态（`idle` 或 `snapshot + frame`）并记录检查点。
 async fn push_initial_state(
     state: &Arc<AppState>,
     socket: &mut WebSocket,
     view: &mut Option<ViewSubscription>,
+    sent_checkpoint: &mut Option<(String, u64)>,
 ) -> Result<(), axum::Error> {
     let Some(snapshot) = state.session.snapshot() else {
         *view = None;
+        *sent_checkpoint = None;
         return send_msg(socket, &ServerMessage::Idle).await;
     };
+    let cp = (snapshot.session_id.clone(), snapshot.layout_rev);
     let sub = view.get_or_insert_with(|| ViewSubscription {
         region: snapshot.default_region,
         zone: snapshot.default_zone.clone(),
         inspect: None,
     });
     send_msg(socket, &ServerMessage::Snapshot(Box::new(snapshot))).await?;
+    *sent_checkpoint = Some(cp);
     if let Some(frame) = state.session.project_frame(sub) {
         send_msg(socket, &ServerMessage::Frame(Box::new(frame))).await?;
     }
     Ok(())
 }
 
-/// 响应服务端内部广播信号并按本连接私有视角推送消息。
+/// 响应服务端内部广播信号并按当前视角推送消息。
 async fn handle_signal(
     state: &Arc<AppState>,
     socket: &mut WebSocket,
     view: &mut Option<ViewSubscription>,
+    sent_checkpoint: &mut Option<(String, u64)>,
     signal: SessionSignal,
 ) -> Result<(), axum::Error> {
     match signal {
@@ -254,12 +329,14 @@ async fn handle_signal(
             if session_replaced || view.is_none() {
                 *view = state.session.default_view();
             }
-            push_initial_state(state, socket, view).await
+            push_initial_state(state, socket, view, sent_checkpoint).await
         }
         SessionSignal::AutoSaved {
             save_id,
             snapshot_id,
             tick,
+            saved_rev,
+            dirty,
         } => {
             send_msg(
                 socket,
@@ -267,12 +344,15 @@ async fn handle_signal(
                     save_id,
                     snapshot_id,
                     tick,
+                    saved_rev,
+                    dirty,
                 },
             )
             .await
         }
         SessionSignal::Closed => {
             *view = None;
+            *sent_checkpoint = None;
             send_msg(socket, &ServerMessage::Idle).await
         }
     }

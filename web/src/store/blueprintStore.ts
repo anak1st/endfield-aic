@@ -49,6 +49,9 @@ function resolvePreviewBaseDef(detail: BlueprintDetailResponse): {
   const hasPipes =
     (detail.preview_factory.pipes?.length ?? 0) > 0 ||
     (detail.preview_factory.conduits?.length ?? 0) > 0;
+  const intendedSupportsPipes = intended
+    ? (REGION_MAP.get(intended.region)?.supports_pipes ?? true)
+    : true;
   return {
     baseDef: {
       region: intended?.region ?? 'generic',
@@ -65,7 +68,7 @@ function resolvePreviewBaseDef(detail: BlueprintDetailResponse): {
       },
       building_limits: [],
     },
-    supportsPipes: hasPipes || true,
+    supportsPipes: intendedSupportsPipes || hasPipes,
   };
 }
 
@@ -92,6 +95,10 @@ interface BlueprintState {
   /** 单图加载状态与错误。 */
   detailLoading: boolean;
   detailError: string | null;
+  /** 蓝图管理操作错误（如删除用户蓝图失败）。 */
+  actionError: string | null;
+  /** 清除操作错误提示。 */
+  clearActionError: () => void;
   /** 加载平铺蓝图摘要；`force` 为真时清空缓存重新扫描。 */
   loadBlueprints: (force?: boolean) => Promise<boolean>;
   /** 加载并展开单张蓝图预览。 */
@@ -116,6 +123,9 @@ export const useBlueprintStore = create<BlueprintState>((set, get) => ({
   topology: null,
   detailLoading: false,
   detailError: null,
+  actionError: null,
+
+  clearActionError: () => set({ actionError: null }),
 
   loadBlueprints: async (force = false) => {
     if (force) {
@@ -170,6 +180,9 @@ export const useBlueprintStore = create<BlueprintState>((set, get) => ({
     set({
       detailLoading: true,
       detailError: null,
+      activeSource: source,
+      activeId: id,
+      activeDetail: null,
       layout: null,
       topology: null,
     });
@@ -213,11 +226,15 @@ export const useBlueprintStore = create<BlueprintState>((set, get) => ({
   },
 
   removeUserBlueprint: async (id) => {
+    set({ actionError: null });
     try {
       await deleteUserBlueprint(id);
       await get().loadBlueprints(true);
       return true;
-    } catch {
+    } catch (err) {
+      set({
+        actionError: err instanceof Error ? err.message : '删除蓝图失败',
+      });
       return false;
     }
   },

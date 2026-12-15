@@ -390,3 +390,366 @@ async fn unified_tick_uses_minimum_across_regions_and_driver_broadcasts_signals(
     state.session.close();
     fs::remove_dir_all(&dir).ok();
 }
+
+/// 验证状态版本事务、防串档回写、禁删活跃存档与唯一快照、损坏 fail-closed、60 拍历史相位保持、单连接接管与跨站 Origin 拦截。
+#[tokio::test]
+async fn single_user_session_transactions_integrity_history_phase_and_origin_guard() {
+    let dir = make_temp_data_dir("hardening");
+    let state = AppState::new(dir.clone());
+    let store = state.save_store();
+
+    // 1. 创建两份空白存档 A 与 B
+    let make_blank = |name: &str| {
+        let mut regions = BTreeMap::new();
+        regions.insert(
+            RegionId::ValleyIv,
+            RegionSave::new_blank_region(RegionId::ValleyIv),
+        );
+        regions.insert(
+            RegionId::Wuling,
+            RegionSave::new_blank_region(RegionId::Wuling),
+        );
+        let mut histories = BTreeMap::new();
+        histories.insert(RegionId::ValleyIv, RegionHistory::default());
+        histories.insert(RegionId::Wuling, RegionHistory::default());
+        let mut active_zones = BTreeMap::new();
+        active_zones.insert(RegionId::ValleyIv, "hub".to_string());
+        active_zones.insert(RegionId::Wuling, "city".to_string());
+        store
+            .create_save(
+                name.to_string(),
+                RegionId::ValleyIv,
+                active_zones,
+                regions,
+                histories,
+                0,
+                Some("初始建档".to_string()),
+            )
+            .unwrap()
+    };
+
+    let loaded_a = make_blank("存档A");
+    let save_a_id = loaded_a.slot.id.clone();
+    let only_snap_a = loaded_a.snapshot.id.clone();
+    let loaded_b = make_blank("存档B");
+    let save_b_id = loaded_b.slot.id.clone();
+
+    // 2. 加载 A：验证 state_rev / saved_rev / dirty 权威语义（不因保存期间推进拍而误清脏）
+    let snap_a = state
+        .session
+        .load_from_snapshot(loaded_a, true)
+        .expect("加载 A 应成功");
+    assert_eq!(snap_a.state_rev, 0);
+    assert_eq!(snap_a.saved_rev, 0);
+    assert!(!snap_a.dirty);
+
+    // 暂停态调节仓库也必须递增 state_rev 并标为 dirty
+    state
+        .session
+        .adjust_warehouse(RegionId::ValleyIv, ItemId::OriginiumOre, Some(100), None)
+        .unwrap();
+    let frame_after_wh = state
+        .session
+        .project_frame(&ViewSubscription {
+            region: RegionId::ValleyIv,
+            zone: "hub".to_string(),
+            inspect: None,
+        })
+        .unwrap();
+    assert_eq!(frame_after_wh.state_rev, 1);
+    assert_eq!(frame_after_wh.saved_rev, 0);
+    assert!(frame_after_wh.dirty);
+
+    // 捕获 rev=1 的快照后，再推进 3 拍到 rev=4，再提交 rev=1 的保存
+    let cap_rev1 = state.session.capture_state().unwrap();
+    assert_eq!(cap_rev1.session_id, snap_a.session_id);
+    assert_eq!(cap_rev1.state_rev, 1);
+    state.session.step_ticks(3).unwrap();
+
+    let saved_a2 = store
+        .append_snapshot(
+            &save_a_id,
+            None,
+            SaveSnapshotKind::Manual,
+            Some("rev1".to_string()),
+            cap_rev1.active_region,
+            cap_rev1.active_zones.clone(),
+            cap_rev1.regions.clone(),
+            cap_rev1.histories.clone(),
+            cap_rev1.tick,
+        )
+        .unwrap();
+    let committed = state
+        .session
+        .mark_saved(
+            &cap_rev1.session_id,
+            cap_rev1.state_rev,
+            saved_a2.slot.id.clone(),
+            saved_a2.slot.name.clone(),
+            saved_a2.snapshot.id.clone(),
+        )
+        .expect("同会话回写应成功");
+    assert_eq!(
+        committed,
+        (4, 1, true),
+        "保存期间继续推进拍后仍应保持 dirty"
+    );
+
+    // 3. 切换到 B 后，旧会话 A 的延迟 mark_saved 必须被拒绝，绝不能污染 B
+    let snap_b = state
+        .session
+        .load_from_snapshot(loaded_b, true)
+        .expect("加载 B 应成功");
+    assert_ne!(snap_b.session_id, snap_a.session_id);
+    let stale = state.session.mark_saved(
+        &cap_rev1.session_id,
+        cap_rev1.state_rev,
+        save_a_id.clone(),
+        "存档A".to_string(),
+        saved_a2.snapshot.id.clone(),
+    );
+    assert!(stale.is_none(), "已切换会话后旧保存回写必须被忽略");
+    assert_eq!(
+        state.session.snapshot().unwrap().save_id.as_deref(),
+        Some(save_b_id.as_str()),
+        "当前会话 B 绑定的 save_id 不得被 A 污染"
+    );
+
+    // 4. 单人单连接 WS 接管：第二条连接注册时旧连接立刻收到接管通知，且旧连接注销不清除新连接
+    let (conn1, mut kicked1) = state.session.register_ws_connection();
+    let (conn2, mut kicked2) = state.session.register_ws_connection();
+    assert!(
+        kicked1.try_recv().is_ok(),
+        "注册新 WS 连接后旧连接必须立即收到接管关闭信号"
+    );
+    state.session.unregister_ws_connection(conn1);
+    assert!(
+        matches!(
+            kicked2.try_recv(),
+            Err(tokio::sync::oneshot::error::TryRecvError::Empty)
+        ),
+        "旧连接注销不得影响新活跃连接"
+    );
+    state.session.unregister_ws_connection(conn2);
+
+    // 5. HTTP 校验：禁删当前活跃存档 B、禁删 B 的唯一快照、拦截跨站 Origin
+    let app = build_router(state);
+
+    let (status, _) = send_json(
+        &app,
+        Method::DELETE,
+        &format!("/api/saves/{save_b_id}"),
+        None,
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::BAD_REQUEST,
+        "必须禁止删除当前正在游玩的存档"
+    );
+
+    let only_snap_b = store.get_detail(&save_b_id).unwrap().snapshots[0]
+        .id
+        .clone();
+    let (status, _) = send_json(
+        &app,
+        Method::DELETE,
+        &format!("/api/saves/{save_b_id}/snapshots/{only_snap_b}"),
+        None,
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::BAD_REQUEST,
+        "必须禁止删除存档内唯一保留的快照"
+    );
+
+    // 恶意跨站 Origin 触发 POST /api/session/close 与 GET /api/session/ws 必须被 403 拦截
+    let evil_close_req = Request::builder()
+        .method(Method::POST)
+        .uri("/api/session/close")
+        .header("origin", "https://evil.example")
+        .body(Body::empty())
+        .unwrap();
+    let evil_close_resp = app.clone().oneshot(evil_close_req).await.unwrap();
+    assert_eq!(
+        evil_close_resp.status(),
+        StatusCode::FORBIDDEN,
+        "非本机 Origin 的状态变更 POST 必须返回 403"
+    );
+
+    let evil_ws_req = Request::builder()
+        .method(Method::GET)
+        .uri("/api/session/ws")
+        .header("origin", "https://evil.example")
+        .header("upgrade", "websocket")
+        .header("connection", "upgrade")
+        .body(Body::empty())
+        .unwrap();
+    let evil_ws_resp = app.clone().oneshot(evil_ws_req).await.unwrap();
+    assert_eq!(
+        evil_ws_resp.status(),
+        StatusCode::FORBIDDEN,
+        "非本机 Origin 的 WebSocket 握手必须返回 403"
+    );
+
+    // 6. 删除非活跃存档 A 后，向已删槽位 append_snapshot 必须返回 NotFound 且目录不复活
+    let (status, _) = send_json(
+        &app,
+        Method::DELETE,
+        &format!("/api/saves/{save_a_id}"),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let append_err = store
+        .append_snapshot(
+            &save_a_id,
+            None,
+            SaveSnapshotKind::Auto,
+            Some("迟到的自动存档".to_string()),
+            cap_rev1.active_region,
+            cap_rev1.active_zones,
+            cap_rev1.regions,
+            cap_rev1.histories,
+            cap_rev1.tick,
+        )
+        .expect_err("向已删除槽位追加快照必须失败");
+    assert!(
+        matches!(append_err, aic_server::saves::SaveStoreError::NotFound(_)),
+        "向已删槽位追加应返回 NotFound，实际：{append_err:?}"
+    );
+    assert!(
+        !dir.join("saves").join(&save_a_id).exists(),
+        "迟到的自动存档不得复活已删除的存档目录"
+    );
+
+    // 7. 损坏 fail-closed：破坏历史 JSON 与删除清单声明地区后 load 必须报错
+    let snap_b_dir = dir
+        .join("saves")
+        .join(&save_b_id)
+        .join("snapshots")
+        .join(&only_snap_b);
+    let hist_wuling_path = snap_b_dir.join("history/wuling.json");
+    let orig_hist = fs::read_to_string(&hist_wuling_path).unwrap();
+    fs::write(&hist_wuling_path, "{ broken json").unwrap();
+    assert!(
+        store.load(&save_b_id, Some(&only_snap_b)).is_err(),
+        "损坏的历史 JSON 必须 fail-closed 报错而非静默清零"
+    );
+    fs::write(&hist_wuling_path, orig_hist).unwrap();
+
+    let reg_wuling_path = snap_b_dir.join("regions/wuling.json");
+    fs::remove_file(&reg_wuling_path).unwrap();
+    assert!(
+        store.load(&save_b_id, Some(&only_snap_b)).is_err(),
+        "快照清单声明的地区缺失时必须 fail-closed 报错而非静默补空白开局"
+    );
+
+    let _ = only_snap_a;
+    fs::remove_dir_all(&dir).ok();
+}
+
+/// 验证 60 拍（非 120 拍整数倍）存读档续跑时，1 分钟历史桶相位与产耗计数与连续跑 120 拍严格一致。
+#[tokio::test]
+async fn history_bucket_phase_survives_mid_minute_save_and_reload() {
+    let dir = make_temp_data_dir("history_phase");
+    let state = AppState::new(dir.clone());
+    let store = state.save_store();
+
+    let valley_save = aic_blueprint::load_region_blueprints(
+        &dir.join("blueprints/builtin"),
+        Some("valley_iv"),
+        None,
+    )
+    .unwrap()
+    .to_save()
+    .unwrap();
+    let wuling_save = aic_blueprint::load_region_blueprints(
+        &dir.join("blueprints/builtin"),
+        Some("wuling"),
+        None,
+    )
+    .unwrap()
+    .to_save()
+    .unwrap();
+
+    let make_save = |name: &str| {
+        let mut regions = BTreeMap::new();
+        regions.insert(RegionId::ValleyIv, valley_save.clone());
+        regions.insert(RegionId::Wuling, wuling_save.clone());
+        let mut histories = BTreeMap::new();
+        histories.insert(RegionId::ValleyIv, RegionHistory::default());
+        histories.insert(RegionId::Wuling, RegionHistory::default());
+        let mut active_zones = BTreeMap::new();
+        active_zones.insert(RegionId::ValleyIv, "hub".to_string());
+        active_zones.insert(RegionId::Wuling, "city".to_string());
+        store
+            .create_save(
+                name.to_string(),
+                RegionId::ValleyIv,
+                active_zones,
+                regions,
+                histories,
+                0,
+                None,
+            )
+            .unwrap()
+    };
+
+    // 基线：连续跑满 120 拍
+    let base_loaded = make_save("连续120拍");
+    state.session.load_from_snapshot(base_loaded, true).unwrap();
+    state.session.step_ticks(120).unwrap();
+    let baseline_hist = state.session.region_history(RegionId::ValleyIv).unwrap();
+    assert_eq!(baseline_hist.buckets_1m.len(), 1);
+    assert_eq!(baseline_hist.buckets_1m[0].end_tick, 120);
+
+    // 对照：跑 60 拍 → 落盘 → 重新读档 → 再跑 60 拍
+    let split_loaded = make_save("分段60加60");
+    let split_save_id = split_loaded.slot.id.clone();
+    state
+        .session
+        .load_from_snapshot(split_loaded, true)
+        .unwrap();
+    state.session.step_ticks(60).unwrap();
+    let mid_hist = state.session.region_history(RegionId::ValleyIv).unwrap();
+    assert_eq!(mid_hist.buckets_1m.len(), 0);
+    assert_eq!(mid_hist.ticks_since_sample, 60);
+
+    let cap_60 = state.session.capture_state().unwrap();
+    let saved_60 = store
+        .append_snapshot(
+            &split_save_id,
+            None,
+            SaveSnapshotKind::Manual,
+            Some("60拍存档".to_string()),
+            cap_60.active_region,
+            cap_60.active_zones,
+            cap_60.regions,
+            cap_60.histories,
+            cap_60.tick,
+        )
+        .unwrap();
+
+    let reloaded = store
+        .load(&split_save_id, Some(&saved_60.snapshot.id))
+        .unwrap();
+    state.session.load_from_snapshot(reloaded, true).unwrap();
+    state.session.step_ticks(60).unwrap();
+
+    let split_hist = state.session.region_history(RegionId::ValleyIv).unwrap();
+    assert_eq!(
+        split_hist.buckets_1m.len(),
+        1,
+        "第 60 拍存读档再跑 60 拍后应在 120 拍准时结算第 1 个 1 分钟桶"
+    );
+    assert_eq!(split_hist.buckets_1m[0].end_tick, 120);
+    assert_eq!(
+        split_hist.buckets_1m[0], baseline_hist.buckets_1m[0],
+        "分段存读档得到的 1 分钟产耗桶必须与连续推进 120 拍完全一致"
+    );
+
+    state.session.close();
+    fs::remove_dir_all(&dir).ok();
+}

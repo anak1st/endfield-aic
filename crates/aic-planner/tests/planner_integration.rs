@@ -793,3 +793,29 @@ fn rejects_tiny_target_rates_and_respects_disabled_environment_maintenance() {
         "禁用全部环境维持配方后，依赖环境域的目标不应绕过禁用规则：{result:?}"
     );
 }
+
+#[test]
+fn reports_warning_when_environment_emitter_exceeds_region_limit() {
+    // 通过建筑上限覆写限制气体散布机最多 1 台，需求 300/min 气态灼铜（需 10 台气体反应炉 → 3 台散布机），
+    // 验证规划器显式发出 Warn 缺口告警而非静默截断。
+    let mut req = PlanRequest::new(
+        RegionId::Wuling,
+        vec![PlanTarget {
+            item: ItemId::CupriumScorchedGas,
+            rate_per_min: 300.0,
+        }],
+    );
+    req.external_inputs.insert(ItemId::Acridgen);
+    req.building_limit_overrides
+        .insert(BuildingId::GasDispersingUnit, Some(1));
+    let res = plan(&req).expect("高目标产速规划应返回带告警的结果");
+    assert!(
+        res.warnings.iter().any(|w| {
+            w.level == aic_planner::WarningLevel::Warn
+                && w.message.contains("环境设备")
+                && w.message.contains("缺口")
+        }),
+        "环境发射设备受地区上限截断时必须输出 Warn 级别缺口告警，实际告警：{:?}",
+        res.warnings
+    );
+}

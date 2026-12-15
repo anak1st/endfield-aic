@@ -12,13 +12,14 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use aic_data::{CATALOG, RegionId};
 use aic_sim::{RegionSave, TICKS_PER_SEC, atomic_write_string};
 use serde::{Deserialize, Serialize};
 
-use crate::history::RegionHistory;
+use crate::history::{HISTORY_FORMAT_VERSION, RegionHistory};
 
 /// 存档槽位与快照元数据格式版本号。
 pub const GAME_SAVE_FORMAT_VERSION: u32 = 2;
@@ -168,17 +169,22 @@ pub enum SaveStoreError {
     Storage(String),
 }
 
-/// 面向 `<data_dir>/saves/` 的三层本地多存档读写器。
+/// 面向 `<data_dir>/saves/` 的三层本地多存档读写器（内置进程内写锁串行化所有写、改、删事务）。
 #[derive(Debug, Clone)]
 pub struct SaveStore {
     /// 存档根目录路径。
     dir: PathBuf,
+    /// 串行化建档、追加快照、重命名与删除操作的进程内互斥锁（避免自动/手动保存并发覆盖 `save.json`）。
+    write_lock: Arc<Mutex<()>>,
 }
 
 impl SaveStore {
     /// 绑定指定存档根目录。
     pub fn new(dir: PathBuf) -> Self {
-        Self { dir }
+        Self {
+            dir,
+            write_lock: Arc::new(Mutex::new(())),
+        }
     }
 
     /// 返回存档根目录路径。
@@ -293,6 +299,7 @@ impl SaveStore {
         }
         let mut slot =
             read_json::<SaveSlotMeta>(&dir.join("save.json")).map_err(SaveStoreError::Storage)?;
+        validate_save_format_version(slot.version, "save.json")?;
         slot.id = save_id.to_string();
         let snapshots = self.scan_snapshots(&dir)?;
         Ok(GameSaveDetail { slot, snapshots })
@@ -336,6 +343,7 @@ impl SaveStore {
 
         let mut snapshot = read_json::<SnapshotMeta>(&snap_dir.join("snapshot.json"))
             .map_err(SaveStoreError::Storage)?;
+        validate_save_format_version(snapshot.version, "snapshot.json")?;
         snapshot.id = target_id;
 
         let regions_dir = snap_dir.join("regions");
@@ -343,10 +351,23 @@ impl SaveStore {
         let mut regions = BTreeMap::new();
         let mut histories = BTreeMap::new();
 
-        for region_def in CATALOG.regions() {
-            let region = region_def.id;
+        // 优先按快照清单严格校验声明存在的全部地区；若旧快照未声明地区清单则回退扫描当前目录。
+        let expected_regions: Vec<RegionId> = if !snapshot.regions.is_empty() {
+            snapshot.regions.keys().copied().collect()
+        } else {
+            CATALOG.regions().iter().map(|r| r.id).collect()
+        };
+        let strict_manifest = !snapshot.regions.is_empty();
+
+        for region in expected_regions {
             let region_path = regions_dir.join(format!("{}.json", region.as_str()));
             if !region_path.is_file() {
+                if strict_manifest {
+                    return Err(SaveStoreError::Storage(format!(
+                        "快照缺失地区存档文件：regions/{}.json",
+                        region.as_str()
+                    )));
+                }
                 continue;
             }
             let save = RegionSave::from_file(&region_path)
@@ -355,7 +376,25 @@ impl SaveStore {
 
             let history_path = history_dir.join(format!("{}.json", region.as_str()));
             let history = if history_path.is_file() {
-                read_json::<RegionHistory>(&history_path).unwrap_or_default()
+                let parsed = read_json::<RegionHistory>(&history_path).map_err(|err| {
+                    SaveStoreError::Storage(format!(
+                        "读取地区历史文件 history/{}.json 失败：{err}",
+                        region.as_str()
+                    ))
+                })?;
+                if parsed.version == 0 || parsed.version > HISTORY_FORMAT_VERSION {
+                    return Err(SaveStoreError::Storage(format!(
+                        "地区历史文件 history/{}.json 版本 {} 不受支持（支持 1..={HISTORY_FORMAT_VERSION}）",
+                        region.as_str(),
+                        parsed.version
+                    )));
+                }
+                parsed
+            } else if strict_manifest && history_dir.is_dir() {
+                return Err(SaveStoreError::Storage(format!(
+                    "快照缺失地区历史文件：history/{}.json",
+                    region.as_str()
+                )));
             } else {
                 RegionHistory::default()
             };
@@ -392,6 +431,7 @@ impl SaveStore {
         if trimmed.is_empty() {
             return Err(SaveStoreError::InvalidInput("存档名称不能为空".to_string()));
         }
+        let _guard = self.write_lock.lock().unwrap_or_else(|e| e.into_inner());
         let save_id = self.generate_save_id();
         let now = current_unix_ms();
         let slot = SaveSlotMeta {
@@ -415,6 +455,8 @@ impl SaveStore {
     }
 
     /// 在已有游戏存档槽位下追加一份新的第二层时间线快照（支持手动保存与自动存档）。
+    ///
+    /// 若目标存档槽位不存在（例如已被删除），返回 `NotFound` 而绝不重建空壳槽位。
     #[allow(clippy::too_many_arguments)]
     pub fn append_snapshot(
         &self,
@@ -429,25 +471,17 @@ impl SaveStore {
         tick: u64,
     ) -> Result<LoadedSnapshot, SaveStoreError> {
         let dir = self.save_dir(save_id)?;
+        let _guard = self.write_lock.lock().unwrap_or_else(|e| e.into_inner());
+        let meta_path = dir.join("save.json");
+        if !meta_path.is_file() {
+            return Err(SaveStoreError::NotFound(format!(
+                "目标存档不存在或已被删除：{save_id}"
+            )));
+        }
         let now = current_unix_ms();
-        let mut slot = if dir.join("save.json").is_file() {
-            let mut existing = read_json::<SaveSlotMeta>(&dir.join("save.json"))
-                .map_err(SaveStoreError::Storage)?;
-            existing.id = save_id.to_string();
-            existing
-        } else {
-            SaveSlotMeta {
-                version: GAME_SAVE_FORMAT_VERSION,
-                id: save_id.to_string(),
-                name: override_name
-                    .clone()
-                    .filter(|s| !s.trim().is_empty())
-                    .unwrap_or_else(|| "未命名存档".to_string()),
-                created_at_ms: now,
-                updated_at_ms: now,
-                latest_snapshot_id: String::new(),
-            }
-        };
+        let mut slot = read_json::<SaveSlotMeta>(&meta_path).map_err(SaveStoreError::Storage)?;
+        validate_save_format_version(slot.version, "save.json")?;
+        slot.id = save_id.to_string();
         if let Some(new_name) = override_name {
             let trimmed = new_name.trim();
             if !trimmed.is_empty() {
@@ -475,11 +509,13 @@ impl SaveStore {
             return Err(SaveStoreError::InvalidInput("存档名称不能为空".to_string()));
         }
         let dir = self.save_dir(save_id)?;
+        let _guard = self.write_lock.lock().unwrap_or_else(|e| e.into_inner());
         let meta_path = dir.join("save.json");
         if !meta_path.is_file() {
             return Err(SaveStoreError::NotFound(format!("未找到存档：{save_id}")));
         }
         let mut slot = read_json::<SaveSlotMeta>(&meta_path).map_err(SaveStoreError::Storage)?;
+        validate_save_format_version(slot.version, "save.json")?;
         slot.id = save_id.to_string();
         slot.name = trimmed.to_string();
         slot.updated_at_ms = current_unix_ms();
@@ -490,6 +526,7 @@ impl SaveStore {
     /// 删除整个第一层存档目录（含全部历史快照）。
     pub fn delete_save(&self, save_id: &str) -> Result<(), SaveStoreError> {
         let dir = self.save_dir(save_id)?;
+        let _guard = self.write_lock.lock().unwrap_or_else(|e| e.into_inner());
         if !dir.is_dir() {
             return Err(SaveStoreError::NotFound(format!("未找到存档：{save_id}")));
         }
@@ -497,15 +534,23 @@ impl SaveStore {
             .map_err(|err| SaveStoreError::Storage(format!("删除存档目录失败：{err}")))
     }
 
-    /// 删除指定存档内的单条第二层快照（若删除的恰好是最新快照，则自动回退指向次新快照）。
+    /// 删除指定存档内的单条第二层快照（禁止删除唯一保留的快照；若删除最新快照则回退指向次新快照）。
     pub fn delete_snapshot(&self, save_id: &str, snapshot_id: &str) -> Result<(), SaveStoreError> {
         let save_dir = self.save_dir(save_id)?;
         let snap_dir = self.snapshot_dir(save_id, snapshot_id)?;
+        let _guard = self.write_lock.lock().unwrap_or_else(|e| e.into_inner());
         if !snap_dir.is_dir() {
             return Err(SaveStoreError::NotFound(format!(
                 "未找到快照：{snapshot_id}"
             )));
         }
+        let existing = self.scan_snapshots(&save_dir)?;
+        if existing.len() <= 1 {
+            return Err(SaveStoreError::InvalidInput(
+                "不能删除存档内唯一保留的快照".to_string(),
+            ));
+        }
+
         fs::remove_dir_all(&snap_dir)
             .map_err(|err| SaveStoreError::Storage(format!("删除快照目录失败：{err}")))?;
 
@@ -630,12 +675,21 @@ impl SaveStore {
     /// 检查并构造单个第一层存档槽位的列表摘要。
     fn inspect_slot(&self, id: &str, dir: &Path) -> Result<GameSaveSummary, String> {
         let mut slot = read_json::<SaveSlotMeta>(&dir.join("save.json"))?;
+        if slot.version == 0 || slot.version > GAME_SAVE_FORMAT_VERSION {
+            return Err(format!(
+                "save.json 版本 {} 不受支持（支持 1..={GAME_SAVE_FORMAT_VERSION}）",
+                slot.version
+            ));
+        }
         slot.id = id.to_string();
         let snapshots = self.scan_snapshots(dir).map_err(|err| match err {
             SaveStoreError::InvalidInput(m)
             | SaveStoreError::NotFound(m)
             | SaveStoreError::Storage(m) => m,
         })?;
+        if snapshots.is_empty() {
+            return Err("存档目录内不包含任何快照".to_string());
+        }
         let latest = snapshots
             .iter()
             .find(|s| s.id == slot.latest_snapshot_id)
@@ -654,7 +708,7 @@ impl SaveStore {
         })
     }
 
-    /// 扫描指定存档下所有合法的第二层快照元数据，按时间倒序排列。
+    /// 扫描指定存档下所有第二层快照元数据，按时间倒序排列（遇到损坏或版本不支持的快照直接报错）。
     fn scan_snapshots(&self, save_dir: &Path) -> Result<Vec<SnapshotMeta>, SaveStoreError> {
         let snaps_dir = save_dir.join("snapshots");
         if !snaps_dir.is_dir() {
@@ -678,10 +732,11 @@ impl SaveStore {
             if name.starts_with('.') || !Self::is_valid_id(name) {
                 continue;
             }
-            if let Ok(mut meta) = read_json::<SnapshotMeta>(&path.join("snapshot.json")) {
-                meta.id = name.to_string();
-                list.push(meta);
-            }
+            let mut meta = read_json::<SnapshotMeta>(&path.join("snapshot.json"))
+                .map_err(|err| SaveStoreError::Storage(format!("快照 {name} 元数据损坏：{err}")))?;
+            validate_save_format_version(meta.version, &format!("snapshots/{name}/snapshot.json"))?;
+            meta.id = name.to_string();
+            list.push(meta);
         }
 
         list.sort_by(|a, b| {
@@ -715,6 +770,16 @@ pub fn current_unix_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_millis() as u64)
+}
+
+/// 校验存档槽位或快照元数据版本号处于当前支持范围（`1..=GAME_SAVE_FORMAT_VERSION`）。
+fn validate_save_format_version(version: u32, file_label: &str) -> Result<(), SaveStoreError> {
+    if version == 0 || version > GAME_SAVE_FORMAT_VERSION {
+        return Err(SaveStoreError::Storage(format!(
+            "{file_label} 版本 {version} 不受支持（支持 1..={GAME_SAVE_FORMAT_VERSION}）"
+        )));
+    }
+    Ok(())
 }
 
 /// 从磁盘路径读取并反序列化 JSON 文档。

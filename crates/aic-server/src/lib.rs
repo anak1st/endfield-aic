@@ -16,13 +16,17 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use axum::Router;
-use axum::http::{HeaderValue, Method};
+use axum::extract::Request;
+use axum::http::{HeaderValue, Method, header};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
 use tower_http::compression::CompressionLayer;
 use tower_http::cors::{AllowHeaders, AllowOrigin, CorsLayer};
 use tower_http::services::{ServeDir, ServeFile};
 use tower_http::trace::TraceLayer;
 
 use crate::cache::BlueprintCache;
+use crate::error::ApiError;
 use crate::saves::SaveStore;
 use crate::session::GameSessionManager;
 
@@ -32,9 +36,11 @@ pub struct AppState {
     pub data_dir: PathBuf,
     /// 可选的随包只读默认资源目录（打包桌面端等环境用于恢复覆盖本地默认数据）。
     pub bundled_dir: Option<PathBuf>,
-    /// 按目录修改指纹缓存的蓝图装配与校验结果。
+    /// 按目录修改指纹缓存的蓝图列表摘要（详情校验按需即时计算）。
     pub blueprint_cache: BlueprintCache,
-    /// 实时游戏会话管理器（维护当前活跃世界、2Hz 推演任务与 WebSocket 帧广播）。
+    /// 共享的三层本地多存档存储实例（进程内共用写锁，串行化所有保存/重命名/删除）。
+    save_store: SaveStore,
+    /// 实时游戏会话管理器（单人单会话，维护当前活跃世界、2Hz 推演任务与 WebSocket 帧广播）。
     pub session: GameSessionManager,
     /// 可选的桌面宿主退出回调（桌面端用于响应前端「结束游戏」退出进程）。
     pub on_quit: Option<Arc<dyn Fn() + Send + Sync>>,
@@ -65,7 +71,8 @@ impl AppState {
             data_dir,
             bundled_dir,
             blueprint_cache: BlueprintCache::default(),
-            session: GameSessionManager::new(save_store),
+            session: GameSessionManager::new(save_store.clone()),
+            save_store,
             on_quit: None,
         }
     }
@@ -96,9 +103,9 @@ impl AppState {
         self.data_dir.join("saves")
     }
 
-    /// 构造绑定当前数据目录的本地多存档读写器。
+    /// 返回共享的本地多存档读写器句柄（与后台自动存档共用同一进程内写锁）。
     pub fn save_store(&self) -> SaveStore {
-        SaveStore::new(self.saves_dir())
+        self.save_store.clone()
     }
 
     /// 当配置了有效且不同于 `data_dir` 的随包资源目录时返回其路径，避免开发态自我覆盖。
@@ -141,6 +148,26 @@ pub fn build_router(state: AppState) -> Router {
     build_router_with_web(state, None)
 }
 
+/// 拦截非本机来源的跨站 WebSocket 握手与状态变更请求（防止外部网页通过表单 POST 或 WS 操控本地服务）。
+async fn verify_local_origin(req: Request, next: Next) -> Response {
+    let is_mutation = !matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS);
+    let is_ws_upgrade = req
+        .headers()
+        .get(header::UPGRADE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.eq_ignore_ascii_case("websocket"))
+        || req.uri().path() == "/api/session/ws";
+
+    if (is_mutation || is_ws_upgrade)
+        && let Some(origin) = req.headers().get(header::ORIGIN)
+        && !is_allowed_local_origin(origin)
+    {
+        return ApiError::Forbidden("拒绝来自非本机域的跨站请求".to_string()).into_response();
+    }
+
+    next.run(req).await
+}
+
 /// 构建完整 Axum 路由；若提供前端构建产物目录，则同时托管静态文件并启用 SPA 回退。
 pub fn build_router_with_web(state: AppState, web_dir: Option<PathBuf>) -> Router {
     let shared = Arc::new(state);
@@ -164,6 +191,7 @@ pub fn build_router_with_web(state: AppState, web_dir: Option<PathBuf>) -> Route
         ])
         .allow_headers(AllowHeaders::mirror_request());
     router
+        .layer(middleware::from_fn(verify_local_origin))
         .layer(CompressionLayer::new())
         .layer(cors)
         .layer(TraceLayer::new_for_http())

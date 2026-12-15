@@ -1,10 +1,10 @@
-//! 实时全游戏会话管理器与后台 2Hz 同步驱动循环。
+//! 单人实时全游戏会话管理器与后台 2Hz 同步驱动循环。
 //!
-//! 单份活跃游戏会话同时持有全游戏全部地区（如四号谷地、武陵）：
+//! 软件采用单人单会话模型，同一时刻至多存在一个活跃游戏会话与一条活跃 WebSocket 连接：
 //! - 各地区的布局、共享总仓、电网、矿产配额与生产历史完全独立；
-//! - 所有地区共享统一的 2Hz 世界时钟（加载时取各区最小拍号对齐，运行中同步步进）；
-//! - 视角（地区/基地/点开的设备详情）由每条 WebSocket 连接各自私有订阅，服务端按连接按需投影，多窗口互不抢视角；
-//! - 后台按 10 分钟真实游玩周期自动触发异步落盘（单存档最多保留 10 份自动存档，手动保存永久保留）。
+//! - 所有地区共享统一的 2Hz 世界时钟，运行中同步步进；
+//! - 每次状态演化递增单调权威版本 `state_rev`，落盘事务按 `(session_id, state_rev)` 提交，杜绝跨会话串写与错误清脏；
+//! - 后台按 10 分钟游玩周期自动触发异步落盘（单存档最多保留 10 份自动存档，手动保存永久保留）。
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use aic_data::{CATALOG, ItemId, RegionId};
 use aic_sim::{BaseFactory, RegionSave, SimOptions, SimWorld, TICKS_PER_SEC, ValidationReport};
-use tokio::sync::{Notify, broadcast};
+use tokio::sync::{Notify, broadcast, oneshot};
 
 use crate::history::{HistoryTracker, RegionHistory};
 use crate::saves::{AUTO_SAVE_INTERVAL_SECS, LoadedSnapshot, SaveSnapshotKind, SaveStore};
@@ -27,6 +27,8 @@ pub const MAX_MANUAL_STEP_TICKS: u32 = 1200;
 
 /// 会话实例递增序号。
 static SESSION_SEQ: AtomicU64 = AtomicU64::new(0);
+/// WebSocket 连接接管递增代次。
+static WS_CONN_SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// 允许的播放倍速档位。
 pub fn is_valid_speed(speed: u8) -> bool {
@@ -74,9 +76,13 @@ impl RegionRuntime {
     }
 }
 
-/// 在拍点快速捕获的完整整游状态副本（供后台线程无锁写入磁盘快照）。
+/// 在拍点快速捕获的完整整游状态副本（供后台线程无锁写入磁盘快照，携带会话标识与状态版本用于事务回写）。
 #[derive(Debug, Clone)]
 pub struct CapturedSessionState {
+    /// 捕获来源的活跃会话标识（回写时校验防串档）。
+    pub session_id: String,
+    /// 捕获时刻的权威状态修改版本号（回写时仅推进至该版本，避免误清期间新产生的修改）。
+    pub state_rev: u64,
     /// 关联的本地第一层存档标识（若尚未绑定则为 `None`）。
     pub save_id: Option<String>,
     /// 当前存档展示名称。
@@ -93,18 +99,20 @@ pub struct CapturedSessionState {
     pub histories: BTreeMap<RegionId, RegionHistory>,
 }
 
-/// 正在运行的完整全游戏会话状态（不含任何客户端私有的视角订阅）。
+/// 正在运行的完整全游戏会话状态。
 struct ActiveSession {
     /// 当前会话唯一标识。
     session_id: String,
-    /// 关联的本地第一层存档标识（原存档被删除后置 `None`）。
+    /// 关联的本地第一层存档标识。
     save_id: Option<String>,
     /// 当前存档展示名称。
     save_name: String,
     /// 最近一次保存或加载的第二层快照标识。
     latest_snapshot_id: Option<String>,
-    /// 自上次保存后是否已推进或修改。
-    dirty: bool,
+    /// 权威状态修改版本号（每推进一拍或修改仓库/状态递增）。
+    state_rev: u64,
+    /// 最近一次落盘成功覆盖的状态版本号。
+    saved_rev: u64,
     /// 静态布局版本号。
     layout_rev: u64,
     /// 当前是否暂停。
@@ -113,16 +121,21 @@ struct ActiveSession {
     speed: u8,
     /// 全游戏统一世界拍号（所有地区同步推进）。
     unified_tick: u64,
-    /// 最近一次存档或客户端订阅记录的默认地区（仅作下次存档/重连初始视角）。
+    /// 当前查看的默认地区（随单人视角切换更新，用于存档与重连恢复）。
     last_region: RegionId,
     /// 全游戏各地区独立运行态表。
     regions: BTreeMap<RegionId, RegionRuntime>,
-    /// 距上次自动存档已累计的真实运行毫秒数（仅非暂停期间累加）。
+    /// 距上次自动存档已累计的运行期名义毫秒数（仅非暂停期间累加）。
     auto_save_elapsed_ms: u64,
 }
 
 impl ActiveSession {
-    /// 返回用于新连接或存档恢复的默认视角订阅。
+    /// 返回当前会话是否存在尚未落盘的修改。
+    fn is_dirty(&self) -> bool {
+        self.state_rev > self.saved_rev || self.save_id.is_none()
+    }
+
+    /// 返回用于连接建立或存档恢复的默认视角订阅。
     fn default_view(&self) -> ViewSubscription {
         let rt = self
             .regions
@@ -136,7 +149,7 @@ impl ActiveSession {
         }
     }
 
-    /// 同步推进全游戏全部独立地区 1 拍，并更新统一世界时钟与各区生产历史桶。
+    /// 同步推进全游戏全部独立地区 1 拍，更新统一世界时钟、各区生产历史桶与权威修改版本。
     fn step_all_regions_once(&mut self) {
         self.unified_tick += 1;
         for runtime in self.regions.values_mut() {
@@ -144,10 +157,10 @@ impl ActiveSession {
             runtime.world.tick = self.unified_tick;
             runtime.history.on_tick(&runtime.world, self.unified_tick);
         }
-        self.dirty = true;
+        self.state_rev += 1;
     }
 
-    /// 按指定连接的私有视角订阅投影专属 2Hz 动态帧（若订阅目标已失效则自动回退默认视角）。
+    /// 按指定视角订阅投影 2Hz 动态帧（若订阅目标已失效则自动回退默认视角）。
     fn project_frame_for(&self, sub: &ViewSubscription) -> SimFrame {
         let rt = self
             .regions
@@ -169,6 +182,9 @@ impl ActiveSession {
             self.unified_tick,
             &self.session_id,
             self.layout_rev,
+            self.state_rev,
+            self.saved_rev,
+            self.is_dirty(),
             self.paused,
             self.speed,
             zone,
@@ -176,7 +192,7 @@ impl ActiveSession {
         )
     }
 
-    /// 投影供前端加载与布局刷新使用的全游戏静态骨架（不含连接私有动态帧）。
+    /// 投影供前端加载与布局刷新使用的全游戏静态骨架。
     fn project_snapshot(&self) -> SessionSnapshot {
         let default = self.default_view();
         let regions = self
@@ -189,7 +205,9 @@ impl ActiveSession {
             save_id: self.save_id.clone(),
             save_name: self.save_name.clone(),
             latest_snapshot_id: self.latest_snapshot_id.clone(),
-            dirty: self.dirty,
+            dirty: self.is_dirty(),
+            state_rev: self.state_rev,
+            saved_rev: self.saved_rev,
             layout_rev: self.layout_rev,
             default_region: default.region,
             default_zone: default.zone,
@@ -218,6 +236,8 @@ impl ActiveSession {
         }
 
         CapturedSessionState {
+            session_id: self.session_id.clone(),
+            state_rev: self.state_rev,
             save_id: self.save_id.clone(),
             save_name: self.save_name.clone(),
             tick: self.unified_tick,
@@ -229,7 +249,7 @@ impl ActiveSession {
     }
 }
 
-/// 持有当前活跃会话与驱动循环生命周期标志的共享宿主。
+/// 持有当前活跃会话、唯一活跃 WS 连接句柄与驱动循环生命周期标志的共享宿主。
 struct SessionHost {
     /// 当前活跃会话（未加载游戏时为 `None`）。
     active: Option<ActiveSession>,
@@ -237,6 +257,8 @@ struct SessionHost {
     driver_started: bool,
     /// 宿主是否正在销毁，供后台驱动任务优雅退出。
     shutdown: bool,
+    /// 当前唯一活跃 WebSocket 连接的代次与接管通知发送端（新连接接入时主动关闭旧连接）。
+    active_ws: Option<(u64, oneshot::Sender<()>)>,
 }
 
 /// 实时全游戏会话管理器（挂在 `AppState` 中供生命周期 HTTP 与局内 WebSocket 共享）。
@@ -266,11 +288,47 @@ impl GameSessionManager {
                 active: None,
                 driver_started: false,
                 shutdown: false,
+                active_ws: None,
             })),
             save_store,
             signals,
             wakeup: Arc::new(Notify::new()),
         }
+    }
+
+    /// 注册当前唯一的活跃 WebSocket 连接，并通知上一条旧连接优雅关闭（单人单连接模型）。
+    pub fn register_ws_connection(&self) -> (u64, oneshot::Receiver<()>) {
+        let conn_id = WS_CONN_SEQ.fetch_add(1, Ordering::Relaxed) + 1;
+        let (tx, rx) = oneshot::channel();
+        let previous = {
+            let mut guard = self.host.lock().unwrap_or_else(|e| e.into_inner());
+            guard.active_ws.replace((conn_id, tx))
+        };
+        if let Some((_, old_tx)) = previous {
+            let _ = old_tx.send(());
+        }
+        (conn_id, rx)
+    }
+
+    /// 注销指定代次的 WebSocket 连接（仅当仍是当前活跃连接时清理，防止旧连接误清接管后的新连接）。
+    pub fn unregister_ws_connection(&self, conn_id: u64) {
+        let mut guard = self.host.lock().unwrap_or_else(|e| e.into_inner());
+        if guard
+            .active_ws
+            .as_ref()
+            .is_some_and(|(id, _)| *id == conn_id)
+        {
+            guard.active_ws = None;
+        }
+    }
+
+    /// 判断指定第一层存档槽位是否正被当前活跃游戏会话使用。
+    pub fn is_active_save(&self, save_id: &str) -> bool {
+        let guard = self.host.lock().unwrap_or_else(|e| e.into_inner());
+        guard
+            .active
+            .as_ref()
+            .is_some_and(|active| active.save_id.as_deref() == Some(save_id))
     }
 
     /// 订阅服务端内部广播的拍点、重载、自动存档与关闭信号。
@@ -390,7 +448,8 @@ impl GameSessionManager {
             save_id: Some(loaded.slot.id),
             save_name: loaded.slot.name,
             latest_snapshot_id: Some(loaded.snapshot.id),
-            dirty: false,
+            state_rev: 0,
+            saved_rev: 0,
             layout_rev: 1,
             paused: start_paused,
             speed: 1,
@@ -565,7 +624,7 @@ impl GameSessionManager {
                 }
             };
             rt.world.warehouse[item.index()] = next;
-            active.dirty = true;
+            active.state_rev += 1;
             (active.layout_rev, active.unified_tick)
         };
 
@@ -593,15 +652,45 @@ impl GameSessionManager {
         Ok(active.capture_state())
     }
 
-    /// 存档快照落盘成功后，刷新活跃会话关联的存档槽位标识、名称、最新快照指针并清零脏标记。
-    pub fn mark_saved(&self, save_id: String, save_name: String, snapshot_id: String) {
-        let mut guard = self.host.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(active) = guard.active.as_mut() {
-            active.save_id = Some(save_id);
-            active.save_name = save_name;
-            active.latest_snapshot_id = Some(snapshot_id);
-            active.dirty = false;
-            active.auto_save_elapsed_ms = 0;
+    /// 存档快照落盘成功后，按 `(session_id, saved_rev, save_id)` 事务校验并推进活跃会话已保存版本。
+    ///
+    /// 若落盘期间已切换/关闭会话，则返回 `None` 且不污染当前会话；
+    /// 提交成功后返回最新的 `(state_rev, saved_rev, dirty)` 并广播一帧刷新客户端权威状态。
+    pub fn mark_saved(
+        &self,
+        session_id: &str,
+        saved_rev: u64,
+        save_id: String,
+        save_name: String,
+        snapshot_id: String,
+    ) -> Option<(u64, u64, bool)> {
+        let updated = {
+            let mut guard = self.host.lock().unwrap_or_else(|e| e.into_inner());
+            let active = guard.active.as_mut()?;
+            if active.session_id != session_id
+                || active.save_id.as_deref() != Some(save_id.as_str())
+            {
+                return None;
+            }
+            if saved_rev >= active.saved_rev {
+                active.saved_rev = saved_rev;
+                active.save_name = save_name;
+                active.latest_snapshot_id = Some(snapshot_id);
+                active.auto_save_elapsed_ms = 0;
+            }
+            Some((
+                active.unified_tick,
+                active.state_rev,
+                active.saved_rev,
+                active.is_dirty(),
+            ))
+        };
+
+        if let Some((tick, state_rev, cur_saved_rev, dirty)) = updated {
+            let _ = self.signals.send(SessionSignal::Tick { tick });
+            Some((state_rev, cur_saved_rev, dirty))
+        } else {
+            None
         }
     }
 
@@ -623,7 +712,6 @@ impl GameSessionManager {
         {
             active.save_id = None;
             active.latest_snapshot_id = None;
-            active.dirty = true;
         }
     }
 
@@ -739,19 +827,32 @@ async fn run_tick_driver(
                     captured.tick,
                 ) {
                     Ok(saved) => {
-                        if let Some(host_ref) = weak_for_mark.upgrade() {
+                        let committed = if let Some(host_ref) = weak_for_mark.upgrade() {
                             let mut guard = host_ref.lock().unwrap_or_else(|e| e.into_inner());
                             if let Some(active) = guard.active.as_mut()
+                                && active.session_id == captured.session_id
                                 && active.save_id.as_deref() == Some(save_id.as_str())
                             {
-                                active.latest_snapshot_id = Some(saved.snapshot.id.clone());
+                                if captured.state_rev >= active.saved_rev {
+                                    active.saved_rev = captured.state_rev;
+                                    active.latest_snapshot_id = Some(saved.snapshot.id.clone());
+                                }
+                                Some((active.saved_rev, active.is_dirty()))
+                            } else {
+                                None
                             }
+                        } else {
+                            None
+                        };
+                        if let Some((saved_rev, dirty)) = committed {
+                            let _ = signals_clone.send(SessionSignal::AutoSaved {
+                                save_id,
+                                snapshot_id: saved.snapshot.id,
+                                tick: saved.snapshot.tick,
+                                saved_rev,
+                                dirty,
+                            });
                         }
-                        let _ = signals_clone.send(SessionSignal::AutoSaved {
-                            save_id,
-                            snapshot_id: saved.snapshot.id,
-                            tick: saved.snapshot.tick,
-                        });
                     }
                     Err(err) => {
                         tracing::warn!(save_id, "后台自动存档失败：{err:?}");

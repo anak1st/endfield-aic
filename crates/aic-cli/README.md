@@ -22,12 +22,13 @@ cargo run -p aic-cli -- plan plans/valley_iv_graduation.toml
 cargo run -p aic-cli -- plan plans/wuling_graduation.toml
 
 # 3. 蓝图插件工具：静态校验、终端逐张预览、导出初始存档与一键验厂（短别名 bp）
-cargo run -p aic-cli -- blueprint check blueprints/builtin/wuling
-cargo run -p aic-cli -- bp preview blueprints/builtin/wuling                 # 含管道基地默认自动分出地面层 + 高架管道层两张独立图
-cargo run -p aic-cli -- bp preview blueprints/builtin/wuling/city.json --layer power
-cargo run -p aic-cli -- bp preview blueprints/builtin/wuling/city.json --crop 0,15,24,14 --ascii
-cargo run -p aic-cli -- bp to-save blueprints/builtin/wuling -o wuling_init.save.json
-cargo run --release -p aic-cli -- bp sim blueprints/builtin/wuling \
+#    支持传入单个或多个 JSON 文件、通配符选择器（如 "blueprints/builtin/wuling_*.json"）或目录 + --region
+cargo run -p aic-cli -- blueprint check "blueprints/builtin/wuling_*.json"
+cargo run -p aic-cli -- bp preview "blueprints/builtin/wuling_*.json"             # 含管道基地默认自动分出地面层 + 高架管道层两张独立图
+cargo run -p aic-cli -- bp preview blueprints/builtin/wuling_city.json --layer power
+cargo run -p aic-cli -- bp preview blueprints/builtin/wuling_city.json --crop 0,15,24,14 --ascii
+cargo run -p aic-cli -- bp to-save "blueprints/builtin/wuling_*.json" -o wuling_init.save.json
+cargo run --release -p aic-cli -- bp sim "blueprints/builtin/wuling_*.json" \
   --duration 24h --warmup 1h --save-out wuling_24h.save.json
 
 # 4. 地区存档与离散仿真引擎（不依赖蓝图，支持存档 -> 存档断点续跑）

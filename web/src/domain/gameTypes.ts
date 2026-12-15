@@ -4,6 +4,9 @@
 
 import type { BaseFactory, ValidationReport } from '@/domain/types';
 
+/** 仿真引擎固定步长（每拍 0.5 秒，对应 `aic_sim::TICKS_PER_SEC`）。 */
+export const SIM_TICKS_PER_SEC = 2;
+
 /** 单次保存记录来源：手动保存永久保留，自动存档每 10 分钟触发、上限 10 份滚动清理。 */
 export type SaveSnapshotKind = 'manual' | 'auto';
 
@@ -81,6 +84,9 @@ export interface CreateSaveResponse {
 export interface SaveSessionResponse {
   slot: SaveSlotMeta;
   snapshot: SnapshotMeta;
+  state_rev: number;
+  saved_rev: number;
+  dirty: boolean;
 }
 
 /** 单个设备在当前拍的实时视觉运行状态。 */
@@ -137,12 +143,15 @@ export interface DeviceRuntimeDetail {
   channels: ChannelProgressFrame[];
 }
 
-/** 按连接私有视角投影的轻量化 2Hz 实时动态帧。 */
+/** 按当前视角投影的轻量化 2Hz 实时动态帧。 */
 export interface SimFrame {
   session_id: string;
   tick: number;
   world_secs: number;
   layout_rev: number;
+  state_rev: number;
+  saved_rev: number;
+  dirty: boolean;
   paused: boolean;
   speed: 1 | 2 | 4;
   region: string;
@@ -174,6 +183,8 @@ export interface SessionSnapshot {
   save_name: string;
   latest_snapshot_id?: string;
   dirty: boolean;
+  state_rev: number;
+  saved_rev: number;
   layout_rev: number;
   default_region: string;
   default_zone: string;
@@ -201,6 +212,8 @@ export type ServerMessage =
       save_id: string;
       snapshot_id: string;
       tick: number;
+      saved_rev: number;
+      dirty: boolean;
     }
   | { type: 'pong' };
 

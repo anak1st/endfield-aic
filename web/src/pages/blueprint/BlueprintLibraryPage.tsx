@@ -5,7 +5,9 @@
  * 右侧栏常驻展示基础规格、标签与建议项并进入单图预览。
  */
 
+import { Dialog } from 'radix-ui';
 import {
+  AlertTriangle,
   Eye,
   Layers,
   Map as MapIcon,
@@ -33,6 +35,7 @@ import type {
 import { ASSET_STAGE_STYLE } from '@/pages/gallery/AssetImage';
 import { blueprintDetailPath } from '@/shell/routes';
 import { usePageBack } from '@/shell/usePageBack';
+import { Z_LAYER } from '@/ui/layers';
 import { blueprintKey, useBlueprintStore } from '@/store/blueprintStore';
 import { Badge } from '@/ui/Badge';
 import { BuildingIcon } from '@/ui/BuildingIcon';
@@ -160,8 +163,26 @@ export function BlueprintLibraryPage() {
   const entries = useBlueprintStore((s) => s.entries);
   const loading = useBlueprintStore((s) => s.listLoading);
   const error = useBlueprintStore((s) => s.listError);
+  const actionError = useBlueprintStore((s) => s.actionError);
+  const clearActionError = useBlueprintStore((s) => s.clearActionError);
   const loadBlueprints = useBlueprintStore((s) => s.loadBlueprints);
   const removeUserBlueprint = useBlueprintStore((s) => s.removeUserBlueprint);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    const ok = await removeUserBlueprint(deleteTarget.id);
+    setDeleting(false);
+    setDeleteTarget(null);
+    if (ok) {
+      setSelected(null);
+    }
+  };
 
   useEffect(() => {
     void loadBlueprints();
@@ -340,6 +361,20 @@ export function BlueprintLibraryPage() {
         </div>
       </PageHeader>
 
+      {actionError && (
+        <div className="flex items-center justify-between gap-3 border-b border-destructive/30 bg-destructive/5 px-5 py-2 text-xs text-destructive">
+          <span>{actionError}</span>
+          <button
+            type="button"
+            aria-label="关闭提示"
+            onClick={clearActionError}
+            className="text-muted-foreground hover:text-foreground cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <ScrollArea className="flex-1">
           <div className="space-y-4 p-5">
@@ -497,12 +532,15 @@ export function BlueprintLibraryPage() {
                   <Button
                     size="icon"
                     variant="outline"
+                    disabled={deleting}
                     title="删除用户蓝图"
                     aria-label="删除用户蓝图"
                     className="h-8 w-8 text-destructive hover:border-destructive/60"
                     onClick={() => {
-                      void removeUserBlueprint(selectedEntry.id).then((ok) => {
-                        if (ok) setSelected(null);
+                      clearActionError();
+                      setDeleteTarget({
+                        id: selectedEntry.id,
+                        name: blueprintDisplayName(selectedEntry),
                       });
                     }}
                   >
@@ -541,6 +579,56 @@ export function BlueprintLibraryPage() {
           )}
         </SidePanel>
       </div>
+
+      {/* 删除用户蓝图二次确认弹窗 */}
+      <Dialog.Root
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setDeleteTarget(null);
+        }}
+      >
+        <Dialog.Portal>
+          <Dialog.Overlay
+            className={`fixed inset-0 ${Z_LAYER.ENTITY_DIALOG} bg-foreground/25 backdrop-blur-[1px]`}
+          />
+          <Dialog.Content
+            aria-describedby={undefined}
+            className={`fixed left-1/2 top-1/2 ${Z_LAYER.ENTITY_DIALOG} w-full max-w-sm -translate-x-1/2 -translate-y-1/2 border border-border bg-card p-5 shadow-lg focus-visible:outline-none`}
+          >
+            <div className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <Dialog.Title className="text-sm font-semibold text-foreground">
+                删除用户蓝图
+              </Dialog.Title>
+            </div>
+
+            <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+              确认永久删除用户蓝图「{deleteTarget?.name ?? ''}」？删除后无法恢复。
+            </p>
+
+            <div className="mt-5 flex justify-end gap-2">
+              <Button
+                size="default"
+                variant="outline"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+              >
+                取消
+              </Button>
+              <Button
+                size="default"
+                variant="default"
+                disabled={deleting}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                onClick={() => void handleConfirmDelete()}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>确认删除</span>
+              </Button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </div>
   );
 }

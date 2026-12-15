@@ -291,6 +291,9 @@ export function MainMenuOverlay() {
   const session = useGameStore((s) => s.session);
   const dirty = useGameStore((s) => s.dirty);
   const actionBusy = useGameStore((s) => s.actionBusy);
+  const actionError = useGameStore((s) => s.actionError);
+  const clearActionError = useGameStore((s) => s.clearActionError);
+  const saveCurrent = useGameStore((s) => s.saveCurrent);
   const exitSession = useGameStore((s) => s.exitSession);
   const quitApp = useGameStore((s) => s.quitApp);
 
@@ -300,7 +303,9 @@ export function MainMenuOverlay() {
   const [reloadStatus, setReloadStatus] = useState<'idle' | 'ok' | 'err'>(
     'idle',
   );
-  const [quitConfirmOpen, setQuitConfirmOpen] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<
+    'exit_to_start' | 'quit_app' | null
+  >(null);
   const navigate = useNavigate();
 
   const go = (path: string) => {
@@ -313,16 +318,46 @@ export function MainMenuOverlay() {
     setReloadStatus(ok ? 'ok' : 'err');
   };
 
-  const handleExitToStart = async () => {
-    await exitSession();
-    closeMenu();
-    navigate(GAME_PATH);
+  const openConfirm = (kind: 'exit_to_start' | 'quit_app') => {
+    clearActionError();
+    setConfirmAction(kind);
   };
 
-  const handleConfirmQuit = async (saveFirst: boolean) => {
-    setQuitConfirmOpen(false);
-    closeMenu();
-    await quitApp({ saveFirst });
+  const handleExitToStartClick = async () => {
+    if (dirty) {
+      openConfirm('exit_to_start');
+      return;
+    }
+    const ok = await exitSession();
+    if (ok) {
+      closeMenu();
+      navigate(GAME_PATH);
+    } else {
+      setConfirmAction('exit_to_start');
+    }
+  };
+
+  const handleConfirmAction = async (saveFirst: boolean) => {
+    if (!confirmAction) return;
+    if (confirmAction === 'exit_to_start') {
+      if (saveFirst && session) {
+        const saved = await saveCurrent();
+        if (!saved) return;
+      }
+      const exited = await exitSession();
+      if (exited) {
+        setConfirmAction(null);
+        closeMenu();
+        navigate(GAME_PATH);
+      }
+      return;
+    }
+
+    const ok = await quitApp({ saveFirst });
+    if (ok) {
+      setConfirmAction(null);
+      closeMenu();
+    }
   };
 
   return (
@@ -584,7 +619,7 @@ export function MainMenuOverlay() {
                 <button
                   type="button"
                   disabled={!session || actionBusy}
-                  onClick={() => void handleExitToStart()}
+                  onClick={() => void handleExitToStartClick()}
                   style={tileDelay(165)}
                   className="aic-tile-in group relative col-span-12 flex items-center justify-between gap-3 border border-border bg-card px-5 py-3.5 text-left transition-colors hover:border-foreground focus-visible:outline-none focus-visible:border-foreground disabled:opacity-55 md:col-span-4 cursor-pointer"
                 >
@@ -605,7 +640,7 @@ export function MainMenuOverlay() {
                 <button
                   type="button"
                   disabled={actionBusy}
-                  onClick={() => setQuitConfirmOpen(true)}
+                  onClick={() => openConfirm('quit_app')}
                   style={tileDelay(185)}
                   className="aic-tile-in group relative col-span-12 flex items-center justify-between gap-3 border border-border bg-card px-5 py-3.5 text-left transition-colors hover:border-destructive/70 focus-visible:outline-none focus-visible:border-destructive disabled:opacity-55 md:col-span-4 cursor-pointer"
                 >
@@ -626,10 +661,15 @@ export function MainMenuOverlay() {
             </nav>
           </div>
 
-          {/* 结束游戏二次确认弹窗 */}
+          {/* 返回开始界面 / 结束游戏二次确认弹窗（保存失败时留在弹窗内展示错误） */}
           <Dialog.Root
-            open={quitConfirmOpen}
-            onOpenChange={setQuitConfirmOpen}
+            open={confirmAction !== null}
+            onOpenChange={(next) => {
+              if (!next && !actionBusy) {
+                clearActionError();
+                setConfirmAction(null);
+              }
+            }}
           >
             <Dialog.Portal>
               <Dialog.Overlay
@@ -640,35 +680,59 @@ export function MainMenuOverlay() {
                 className={`fixed left-1/2 top-1/2 ${Z_LAYER.ENTITY_DIALOG} w-full max-w-sm -translate-x-1/2 -translate-y-1/2 border border-border bg-card p-5 shadow-lg focus-visible:outline-none`}
               >
                 <div className="flex items-center gap-2 text-foreground">
-                  <Power className="h-4 w-4 shrink-0 text-destructive" />
+                  {confirmAction === 'exit_to_start' ? (
+                    <LogOut className="h-4 w-4 shrink-0 text-foreground" />
+                  ) : (
+                    <Power className="h-4 w-4 shrink-0 text-destructive" />
+                  )}
                   <Dialog.Title className="text-sm font-semibold">
-                    结束游戏
+                    {confirmAction === 'exit_to_start'
+                      ? '返回开始界面'
+                      : '结束游戏'}
                   </Dialog.Title>
                 </div>
 
                 <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-                  {dirty
-                    ? '当前进度尚未保存，是否先保存至当前存档后再结束游戏？'
-                    : '确认结束当前游戏？'}
+                  {confirmAction === 'exit_to_start'
+                    ? dirty
+                      ? '当前进度尚未保存，是否先保存至当前存档后再返回开始界面？'
+                      : '确认关闭当前会话并返回开始界面？'
+                    : dirty
+                      ? '当前进度尚未保存，是否先保存至当前存档后再结束游戏？'
+                      : '确认结束当前游戏？'}
                 </p>
+
+                {actionError && (
+                  <div className="mt-3 border border-destructive/35 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+                    {actionError}
+                  </div>
+                )}
 
                 <div className="mt-5 flex justify-end gap-2">
                   <Button
                     size="default"
                     variant="outline"
-                    onClick={() => setQuitConfirmOpen(false)}
+                    disabled={actionBusy}
+                    onClick={() => {
+                      clearActionError();
+                      setConfirmAction(null);
+                    }}
                   >
                     取消
                   </Button>
-                  {dirty && (
+                  {dirty && session && (
                     <Button
                       size="default"
                       variant="default"
                       disabled={actionBusy}
-                      onClick={() => void handleConfirmQuit(true)}
+                      onClick={() => void handleConfirmAction(true)}
                     >
                       <Save className="h-3.5 w-3.5" />
-                      <span>保存并结束</span>
+                      <span>
+                        {confirmAction === 'exit_to_start'
+                          ? '保存并返回'
+                          : '保存并结束'}
+                      </span>
                     </Button>
                   )}
                   <Button
@@ -676,9 +740,17 @@ export function MainMenuOverlay() {
                     variant="default"
                     disabled={actionBusy}
                     className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                    onClick={() => void handleConfirmQuit(false)}
+                    onClick={() => void handleConfirmAction(false)}
                   >
-                    <span>{dirty ? '直接结束' : '确认结束'}</span>
+                    <span>
+                      {confirmAction === 'exit_to_start'
+                        ? dirty
+                          ? '直接返回'
+                          : '确认返回'
+                        : dirty
+                          ? '直接结束'
+                          : '确认结束'}
+                    </span>
                   </Button>
                 </div>
               </Dialog.Content>

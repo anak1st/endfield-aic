@@ -35,8 +35,12 @@ fn renew_activations(world: &mut SimWorld, measure: bool) {
                 ..
             } => {
                 while world.devices[dev_idx].activation_channels.len() < ACTIVATION_MAX_CHANNELS {
+                    let current_emission = world.devices[dev_idx].active_emission;
                     let chosen = maintenance_recipes.iter().copied().find(|&rid| {
-                        has_all_inputs(&world.devices[dev_idx].activation, CATALOG.recipe(rid))
+                        let recipe = CATALOG.recipe(rid);
+                        let emission_ok = current_emission.is_none()
+                            || recipe.kind.emitted_environment() == current_emission;
+                        emission_ok && has_all_inputs(&world.devices[dev_idx].activation, recipe)
                     });
                     let Some(rid) = chosen else {
                         break;

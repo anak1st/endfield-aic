@@ -42,6 +42,21 @@ pub struct EnvironmentAllocation {
     pub maintenance_inputs: Vec<(ItemId, f64)>,
 }
 
+/// 环境发射设备受地区建造上限截断后产生的台数缺口记录。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct EnvironmentShortfall {
+    /// 受限的环境发射设备标识。
+    pub emitter: BuildingId,
+    /// 环境域类别或投影说明。
+    pub label: String,
+    /// 满足工艺需求理论所需发射设备台数。
+    pub required_count: u32,
+    /// 在地区上限内实际分配到的台数。
+    pub allocated_count: u32,
+    /// 地区允许该设备的建造上限。
+    pub limit: u32,
+}
+
 /// 附加机制核算总结果（激活消耗 + 环境发射设备维持消耗）。
 #[derive(Debug, Clone, Default)]
 pub(crate) struct AuxiliarySummary {
@@ -49,6 +64,8 @@ pub(crate) struct AuxiliarySummary {
     pub activation_by_recipe: BTreeMap<RecipeId, Vec<(ItemId, f64)>>,
     /// 所有环境发射设备的分配列表。
     pub environment_allocations: Vec<EnvironmentAllocation>,
+    /// 环境发射设备受地区建造上限截断后的缺口列表。
+    pub environment_shortfalls: Vec<EnvironmentShortfall>,
     /// 环境维持配方对应的整数运行台数（用于并入 BOM、依赖图与树视图）。
     pub maintenance_recipe_machines: BTreeMap<RecipeId, f64>,
     /// 需要回灌到上游需求链的全部附加原料需求（激活消耗 + 环境维持消耗）。
@@ -158,14 +175,27 @@ pub(crate) fn compute_auxiliary_demands(
             }
         }
 
-        let mut remaining_emitter_cap = rules.building_limits.get(&emitter).copied();
+        let emitter_limit = rules.building_limits.get(&emitter).copied();
+        let mut remaining_emitter_cap = emitter_limit;
 
         // 气体散布类按气种独立配置设备台数（惰气与酸气不能由同一台散布机同时散布）。
         for (kind, units) in gas_reqs {
-            let mut count = units.div_ceil(capacity);
+            let required = units.div_ceil(capacity);
+            let mut count = required;
             if let Some(rem) = remaining_emitter_cap.as_mut() {
                 count = count.min(*rem);
                 *rem = rem.saturating_sub(count);
+            }
+            if count < required
+                && let Some(limit) = emitter_limit
+            {
+                summary.environment_shortfalls.push(EnvironmentShortfall {
+                    emitter,
+                    label: env_kind_label(kind).to_string(),
+                    required_count: required,
+                    allocated_count: count,
+                    limit,
+                });
             }
             if let Some(maint_recipe) = maintenance_recipe_for(emitter, kind, default_maint, rules)
             {
@@ -184,10 +214,23 @@ pub(crate) fn compute_auxiliary_demands(
         let total_dark = dark_sides + dual_units.div_ceil(2);
         let total_projections = total_light + total_dark;
         if total_projections > 0 {
-            let mut count = total_projections.div_ceil(capacity);
+            let required = total_projections.div_ceil(capacity);
+            let mut count = required;
             if let Some(rem) = remaining_emitter_cap.as_mut() {
                 count = count.min(*rem);
                 *rem = rem.saturating_sub(count);
+            }
+            let label = format!("明{total_light}/晦{total_dark}");
+            if count < required
+                && let Some(limit) = emitter_limit
+            {
+                summary.environment_shortfalls.push(EnvironmentShortfall {
+                    emitter,
+                    label: label.clone(),
+                    required_count: required,
+                    allocated_count: count,
+                    limit,
+                });
             }
             if let Some(maint_recipe) = maintenance_recipe_for(
                 emitter,
@@ -195,7 +238,6 @@ pub(crate) fn compute_auxiliary_demands(
                 default_maint,
                 rules,
             ) {
-                let label = format!("明{total_light}/晦{total_dark}");
                 push_env_allocation(&mut summary, emitter, label, maint_recipe, count);
             }
         }

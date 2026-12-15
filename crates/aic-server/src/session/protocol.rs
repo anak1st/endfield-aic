@@ -7,7 +7,7 @@ use aic_sim::compiler::ChannelKind;
 use aic_sim::{BaseFactory, ValidationReport};
 use serde::{Deserialize, Serialize};
 
-/// 单条 WebSocket 连接私有的观看视角订阅（各客户端窗口互相隔离，不污染全局世界状态）。
+/// 当前单人客户端的观看视角订阅（地区、基地及可选检视设备坐标）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ViewSubscription {
     /// 该连接正在查看的地区。
@@ -122,6 +122,12 @@ pub struct SimFrame {
     pub world_secs: u64,
     /// 静态布局版本号（每次布局变动递增）。
     pub layout_rev: u64,
+    /// 权威状态修改版本号（每推进一拍或修改仓库/状态单调递增）。
+    pub state_rev: u64,
+    /// 最近一次落盘成功覆盖的状态版本号。
+    pub saved_rev: u64,
+    /// 权威未保存标记（等价于 `state_rev > saved_rev`）。
+    pub dirty: bool,
     /// 当前是否暂停。
     pub paused: bool,
     /// 当前倍速（`1` / `2` / `4`）。
@@ -179,8 +185,12 @@ pub struct SessionSnapshot {
     /// 最近一次保存或加载的第二层快照标识。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub latest_snapshot_id: Option<String>,
-    /// 自上次保存后是否已推进或修改。
+    /// 权威未保存标记（等价于 `state_rev > saved_rev`）。
     pub dirty: bool,
+    /// 权威状态修改版本号。
+    pub state_rev: u64,
+    /// 最近一次落盘成功覆盖的状态版本号。
+    pub saved_rev: u64,
     /// 静态布局版本号。
     pub layout_rev: u64,
     /// 存档记录的默认打开地区。
@@ -224,6 +234,10 @@ pub enum SessionSignal {
         snapshot_id: String,
         /// 存档时刻的统一世界拍号。
         tick: u64,
+        /// 本次自动存档已覆盖到的权威状态版本号。
+        saved_rev: u64,
+        /// 落盘提交完成后当前会话是否仍有未保存修改。
+        dirty: bool,
     },
     /// 当前活跃会话已关闭。
     Closed,
@@ -261,6 +275,10 @@ pub enum ServerMessage {
         snapshot_id: String,
         /// 存档时刻的统一世界拍号。
         tick: u64,
+        /// 本次自动存档已覆盖到的权威状态版本号。
+        saved_rev: u64,
+        /// 落盘提交完成后当前会话是否仍有未保存修改。
+        dirty: bool,
     },
     /// 心跳响应。
     Pong,

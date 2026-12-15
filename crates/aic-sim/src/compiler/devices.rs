@@ -105,6 +105,23 @@ pub(super) fn compile_device(
     });
 }
 
+/// 根据建筑静态原型确定协议储存箱或流体/气体储罐可接收的物品物态。
+pub(crate) fn stash_accepted_matter(def: &BuildingDef) -> Option<ItemMatter> {
+    match def.role {
+        BuildingRole::Warehouse(WarehouseRole::Stash { .. }) => Some(ItemMatter::Solid),
+        BuildingRole::Warehouse(WarehouseRole::Tank { .. }) => {
+            if def.modes.contains(&BuildingMode::Liquid) {
+                Some(ItemMatter::Liquid)
+            } else if def.modes.contains(&BuildingMode::Gas) {
+                Some(ItemMatter::Gas)
+            } else {
+                Some(ItemMatter::Solid)
+            }
+        }
+        _ => None,
+    }
+}
+
 /// 根据建筑静态原型 `BuildingRole` 生成运行态 `DeviceBehavior`，并登记其空间覆盖或暗管位置。
 #[allow(clippy::too_many_arguments)]
 fn compile_device_behavior(
@@ -127,20 +144,14 @@ fn compile_device_behavior(
             slot_cap,
             upload_interval_secs,
         }) => DeviceBehavior::ProtocolStash {
-            accepted_matter: ItemMatter::Solid,
+            accepted_matter: stash_accepted_matter(def).unwrap_or(ItemMatter::Solid),
             can_upload: in_power_range && !b.disabled && !b.storage_mode,
             slot_count: usize::from(slot_count),
             slot_cap,
             upload_interval_ticks: u64::from(upload_interval_secs) * TICKS_PER_SEC,
         },
         BuildingRole::Warehouse(WarehouseRole::Tank { capacity }) => {
-            let accepted_matter = if def.modes.contains(&BuildingMode::Liquid) {
-                ItemMatter::Liquid
-            } else if def.modes.contains(&BuildingMode::Gas) {
-                ItemMatter::Gas
-            } else {
-                ItemMatter::Solid
-            };
+            let accepted_matter = stash_accepted_matter(def).unwrap_or(ItemMatter::Solid);
             DeviceBehavior::ProtocolStash {
                 accepted_matter,
                 can_upload: false,
