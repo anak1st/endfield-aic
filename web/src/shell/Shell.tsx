@@ -188,7 +188,7 @@ export function Shell() {
             <Power className="h-5 w-5" />
           </span>
           <div className="mt-4 font-mono text-3xs tracking-[0.2em] text-muted-foreground">
-            ENDFIELD // AIC
+            ENDFIELD AIC
           </div>
           <h1 className="mt-1.5 text-base font-semibold text-foreground">
             游戏已结束

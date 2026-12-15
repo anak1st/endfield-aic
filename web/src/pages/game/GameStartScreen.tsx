@@ -113,7 +113,7 @@ export function GameStartScreen() {
           <div className="mb-8">
             <div className="inline-flex items-center gap-2 font-mono text-3xs tracking-[0.22em] text-muted-foreground">
               <span className="h-1.5 w-1.5 bg-signal" />
-              <span>AIC</span>
+              <span>ENDFIELD AIC</span>
             </div>
             <h1 className="mt-3 text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
               终末地集成工业
