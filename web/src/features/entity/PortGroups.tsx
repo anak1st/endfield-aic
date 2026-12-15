@@ -2,7 +2,7 @@
  * 物理端口分组展示：传送带 / 管道各成一组，组内再分入 / 出（激活归入）。
  *
  * 两种排布：
- * - `dialog`：实体弹窗内的 2×2 固定位（两通道 × 入/出），空组也保留标题、不显示数字；
+ * - `dialog`：实体弹窗内按通道分成左右两列（入 / 出），通道内入与出皆空时整行隐藏；
  * - `sidebar`：图鉴右侧窄栏只列出非空组，坐标标签换行排列，空组整段不渲染。
  */
 
@@ -56,13 +56,14 @@ function DialogPortChip({ port }: { port: PortDef }) {
   );
 }
 
-/** 弹窗排布：两通道 × 入/出共四组标题常驻，空组保留空位。 */
+/** 弹窗排布：按通道展示左右两列（入 / 出），通道内无任何端口时整行隐藏。 */
 function DialogPortGroups({ ports }: { ports: PortDef[] }) {
   return (
     <div className="space-y-3">
       {CHANNELS.map(({ kind, label }) => {
         const { inputs, outputs } = splitPorts(ports, kind);
         const rowCount = Math.max(inputs.length, outputs.length);
+        if (rowCount === 0) return null;
         return (
           <div key={kind} className="space-y-1">
             <div className="grid grid-cols-2 gap-x-2 text-3xs text-muted-foreground">

@@ -17,7 +17,7 @@ import {
 import { candidateRecipesForItem } from '@/domain/itemTree';
 import { modeZh } from '@/domain/palette';
 import { recipesForBuilding, type RecipeIndex } from '@/domain/recipes';
-import type { BuildingDef, ItemDef } from '@/domain/types';
+import type { BuildingDef, ItemDef, RecipeDef } from '@/domain/types';
 import { PortGroups } from '@/features/entity/PortGroups';
 import { ItemRecipeSections } from '@/features/recipe/ItemRecipeSections';
 import {
@@ -33,8 +33,9 @@ import { KVGrid, type KVEntry } from '@/ui/KVGrid';
 import { PanelEmptyState } from '@/ui/PanelEmptyState';
 import { ScrollArea } from '@/ui/ScrollArea';
 import { Section } from '@/ui/Section';
-import { AssetImage, CHECKER_BG_STYLE } from './AssetImage';
+import { ASSET_STAGE_STYLE, AssetImage } from './AssetImage';
 import { AssetZoomOverlay, type ZoomEntry } from './AssetZoomOverlay';
+import { RecipeDetailBody } from './RecipeDetailBody';
 import { VectorPreviewImage } from './VectorPreviewImage';
 
 interface AssetDetailDrawerProps {
@@ -43,6 +44,7 @@ interface AssetDetailDrawerProps {
   totalCount: number;
   building: BuildingDef | null;
   item: ItemDef | null;
+  recipe: RecipeDef | null;
   recipeIndex: RecipeIndex;
   itemMap: Map<string, ItemDef>;
   buildingMap: Map<string, BuildingDef>;
@@ -72,6 +74,7 @@ export function AssetDetailDrawer({
   totalCount,
   building,
   item,
+  recipe,
   recipeIndex,
   itemMap,
   buildingMap,
@@ -85,8 +88,19 @@ export function AssetDetailDrawer({
   const [previewTab, setPreviewTab] = useState<PreviewTab>('icon');
   const [zoomed, setZoomed] = useState(false);
 
-  if (!building && !item) {
-    const isBuildings = galleryTab === 'buildings';
+  if (!building && !item && !recipe) {
+    const viewLabel =
+      galleryTab === 'buildings'
+        ? '建筑设备'
+        : galleryTab === 'items'
+          ? '工业物品'
+          : '工业配方';
+    const targetNoun =
+      galleryTab === 'buildings'
+        ? '建筑'
+        : galleryTab === 'items'
+          ? '物品'
+          : '配方';
     return (
       <PanelEmptyState
         code="ARCHIVE // STANDBY"
@@ -95,21 +109,27 @@ export function AssetDetailDrawer({
         description={
           filteredCount === 0
             ? '调整分类或清空关键词后，点击任意卡片查看完整规格与配方。'
-            : `点击左侧任意${isBuildings ? '建筑' : '物品'}卡片，在此展开规格、端口与关联配方。`
+            : `点击左侧任意${targetNoun}卡片，在此展开规格、端口与关联信息。`
         }
         metricsTitle="CATALOG // 收录概况"
         metrics={[
-          { label: '当前视图', value: isBuildings ? '建筑设备' : '工业物品' },
+          { label: '当前视图', value: viewLabel },
           {
             label: '筛选命中',
             value: `${filteredCount} / ${totalCount}`,
             mono: true,
           },
-          {
-            label: '全量配方',
-            value: `${recipeIndex.all.length} 条`,
-            mono: true,
-          },
+          galleryTab === 'recipes'
+            ? {
+                label: '涉及设备',
+                value: `${recipeIndex.byBuilding.size} 种`,
+                mono: true,
+              }
+            : {
+                label: '全量配方',
+                value: `${recipeIndex.all.length} 条`,
+                mono: true,
+              },
         ]}
       />
     );
@@ -161,10 +181,10 @@ export function AssetDetailDrawer({
       <div className="flex items-start justify-between gap-2 border-b border-border px-3 py-2">
         <div className="min-w-0">
           <h3 className="truncate text-sm font-semibold text-foreground">
-            {building?.name ?? item?.name}
+            {building?.name ?? item?.name ?? recipe?.name}
           </h3>
           <p className="font-mono truncate text-3xs text-muted-foreground select-text">
-            {building?.id ?? item?.id}
+            {building?.id ?? item?.id ?? recipe?.id}
           </p>
         </div>
         <Button
@@ -184,8 +204,8 @@ export function AssetDetailDrawer({
             <>
               <section>
                 <div
-                  className="flex items-center justify-center border border-border p-2"
-                  style={{ height: PREVIEW_HEIGHT, ...CHECKER_BG_STYLE }}
+                  className="flex items-center justify-center p-2"
+                  style={{ height: PREVIEW_HEIGHT, ...ASSET_STAGE_STYLE }}
                 >
                   {previewTab === 'icon' &&
                     (hasBuildingUiIcon(building.id) ? (
@@ -260,8 +280,8 @@ export function AssetDetailDrawer({
             <>
               <section>
                 <div
-                  className="flex items-center justify-center rounded-[2px] border border-border p-2"
-                  style={{ height: PREVIEW_HEIGHT, ...CHECKER_BG_STYLE }}
+                  className="flex items-center justify-center rounded-[2px] p-2"
+                  style={{ height: PREVIEW_HEIGHT, ...ASSET_STAGE_STYLE }}
                 >
                   <AssetImage
                     src={itemIconUrl(item.id)}
@@ -308,6 +328,19 @@ export function AssetDetailDrawer({
                 limit={RECIPE_LIMIT}
               />
             </>
+          ) : recipe ? (
+            <RecipeDetailBody
+              recipe={recipe}
+              itemMap={itemMap}
+              buildingMap={buildingMap}
+              onPickItem={onPickItem}
+              onOpenBuilding={onOpenBuilding}
+              onOpenItemChain={(itemId) => openItemChain(itemId)}
+              onAnalyzeItem={(itemId) => {
+                seedForItem(itemId);
+                navigate(PLAN_PATH);
+              }}
+            />
           ) : null}
         </div>
       </ScrollArea>

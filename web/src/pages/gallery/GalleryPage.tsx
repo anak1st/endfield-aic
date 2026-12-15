@@ -14,10 +14,21 @@ import {
   BUILDING_MAP,
   ITEM_MAP,
   ITEMS,
+  RECIPES,
   RECIPE_INDEX,
 } from '@/domain/catalogData';
-import { filterBuildings, filterItems, pickActive } from '@/domain/gallery';
+import {
+  filterBuildings,
+  filterItems,
+  filterRecipes,
+  pickActive,
+} from '@/domain/gallery';
 import { CATEGORY_STYLES } from '@/domain/palette';
+import {
+  RECIPE_KIND_LABELS,
+  RECIPE_KIND_ORDER,
+  type RecipeKindKey,
+} from '@/domain/recipes';
 import type { BuildingCategory, ItemCategory } from '@/domain/types';
 import { usePageBack } from '@/shell/usePageBack';
 import { openEntity } from '@/store/entityNavStore';
@@ -30,21 +41,28 @@ import { Tabs, TabsList, TabsTrigger } from '@/ui/Tabs';
 import { AssetDetailDrawer } from './AssetDetailDrawer';
 import { BuildingCardGrid } from './BuildingCardGrid';
 import { ItemCardGrid } from './ItemCardGrid';
+import { RecipeCardGrid } from './RecipeCardGrid';
 
 export function GalleryPage() {
   const { backLabel, onBack } = usePageBack();
   const tab = useGalleryStore((s) => s.tab);
   const bldCat = useGalleryStore((s) => s.buildingCat);
   const itemCat = useGalleryStore((s) => s.itemCat);
+  const recipeKind = useGalleryStore((s) => s.recipeKind);
+  const recipeBuilding = useGalleryStore((s) => s.recipeBuilding);
   const query = useGalleryStore((s) => s.query);
   const selectedBuildingId = useGalleryStore((s) => s.selectedBuildingId);
   const selectedItemId = useGalleryStore((s) => s.selectedItemId);
+  const selectedRecipeId = useGalleryStore((s) => s.selectedRecipeId);
   const setTab = useGalleryStore((s) => s.setTab);
   const setBuildingCat = useGalleryStore((s) => s.setBuildingCat);
   const setItemCat = useGalleryStore((s) => s.setItemCat);
+  const setRecipeKind = useGalleryStore((s) => s.setRecipeKind);
+  const setRecipeBuilding = useGalleryStore((s) => s.setRecipeBuilding);
   const setQuery = useGalleryStore((s) => s.setQuery);
   const setSelectedBuildingId = useGalleryStore((s) => s.setSelectedBuildingId);
   const setSelectedItemId = useGalleryStore((s) => s.setSelectedItemId);
+  const setSelectedRecipeId = useGalleryStore((s) => s.setSelectedRecipeId);
 
   const buildingCategoryOptions = useMemo<SelectOption[]>(
     () => [
@@ -69,6 +87,31 @@ export function GalleryPage() {
     [],
   );
 
+  const recipeKindOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: 'all', label: '全部分类' },
+      ...RECIPE_KIND_ORDER.map((kind) => ({
+        value: kind,
+        label: RECIPE_KIND_LABELS[kind],
+      })),
+    ],
+    [],
+  );
+
+  const recipeBuildingOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: 'all', label: '全部设备' },
+      ...BUILDINGS.filter((b) => RECIPE_INDEX.byBuilding.has(b.id)).map(
+        (b) => ({
+          value: b.id,
+          label: b.name,
+          swatchCss: CATEGORY_STYLES[b.category].accentCss,
+        }),
+      ),
+    ],
+    [],
+  );
+
   const filteredBuildings = useMemo(
     () => filterBuildings(BUILDINGS, bldCat, query),
     [bldCat, query],
@@ -77,6 +120,18 @@ export function GalleryPage() {
     () => filterItems(ITEMS, itemCat, query),
     [itemCat, query],
   );
+  const filteredRecipes = useMemo(
+    () =>
+      filterRecipes(
+        RECIPES,
+        recipeKind,
+        recipeBuilding,
+        query,
+        ITEM_MAP,
+        BUILDING_MAP,
+      ),
+    [recipeKind, recipeBuilding, query],
+  );
 
   const activeBuilding =
     tab === 'buildings'
@@ -84,10 +139,21 @@ export function GalleryPage() {
       : null;
   const activeItem =
     tab === 'items' ? pickActive(filteredItems, selectedItemId) : null;
+  const activeRecipe =
+    tab === 'recipes' ? pickActive(filteredRecipes, selectedRecipeId) : null;
 
   const filteredCount =
-    tab === 'buildings' ? filteredBuildings.length : filteredItems.length;
-  const totalCount = tab === 'buildings' ? BUILDINGS.length : ITEMS.length;
+    tab === 'buildings'
+      ? filteredBuildings.length
+      : tab === 'items'
+        ? filteredItems.length
+        : filteredRecipes.length;
+  const totalCount =
+    tab === 'buildings'
+      ? BUILDINGS.length
+      : tab === 'items'
+        ? ITEMS.length
+        : RECIPES.length;
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
@@ -104,6 +170,7 @@ export function GalleryPage() {
           <TabsList>
             <TabsTrigger value="buildings">建筑</TabsTrigger>
             <TabsTrigger value="items">物品</TabsTrigger>
+            <TabsTrigger value="recipes">配方</TabsTrigger>
           </TabsList>
         </Tabs>
 
@@ -115,7 +182,7 @@ export function GalleryPage() {
               setBuildingCat(value as 'all' | BuildingCategory)
             }
           />
-        ) : (
+        ) : tab === 'items' ? (
           <Select
             value={itemCat}
             options={itemCategoryOptions}
@@ -123,6 +190,21 @@ export function GalleryPage() {
               setItemCat(value as 'all' | ItemCategory)
             }
           />
+        ) : (
+          <>
+            <Select
+              value={recipeKind}
+              options={recipeKindOptions}
+              onValueChange={(value) =>
+                setRecipeKind(value as 'all' | RecipeKindKey)
+              }
+            />
+            <Select
+              value={recipeBuilding}
+              options={recipeBuildingOptions}
+              onValueChange={setRecipeBuilding}
+            />
+          </>
         )}
 
         <div className="relative ml-auto flex items-center">
@@ -131,7 +213,11 @@ export function GalleryPage() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="筛选中文名或 ID..."
+            placeholder={
+              tab === 'recipes'
+                ? '筛选配方、物品或设备...'
+                : '筛选中文名或 ID...'
+            }
             aria-label="筛选素材"
             className="h-7 w-44 rounded-[2px] border border-border bg-background pl-7 pr-6 text-xs text-foreground outline-none focus:border-foreground/50 lg:w-52"
           />
@@ -158,18 +244,31 @@ export function GalleryPage() {
                 selectedId={activeBuilding?.id ?? null}
                 onSelect={(building) => setSelectedBuildingId(building.id)}
               />
-            ) : (
+            ) : tab === 'items' ? (
               <ItemCardGrid
                 items={filteredItems}
                 selectedId={activeItem?.id ?? null}
                 onSelect={(item) => setSelectedItemId(item.id)}
+              />
+            ) : (
+              <RecipeCardGrid
+                recipes={filteredRecipes}
+                itemMap={ITEM_MAP}
+                buildingMap={BUILDING_MAP}
+                selectedId={activeRecipe?.id ?? null}
+                onSelect={(recipe) => setSelectedRecipeId(recipe.id)}
               />
             )}
           </div>
         </ScrollArea>
 
         <SidePanel
-          contentKey={activeItem?.id ?? activeBuilding?.id ?? `empty:${tab}`}
+          contentKey={
+            activeRecipe?.id ??
+            activeItem?.id ??
+            activeBuilding?.id ??
+            `empty:${tab}`
+          }
         >
           <AssetDetailDrawer
             tab={tab}
@@ -177,12 +276,14 @@ export function GalleryPage() {
             totalCount={totalCount}
             building={activeBuilding}
             item={activeItem}
+            recipe={activeRecipe}
             recipeIndex={RECIPE_INDEX}
             itemMap={ITEM_MAP}
             buildingMap={BUILDING_MAP}
             onClearSelection={() => {
               if (tab === 'buildings') setSelectedBuildingId(null);
-              else setSelectedItemId(null);
+              else if (tab === 'items') setSelectedItemId(null);
+              else setSelectedRecipeId(null);
             }}
             onPickItem={(itemId) => openEntity({ kind: 'item', id: itemId })}
             onOpenRecipe={(recipeId) =>

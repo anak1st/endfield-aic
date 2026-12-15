@@ -1,14 +1,48 @@
 import { describe, expect, it } from 'vitest';
-import { filterBuildings, filterItems, matchesQuery, pickActive } from '../src/domain/gallery';
-import { makeBuilding, makeItem } from './fixtures';
+import {
+  filterBuildings,
+  filterItems,
+  filterRecipes,
+  matchesQuery,
+  pickActive,
+} from '../src/domain/gallery';
+import { makeBuilding, makeItem, makeRecipe } from './fixtures';
 
 const smelter = makeBuilding('smelter', {
   name: '精炼炉',
   category: 'basic_production',
 });
 const belt = makeBuilding('belt', { name: '传送带', category: 'logistics' });
+const thermal = makeBuilding('thermal_bank', {
+  name: '热能池',
+  category: 'power',
+});
 const ore = makeItem('ore', { name: '源矿', category: 'natural_resource' });
 const part = makeItem('part', { name: '零件', category: 'industrial_product' });
+const battery = makeItem('battery', {
+  name: '高容电池',
+  category: 'functional_item',
+});
+
+const smeltRecipe = makeRecipe('smelt_part', {
+  name: '零件精炼',
+  kind: 'crafting',
+  buildings: ['smelter'],
+  inputs: [{ item: 'ore', amount: 2 }],
+  outputs: [{ item: 'part', amount: 1 }],
+});
+const powerRecipe = makeRecipe('burn_battery', {
+  name: '电池发电',
+  kind: { power_generation: { power_w: 1600 } },
+  buildings: ['thermal_bank'],
+  inputs: [{ item: 'battery', amount: 1 }],
+  outputs: [],
+});
+
+const itemMap = new Map([ore, part, battery].map((item) => [item.id, item]));
+const buildingMap = new Map(
+  [smelter, belt, thermal].map((building) => [building.id, building]),
+);
 
 describe('素材图鉴筛选', () => {
   it('分类为 all 时不过滤', () => {
@@ -29,6 +63,25 @@ describe('素材图鉴筛选', () => {
   it('分类与关键词同时生效', () => {
     expect(filterItems([ore, part], 'industrial_product', '零')).toEqual([part]);
     expect(filterItems([ore, part], 'industrial_product', '源')).toEqual([]);
+  });
+
+  it('配方支持按大类、设备以及关联物品/设备关键词筛选', () => {
+    const all = [smeltRecipe, powerRecipe];
+    expect(
+      filterRecipes(all, 'power_generation', 'all', '', itemMap, buildingMap),
+    ).toEqual([powerRecipe]);
+    expect(
+      filterRecipes(all, 'all', 'smelter', '', itemMap, buildingMap),
+    ).toEqual([smeltRecipe]);
+    expect(
+      filterRecipes(all, 'all', 'all', '源矿', itemMap, buildingMap),
+    ).toEqual([smeltRecipe]);
+    expect(
+      filterRecipes(all, 'all', 'all', '热能池', itemMap, buildingMap),
+    ).toEqual([powerRecipe]);
+    expect(
+      filterRecipes(all, 'crafting', 'thermal_bank', '', itemMap, buildingMap),
+    ).toEqual([]);
   });
 });
 

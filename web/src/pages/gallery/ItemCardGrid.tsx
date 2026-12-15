@@ -4,7 +4,7 @@
 
 import { itemIconUrl } from '@/domain/catalog';
 import type { ItemDef } from '@/domain/types';
-import { AssetImage, CHECKER_BG_STYLE } from './AssetImage';
+import { ASSET_STAGE_STYLE, AssetImage } from './AssetImage';
 
 interface ItemCardGridProps {
   items: ItemDef[];
@@ -33,8 +33,8 @@ export function ItemCardGrid({
             }`}
           >
             <div
-              className="relative flex h-28 items-center justify-center overflow-hidden border border-border/80 p-2"
-              style={CHECKER_BG_STYLE}
+              className="relative flex h-28 items-center justify-center overflow-hidden p-2"
+              style={ASSET_STAGE_STYLE}
             >
               <span className="font-mono absolute left-1 top-1 border border-border bg-card/90 px-1 text-3xs leading-4 text-muted-foreground">
                 物品

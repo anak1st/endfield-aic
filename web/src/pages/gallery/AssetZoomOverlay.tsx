@@ -7,7 +7,7 @@ import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/ui/Button';
 import { Z_LAYER } from '@/ui/layers';
-import { AssetImage, CHECKER_BG_STYLE } from './AssetImage';
+import { ASSET_STAGE_STYLE, AssetImage } from './AssetImage';
 
 export interface ZoomEntry {
   /** 唯一键（用于列表渲染）。 */
@@ -72,8 +72,8 @@ export function AssetZoomOverlay({
             {entries.map((entry) => (
               <figure key={entry.key} className="flex min-h-0 min-w-0 flex-col">
                 <div
-                  className="flex min-h-0 flex-1 items-center justify-center border border-border p-3"
-                  style={CHECKER_BG_STYLE}
+                  className="flex min-h-0 flex-1 items-center justify-center border border-border/60 p-3"
+                  style={ASSET_STAGE_STYLE}
                 >
                   {entry.node ??
                     (entry.src ? (

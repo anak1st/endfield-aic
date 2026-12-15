@@ -9,7 +9,7 @@ import {
 } from '@/domain/catalog';
 import { CATEGORY_STYLES, modeZh } from '@/domain/palette';
 import type { BuildingDef } from '@/domain/types';
-import { AssetImage, CHECKER_BG_STYLE } from './AssetImage';
+import { ASSET_STAGE_STYLE, AssetImage } from './AssetImage';
 import { VectorPreviewImage } from './VectorPreviewImage';
 
 interface BuildingCardGridProps {
@@ -63,11 +63,12 @@ export function BuildingCardGrid({
               </Badge>
             </div>
 
-            {/* 两块对照：图标 / 结构 */}
+            {/* 两块对照：图标 / 结构（统一展台底色，减少内框线噪音） */}
             <div className="mt-2 grid grid-cols-2 gap-2">
               <div className="flex flex-col">
                 <div
-                  className="flex h-24 items-center justify-center overflow-hidden border border-border/80 bg-white p-1"
+                  className="flex h-24 items-center justify-center overflow-hidden p-1.5"
+                  style={ASSET_STAGE_STYLE}
                 >
                   {buildableIcon ? (
                     <AssetImage
@@ -89,8 +90,8 @@ export function BuildingCardGrid({
 
               <div className="flex flex-col">
                 <div
-                  className="flex h-24 items-center justify-center overflow-hidden border border-border/80 p-1"
-                  style={CHECKER_BG_STYLE}
+                  className="flex h-24 items-center justify-center overflow-hidden p-1.5"
+                  style={ASSET_STAGE_STYLE}
                 >
                   <VectorPreviewImage
                     building={b}
@@ -103,7 +104,7 @@ export function BuildingCardGrid({
               </div>
             </div>
 
-            <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-border/60 pt-2 text-3xs text-muted-foreground">
+            <div className="mt-2 flex flex-wrap items-center gap-1 text-3xs text-muted-foreground">
               <span>{catStyle.label}</span>
               <span>·</span>
               <span>{b.modes.map(modeZh).join('/')}</span>

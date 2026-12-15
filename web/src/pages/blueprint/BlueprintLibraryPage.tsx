@@ -1,10 +1,16 @@
 /**
- * 蓝图库全屏页（`/blueprints`）：按地区与来源展示可用蓝图，右侧栏查看基础信息并进入预览。
+ * 蓝图库全屏页（`/blueprints`）：按来源、地区与关键词筛选蓝图，右侧栏查看基础信息并进入预览。
  */
 
-import { Eye, Layers, Map as MapIcon, RefreshCw, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Eye, Layers, Map as MapIcon, RefreshCw, Search, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
+import {
+  type BlueprintSort,
+  type BlueprintSourceFilter,
+  blueprintDisplayName,
+  filterAndSortBlueprintRegions,
+} from '@/domain/blueprintLibrary';
 import { itemIconUrl } from '@/domain/catalog';
 import { BUILDING_MAP, ITEM_MAP } from '@/domain/catalogData';
 import type {
@@ -13,6 +19,7 @@ import type {
   BlueprintRegionSummary,
   BlueprintSource,
 } from '@/domain/types';
+import { ASSET_STAGE_STYLE } from '@/pages/gallery/AssetImage';
 import { blueprintDetailPath } from '@/shell/routes';
 import { usePageBack } from '@/shell/usePageBack';
 import { useBlueprintStore } from '@/store/blueprintStore';
@@ -24,15 +31,9 @@ import { PageHeader } from '@/ui/PageHeader';
 import { PanelEmptyState } from '@/ui/PanelEmptyState';
 import { ScrollArea } from '@/ui/ScrollArea';
 import { Section } from '@/ui/Section';
+import { Select, type SelectOption } from '@/ui/Select';
 import { SidePanel } from '@/ui/SidePanel';
 import { Tabs, TabsList, TabsTrigger } from '@/ui/Tabs';
-
-/** 蓝图图标底纹：细网格暗示可建区。 */
-const BLUEPRINT_TILE_STYLE = {
-  backgroundImage:
-    'linear-gradient(to right, var(--border) 1px, transparent 1px), linear-gradient(to bottom, var(--border) 1px, transparent 1px)',
-  backgroundSize: '10px 10px',
-};
 
 interface SelectedBlueprint {
   region: string;
@@ -85,7 +86,7 @@ function BlueprintIconTile({
   onSelect,
   onOpenEditor,
 }: BlueprintIconTileProps) {
-  const displayName = base.info?.name || base.base_name;
+  const displayName = blueprintDisplayName(base);
   const source: BlueprintSource = base.source ?? 'builtin';
   return (
     <button
@@ -100,8 +101,8 @@ function BlueprintIconTile({
       }`}
     >
       <div
-        className="relative grid h-20 w-20 place-items-center border border-border bg-background"
-        style={BLUEPRINT_TILE_STYLE}
+        className="relative grid h-20 w-20 place-items-center"
+        style={ASSET_STAGE_STYLE}
       >
         <span
           className={`absolute left-1 top-1 px-1 text-[10px] leading-tight ${
@@ -131,13 +132,21 @@ function BlueprintIconTile({
   );
 }
 
-type SourceFilter = 'all' | BlueprintSource;
+/** 蓝图库排序选项。 */
+const SORT_OPTIONS: SelectOption[] = [
+  { value: 'default', label: '默认顺序' },
+  { value: 'name', label: '按名称' },
+  { value: 'size', label: '按规模' },
+];
 
 export function BlueprintLibraryPage() {
   const navigate = useNavigate();
   const { backLabel, onBack } = usePageBack();
   const [selected, setSelected] = useState<SelectedBlueprint | null>(null);
-  const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
+  const [sourceFilter, setSourceFilter] = useState<BlueprintSourceFilter>('all');
+  const [regionFilter, setRegionFilter] = useState<string>('all');
+  const [sortBy, setSortBy] = useState<BlueprintSort>('default');
+  const [query, setQuery] = useState<string>('');
 
   const availableRegions = useBlueprintStore((s) => s.availableRegions);
   const loading = useBlueprintStore((s) => s.regionsLoading);
@@ -148,17 +157,37 @@ export function BlueprintLibraryPage() {
     void loadRegions();
   }, [loadRegions]);
 
-  // 列表刷新后若当前选中蓝图已不存在则回到待机空态
-  useEffect(() => {
-    if (!selected) return;
-    const region = availableRegions.find((r) => r.region === selected.region);
-    if (!region?.bases.some((b) => b.zone === selected.zone)) {
-      setSelected(null);
-    }
-  }, [availableRegions, selected]);
+  // 地区列表更新后，若已选地区不存在则回到全部地区
+  const activeRegionFilter =
+    regionFilter === 'all' ||
+    availableRegions.some((r) => r.region === regionFilter)
+      ? regionFilter
+      : 'all';
+
+  const regionOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: 'all', label: '全部地区' },
+      ...availableRegions.map((region) => ({
+        value: region.region,
+        label: region.name,
+      })),
+    ],
+    [availableRegions],
+  );
+
+  const filteredRegions = useMemo(
+    () =>
+      filterAndSortBlueprintRegions(availableRegions, {
+        source: sourceFilter,
+        regionId: activeRegionFilter,
+        query,
+        sort: sortBy,
+      }),
+    [availableRegions, sourceFilter, activeRegionFilter, query, sortBy],
+  );
 
   const selectedRegion: BlueprintRegionSummary | undefined = selected
-    ? availableRegions.find((item) => item.region === selected.region)
+    ? filteredRegions.find((item) => item.region === selected.region)
     : undefined;
   const selectedBase: BlueprintBaseSummary | undefined =
     selectedRegion?.bases.find((base) => base.zone === selected?.zone);
@@ -167,21 +196,24 @@ export function BlueprintLibraryPage() {
     (sum, region) => sum + region.bases.length,
     0,
   );
-  const filteredRegions = availableRegions
-    .map((region) => ({
-      ...region,
-      bases:
-        sourceFilter === 'all'
-          ? region.bases
-          : region.bases.filter(
-              (b) => (b.source ?? 'builtin') === sourceFilter,
-            ),
-    }))
-    .filter((region) => region.error || region.bases.length > 0);
+  const filteredBases = filteredRegions.reduce(
+    (sum, region) => sum + region.bases.length,
+    0,
+  );
+  const hasFilter =
+    sourceFilter !== 'all' ||
+    activeRegionFilter !== 'all' ||
+    query.trim().length > 0;
   const totalErrors = availableRegions.reduce(
     (sum, region) => sum + region.error_count,
     0,
   );
+
+  const resetFilters = () => {
+    setSourceFilter('all');
+    setRegionFilter('all');
+    setQuery('');
+  };
 
   const openEditor = (region: string, zone: string) => {
     navigate(blueprintDetailPath(region, zone));
@@ -228,7 +260,6 @@ export function BlueprintLibraryPage() {
         backLabel={backLabel}
         onBack={onBack}
         title="蓝图库"
-        subtitle={`${availableRegions.length} 地区 · ${totalBases} 蓝图`}
         actions={
           <Button
             size="default"
@@ -247,7 +278,7 @@ export function BlueprintLibraryPage() {
         <Tabs
           className="shrink-0"
           value={sourceFilter}
-          onValueChange={(v) => setSourceFilter(v as SourceFilter)}
+          onValueChange={(v) => setSourceFilter(v as BlueprintSourceFilter)}
         >
           <TabsList>
             <TabsTrigger value="all">全部</TabsTrigger>
@@ -255,6 +286,43 @@ export function BlueprintLibraryPage() {
             <TabsTrigger value="user">用户</TabsTrigger>
           </TabsList>
         </Tabs>
+
+        {availableRegions.length > 1 && (
+          <Select
+            value={activeRegionFilter}
+            options={regionOptions}
+            onValueChange={setRegionFilter}
+          />
+        )}
+
+        <Select
+          value={sortBy}
+          options={SORT_OPTIONS}
+          onValueChange={(v) => setSortBy(v as BlueprintSort)}
+        />
+
+        <div className="relative ml-auto flex items-center">
+          <Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="搜索蓝图名、区域或标签..."
+            aria-label="搜索蓝图"
+            className="h-7 w-44 rounded-[2px] border border-border bg-background pl-7 pr-6 text-xs text-foreground outline-none focus:border-foreground/50 lg:w-52"
+          />
+          {query && (
+            <button
+              type="button"
+              aria-label="清空搜索关键词"
+              title="清空搜索"
+              onClick={() => setQuery('')}
+              className="absolute right-1.5 text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
       </PageHeader>
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
@@ -275,10 +343,17 @@ export function BlueprintLibraryPage() {
                 {loading ? 'LOADING BLUEPRINTS...' : '暂无可用蓝图'}
               </div>
             ) : filteredRegions.length === 0 ? (
-              <div className="flex h-64 items-center justify-center text-xs text-muted-foreground">
-                {sourceFilter === 'user'
-                  ? '暂无用户自建蓝图'
-                  : '当前筛选下没有蓝图'}
+              <div className="flex h-64 flex-col items-center justify-center gap-3 text-xs text-muted-foreground">
+                <span>
+                  {sourceFilter === 'user' && !query.trim() && activeRegionFilter === 'all'
+                    ? '暂无用户自建蓝图'
+                    : '当前筛选下没有匹配的蓝图'}
+                </span>
+                {hasFilter && (
+                  <Button variant="outline" size="sm" onClick={resetFilters}>
+                    <span>重置筛选</span>
+                  </Button>
+                )}
               </div>
             ) : (
               filteredRegions.map((region) => (
@@ -335,7 +410,9 @@ export function BlueprintLibraryPage() {
         {/* 右侧检视侧边栏永远常驻；默认无选中时显示工业终端待机空态 */}
         <SidePanel
           contentKey={
-            selected ? `${selected.region}:${selected.zone}` : 'standby'
+            selectedBase && selected
+              ? `${selected.region}:${selected.zone}`
+              : 'standby'
           }
         >
           {selectedBase && selected ? (
@@ -416,7 +493,13 @@ export function BlueprintLibraryPage() {
                   value: `${availableRegions.length} 个`,
                   mono: true,
                 },
-                { label: '蓝图总数', value: `${totalBases} 张`, mono: true },
+                {
+                  label: '蓝图总数',
+                  value: hasFilter
+                    ? `${filteredBases} / ${totalBases} 张`
+                    : `${totalBases} 张`,
+                  mono: true,
+                },
                 {
                   label: '静态校验',
                   value: totalErrors > 0 ? `${totalErrors} 处错误` : '全部通过',

@@ -110,14 +110,66 @@ export function formationPhaseOf(recipe: RecipeDef): FormationPhase | null {
     : null;
 }
 
+/** 配方大类键值，用于列表筛选与分组。 */
+export type RecipeKindKey =
+  | 'crafting'
+  | 'extraction'
+  | 'formation'
+  | 'power_generation'
+  | 'environment_maintenance'
+  | 'disposal';
+
+/** 配方大类展示顺序。 */
+export const RECIPE_KIND_ORDER: readonly RecipeKindKey[] = [
+  'crafting',
+  'extraction',
+  'formation',
+  'power_generation',
+  'environment_maintenance',
+  'disposal',
+];
+
+/** 配方大类键值对应的中文短标签。 */
+export const RECIPE_KIND_LABELS: Record<RecipeKindKey, string> = {
+  crafting: '加工',
+  extraction: '采集',
+  formation: '阵列转化',
+  power_generation: '发电',
+  environment_maintenance: '环境维持',
+  disposal: '处理',
+};
+
+/** 提取配方大类键值。 */
+export function recipeKindKey(kind: RecipeKind): RecipeKindKey {
+  if (typeof kind === 'string') return kind;
+  if ('formation' in kind) return 'formation';
+  if ('power_generation' in kind) return 'power_generation';
+  return 'environment_maintenance';
+}
+
 /** 配方大类的中文短标签。 */
 export function recipeKindLabel(kind: RecipeKind): string {
-  if (kind === 'extraction') return '采集';
-  if (kind === 'crafting') return '加工';
-  if (kind === 'disposal') return '处理';
-  if ('formation' in kind) return '阵列转化';
-  if ('power_generation' in kind) return '发电';
-  return '环境维持';
+  return RECIPE_KIND_LABELS[recipeKindKey(kind)];
+}
+
+/** 发电配方的额定功率（W）；非发电配方返回 `null`。 */
+export function recipePowerW(recipe: RecipeDef): number | null {
+  return typeof recipe.kind === 'object' && 'power_generation' in recipe.kind
+    ? recipe.kind.power_generation.power_w
+    : null;
+}
+
+/** 环境维持配方激活后提供的环境域标签；非环境维持配方返回 `null`。 */
+export function recipeEnvironmentEmissionLabel(recipe: RecipeDef): string | null {
+  if (
+    typeof recipe.kind !== 'object' ||
+    !('environment_maintenance' in recipe.kind)
+  ) {
+    return null;
+  }
+  const emits = recipe.kind.environment_maintenance.emits;
+  if (emits === 'luminance_projection') return '明晦投影';
+  return environmentKindLabel(emits.gas);
 }
 
 /** 环境域类别的中文标签。 */

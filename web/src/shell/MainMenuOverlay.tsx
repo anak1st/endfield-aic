@@ -16,7 +16,16 @@ import {
 } from 'lucide-react';
 import { type CSSProperties, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { BUILDINGS, ITEMS, RECIPES, REGIONS } from '@/domain/catalogData';
+import { buildingIconUrl, itemIconUrl } from '@/domain/catalog';
+import {
+  BUILDINGS,
+  BUILDING_MAP,
+  ITEM_MAP,
+  ITEMS,
+  RECIPES,
+  REGIONS,
+} from '@/domain/catalogData';
+import { ASSET_STAGE_STYLE } from '@/pages/gallery/AssetImage';
 import {
   BLUEPRINTS_PATH,
   GALLERY_PATH,
@@ -28,12 +37,61 @@ import { useOverlayStore } from '@/store/overlayStore';
 import { PageHeader } from '@/ui/PageHeader';
 import { Z_LAYER } from '@/ui/layers';
 
-/** 工业细网格底纹：用于主视觉磁贴。 */
-const TILE_GRID_STYLE: CSSProperties = {
+/** 蓝图库磁贴右侧淡出的工程细网格底纹。 */
+const BLUEPRINT_GRID_DECOR_STYLE: CSSProperties = {
   backgroundImage:
-    'linear-gradient(to right, rgba(20, 22, 25, 0.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(20, 22, 25, 0.045) 1px, transparent 1px)',
-  backgroundSize: '20px 20px',
+    'linear-gradient(to right, rgba(20, 22, 25, 0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(20, 22, 25, 0.06) 1px, transparent 1px)',
+  backgroundSize: '18px 18px',
+  maskImage: 'linear-gradient(to left, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.4) 55%, transparent 92%)',
+  WebkitMaskImage:
+    'linear-gradient(to left, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.4) 55%, transparent 92%)',
 };
+
+/** 图鉴磁贴中段展示的代表性设备与物品图标。 */
+const GALLERY_SHOWCASE = [
+  { kind: 'building' as const, id: 'forge_of_the_sky' },
+  { kind: 'building' as const, id: 'reactor_crucible' },
+  { kind: 'item' as const, id: 'xiranite' },
+  { kind: 'item' as const, id: 'battery_wuling_hc' },
+];
+
+/** 蓝图库磁贴右侧的极简抽象工厂图纸线框装饰。 */
+function BlueprintSchematicDecor() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 220 120"
+      fill="none"
+      className="pointer-events-none absolute bottom-2 right-4 h-28 w-52 text-foreground/[0.09] transition-colors duration-200 group-hover:text-foreground/[0.15]"
+    >
+      {/* 设备轮廓块 */}
+      <rect x="26" y="18" width="44" height="32" stroke="currentColor" strokeWidth="1.2" />
+      <rect x="31" y="23" width="34" height="22" stroke="currentColor" strokeWidth="0.7" strokeDasharray="3 2" />
+      <rect x="116" y="14" width="54" height="38" stroke="currentColor" strokeWidth="1.2" />
+      <rect x="132" y="74" width="64" height="30" stroke="currentColor" strokeWidth="1.2" />
+      <rect x="52" y="76" width="36" height="26" stroke="currentColor" strokeWidth="1.2" />
+
+      {/* 折线传送带/管路连接 */}
+      <path d="M70 34 H116" stroke="currentColor" strokeWidth="1.2" />
+      <path d="M143 52 V74" stroke="currentColor" strokeWidth="1.2" />
+      <path d="M88 89 H132" stroke="currentColor" strokeWidth="1.2" />
+      <path d="M48 50 V64 H70 V76" stroke="currentColor" strokeWidth="1.2" />
+
+      {/* 端口与交汇节点 */}
+      <circle cx="70" cy="34" r="2.2" fill="currentColor" />
+      <circle cx="116" cy="34" r="2.2" fill="currentColor" />
+      <circle cx="143" cy="52" r="2.2" fill="currentColor" />
+      <circle cx="132" cy="89" r="2.2" fill="currentColor" />
+      <rect
+        x="167"
+        y="11"
+        width="6"
+        height="6"
+        className="fill-foreground/20 transition-colors duration-200 group-hover:fill-signal"
+      />
+    </svg>
+  );
+}
 
 function tileDelay(ms: number): CSSProperties {
   return { '--tile-delay': `${ms}ms` } as CSSProperties;
@@ -103,16 +161,16 @@ export function MainMenuOverlay() {
               className="mx-auto w-full max-w-5xl px-6"
             >
               <div className="grid grid-cols-12 gap-3 md:grid-rows-[168px_168px]">
-                {/* 1. 左侧跨两行大框：图鉴 */}
+                {/* 1. 左侧跨两行大框：图鉴（无网格，以实物图标展柜与深炭徽章突出） */}
                 <button
                   type="button"
                   onClick={() => go(GALLERY_PATH)}
-                  style={{ ...TILE_GRID_STYLE, ...tileDelay(20) }}
-                  className="aic-tile-in group relative col-span-12 flex flex-col justify-between border border-border bg-card p-5 text-left transition-colors hover:border-foreground focus-visible:outline-none focus-visible:border-foreground md:col-span-5 md:row-span-2 cursor-pointer"
+                  style={tileDelay(20)}
+                  className="aic-tile-in group relative col-span-12 flex flex-col justify-between overflow-hidden border border-border bg-card p-5 text-left transition-colors hover:border-foreground focus-visible:outline-none focus-visible:border-foreground md:col-span-5 md:row-span-2 cursor-pointer"
                 >
-                  <span className="absolute inset-x-0 top-0 h-[3px] bg-transparent transition-colors group-hover:bg-signal group-focus-visible:bg-signal" />
+                  <span className="absolute inset-x-0 top-0 h-[3px] bg-signal/80 transition-colors group-hover:bg-signal group-focus-visible:bg-signal" />
                   <div className="flex items-center justify-between">
-                    <span className="flex h-10 w-10 items-center justify-center border border-border bg-background text-foreground transition-colors group-hover:border-foreground/50">
+                    <span className="flex h-10 w-10 items-center justify-center bg-foreground text-background transition-transform duration-200 group-hover:scale-[1.03]">
                       <BookOpen className="h-4.5 w-4.5" />
                     </span>
                     <span className="font-mono inline-flex items-center gap-1 text-3xs tracking-wider text-muted-foreground group-hover:text-foreground">
@@ -121,7 +179,35 @@ export function MainMenuOverlay() {
                     </span>
                   </div>
 
-                  <div className="mt-6">
+                  {/* 代表性设备与物品实物微展柜 */}
+                  <div className="my-3 grid grid-cols-4 gap-2">
+                    {GALLERY_SHOWCASE.map((entry) => {
+                      const src =
+                        entry.kind === 'building'
+                          ? buildingIconUrl(entry.id)
+                          : itemIconUrl(entry.id);
+                      const label =
+                        entry.kind === 'building'
+                          ? (BUILDING_MAP.get(entry.id)?.name ?? entry.id)
+                          : (ITEM_MAP.get(entry.id)?.name ?? entry.id);
+                      return (
+                        <div
+                          key={`${entry.kind}:${entry.id}`}
+                          style={ASSET_STAGE_STYLE}
+                          className="flex aspect-square max-h-20 items-center justify-center p-2"
+                        >
+                          <img
+                            src={src}
+                            alt={label}
+                            draggable={false}
+                            className="h-full w-full object-contain transition-transform duration-200 group-hover:scale-105"
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div>
                     <div className="text-base font-semibold tracking-tight text-foreground">
                       图鉴
                     </div>
@@ -129,8 +215,8 @@ export function MainMenuOverlay() {
                       浏览全量设备、物品与配方，支持跨实体连续跳转。
                     </p>
 
-                    <div className="mt-5 grid grid-cols-3 gap-2 border-t border-border pt-4 font-mono">
-                      <div>
+                    <div className="mt-4 grid grid-cols-3 gap-2 font-mono">
+                      <div className="bg-background/80 px-2.5 py-1.5">
                         <div className="text-sm font-semibold text-foreground">
                           {BUILDINGS.length}
                         </div>
@@ -138,7 +224,7 @@ export function MainMenuOverlay() {
                           设备
                         </div>
                       </div>
-                      <div>
+                      <div className="bg-background/80 px-2.5 py-1.5">
                         <div className="text-sm font-semibold text-foreground">
                           {ITEMS.length}
                         </div>
@@ -146,7 +232,7 @@ export function MainMenuOverlay() {
                           物品
                         </div>
                       </div>
-                      <div>
+                      <div className="bg-background/80 px-2.5 py-1.5">
                         <div className="text-sm font-semibold text-foreground">
                           {RECIPES.length}
                         </div>
@@ -158,15 +244,21 @@ export function MainMenuOverlay() {
                   </div>
                 </button>
 
-                {/* 2. 右上宽框：蓝图库 */}
+                {/* 2. 右上宽框：蓝图库（工程细网格渐隐底纹 + 抽象图纸线框装饰） */}
                 <button
                   type="button"
                   onClick={() => go(BLUEPRINTS_PATH)}
                   style={tileDelay(50)}
-                  className="aic-tile-in group relative col-span-12 flex flex-col justify-between border border-border bg-card p-5 text-left transition-colors hover:border-foreground focus-visible:outline-none focus-visible:border-foreground md:col-span-7 cursor-pointer"
+                  className="aic-tile-in group relative col-span-12 flex flex-col justify-between overflow-hidden border border-border bg-card p-5 text-left transition-colors hover:border-foreground focus-visible:outline-none focus-visible:border-foreground md:col-span-7 cursor-pointer"
                 >
+                  <span
+                    aria-hidden
+                    style={BLUEPRINT_GRID_DECOR_STYLE}
+                    className="pointer-events-none absolute inset-0"
+                  />
+                  <BlueprintSchematicDecor />
                   <span className="absolute inset-x-0 top-0 h-[3px] bg-transparent transition-colors group-hover:bg-signal group-focus-visible:bg-signal" />
-                  <div className="flex items-center justify-between">
+                  <div className="relative flex items-center justify-between">
                     <span className="flex h-10 w-10 items-center justify-center border border-border bg-background text-foreground transition-colors group-hover:border-foreground/50">
                       <Layers className="h-4.5 w-4.5" />
                     </span>
@@ -176,7 +268,7 @@ export function MainMenuOverlay() {
                     </span>
                   </div>
 
-                  <div className="mt-4 flex items-end justify-between gap-4">
+                  <div className="relative mt-4 flex items-end justify-between gap-4">
                     <div>
                       <div className="text-base font-semibold text-foreground">
                         蓝图库
@@ -185,7 +277,7 @@ export function MainMenuOverlay() {
                         按地区查看现有蓝图，进入全屏预览与编辑工作区。
                       </p>
                     </div>
-                    <span className="font-mono shrink-0 text-2xs text-muted-foreground">
+                    <span className="font-mono shrink-0 bg-card/85 px-1.5 py-0.5 text-2xs text-muted-foreground">
                       {baseCount > 0
                         ? `${availableRegions.length} 地区 · ${baseCount} 蓝图`
                         : `${REGIONS.length} 个地区预设`}
