@@ -19,7 +19,10 @@ import {
 } from 'lucide-react';
 import { type CSSProperties, useState } from 'react';
 import { useNavigate } from 'react-router';
-import type { SaveSeedMode } from '@/domain/gameTypes';
+import {
+  NewGameDialog,
+  type NewGameDraft,
+} from '@/pages/game/NewGameDialog';
 import {
   BLUEPRINTS_PATH,
   GALLERY_PATH,
@@ -29,8 +32,6 @@ import {
 } from '@/shell/routes';
 import { formatWorldClock, useGameStore } from '@/store/gameStore';
 import { useOverlayStore } from '@/store/overlayStore';
-import { Button } from '@/ui/Button';
-import { Select, type SelectOption } from '@/ui/Select';
 import { cn } from '@/ui/cn';
 
 /** 开始界面极简工程网格底纹。 */
@@ -39,11 +40,6 @@ const START_GRID_STYLE: CSSProperties = {
     'linear-gradient(to right, rgba(20, 22, 25, 0.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(20, 22, 25, 0.045) 1px, transparent 1px)',
   backgroundSize: '32px 32px',
 };
-
-const SEED_OPTIONS: SelectOption[] = [
-  { value: 'blueprint', label: '内置蓝图开局' },
-  { value: 'blank', label: '空白基地开局' },
-];
 
 function formatSavedTime(ms: number): string {
   if (!ms) return '';
@@ -61,18 +57,16 @@ export function GameStartScreen() {
   const enterFromGame = useOverlayStore((s) => s.enterFromGame);
 
   const saves = useGameStore((s) => s.saves);
-  const savesLoading = useGameStore((s) => s.savesLoading);
   const actionBusy = useGameStore((s) => s.actionBusy);
+  const actionError = useGameStore((s) => s.actionError);
   const wsStatus = useGameStore((s) => s.wsStatus);
 
   const openSave = useGameStore((s) => s.openSave);
   const createAndOpenSave = useGameStore((s) => s.createAndOpenSave);
   const quitApp = useGameStore((s) => s.quitApp);
+  const clearActionError = useGameStore((s) => s.clearActionError);
 
   const [newGameOpen, setNewGameOpen] = useState(false);
-  const [newName, setNewName] = useState('');
-  const [valleySeed, setValleySeed] = useState<SaveSeedMode>('blueprint');
-  const [wulingSeed, setWulingSeed] = useState<SaveSeedMode>('blank');
 
   const healthySaves = saves.filter((s) => s.valid);
   const latestSave = healthySaves[0] ?? null;
@@ -82,20 +76,30 @@ export function GameStartScreen() {
     navigate(path);
   };
 
-  const handleCreateGame = async () => {
-    await createAndOpenSave({
+  const handleCreateGame = (draft: NewGameDraft) => {
+    void createAndOpenSave({
       name:
-        newName.trim() ||
-        (valleySeed === 'blueprint' ? '四号谷地开局' : '空白开局'),
+        draft.name.trim() ||
+        (draft.valleySeed === 'blueprint' ? '四号谷地开局' : '空白开局'),
       active_region: 'valley_iv',
       seed: 'blank',
       region_seeds: {
-        valley_iv: valleySeed,
-        wuling: wulingSeed,
+        valley_iv: draft.valleySeed,
+        wuling: draft.wulingSeed,
       },
       load: true,
       paused: false,
     });
+  };
+
+  const openNewGameDialog = () => {
+    clearActionError();
+    setNewGameOpen(true);
+  };
+
+  const closeNewGameDialog = () => {
+    setNewGameOpen(false);
+    clearActionError();
   };
 
   return (
@@ -190,76 +194,32 @@ export function GameStartScreen() {
           )}
 
           {/* 开始新游戏 */}
-          <div className="border border-border bg-card">
-            <button
-              type="button"
-              disabled={actionBusy}
-              onClick={() => setNewGameOpen((v) => !v)}
-              className="group relative flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition-colors hover:bg-accent/50 cursor-pointer"
-            >
-              <span
-                className={cn(
-                  'absolute inset-y-0 left-0 w-[3px] transition-colors',
-                  newGameOpen || !latestSave
-                    ? 'bg-signal'
-                    : 'bg-transparent group-hover:bg-signal',
-                )}
-              />
-              <div className="flex items-center gap-3.5">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-border bg-background text-foreground">
-                  <FolderPlus className="h-4 w-4" />
-                </span>
-                <span className="text-sm font-semibold text-foreground">
-                  开始新游戏
-                </span>
-              </div>
-              <span className="font-mono text-3xs tracking-[0.16em] text-muted-foreground/75 transition-colors group-hover:text-foreground">
-                {newGameOpen ? 'CLOSE' : 'NEW GAME'}
+          <button
+            type="button"
+            disabled={actionBusy}
+            onClick={openNewGameDialog}
+            className="group relative flex w-full items-center justify-between gap-4 border border-border bg-card px-5 py-3.5 text-left transition-colors hover:bg-accent/50 disabled:opacity-55 cursor-pointer"
+          >
+            <span
+              className={cn(
+                'absolute inset-y-0 left-0 w-[3px] transition-colors',
+                !latestSave
+                  ? 'bg-signal'
+                  : 'bg-transparent group-hover:bg-signal',
+              )}
+            />
+            <div className="flex items-center gap-3.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-border bg-background text-foreground">
+                <FolderPlus className="h-4 w-4" />
               </span>
-            </button>
-
-            {(newGameOpen || (!latestSave && !savesLoading)) && (
-              <div className="space-y-3 border-t border-border bg-background/60 p-4">
-                <input
-                  type="text"
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  placeholder="存档名称"
-                  className="h-8 w-full rounded-[2px] border border-border bg-card px-2.5 text-xs text-foreground placeholder:text-muted-foreground/70 focus:border-foreground/50 focus:outline-none"
-                />
-                <div className="grid grid-cols-2 gap-3 text-2xs">
-                  <div className="space-y-1">
-                    <span className="block text-muted-foreground">四号谷地</span>
-                    <Select
-                      value={valleySeed}
-                      options={SEED_OPTIONS}
-                      onValueChange={(v) => setValleySeed(v as SaveSeedMode)}
-                      className="h-8 w-full"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <span className="block text-muted-foreground">武陵</span>
-                    <Select
-                      value={wulingSeed}
-                      options={SEED_OPTIONS}
-                      onValueChange={(v) => setWulingSeed(v as SaveSeedMode)}
-                      className="h-8 w-full"
-                    />
-                  </div>
-                </div>
-                <Button
-                  size="default"
-                  variant="default"
-                  disabled={actionBusy}
-                  className="h-8 w-full"
-                  onClick={() => void handleCreateGame()}
-                >
-                  <Play className="h-3.5 w-3.5" />
-                  <span>开始</span>
-                </Button>
-              </div>
-            )}
-          </div>
+              <span className="text-sm font-semibold text-foreground">
+                开始新游戏
+              </span>
+            </div>
+            <span className="font-mono text-3xs tracking-[0.16em] text-muted-foreground/75 transition-colors group-hover:text-foreground">
+              NEW GAME
+            </span>
+          </button>
 
           {/* 存档管理 */}
           <button
@@ -358,6 +318,15 @@ export function GameStartScreen() {
           </button>
         </div>
       </div>
+
+      {newGameOpen && (
+        <NewGameDialog
+          busy={actionBusy}
+          error={actionError}
+          onClose={closeNewGameDialog}
+          onCreate={handleCreateGame}
+        />
+      )}
     </div>
   );
 }
