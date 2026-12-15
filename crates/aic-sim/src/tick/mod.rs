@@ -19,7 +19,7 @@ use crate::world::SimWorld;
 /// 2. Phase B（`transfer`）：按逆拓扑推拉调度表执行全网物流与设备端口收发；
 /// 3. Phase C（`finish`）：激活续期、空转开机、协议储存箱周期上传与阵列原地转化；
 /// 4. 若处于观测窗口内则记录功率与断电样本，并递增全局拍号。
-pub fn tick_step(world: &mut SimWorld<'_>) -> bool {
+pub fn tick_step(world: &mut SimWorld) -> bool {
     begin::tick_begin(world);
     if world.terminated_by_blackout {
         return false;

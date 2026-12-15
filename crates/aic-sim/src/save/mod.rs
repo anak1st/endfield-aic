@@ -8,20 +8,22 @@
 pub mod restore;
 pub mod schema;
 
+use std::sync::Arc;
+
 use aic_data::CATALOG;
 
 use crate::compiler::{CompiledRegion, region_compile};
 use crate::error::SimError;
 use crate::factory::{BaseGrid, ValidationReport, factory_inspect, factory_validate};
 use crate::metrics::SimReport;
-use crate::save::restore::{capture_world_snapshot, restore_world_snapshot};
+use crate::save::restore::restore_world_snapshot;
 use crate::tick;
 use crate::world::{SimOptions, SimWorld, TICKS_PER_SEC};
 
 pub use schema::{
     ActiveChannelSnapshot, CellSnapshot, DeviceSnapshot, FormationSnapshot, NodeSnapshot,
     QuotaSnapshot, RegionSave, SAVE_FORMAT_VERSION, SaveBaseSummary, SaveSummary, SlotSnapshot,
-    WorldSnapshot,
+    WorldSnapshot, atomic_write_string,
 };
 
 impl RegionSave {
@@ -51,6 +53,22 @@ impl RegionSave {
         region_compile(self.region, &ordered)
     }
 
+    /// 编译存档、装填权威总仓库存并鲁棒恢复运行态快照，返回可直接推进的 `SimWorld`。
+    pub fn into_world(&self, options: SimOptions) -> Result<SimWorld, SimError> {
+        let compiled = Arc::new(self.compile()?);
+        let mut world = SimWorld::new(compiled, options);
+
+        // 1. 注入权威共享总仓库存并对超地区上限的异常值执行鲁棒裁剪与告警。
+        apply_save_warehouse(&mut world, self);
+
+        // 2. 若存档携带历史运行态快照，则按语义锚点鲁棒恢复至当前世界。
+        if let Some(ref snap) = self.runtime {
+            restore_world_snapshot(&mut world, snap);
+        }
+
+        Ok(world)
+    }
+
     /// 从当前存档推进离散仿真，返回 `(稳态检测报告, 推进后的新存档)`。
     pub fn simulate(&self, options: SimOptions) -> Result<(SimReport, RegionSave), SimError> {
         self.simulate_with_progress(options, |_, _| {})
@@ -68,22 +86,13 @@ impl RegionSave {
     where
         F: FnMut(u64, u64),
     {
-        let compiled = self.compile()?;
         let total_ticks = options.duration_secs * TICKS_PER_SEC;
         let warmup_ticks = (options.warmup_secs * TICKS_PER_SEC).min(total_ticks);
         let warmup_secs = options.warmup_secs;
 
-        let mut world = SimWorld::new(&compiled, options);
+        let mut world = self.into_world(options)?;
 
-        // 1. 注入权威共享总仓库存并对超地区上限的异常值执行鲁棒裁剪与告警。
-        apply_save_warehouse(&mut world, self);
-
-        // 2. 若存档携带历史运行态快照，则按语义锚点鲁棒恢复至当前世界。
-        if let Some(ref snap) = self.runtime {
-            restore_world_snapshot(&mut world, snap);
-        }
-
-        // 3. 预热仅控制稳态指标观测窗口的开启时机，完全不影响 tick 物理演化。
+        // 预热仅控制稳态指标观测窗口的开启时机，完全不影响 tick 物理演化。
         if warmup_ticks == 0 {
             world.begin_measure_window();
         } else {
@@ -111,20 +120,13 @@ impl RegionSave {
         }
 
         let report = SimReport::from_world(&world, executed_ticks, warmup_secs);
-        let (final_warehouse, snapshot) = capture_world_snapshot(&world);
-        let next_save = RegionSave {
-            version: SAVE_FORMAT_VERSION,
-            region: self.region,
-            warehouse: final_warehouse,
-            bases: self.bases.clone(),
-            runtime: Some(snapshot),
-        };
+        let next_save = world.capture_save(self.bases.clone());
         Ok((report, next_save))
     }
 }
 
 /// 将存档与运行参数中的共享总仓库存装填至 `SimWorld`，并对溢出值执行安全裁剪与告警。
-fn apply_save_warehouse(world: &mut SimWorld<'_>, save: &RegionSave) {
+fn apply_save_warehouse(world: &mut SimWorld, save: &RegionSave) {
     let cap = world.warehouse_cap;
     if save.runtime.is_some() {
         // 续跑存档：以 `save.warehouse` 作为实时权威库存，不重复注入基地冷启动初装底料。

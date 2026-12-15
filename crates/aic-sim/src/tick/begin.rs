@@ -1,5 +1,7 @@
 //! Phase A：周期资源补给、实时电网校验、暗管传输、冷却刷新、到期配方结算与反应池阻塞清槽。
 
+use std::sync::Arc;
+
 use aic_data::{CATALOG, ItemId, discrete_output_branches};
 
 use crate::compiler::DeviceBehavior;
@@ -11,7 +13,7 @@ use crate::world::{
 /// 执行前置结算：电网校验、资源补给、暗管传输、物流冷却刷新、配方到期结算与反应池阻塞清槽。
 ///
 /// 必须先校验电网再发放周期资源，确保断电终止拍不会在 `tick` 未推进时提前修改仓库与配额。
-pub(super) fn tick_begin(world: &mut SimWorld<'_>) {
+pub(super) fn tick_begin(world: &mut SimWorld) {
     let measure = world.in_measure_window();
 
     refresh_power_grid(world);
@@ -26,7 +28,7 @@ pub(super) fn tick_begin(world: &mut SimWorld<'_>) {
 }
 
 /// 每 10 秒按精确 `1/6` 整数余数补给地区有限矿/气。
-fn supply_regional_resources(world: &mut SimWorld<'_>, measure: bool) {
+fn supply_regional_resources(world: &mut SimWorld, measure: bool) {
     if !world.tick.is_multiple_of(PERIOD_10S_TICKS) {
         return;
     }
@@ -57,7 +59,7 @@ fn supply_regional_resources(world: &mut SimWorld<'_>, measure: bool) {
 }
 
 /// 实时刷新全区电网状态（`Strict` 模式下欠电即全区停机，无按比例降速）。
-fn refresh_power_grid(world: &mut SimWorld<'_>) {
+fn refresh_power_grid(world: &mut SimWorld) {
     if world.options.power_mode != PowerMode::Strict {
         world.power_outage = false;
         world.consecutive_blackout_ticks = 0;
@@ -68,8 +70,9 @@ fn refresh_power_grid(world: &mut SimWorld<'_>) {
     if power_gen < demand {
         world.power_outage = true;
         world.consecutive_blackout_ticks += 1;
-        if !world.compiled.has_connected_thermal_generator
-            || world.consecutive_blackout_ticks >= MAX_COLD_START_BLACKOUT_TICKS
+        if world.options.stop_on_blackout
+            && (!world.compiled.has_connected_thermal_generator
+                || world.consecutive_blackout_ticks >= MAX_COLD_START_BLACKOUT_TICKS)
         {
             world.terminated_by_blackout = true;
         }
@@ -80,8 +83,9 @@ fn refresh_power_grid(world: &mut SimWorld<'_>) {
 }
 
 /// 执行边界外部暗管出口供料与基地内部暗管配对传输。
-fn transfer_conduits(world: &mut SimWorld<'_>, measure: bool) {
-    for (dev_idx, dev) in world.compiled.devices.iter().enumerate() {
+fn transfer_conduits(world: &mut SimWorld, measure: bool) {
+    let compiled = Arc::clone(&world.compiled);
+    for (dev_idx, dev) in compiled.devices.iter().enumerate() {
         if let DeviceBehavior::ConduitOutlet { source: Some(item) } = dev.behavior {
             let max_in = dev.ports.len() as u32;
             let current = world.devices[dev_idx].inputs.count(item);
@@ -148,12 +152,13 @@ fn transfer_conduits(world: &mut SimWorld<'_>, measure: bool) {
 }
 
 /// 刷新全量物流格槽冷却、准入口 10s 限流窗与边界外部供料准入口。
-fn refresh_logistics_nodes(world: &mut SimWorld<'_>, measure: bool) {
+fn refresh_logistics_nodes(world: &mut SimWorld, measure: bool) {
     for cell in &mut world.cells {
         cell.cooldown = cell.cooldown.saturating_sub(1);
     }
     let refresh_window = world.tick.is_multiple_of(PERIOD_10S_TICKS);
-    for (nid, cnode) in world.compiled.nodes.iter().enumerate() {
+    let compiled = Arc::clone(&world.compiled);
+    for (nid, cnode) in compiled.nodes.iter().enumerate() {
         if refresh_window && let Some(rate) = cnode.rate_limit_per_min {
             let st = &mut world.nodes[nid];
             let total = st.window_rem + rate;
@@ -195,7 +200,7 @@ fn refresh_logistics_nodes(world: &mut SimWorld<'_>, measure: bool) {
 /// - 端口冷却与激活倒计时每拍均推进（即便设备停电或关闭）；
 /// - 配方加工倒计时与到期出料仅在 `device_can_operate` 为真时执行；
 /// - 输出缓存放不下完整单周期产物时，通道保留 `remaining_ticks == 0` 计入输出阻塞。
-fn advance_and_settle_devices(world: &mut SimWorld<'_>, measure: bool) {
+fn advance_and_settle_devices(world: &mut SimWorld, measure: bool) {
     for dev_idx in 0..world.compiled.devices.len() {
         let can_operate = world.device_can_operate(dev_idx);
         let st = &mut world.devices[dev_idx];
@@ -327,7 +332,7 @@ fn advance_and_settle_devices(world: &mut SimWorld<'_>, measure: bool) {
 /// 清槽统计口径：
 /// - 配方自身产物在产出时已被记为 `produced`，清槽不重复扣为原料消耗；
 /// - 通过传送带送入共享槽的非配方固态物品被清槽后计入 `consumed`，准确反映净消耗。
-fn apply_reactor_blockage_auto_clear(world: &mut SimWorld<'_>, measure: bool) {
+fn apply_reactor_blockage_auto_clear(world: &mut SimWorld, measure: bool) {
     for dev_idx in 0..world.compiled.devices.len() {
         let DeviceBehavior::Reactor {
             candidate_recipes,
@@ -365,7 +370,7 @@ fn apply_reactor_blockage_auto_clear(world: &mut SimWorld<'_>, measure: bool) {
 }
 
 /// 从地区外部资源配额池取出最多 `want` 件（无限资源直接全额放行）。
-fn take_external_resource(world: &mut SimWorld<'_>, item: ItemId, want: u32) -> u32 {
+fn take_external_resource(world: &mut SimWorld, item: ItemId, want: u32) -> u32 {
     let idx = item.index();
     let q = &mut world.quotas[idx];
     if !q.is_limited {

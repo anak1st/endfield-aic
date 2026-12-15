@@ -1,5 +1,7 @@
 //! Phase C：激活通道续期、空转设备锁料开机、10s 协议储存箱积压上传与 5×5 阵列原地转化。
 
+use std::sync::Arc;
+
 use aic_data::{
     CATALOG, FormationPhase, ProjectionKind, RecipeDef, RecipeId, discrete_output_branches,
     formation_rule,
@@ -11,7 +13,7 @@ use crate::world::{
 };
 
 /// 执行后置结算：激活通道续期、空转设备锁料开机、协议储存箱周期上传与阵列原地转化。
-pub(super) fn tick_finish(world: &mut SimWorld<'_>) {
+pub(super) fn tick_finish(world: &mut SimWorld) {
     let measure = world.in_measure_window();
     renew_activations(world, measure);
     start_idle_devices(world, measure);
@@ -22,7 +24,7 @@ pub(super) fn tick_finish(world: &mut SimWorld<'_>) {
 }
 
 /// 环境发射器与设备激活口独立续期（最多 `ACTIVATION_MAX_CHANNELS` 路并行消耗，不限速时可达 `30/min`）。
-fn renew_activations(world: &mut SimWorld<'_>, measure: bool) {
+fn renew_activations(world: &mut SimWorld, measure: bool) {
     for dev_idx in 0..world.compiled.devices.len() {
         if !world.device_can_operate(dev_idx) {
             continue;
@@ -75,12 +77,13 @@ fn renew_activations(world: &mut SimWorld<'_>, measure: bool) {
 }
 
 /// 空转设备、反应池空闲通道与热能发电站锁料开机。
-fn start_idle_devices(world: &mut SimWorld<'_>, measure: bool) {
-    for dev_idx in 0..world.compiled.devices.len() {
+fn start_idle_devices(world: &mut SimWorld, measure: bool) {
+    let compiled = Arc::clone(&world.compiled);
+    for dev_idx in 0..compiled.devices.len() {
         if !world.device_can_operate(dev_idx) {
             continue;
         }
-        match &world.compiled.devices[dev_idx].behavior {
+        match &compiled.devices[dev_idx].behavior {
             DeviceBehavior::Machine {
                 candidate_recipes,
                 activation,
@@ -150,7 +153,7 @@ fn start_idle_devices(world: &mut SimWorld<'_>, measure: bool) {
 
 /// 判定指定生产配方所需的外部气体环境域是否已被至少一台激活中的覆盖发射器满足。
 fn environment_satisfied(
-    world: &SimWorld<'_>,
+    world: &SimWorld,
     recipe: &RecipeDef,
     covering_emitters: &[usize],
 ) -> bool {
@@ -175,7 +178,7 @@ fn has_all_inputs(buf: &ItemBuffer, recipe: &RecipeDef) -> bool {
 }
 
 /// 从设备输入缓存中锁定并扣除单周期原料，压入一条新的活跃加工通道。
-fn start_recipe(world: &mut SimWorld<'_>, dev_idx: usize, rid: RecipeId, measure: bool) {
+fn start_recipe(world: &mut SimWorld, dev_idx: usize, rid: RecipeId, measure: bool) {
     let recipe = CATALOG.recipe(rid);
     for i in recipe.inputs {
         let amt = i.amount.round() as u32;
@@ -196,7 +199,7 @@ fn start_recipe(world: &mut SimWorld<'_>, dev_idx: usize, rid: RecipeId, measure
 }
 
 /// 若仿真开启了随机分支模式且配方声明了概率产出分支，则按权重抽取并锁定本周期分支下标。
-fn pick_output_branch(world: &mut SimWorld<'_>, rid: RecipeId) -> Option<u8> {
+fn pick_output_branch(world: &mut SimWorld, rid: RecipeId) -> Option<u8> {
     let branches = discrete_output_branches(rid);
     if branches.is_empty() {
         return None;
@@ -213,7 +216,7 @@ fn pick_output_branch(world: &mut SimWorld<'_>, rid: RecipeId) -> Option<u8> {
 }
 
 /// 按固定周期将协议储存箱当前槽位中滞留的物品上传至地区共享总仓。
-fn settle_stash(world: &mut SimWorld<'_>, measure: bool) {
+fn settle_stash(world: &mut SimWorld, measure: bool) {
     if world.power_outage {
         return;
     }
@@ -261,7 +264,7 @@ fn settle_stash(world: &mut SimWorld<'_>, measure: bool) {
 /// 1. 统计当前激活中贡献者的明/晦叠层数，确定生效相位（纯明、纯晦或明晦平衡）及转化比例；
 /// 2. 扫描落入投影区的全部传送带格槽，筛选出可转化的候选格；
 /// 3. 通过确定性百分比累加器计算本周期精准转化配额，并按随周期滚动的均匀步长就地替换物品。
-fn settle_formation(world: &mut SimWorld<'_>, measure: bool) {
+fn settle_formation(world: &mut SimWorld, measure: bool) {
     for (zone_idx, zone) in world.compiled.formations.iter().enumerate() {
         let mut light_layers = 0usize;
         let mut dark_layers = 0usize;

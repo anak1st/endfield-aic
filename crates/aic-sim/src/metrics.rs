@@ -111,7 +111,7 @@ impl SimReport {
     /// 1. 逐物品折算每分钟产/消/入仓/出仓/开采/外排/重建交付速率与库存变化，收集满仓拒收告警；
     /// 2. 按设备类型聚合平均开工率、输出阻塞率与自动清槽件数；
     /// 3. 核算全区平均发电功率、断电时长与异常诊断告警。
-    pub fn from_world(world: &SimWorld<'_>, run_ticks: u64, warmup_secs: u64) -> Self {
+    pub fn from_world(world: &SimWorld, run_ticks: u64, warmup_secs: u64) -> Self {
         let m = &world.metrics;
         let minutes = if m.ticks == 0 {
             1.0

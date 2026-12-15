@@ -1,0 +1,331 @@
+//! 实时游戏会话跨边界消息、连接级视角订阅与 2Hz 帧数据结构定义。
+
+use std::collections::BTreeMap;
+
+use aic_data::{BuildingId, ItemId, RecipeId, RegionId};
+use aic_sim::compiler::ChannelKind;
+use aic_sim::{BaseFactory, ValidationReport};
+use serde::{Deserialize, Serialize};
+
+/// 单条 WebSocket 连接私有的观看视角订阅（各客户端窗口互相隔离，不污染全局世界状态）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ViewSubscription {
+    /// 该连接正在查看的地区。
+    pub region: RegionId,
+    /// 该连接正在查看的基地 `zone`。
+    pub zone: String,
+    /// 可选：该连接正在检视实时内部详情的设备左上角坐标（归属于当前 `region` 与 `zone`）。
+    pub inspect: Option<[u16; 2]>,
+}
+
+/// 单个设备在当前拍的实时视觉运行状态。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DeviceRunStatus {
+    /// 正在加工、发电、传输或激活生效。
+    Working,
+    /// 通电启用但暂缺原料或未配置出货。
+    Idle,
+    /// 加工完成但输出槽满，阻塞等待下游消化。
+    Blocked,
+    /// 未处于供电覆盖区或全区断电。
+    Unpowered,
+    /// 玩家手动关闭停机。
+    Disabled,
+    /// 无运行态逻辑的结构或供电设施。
+    Passive,
+}
+
+/// 单个非空物流格槽（传送带或管道）的 2Hz 帧条目。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CellItemFrame {
+    /// 物流通道类型（传送带或管道）。
+    pub channel: ChannelKind,
+    /// 格槽 X 坐标。
+    pub x: u16,
+    /// 格槽 Y 坐标。
+    pub y: u16,
+    /// 当前格内物品内部标识。
+    pub item_id: ItemId,
+    /// 距可移出本格的剩余冷却拍数。
+    pub cooldown: u8,
+}
+
+/// 当前查看基地内单台设备的简明状态摘要。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeviceStatusFrame {
+    /// 设备左上角网格坐标 `[x, y]`。
+    pub pos: [u16; 2],
+    /// 建筑类型标识。
+    pub kind: BuildingId,
+    /// 当前拍运行状态。
+    pub status: DeviceRunStatus,
+}
+
+/// 设备内部单个物品槽的实时数量。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SlotItemFrame {
+    /// 物品内部标识。
+    pub item: ItemId,
+    /// 当前堆叠数量。
+    pub count: u32,
+}
+
+/// 设备内部单条加工或发电通道的实时进度。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChannelProgressFrame {
+    /// 当前正在执行或输出阻塞中的配方标识。
+    pub recipe: RecipeId,
+    /// 剩余加工拍数（为 `0` 表示加工完成但输出阻塞）。
+    pub remaining_ticks: u32,
+    /// 该配方完整周期的拍数。
+    pub total_ticks: u32,
+    /// 是否正处于输出阻塞等待状态。
+    pub blocked: bool,
+}
+
+/// 被玩家点开检视的单台设备完整实时内部状态。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeviceRuntimeDetail {
+    /// 所属地区标识。
+    pub region: RegionId,
+    /// 所属基地 `zone`。
+    pub zone: String,
+    /// 设备左上角坐标 `[x, y]`。
+    pub pos: [u16; 2],
+    /// 建筑类型标识。
+    pub kind: BuildingId,
+    /// 当前运行状态。
+    pub status: DeviceRunStatus,
+    /// 激活通道当前是否处于生效态。
+    pub activated: bool,
+    /// 激活通道最大剩余有效拍数。
+    pub activation_remaining_ticks: u32,
+    /// 输入缓存（对反应池/储存箱/暗管亦为主共享缓存）。
+    pub inputs: Vec<SlotItemFrame>,
+    /// 输出缓存（常规生产设备）。
+    pub outputs: Vec<SlotItemFrame>,
+    /// 激活口专用缓存。
+    pub activation: Vec<SlotItemFrame>,
+    /// 正在运行或阻塞的配方通道列表。
+    pub channels: Vec<ChannelProgressFrame>,
+}
+
+/// 按单条连接视角投影的轻量化 2Hz 实时动态帧。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SimFrame {
+    /// 当前会话实例标识。
+    pub session_id: String,
+    /// 全游戏统一世界拍号（全部地区同步推进，每拍 0.5 秒）。
+    pub tick: u64,
+    /// 统一世界累计运行总秒数。
+    pub world_secs: u64,
+    /// 静态布局版本号（每次布局变动递增）。
+    pub layout_rev: u64,
+    /// 当前是否暂停。
+    pub paused: bool,
+    /// 当前倍速（`1` / `2` / `4`）。
+    pub speed: u8,
+    /// 本帧供电、仓库与画面所属的订阅地区。
+    pub region: RegionId,
+    /// 本帧在途物品与设备状态所属的订阅基地 `zone`。
+    pub zone: String,
+    /// 当前订阅地区的实时总发电功率（W）。
+    pub power_generation_w: u32,
+    /// 当前订阅地区的额定总耗电功率（W）。
+    pub power_demand_w: u32,
+    /// 当前订阅地区是否处于断电状态。
+    pub power_outage: bool,
+    /// 当前订阅基地内全部非空物流格槽的在途物品列表。
+    pub cell_items: Vec<CellItemFrame>,
+    /// 当前订阅基地内全部状态设备的运行状态摘要。
+    pub device_statuses: Vec<DeviceStatusFrame>,
+    /// 当前订阅地区的共享总仓非零库存表（各地区完全独立）。
+    pub warehouse: BTreeMap<ItemId, u64>,
+    /// 当前订阅地区的单种物品总仓上限。
+    pub warehouse_cap: u64,
+    /// 若该连接正在检视某台设备，则随帧附带其完整内部运行态。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub inspected_device: Option<DeviceRuntimeDetail>,
+}
+
+/// 单个地区在会话静态骨架中的布局与校验视图。
+#[derive(Debug, Clone, Serialize)]
+pub struct SessionRegionSnapshot {
+    /// 地区标识。
+    pub region: RegionId,
+    /// 地区中文名。
+    pub region_name: &'static str,
+    /// 该地区默认打开的基地 `zone`（沿用上次存档记录）。
+    pub default_zone: String,
+    /// 该地区内有序基地 `zone` 列表。
+    pub ordered_zones: Vec<String>,
+    /// 该地区各基地静态实体布局。
+    pub bases: BTreeMap<String, BaseFactory>,
+    /// 与 `ordered_zones` 一一对应的静态校验报告。
+    pub validations: Vec<ValidationReport>,
+}
+
+/// 当前活跃整游会话的静态骨架（连接建立、读档或布局重编译后下发一次）。
+#[derive(Debug, Clone, Serialize)]
+pub struct SessionSnapshot {
+    /// 当前会话实例标识。
+    pub session_id: String,
+    /// 关联的第一层本地存档标识（若原存档被删除则为 `None`）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub save_id: Option<String>,
+    /// 存档展示名称。
+    pub save_name: String,
+    /// 最近一次保存或加载的第二层快照标识。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub latest_snapshot_id: Option<String>,
+    /// 自上次保存后是否已推进或修改。
+    pub dirty: bool,
+    /// 静态布局版本号。
+    pub layout_rev: u64,
+    /// 存档记录的默认打开地区。
+    pub default_region: RegionId,
+    /// 存档记录的默认打开基地 `zone`。
+    pub default_zone: String,
+    /// 当前是否暂停。
+    pub paused: bool,
+    /// 当前倍速（`1` / `2` / `4`）。
+    pub speed: u8,
+    /// 全游戏统一世界拍号。
+    pub tick: u64,
+    /// 统一世界累计运行总秒数。
+    pub world_secs: u64,
+    /// 全游戏全部地区的静态布局与校验信息（按地区独立隔离）。
+    pub regions: BTreeMap<RegionId, SessionRegionSnapshot>,
+}
+
+/// 服务端内部广播的轻量事件信号（各 WS 连接收到后按自身 `ViewSubscription` 独立投影）。
+#[derive(Debug, Clone)]
+pub enum SessionSignal {
+    /// 世界推进了 1 拍或运行态（播放控制/仓库库存）发生变化，各连接按自身视角投影新帧。
+    Tick {
+        /// 当前统一世界拍号。
+        tick: u64,
+    },
+    /// 切换了存档或重编译了布局，通知各连接刷新 `SessionSnapshot` 并补发首帧。
+    SnapshotChanged {
+        /// 新会话标识。
+        session_id: String,
+        /// 新布局版本号。
+        layout_rev: u64,
+        /// 是否切换到了全新会话（需要重置客户端默认视角）。
+        session_replaced: bool,
+    },
+    /// 后台 10 分钟定时自动存档落盘完成。
+    AutoSaved {
+        /// 所属存档标识。
+        save_id: String,
+        /// 新生成的自动存档快照标识。
+        snapshot_id: String,
+        /// 存档时刻的统一世界拍号。
+        tick: u64,
+    },
+    /// 当前活跃会话已关闭。
+    Closed,
+}
+
+/// 服务端经 WebSocket 下行发送给客户端的有序消息。
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ServerMessage {
+    /// 当前无活跃游戏会话（初始空闲态或本局已关闭）。
+    Idle,
+    /// 整局静态骨架（连上、读档或布局变更时推送，紧随其后会推当前视角首帧）。
+    Snapshot(Box<SessionSnapshot>),
+    /// 按当前连接视角订阅投影的 2Hz 实时动态帧。
+    Frame(Box<SimFrame>),
+    /// 局内实时命令的执行回执（与客户端上行 `req_id` 一一对应）。
+    Ack {
+        /// 客户端上行携带的请求标识（若提供）。
+        #[serde(skip_serializing_if = "Option::is_none")]
+        req_id: Option<String>,
+        /// 命令是否执行成功。
+        ok: bool,
+        /// 失败时的中文错误提示。
+        #[serde(skip_serializing_if = "Option::is_none")]
+        error: Option<String>,
+        /// 当前布局版本号。
+        #[serde(skip_serializing_if = "Option::is_none")]
+        layout_rev: Option<u64>,
+    },
+    /// 后台 10 分钟自动存档完成通知。
+    AutoSaved {
+        /// 所属存档标识。
+        save_id: String,
+        /// 新生成的自动存档快照标识。
+        snapshot_id: String,
+        /// 存档时刻的统一世界拍号。
+        tick: u64,
+    },
+    /// 心跳响应。
+    Pong,
+}
+
+/// 客户端经 WebSocket 上行发送的局内订阅与实时操作命令。
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ClientMessage {
+    /// 切换本条连接的观看视角（地区、基地及可选检视设备坐标，不影响其他连接）。
+    Subscribe {
+        /// 可选请求标识（提供时会收到对应 `ack`）。
+        #[serde(default)]
+        req_id: Option<String>,
+        /// 目标地区。
+        region: RegionId,
+        /// 可选目标基地 `zone`（省略时沿用该地区默认基地）。
+        #[serde(default)]
+        zone: Option<String>,
+        /// 可选：当前点开检视实时详情的设备坐标；`null` 或省略表示不检视任何设备。
+        #[serde(default)]
+        inspect: Option<[u16; 2]>,
+    },
+    /// 控制全局暂停/继续与播放倍速（`1` / `2` / `4`）。
+    Playback {
+        /// 可选请求标识。
+        #[serde(default)]
+        req_id: Option<String>,
+        /// 可选：设置暂停或继续。
+        #[serde(default)]
+        paused: Option<bool>,
+        /// 可选：设置播放倍速。
+        #[serde(default)]
+        speed: Option<u8>,
+    },
+    /// 手动同步步进全部地区指定拍数（常用于暂停态单步调试或快进）。
+    Step {
+        /// 可选请求标识。
+        #[serde(default)]
+        req_id: Option<String>,
+        /// 步进拍数（默认 `1`，上限 `1200`）。
+        #[serde(default = "default_step_ticks")]
+        ticks: u32,
+    },
+    /// 手动向指定地区（默认本连接当前查看地区）共享总仓放入或调节启动材料。
+    AdjustWarehouse {
+        /// 可选请求标识。
+        #[serde(default)]
+        req_id: Option<String>,
+        /// 可选目标地区（省略时取本连接当前订阅地区）。
+        #[serde(default)]
+        region: Option<RegionId>,
+        /// 物品内部标识。
+        item: ItemId,
+        /// 直接设置为指定数量（与 `delta` 二选一，自动按地区上限裁剪）。
+        #[serde(default)]
+        set: Option<u64>,
+        /// 相对当前库存增减的数量。
+        #[serde(default)]
+        delta: Option<i64>,
+    },
+    /// 心跳保活探测。
+    Ping,
+}
+
+fn default_step_ticks() -> u32 {
+    1
+}

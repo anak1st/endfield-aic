@@ -69,11 +69,13 @@ aic-cli sim info|check|preview|run <存档> ...
 - `GET /api/blueprints/{region}`：指定地区的装配存档与静态校验报告
 - `POST /api/plan`：多目标产线规划求解
 - `GET /api/data/status` 与 `POST /api/data/restore`：查询随包资源并覆盖恢复本地默认数据
+- `GET/POST /api/saves`、`GET/PATCH/DELETE /api/saves/{id}`、`DELETE /api/saves/{id}/snapshots/{snapshot_id}`：全游戏三层多存档与历史快照管理
+- `POST /api/session/{load,save,close}`：游戏会话生命周期（读档/回档、保存/另存、关局）
+- `WS /api/session/ws`：局内唯一实时双向通道（连接私有视角订阅 `subscribe`、播放/步进/仓库命令与有序 `ack` / `snapshot` / 2Hz `frame` 推送）
 - 静态游戏数据：构建期由 `aic-cli data export` 导出到 `web/src/generated/`，随前端一起打包
 
 后续规划：
-- `/api/session/*`、`WS /ws/session`：实时 2Hz 推演、蓝图编辑指令与帧同步
-- 蓝图与存档的保存、导入导出接口
+- 实时会话内的设备建造、连线、批量操作、仓库调节、生产报表与用户蓝图保存接口
 
 ---
 

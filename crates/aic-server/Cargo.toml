@@ -9,7 +9,7 @@ aic-blueprint = { version = "0.1.0", path = "../aic-blueprint" }
 aic-data = { version = "0.1.0", path = "../aic-data" }
 aic-planner = { version = "0.1.0", path = "../aic-planner" }
 aic-sim = { version = "0.1.0", path = "../aic-sim" }
-axum = "0.8.9"
+axum = { version = "0.8.9", features = ["ws"] }
 clap = { version = "4.6.10", features = ["derive"] }
 serde = { workspace = true }
 serde_json = { workspace = true }

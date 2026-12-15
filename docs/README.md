@@ -15,6 +15,7 @@
 9. [design/05-ui-language.md](./design/05-ui-language.md) — 界面风格、字体、色彩与排版思路
 10. [design/06-entity-navigation.md](./design/06-entity-navigation.md) — 物品、配方、设备互跳弹窗与合成树设计
 11. [design/07-ui-system.md](./design/07-ui-system.md) — 页面布局、全局弹窗与按键返回规则
+12. [design/08-game-mode.md](./design/08-game-mode.md) — 实时游戏模式架构、纯左键交互状态机与分阶段规划
 
 ---
 

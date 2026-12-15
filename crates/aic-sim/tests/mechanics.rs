@@ -1365,3 +1365,119 @@ fn stochastic_bright_cuprium_gas_branches_and_checkpoint_determinism() {
         "带随机种子的分段存档续跑应与连续推进 100% 一致"
     );
 }
+
+/// 校验空白开局地区存档自动居中放置协议核心，能直接通过静态校验、编译并推进出地区自然资源。
+#[test]
+fn blank_region_save_compiles_and_steps_for_both_regions() {
+    for region in [RegionId::ValleyIv, RegionId::Wuling] {
+        let save = aic_sim::RegionSave::new_blank_region(region);
+        let reports = save.validate().expect("空白地区存档校验不应异常");
+        assert_eq!(
+            reports.len(),
+            CATALOG.region(region).bases.len(),
+            "空白开局存档应包含地区全部基地"
+        );
+        assert!(
+            reports.iter().all(|r| r.is_valid()),
+            "空白开局存档全部基地应无阻塞性静态错误"
+        );
+
+        let mut world = save
+            .into_world(SimOptions {
+                stop_on_blackout: false,
+                ..SimOptions::default()
+            })
+            .expect("空白开局存档应能直接编译为 SimWorld");
+
+        // 推进 20 拍（10 秒），地区有限矿机应向共享总仓入库源矿
+        for _ in 0..20 {
+            assert!(world.step(), "空白地区开局推进不应中止");
+        }
+        assert_eq!(world.tick, 20);
+        assert!(
+            world.warehouse[ItemId::OriginiumOre.index()] > 0,
+            "空白开局 10 秒后地区矿机应自动注入源矿至总仓"
+        );
+    }
+}
+
+/// 校验实时会话模式（`stop_on_blackout = false`）下欠电保持断电停机，但世界拍号持续推进不中断。
+#[test]
+fn realtime_session_mode_keeps_stepping_during_power_outage() {
+    // 3 台扩容反应池（300W > 200W 协议核心基础供电）且无热能池，制造必欠电场景
+    let buildings = vec![
+        place(BuildingId::ReactorCrucibleExpanded, [0, 0]),
+        place(BuildingId::ReactorCrucibleExpanded, [7, 0]),
+        place(BuildingId::ReactorCrucibleExpanded, [14, 0]),
+    ];
+
+    let mut bases = BTreeMap::new();
+    bases.insert(
+        "city".to_string(),
+        BaseFactory {
+            buildings,
+            ..BaseFactory::default()
+        },
+    );
+    let save = aic_sim::RegionSave {
+        version: aic_sim::SAVE_FORMAT_VERSION,
+        region: RegionId::Wuling,
+        warehouse: BTreeMap::new(),
+        bases,
+        runtime: None,
+    };
+
+    // 批处理默认 stop_on_blackout = true：第 1 拍即中止
+    let mut batch_world = save
+        .into_world(SimOptions::default())
+        .expect("批处理世界编译应成功");
+    assert!(
+        !batch_world.step(),
+        "批处理模式无热能池且欠电时应立即中止仿真"
+    );
+
+    // 实时会话 stop_on_blackout = false：保持断电状态但持续推进
+    let mut live_world = save
+        .into_world(SimOptions {
+            stop_on_blackout: false,
+            ..SimOptions::default()
+        })
+        .expect("实时会话世界编译应成功");
+    for _ in 0..10 {
+        assert!(live_world.step(), "实时会话模式下欠电不应中止世界时间推进");
+    }
+    assert_eq!(live_world.tick, 10);
+    assert!(live_world.power_outage, "欠电时仍应准确置位断电状态");
+    assert!(!live_world.terminated_by_blackout);
+}
+
+/// 校验存档原子落盘后目标文件完整可读，且同目录不残留临时文件。
+#[test]
+fn save_to_file_uses_atomic_replace_without_leaving_temp_files() {
+    let dir = std::env::temp_dir().join(format!(
+        "aic-sim-atomic-save-{}-{}",
+        std::process::id(),
+        line!()
+    ));
+    std::fs::create_dir_all(&dir).expect("创建临时测试目录失败");
+    let path = dir.join("region_save.json");
+
+    let save = aic_sim::RegionSave::new_blank_region(RegionId::Wuling);
+    save.save_to_file(&path).expect("原子写入存档应成功");
+
+    let reloaded = aic_sim::RegionSave::from_file(&path).expect("回读存档应成功");
+    assert_eq!(reloaded.region, RegionId::Wuling);
+    assert_eq!(reloaded.bases.len(), save.bases.len());
+
+    let leftover_tmp: Vec<_> = std::fs::read_dir(&dir)
+        .expect("读取测试目录失败")
+        .filter_map(|e| e.ok())
+        .filter(|e| e.file_name().to_string_lossy().ends_with(".tmp"))
+        .collect();
+    assert!(
+        leftover_tmp.is_empty(),
+        "原子替换完成后目录内不应残留临时文件"
+    );
+
+    std::fs::remove_dir_all(&dir).ok();
+}

@@ -4,10 +4,14 @@
 //! 所有冷启动仓库库存与设备预装物料均来自基地实景配置或运行参数，引擎内部零硬编码底料。
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use aic_data::{BuildingId, CATALOG, EnvironmentEmission, ItemId, RecipeId, RegionDef};
 
 use crate::compiler::{CompiledRegion, DeviceBehavior};
+use crate::factory::BaseFactory;
+use crate::save::restore::capture_world_snapshot;
+use crate::save::{RegionSave, SAVE_FORMAT_VERSION};
 
 /// 暗管端点的流体/气体缓冲容量（对齐实机规则：单端缓存 500）。
 pub const CONDUIT_BUFFER_CAP: u32 = 500;
@@ -68,6 +72,8 @@ pub struct SimOptions {
     pub initial_warehouse_override: BTreeMap<ItemId, u64>,
     /// 离散随机分支产出种子（`None` 按期望值确定性产出，`Some(seed)` 按真实概率掷骰产出）。
     pub stochastic_seed: Option<u64>,
+    /// 严格电网下无可用热能发电或连续断电超时时是否中止仿真（批处理默认 `true`，实时游戏会话为 `false`）。
+    pub stop_on_blackout: bool,
 }
 
 impl Default for SimOptions {
@@ -80,6 +86,7 @@ impl Default for SimOptions {
             warehouse_cap_override: None,
             initial_warehouse_override: BTreeMap::new(),
             stochastic_seed: None,
+            stop_on_blackout: true,
         }
     }
 }
@@ -394,9 +401,9 @@ impl Default for WindowMetrics {
 }
 
 /// 离散仿真运行态世界。
-pub struct SimWorld<'a> {
-    /// 预编译的全地区静态拓扑与调度表只读引用。
-    pub compiled: &'a CompiledRegion,
+pub struct SimWorld {
+    /// 预编译的全地区静态拓扑与调度表共享只读句柄。
+    pub compiled: Arc<CompiledRegion>,
     /// 所属地区的静态规格定义（仓库上限、资源限额等）。
     pub region_def: &'static RegionDef,
     /// 本次仿真的运行参数配置。
@@ -439,7 +446,7 @@ pub struct SimWorld<'a> {
     pub restore_warnings: Vec<String>,
 }
 
-impl<'a> SimWorld<'a> {
+impl SimWorld {
     /// 根据编译拓扑与运行选项初始化仿真世界（冷启动库存完全来自基地实景配置与选项覆盖）。
     ///
     /// 初始化步骤：
@@ -447,7 +454,7 @@ impl<'a> SimWorld<'a> {
     /// 2. 注入基地声明的 `initial_warehouse` 与运行参数覆盖的冷启动总仓库存；
     /// 3. 为全局物流格槽、节点状态与状态设备分配扁平数组，并装填各设备显式预装物料；
     /// 4. 读取协议核心常驻基础供电功率与全区额定总耗电。
-    pub fn new(compiled: &'a CompiledRegion, options: SimOptions) -> Self {
+    pub fn new(compiled: Arc<CompiledRegion>, options: SimOptions) -> Self {
         let region_def = CATALOG.region(compiled.region);
         let warehouse_cap = options
             .warehouse_cap_override
@@ -605,6 +612,24 @@ impl<'a> SimWorld<'a> {
     #[inline]
     pub fn total_power_demand(&self) -> u32 {
         self.total_power_demand_w
+    }
+
+    /// 推进一个 2Hz 离散拍（0.5 秒），返回是否继续运行。
+    #[inline]
+    pub fn step(&mut self) -> bool {
+        crate::tick::tick_step(self)
+    }
+
+    /// 拍摄当前世界实时物理态，并结合给定静态基地布局组装为可持久化的 `RegionSave`。
+    pub fn capture_save(&self, bases: BTreeMap<String, BaseFactory>) -> RegionSave {
+        let (warehouse, snapshot) = capture_world_snapshot(self);
+        RegionSave {
+            version: SAVE_FORMAT_VERSION,
+            region: self.compiled.region,
+            warehouse,
+            bases,
+            runtime: Some(snapshot),
+        }
     }
 
     /// 判断指定设备当前拍是否处于可工作状态（未手动关闭，且若需电网供电则未断电并在供电区内）。

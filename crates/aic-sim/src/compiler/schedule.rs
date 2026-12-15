@@ -264,6 +264,7 @@ mod tests {
             end_pos: [0, 0],
             cell_offset: order,
             cell_len: 1,
+            cell_positions: vec![[0, 0]],
             placement_order: order,
             item_filter: None,
             rate_limit_per_min: None,

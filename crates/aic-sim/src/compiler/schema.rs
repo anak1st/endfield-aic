@@ -101,6 +101,8 @@ pub struct CompiledNode {
     pub cell_offset: usize,
     /// 占用的连续格槽数（功能件为 1，路径段为展开格数）。
     pub cell_len: usize,
+    /// 展开后的逐格网格坐标（与 `cell_offset..cell_offset + cell_len` 一一对应）。
+    pub cell_positions: Vec<[u16; 2]>,
     /// 放置序号，用于同拓扑层内的确定性排序。
     pub placement_order: usize,
     /// 可选物品过滤。

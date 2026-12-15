@@ -20,7 +20,7 @@ use crate::world::{
 };
 
 /// 将当前 `SimWorld` 的实时物理状态拍摄为可持久化的地区共享总仓与 `WorldSnapshot`。
-pub fn capture_world_snapshot(world: &SimWorld<'_>) -> (BTreeMap<ItemId, u64>, WorldSnapshot) {
+pub fn capture_world_snapshot(world: &SimWorld) -> (BTreeMap<ItemId, u64>, WorldSnapshot) {
     let mut warehouse = BTreeMap::new();
     for &item in ItemId::ALL {
         let count = world.warehouse[item.index()];
@@ -161,7 +161,7 @@ pub fn capture_world_snapshot(world: &SimWorld<'_>) -> (BTreeMap<ItemId, u64>, W
 /// 3. 按 `(zone, kind, pos)` 语义锚点恢复各设备缓存、配方通道、激活态与端口冷却，并逐项校验白名单与槽位容量；
 /// 4. 按 `(zone, channel, kind, start_pos, end_pos, cell_len)` 恢复各物流节点状态与在途格槽，剔除跨形态物品与溢出冷却；
 /// 5. 按 `(zone, rect)` 恢复明晦投影阵列余数累加器。
-pub fn restore_world_snapshot(world: &mut SimWorld<'_>, snap: &WorldSnapshot) {
+pub fn restore_world_snapshot(world: &mut SimWorld, snap: &WorldSnapshot) {
     // 1. 世界时钟、随机状态与电网状态
     world.tick = snap.tick;
     if let Some(rng) = snap.rng_state {
@@ -212,7 +212,7 @@ pub fn restore_world_snapshot(world: &mut SimWorld<'_>, snap: &WorldSnapshot) {
 }
 
 /// 按 `(zone, kind, pos)` 语义锚点恢复全部设备物理状态，并对非法物品、容量溢出与不兼容通道做安全清洗。
-fn restore_devices(world: &mut SimWorld<'_>, snapshots: &[DeviceSnapshot]) {
+fn restore_devices(world: &mut SimWorld, snapshots: &[DeviceSnapshot]) {
     let mut index_by_anchor: HashMap<(&str, BuildingId, [u16; 2]), VecDeque<usize>> =
         HashMap::new();
     for (dev_idx, dev) in world.compiled.devices.iter().enumerate() {
@@ -667,7 +667,7 @@ fn restore_channels(
 }
 
 /// 按语义坐标锚点恢复物流节点控制态与稀疏在途格槽，并校验通道物理形态与冷却上限。
-fn restore_nodes(world: &mut SimWorld<'_>, snapshots: &[NodeSnapshot]) {
+fn restore_nodes(world: &mut SimWorld, snapshots: &[NodeSnapshot]) {
     type NodeAnchor<'a> = (
         &'a str,
         ChannelKind,
@@ -769,7 +769,7 @@ fn restore_nodes(world: &mut SimWorld<'_>, snapshots: &[NodeSnapshot]) {
 }
 
 /// 按 `(zone, rect)` 恢复明晦投影阵列余数累加器。
-fn restore_formations(world: &mut SimWorld<'_>, snapshots: &[FormationSnapshot]) {
+fn restore_formations(world: &mut SimWorld, snapshots: &[FormationSnapshot]) {
     let mut index_by_anchor: HashMap<(&str, [u16; 4]), usize> = HashMap::new();
     for (fid, fz) in world.compiled.formations.iter().enumerate() {
         let zone = world.compiled.bases[fz.base_idx].zone.as_str();

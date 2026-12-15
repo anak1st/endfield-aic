@@ -6,6 +6,7 @@ __pycache__/
 *.local
 temp/
 refs/
+saves/
 target/
 *.db
 *.db-wal

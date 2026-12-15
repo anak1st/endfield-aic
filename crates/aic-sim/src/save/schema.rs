@@ -7,14 +7,20 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 
-use aic_data::{BaseAreaDef, BuildingId, CATALOG, EnvironmentEmission, ItemId, RecipeId, RegionId};
+use aic_data::{
+    BaseAreaDef, BaseKind, BuildingId, CATALOG, EnvironmentEmission, ItemId, RecipeId, RegionId,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::compiler::{ChannelKind, LogisticsNodeKind};
 use crate::error::SimError;
-use crate::factory::BaseFactory;
+use crate::factory::{BaseFactory, BuildingPlacement};
 use crate::world::TICKS_PER_SEC;
+
+/// 原子写盘临时文件递增计数器（避免同进程并发写盘文件名冲突）。
+static ATOMIC_TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// 当前存档格式版本号。
 pub const SAVE_FORMAT_VERSION: u32 = 1;
@@ -67,7 +73,7 @@ fn default_save_version() -> u32 {
 }
 
 impl RegionSave {
-    /// 创建一份尚未推进的空白地区存档（`runtime = None`）。
+    /// 创建一份尚未推进的空白地区存档（`runtime = None`，不含任何基地条目）。
     pub fn new(region: RegionId) -> Self {
         Self {
             version: SAVE_FORMAT_VERSION,
@@ -76,6 +82,43 @@ impl RegionSave {
             bases: BTreeMap::new(),
             runtime: None,
         }
+    }
+
+    /// 创建一份包含该地区全部工业基地的开局存档：每座基地居中预置协议核心或次级核心，开箱可合法编译运行。
+    pub fn new_blank_region(region: RegionId) -> Self {
+        let mut save = Self::new(region);
+        let region_def = CATALOG.region(region);
+        for base in region_def.bases {
+            let core_kind = match base.kind {
+                BaseKind::MainBase => BuildingId::ProtocolCore,
+                BaseKind::SubBase => BuildingId::ProtocolCoreSub,
+            };
+            let core_def = CATALOG.building(core_kind);
+            let cx = base.width.saturating_sub(core_def.width as u16) / 2;
+            let cy = base.height.saturating_sub(core_def.height as u16) / 2;
+            let factory = BaseFactory {
+                buildings: vec![BuildingPlacement {
+                    kind: core_kind,
+                    pos: [cx, cy],
+                    rot: 0,
+                    mode: None,
+                    item: None,
+                    rate: None,
+                    limit: None,
+                    disabled: false,
+                    storage_mode: false,
+                    initial_items: BTreeMap::new(),
+                    projections: Vec::new(),
+                    auto_clear: false,
+                    outputs: BTreeMap::new(),
+                    source: None,
+                    sink: false,
+                }],
+                ..BaseFactory::default()
+            };
+            save.bases.insert(base.zone.to_string(), factory);
+        }
+        save
     }
 
     /// 由一组 `(基地规格, 基地实体工厂)` 装配一份初始存档，并自动合并各基地声明的冷启动总仓库存。
@@ -117,13 +160,10 @@ impl RegionSave {
         })
     }
 
-    /// 将存档写入指定磁盘 JSON 文件。
+    /// 将存档以「同目录临时文件写入 + 原子重命名替换」方式持久化到磁盘 JSON 文件。
     pub fn save_to_file(&self, path: &Path) -> Result<(), SimError> {
         let content = self.to_json_pretty(path)?;
-        fs::write(path, content).map_err(|source| SimError::Io {
-            path: path.to_path_buf(),
-            source,
-        })
+        atomic_write_string(path, &content)
     }
 
     /// 按地区内置基地顺序解析并返回全部 `(BaseAreaDef, &BaseFactory)` 列表。
@@ -391,4 +431,46 @@ pub struct FormationSnapshot {
     /// 确定性百分比余数累加器。
     #[serde(default, skip_serializing_if = "is_zero_u64")]
     pub accum: u64,
+}
+
+/// 将文本以「同目录临时文件写入并落盘 + 原子重命名替换」方式写入目标路径，避免半写损坏。
+pub fn atomic_write_string(path: &Path, content: &str) -> Result<(), SimError> {
+    if let Some(parent) = path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent).map_err(|source| SimError::Io {
+            path: parent.to_path_buf(),
+            source,
+        })?;
+    }
+    let seq = ATOMIC_TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let file_name = path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("save.json");
+    let tmp_name = format!(".{file_name}.{}.{seq}.tmp", std::process::id());
+    let tmp_path = path.with_file_name(tmp_name);
+
+    let write_res = (|| -> Result<(), std::io::Error> {
+        let mut file = fs::File::create(&tmp_path)?;
+        std::io::Write::write_all(&mut file, content.as_bytes())?;
+        file.sync_all()?;
+        Ok(())
+    })();
+    if let Err(source) = write_res {
+        let _ = fs::remove_file(&tmp_path);
+        return Err(SimError::Io {
+            path: tmp_path,
+            source,
+        });
+    }
+
+    if let Err(source) = fs::rename(&tmp_path, path) {
+        let _ = fs::remove_file(&tmp_path);
+        return Err(SimError::Io {
+            path: path.to_path_buf(),
+            source,
+        });
+    }
+    Ok(())
 }

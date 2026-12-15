@@ -5,7 +5,10 @@
 
 pub mod cache;
 pub mod error;
+pub mod history;
 pub mod routes;
+pub mod saves;
+pub mod session;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -19,16 +22,20 @@ use tower_http::services::{ServeDir, ServeFile};
 use tower_http::trace::TraceLayer;
 
 use crate::cache::BlueprintCache;
+use crate::saves::SaveStore;
+use crate::session::GameSessionManager;
 
 /// 服务端共享配置态。
 #[derive(Debug)]
 pub struct AppState {
-    /// 可读写数据根目录（内置蓝图位于 `<data_dir>/blueprints/builtin/`，用户蓝图位于 `<data_dir>/blueprints/user/`）。
+    /// 可读写数据根目录（内置蓝图位于 `<data_dir>/blueprints/builtin/`，用户蓝图位于 `<data_dir>/blueprints/user/`，存档位于 `<data_dir>/saves/`）。
     pub data_dir: PathBuf,
     /// 可选的随包只读默认资源目录（打包桌面端等环境用于恢复覆盖本地默认数据）。
     pub bundled_dir: Option<PathBuf>,
     /// 按目录修改指纹缓存的蓝图装配与校验结果。
     pub blueprint_cache: BlueprintCache,
+    /// 实时游戏会话管理器（维护当前活跃世界、2Hz 推演任务与 WebSocket 帧广播）。
+    pub session: GameSessionManager,
 }
 
 impl AppState {
@@ -39,10 +46,12 @@ impl AppState {
 
     /// 以指定数据目录与可选随包资源目录初始化共享服务态。
     pub fn with_bundled_dir(data_dir: PathBuf, bundled_dir: Option<PathBuf>) -> Self {
+        let save_store = SaveStore::new(data_dir.join("saves"));
         Self {
             data_dir,
             bundled_dir,
             blueprint_cache: BlueprintCache::default(),
+            session: GameSessionManager::new(save_store),
         }
     }
 
@@ -59,6 +68,16 @@ impl AppState {
     /// 返回用户蓝图目录路径（`<data_dir>/blueprints/user`）。
     pub fn user_blueprints_dir(&self) -> PathBuf {
         self.blueprints_dir().join("user")
+    }
+
+    /// 返回本地多存档目录路径（`<data_dir>/saves`）。
+    pub fn saves_dir(&self) -> PathBuf {
+        self.data_dir.join("saves")
+    }
+
+    /// 构造绑定当前数据目录的本地多存档读写器。
+    pub fn save_store(&self) -> SaveStore {
+        SaveStore::new(self.saves_dir())
     }
 
     /// 当配置了有效且不同于 `data_dir` 的随包资源目录时返回其路径，避免开发态自我覆盖。
@@ -118,6 +137,7 @@ pub fn build_router_with_web(state: AppState, web_dir: Option<PathBuf>) -> Route
             Method::GET,
             Method::POST,
             Method::PUT,
+            Method::PATCH,
             Method::DELETE,
             Method::OPTIONS,
         ])
