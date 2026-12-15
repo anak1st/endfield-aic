@@ -7,13 +7,14 @@ use aic_data::{
     PortFlow, PortKind, RangeEffect, RecipeId, WarehouseRole,
 };
 
+use crate::SimError;
 use crate::compiler::schema::{CompiledDevice, CompiledPort, DeviceBehavior, Endpoint};
 use crate::compiler::wiring::BaseWireContext;
 use crate::factory::{
     BuildingPlacement, WorldRect, range_matches_footprint, range_world_rect, rotate_footprint,
     rotate_point,
 };
-use crate::world::TICKS_PER_SEC;
+use crate::world::{SlotLimit, TICKS_PER_SEC};
 
 /// 编译单个非物流功能件建筑：展开物理端口、判定供电覆盖并生成设备行为原型。
 #[allow(clippy::too_many_arguments)]
@@ -25,7 +26,7 @@ pub(super) fn compile_device(
     power_ranges: &[(WorldRect, aic_data::RangeMatch)],
     devices: &mut Vec<CompiledDevice>,
     ctx: &mut BaseWireContext,
-) {
+) -> Result<(), SimError> {
     let dev_idx = devices.len();
     let [x0, y0] = placement.pos;
 
@@ -84,7 +85,7 @@ pub(super) fn compile_device(
 
     // 3. 按建筑原型构建运行态行为，并收集空间场/暗管索引供后续绑定。
     let behavior =
-        compile_device_behavior(dev_idx, placement, def, mode, fw, fh, in_power_range, ctx);
+        compile_device_behavior(dev_idx, placement, def, mode, fw, fh, in_power_range, ctx)?;
     let initial_items: Vec<(ItemId, u32)> = placement
         .initial_items
         .iter()
@@ -103,6 +104,7 @@ pub(super) fn compile_device(
         ports,
         behavior,
     });
+    Ok(())
 }
 
 /// 根据建筑静态原型确定协议储存箱或流体/气体储罐可接收的物品物态。
@@ -133,8 +135,8 @@ fn compile_device_behavior(
     fh: u16,
     in_power_range: bool,
     ctx: &mut BaseWireContext,
-) -> DeviceBehavior {
-    match def.role {
+) -> Result<DeviceBehavior, SimError> {
+    let behavior = match def.role {
         BuildingRole::Warehouse(WarehouseRole::Unloader) => {
             DeviceBehavior::WarehouseUnloader { item: b.item }
         }
@@ -243,14 +245,18 @@ fn compile_device_behavior(
                     .map(usize::from),
             }
         }
-        BuildingRole::Machine { slot_cap } => {
+        BuildingRole::Machine { slot_cap, .. } => {
             let candidate_recipes = recipes_for_device(b.kind, mode);
             if candidate_recipes.is_empty() {
                 DeviceBehavior::Passive
             } else {
+                let slot_layout =
+                    def.machine_slot_layout(mode)
+                        .ok_or(SimError::MissingMachineSlotLayout {
+                            building: def.id,
+                            mode,
+                        })?;
                 let accepted_inputs = input_whitelist(&candidate_recipes);
-                let (max_solid_input_slots, max_fluid_input_slots, max_output_slots) =
-                    derive_machine_slot_limits(&candidate_recipes);
                 let activation = candidate_recipes.iter().find_map(|&rid| {
                     let r = CATALOG.recipe(rid);
                     r.activation_inputs.first().map(|a| {
@@ -265,13 +271,13 @@ fn compile_device_behavior(
                     activation,
                     covering_emitters: Vec::new(),
                     slot_cap,
-                    max_solid_input_slots,
-                    max_fluid_input_slots,
-                    max_output_slots,
+                    input_slots: SlotLimit::Separate(slot_layout.input),
+                    output_slots: SlotLimit::Separate(slot_layout.output),
                 }
             }
         }
-    }
+    };
+    Ok(behavior)
 }
 
 /// 查询设备在指定运行模式下可自动执行的常规/发电配方列表。
@@ -312,42 +318,6 @@ fn maintenance_recipes_for_device(kind: BuildingId, mode: BuildingMode) -> Vec<R
         })
         .map(|r| r.id)
         .collect()
-}
-
-/// 根据设备当前运行模式下的候选配方集，推导真实的固态输入槽数、流体/气体输入槽数与输出槽数。
-fn derive_machine_slot_limits(recipes: &[RecipeId]) -> (usize, usize, usize) {
-    let mut max_solid_in = 0usize;
-    let mut max_fluid_in = 0usize;
-    let mut max_out = 0usize;
-
-    for &rid in recipes {
-        let r = CATALOG.recipe(rid);
-        let solid_in = r
-            .inputs
-            .iter()
-            .filter(|i| CATALOG.item(i.item).form.is_solid())
-            .count();
-        let fluid_in = r.inputs.len().saturating_sub(solid_in);
-        max_solid_in = max_solid_in.max(solid_in);
-        max_fluid_in = max_fluid_in.max(fluid_in);
-
-        let mut distinct_out = Vec::new();
-        for o in r.outputs {
-            if !distinct_out.contains(&o.item) {
-                distinct_out.push(o.item);
-            }
-        }
-        for branch in aic_data::discrete_output_branches(rid) {
-            for o in branch.outputs {
-                if !distinct_out.contains(&o.item) {
-                    distinct_out.push(o.item);
-                }
-            }
-        }
-        max_out = max_out.max(distinct_out.len());
-    }
-
-    (max_solid_in, max_fluid_in, max_out)
 }
 
 /// 根据候选配方列表汇总允许送入设备的原料白名单位图。

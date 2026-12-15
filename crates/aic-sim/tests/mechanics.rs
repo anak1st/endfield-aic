@@ -1722,35 +1722,44 @@ fn machine_mode_slot_limits_and_thermal_bank_single_fuel_slot() {
             .expect("编译测试工厂应成功"),
     );
 
-    // 1. 核对按模式推导的真实输入/输出槽数
+    // 1. 核对静态数据按模式声明的输入/输出槽位布局
     match &compiled.devices[0].behavior {
         aic_sim::compiler::DeviceBehavior::Machine {
-            max_solid_input_slots,
-            max_fluid_input_slots,
-            max_output_slots,
+            input_slots,
+            output_slots,
             slot_cap,
             ..
         } => {
             assert_eq!(*slot_cap, 50);
             assert_eq!(
-                *max_solid_input_slots, 1,
+                *input_slots,
+                aic_sim::world::SlotLimit::Separate(aic_data::SlotCounts::new(1, 0)),
                 "精炼炉基础模式只有 1 个固态输入槽"
             );
-            assert_eq!(*max_fluid_input_slots, 0, "精炼炉基础模式无流体输入槽");
-            assert_eq!(*max_output_slots, 1, "精炼炉基础模式只有 1 个输出槽");
+            assert_eq!(
+                *output_slots,
+                aic_sim::world::SlotLimit::Separate(aic_data::SlotCounts::new(1, 0)),
+                "精炼炉基础模式只有 1 个固态输出槽"
+            );
         }
         other => panic!("预期 Machine，实际：{other:?}"),
     }
     match &compiled.devices[1].behavior {
         aic_sim::compiler::DeviceBehavior::Machine {
-            max_solid_input_slots,
-            max_fluid_input_slots,
-            max_output_slots,
+            input_slots,
+            output_slots,
             ..
         } => {
-            assert_eq!(*max_solid_input_slots, 1, "精炼炉液体模式有 1 个固态输入槽");
-            assert_eq!(*max_fluid_input_slots, 1, "精炼炉液体模式有 1 个流体输入槽");
-            assert_eq!(*max_output_slots, 2, "精炼炉液体模式有 2 个输出槽");
+            assert_eq!(
+                *input_slots,
+                aic_sim::world::SlotLimit::Separate(aic_data::SlotCounts::new(1, 1)),
+                "精炼炉液体模式有 1 个固态输入槽 + 1 个流体输入槽"
+            );
+            assert_eq!(
+                *output_slots,
+                aic_sim::world::SlotLimit::Separate(aic_data::SlotCounts::new(1, 1)),
+                "精炼炉液体模式有 1 个固态输出槽 + 1 个流体输出槽"
+            );
         }
         other => panic!("预期 Machine，实际：{other:?}"),
     }
@@ -1765,21 +1774,22 @@ fn machine_mode_slot_limits_and_thermal_bank_single_fuel_slot() {
 
     // 3. 天有洪炉（1 固态 + 1 液态输入槽）：固态与液态互不抢槽，单种上限均严格为 50
     let mut buf = aic_sim::world::ItemBuffer::default();
-    assert!(buf.try_add_typed(ItemId::Carbon, 50, 50, 1, 1));
+    let slots = aic_sim::world::SlotLimit::Separate(aic_data::SlotCounts::new(1, 1));
+    assert!(buf.try_add(ItemId::Carbon, 50, 50, slots));
     assert!(
-        !buf.try_add_typed(ItemId::Carbon, 1, 50, 1, 1),
+        !buf.try_add(ItemId::Carbon, 1, 50, slots),
         "同种物品上限应严格为 50"
     );
     assert!(
-        !buf.try_add_typed(ItemId::CarbonStabilized, 1, 50, 1, 1),
+        !buf.try_add(ItemId::CarbonStabilized, 1, 50, slots),
         "仅 1 个固态槽时不得装入第二种固态原料"
     );
     assert!(
-        buf.try_add_typed(ItemId::WaterClean, 50, 50, 1, 1),
+        buf.try_add(ItemId::WaterClean, 50, 50, slots),
         "液态槽应独立容纳 50 清水"
     );
     assert!(
-        !buf.try_add_typed(ItemId::WaterClean, 1, 50, 1, 1),
+        !buf.try_add(ItemId::WaterClean, 1, 50, slots),
         "液态单槽上限同样为 50"
     );
 }

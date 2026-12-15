@@ -6,8 +6,8 @@
 use std::collections::HashSet;
 
 use crate::{
-    BuildingId, CATALOG, FORMATION_RULES, FormationPhase, ItemId, PortFlow, RecipeId, RecipeKind,
-    RegionId, WarehouseBusSpec, buildings, recipes,
+    BuildingId, BuildingRole, CATALOG, FORMATION_RULES, FormationPhase, ItemId, PortFlow, RecipeId,
+    RecipeKind, RegionId, WarehouseBusSpec, buildings, recipes,
 };
 
 /// 校验所有 ItemId 枚举项与 ITEM_GROUPS 表一一对应且无重复。
@@ -562,4 +562,112 @@ fn schema_helper_methods_enforce_domain_invariants() {
     assert_eq!(eq.ratio_pct_for_layers(1), 40);
     assert_eq!(eq.ratio_pct_for_layers(2), 80);
     assert_eq!(eq.ratio_pct_for_layers(5), 80);
+}
+
+/// 校验每个常规生产设备的槽位布局与其模式下的全部候选配方精确对应。
+#[test]
+fn machine_slot_layouts_match_all_mode_recipes() {
+    for def in CATALOG.buildings() {
+        let BuildingRole::Machine { slot_layouts, .. } = def.role else {
+            continue;
+        };
+        let mut seen_modes = HashSet::new();
+        for layout in slot_layouts {
+            assert!(
+                def.modes.contains(&layout.mode),
+                "建筑 {:?} 为未支持的模式 {:?} 声明了槽位布局",
+                def.id,
+                layout.mode
+            );
+            assert!(
+                seen_modes.insert(layout.mode),
+                "建筑 {:?} 的运行模式 {:?} 重复声明了槽位布局",
+                def.id,
+                layout.mode
+            );
+        }
+
+        for &mode in def.modes {
+            let recipes: Vec<_> = CATALOG
+                .recipes()
+                .filter(|r| {
+                    r.buildings.contains(&def.id)
+                        && r.building_mode.is_none_or(|req| req == mode)
+                        && !r.kind.is_extraction()
+                        && !r.kind.is_formation()
+                        && !r.kind.is_environment_maintenance()
+                })
+                .collect();
+            if recipes.is_empty() {
+                continue;
+            }
+            let layout = def.machine_slot_layout(mode).unwrap_or_else(|| {
+                panic!(
+                    "建筑 {:?} 的运行模式 {:?} 有配方但缺少槽位布局",
+                    def.id, mode
+                )
+            });
+            let mut max_solid_inputs = 0u8;
+            let mut max_fluid_inputs = 0u8;
+            let mut max_solid_outputs = 0u8;
+            let mut max_fluid_outputs = 0u8;
+            for recipe in recipes {
+                let mut solid_inputs = HashSet::new();
+                let mut fluid_inputs = HashSet::new();
+                for input in recipe.inputs {
+                    if CATALOG.item(input.item).form.is_solid() {
+                        solid_inputs.insert(input.item);
+                    } else {
+                        fluid_inputs.insert(input.item);
+                    }
+                }
+                let mut solid_outputs = HashSet::new();
+                let mut fluid_outputs = HashSet::new();
+                for output in recipe.outputs {
+                    if CATALOG.item(output.item).form.is_solid() {
+                        solid_outputs.insert(output.item);
+                    } else {
+                        fluid_outputs.insert(output.item);
+                    }
+                }
+                let counts = [
+                    solid_inputs.len() as u8,
+                    fluid_inputs.len() as u8,
+                    solid_outputs.len() as u8,
+                    fluid_outputs.len() as u8,
+                ];
+                max_solid_inputs = max_solid_inputs.max(counts[0]);
+                max_fluid_inputs = max_fluid_inputs.max(counts[1]);
+                max_solid_outputs = max_solid_outputs.max(counts[2]);
+                max_fluid_outputs = max_fluid_outputs.max(counts[3]);
+                assert!(
+                    counts[0] <= layout.input.solid
+                        && counts[1] <= layout.input.fluid
+                        && counts[2] <= layout.output.solid
+                        && counts[3] <= layout.output.fluid,
+                    "建筑 {:?} 的模式 {:?} 下配方「{}」所需槽位 {counts:?} 超出布局",
+                    def.id,
+                    mode,
+                    recipe.name
+                );
+            }
+            assert_eq!(
+                (
+                    layout.input.solid,
+                    layout.input.fluid,
+                    layout.output.solid,
+                    layout.output.fluid
+                ),
+                (
+                    max_solid_inputs,
+                    max_fluid_inputs,
+                    max_solid_outputs,
+                    max_fluid_outputs
+                ),
+                "建筑 {:?} 的模式 {:?} 槽位布局应与该模式全部配方精确对应",
+                def.id,
+                mode
+            );
+        }
+    }
 }

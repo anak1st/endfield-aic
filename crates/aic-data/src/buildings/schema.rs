@@ -310,8 +310,55 @@ pub enum WarehouseRole {
     RebuildingSupply,
 }
 
-/// 建筑的核心功能原型。
+/// 按物态分开的独立槽位数（液态与气态共用流态槽位）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct SlotCounts {
+    /// 固态物品槽位数。
+    pub solid: u8,
+    /// 液态或气态物品共享的槽位数。
+    pub fluid: u8,
+}
+
+impl SlotCounts {
+    /// 构造一组按物态分开的槽位数。
+    pub const fn new(solid: u8, fluid: u8) -> Self {
+        Self { solid, fluid }
+    }
+}
+
+/// 常规生产设备在某一运行模式下的输入/输出槽位布局。
+///
+/// 同设备同模式的全部配方共用这套槽位：每个槽位只放一种物品，
+/// 单槽堆叠上限统一由 `BuildingRole::Machine::slot_cap` 声明。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct MachineSlotLayout {
+    /// 对应的设备运行模式。
+    pub mode: BuildingMode,
+    /// 原料输入槽位。
+    pub input: SlotCounts,
+    /// 产物输出槽位。
+    pub output: SlotCounts,
+}
+
+impl MachineSlotLayout {
+    /// 构造一条运行模式的槽位布局。
+    pub const fn new(
+        mode: BuildingMode,
+        solid_inputs: u8,
+        fluid_inputs: u8,
+        solid_outputs: u8,
+        fluid_outputs: u8,
+    ) -> Self {
+        Self {
+            mode,
+            input: SlotCounts::new(solid_inputs, fluid_inputs),
+            output: SlotCounts::new(solid_outputs, fluid_outputs),
+        }
+    }
+}
+
+/// 建筑的核心功能原型。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BuildingRole {
     /// 纯结构或基建设施，不参与物品搬运。
@@ -323,10 +370,12 @@ pub enum BuildingRole {
         /// 具体功能件类型。
         kind: LogisticsKind,
     },
-    /// 常规单通道生产设备，拥有独立输入与输出缓存（具体输入/输出槽数按当前运行模式下的配方结构推导）。
+    /// 常规单通道生产设备，拥有独立输入与输出缓存，槽位按运行模式随建筑数据声明。
     Machine {
         /// 单格缓存最大堆叠数（固态、液态、气态均按此上限堆叠；激活口独立按并发通道计速不堆叠）。
         slot_cap: u32,
+        /// 各运行模式的输入/输出槽位布局。
+        slot_layouts: &'static [MachineSlotLayout],
     },
     /// 共享缓存多通道反应设备，可并发执行多条配方并在达到阻塞通道阈值时清槽。
     Reactor {
@@ -397,6 +446,17 @@ impl BuildingDef {
     /// 返回设备的默认运行模式（即支持列表首项）。
     pub const fn default_mode(&self) -> BuildingMode {
         self.modes[0]
+    }
+
+    /// 查询常规生产设备在指定运行模式下的槽位布局。
+    pub fn machine_slot_layout(&self, mode: BuildingMode) -> Option<MachineSlotLayout> {
+        match self.role {
+            BuildingRole::Machine { slot_layouts, .. } => slot_layouts
+                .iter()
+                .copied()
+                .find(|layout| layout.mode == mode),
+            _ => None,
+        }
     }
 
     /// 额定耗电功率（W）。

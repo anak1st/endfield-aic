@@ -86,6 +86,15 @@ pub enum SimError {
         mode: BuildingMode,
     },
 
+    /// 常规生产设备的运行模式缺少槽位布局声明。
+    #[error("建筑 {building:?} 的运行模式 {mode:?} 缺少槽位布局声明")]
+    MissingMachineSlotLayout {
+        /// 缺少槽位布局的建筑标识。
+        building: BuildingId,
+        /// 缺少槽位布局的运行模式。
+        mode: BuildingMode,
+    },
+
     /// 物流折线非正交或缺少拐点。
     #[error("基地 {zone} 中第 {index} 条{kind}路径非法：{reason}")]
     InvalidPath {

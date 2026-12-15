@@ -7,6 +7,7 @@ use aic_data::{CATALOG, ItemId, discrete_output_branches};
 use crate::compiler::DeviceBehavior;
 use crate::world::{
     CONDUIT_BUFFER_CAP, MAX_COLD_START_BLACKOUT_TICKS, PERIOD_10S_TICKS, PowerMode, SimWorld,
+    SlotLimit,
 };
 
 /// 执行前置结算：电网校验、资源补给、暗管传输、物流冷却刷新、配方到期结算与反应池阻塞清槽。
@@ -90,18 +91,23 @@ fn transfer_conduits(world: &mut SimWorld, measure: bool) {
             let current = world.devices[dev_idx].inputs.count(item);
             let want = max_in.min(CONDUIT_BUFFER_CAP.saturating_sub(current));
             if want == 0
-                || !world.devices[dev_idx]
-                    .inputs
-                    .can_add_single(item, 1, CONDUIT_BUFFER_CAP)
+                || !world.devices[dev_idx].inputs.can_add(
+                    item,
+                    1,
+                    CONDUIT_BUFFER_CAP,
+                    SlotLimit::single(),
+                )
             {
                 continue;
             }
             let granted = take_external_resource(world, item, want);
             if granted > 0 {
-                let added =
-                    world.devices[dev_idx]
-                        .inputs
-                        .try_add_single(item, granted, CONDUIT_BUFFER_CAP);
+                let added = world.devices[dev_idx].inputs.try_add(
+                    item,
+                    granted,
+                    CONDUIT_BUFFER_CAP,
+                    SlotLimit::single(),
+                );
                 debug_assert!(added, "外部供料已预检容量却写入失败");
                 if added && measure {
                     let idx = item.index();
@@ -121,18 +127,21 @@ fn transfer_conduits(world: &mut SimWorld, measure: bool) {
                 .iter()
                 .find(|&&(it, c)| {
                     c > 0
-                        && world.devices[link.outlet_device].inputs.can_add_single(
+                        && world.devices[link.outlet_device].inputs.can_add(
                             it,
                             1,
                             CONDUIT_BUFFER_CAP,
+                            SlotLimit::single(),
                         )
                 })
                 .map(|&(it, _)| it);
             let Some(item) = candidate else { break };
-            if world.devices[link.outlet_device]
-                .inputs
-                .try_add_single(item, 1, CONDUIT_BUFFER_CAP)
-            {
+            if world.devices[link.outlet_device].inputs.try_add(
+                item,
+                1,
+                CONDUIT_BUFFER_CAP,
+                SlotLimit::single(),
+            ) {
                 world.devices[link.inlet_device].inputs.remove(item, 1);
                 moved += 1;
             } else {
@@ -246,22 +255,20 @@ fn advance_and_settle_devices(world: &mut SimWorld, measure: bool) {
             match &dev.behavior {
                 DeviceBehavior::Machine {
                     slot_cap,
-                    max_output_slots,
+                    output_slots,
                     ..
                 } => {
                     let outputs: Vec<(ItemId, u32)> = resolved_outputs
                         .iter()
                         .map(|o| (o.item, o.amount.round() as u32))
                         .collect();
-                    let can_fit = st
-                        .outputs
-                        .can_add_all(&outputs, *slot_cap, *max_output_slots);
+                    let can_fit = st.outputs.can_add_all(&outputs, *slot_cap, *output_slots);
                     if can_fit {
                         for &(item, amt) in &outputs {
                             if amt == 0 {
                                 continue;
                             }
-                            let added = st.outputs.try_add(item, amt, *slot_cap, *max_output_slots);
+                            let added = st.outputs.try_add(item, amt, *slot_cap, *output_slots);
                             debug_assert!(added, "机器产物已预检槽位却写入失败");
                             if added && measure {
                                 world.metrics.produced[item.index()] += amt as u64;
@@ -284,13 +291,14 @@ fn advance_and_settle_devices(world: &mut SimWorld, measure: bool) {
                         .iter()
                         .map(|o| (o.item, o.amount.round() as u32))
                         .collect();
-                    let can_fit = st.inputs.can_add_all(&outputs, *slot_cap, *max_channels);
+                    let limit = SlotLimit::Shared(*max_channels);
+                    let can_fit = st.inputs.can_add_all(&outputs, *slot_cap, limit);
                     if can_fit {
                         for &(item, amt) in &outputs {
                             if amt == 0 {
                                 continue;
                             }
-                            let added = st.inputs.try_add(item, amt, *slot_cap, *max_channels);
+                            let added = st.inputs.try_add(item, amt, *slot_cap, limit);
                             debug_assert!(added, "反应釜产物已预检槽位却写入失败");
                             if added && measure {
                                 world.metrics.produced[item.index()] += amt as u64;

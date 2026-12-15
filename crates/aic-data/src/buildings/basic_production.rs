@@ -1,10 +1,11 @@
 use crate::buildings::PlacementScope;
 use crate::buildings::presets::{
-    LAYER_GROUND, MODES_LIQUID_GAS, MODES_NORMAL, MODES_NORMAL_GAS, MODES_NORMAL_LIQUID,
-    ROLE_MACHINE, belt_in, belt_out, pipe_in, pipe_in_mode, pipe_out_mode,
+    LAYER_GROUND, MODES_LIQUID_GAS, MODES_NORMAL, MODES_NORMAL_GAS, MODES_NORMAL_LIQUID, belt_in,
+    belt_out, machine_role, pipe_in, pipe_in_mode, pipe_out_mode,
 };
 use crate::buildings::{
-    BuildingCategory, BuildingDef, BuildingId, BuildingMode, PortDef, PowerProfile,
+    BuildingCategory, BuildingDef, BuildingId, BuildingMode, MachineSlotLayout, PortDef,
+    PowerProfile,
 };
 use crate::common::{Direction, GameVersion};
 
@@ -83,7 +84,10 @@ pub const BASIC_PRODUCTION_BUILDINGS: &[BuildingDef] = &[
         height: 3,
         power: PowerProfile::Consumer { demand_w: 5 },
         layer: LAYER_GROUND,
-        role: ROLE_MACHINE,
+        role: machine_role(&[
+            MachineSlotLayout::new(BuildingMode::Normal, 1, 0, 1, 0),
+            MachineSlotLayout::new(BuildingMode::Liquid, 1, 1, 1, 1),
+        ]),
         placement: PlacementScope::Base,
         ports: PORTS_3X3_REFINING,
         ranges: &[],
@@ -98,7 +102,7 @@ pub const BASIC_PRODUCTION_BUILDINGS: &[BuildingDef] = &[
         height: 3,
         power: PowerProfile::Consumer { demand_w: 5 },
         layer: LAYER_GROUND,
-        role: ROLE_MACHINE,
+        role: machine_role(&[MachineSlotLayout::new(BuildingMode::Normal, 1, 0, 1, 0)]),
         placement: PlacementScope::Base,
         ports: PORTS_3X3_BELT_IO,
         ranges: &[],
@@ -113,7 +117,7 @@ pub const BASIC_PRODUCTION_BUILDINGS: &[BuildingDef] = &[
         height: 3,
         power: PowerProfile::Consumer { demand_w: 20 },
         layer: LAYER_GROUND,
-        role: ROLE_MACHINE,
+        role: machine_role(&[MachineSlotLayout::new(BuildingMode::Normal, 1, 0, 1, 0)]),
         placement: PlacementScope::Base,
         ports: PORTS_3X3_BELT_IO,
         ranges: &[],
@@ -128,7 +132,10 @@ pub const BASIC_PRODUCTION_BUILDINGS: &[BuildingDef] = &[
         height: 3,
         power: PowerProfile::Consumer { demand_w: 10 },
         layer: LAYER_GROUND,
-        role: ROLE_MACHINE,
+        role: machine_role(&[
+            MachineSlotLayout::new(BuildingMode::Normal, 1, 0, 1, 0),
+            MachineSlotLayout::new(BuildingMode::Gas, 1, 1, 1, 0),
+        ]),
         placement: PlacementScope::Base,
         ports: PORTS_3X3_MOULDING,
         ranges: &[],
@@ -143,7 +150,7 @@ pub const BASIC_PRODUCTION_BUILDINGS: &[BuildingDef] = &[
         height: 5,
         power: PowerProfile::Consumer { demand_w: 10 },
         layer: LAYER_GROUND,
-        role: ROLE_MACHINE,
+        role: machine_role(&[MachineSlotLayout::new(BuildingMode::Normal, 1, 0, 1, 0)]),
         placement: PlacementScope::Base,
         ports: PORTS_5X5_BELT_IO,
         ranges: &[],
@@ -158,7 +165,10 @@ pub const BASIC_PRODUCTION_BUILDINGS: &[BuildingDef] = &[
         height: 5,
         power: PowerProfile::Consumer { demand_w: 20 },
         layer: LAYER_GROUND,
-        role: ROLE_MACHINE,
+        role: machine_role(&[
+            MachineSlotLayout::new(BuildingMode::Normal, 1, 0, 1, 0),
+            MachineSlotLayout::new(BuildingMode::Liquid, 1, 1, 1, 0),
+        ]),
         placement: PlacementScope::Base,
         ports: PORTS_5X5_PLANTING,
         ranges: &[],
@@ -173,7 +183,10 @@ pub const BASIC_PRODUCTION_BUILDINGS: &[BuildingDef] = &[
         height: 3,
         power: PowerProfile::Consumer { demand_w: 50 },
         layer: LAYER_GROUND,
-        role: ROLE_MACHINE,
+        role: machine_role(&[
+            MachineSlotLayout::new(BuildingMode::Liquid, 0, 1, 0, 0),
+            MachineSlotLayout::new(BuildingMode::Gas, 0, 1, 0, 0),
+        ]),
         placement: PlacementScope::Base,
         ports: PORTS_3X3_PIPE_IN_WEST,
         ranges: &[],

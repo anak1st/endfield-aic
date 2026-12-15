@@ -49,3 +49,14 @@
 - [ ] **`aic-planner` 求解与展示解耦**：拆分纯数值 `PlanSolution`、类型化 `TreeDraft` 与中文 presenter，`EffectiveRules::build` 与 `single_pass` 拆为显式阶段，拆分 `GraphNodeKind::ExternalOrUnmet`
 - [ ] **`aic-blueprint` 与 `aic-data` 局部清理**：`capture` 改用 `Rect`、`StampOptions` 收敛为策略枚举；为 `aic-data` 配方表提供默认值构造辅助减少样板字段
 - [ ] **测试夹具复用**：抽取共享建筑构造 builder 与类型化断言，减少 `mechanics.rs` 等大测试文件里的重复字面量与中文文案耦合
+
+---
+
+## 四、接续 agy 会话的遗留与实机核对（2026-12-15）
+
+> agy 会话在 17:02 检查门禁时被中断；其未完成的评审建议已并入本文第二、三节，以下是接续核对时新增的记录。
+
+- [ ] **设备槽位数据的实机核对**：`MachineSlotLayout` 当前按「同设备同模式在全部配方中所需的最大槽位数」落表。参考仓库 `IndustrialPlanner` 的显式 `storageSlotGroups` 有两处与此不一致——提纯机气体模式参考为 2 个气体输出槽（配方只需 1 个）、气体反应炉参考为 1 个气体输出槽（本仓期望配方同时产出清/浊两种气体，需要 2 个）。暂按用户确认的「以配方推导为准」执行，后续实机核对。
+- [ ] **给水器与拆解机的配方/槽位补全**：`fluid_dumper` 与 `dismantling_unit` 当前没有任何 `Machine` 候选配方，编译后落为 `Passive`，槽位布局为空。需补实机配方和槽位布局，不能先填占位配方来兜底。
+- [ ] **反应池槽位与并发通道拆分**：`DeviceBehavior::Reactor` 仍以 `max_channels` 同时表达共享缓冲槽数与最大并发配方通道数（反应池 5、扩容反应池 8）；两者是否相等需按实机规则核对后再拆字段。
+- [ ] **槽位过滤器升级**：当前槽位布局只用 `solid` / `fluid` 两档计数，不表达单槽物品过滤（液/气分槽、白名单槽等）。若后续实机数据出现同模式下的过滤差异，再升级为带过滤域的槽位组模型。

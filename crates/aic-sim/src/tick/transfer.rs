@@ -3,7 +3,9 @@
 use aic_data::{CATALOG, ItemId, PortFlow, PortKind};
 
 use crate::compiler::{ChannelKind, DeviceBehavior, Endpoint, TransferAction};
-use crate::world::{ACTIVATION_BUFFER_CAP, CONDUIT_BUFFER_CAP, FullWarehousePolicy, SimWorld};
+use crate::world::{
+    ACTIVATION_BUFFER_CAP, CONDUIT_BUFFER_CAP, FullWarehousePolicy, SimWorld, SlotLimit,
+};
 
 /// 按预编译的逆拓扑推拉分层调度表执行单拍全网物流搬运。
 ///
@@ -401,9 +403,12 @@ fn deliver_device(world: &mut SimWorld, dev_idx: usize, port_idx: usize, item: I
                 }
                 true
             } else {
-                world.devices[dev_idx]
-                    .inputs
-                    .try_add_single(item, 1, CONDUIT_BUFFER_CAP)
+                world.devices[dev_idx].inputs.try_add(
+                    item,
+                    1,
+                    CONDUIT_BUFFER_CAP,
+                    SlotLimit::single(),
+                )
             }
         }
         DeviceBehavior::EnvironmentEmitter {
@@ -421,9 +426,12 @@ fn deliver_device(world: &mut SimWorld, dev_idx: usize, port_idx: usize, item: I
             };
             accepted_gases[item.index()]
                 && matches_active
-                && world.devices[dev_idx]
-                    .activation
-                    .try_add_single(item, 1, ACTIVATION_BUFFER_CAP)
+                && world.devices[dev_idx].activation.try_add(
+                    item,
+                    1,
+                    ACTIVATION_BUFFER_CAP,
+                    SlotLimit::single(),
+                )
         }
         DeviceBehavior::ThermalGenerator {
             accepted_fuels,
@@ -433,7 +441,7 @@ fn deliver_device(world: &mut SimWorld, dev_idx: usize, port_idx: usize, item: I
             accepted_fuels[item.index()]
                 && world.devices[dev_idx]
                     .inputs
-                    .try_add_single(item, 1, *slot_cap)
+                    .try_add(item, 1, *slot_cap, SlotLimit::single())
         }
         DeviceBehavior::Reactor {
             accepted_pipe_inputs,
@@ -446,34 +454,33 @@ fn deliver_device(world: &mut SimWorld, dev_idx: usize, port_idx: usize, item: I
                 PortKind::Pipe => accepted_pipe_inputs[item.index()],
             };
             valid
-                && world.devices[dev_idx]
-                    .inputs
-                    .try_add(item, 1, *slot_cap, *max_channels)
+                && world.devices[dev_idx].inputs.try_add(
+                    item,
+                    1,
+                    *slot_cap,
+                    SlotLimit::Shared(*max_channels),
+                )
         }
         DeviceBehavior::Machine {
             accepted_inputs,
             activation,
             slot_cap,
-            max_solid_input_slots,
-            max_fluid_input_slots,
+            input_slots,
             ..
         } => {
             if port.flow == PortFlow::ActivationInput {
                 activation.is_some_and(|(act_item, _)| act_item == item)
-                    && world.devices[dev_idx].activation.try_add_single(
+                    && world.devices[dev_idx].activation.try_add(
                         item,
                         1,
                         ACTIVATION_BUFFER_CAP,
+                        SlotLimit::single(),
                     )
             } else {
                 accepted_inputs[item.index()]
-                    && world.devices[dev_idx].inputs.try_add_typed(
-                        item,
-                        1,
-                        *slot_cap,
-                        *max_solid_input_slots,
-                        *max_fluid_input_slots,
-                    )
+                    && world.devices[dev_idx]
+                        .inputs
+                        .try_add(item, 1, *slot_cap, *input_slots)
             }
         }
         _ => false,

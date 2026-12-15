@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use aic_data::{BuildingId, CATALOG, EnvironmentEmission, ItemId, RecipeId, RegionDef};
+use aic_data::{BuildingId, CATALOG, EnvironmentEmission, ItemId, RecipeId, RegionDef, SlotCounts};
 
 use crate::compiler::{CompiledRegion, DeviceBehavior};
 use crate::factory::BaseFactory;
@@ -122,6 +122,51 @@ pub struct ActiveChannel {
     pub output_branch: Option<u8>,
 }
 
+/// 缓存槽位容量约束。
+///
+/// `Shared` 是全部物态共享的槽位池（反应池等）；`Separate` 按物态分池计数（常规生产设备）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SlotLimit {
+    /// 所有物态共享同一个槽位池。
+    Shared(usize),
+    /// 固态与流态（液态/气态）各自独立计数。
+    Separate(SlotCounts),
+}
+
+impl SlotLimit {
+    /// 固定单槽：只容纳一种物品。
+    pub const fn single() -> Self {
+        Self::Shared(1)
+    }
+
+    /// 统计缓存中与 `item` 同池的已用槽位数。
+    fn used_by(self, buffer: &ItemBuffer, item: ItemId) -> usize {
+        match self {
+            Self::Shared(_) => buffer.slots.len(),
+            Self::Separate(_) => {
+                let is_solid = CATALOG.item(item).form.is_solid();
+                buffer
+                    .slots
+                    .iter()
+                    .filter(|(id, _)| CATALOG.item(*id).form.is_solid() == is_solid)
+                    .count()
+            }
+        }
+    }
+
+    /// 与 `item` 同池的槽位上限。
+    fn limit_for(self, item: ItemId) -> usize {
+        match self {
+            Self::Shared(limit) => limit,
+            Self::Separate(counts) => usize::from(if CATALOG.item(item).form.is_solid() {
+                counts.solid
+            } else {
+                counts.fluid
+            }),
+        }
+    }
+}
+
 /// 紧凑多槽物品存储（零哈希查找热路径操作）。
 #[derive(Debug, Clone, Default)]
 pub struct ItemBuffer {
@@ -143,27 +188,21 @@ impl ItemBuffer {
         self.slots.iter().map(|&(_, c)| c).sum()
     }
 
-    /// 预检单种物品能否按 `(cap_per_item, max_distinct)` 约束写入。
-    pub fn can_add(
-        &self,
-        item: ItemId,
-        amount: u32,
-        cap_per_item: u32,
-        max_distinct: usize,
-    ) -> bool {
+    /// 预检单种物品能否按“单槽堆叠上限 + 槽位约束”写入。
+    pub fn can_add(&self, item: ItemId, amount: u32, cap_per_item: u32, limit: SlotLimit) -> bool {
         if let Some(&(_, c)) = self.slots.iter().find(|(id, _)| *id == item) {
             c.saturating_add(amount) <= cap_per_item
         } else {
-            self.slots.len() < max_distinct && amount <= cap_per_item
+            limit.used_by(self, item) < limit.limit_for(item) && amount <= cap_per_item
         }
     }
 
-    /// 预检一批产出能否同时写入（完整校验每种物品堆叠上限与新增槽位总数，避免半途丢料）。
+    /// 预检一批产出能否同时写入（完整校验每种物品堆叠上限与新增槽位占用，避免半途丢料）。
     pub fn can_add_all(
         &self,
         items: &[(ItemId, u32)],
         cap_per_item: u32,
-        max_distinct: usize,
+        limit: SlotLimit,
     ) -> bool {
         let mut added: Vec<(ItemId, u32)> = Vec::with_capacity(items.len());
         for &(item, amt) in items {
@@ -176,88 +215,57 @@ impl ItemBuffer {
                 added.push((item, amt));
             }
         }
-        let mut new_distinct = 0usize;
-        for (item, amt) in added {
-            let cur = self.count(item);
+        let mut new_items = Vec::new();
+        for (item, amt) in &added {
+            let cur = self.count(*item);
+            if cur.saturating_add(*amt) > cap_per_item {
+                return false;
+            }
             if cur == 0 {
-                new_distinct += 1;
-            }
-            if cur.saturating_add(amt) > cap_per_item {
-                return false;
+                new_items.push(*item);
             }
         }
-        self.slots.len() + new_distinct <= max_distinct
-    }
-
-    /// 预检单槽缓存（仅允许 1 种物品、上限 `cap`）能否写入。
-    pub fn can_add_single(&self, item: ItemId, amount: u32, cap: u32) -> bool {
-        self.can_add(item, amount, cap, 1)
-    }
-
-    /// 按单槽缓存（仅允许 1 种物品、上限 `cap`）尝试写入。
-    pub fn try_add_single(&mut self, item: ItemId, amount: u32, cap: u32) -> bool {
-        self.try_add(item, amount, cap, 1)
-    }
-
-    /// 按“固态/非固态分通道槽位数 + 单物品上限 `cap_per_item`”尝试存入常规设备输入缓存。
-    ///
-    /// 同种物品无论接入多少传送带或管道，均合并在同一槽内且上限恒为 `cap_per_item`；
-    /// 新增物品种类受其对应物态槽位上限约束（如 1 固态槽 + 1 流体槽互不抢占）。
-    pub fn try_add_typed(
-        &mut self,
-        item: ItemId,
-        amount: u32,
-        cap_per_item: u32,
-        max_solid_slots: usize,
-        max_fluid_slots: usize,
-    ) -> bool {
-        if let Some((_, c)) = self.slots.iter_mut().find(|(id, _)| *id == item) {
-            if *c + amount > cap_per_item {
-                return false;
+        match limit {
+            SlotLimit::Shared(max_distinct) => self.slots.len() + new_items.len() <= max_distinct,
+            SlotLimit::Separate(counts) => {
+                let mut new_solid = 0usize;
+                let mut new_fluid = 0usize;
+                for item in new_items {
+                    if CATALOG.item(item).form.is_solid() {
+                        new_solid += 1;
+                    } else {
+                        new_fluid += 1;
+                    }
+                }
+                let used_solid = self
+                    .slots
+                    .iter()
+                    .filter(|(id, _)| CATALOG.item(*id).form.is_solid())
+                    .count();
+                let used_fluid = self.slots.len() - used_solid;
+                used_solid + new_solid <= usize::from(counts.solid)
+                    && used_fluid + new_fluid <= usize::from(counts.fluid)
             }
-            *c += amount;
-            true
-        } else {
-            let is_solid = CATALOG.item(item).form.is_solid();
-            let used = self
-                .slots
-                .iter()
-                .filter(|(id, _)| CATALOG.item(*id).form.is_solid() == is_solid)
-                .count();
-            let limit = if is_solid {
-                max_solid_slots
-            } else {
-                max_fluid_slots
-            };
-            if used >= limit || amount > cap_per_item {
-                return false;
-            }
-            self.slots.push((item, amount));
-            true
         }
     }
 
-    /// 按“每格最多堆叠 `slot_cap`、总格数不超过 `max_slots`、每种物品独占 1 格”尝试存入。
+    /// 按“每格最多堆叠 `cap_per_item`、槽位约束由 `limit` 给出、每种物品独占 1 格”尝试存入。
     pub fn try_add(
         &mut self,
         item: ItemId,
         amount: u32,
         cap_per_item: u32,
-        max_distinct: usize,
+        limit: SlotLimit,
     ) -> bool {
-        if let Some((_, c)) = self.slots.iter_mut().find(|(id, _)| *id == item) {
-            if *c + amount > cap_per_item {
-                return false;
-            }
-            *c += amount;
-            true
-        } else {
-            if self.slots.len() >= max_distinct || amount > cap_per_item {
-                return false;
-            }
-            self.slots.push((item, amount));
-            true
+        if !self.can_add(item, amount, cap_per_item, limit) {
+            return false;
         }
+        if let Some((_, c)) = self.slots.iter_mut().find(|(id, _)| *id == item) {
+            *c += amount;
+        } else {
+            self.slots.push((item, amount));
+        }
+        true
     }
 
     /// 按多槽共享堆叠规则尝试存入（同一物品可跨槽堆叠，总占格数不超过 `slot_count`）。
@@ -552,17 +560,10 @@ impl SimWorld {
                         DeviceBehavior::Machine {
                             accepted_inputs,
                             slot_cap,
-                            max_solid_input_slots,
-                            max_fluid_input_slots,
+                            input_slots,
                             ..
                         } if accepted_inputs[item.index()] => {
-                            st.inputs.try_add_typed(
-                                item,
-                                count,
-                                *slot_cap,
-                                *max_solid_input_slots,
-                                *max_fluid_input_slots,
-                            );
+                            st.inputs.try_add(item, count, *slot_cap, *input_slots);
                         }
                         DeviceBehavior::Reactor {
                             accepted_pipe_inputs,
@@ -572,20 +573,30 @@ impl SimWorld {
                         } if CATALOG.item(item).form.is_solid()
                             || accepted_pipe_inputs[item.index()] =>
                         {
-                            st.inputs.try_add(item, count, *slot_cap, *max_channels);
+                            st.inputs.try_add(
+                                item,
+                                count,
+                                *slot_cap,
+                                SlotLimit::Shared(*max_channels),
+                            );
                         }
                         DeviceBehavior::ThermalGenerator {
                             accepted_fuels,
                             slot_cap,
                             ..
                         } if accepted_fuels[item.index()] => {
-                            st.inputs.try_add_single(item, count, *slot_cap);
+                            st.inputs
+                                .try_add(item, count, *slot_cap, SlotLimit::single());
                         }
                         DeviceBehavior::EnvironmentEmitter { accepted_gases, .. }
                             if accepted_gases[item.index()] =>
                         {
-                            st.activation
-                                .try_add_single(item, count, ACTIVATION_BUFFER_CAP);
+                            st.activation.try_add(
+                                item,
+                                count,
+                                ACTIVATION_BUFFER_CAP,
+                                SlotLimit::single(),
+                            );
                         }
                         _ => {}
                     }
@@ -713,16 +724,16 @@ mod tests {
     #[test]
     fn item_buffer_try_add_enforces_distinct_slots_and_cap() {
         let mut buf = ItemBuffer::default();
-        assert!(buf.try_add(ItemId::OriginiumOre, 30, 50, 2));
-        assert!(buf.try_add(ItemId::OriginiumOre, 20, 50, 2));
+        assert!(buf.try_add(ItemId::OriginiumOre, 30, 50, SlotLimit::Shared(2)));
+        assert!(buf.try_add(ItemId::OriginiumOre, 20, 50, SlotLimit::Shared(2)));
         assert!(
-            !buf.try_add(ItemId::OriginiumOre, 1, 50, 2),
+            !buf.try_add(ItemId::OriginiumOre, 1, 50, SlotLimit::Shared(2)),
             "超出单槽上限 50 时应拒收"
         );
 
-        assert!(buf.try_add(ItemId::CupriumOre, 10, 50, 2));
+        assert!(buf.try_add(ItemId::CupriumOre, 10, 50, SlotLimit::Shared(2)));
         assert!(
-            !buf.try_add(ItemId::Carbon, 1, 50, 2),
+            !buf.try_add(ItemId::Carbon, 1, 50, SlotLimit::Shared(2)),
             "已占满 2 个独立物品槽时应拒绝第 3 种物品"
         );
         assert_eq!(buf.total_count(), 60);
@@ -731,7 +742,7 @@ mod tests {
         assert!(buf.remove(ItemId::CupriumOre, 10));
         assert_eq!(buf.count(ItemId::CupriumOre), 0);
         // 清空后应释放槽位，允许新物品进入
-        assert!(buf.try_add(ItemId::Carbon, 5, 50, 2));
+        assert!(buf.try_add(ItemId::Carbon, 5, 50, SlotLimit::Shared(2)));
         assert_eq!(buf.count(ItemId::Carbon), 5);
     }
 
@@ -757,16 +768,44 @@ mod tests {
     #[test]
     fn item_buffer_can_add_all_checks_combined_distinct_slots() {
         let mut buf = ItemBuffer::default();
-        assert!(buf.try_add(ItemId::OriginiumOre, 45, 50, 2));
+        assert!(buf.try_add(ItemId::OriginiumOre, 45, 50, SlotLimit::Shared(2)));
 
         // 仅剩 1 个空闲槽：同时写入 2 种新产物必须整体拒绝，避免半途丢料
         assert!(
-            !buf.can_add_all(&[(ItemId::CupriumOre, 1), (ItemId::Carbon, 1)], 50, 2),
+            !buf.can_add_all(
+                &[(ItemId::CupriumOre, 1), (ItemId::Carbon, 1)],
+                50,
+                SlotLimit::Shared(2)
+            ),
             "剩余 1 槽无法同时容纳 2 种新产物"
         );
         // 已有物品 + 1 种新产物恰好占满 2 槽，允许通过
-        assert!(buf.can_add_all(&[(ItemId::OriginiumOre, 5), (ItemId::Carbon, 10)], 50, 2));
+        assert!(buf.can_add_all(
+            &[(ItemId::OriginiumOre, 5), (ItemId::Carbon, 10)],
+            50,
+            SlotLimit::Shared(2)
+        ));
         // 已有物品超堆叠上限则拒绝
-        assert!(!buf.can_add_all(&[(ItemId::OriginiumOre, 6)], 50, 2));
+        assert!(!buf.can_add_all(&[(ItemId::OriginiumOre, 6)], 50, SlotLimit::Shared(2)));
+    }
+
+    /// 校验按物态分池的槽位约束：固态与流态各自计数，批量预检同时受两类池与堆叠上限限制。
+    #[test]
+    fn item_buffer_slot_limit_separates_solid_and_fluid_pools() {
+        let limit = SlotLimit::Separate(SlotCounts::new(1, 1));
+        let mut buf = ItemBuffer::default();
+        assert!(buf.try_add(ItemId::Carbon, 10, 50, limit));
+        assert!(
+            !buf.try_add(ItemId::CarbonStabilized, 1, 50, limit),
+            "固态槽已满后不得再放入第二种固态物品"
+        );
+        assert!(buf.try_add(ItemId::WaterClean, 10, 50, limit));
+        assert!(
+            !buf.try_add(ItemId::Sewage, 1, 50, limit),
+            "流态槽已满后不得再放入第二种流态物品"
+        );
+        assert!(buf.can_add_all(&[(ItemId::Carbon, 5), (ItemId::WaterClean, 5)], 50, limit));
+        assert!(!buf.can_add_all(&[(ItemId::Carbon, 41), (ItemId::WaterClean, 5)], 50, limit));
+        assert!(!buf.can_add_all(&[(ItemId::CupriumOre, 1)], 50, limit));
     }
 }

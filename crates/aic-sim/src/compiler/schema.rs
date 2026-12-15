@@ -10,6 +10,8 @@ use aic_data::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::world::SlotLimit;
+
 /// 物流通道类型（决定单格移动周期与所属网格层）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -147,12 +149,10 @@ pub enum DeviceBehavior {
         covering_emitters: Vec<usize>,
         /// 单槽最大堆叠数量（固态/液态/气态均为 50）。
         slot_cap: u32,
-        /// 当前模式下输入缓存允许的固态原料槽位数。
-        max_solid_input_slots: usize,
-        /// 当前模式下输入缓存允许的液态/气态原料槽位数。
-        max_fluid_input_slots: usize,
-        /// 当前模式下输出缓存允许的独立产物槽位数。
-        max_output_slots: usize,
+        /// 当前模式下输入缓存的槽位约束。
+        input_slots: SlotLimit,
+        /// 当前模式下输出缓存的槽位约束。
+        output_slots: SlotLimit,
     },
     /// 共享缓存多通道反应设备（传送带入口接受任意固态物品；多通道输出阻塞时可触发自动清槽）。
     Reactor {

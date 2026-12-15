@@ -1,9 +1,10 @@
 use crate::buildings::PlacementScope;
 use crate::buildings::presets::{
-    LAYER_GROUND, MODES_GAS, MODES_LIQUID, MODES_NORMAL, ROLE_MACHINE, pipe_in, pipe_out,
+    LAYER_GROUND, MODES_GAS, MODES_LIQUID, MODES_NORMAL, machine_role, pipe_in, pipe_out,
 };
 use crate::buildings::{
-    BuildingCategory, BuildingDef, BuildingId, BuildingRole, PortDef, PowerProfile,
+    BuildingCategory, BuildingDef, BuildingId, BuildingMode, BuildingRole, MachineSlotLayout,
+    PortDef, PowerProfile,
 };
 use crate::common::{Direction, GameVersion};
 
@@ -76,7 +77,7 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         height: 3,
         power: PowerProfile::Consumer { demand_w: 10 },
         layer: LAYER_GROUND,
-        role: ROLE_MACHINE,
+        role: machine_role(&[]),
         placement: PlacementScope::Field,
         ports: PORTS_3X3_PIPE_IN_WEST,
         ranges: &[],
@@ -136,7 +137,7 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         height: 3,
         power: PowerProfile::Passive,
         layer: LAYER_GROUND,
-        role: ROLE_MACHINE,
+        role: machine_role(&[MachineSlotLayout::new(BuildingMode::Liquid, 0, 1, 0, 1)]),
         placement: PlacementScope::Field,
         ports: PORTS_27X3_WATER_PURIFIER_NODE,
         ranges: &[],

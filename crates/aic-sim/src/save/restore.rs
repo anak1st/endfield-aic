@@ -16,7 +16,7 @@ use crate::save::schema::{
 };
 use crate::world::{
     ACTIVATION_BUFFER_CAP, ACTIVATION_MAX_CHANNELS, ActiveChannel, CONDUIT_BUFFER_CAP, CellSlot,
-    ItemBuffer, PowerMode, SimWorld,
+    ItemBuffer, PowerMode, SimWorld, SlotLimit,
 };
 
 /// 将当前 `SimWorld` 的实时物理状态拍摄为可持久化的地区共享总仓与 `WorldSnapshot`。
@@ -297,48 +297,25 @@ fn restore_single_device(
             accepted_inputs,
             activation,
             slot_cap,
-            max_solid_input_slots,
-            max_fluid_input_slots,
-            max_output_slots,
+            input_slots,
+            output_slots,
             ..
         } => {
-            for slot in &ds.inputs {
-                if slot.count == 0 {
-                    continue;
-                }
-                if !accepted_inputs[slot.item.index()] {
-                    warnings.push(format!(
-                        "存档恢复：{dev_label} 的输入槽包含不合法物品「{}」，已清理",
-                        CATALOG.item(slot.item).name
-                    ));
-                    continue;
-                }
-                let capped = slot.count.min(*slot_cap);
-                if capped < slot.count {
-                    warnings.push(format!(
-                        "存档恢复：{dev_label} 的输入槽中「{}」数量 {} 超出堆叠上限 {slot_cap}，已裁剪",
-                        CATALOG.item(slot.item).name,
-                        slot.count
-                    ));
-                }
-                if !st.inputs.try_add_typed(
-                    slot.item,
-                    capped,
-                    *slot_cap,
-                    *max_solid_input_slots,
-                    *max_fluid_input_slots,
-                ) {
-                    warnings.push(format!(
-                        "存档恢复：{dev_label} 的输入槽槽位已满，已丢弃「{}」x{capped}",
-                        CATALOG.item(slot.item).name
-                    ));
-                }
-            }
+            fill_checked_buffer(
+                &mut st.inputs,
+                &ds.inputs,
+                *slot_cap,
+                *input_slots,
+                |item| accepted_inputs[item.index()],
+                &dev_label,
+                "输入槽",
+                warnings,
+            );
             fill_checked_buffer(
                 &mut st.outputs,
                 &ds.outputs,
                 *slot_cap,
-                *max_output_slots,
+                *output_slots,
                 |_| true,
                 &dev_label,
                 "输出槽",
@@ -349,7 +326,7 @@ fn restore_single_device(
                     &mut st.activation,
                     &ds.activation,
                     ACTIVATION_BUFFER_CAP,
-                    1,
+                    SlotLimit::single(),
                     |item| item == act_item,
                     &dev_label,
                     "激活槽",
@@ -390,7 +367,7 @@ fn restore_single_device(
                 &mut st.inputs,
                 &ds.inputs,
                 *slot_cap,
-                *max_channels,
+                SlotLimit::Shared(*max_channels),
                 |item| {
                     CATALOG.item(item).matter() == ItemMatter::Solid
                         || accepted_pipe_inputs[item.index()]
@@ -425,7 +402,7 @@ fn restore_single_device(
                 &mut st.inputs,
                 &ds.inputs,
                 *slot_cap,
-                1,
+                SlotLimit::single(),
                 |item| accepted_fuels[item.index()],
                 &dev_label,
                 "燃料槽",
@@ -445,7 +422,7 @@ fn restore_single_device(
                 &mut st.activation,
                 &ds.activation,
                 ACTIVATION_BUFFER_CAP,
-                1,
+                SlotLimit::single(),
                 |item| accepted_gases[item.index()],
                 &dev_label,
                 "供气槽",
@@ -528,7 +505,7 @@ fn restore_single_device(
                 &mut st.inputs,
                 &ds.inputs,
                 CONDUIT_BUFFER_CAP,
-                1,
+                SlotLimit::single(),
                 |item| {
                     matches!(
                         CATALOG.item(item).matter(),
@@ -579,7 +556,7 @@ fn fill_checked_buffer<F>(
     buf: &mut ItemBuffer,
     src: &[SlotSnapshot],
     slot_cap: u32,
-    max_distinct: usize,
+    limit: SlotLimit,
     is_allowed: F,
     dev_label: &str,
     slot_label: &str,
@@ -611,9 +588,9 @@ fn fill_checked_buffer<F>(
         if clamped == 0 {
             continue;
         }
-        if !buf.try_add(item, clamped, slot_cap, max_distinct) {
+        if !buf.try_add(item, clamped, slot_cap, limit) {
             warnings.push(format!(
-                "存档恢复：{dev_label} 的{slot_label}槽位已满（上限 {max_distinct}），已丢弃「{}」x{clamped}",
+                "存档恢复：{dev_label} 的{slot_label}槽位已满，已丢弃「{}」x{clamped}",
                 CATALOG.item(item).name
             ));
         }

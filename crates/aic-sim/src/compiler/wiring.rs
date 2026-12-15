@@ -288,7 +288,7 @@ fn compile_buildings(
             continue;
         }
 
-        compile_device(base_idx, b, def, mode, &power_ranges, devices, ctx);
+        compile_device(base_idx, b, def, mode, &power_ranges, devices, ctx)?;
     }
     Ok(())
 }
