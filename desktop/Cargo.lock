@@ -36,6 +36,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "aic-game"
+version = "0.1.0"
+dependencies = [
+ "aic-blueprint",
+ "aic-data",
+ "aic-sim",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "aic-planner"
 version = "0.1.0"
 dependencies = [
@@ -50,6 +64,7 @@ version = "0.1.0"
 dependencies = [
  "aic-blueprint",
  "aic-data",
+ "aic-game",
  "aic-planner",
  "aic-sim",
  "axum",

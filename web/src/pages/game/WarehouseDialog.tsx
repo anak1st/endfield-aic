@@ -25,12 +25,12 @@ import { cn } from '@/ui/cn';
 import { Z_LAYER } from '@/ui/layers';
 
 export function WarehouseDialog() {
-  const drawer = useGameStore((s) => s.drawer);
+  const open = useGameStore((s) => s.warehouseOpen);
   const viewRegion = useGameStore((s) => s.viewRegion);
   const warehouse = useGameStore((s) => s.warehouse);
   const warehouseCap = useGameStore((s) => s.warehouseCap);
   const adjustWarehouse = useGameStore((s) => s.adjustWarehouse);
-  const setDrawer = useGameStore((s) => s.setDrawer);
+  const setWarehouseOpen = useGameStore((s) => s.setWarehouseOpen);
   const entityOpen = useEntityNavStore((s) => s.stack.length > 0);
 
   const [query, setQuery] = useState('');
@@ -39,7 +39,6 @@ export function WarehouseDialog() {
   const [editingItem, setEditingItem] = useState<string | null>(null);
   const [draftValue, setDraftValue] = useState('');
 
-  const open = drawer === 'warehouse';
   const regionDef = viewRegion ? REGION_MAP.get(viewRegion) : null;
 
   // 共享总仓存放固态物品；支持全部固态物品手动投入作为启动料
@@ -77,7 +76,7 @@ export function WarehouseDialog() {
       onOpenChange={(next) => {
         if (!next) {
           setEditingItem(null);
-          setDrawer(null);
+          setWarehouseOpen(false);
         }
       }}
     >
@@ -118,7 +117,7 @@ export function WarehouseDialog() {
                 size="icon"
                 variant="ghost"
                 aria-label="关闭仓库"
-                onClick={() => setDrawer(null)}
+                onClick={() => setWarehouseOpen(false)}
               >
                 <X className="h-4 w-4" />
               </Button>

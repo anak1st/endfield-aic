@@ -12,6 +12,29 @@ use crate::session::protocol::{
     SimFrame, SlotItemFrame,
 };
 
+/// 构造 `SimFrame` 所需的会话级头信息。
+#[derive(Debug, Clone, Copy)]
+pub struct FrameHeader<'a> {
+    /// 当前会话标识。
+    pub session_id: &'a str,
+    /// 全游戏统一会话拍号。
+    pub unified_tick: u64,
+    /// 静态布局版本号。
+    pub layout_rev: u64,
+    /// 权威状态版本号。
+    pub state_rev: u64,
+    /// 已保存状态版本号。
+    pub saved_rev: u64,
+    /// 权威未保存标记。
+    pub dirty: bool,
+    /// 当前是否暂停。
+    pub paused: bool,
+    /// 当前倍速。
+    pub speed: u8,
+    /// 当前观看基地 `zone`。
+    pub active_zone: &'a str,
+}
+
 /// 计算单台设备在当前拍的视觉运行状态。
 pub fn project_device_status(
     world: &SimWorld,
@@ -60,26 +83,17 @@ pub fn project_device_status(
     }
 }
 
-/// 投影当前查看地区与基地的 2Hz 动态帧（使用全游戏统一世界拍号）。
-#[allow(clippy::too_many_arguments)]
+/// 投影当前查看地区与基地的 2Hz 动态帧（使用全游戏统一会话拍号）。
 pub fn project_sim_frame(
     world: &SimWorld,
-    unified_tick: u64,
-    session_id: &str,
-    layout_rev: u64,
-    state_rev: u64,
-    saved_rev: u64,
-    dirty: bool,
-    paused: bool,
-    speed: u8,
-    active_zone: &str,
+    header: FrameHeader<'_>,
     inspected_detail: Option<DeviceRuntimeDetail>,
 ) -> SimFrame {
     let target_base_idx = world
         .compiled
         .bases
         .iter()
-        .position(|b| b.zone == active_zone);
+        .position(|b| b.zone == header.active_zone);
 
     let mut cell_items = Vec::new();
     let mut device_statuses = Vec::new();
@@ -124,17 +138,17 @@ pub fn project_sim_frame(
     }
 
     SimFrame {
-        session_id: session_id.to_string(),
-        tick: unified_tick,
-        world_secs: unified_tick / TICKS_PER_SEC,
-        layout_rev,
-        state_rev,
-        saved_rev,
-        dirty,
-        paused,
-        speed,
+        session_id: header.session_id.to_string(),
+        tick: header.unified_tick,
+        world_secs: header.unified_tick / TICKS_PER_SEC,
+        layout_rev: header.layout_rev,
+        state_rev: header.state_rev,
+        saved_rev: header.saved_rev,
+        dirty: header.dirty,
+        paused: header.paused,
+        speed: header.speed,
         region: world.compiled.region,
-        zone: active_zone.to_string(),
+        zone: header.active_zone.to_string(),
         power_generation_w: world.current_power_generation(),
         power_demand_w: world.total_power_demand(),
         power_outage: world.power_outage,

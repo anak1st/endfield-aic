@@ -477,3 +477,44 @@ fn load_specs_supports_glob_selectors_multi_files_and_rejects_mixed_regions() {
         aic_blueprint::BlueprintError::NoMatchingBlueprints(_)
     ));
 }
+
+#[test]
+fn stamp_with_options_overflow_leaves_target_untouched() {
+    let mut bp = Blueprint::default();
+    bp.placement.buildings.push(BlueprintBuilding {
+        id: "b1".to_string(),
+        placement: placement(BuildingId::RefiningUnit, [0, 0], 0),
+    });
+    bp.requirements
+        .initial_stock
+        .insert(ItemId::OriginiumOre, 100);
+    bp.requirements.core = Some(aic_blueprint::CoreRequirement {
+        kind: BuildingId::ProtocolCore,
+        pos: [u16::MAX, 0],
+        rot: 0,
+        outputs: Default::default(),
+    });
+
+    let mut target = BaseFactory::default();
+    target
+        .buildings
+        .push(placement(BuildingId::RefiningUnit, [1, 1], 0));
+
+    let err = bp
+        .stamp_with_options(
+            &mut target,
+            [1, 0],
+            0,
+            aic_blueprint::StampOptions::with_requirements(),
+        )
+        .expect_err("核心坐标溢出时必须返回 CoordinateOverflow");
+    assert!(matches!(
+        err,
+        aic_blueprint::BlueprintError::CoordinateOverflow { .. }
+    ));
+    assert_eq!(target.buildings.len(), 1, "落位失败后不得留下半张蓝图建筑");
+    assert!(
+        target.initial_warehouse.is_empty(),
+        "落位失败后不得写入启动总仓库存"
+    );
+}

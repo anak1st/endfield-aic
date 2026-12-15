@@ -119,7 +119,11 @@ export function GameTopHud() {
           <>
             <span className="flex items-center gap-1 font-mono text-3xs text-amber-700">
               <WifiOff className="h-3 w-3" />
-              {wsStatus === 'reconnecting' ? '重连中' : '连接中'}
+              {wsStatus === 'superseded'
+                ? '已被接管'
+                : wsStatus === 'reconnecting'
+                  ? '重连中'
+                  : '连接中'}
             </span>
             <ToolbarDivider />
           </>

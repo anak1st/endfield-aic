@@ -4,6 +4,7 @@ members = [
     "crates/aic-blueprint",
     "crates/aic-cli",
     "crates/aic-data",
+    "crates/aic-game",
     "crates/aic-planner",
     "crates/aic-server",
     "crates/aic-sim",

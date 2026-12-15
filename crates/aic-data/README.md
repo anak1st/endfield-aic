@@ -17,7 +17,7 @@ src/
 ├── catalog.rs    # 只读统一查询目录 Catalog 与全局单例 CATALOG
 ├── tests.rs      # 静态数据完整性与无环自检
 ├── items/        # 物品 ID、结构与官方 4 大分类表
-├── buildings/    # 建筑 ID、结构（端口/模式/溢流/覆盖）与官方 8 大分类表
+├── buildings/    # 建筑 ID、结构（端口/模式/溢流/覆盖）与官方分类表（当前收录 7 类，保留第 8 类扩展位）
 ├── recipes/      # 原子配方（按执行设备拆分）、标准组合配方与显式默认优先级链
 └── regions/      # 地区与工业基地规格（通过 region + zone 定位，保留 zone_name 与建设点名）
 ```

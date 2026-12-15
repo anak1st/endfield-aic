@@ -1,23 +1,22 @@
-//! 全游戏三层多存档与正交双层（HTTP 生命周期 + WS 局内通道）集成测试。
+//! `aic-server` 真实 HTTP 生命周期与真实 TCP WebSocket 端到端集成测试。
 
-use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use aic_data::{ItemId, RegionId};
-use aic_server::history::RegionHistory;
-use aic_server::saves::{AUTO_SAVE_MAX_COUNT, SaveSnapshotKind, SaveStore};
-use aic_server::session::{SessionSignal, ViewSubscription};
+use aic_server::routes::session::WS_CLOSE_SUPERSEDED;
 use aic_server::{AppState, build_router};
-use aic_sim::RegionSave;
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Method, Request, StatusCode};
 use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
 use tower::ServiceExt;
 
-/// 返回工作区根目录，便于复制内置蓝图构造独立临时数据目录。
+static TEST_DIR_SEQ: AtomicU64 = AtomicU64::new(0);
+
 fn workspace_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("..")
@@ -26,8 +25,9 @@ fn workspace_root() -> PathBuf {
 
 /// 构造包含四号谷地与武陵内置蓝图的独立临时 `data_dir`。
 fn make_temp_data_dir(tag: &str) -> PathBuf {
+    let seq = TEST_DIR_SEQ.fetch_add(1, Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!(
-        "aic-server-game-{tag}-{}-{}",
+        "aic-server-e2e-{tag}-{}-{seq}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -45,7 +45,6 @@ fn make_temp_data_dir(tag: &str) -> PathBuf {
     dir
 }
 
-/// 向 Axum 路由发送 JSON 请求并解析响应状态码与 JSON 载荷。
 async fn send_json(
     app: &Router,
     method: Method,
@@ -72,16 +71,145 @@ async fn send_json(
     (status, parsed)
 }
 
-/// 验证三层目录多存档生命周期、损坏目录隔离、路径防护以及自动存档 10 份滚动上限。
+/// 极简 RFC 6455 客户端帧枚举（仅用于测试真实 TCP WebSocket 握手、文本帧与关闭码）。
+#[derive(Debug)]
+enum WsFrame {
+    Text(String),
+    Close { code: u16, reason: String },
+    Other,
+}
+
+/// 通过真实 TCP 连接完成 WebSocket 握手并返回可读写流。
+async fn ws_connect(addr: std::net::SocketAddr, origin: &str) -> Result<TcpStream, String> {
+    let mut stream = TcpStream::connect(addr)
+        .await
+        .map_err(|e| format!("TCP 连接失败：{e}"))?;
+    let req = format!(
+        "GET /api/session/ws HTTP/1.1\r\n\
+         Host: {addr}\r\n\
+         Origin: {origin}\r\n\
+         Upgrade: websocket\r\n\
+         Connection: Upgrade\r\n\
+         Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\
+         Sec-WebSocket-Version: 13\r\n\r\n"
+    );
+    stream
+        .write_all(req.as_bytes())
+        .await
+        .map_err(|e| format!("发送握手请求失败：{e}"))?;
+
+    let mut header_buf = Vec::new();
+    let mut byte = [0u8; 1];
+    while !header_buf.ends_with(b"\r\n\r\n") {
+        stream
+            .read_exact(&mut byte)
+            .await
+            .map_err(|e| format!("读取握手响应失败：{e}"))?;
+        header_buf.push(byte[0]);
+    }
+    let header_str = String::from_utf8_lossy(&header_buf);
+    let status_line = header_str.lines().next().unwrap_or_default().to_string();
+    if !status_line.contains("101") {
+        return Err(status_line);
+    }
+    Ok(stream)
+}
+
+/// 发送客户端掩码文本帧（RFC 6455 要求客户端到服务端帧必须置位 MASK）。
+async fn ws_send_text(stream: &mut TcpStream, text: &str) {
+    let payload = text.as_bytes();
+    let mask = [0x12u8, 0x34, 0x56, 0x78];
+    let mut frame = Vec::with_capacity(14 + payload.len());
+    frame.push(0x81); // FIN + Text
+    if payload.len() < 126 {
+        frame.push(0x80 | (payload.len() as u8));
+    } else if payload.len() <= u16::MAX as usize {
+        frame.push(0x80 | 126);
+        frame.extend_from_slice(&(payload.len() as u16).to_be_bytes());
+    } else {
+        frame.push(0x80 | 127);
+        frame.extend_from_slice(&(payload.len() as u64).to_be_bytes());
+    }
+    frame.extend_from_slice(&mask);
+    for (i, b) in payload.iter().enumerate() {
+        frame.push(b ^ mask[i % 4]);
+    }
+    stream
+        .write_all(&frame)
+        .await
+        .expect("发送 WebSocket 文本帧失败");
+}
+
+/// 读取服务端下发的下一帧（服务端帧不带掩码）。
+async fn ws_read_frame(stream: &mut TcpStream) -> WsFrame {
+    let mut head = [0u8; 2];
+    stream
+        .read_exact(&mut head)
+        .await
+        .expect("读取 WebSocket 帧头失败");
+    let opcode = head[0] & 0x0f;
+    let masked = (head[1] & 0x80) != 0;
+    let len_code = head[1] & 0x7f;
+    let payload_len: usize = match len_code {
+        0..=125 => usize::from(len_code),
+        126 => {
+            let mut ext = [0u8; 2];
+            stream.read_exact(&mut ext).await.expect("读取扩展长度失败");
+            usize::from(u16::from_be_bytes(ext))
+        }
+        127 => {
+            let mut ext = [0u8; 8];
+            stream.read_exact(&mut ext).await.expect("读取扩展长度失败");
+            u64::from_be_bytes(ext) as usize
+        }
+        _ => unreachable!(),
+    };
+    let mask_key = if masked {
+        let mut k = [0u8; 4];
+        stream.read_exact(&mut k).await.expect("读取掩码失败");
+        Some(k)
+    } else {
+        None
+    };
+    let mut payload = vec![0u8; payload_len];
+    if payload_len > 0 {
+        stream
+            .read_exact(&mut payload)
+            .await
+            .expect("读取帧载荷失败");
+    }
+    if let Some(k) = mask_key {
+        for (i, b) in payload.iter_mut().enumerate() {
+            *b ^= k[i % 4];
+        }
+    }
+    match opcode {
+        0x1 => WsFrame::Text(String::from_utf8(payload).expect("文本帧应为合法 UTF-8")),
+        0x8 => {
+            let code = if payload.len() >= 2 {
+                u16::from_be_bytes([payload[0], payload[1]])
+            } else {
+                0
+            };
+            let reason = if payload.len() > 2 {
+                String::from_utf8_lossy(&payload[2..]).into_owned()
+            } else {
+                String::new()
+            };
+            WsFrame::Close { code, reason }
+        }
+        _ => WsFrame::Other,
+    }
+}
+
+/// 验证完整 HTTP 存档与会话生命周期：建档、加载、保存回执携带 `session_id` / `became_latest`、
+/// 禁止删除活跃存档与唯一快照、损坏存档整档标错、以及跨站 Origin 拦截。
 #[tokio::test]
-async fn three_tier_saves_crud_isolation_and_auto_save_pruning() {
-    let dir = make_temp_data_dir("crud");
+async fn http_saves_and_session_lifecycle_roundtrip() {
+    let dir = make_temp_data_dir("http-lifecycle");
     let app = build_router(AppState::new(dir.clone()));
 
-    let (status, empty) = send_json(&app, Method::GET, "/api/saves", None).await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(empty.as_array().map(Vec::len), Some(0));
-
+    // 1. 建档并立即加载（蓝图开局）
     let (status, created) = send_json(
         &app,
         Method::POST,
@@ -89,667 +217,209 @@ async fn three_tier_saves_crud_isolation_and_auto_save_pruning() {
         Some(json!({
             "name": "四号谷地主档",
             "active_region": "valley_iv",
-            "seed": "blueprint"
-        })),
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK);
-    let save_id = created["slot"]["id"].as_str().unwrap().to_string();
-    let init_snap_id = created["snapshot"]["id"].as_str().unwrap().to_string();
-    assert_eq!(created["snapshot"]["active_region"], "valley_iv");
-
-    // 核实真实三层磁盘目录结构存在
-    let snap_root = dir
-        .join("saves")
-        .join(&save_id)
-        .join("snapshots")
-        .join(&init_snap_id);
-    assert!(dir.join("saves").join(&save_id).join("save.json").is_file());
-    assert!(snap_root.join("snapshot.json").is_file());
-    assert!(snap_root.join("regions/valley_iv.json").is_file());
-    assert!(snap_root.join("regions/wuling.json").is_file());
-    assert!(snap_root.join("history/valley_iv.json").is_file());
-    assert!(snap_root.join("history/wuling.json").is_file());
-
-    // 损坏槽位单条隔离
-    let broken_dir = dir.join("saves/broken_slot");
-    fs::create_dir_all(&broken_dir).unwrap();
-    fs::write(broken_dir.join("save.json"), "{ invalid json").unwrap();
-    let (status, list) = send_json(&app, Method::GET, "/api/saves", None).await;
-    assert_eq!(status, StatusCode::OK);
-    let items = list.as_array().unwrap();
-    assert_eq!(items.len(), 2);
-    assert_eq!(
-        items.iter().find(|x| x["id"] == "broken_slot").unwrap()["valid"],
-        false
-    );
-
-    // 连续写入 12 份自动存档，验证最多保留 10 份自动存档且不删手动存档
-    let store = SaveStore::new(dir.join("saves"));
-    let loaded = store.load(&save_id, None).unwrap();
-    for step in 1..=12u64 {
-        store
-            .append_snapshot(
-                &save_id,
-                None,
-                SaveSnapshotKind::Auto,
-                Some(format!("自动存档#{step}")),
-                RegionId::ValleyIv,
-                loaded.snapshot.active_zones.clone(),
-                loaded.regions.clone(),
-                loaded.histories.clone(),
-                step * 20,
-            )
-            .expect("追加自动存档应成功");
-    }
-    let detail = store.get_detail(&save_id).unwrap();
-    assert_eq!(
-        detail
-            .snapshots
-            .iter()
-            .filter(|s| s.kind == SaveSnapshotKind::Auto)
-            .count(),
-        AUTO_SAVE_MAX_COUNT
-    );
-    assert_eq!(
-        detail
-            .snapshots
-            .iter()
-            .filter(|s| s.kind == SaveSnapshotKind::Manual)
-            .count(),
-        1
-    );
-
-    // 重命名、非法 ID 拦截与删除
-    let (status, renamed) = send_json(
-        &app,
-        Method::PATCH,
-        &format!("/api/saves/{save_id}"),
-        Some(json!({ "name": "重命名主档" })),
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(renamed["name"].as_str(), Some("重命名主档"));
-
-    let (bad_status, _) = send_json(&app, Method::GET, "/api/saves/Bad_UPPER", None).await;
-    assert_eq!(bad_status, StatusCode::BAD_REQUEST);
-
-    let (del_status, _) =
-        send_json(&app, Method::DELETE, &format!("/api/saves/{save_id}"), None).await;
-    assert_eq!(del_status, StatusCode::OK);
-    let (miss_status, _) =
-        send_json(&app, Method::GET, &format!("/api/saves/{save_id}"), None).await;
-    assert_eq!(miss_status, StatusCode::NOT_FOUND);
-
-    fs::remove_dir_all(&dir).ok();
-}
-
-/// 验证每条连接独立视角投影（多窗口同时看不同地区互不抢视角）、仓库隔离、1 分钟历史桶与回档一致。
-#[tokio::test]
-async fn per_connection_views_warehouse_isolation_history_and_rollback() {
-    let dir = make_temp_data_dir("views");
-    let state = AppState::new(dir.clone());
-    let store = state.save_store();
-
-    // 1. 构造两区均由蓝图开局的整游存档并直接加载进会话
-    let builtin_dir = dir.join("blueprints/builtin");
-    let valley_save = state
-        .blueprint_cache
-        .load_region_seed(RegionId::ValleyIv, &builtin_dir)
-        .unwrap();
-    let wuling_save = state
-        .blueprint_cache
-        .load_region_seed(RegionId::Wuling, &builtin_dir)
-        .unwrap();
-
-    let mut regions = BTreeMap::new();
-    regions.insert(RegionId::ValleyIv, valley_save);
-    regions.insert(RegionId::Wuling, wuling_save);
-
-    let mut histories = BTreeMap::new();
-    histories.insert(RegionId::ValleyIv, RegionHistory::default());
-    histories.insert(RegionId::Wuling, RegionHistory::default());
-
-    let mut active_zones = BTreeMap::new();
-    active_zones.insert(RegionId::ValleyIv, "hub".to_string());
-    active_zones.insert(RegionId::Wuling, "city".to_string());
-
-    let created = store
-        .create_save(
-            "多窗口独立视角测试".to_string(),
-            RegionId::ValleyIv,
-            active_zones,
-            regions,
-            histories,
-            0,
-            Some("初始建档".to_string()),
-        )
-        .unwrap();
-    let save_id = created.slot.id.clone();
-
-    let snap = state
-        .session
-        .load_from_snapshot(created, true)
-        .expect("加载整游存档应成功");
-    let hub_first_pos = snap.regions[&RegionId::ValleyIv].bases["hub"].buildings[0].pos;
-
-    // 2. 两条连接同时各自维护不同视角：A 看四号谷地枢纽区并检视设备，B 看武陵城
-    let view_a = ViewSubscription {
-        region: RegionId::ValleyIv,
-        zone: "hub".to_string(),
-        inspect: Some(hub_first_pos),
-    };
-    let view_b = ViewSubscription {
-        region: RegionId::Wuling,
-        zone: "city".to_string(),
-        inspect: None,
-    };
-
-    // 手动往四号谷地放入 500 源矿，随后同步推进 120 拍（1 分钟 = 1 个 1m 历史桶）
-    state
-        .session
-        .adjust_warehouse(RegionId::ValleyIv, ItemId::OriginiumOre, Some(500), None)
-        .unwrap();
-    state.session.step_ticks(120).unwrap();
-
-    let frame_a = state.session.project_frame(&view_a).unwrap();
-    let frame_b = state.session.project_frame(&view_b).unwrap();
-    assert_eq!(frame_a.tick, 120);
-    assert_eq!(frame_b.tick, 120);
-    assert_eq!(frame_a.region, RegionId::ValleyIv);
-    assert_eq!(frame_b.region, RegionId::Wuling);
-    assert!(frame_a.inspected_device.is_some());
-    assert!(frame_b.inspected_device.is_none());
-    assert!(!frame_a.cell_items.is_empty());
-    assert!(!frame_b.cell_items.is_empty());
-    assert_ne!(frame_a.warehouse, frame_b.warehouse);
-
-    // 3. 在 120 拍保存一份快照，再推进 120 拍保存第二份快照，然后回档到 120 拍
-    let cap_120 = state.session.capture_state().unwrap();
-    let saved_120 = store
-        .append_snapshot(
-            &save_id,
-            None,
-            SaveSnapshotKind::Manual,
-            Some("120拍".to_string()),
-            cap_120.active_region,
-            cap_120.active_zones,
-            cap_120.regions,
-            cap_120.histories,
-            cap_120.tick,
-        )
-        .unwrap();
-    assert_eq!(saved_120.histories[&RegionId::ValleyIv].buckets_1m.len(), 1);
-
-    state.session.step_ticks(120).unwrap();
-    let cap_240 = state.session.capture_state().unwrap();
-    let saved_240 = store
-        .append_snapshot(
-            &save_id,
-            None,
-            SaveSnapshotKind::Manual,
-            Some("240拍".to_string()),
-            cap_240.active_region,
-            cap_240.active_zones,
-            cap_240.regions,
-            cap_240.histories,
-            cap_240.tick,
-        )
-        .unwrap();
-    assert_eq!(saved_240.histories[&RegionId::ValleyIv].buckets_1m.len(), 2);
-
-    // 通过 HTTP 生命周期接口回档到 120 拍快照
-    let app = build_router(state);
-    let (status, rolled) = send_json(
-        &app,
-        Method::POST,
-        "/api/session/load",
-        Some(json!({
-            "save_id": save_id,
-            "snapshot_id": saved_120.snapshot.id,
+            "seed": "blueprint",
+            "load": true,
             "paused": true
         })),
     )
     .await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(rolled["tick"].as_u64(), Some(120));
+    assert_eq!(status, StatusCode::OK, "建档并加载应成功");
+    let save_id = created["slot"]["id"].as_str().unwrap().to_string();
+    let init_snap_id = created["snapshot"]["id"].as_str().unwrap().to_string();
+    let session_id = created["session"]["session_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert_eq!(created["session"]["dirty"], false);
 
-    fs::remove_dir_all(&dir).ok();
+    // 2. 禁止删除活跃存档与唯一快照（HTTP 400）
+    let (status, _) = send_json(&app, Method::DELETE, &format!("/api/saves/{save_id}"), None).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "不得删除活跃存档");
+
+    let (status, _) = send_json(
+        &app,
+        Method::DELETE,
+        &format!("/api/saves/{save_id}/snapshots/{init_snap_id}"),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "不得删除存档内唯一快照");
+
+    // 3. 手动保存回执必须携带 session_id、became_latest 与权威版本
+    let (status, saved) = send_json(
+        &app,
+        Method::POST,
+        "/api/session/save",
+        Some(json!({ "label": "阶段存档" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "手动保存应成功");
+    assert_eq!(saved["session_id"], session_id);
+    assert_eq!(saved["became_latest"], true);
+    assert_eq!(saved["dirty"], false);
+    assert_eq!(saved["snapshot"]["kind"], "manual");
+
+    // 4. 重命名并校验详情包含两条时间线快照
+    let (status, renamed) = send_json(
+        &app,
+        Method::PATCH,
+        &format!("/api/saves/{save_id}"),
+        Some(json!({ "name": "四号谷地毕业档" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(renamed["name"], "四号谷地毕业档");
+
+    let (status, detail) =
+        send_json(&app, Method::GET, &format!("/api/saves/{save_id}"), None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(detail["snapshots"].as_array().map(Vec::len), Some(2));
+
+    // 5. 跨站恶意 Origin 写请求必须返回 403
+    let evil_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/session/close")
+                .header("origin", "https://evil.example.com")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(evil_resp.status(), StatusCode::FORBIDDEN);
+
+    // 6. 关闭会话后允许删除存档
+    let (status, closed) = send_json(&app, Method::POST, "/api/session/close", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(closed["closed"], true);
+
+    let (status, _) = send_json(&app, Method::DELETE, &format!("/api/saves/{save_id}"), None).await;
+    assert_eq!(status, StatusCode::OK, "关闭会话后应允许删除存档");
+
+    let _ = fs::remove_dir_all(&dir);
 }
 
-/// 验证两区旧档 tick 不一致时自动按最小 tick 对齐，且后台 4× 驱动广播 `SessionSignal::Tick`。
+/// 真实 TCP WebSocket 端到端测试：
+/// - 校验外部 Origin 握手被拒绝（403）；
+/// - 连接 A 建立后收到 snapshot + frame，并可执行局内命令收到 ack；
+/// - 连接 B 随后接入接管会话时，连接 A 必须收到明确关闭码 `4001 (superseded)`，连接 B 正常工作。
 #[tokio::test]
-async fn unified_tick_uses_minimum_across_regions_and_driver_broadcasts_signals() {
-    let dir = make_temp_data_dir("min_tick");
+async fn real_ws_single_connection_takeover_sends_4001_superseded_close_frame() {
+    let dir = make_temp_data_dir("real-ws");
     let state = AppState::new(dir.clone());
-    let mut rx = state.session.subscribe_signals();
-    let store = state.save_store();
+    // 预先创建一个暂停态空白存档并加载，便于 WS 建立后立即验证 snapshot + frame + 命令回执
+    let created = state
+        .game
+        .create_save(aic_game::CreateSaveParams {
+            name: "实时 WS 测试档".to_string(),
+            active_region: aic_data::RegionId::ValleyIv,
+            default_seed: aic_game::SaveSeedMode::Blank,
+            per_region_seed: Default::default(),
+            builtin_blueprints_dir: dir.join("blueprints/builtin"),
+            load: true,
+            paused: true,
+        })
+        .await
+        .expect("预建测试存档失败");
+    let expected_session_id = created.session.expect("应激活会话").session_id;
 
-    let mut valley = RegionSave::new_blank_region(RegionId::ValleyIv);
-    valley.runtime = Some(aic_sim::WorldSnapshot {
-        tick: 12,
-        ..Default::default()
+    let app = build_router(state);
+    let listener = TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("绑定测试端口失败");
+    let addr = listener.local_addr().expect("获取测试端口失败");
+    let server_task = tokio::spawn(async move {
+        let _ = axum::serve(listener, app).await;
     });
-    let mut wuling = RegionSave::new_blank_region(RegionId::Wuling);
-    wuling.runtime = Some(aic_sim::WorldSnapshot {
-        tick: 30,
-        ..Default::default()
-    });
 
-    let mut regions = BTreeMap::new();
-    regions.insert(RegionId::ValleyIv, valley);
-    regions.insert(RegionId::Wuling, wuling);
+    // 1. 非本机 Origin 的 WS 握手必须返回 403
+    let evil = ws_connect(addr, "https://attacker.example").await;
+    assert!(
+        evil.as_ref().is_err_and(|line| line.contains("403")),
+        "非本机 Origin 的 WS 握手应被 403 拦截，实际：{evil:?}"
+    );
 
-    let mut histories = BTreeMap::new();
-    histories.insert(RegionId::ValleyIv, RegionHistory::default());
-    histories.insert(RegionId::Wuling, RegionHistory::default());
+    // 2. 本机连接 A 接入，收到首包 snapshot + frame
+    let mut client_a = ws_connect(addr, "http://127.0.0.1:5173")
+        .await
+        .expect("客户端 A 握手失败");
+    let first_msg = tokio::time::timeout(Duration::from_secs(2), ws_read_frame(&mut client_a))
+        .await
+        .expect("读取首包超时");
+    let WsFrame::Text(snap_text) = first_msg else {
+        panic!("首包应为 snapshot 文本帧，实际：{first_msg:?}");
+    };
+    let snap_json: Value = serde_json::from_str(&snap_text).unwrap();
+    assert_eq!(snap_json["type"], "snapshot");
+    assert_eq!(snap_json["session_id"], expected_session_id);
 
-    let mut active_zones = BTreeMap::new();
-    active_zones.insert(RegionId::ValleyIv, "hub".to_string());
-    active_zones.insert(RegionId::Wuling, "city".to_string());
+    let second_msg = tokio::time::timeout(Duration::from_secs(2), ws_read_frame(&mut client_a))
+        .await
+        .expect("读取首帧超时");
+    let WsFrame::Text(frame_text) = second_msg else {
+        panic!("第二包应为 frame 文本帧，实际：{second_msg:?}");
+    };
+    let frame_json: Value = serde_json::from_str(&frame_text).unwrap();
+    assert_eq!(frame_json["type"], "frame");
+    assert_eq!(frame_json["dirty"], false);
 
-    let loaded = store
-        .create_save(
-            "最小拍号对齐测试".to_string(),
-            RegionId::ValleyIv,
-            active_zones,
-            regions,
-            histories,
-            12,
-            None,
-        )
-        .unwrap();
-
-    let snap = state
-        .session
-        .load_from_snapshot(loaded, true)
-        .expect("加载存档应成功");
-    assert_eq!(snap.tick, 12, "两区拍号不一致时必须统一取最小值（12）对齐");
-
-    // 非法倍速拒绝
-    assert!(state.session.set_playback(None, Some(3)).is_err());
-
-    state
-        .session
-        .set_playback(Some(false), Some(4))
-        .expect("开启 4× 实时推演应成功");
-
-    let reached_tick = tokio::time::timeout(Duration::from_secs(2), async {
-        loop {
-            if let Ok(SessionSignal::Tick { tick }) = rx.recv().await
-                && tick >= 14
-            {
-                return tick;
+    // 3. 客户端 A 发送手动步进命令并验证收到 ack + 推进后帧（dirty=true）
+    ws_send_text(
+        &mut client_a,
+        &json!({ "type": "step", "req_id": "req-step-1", "ticks": 2 }).to_string(),
+    )
+    .await;
+    let mut got_ack = false;
+    let mut got_dirty_frame = false;
+    for _ in 0..4 {
+        let frame = tokio::time::timeout(Duration::from_secs(2), ws_read_frame(&mut client_a))
+            .await
+            .expect("等待步进响应超时");
+        if let WsFrame::Text(txt) = frame {
+            let v: Value = serde_json::from_str(&txt).unwrap();
+            if v["type"] == "ack" && v["req_id"] == "req-step-1" && v["ok"] == true {
+                got_ack = true;
+            } else if v["type"] == "frame" && v["tick"] == 2 && v["dirty"] == true {
+                got_dirty_frame = true;
             }
         }
-    })
-    .await
-    .expect("2 秒内后台 4× 驱动循环应推进并广播至少 2 拍");
-    assert!(reached_tick >= 14);
+        if got_ack && got_dirty_frame {
+            break;
+        }
+    }
+    assert!(
+        got_ack && got_dirty_frame,
+        "客户端 A 应收到步进 ack 与 dirty=true 新帧"
+    );
 
-    state.session.close();
-    fs::remove_dir_all(&dir).ok();
-}
+    // 4. 客户端 B 接入接管会话：客户端 A 必须收到 4001 (superseded) 关闭帧，客户端 B 正常收到 snapshot
+    let mut client_b = ws_connect(addr, "http://localhost:5173")
+        .await
+        .expect("客户端 B 握手失败");
 
-/// 验证状态版本事务、防串档回写、禁删活跃存档与唯一快照、损坏 fail-closed、60 拍历史相位保持、单连接接管与跨站 Origin 拦截。
-#[tokio::test]
-async fn single_user_session_transactions_integrity_history_phase_and_origin_guard() {
-    let dir = make_temp_data_dir("hardening");
-    let state = AppState::new(dir.clone());
-    let store = state.save_store();
+    let close_frame = tokio::time::timeout(Duration::from_secs(2), ws_read_frame(&mut client_a))
+        .await
+        .expect("等待旧连接关闭帧超时");
+    match close_frame {
+        WsFrame::Close { code, reason } => {
+            assert_eq!(code, WS_CLOSE_SUPERSEDED, "旧连接应收到 4001 关闭码");
+            assert_eq!(reason, "superseded", "关闭原因应为 superseded");
+        }
+        other => panic!("旧连接应收到 4001 Close 帧，实际收到：{other:?}"),
+    }
 
-    // 1. 创建两份空白存档 A 与 B
-    let make_blank = |name: &str| {
-        let mut regions = BTreeMap::new();
-        regions.insert(
-            RegionId::ValleyIv,
-            RegionSave::new_blank_region(RegionId::ValleyIv),
-        );
-        regions.insert(
-            RegionId::Wuling,
-            RegionSave::new_blank_region(RegionId::Wuling),
-        );
-        let mut histories = BTreeMap::new();
-        histories.insert(RegionId::ValleyIv, RegionHistory::default());
-        histories.insert(RegionId::Wuling, RegionHistory::default());
-        let mut active_zones = BTreeMap::new();
-        active_zones.insert(RegionId::ValleyIv, "hub".to_string());
-        active_zones.insert(RegionId::Wuling, "city".to_string());
-        store
-            .create_save(
-                name.to_string(),
-                RegionId::ValleyIv,
-                active_zones,
-                regions,
-                histories,
-                0,
-                Some("初始建档".to_string()),
-            )
-            .unwrap()
+    let b_first = tokio::time::timeout(Duration::from_secs(2), ws_read_frame(&mut client_b))
+        .await
+        .expect("等待新连接首包超时");
+    let WsFrame::Text(b_snap) = b_first else {
+        panic!("新连接首包应为 snapshot，实际：{b_first:?}");
     };
+    let b_json: Value = serde_json::from_str(&b_snap).unwrap();
+    assert_eq!(b_json["type"], "snapshot");
+    assert_eq!(b_json["tick"], 2, "新连接应继承当前权威拍号 2");
 
-    let loaded_a = make_blank("存档A");
-    let save_a_id = loaded_a.slot.id.clone();
-    let only_snap_a = loaded_a.snapshot.id.clone();
-    let loaded_b = make_blank("存档B");
-    let save_b_id = loaded_b.slot.id.clone();
-
-    // 2. 加载 A：验证 state_rev / saved_rev / dirty 权威语义（不因保存期间推进拍而误清脏）
-    let snap_a = state
-        .session
-        .load_from_snapshot(loaded_a, true)
-        .expect("加载 A 应成功");
-    assert_eq!(snap_a.state_rev, 0);
-    assert_eq!(snap_a.saved_rev, 0);
-    assert!(!snap_a.dirty);
-
-    // 暂停态调节仓库也必须递增 state_rev 并标为 dirty
-    state
-        .session
-        .adjust_warehouse(RegionId::ValleyIv, ItemId::OriginiumOre, Some(100), None)
-        .unwrap();
-    let frame_after_wh = state
-        .session
-        .project_frame(&ViewSubscription {
-            region: RegionId::ValleyIv,
-            zone: "hub".to_string(),
-            inspect: None,
-        })
-        .unwrap();
-    assert_eq!(frame_after_wh.state_rev, 1);
-    assert_eq!(frame_after_wh.saved_rev, 0);
-    assert!(frame_after_wh.dirty);
-
-    // 捕获 rev=1 的快照后，再推进 3 拍到 rev=4，再提交 rev=1 的保存
-    let cap_rev1 = state.session.capture_state().unwrap();
-    assert_eq!(cap_rev1.session_id, snap_a.session_id);
-    assert_eq!(cap_rev1.state_rev, 1);
-    state.session.step_ticks(3).unwrap();
-
-    let saved_a2 = store
-        .append_snapshot(
-            &save_a_id,
-            None,
-            SaveSnapshotKind::Manual,
-            Some("rev1".to_string()),
-            cap_rev1.active_region,
-            cap_rev1.active_zones.clone(),
-            cap_rev1.regions.clone(),
-            cap_rev1.histories.clone(),
-            cap_rev1.tick,
-        )
-        .unwrap();
-    let committed = state
-        .session
-        .mark_saved(
-            &cap_rev1.session_id,
-            cap_rev1.state_rev,
-            saved_a2.slot.id.clone(),
-            saved_a2.slot.name.clone(),
-            saved_a2.snapshot.id.clone(),
-        )
-        .expect("同会话回写应成功");
-    assert_eq!(
-        committed,
-        (4, 1, true),
-        "保存期间继续推进拍后仍应保持 dirty"
-    );
-
-    // 3. 切换到 B 后，旧会话 A 的延迟 mark_saved 必须被拒绝，绝不能污染 B
-    let snap_b = state
-        .session
-        .load_from_snapshot(loaded_b, true)
-        .expect("加载 B 应成功");
-    assert_ne!(snap_b.session_id, snap_a.session_id);
-    let stale = state.session.mark_saved(
-        &cap_rev1.session_id,
-        cap_rev1.state_rev,
-        save_a_id.clone(),
-        "存档A".to_string(),
-        saved_a2.snapshot.id.clone(),
-    );
-    assert!(stale.is_none(), "已切换会话后旧保存回写必须被忽略");
-    assert_eq!(
-        state.session.snapshot().unwrap().save_id.as_deref(),
-        Some(save_b_id.as_str()),
-        "当前会话 B 绑定的 save_id 不得被 A 污染"
-    );
-
-    // 4. 单人单连接 WS 接管：第二条连接注册时旧连接立刻收到接管通知，且旧连接注销不清除新连接
-    let (conn1, mut kicked1) = state.session.register_ws_connection();
-    let (conn2, mut kicked2) = state.session.register_ws_connection();
-    assert!(
-        kicked1.try_recv().is_ok(),
-        "注册新 WS 连接后旧连接必须立即收到接管关闭信号"
-    );
-    state.session.unregister_ws_connection(conn1);
-    assert!(
-        matches!(
-            kicked2.try_recv(),
-            Err(tokio::sync::oneshot::error::TryRecvError::Empty)
-        ),
-        "旧连接注销不得影响新活跃连接"
-    );
-    state.session.unregister_ws_connection(conn2);
-
-    // 5. HTTP 校验：禁删当前活跃存档 B、禁删 B 的唯一快照、拦截跨站 Origin
-    let app = build_router(state);
-
-    let (status, _) = send_json(
-        &app,
-        Method::DELETE,
-        &format!("/api/saves/{save_b_id}"),
-        None,
-    )
-    .await;
-    assert_eq!(
-        status,
-        StatusCode::BAD_REQUEST,
-        "必须禁止删除当前正在游玩的存档"
-    );
-
-    let only_snap_b = store.get_detail(&save_b_id).unwrap().snapshots[0]
-        .id
-        .clone();
-    let (status, _) = send_json(
-        &app,
-        Method::DELETE,
-        &format!("/api/saves/{save_b_id}/snapshots/{only_snap_b}"),
-        None,
-    )
-    .await;
-    assert_eq!(
-        status,
-        StatusCode::BAD_REQUEST,
-        "必须禁止删除存档内唯一保留的快照"
-    );
-
-    // 恶意跨站 Origin 触发 POST /api/session/close 与 GET /api/session/ws 必须被 403 拦截
-    let evil_close_req = Request::builder()
-        .method(Method::POST)
-        .uri("/api/session/close")
-        .header("origin", "https://evil.example")
-        .body(Body::empty())
-        .unwrap();
-    let evil_close_resp = app.clone().oneshot(evil_close_req).await.unwrap();
-    assert_eq!(
-        evil_close_resp.status(),
-        StatusCode::FORBIDDEN,
-        "非本机 Origin 的状态变更 POST 必须返回 403"
-    );
-
-    let evil_ws_req = Request::builder()
-        .method(Method::GET)
-        .uri("/api/session/ws")
-        .header("origin", "https://evil.example")
-        .header("upgrade", "websocket")
-        .header("connection", "upgrade")
-        .body(Body::empty())
-        .unwrap();
-    let evil_ws_resp = app.clone().oneshot(evil_ws_req).await.unwrap();
-    assert_eq!(
-        evil_ws_resp.status(),
-        StatusCode::FORBIDDEN,
-        "非本机 Origin 的 WebSocket 握手必须返回 403"
-    );
-
-    // 6. 删除非活跃存档 A 后，向已删槽位 append_snapshot 必须返回 NotFound 且目录不复活
-    let (status, _) = send_json(
-        &app,
-        Method::DELETE,
-        &format!("/api/saves/{save_a_id}"),
-        None,
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK);
-    let append_err = store
-        .append_snapshot(
-            &save_a_id,
-            None,
-            SaveSnapshotKind::Auto,
-            Some("迟到的自动存档".to_string()),
-            cap_rev1.active_region,
-            cap_rev1.active_zones,
-            cap_rev1.regions,
-            cap_rev1.histories,
-            cap_rev1.tick,
-        )
-        .expect_err("向已删除槽位追加快照必须失败");
-    assert!(
-        matches!(append_err, aic_server::saves::SaveStoreError::NotFound(_)),
-        "向已删槽位追加应返回 NotFound，实际：{append_err:?}"
-    );
-    assert!(
-        !dir.join("saves").join(&save_a_id).exists(),
-        "迟到的自动存档不得复活已删除的存档目录"
-    );
-
-    // 7. 损坏 fail-closed：破坏历史 JSON 与删除清单声明地区后 load 必须报错
-    let snap_b_dir = dir
-        .join("saves")
-        .join(&save_b_id)
-        .join("snapshots")
-        .join(&only_snap_b);
-    let hist_wuling_path = snap_b_dir.join("history/wuling.json");
-    let orig_hist = fs::read_to_string(&hist_wuling_path).unwrap();
-    fs::write(&hist_wuling_path, "{ broken json").unwrap();
-    assert!(
-        store.load(&save_b_id, Some(&only_snap_b)).is_err(),
-        "损坏的历史 JSON 必须 fail-closed 报错而非静默清零"
-    );
-    fs::write(&hist_wuling_path, orig_hist).unwrap();
-
-    let reg_wuling_path = snap_b_dir.join("regions/wuling.json");
-    fs::remove_file(&reg_wuling_path).unwrap();
-    assert!(
-        store.load(&save_b_id, Some(&only_snap_b)).is_err(),
-        "快照清单声明的地区缺失时必须 fail-closed 报错而非静默补空白开局"
-    );
-
-    let _ = only_snap_a;
-    fs::remove_dir_all(&dir).ok();
-}
-
-/// 验证 60 拍（非 120 拍整数倍）存读档续跑时，1 分钟历史桶相位与产耗计数与连续跑 120 拍严格一致。
-#[tokio::test]
-async fn history_bucket_phase_survives_mid_minute_save_and_reload() {
-    let dir = make_temp_data_dir("history_phase");
-    let state = AppState::new(dir.clone());
-    let store = state.save_store();
-
-    let valley_save = aic_blueprint::load_region_blueprints(
-        &dir.join("blueprints/builtin"),
-        Some("valley_iv"),
-        None,
-    )
-    .unwrap()
-    .to_save()
-    .unwrap();
-    let wuling_save = aic_blueprint::load_region_blueprints(
-        &dir.join("blueprints/builtin"),
-        Some("wuling"),
-        None,
-    )
-    .unwrap()
-    .to_save()
-    .unwrap();
-
-    let make_save = |name: &str| {
-        let mut regions = BTreeMap::new();
-        regions.insert(RegionId::ValleyIv, valley_save.clone());
-        regions.insert(RegionId::Wuling, wuling_save.clone());
-        let mut histories = BTreeMap::new();
-        histories.insert(RegionId::ValleyIv, RegionHistory::default());
-        histories.insert(RegionId::Wuling, RegionHistory::default());
-        let mut active_zones = BTreeMap::new();
-        active_zones.insert(RegionId::ValleyIv, "hub".to_string());
-        active_zones.insert(RegionId::Wuling, "city".to_string());
-        store
-            .create_save(
-                name.to_string(),
-                RegionId::ValleyIv,
-                active_zones,
-                regions,
-                histories,
-                0,
-                None,
-            )
-            .unwrap()
-    };
-
-    // 基线：连续跑满 120 拍
-    let base_loaded = make_save("连续120拍");
-    state.session.load_from_snapshot(base_loaded, true).unwrap();
-    state.session.step_ticks(120).unwrap();
-    let baseline_hist = state.session.region_history(RegionId::ValleyIv).unwrap();
-    assert_eq!(baseline_hist.buckets_1m.len(), 1);
-    assert_eq!(baseline_hist.buckets_1m[0].end_tick, 120);
-
-    // 对照：跑 60 拍 → 落盘 → 重新读档 → 再跑 60 拍
-    let split_loaded = make_save("分段60加60");
-    let split_save_id = split_loaded.slot.id.clone();
-    state
-        .session
-        .load_from_snapshot(split_loaded, true)
-        .unwrap();
-    state.session.step_ticks(60).unwrap();
-    let mid_hist = state.session.region_history(RegionId::ValleyIv).unwrap();
-    assert_eq!(mid_hist.buckets_1m.len(), 0);
-    assert_eq!(mid_hist.ticks_since_sample, 60);
-
-    let cap_60 = state.session.capture_state().unwrap();
-    let saved_60 = store
-        .append_snapshot(
-            &split_save_id,
-            None,
-            SaveSnapshotKind::Manual,
-            Some("60拍存档".to_string()),
-            cap_60.active_region,
-            cap_60.active_zones,
-            cap_60.regions,
-            cap_60.histories,
-            cap_60.tick,
-        )
-        .unwrap();
-
-    let reloaded = store
-        .load(&split_save_id, Some(&saved_60.snapshot.id))
-        .unwrap();
-    state.session.load_from_snapshot(reloaded, true).unwrap();
-    state.session.step_ticks(60).unwrap();
-
-    let split_hist = state.session.region_history(RegionId::ValleyIv).unwrap();
-    assert_eq!(
-        split_hist.buckets_1m.len(),
-        1,
-        "第 60 拍存读档再跑 60 拍后应在 120 拍准时结算第 1 个 1 分钟桶"
-    );
-    assert_eq!(split_hist.buckets_1m[0].end_tick, 120);
-    assert_eq!(
-        split_hist.buckets_1m[0], baseline_hist.buckets_1m[0],
-        "分段存读档得到的 1 分钟产耗桶必须与连续推进 120 拍完全一致"
-    );
-
-    state.session.close();
-    fs::remove_dir_all(&dir).ok();
+    server_task.abort();
+    let _ = fs::remove_dir_all(&dir);
 }

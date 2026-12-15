@@ -1,10 +1,10 @@
 /**
- * 蓝图预览全屏页（`/blueprints/:source/:id`）：
+ * 蓝图只读预览全屏页（`/blueprints/:source/:id`）：
  *
  * 按来源（`builtin` / `user`）与文件 ID 加载单张蓝图，复用 2D 静态画布与右侧检视面板。
  */
 
-import { Eye, Pencil } from 'lucide-react';
+import { Eye } from 'lucide-react';
 import { useEffect } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import type { BlueprintSource } from '@/domain/types';
@@ -18,7 +18,7 @@ function parseSource(raw?: string): BlueprintSource | null {
   return null;
 }
 
-export function BlueprintEditorPage() {
+export function BlueprintPreviewPage() {
   const { source: rawSource, id } = useParams<{
     source: string;
     id: string;
@@ -71,21 +71,10 @@ export function BlueprintEditorPage() {
         title={title}
         subtitle={subtitle}
         actions={
-          <div className="inline-flex h-7 items-center rounded-[2px] border border-border bg-muted p-0.5">
-            <span className="inline-flex h-full items-center gap-1.5 rounded-[1px] bg-card px-2.5 text-xs font-medium text-foreground shadow-[inset_0_-2px_0_0_var(--signal)]">
-              <Eye className="h-3.5 w-3.5" />
-              <span>预览</span>
-            </span>
-            <button
-              type="button"
-              disabled
-              title="蓝图只读预览；建造与生成蓝图请在游戏主舞台中完成"
-              className="inline-flex h-full items-center gap-1.5 rounded-[1px] px-2.5 text-xs font-medium text-muted-foreground opacity-50 cursor-not-allowed"
-            >
-              <Pencil className="h-3.5 w-3.5" />
-              <span>编辑</span>
-            </button>
-          </div>
+          <span className="inline-flex h-7 items-center gap-1.5 rounded-[2px] border border-border bg-card px-2.5 text-xs font-medium text-foreground shadow-[inset_0_-2px_0_0_var(--signal)]">
+            <Eye className="h-3.5 w-3.5" />
+            <span>只读预览</span>
+          </span>
         }
       />
 

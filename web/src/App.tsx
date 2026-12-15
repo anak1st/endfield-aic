@@ -3,7 +3,7 @@
  */
 
 import { Navigate, Route, Routes } from 'react-router';
-import { BlueprintEditorPage } from '@/pages/blueprint/BlueprintEditorPage';
+import { BlueprintPreviewPage } from '@/pages/blueprint/BlueprintPreviewPage';
 import { BlueprintLibraryPage } from '@/pages/blueprint/BlueprintLibraryPage';
 import { GalleryPage } from '@/pages/gallery/GalleryPage';
 import { GamePage } from '@/pages/game/GamePage';
@@ -22,7 +22,7 @@ export function App() {
         <Route path="blueprints" element={<BlueprintLibraryPage />} />
         <Route
           path="blueprints/:source/:id"
-          element={<BlueprintEditorPage />}
+          element={<BlueprintPreviewPage />}
         />
         <Route path="gallery" element={<GalleryPage />} />
         <Route path="plan" element={<PlanPage />} />

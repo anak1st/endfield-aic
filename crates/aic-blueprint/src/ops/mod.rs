@@ -95,31 +95,40 @@ impl Blueprint {
             Ok([x, y])
         };
 
-        let base_idx = target.buildings.len();
-        let mut id_to_target_idx = BTreeMap::new();
+        // 先在临时集合中完成全部坐标变换与引用校验，确保任何一步出错都不污染 `target`。
+        let mut new_buildings = Vec::with_capacity(
+            transformed.placement.buildings.len() + usize::from(options.apply_core),
+        );
+        let mut id_to_local_idx = BTreeMap::new();
         for (local_idx, building) in transformed.placement.buildings.iter().enumerate() {
             let mut placement = building.placement.clone();
             placement.pos = add_pos(building.placement.pos)?;
-            target.buildings.push(placement);
-            id_to_target_idx.insert(building.id.as_str(), base_idx + local_idx);
+            new_buildings.push(placement);
+            id_to_local_idx.insert(building.id.as_str(), local_idx);
         }
+
+        let mut new_belts = Vec::with_capacity(transformed.placement.belts.len());
         for seg in &transformed.placement.belts {
-            target.belts.push(shift_segment(seg, &add_pos)?);
+            new_belts.push(shift_segment(seg, &add_pos)?);
         }
+
+        let mut new_pipes = Vec::with_capacity(transformed.placement.pipes.len());
         for seg in &transformed.placement.pipes {
-            target.pipes.push(shift_segment(seg, &add_pos)?);
+            new_pipes.push(shift_segment(seg, &add_pos)?);
         }
+
+        let mut new_conduits = Vec::new();
         for (from, to) in transformed.conduit_points() {
-            target.conduits.push([add_pos(from)?, add_pos(to)?]);
+            new_conduits.push([add_pos(from)?, add_pos(to)?]);
         }
 
         if options.apply_stash {
             for stash in &transformed.requirements.stash {
-                let &target_idx = id_to_target_idx
+                let &local_idx = id_to_local_idx
                     .get(stash.building.as_str())
                     .ok_or_else(|| BlueprintError::DanglingReference(stash.building.clone()))?;
                 for (&item, &count) in &stash.items {
-                    let entry = target.buildings[target_idx]
+                    let entry = new_buildings[local_idx]
                         .initial_items
                         .entry(item)
                         .or_insert(0);
@@ -130,27 +139,20 @@ impl Blueprint {
 
         if options.apply_boundary {
             for boundary in &transformed.requirements.boundary {
-                let &target_idx = id_to_target_idx
+                let &local_idx = id_to_local_idx
                     .get(boundary.building.as_str())
                     .ok_or_else(|| BlueprintError::DanglingReference(boundary.building.clone()))?;
                 match boundary.flow {
-                    BoundaryFlow::Input => target.buildings[target_idx].source = boundary.item,
-                    BoundaryFlow::Output => target.buildings[target_idx].sink = true,
+                    BoundaryFlow::Input => new_buildings[local_idx].source = boundary.item,
+                    BoundaryFlow::Output => new_buildings[local_idx].sink = true,
                 }
-            }
-        }
-
-        if options.apply_initial_stock {
-            for (&item, &count) in &transformed.requirements.initial_stock {
-                let entry = target.initial_warehouse.entry(item).or_insert(0);
-                *entry = (*entry).max(count);
             }
         }
 
         if options.apply_core
             && let Some(core) = &transformed.requirements.core
         {
-            target.buildings.push(BuildingPlacement {
+            new_buildings.push(BuildingPlacement {
                 kind: core.kind,
                 pos: add_pos(core.pos)?,
                 rot: core.rot,
@@ -167,6 +169,18 @@ impl Blueprint {
                 source: None,
                 sink: false,
             });
+        }
+
+        // 所有可能失败的检查均已通过，一次性原子提交到 `target`。
+        target.buildings.extend(new_buildings);
+        target.belts.extend(new_belts);
+        target.pipes.extend(new_pipes);
+        target.conduits.extend(new_conduits);
+        if options.apply_initial_stock {
+            for (&item, &count) in &transformed.requirements.initial_stock {
+                let entry = target.initial_warehouse.entry(item).or_insert(0);
+                *entry = (*entry).max(count);
+            }
         }
 
         Ok(())

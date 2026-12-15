@@ -29,11 +29,11 @@ export function GamePage() {
   const topology = useGameStore((s) => s.topology);
   const layers = useGameStore((s) => s.layers);
   const cameraCommand = useGameStore((s) => s.cameraCommand);
-  const drawer = useGameStore((s) => s.drawer);
+  const warehouseOpen = useGameStore((s) => s.warehouseOpen);
   const notice = useGameStore((s) => s.notice);
   const actionError = useGameStore((s) => s.actionError);
 
-  const toggleDrawer = useGameStore((s) => s.toggleDrawer);
+  const toggleWarehouse = useGameStore((s) => s.toggleWarehouse);
   const clearNotice = useGameStore((s) => s.clearNotice);
   const clearActionError = useGameStore((s) => s.clearActionError);
 
@@ -78,11 +78,11 @@ export function GamePage() {
           >
             <button
               type="button"
-              onClick={() => toggleDrawer('warehouse')}
+              onClick={() => toggleWarehouse()}
               title="打开当前地区仓库"
               className={cn(
                 'group relative flex w-16 flex-col items-center gap-2 border bg-card/95 py-3 text-xs font-medium text-foreground shadow-sm backdrop-blur-xs transition-colors cursor-pointer',
-                drawer === 'warehouse'
+                warehouseOpen
                   ? 'border-foreground'
                   : 'border-border hover:border-foreground/60 hover:bg-card',
               )}
@@ -90,7 +90,7 @@ export function GamePage() {
               <span
                 className={cn(
                   'absolute inset-y-0 left-0 w-[2px] transition-colors',
-                  drawer === 'warehouse'
+                  warehouseOpen
                     ? 'bg-signal'
                     : 'bg-transparent group-hover:bg-signal',
                 )}

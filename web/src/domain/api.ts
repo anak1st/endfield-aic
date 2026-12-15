@@ -9,7 +9,6 @@ import type {
   GameSaveSummary,
   SaveSessionResponse,
   SaveSlotMeta,
-  SaveSnapshotKind,
   SessionSnapshot,
 } from '@/domain/gameTypes';
 import type { PlanRequest, PlanResult } from '@/domain/planTypes';
@@ -74,11 +73,15 @@ export function deleteUserBlueprint(
   );
 }
 
-export function postPlan(req: PlanRequest): Promise<PlanResult> {
+export function postPlan(
+  req: PlanRequest,
+  signal?: AbortSignal,
+): Promise<PlanResult> {
   return fetchJson<PlanResult>('/api/plan', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(req),
+    signal,
   });
 }
 
@@ -161,10 +164,9 @@ export function loadGameSession(req: {
   });
 }
 
-/** 将当前实时运行态作为新保存点存入当前存档。 */
+/** 将当前实时运行态作为新手动保存点存入当前存档。 */
 export function saveGameSession(req?: {
   label?: string;
-  kind?: SaveSnapshotKind;
 }): Promise<SaveSessionResponse> {
   return fetchJson<SaveSessionResponse>('/api/session/save', {
     method: 'POST',

@@ -1,4 +1,4 @@
-//! 实时游戏会话跨边界消息、连接级视角订阅与 2Hz 帧数据结构定义。
+//! 实时游戏会话的跨边界消息、当前观看视角订阅与 2Hz 帧数据结构定义。
 
 use std::collections::BTreeMap;
 
@@ -10,11 +10,11 @@ use serde::{Deserialize, Serialize};
 /// 当前单人客户端的观看视角订阅（地区、基地及可选检视设备坐标）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ViewSubscription {
-    /// 该连接正在查看的地区。
+    /// 当前正在查看的地区。
     pub region: RegionId,
-    /// 该连接正在查看的基地 `zone`。
+    /// 当前正在查看的基地 `zone`。
     pub zone: String,
-    /// 可选：该连接正在检视实时内部详情的设备左上角坐标（归属于当前 `region` 与 `zone`）。
+    /// 可选：当前正在检视实时内部详情的设备左上角坐标（归属于当前 `region` 与 `zone`）。
     pub inspect: Option<[u16; 2]>,
 }
 
@@ -111,14 +111,14 @@ pub struct DeviceRuntimeDetail {
     pub channels: Vec<ChannelProgressFrame>,
 }
 
-/// 按单条连接视角投影的轻量化 2Hz 实时动态帧。
+/// 按当前观看视角投影的轻量化 2Hz 实时动态帧。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SimFrame {
     /// 当前会话实例标识。
     pub session_id: String,
-    /// 全游戏统一世界拍号（全部地区同步推进，每拍 0.5 秒）。
+    /// 全游戏统一会话拍号（每拍 0.5 秒）。
     pub tick: u64,
-    /// 统一世界累计运行总秒数。
+    /// 统一会话累计运行总秒数。
     pub world_secs: u64,
     /// 静态布局版本号（每次布局变动递增）。
     pub layout_rev: u64,
@@ -126,7 +126,7 @@ pub struct SimFrame {
     pub state_rev: u64,
     /// 最近一次落盘成功覆盖的状态版本号。
     pub saved_rev: u64,
-    /// 权威未保存标记（等价于 `state_rev > saved_rev`）。
+    /// 权威未保存标记（`state_rev > saved_rev || save_id.is_none()`）。
     pub dirty: bool,
     /// 当前是否暂停。
     pub paused: bool,
@@ -150,7 +150,7 @@ pub struct SimFrame {
     pub warehouse: BTreeMap<ItemId, u64>,
     /// 当前订阅地区的单种物品总仓上限。
     pub warehouse_cap: u64,
-    /// 若该连接正在检视某台设备，则随帧附带其完整内部运行态。
+    /// 若当前正在检视某台设备，则随帧附带其完整内部运行态。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub inspected_device: Option<DeviceRuntimeDetail>,
 }
@@ -177,7 +177,7 @@ pub struct SessionRegionSnapshot {
 pub struct SessionSnapshot {
     /// 当前会话实例标识。
     pub session_id: String,
-    /// 关联的第一层本地存档标识（若原存档被删除则为 `None`）。
+    /// 关联的第一层本地存档标识。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub save_id: Option<String>,
     /// 存档展示名称。
@@ -185,7 +185,7 @@ pub struct SessionSnapshot {
     /// 最近一次保存或加载的第二层快照标识。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub latest_snapshot_id: Option<String>,
-    /// 权威未保存标记（等价于 `state_rev > saved_rev`）。
+    /// 权威未保存标记（`state_rev > saved_rev || save_id.is_none()`）。
     pub dirty: bool,
     /// 权威状态修改版本号。
     pub state_rev: u64,
@@ -201,38 +201,38 @@ pub struct SessionSnapshot {
     pub paused: bool,
     /// 当前倍速（`1` / `2` / `4`）。
     pub speed: u8,
-    /// 全游戏统一世界拍号。
+    /// 全游戏统一会话拍号。
     pub tick: u64,
-    /// 统一世界累计运行总秒数。
+    /// 统一会话累计运行总秒数。
     pub world_secs: u64,
     /// 全游戏全部地区的静态布局与校验信息（按地区独立隔离）。
     pub regions: BTreeMap<RegionId, SessionRegionSnapshot>,
 }
 
-/// 服务端内部广播的轻量事件信号（各 WS 连接收到后按自身 `ViewSubscription` 独立投影）。
+/// 服务端内部广播的轻量事件信号（由当前活跃连接按 `ViewSubscription` 投影下发）。
 #[derive(Debug, Clone)]
 pub enum SessionSignal {
-    /// 世界推进了 1 拍或运行态（播放控制/仓库库存）发生变化，各连接按自身视角投影新帧。
+    /// 世界推进了 1 拍或运行态（播放控制/仓库库存）发生变化。
     Tick {
-        /// 当前统一世界拍号。
+        /// 当前统一会话拍号。
         tick: u64,
     },
-    /// 切换了存档或重编译了布局，通知各连接刷新 `SessionSnapshot` 并补发首帧。
+    /// 切换了存档或重编译了布局，通知活跃连接刷新 `SessionSnapshot` 并补发首帧。
     SnapshotChanged {
         /// 新会话标识。
         session_id: String,
         /// 新布局版本号。
         layout_rev: u64,
-        /// 是否切换到了全新会话（需要重置客户端默认视角）。
+        /// 是否切换到了全新会话（需要重置当前默认视角）。
         session_replaced: bool,
     },
-    /// 后台 10 分钟定时自动存档落盘完成。
+    /// 后台 10 分钟定时自动存档落盘完成且推进为最新快照。
     AutoSaved {
         /// 所属存档标识。
         save_id: String,
         /// 新生成的自动存档快照标识。
         snapshot_id: String,
-        /// 存档时刻的统一世界拍号。
+        /// 存档时刻的统一会话拍号。
         tick: u64,
         /// 本次自动存档已覆盖到的权威状态版本号。
         saved_rev: u64,
@@ -251,7 +251,7 @@ pub enum ServerMessage {
     Idle,
     /// 整局静态骨架（连上、读档或布局变更时推送，紧随其后会推当前视角首帧）。
     Snapshot(Box<SessionSnapshot>),
-    /// 按当前连接视角订阅投影的 2Hz 实时动态帧。
+    /// 按当前视角订阅投影的 2Hz 实时动态帧。
     Frame(Box<SimFrame>),
     /// 局内实时命令的执行回执（与客户端上行 `req_id` 一一对应）。
     Ack {
@@ -273,7 +273,7 @@ pub enum ServerMessage {
         save_id: String,
         /// 新生成的自动存档快照标识。
         snapshot_id: String,
-        /// 存档时刻的统一世界拍号。
+        /// 存档时刻的统一会话拍号。
         tick: u64,
         /// 本次自动存档已覆盖到的权威状态版本号。
         saved_rev: u64,
@@ -288,7 +288,7 @@ pub enum ServerMessage {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ClientMessage {
-    /// 切换本条连接的观看视角（地区、基地及可选检视设备坐标，不影响其他连接）。
+    /// 切换当前观看视角（地区、基地及可选检视设备坐标）。
     Subscribe {
         /// 可选请求标识（提供时会收到对应 `ack`）。
         #[serde(default)]
@@ -323,12 +323,12 @@ pub enum ClientMessage {
         #[serde(default = "default_step_ticks")]
         ticks: u32,
     },
-    /// 手动向指定地区（默认本连接当前查看地区）共享总仓放入或调节启动材料。
+    /// 手动向指定地区（默认当前查看地区）共享总仓放入或调节启动材料。
     AdjustWarehouse {
         /// 可选请求标识。
         #[serde(default)]
         req_id: Option<String>,
-        /// 可选目标地区（省略时取本连接当前订阅地区）。
+        /// 可选目标地区（省略时取当前订阅地区）。
         #[serde(default)]
         region: Option<RegionId>,
         /// 物品内部标识。

@@ -766,10 +766,10 @@ fn validate_buildable_bus(
     let mut stack: Vec<(u16, u16)> = source_cells.into_iter().collect();
     while let Some((cx, cy)) = stack.pop() {
         for (dx, dy) in [(1i32, 0), (-1, 0), (0, 1), (0, -1)] {
-            let nx = cx as i32 + dx;
-            let ny = cy as i32 + dy;
-            if nx >= 0 && ny >= 0 {
-                let nb = (nx as u16, ny as u16);
+            let nx = i32::from(cx) + dx;
+            let ny = i32::from(cy) + dy;
+            if let (Ok(ux), Ok(uy)) = (u16::try_from(nx), u16::try_from(ny)) {
+                let nb = (ux, uy);
                 if segment_cells.contains(&nb) && connected.insert(nb) {
                     stack.push(nb);
                 }

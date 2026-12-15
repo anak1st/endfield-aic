@@ -1,20 +1,17 @@
-//! `aic-server` 本地 HTTP 接口服务库。
+//! `aic-server` 单人本地 HTTP 与 WebSocket 传输服务壳。
 //!
-//! 负责暴露蓝图存档、产线规划与随包默认数据恢复接口，并可选托管前端静态产物；
-//! 不持有游戏静态目录，也不参与前端渲染。
+//! 负责暴露蓝图、产线规划、多存档、实时游戏会话与随包数据恢复接口，并可选托管前端静态产物；
+//! 实时会话状态、三层多存档读写与历史桶聚合等游戏领域逻辑位于 `aic-game`。
 
-pub mod cache;
 pub mod error;
-pub mod history;
 pub mod routes;
-pub mod saves;
-pub mod session;
 
 use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use aic_game::{BlueprintCache, GameRuntime, GameSessionManager, SaveStore};
 use axum::Router;
 use axum::extract::Request;
 use axum::http::{HeaderValue, Method, header};
@@ -25,10 +22,7 @@ use tower_http::cors::{AllowHeaders, AllowOrigin, CorsLayer};
 use tower_http::services::{ServeDir, ServeFile};
 use tower_http::trace::TraceLayer;
 
-use crate::cache::BlueprintCache;
 use crate::error::ApiError;
-use crate::saves::SaveStore;
-use crate::session::GameSessionManager;
 
 /// 服务端共享配置态。
 pub struct AppState {
@@ -36,12 +30,8 @@ pub struct AppState {
     pub data_dir: PathBuf,
     /// 可选的随包只读默认资源目录（打包桌面端等环境用于恢复覆盖本地默认数据）。
     pub bundled_dir: Option<PathBuf>,
-    /// 按目录修改指纹缓存的蓝图列表摘要（详情校验按需即时计算）。
-    pub blueprint_cache: BlueprintCache,
-    /// 共享的三层本地多存档存储实例（进程内共用写锁，串行化所有保存/重命名/删除）。
-    save_store: SaveStore,
-    /// 实时游戏会话管理器（单人单会话，维护当前活跃世界、2Hz 推演任务与 WebSocket 帧广播）。
-    pub session: GameSessionManager,
+    /// 单人游戏运行时门面（统一持有三层多存档、实时会话、蓝图缓存与生命周期锁）。
+    pub game: GameRuntime,
     /// 可选的桌面宿主退出回调（桌面端用于响应前端「结束游戏」退出进程）。
     pub on_quit: Option<Arc<dyn Fn() + Send + Sync>>,
 }
@@ -51,8 +41,7 @@ impl fmt::Debug for AppState {
         f.debug_struct("AppState")
             .field("data_dir", &self.data_dir)
             .field("bundled_dir", &self.bundled_dir)
-            .field("blueprint_cache", &self.blueprint_cache)
-            .field("session", &self.session)
+            .field("game", &self.game)
             .field("has_quit_handler", &self.on_quit.is_some())
             .finish()
     }
@@ -66,13 +55,11 @@ impl AppState {
 
     /// 以指定数据目录与可选随包资源目录初始化共享服务态。
     pub fn with_bundled_dir(data_dir: PathBuf, bundled_dir: Option<PathBuf>) -> Self {
-        let save_store = SaveStore::new(data_dir.join("saves"));
+        let game = GameRuntime::new(data_dir.join("saves"));
         Self {
             data_dir,
             bundled_dir,
-            blueprint_cache: BlueprintCache::default(),
-            session: GameSessionManager::new(save_store.clone()),
-            save_store,
+            game,
             on_quit: None,
         }
     }
@@ -103,9 +90,19 @@ impl AppState {
         self.data_dir.join("saves")
     }
 
-    /// 返回共享的本地多存档读写器句柄（与后台自动存档共用同一进程内写锁）。
+    /// 返回共享的本地多存档读写器句柄。
     pub fn save_store(&self) -> SaveStore {
-        self.save_store.clone()
+        self.game.save_store()
+    }
+
+    /// 返回实时游戏会话管理器引用。
+    pub fn session(&self) -> &GameSessionManager {
+        self.game.session()
+    }
+
+    /// 返回蓝图目录缓存引用。
+    pub fn blueprint_cache(&self) -> &BlueprintCache {
+        self.game.blueprint_cache()
     }
 
     /// 当配置了有效且不同于 `data_dir` 的随包资源目录时返回其路径，避免开发态自我覆盖。

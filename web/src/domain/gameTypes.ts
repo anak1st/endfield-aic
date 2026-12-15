@@ -20,7 +20,7 @@ export interface SaveSlotMeta {
   name: string;
   created_at_ms: number;
   updated_at_ms: number;
-  latest_snapshot_id: string;
+  latest_snapshot_id?: string | null;
 }
 
 /** 单个地区在快照元数据中的轻量概况。 */
@@ -82,8 +82,10 @@ export interface CreateSaveResponse {
 
 /** `POST /api/session/save` 响应体。 */
 export interface SaveSessionResponse {
+  session_id: string;
   slot: SaveSlotMeta;
   snapshot: SnapshotMeta;
+  became_latest: boolean;
   state_rev: number;
   saved_rev: number;
   dirty: boolean;

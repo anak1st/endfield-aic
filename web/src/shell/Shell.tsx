@@ -16,6 +16,7 @@ import { useGameStore } from '@/store/gameStore';
 import { shouldReturnToMenu, useOverlayStore } from '@/store/overlayStore';
 import { Button } from '@/ui/Button';
 import { TooltipProvider } from '@/ui/Tooltip';
+import { Z_LAYER } from '@/ui/layers';
 
 /** 判断当前键盘事件是否落在可输入控件内。 */
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -40,8 +41,9 @@ export function Shell() {
   const toggleLayer = useBlueprintViewStore((s) => s.toggleLayer);
   const rotateView = useBlueprintViewStore((s) => s.rotateView);
 
-  const gameDrawer = useGameStore((s) => s.drawer);
-  const setGameDrawer = useGameStore((s) => s.setDrawer);
+  const warehouseOpen = useGameStore((s) => s.warehouseOpen);
+  const setWarehouseOpen = useGameStore((s) => s.setWarehouseOpen);
+  const wsStatus = useGameStore((s) => s.wsStatus);
   const gameSession = useGameStore((s) => s.session);
   const gamePaused = useGameStore((s) => s.paused);
   const appExited = useGameStore((s) => s.appExited);
@@ -114,8 +116,8 @@ export function Shell() {
           if (!gameSession) {
             return;
           }
-          if (gameDrawer) {
-            setGameDrawer(null);
+          if (warehouseOpen) {
+            setWarehouseOpen(false);
           } else {
             openMenu();
           }
@@ -170,8 +172,8 @@ export function Shell() {
     requestFit,
     toggleLayer,
     rotateView,
-    gameDrawer,
-    setGameDrawer,
+    warehouseOpen,
+    setWarehouseOpen,
     gameSession,
     gamePaused,
     setGamePlayback,
@@ -217,6 +219,22 @@ export function Shell() {
         <main className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
           <Outlet />
         </main>
+        {wsStatus === 'superseded' && (
+          <div
+            role="alert"
+            className={`fixed inset-x-0 top-0 ${Z_LAYER.TOOLTIP} flex items-center justify-center gap-3 border-b border-amber-600/40 bg-amber-50/95 px-4 py-2 text-xs text-amber-950 shadow-sm backdrop-blur-xs`}
+          >
+            <span>当前游戏会话已在其他窗口打开，本窗口实时同步已暂停。</span>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-6 border-amber-700/40 bg-card px-2.5 text-2xs text-foreground"
+              onClick={() => connectGame()}
+            >
+              重新接管
+            </Button>
+          </div>
+        )}
         <MainMenuOverlay />
         <EntityDialog />
         <ViewportGuard />

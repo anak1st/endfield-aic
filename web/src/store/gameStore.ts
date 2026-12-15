@@ -1,10 +1,10 @@
 /**
  * 实时游戏模式状态中心（单人单连接模型）：
  *
- * - 维护与 `/api/session/ws` 的唯一实时连接（按连接代次隔离重连与命令回执）；
+ * - 传输生命周期委托给 `GameSessionTransport`（连接代次隔离、`4001 superseded` 停重连与命令回执）；
  * - 持有整局静态骨架（`SessionSnapshot`）与当前查看基地的几何/拓扑展开缓存；
- * - 高频在途物品数组直接写入 `simFrameBuffer` 绕过 React，仅将低频 HUD 标量、权威保存版本与共享总仓库存同步进 store；
- * - 管理本地三层多存档列表、时间线快照详情、以及局内仓库弹窗状态。
+ * - 高频在途物品数组直接写入 `simFrameBuffer`，仅将低频 HUD 标量、权威保存版本与总仓库存同步进 store；
+ * - 管理本地三层多存档列表、时间线快照详情以及局内仓库弹窗状态。
  */
 
 import { create } from 'zustand';
@@ -22,12 +22,14 @@ import {
 } from '@/domain/api';
 import { BUILDING_MAP, REGION_MAP } from '@/domain/catalogData';
 import {
-  type ClientMessage,
+  GameSessionTransport,
+  type WsConnectionStatus,
+} from '@/domain/gameTransport';
+import {
   type CreateSaveRequest,
   type GameSaveDetail,
   type GameSaveSummary,
   SIM_TICKS_PER_SEC,
-  type SaveSnapshotKind,
   type ServerMessage,
   type SessionSnapshot,
   type SimFrame,
@@ -45,20 +47,7 @@ import type {
   ValidationReport,
 } from '@/domain/types';
 
-export type WsConnectionStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting';
-export type GameDrawerTab = 'warehouse' | null;
-
-interface PendingCommand {
-  resolve: () => void;
-  reject: (err: Error) => void;
-  timer: ReturnType<typeof setTimeout>;
-}
-
-/** 构造指向当前站点同源的 `/api/session/ws` 地址。 */
-function buildSessionWsUrl(): string {
-  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${proto}//${window.location.host}/api/session/ws`;
-}
+export type { WsConnectionStatus };
 
 /** 按指定地区与基地从 `SessionSnapshot` 展开 2D 几何、拓扑与静态校验报告。 */
 function resolveViewData(
@@ -96,47 +85,7 @@ export function formatWorldClock(totalSecs: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-let activeSocket: WebSocket | null = null;
-let socketGen = 0;
-let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-let reconnectAttempt = 0;
-let manualDisconnected = true;
-let reqSeq = 0;
 let cameraSeq = 0;
-const pendingCommands = new Map<string, PendingCommand>();
-
-function rejectAllPending(reason: string): void {
-  for (const [, entry] of pendingCommands) {
-    clearTimeout(entry.timer);
-    entry.reject(new Error(reason));
-  }
-  pendingCommands.clear();
-}
-
-function sendWsMessage(msg: ClientMessage): Promise<void> {
-  const sock = activeSocket;
-  if (!sock || sock.readyState !== WebSocket.OPEN) {
-    return Promise.reject(new Error('实时会话通道尚未连接'));
-  }
-  const reqId = `req-${++reqSeq}`;
-  const payload =
-    msg.type === 'ping' ? msg : { ...msg, req_id: msg.req_id ?? reqId };
-  const id = 'req_id' in payload ? payload.req_id : undefined;
-
-  if (!id) {
-    sock.send(JSON.stringify(payload));
-    return Promise.resolve();
-  }
-
-  return new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      pendingCommands.delete(id);
-      reject(new Error('操作响应超时'));
-    }, 8000);
-    pendingCommands.set(id, { resolve, reject, timer });
-    sock.send(JSON.stringify(payload));
-  });
-}
 
 export interface GameState {
   // —— WebSocket 连接与实时会话骨架 ——
@@ -168,8 +117,8 @@ export interface GameState {
   layers: LayerVisibility;
   cameraCommand: CameraCommand | null;
 
-  // —— 主舞台抽屉与存档列表 ——
-  drawer: GameDrawerTab;
+  // —— 局内仓库弹窗与存档列表 ——
+  warehouseOpen: boolean;
   saves: GameSaveSummary[];
   savesLoading: boolean;
   savesError: string | null;
@@ -184,18 +133,15 @@ export interface GameState {
   clearNotice: () => void;
   clearActionError: () => void;
   clearSavesError: () => void;
-  setDrawer: (tab: GameDrawerTab) => void;
-  toggleDrawer: (tab: Exclude<GameDrawerTab, null>) => void;
+  setWarehouseOpen: (open: boolean) => void;
+  toggleWarehouse: () => void;
 
   // —— 多存档管理（HTTP） ——
   refreshSaves: () => Promise<void>;
   loadSaveDetail: (saveId: string) => Promise<GameSaveDetail | null>;
   createAndOpenSave: (req: CreateSaveRequest) => Promise<boolean>;
   openSave: (saveId: string, snapshotId?: string) => Promise<boolean>;
-  saveCurrent: (opts?: {
-    label?: string;
-    kind?: SaveSnapshotKind;
-  }) => Promise<boolean>;
+  saveCurrent: (opts?: { label?: string }) => Promise<boolean>;
   renameSave: (saveId: string, name: string) => Promise<void>;
   removeSave: (saveId: string) => Promise<void>;
   removeSnapshot: (saveId: string, snapshotId: string) => Promise<void>;
@@ -222,67 +168,13 @@ export interface GameState {
 }
 
 export const useGameStore = create<GameState>((set, get) => {
-  const scheduleReconnect = () => {
-    if (manualDisconnected) return;
-    if (reconnectTimer !== null) return;
-    const delay = Math.min(500 * 2 ** reconnectAttempt, 4000);
-    reconnectAttempt += 1;
-    set({ wsStatus: 'reconnecting' });
-    reconnectTimer = setTimeout(() => {
-      reconnectTimer = null;
-      openSocket();
-    }, delay);
-  };
-
-  const openSocket = () => {
-    if (manualDisconnected || typeof WebSocket === 'undefined') return;
-    if (
-      activeSocket &&
-      (activeSocket.readyState === WebSocket.OPEN ||
-        activeSocket.readyState === WebSocket.CONNECTING)
-    ) {
-      return;
-    }
-
-    set({
-      wsStatus: reconnectAttempt === 0 ? 'connecting' : 'reconnecting',
-    });
-    const gen = ++socketGen;
-    const sock = new WebSocket(buildSessionWsUrl());
-    activeSocket = sock;
-
-    sock.onopen = () => {
-      if (activeSocket !== sock || gen !== socketGen) return;
-      reconnectAttempt = 0;
-      set({ wsStatus: 'connected' });
-    };
-
-    sock.onmessage = (ev) => {
-      if (activeSocket !== sock || gen !== socketGen) return;
-      if (typeof ev.data !== 'string') return;
-      try {
-        const msg = JSON.parse(ev.data) as ServerMessage;
-        get().applyServerMessage(msg);
-      } catch {
-        // 忽略非法 JSON 帧
-      }
-    };
-
-    sock.onclose = () => {
-      if (activeSocket !== sock || gen !== socketGen) return;
-      activeSocket = null;
-      rejectAllPending('实时连接已断开');
-      if (!manualDisconnected) {
-        scheduleReconnect();
-      } else {
-        set({ wsStatus: 'idle' });
-      }
-    };
-
-    sock.onerror = () => {
-      // 由 onclose 统一触发重连
-    };
-  };
+  const transport = new GameSessionTransport({
+    onStatusChange: (wsStatus) => set({ wsStatus }),
+    onMessage: (msg) => get().applyServerMessage(msg),
+    onSuperseded: () => {
+      clearSimFrameBuffer();
+    },
+  });
 
   /** 将来自 HTTP 加载或 WS 推送的 `SessionSnapshot` 统一落入权威会话状态。 */
   const applySnapshot = (
@@ -338,14 +230,16 @@ export const useGameStore = create<GameState>((set, get) => {
       keepView &&
       (nextRegion !== snapshot.default_region ||
         nextZone !== snapshot.default_zone) &&
-      activeSocket?.readyState === WebSocket.OPEN
+      transport.isOpen()
     ) {
-      void sendWsMessage({
-        type: 'subscribe',
-        region: nextRegion,
-        zone: nextZone,
-        inspect: null,
-      }).catch(() => {});
+      void transport
+        .send({
+          type: 'subscribe',
+          region: nextRegion,
+          zone: nextZone,
+          inspect: null,
+        })
+        .catch(() => {});
     }
   };
 
@@ -376,7 +270,7 @@ export const useGameStore = create<GameState>((set, get) => {
     layers: { ...DEFAULT_LAYERS },
     cameraCommand: null,
 
-    drawer: null,
+    warehouseOpen: false,
     saves: [],
     savesLoading: false,
     savesError: null,
@@ -386,35 +280,20 @@ export const useGameStore = create<GameState>((set, get) => {
     appExited: false,
 
     connect: () => {
-      manualDisconnected = false;
-      openSocket();
+      transport.connect();
     },
 
     disconnect: () => {
-      manualDisconnected = true;
-      socketGen += 1;
-      if (reconnectTimer !== null) {
-        clearTimeout(reconnectTimer);
-        reconnectTimer = null;
-      }
-      reconnectAttempt = 0;
-      const oldSocket = activeSocket;
-      activeSocket = null;
-      if (oldSocket) {
-        oldSocket.close();
-      }
-      rejectAllPending('已主动断开连接');
+      transport.disconnect();
       clearSimFrameBuffer();
-      set({ wsStatus: 'idle' });
     },
 
     clearNotice: () => set({ notice: null }),
     clearActionError: () => set({ actionError: null }),
     clearSavesError: () => set({ savesError: null }),
 
-    setDrawer: (tab) => set({ drawer: tab }),
-    toggleDrawer: (tab) =>
-      set((s) => ({ drawer: s.drawer === tab ? null : tab })),
+    setWarehouseOpen: (open) => set({ warehouseOpen: open }),
+    toggleWarehouse: () => set((s) => ({ warehouseOpen: !s.warehouseOpen })),
 
     refreshSaves: async () => {
       set({ savesLoading: true, savesError: null });
@@ -454,7 +333,11 @@ export const useGameStore = create<GameState>((set, get) => {
           applySnapshot(created.session, false);
         }
         await get().refreshSaves();
-        set({ actionBusy: false, drawer: null, notice: '已创建并进入新存档' });
+        set({
+          actionBusy: false,
+          warehouseOpen: false,
+          notice: '已创建并进入新存档',
+        });
         return true;
       } catch (err) {
         set({
@@ -476,7 +359,7 @@ export const useGameStore = create<GameState>((set, get) => {
         applySnapshot(snapshot, false);
         set({
           actionBusy: false,
-          drawer: null,
+          warehouseOpen: false,
           notice: snapshotId ? '已加载所选保存记录' : '已加载存档',
         });
         return true;
@@ -492,27 +375,30 @@ export const useGameStore = create<GameState>((set, get) => {
     saveCurrent: async (opts) => {
       set({ actionBusy: true, actionError: null });
       try {
-        const res = await saveGameSession({
-          label: opts?.label,
-          kind: opts?.kind,
+        const res = await saveGameSession({ label: opts?.label });
+        set((s) => {
+          // 仅当响应会话标识仍匹配当前活跃会话时才回写，防止迟到响应污染切档后的新会话
+          if (!s.session || s.session.session_id !== res.session_id) {
+            return { actionBusy: false };
+          }
+          return {
+            actionBusy: false,
+            stateRev: res.state_rev,
+            savedRev: res.saved_rev,
+            dirty: res.dirty,
+            session: {
+              ...s.session,
+              save_id: res.slot.id,
+              save_name: res.slot.name,
+              latest_snapshot_id: res.became_latest
+                ? res.snapshot.id
+                : s.session.latest_snapshot_id,
+              state_rev: res.state_rev,
+              saved_rev: res.saved_rev,
+              dirty: res.dirty,
+            },
+          };
         });
-        set((s) => ({
-          actionBusy: false,
-          stateRev: res.state_rev,
-          savedRev: res.saved_rev,
-          dirty: res.dirty,
-          session: s.session
-            ? {
-                ...s.session,
-                save_id: res.slot.id,
-                save_name: res.slot.name,
-                latest_snapshot_id: res.snapshot.id,
-                state_rev: res.state_rev,
-                saved_rev: res.saved_rev,
-                dirty: res.dirty,
-              }
-            : null,
-        }));
         await get().refreshSaves();
         await get().loadSaveDetail(res.slot.id);
         return true;
@@ -597,7 +483,7 @@ export const useGameStore = create<GameState>((set, get) => {
         clearSimFrameBuffer();
         set({
           actionBusy: false,
-          drawer: null,
+          warehouseOpen: false,
           session: null,
           viewRegion: null,
           viewZone: null,
@@ -632,7 +518,7 @@ export const useGameStore = create<GameState>((set, get) => {
         get().disconnect();
         set({
           actionBusy: false,
-          drawer: null,
+          warehouseOpen: false,
           session: null,
           viewRegion: null,
           viewZone: null,
@@ -691,21 +577,23 @@ export const useGameStore = create<GameState>((set, get) => {
         cameraCommand: { id: ++cameraSeq, kind: 'fit' },
       }));
 
-      void sendWsMessage({
-        type: 'subscribe',
-        region,
-        zone: nextZone,
-        inspect: null,
-      }).catch((err: unknown) => {
-        set({
-          actionError: err instanceof Error ? err.message : '切换视图失败',
+      void transport
+        .send({
+          type: 'subscribe',
+          region,
+          zone: nextZone,
+          inspect: null,
+        })
+        .catch((err: unknown) => {
+          set({
+            actionError: err instanceof Error ? err.message : '切换视图失败',
+          });
         });
-      });
     },
 
     setPlayback: async (paused, speed) => {
       try {
-        await sendWsMessage({ type: 'playback', paused, speed });
+        await transport.send({ type: 'playback', paused, speed });
       } catch (err) {
         set({
           actionError: err instanceof Error ? err.message : '播放控制失败',
@@ -715,7 +603,7 @@ export const useGameStore = create<GameState>((set, get) => {
 
     stepTicks: async (ticks) => {
       try {
-        await sendWsMessage({ type: 'step', ticks });
+        await transport.send({ type: 'step', ticks });
       } catch (err) {
         set({
           actionError: err instanceof Error ? err.message : '手动步进失败',
@@ -725,7 +613,7 @@ export const useGameStore = create<GameState>((set, get) => {
 
     adjustWarehouse: async (item, payload) => {
       try {
-        await sendWsMessage({
+        await transport.send({
           type: 'adjust_warehouse',
           region: payload.region ?? get().viewRegion ?? undefined,
           item,
@@ -797,19 +685,10 @@ export const useGameStore = create<GameState>((set, get) => {
           return;
         }
         case 'ack': {
-          if (msg.req_id) {
-            const pending = pendingCommands.get(msg.req_id);
-            if (pending) {
-              clearTimeout(pending.timer);
-              pendingCommands.delete(msg.req_id);
-              if (msg.ok) {
-                pending.resolve();
-              } else {
-                pending.reject(new Error(msg.error ?? '操作执行失败'));
-              }
+          if (!transport.resolveAck(msg.req_id, msg.ok, msg.error)) {
+            if (!msg.ok && msg.error) {
+              set({ actionError: msg.error });
             }
-          } else if (!msg.ok && msg.error) {
-            set({ actionError: msg.error });
           }
           return;
         }

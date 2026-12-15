@@ -1,0 +1,18 @@
+[package]
+name = "aic-game"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aic-blueprint = { version = "0.1.0", path = "../aic-blueprint" }
+aic-data = { version = "0.1.0", path = "../aic-data" }
+aic-sim = { version = "0.1.0", path = "../aic-sim" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { version = "1.54.1", features = ["macros", "rt", "sync", "time"] }
+tracing = "0.1.44"
+
+[dev-dependencies]
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread"] }

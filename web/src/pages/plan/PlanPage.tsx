@@ -34,7 +34,14 @@ export function PlanPage() {
     Record<OptionalColumnKey, boolean>
   >(() => ({ ...DEFAULT_VISIBLE_COLUMNS }));
 
-  const { plan, loading, error } = usePlanSolve({
+  const {
+    plan,
+    solvedOverrides,
+    solvedExternalInputs,
+    isStale,
+    loading,
+    error,
+  } = usePlanSolve({
     region,
     targets,
     recipeOverrides,
@@ -120,24 +127,32 @@ export function PlanPage() {
               <p className="text-xs font-medium text-destructive">{error}</p>
             </div>
           ) : plan ? (
-            <PlanAnalysisView
-              tab={tab}
-              plan={plan}
-              collapsed={collapsed}
-              visibleColumns={visibleColumns}
-              recipeOverrides={recipeOverrides}
-              externalInputs={externalInputs}
-              onToggleCollapse={(key) =>
-                setCollapsed((prev) => {
-                  const next = new Set(prev);
-                  if (next.has(key)) next.delete(key);
-                  else next.add(key);
-                  return next;
-                })
+            <div
+              className={
+                isStale
+                  ? 'h-full opacity-60 transition-opacity'
+                  : 'h-full transition-opacity'
               }
-              onSelectRecipe={selectRecipe}
-              onToggleExternal={toggleExternal}
-            />
+            >
+              <PlanAnalysisView
+                tab={tab}
+                plan={plan}
+                collapsed={collapsed}
+                visibleColumns={visibleColumns}
+                recipeOverrides={solvedOverrides}
+                externalInputs={solvedExternalInputs}
+                onToggleCollapse={(key) =>
+                  setCollapsed((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(key)) next.delete(key);
+                    else next.add(key);
+                    return next;
+                  })
+                }
+                onSelectRecipe={selectRecipe}
+                onToggleExternal={toggleExternal}
+              />
+            </div>
           ) : null}
         </div>
       </div>

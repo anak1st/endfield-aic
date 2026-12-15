@@ -91,19 +91,19 @@ function BlueprintIconTile({
   entry,
   active,
   onSelect,
-  onOpenEditor,
+  onOpenPreview,
 }: {
   entry: BlueprintSummary;
   active: boolean;
   onSelect: () => void;
-  onOpenEditor: () => void;
+  onOpenPreview: () => void;
 }) {
   const displayName = blueprintDisplayName(entry);
   return (
     <button
       type="button"
       onClick={onSelect}
-      onDoubleClick={onOpenEditor}
+      onDoubleClick={onOpenPreview}
       title={`${displayName} (${entry.width}×${entry.height})`}
       className={`group flex flex-col items-center gap-2 border bg-card p-3 text-center transition-colors cursor-pointer ${
         active
@@ -423,7 +423,7 @@ export function BlueprintLibraryPage() {
                     onSelect={() =>
                       setSelected({ source: entry.source, id: entry.id })
                     }
-                    onOpenEditor={() => {
+                    onOpenPreview={() => {
                       if (entry.valid) openPreview(entry.source, entry.id);
                     }}
                   />

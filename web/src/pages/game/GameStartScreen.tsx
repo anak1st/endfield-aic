@@ -116,10 +116,18 @@ export function GameStartScreen() {
           <span
             className={cn(
               'h-1.5 w-1.5 rounded-full',
-              wsStatus === 'connected' ? 'bg-emerald-600' : 'bg-amber-500',
+              wsStatus === 'connected'
+                ? 'bg-emerald-600'
+                : wsStatus === 'superseded'
+                  ? 'bg-destructive'
+                  : 'bg-amber-500',
             )}
           />
-          {wsStatus === 'connected' ? 'ONLINE' : 'SYNCING'}
+          {wsStatus === 'connected'
+            ? 'ONLINE'
+            : wsStatus === 'superseded'
+              ? 'SUPERSEDED'
+              : 'SYNCING'}
         </span>
       </header>
 

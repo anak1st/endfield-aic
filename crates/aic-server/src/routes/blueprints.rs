@@ -6,13 +6,15 @@
 use std::sync::Arc;
 
 use aic_blueprint::Blueprint;
+use aic_game::{
+    BlueprintCache, BlueprintSource, BlueprintSummary, current_unix_ms, validate_against_intended,
+};
 use aic_sim::{BaseFactory, ValidationReport, atomic_write_string};
 use axum::Json;
 use axum::extract::{Path, State};
 use serde::{Deserialize, Serialize};
 
 use crate::AppState;
-use crate::cache::{BlueprintCache, BlueprintSource, BlueprintSummary, validate_against_intended};
 use crate::error::ApiError;
 
 /// 蓝图包围盒序列化结构。
@@ -69,11 +71,11 @@ pub async fn list_blueprints(
 ) -> Result<Json<Vec<BlueprintSummary>>, ApiError> {
     let list = tokio::task::spawn_blocking(move || -> Result<Vec<BlueprintSummary>, ApiError> {
         let builtin = state
-            .blueprint_cache
+            .blueprint_cache()
             .list_source(BlueprintSource::Builtin, &state.builtin_blueprints_dir())
             .map_err(ApiError::Internal)?;
         let user = state
-            .blueprint_cache
+            .blueprint_cache()
             .list_source(BlueprintSource::User, &state.user_blueprints_dir())
             .map_err(ApiError::Internal)?;
 
@@ -157,7 +159,7 @@ pub async fn save_user_blueprint(
             }
             raw
         }
-        None => format!("bp-{}", crate::saves::current_unix_ms()),
+        None => format!("bp-{}", current_unix_ms()),
     };
 
     let summary = tokio::task::spawn_blocking(move || -> Result<BlueprintSummary, ApiError> {
@@ -169,7 +171,7 @@ pub async fn save_user_blueprint(
             .map_err(|err| ApiError::Internal(format!("序列化蓝图失败：{err}")))?;
         atomic_write_string(&path, &content)
             .map_err(|err| ApiError::Internal(format!("写入用户蓝图失败：{err}")))?;
-        state.blueprint_cache.clear();
+        state.blueprint_cache().clear();
 
         let bounds = req.blueprint.bounds();
         Ok(BlueprintSummary {
@@ -209,7 +211,7 @@ pub async fn delete_user_blueprint(
         }
         std::fs::remove_file(&path)
             .map_err(|err| ApiError::Internal(format!("删除用户蓝图失败：{err}")))?;
-        state.blueprint_cache.clear();
+        state.blueprint_cache().clear();
         Ok(())
     })
     .await

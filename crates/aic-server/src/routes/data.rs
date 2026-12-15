@@ -145,7 +145,7 @@ pub async fn restore_bundled_data(
         }
 
         let Some(bundled_root) = state.distinct_bundled_dir() else {
-            state.blueprint_cache.clear();
+            state.blueprint_cache().clear();
             return Ok(RestoreDataResponse {
                 restored_scopes: Vec::new(),
                 files_written: 0,
@@ -192,7 +192,7 @@ pub async fn restore_bundled_data(
             files_written += count;
             restored_scopes.push(def.id);
         }
-        state.blueprint_cache.clear();
+        state.blueprint_cache().clear();
 
         Ok(RestoreDataResponse {
             restored_scopes,

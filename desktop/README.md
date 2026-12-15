@@ -3,7 +3,7 @@
 `desktop/` 是独立于主 Rust 工作区的最终桌面交付壳（基于 Tauri 2），将 **进程内 `aic-server` + `web/dist` 前端 + 随附 `aic-cli` / `aic-server` 独立可执行文件** 封装为单安装包产品。
 
 - **隔离边界**：根目录 `Cargo.toml` 已通过 `exclude = ["desktop"]` 隔离，主仓库 `cargo test --workspace` 与 `cargo clippy --workspace` 不受平台系统库依赖影响；日常前端开发与测试仍在浏览器中进行（`just server` + `just web`）。
-- **零双轨前端**：启动时在进程内绑定 `127.0.0.1:0` 随机空闲端口运行 `aic-server` 并托管静态前端，窗口直接加载该回环地址，与浏览器版共用 100% 同一套 `/api/*`（及后续 `/ws/*`）接口。
+- **零双轨前端**：启动时在进程内绑定 `127.0.0.1:0` 随机空闲端口运行 `aic-server` 并托管静态前端，窗口直接加载该回环地址，与浏览器版共用 100% 同一套 `/api/*` HTTP 与 `/api/session/ws` WebSocket 接口。
 
 ---
 

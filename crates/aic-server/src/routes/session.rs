@@ -1,26 +1,27 @@
-//! 游戏会话生命周期 HTTP 接口与局内唯一实时 WebSocket 通道。
+//! 游戏会话生命周期 HTTP 接口与单人唯一实时 WebSocket 通道。
 //!
-//! 职责边界严格正交：
-//! - HTTP（`/api/session/{load,save,close}`）：只负责开局/读档回档、落盘保存与关闭本局；
-//! - WebSocket（`/api/session/ws`）：独占局内一切实时互动——每条连接私有维护观看视角订阅（`subscribe`），
-//!   发送局内操作命令（`playback` / `step` / `adjust_warehouse` 等）并有序接收 `ack`、`snapshot` 与 2Hz `frame`。
+//! 职责边界：
+//! - HTTP（`/api/session/{load,save,close}`）：负责读档回档、落盘保存与关闭本局，均通过 `GameRuntime` 生命周期事务执行；
+//! - WebSocket（`/api/session/ws`）：承载局内实时订阅与控制命令；新连接自动接管并向旧连接发送关闭码 `4001 (superseded)`。
 
 use std::sync::Arc;
 
+use aic_game::{
+    ClientMessage, SaveSlotMeta, ServerMessage, SessionSignal, SessionSnapshot, SnapshotMeta,
+    ViewSubscription,
+};
 use axum::Json;
 use axum::extract::State;
-use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
 use axum::response::IntoResponse;
 use serde::{Deserialize, Serialize};
 use tokio::sync::broadcast::error::RecvError;
 
 use crate::AppState;
 use crate::error::ApiError;
-use crate::routes::saves::map_store_error;
-use crate::saves::{SaveSlotMeta, SaveSnapshotKind, SnapshotMeta};
-use crate::session::{
-    ClientMessage, ServerMessage, SessionSignal, SessionSnapshot, ViewSubscription,
-};
+
+/// 单人会话被新 WebSocket 连接接管时下发的专用关闭码（客户端收到后应停止自动重连）。
+pub const WS_CLOSE_SUPERSEDED: u16 = 4001;
 
 /// `POST /api/session/load` 请求体（支持加载最新快照或回档至指定历史快照）。
 #[derive(Debug, Deserialize)]
@@ -35,24 +36,25 @@ pub struct LoadSessionRequest {
     pub paused: bool,
 }
 
-/// `POST /api/session/save` 请求体（仅在当前运行中的存档下追加新保存点）。
+/// `POST /api/session/save` 请求体（仅在当前运行中的存档下追加手动保存点）。
 #[derive(Debug, Deserialize)]
 pub struct SaveSessionRequest {
     /// 可选的本次保存名称或备注（如「建完电池线」）。
     #[serde(default)]
     pub label: Option<String>,
-    /// 本次保存来源分类（默认 `manual`）。
-    #[serde(default)]
-    pub kind: Option<SaveSnapshotKind>,
 }
 
 /// `POST /api/session/save` 响应体。
 #[derive(Debug, Serialize)]
 pub struct SaveSessionResponse {
+    /// 本次保存对应的会话实例标识（供前端核对响应是否仍属于当前会话）。
+    pub session_id: String,
     /// 所属第一层存档槽位元信息。
     pub slot: SaveSlotMeta,
     /// 新落盘的第二层快照元信息。
     pub snapshot: SnapshotMeta,
+    /// 本次落盘是否推进为槽位最新快照。
+    pub became_latest: bool,
     /// 保存提交后当前活跃会话的权威状态版本号。
     pub state_rev: u64,
     /// 保存提交后已落盘覆盖的状态版本号。
@@ -73,92 +75,33 @@ pub async fn load_session(
     State(state): State<Arc<AppState>>,
     Json(req): Json<LoadSessionRequest>,
 ) -> Result<Json<SessionSnapshot>, ApiError> {
-    let store = state.save_store();
-    let save_id = req.save_id.clone();
-    let snapshot_id = req.snapshot_id.clone();
-    let loaded = tokio::task::spawn_blocking(move || store.load(&save_id, snapshot_id.as_deref()))
-        .await
-        .map_err(|err| ApiError::Internal(format!("读取存档快照任务异常中断：{err}")))?
-        .map_err(map_store_error)?;
-
-    let state_bg = Arc::clone(&state);
-    let paused = req.paused;
-    let snapshot =
-        tokio::task::spawn_blocking(move || state_bg.session.load_from_snapshot(loaded, paused))
-            .await
-            .map_err(|err| ApiError::Internal(format!("激活游戏会话异常中断：{err}")))?
-            .map_err(ApiError::BadRequest)?;
-
+    let snapshot = state
+        .game
+        .load_save(req.save_id, req.snapshot_id, req.paused)
+        .await?;
     Ok(Json(snapshot))
 }
 
-/// `POST /api/session/save`：在当前运行中的存档下追加一条新时间线快照（不跨总存档）。
+/// `POST /api/session/save`：在当前运行中的存档下追加一条新手动快照；若落盘期间已切换会话则返回 409。
 pub async fn save_session(
     State(state): State<Arc<AppState>>,
     Json(req): Json<SaveSessionRequest>,
 ) -> Result<Json<SaveSessionResponse>, ApiError> {
-    let captured = state
-        .session
-        .capture_state()
-        .map_err(ApiError::BadRequest)?;
-    let target_id = captured
-        .save_id
-        .ok_or_else(|| ApiError::BadRequest("当前存档已不存在，无法保存".to_string()))?;
-    let store = state.save_store();
-    let kind = req.kind.unwrap_or(SaveSnapshotKind::Manual);
-    let label = req
-        .label
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .or_else(|| {
-            Some(match kind {
-                SaveSnapshotKind::Manual => "手动保存".to_string(),
-                SaveSnapshotKind::Auto => "自动存档".to_string(),
-            })
-        });
-
-    let captured_session_id = captured.session_id.clone();
-    let captured_state_rev = captured.state_rev;
-
-    let saved = tokio::task::spawn_blocking(move || {
-        store.append_snapshot(
-            &target_id,
-            None,
-            kind,
-            label,
-            captured.active_region,
-            captured.active_zones,
-            captured.regions,
-            captured.histories,
-            captured.tick,
-        )
-    })
-    .await
-    .map_err(|err| ApiError::Internal(format!("落盘保存任务异常中断：{err}")))?
-    .map_err(map_store_error)?;
-
-    let (state_rev, saved_rev, dirty) = state
-        .session
-        .mark_saved(
-            &captured_session_id,
-            captured_state_rev,
-            saved.slot.id.clone(),
-            saved.slot.name.clone(),
-            saved.snapshot.id.clone(),
-        )
-        .unwrap_or((captured_state_rev, captured_state_rev, false));
+    let outcome = state.game.save_active_session(req.label).await?;
     Ok(Json(SaveSessionResponse {
-        slot: saved.slot,
-        snapshot: saved.snapshot,
-        state_rev,
-        saved_rev,
-        dirty,
+        session_id: outcome.session_id,
+        slot: outcome.slot,
+        snapshot: outcome.snapshot,
+        became_latest: outcome.became_latest,
+        state_rev: outcome.state_rev,
+        saved_rev: outcome.saved_rev,
+        dirty: outcome.dirty,
     }))
 }
 
-/// `POST /api/session/close`：关闭当前活跃的游戏会话，并通知所有已连接客户端进入空闲态。
+/// `POST /api/session/close`：关闭当前活跃的游戏会话，并通知活跃连接进入空闲态。
 pub async fn close_session(State(state): State<Arc<AppState>>) -> Json<CloseSessionResponse> {
-    state.session.close();
+    state.game.close_session().await;
     Json(CloseSessionResponse { closed: true })
 }
 
@@ -170,29 +113,34 @@ pub async fn session_ws(
     ws.on_upgrade(move |socket| handle_ws_connection(state, socket))
 }
 
-/// 处理唯一活跃 WebSocket 客户端连接（新连接自动接管并关闭旧连接）：
+/// 处理唯一活跃 WebSocket 客户端连接（新连接自动接管并发送 `4001 superseded` 关闭旧连接）：
 /// 1. 维护当前查看视角订阅与已下发的 `(session_id, layout_rev)` 检查点；
 /// 2. 连上即推送 `idle` 或 `snapshot + frame`；
 /// 3. 循环响应服务端内部信号、接管关闭信号与客户端控制命令，广播滞后时按检查点补齐生命周期变化。
 async fn handle_ws_connection(state: Arc<AppState>, mut socket: WebSocket) {
-    let (conn_id, mut kicked_rx) = state.session.register_ws_connection();
-    let mut rx = state.session.subscribe_signals();
-    let mut view: Option<ViewSubscription> = state.session.default_view();
+    let (conn_id, mut kicked_rx) = state.session().register_ws_connection();
+    let mut rx = state.session().subscribe_signals();
+    let mut view: Option<ViewSubscription> = state.session().default_view();
     let mut sent_checkpoint: Option<(String, u64)> = None;
 
     if push_initial_state(&state, &mut socket, &mut view, &mut sent_checkpoint)
         .await
         .is_err()
     {
-        state.session.unregister_ws_connection(conn_id);
+        state.session().unregister_ws_connection(conn_id);
         return;
     }
 
     loop {
         tokio::select! {
             _ = &mut kicked_rx => {
-                tracing::info!(conn_id, "单人会话已被新 WebSocket 连接接管，主动关闭旧连接");
-                let _ = socket.send(Message::Close(None)).await;
+                tracing::info!(conn_id, "单人会话已被新 WebSocket 连接接管，发送 4001 关闭旧连接");
+                let _ = socket
+                    .send(Message::Close(Some(CloseFrame {
+                        code: WS_CLOSE_SUPERSEDED,
+                        reason: "superseded".into(),
+                    })))
+                    .await;
                 break;
             }
             recv = rx.recv() => {
@@ -231,7 +179,7 @@ async fn handle_ws_connection(state: Arc<AppState>, mut socket: WebSocket) {
         }
     }
 
-    state.session.unregister_ws_connection(conn_id);
+    state.session().unregister_ws_connection(conn_id);
 }
 
 /// 广播队列滞后时，根据本地已下发检查点补发 `Idle`、`Snapshot + Frame` 或最新 `Frame`。
@@ -241,7 +189,7 @@ async fn resync_after_lag(
     view: &mut Option<ViewSubscription>,
     sent_checkpoint: &mut Option<(String, u64)>,
 ) -> Result<(), axum::Error> {
-    let Some(snapshot) = state.session.snapshot() else {
+    let Some(snapshot) = state.session().snapshot() else {
         *view = None;
         if sent_checkpoint.take().is_some() {
             send_msg(socket, &ServerMessage::Idle).await?;
@@ -266,14 +214,14 @@ async fn resync_after_lag(
         let sub = view.as_ref().expect("视角已初始化");
         send_msg(socket, &ServerMessage::Snapshot(Box::new(snapshot))).await?;
         *sent_checkpoint = Some(current_cp);
-        if let Some(frame) = state.session.project_frame(sub) {
+        if let Some(frame) = state.session().project_frame(sub) {
             send_msg(socket, &ServerMessage::Frame(Box::new(frame))).await?;
         }
         return Ok(());
     }
 
     if let Some(sub) = view.as_ref()
-        && let Some(frame) = state.session.project_frame(sub)
+        && let Some(frame) = state.session().project_frame(sub)
     {
         send_msg(socket, &ServerMessage::Frame(Box::new(frame))).await?;
     }
@@ -287,7 +235,7 @@ async fn push_initial_state(
     view: &mut Option<ViewSubscription>,
     sent_checkpoint: &mut Option<(String, u64)>,
 ) -> Result<(), axum::Error> {
-    let Some(snapshot) = state.session.snapshot() else {
+    let Some(snapshot) = state.session().snapshot() else {
         *view = None;
         *sent_checkpoint = None;
         return send_msg(socket, &ServerMessage::Idle).await;
@@ -300,7 +248,7 @@ async fn push_initial_state(
     });
     send_msg(socket, &ServerMessage::Snapshot(Box::new(snapshot))).await?;
     *sent_checkpoint = Some(cp);
-    if let Some(frame) = state.session.project_frame(sub) {
+    if let Some(frame) = state.session().project_frame(sub) {
         send_msg(socket, &ServerMessage::Frame(Box::new(frame))).await?;
     }
     Ok(())
@@ -317,7 +265,7 @@ async fn handle_signal(
     match signal {
         SessionSignal::Tick { .. } => {
             if let Some(sub) = view.as_ref()
-                && let Some(frame) = state.session.project_frame(sub)
+                && let Some(frame) = state.session().project_frame(sub)
             {
                 send_msg(socket, &ServerMessage::Frame(Box::new(frame))).await?;
             }
@@ -327,7 +275,7 @@ async fn handle_signal(
             session_replaced, ..
         } => {
             if session_replaced || view.is_none() {
-                *view = state.session.default_view();
+                *view = state.session().default_view();
             }
             push_initial_state(state, socket, view, sent_checkpoint).await
         }
@@ -358,7 +306,7 @@ async fn handle_signal(
     }
 }
 
-/// 解析并执行本条连接上行发送的视角订阅或局内操作命令，并按需回发有序 `ack`。
+/// 解析并执行当前连接上行发送的视角订阅或局内操作命令，并按需回发有序 `ack`。
 async fn handle_client_text(
     state: &Arc<AppState>,
     socket: &mut WebSocket,
@@ -389,7 +337,7 @@ async fn handle_client_text(
             zone,
             inspect,
         } => match state
-            .session
+            .session()
             .resolve_subscription(region, zone.as_deref(), inspect)
         {
             Ok((next_view, layout_rev)) => {
@@ -406,7 +354,7 @@ async fn handle_client_text(
                     )
                     .await?;
                 }
-                if let Some(frame) = state.session.project_frame(&next_view) {
+                if let Some(frame) = state.session().project_frame(&next_view) {
                     send_msg(socket, &ServerMessage::Frame(Box::new(frame))).await?;
                 }
                 Ok(())
@@ -428,10 +376,10 @@ async fn handle_client_text(
             req_id,
             paused,
             speed,
-        } => send_command_ack(socket, req_id, state.session.set_playback(paused, speed)).await,
+        } => send_command_ack(socket, req_id, state.session().set_playback(paused, speed)).await,
         ClientMessage::Step { req_id, ticks } => {
             let state_bg = Arc::clone(state);
-            let res = tokio::task::spawn_blocking(move || state_bg.session.step_ticks(ticks))
+            let res = tokio::task::spawn_blocking(move || state_bg.session().step_ticks(ticks))
                 .await
                 .unwrap_or_else(|err| Err(format!("步进任务异常中断：{err}")));
             send_command_ack(socket, req_id, res).await
@@ -445,9 +393,9 @@ async fn handle_client_text(
         } => {
             let target_region = region
                 .or_else(|| view.as_ref().map(|v| v.region))
-                .or_else(|| state.session.default_view().map(|v| v.region));
+                .or_else(|| state.session().default_view().map(|v| v.region));
             let res = match target_region {
-                Some(rid) => state.session.adjust_warehouse(rid, item, set, delta),
+                Some(rid) => state.session().adjust_warehouse(rid, item, set, delta),
                 None => Err("当前未加载游戏存档".to_string()),
             };
             send_command_ack(socket, req_id, res).await

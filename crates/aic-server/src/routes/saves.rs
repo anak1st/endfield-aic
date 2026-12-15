@@ -3,28 +3,17 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use aic_data::{CATALOG, RegionId};
-use aic_sim::RegionSave;
+use aic_data::RegionId;
+use aic_game::{
+    CreateSaveParams, GameSaveDetail, GameSaveSummary, SaveSeedMode, SaveSlotMeta, SessionSnapshot,
+    SnapshotMeta,
+};
 use axum::Json;
 use axum::extract::{Path, State};
 use serde::{Deserialize, Serialize};
 
 use crate::AppState;
 use crate::error::ApiError;
-use crate::history::RegionHistory;
-use crate::saves::{GameSaveDetail, GameSaveSummary, SaveSlotMeta, SaveStoreError, SnapshotMeta};
-use crate::session::SessionSnapshot;
-
-/// 新建存档时单个地区的初始化来源。
-#[derive(Debug, Clone, Copy, Default, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum SaveSeedMode {
-    /// 空白地区（每座基地居中预置协议核心或次级核心，矿产默认按地区上限开启）。
-    #[default]
-    Blank,
-    /// 从该地区内置蓝图目录装配初始工厂与启动要求。
-    Blueprint,
-}
 
 /// `POST /api/saves` 请求体：创建一份涵盖全游戏全部地区的新本地存档。
 #[derive(Debug, Deserialize)]
@@ -84,24 +73,11 @@ pub struct DeleteSnapshotResponse {
     pub deleted_snapshot_id: String,
 }
 
-/// 将存档存储层错误映射为统一 HTTP 状态码与中文提示。
-pub(crate) fn map_store_error(err: SaveStoreError) -> ApiError {
-    match err {
-        SaveStoreError::InvalidInput(msg) => ApiError::BadRequest(msg),
-        SaveStoreError::NotFound(msg) => ApiError::NotFound(msg),
-        SaveStoreError::Storage(msg) => ApiError::Internal(msg),
-    }
-}
-
 /// `GET /api/saves`：列出本地全部第一层游戏存档槽位摘要（按最后保存时间倒序）。
 pub async fn list_saves(
     State(state): State<Arc<AppState>>,
 ) -> Result<Json<Vec<GameSaveSummary>>, ApiError> {
-    let store = state.save_store();
-    let list = tokio::task::spawn_blocking(move || store.list())
-        .await
-        .map_err(|err| ApiError::Internal(format!("扫描存档任务异常中断：{err}")))?
-        .map_err(map_store_error)?;
+    let list = state.game.list_saves().await?;
     Ok(Json(list))
 }
 
@@ -110,15 +86,11 @@ pub async fn get_save(
     State(state): State<Arc<AppState>>,
     Path(save_id): Path<String>,
 ) -> Result<Json<GameSaveDetail>, ApiError> {
-    let store = state.save_store();
-    let detail = tokio::task::spawn_blocking(move || store.get_detail(&save_id))
-        .await
-        .map_err(|err| ApiError::Internal(format!("读取存档详情任务异常中断：{err}")))?
-        .map_err(map_store_error)?;
+    let detail = state.game.get_save_detail(save_id).await?;
     Ok(Json(detail))
 }
 
-/// `POST /api/saves`：创建包含全部地区（四号谷地 + 武陵）的新游戏存档，并可选立即加载进入会话。
+/// `POST /api/saves`：创建包含全部地区的新游戏存档，并可选立即加载进入会话。
 pub async fn create_save(
     State(state): State<Arc<AppState>>,
     Json(req): Json<CreateSaveRequest>,
@@ -146,77 +118,23 @@ pub async fn create_save(
         trimmed_name
     };
 
-    let state_bg = Arc::clone(&state);
-    let default_seed = req.seed;
-    let loaded = tokio::task::spawn_blocking(move || {
-        let mut regions = BTreeMap::new();
-        let mut histories = BTreeMap::new();
-        let mut active_zones = BTreeMap::new();
-
-        for region_def in CATALOG.regions() {
-            let rid = region_def.id;
-            let seed_mode = per_region_seed.get(&rid).copied().unwrap_or(default_seed);
-            let save = match seed_mode {
-                SaveSeedMode::Blank => RegionSave::new_blank_region(rid),
-                SaveSeedMode::Blueprint => {
-                    let dir = state_bg.builtin_blueprints_dir();
-                    if !dir.is_dir() {
-                        return Err(ApiError::NotFound("未找到内置蓝图目录".to_string()));
-                    }
-                    state_bg
-                        .blueprint_cache
-                        .load_region_seed(rid, &dir)
-                        .map_err(ApiError::Internal)?
-                }
-            };
-
-            let default_zone = save
-                .ordered_bases()
-                .ok()
-                .and_then(|list| list.first().map(|(b, _)| b.zone.to_string()))
-                .unwrap_or_else(|| region_def.bases[0].zone.to_string());
-
-            active_zones.insert(rid, default_zone);
-            regions.insert(rid, save);
-            histories.insert(rid, RegionHistory::default());
-        }
-
-        let store = state_bg.save_store();
-        store
-            .create_save(
-                name,
-                active_region,
-                active_zones,
-                regions,
-                histories,
-                0,
-                Some("初始建档".to_string()),
-            )
-            .map_err(map_store_error)
-    })
-    .await
-    .map_err(|err| ApiError::Internal(format!("创建存档任务异常中断：{err}")))??;
-
-    let slot = loaded.slot.clone();
-    let snapshot = loaded.snapshot.clone();
-    let session = if req.load {
-        let state_load = Arc::clone(&state);
-        let paused = req.paused;
-        let snap = tokio::task::spawn_blocking(move || {
-            state_load.session.load_from_snapshot(loaded, paused)
+    let outcome = state
+        .game
+        .create_save(CreateSaveParams {
+            name,
+            active_region,
+            default_seed: req.seed,
+            per_region_seed,
+            builtin_blueprints_dir: state.builtin_blueprints_dir(),
+            load: req.load,
+            paused: req.paused,
         })
-        .await
-        .map_err(|err| ApiError::Internal(format!("加载新存档任务异常中断：{err}")))?
-        .map_err(ApiError::Internal)?;
-        Some(snap)
-    } else {
-        None
-    };
+        .await?;
 
     Ok(Json(CreateSaveResponse {
-        slot,
-        snapshot,
-        session,
+        slot: outcome.slot,
+        snapshot: outcome.snapshot,
+        session: outcome.session,
     }))
 }
 
@@ -226,15 +144,7 @@ pub async fn rename_save(
     Path(save_id): Path<String>,
     Json(req): Json<RenameSaveRequest>,
 ) -> Result<Json<SaveSlotMeta>, ApiError> {
-    let store = state.save_store();
-    let id_for_io = save_id.clone();
-    let name_for_io = req.name.clone();
-    let slot = tokio::task::spawn_blocking(move || store.rename(&id_for_io, &name_for_io))
-        .await
-        .map_err(|err| ApiError::Internal(format!("重命名存档任务异常中断：{err}")))?
-        .map_err(map_store_error)?;
-
-    state.session.sync_save_name(&save_id, &slot.name);
+    let slot = state.game.rename_save(save_id, req.name).await?;
     Ok(Json(slot))
 }
 
@@ -243,19 +153,7 @@ pub async fn delete_save(
     State(state): State<Arc<AppState>>,
     Path(save_id): Path<String>,
 ) -> Result<Json<DeleteSaveResponse>, ApiError> {
-    if state.session.is_active_save(&save_id) {
-        return Err(ApiError::BadRequest(
-            "当前正在游玩该存档，请先退出当前会话后再删除".to_string(),
-        ));
-    }
-
-    let store = state.save_store();
-    let id_for_io = save_id.clone();
-    tokio::task::spawn_blocking(move || store.delete_save(&id_for_io))
-        .await
-        .map_err(|err| ApiError::Internal(format!("删除存档任务异常中断：{err}")))?
-        .map_err(map_store_error)?;
-
+    state.game.delete_save(save_id.clone()).await?;
     Ok(Json(DeleteSaveResponse {
         deleted_id: save_id,
     }))
@@ -266,14 +164,10 @@ pub async fn delete_snapshot(
     State(state): State<Arc<AppState>>,
     Path((save_id, snapshot_id)): Path<(String, String)>,
 ) -> Result<Json<DeleteSnapshotResponse>, ApiError> {
-    let store = state.save_store();
-    let sid = save_id.clone();
-    let snap_id = snapshot_id.clone();
-    tokio::task::spawn_blocking(move || store.delete_snapshot(&sid, &snap_id))
-        .await
-        .map_err(|err| ApiError::Internal(format!("删除快照任务异常中断：{err}")))?
-        .map_err(map_store_error)?;
-
+    state
+        .game
+        .delete_snapshot(save_id.clone(), snapshot_id.clone())
+        .await?;
     Ok(Json(DeleteSnapshotResponse {
         save_id,
         deleted_snapshot_id: snapshot_id,

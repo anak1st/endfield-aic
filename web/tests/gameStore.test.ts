@@ -251,4 +251,141 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
     first.onclose?.();
     expect(useGameStore.getState().wsStatus).toBe('connected');
   });
+
+  it('收到 4001 (superseded) 关闭码后进入接管态并停止自动重连，手动 connect 可重新接管', () => {
+    vi.useFakeTimers();
+    const sockets: FakeSocket[] = [];
+    class FakeSocket {
+      static CONNECTING = 0;
+      static OPEN = 1;
+      static CLOSING = 2;
+      static CLOSED = 3;
+      readyState = FakeSocket.CONNECTING;
+      onopen: (() => void) | null = null;
+      onmessage: ((ev: { data: string }) => void) | null = null;
+      onclose: ((ev?: { code?: number; reason?: string }) => void) | null =
+        null;
+      onerror: (() => void) | null = null;
+      constructor() {
+        sockets.push(this);
+      }
+      send() {}
+      close() {
+        this.readyState = FakeSocket.CLOSED;
+      }
+    }
+
+    vi.stubGlobal('window', {
+      location: { protocol: 'http:', host: '127.0.0.1:3001' },
+      close: vi.fn(),
+    });
+    vi.stubGlobal('WebSocket', FakeSocket);
+
+    useGameStore.getState().connect();
+    expect(sockets).toHaveLength(1);
+    const first = sockets[0];
+    first.readyState = FakeSocket.OPEN;
+    first.onopen?.();
+    expect(useGameStore.getState().wsStatus).toBe('connected');
+
+    // 模拟被另一标签页接管，服务端下发 4001 关闭码
+    first.onclose?.({ code: 4001, reason: 'superseded' });
+    expect(useGameStore.getState().wsStatus).toBe('superseded');
+
+    // 推进定时 10 秒也不应触发任何自动重连（防止双标签页无限互踢）
+    vi.advanceTimersByTime(10_000);
+    expect(sockets).toHaveLength(1);
+    expect(useGameStore.getState().wsStatus).toBe('superseded');
+
+    // 用户点击「重新接管」后建立新连接
+    useGameStore.getState().connect();
+    expect(sockets).toHaveLength(2);
+    sockets[1].readyState = FakeSocket.OPEN;
+    sockets[1].onopen?.();
+    expect(useGameStore.getState().wsStatus).toBe('connected');
+
+    vi.useRealTimers();
+  });
+
+  it('迟到的保存 HTTP 响应若 session_id 不匹配当前活跃会话，不得覆盖当前会话绑定', async () => {
+    const store = useGameStore.getState();
+    const snapA = makeSnapshot();
+    store.applyServerMessage({ type: 'snapshot', ...snapA });
+
+    let resolveSave!: (res: Response) => void;
+    const savePromise = new Promise<Response>((resolve) => {
+      resolveSave = resolve;
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url === '/api/session/save') return savePromise;
+        return Promise.resolve(
+          new Response(JSON.stringify([]), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          }),
+        );
+      }),
+    );
+
+    // 发起保存 A（尚未返回）
+    const inflight = useGameStore.getState().saveCurrent({ label: '保存A' });
+
+    // 保存途中已切换到会话 B（save-2，且存在未保存修改）
+    const snapB: SessionSnapshot = {
+      ...makeSnapshot(),
+      session_id: 'sess-b',
+      save_id: 'save-2',
+      save_name: '存档 B',
+      latest_snapshot_id: 'snap-b-1',
+      state_rev: 9,
+      saved_rev: 0,
+      dirty: true,
+    };
+    useGameStore.getState().applyServerMessage({ type: 'snapshot', ...snapB });
+
+    // A 的旧保存响应迟到返回
+    resolveSave(
+      new Response(
+        JSON.stringify({
+          session_id: 'sess-test',
+          slot: {
+            version: 2,
+            id: 'save-1',
+            name: '测试存档',
+            created_at_ms: 1,
+            updated_at_ms: 2,
+            latest_snapshot_id: 'snap-a-2',
+          },
+          snapshot: {
+            version: 2,
+            id: 'snap-a-2',
+            kind: 'manual',
+            created_at_ms: 2,
+            tick: 10,
+            world_secs: 5,
+            active_region: 'valley_iv',
+            active_zones: { valley_iv: 'hub' },
+            regions: {},
+          },
+          became_latest: true,
+          state_rev: 3,
+          saved_rev: 3,
+          dirty: false,
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ),
+    );
+    await inflight;
+
+    // 当前活跃会话必须仍保持为 B，且 dirty 仍为 true
+    const current = useGameStore.getState();
+    expect(current.session?.session_id).toBe('sess-b');
+    expect(current.session?.save_id).toBe('save-2');
+    expect(current.session?.save_name).toBe('存档 B');
+    expect(current.session?.latest_snapshot_id).toBe('snap-b-1');
+    expect(current.dirty).toBe(true);
+  });
 });
