@@ -8,43 +8,16 @@
 //! - 反应池任意固态入料与“输出阻塞通道数 ≥ 2 时自动清槽（1 通道不清槽）”；
 //! - 严格电网模式断电即时中止、冷启动热能池自恢复与无限电力模式对比。
 
+mod common;
+
 use std::collections::BTreeMap;
 
 use aic_data::{BuildingId, CATALOG, Direction, ItemId, RegionId};
 use aic_sim::{
-    BaseFactory, BuildingPlacement, PathSegment, PowerMode, SimOptions, factory_validate,
+    BaseFactory, IssueCode, IssueSeverity, PathSegment, PowerMode, SimOptions, factory_validate,
     region_simulate,
 };
-
-/// 构造默认字段的建筑摆放辅助函数，便于声明式拼装最小测试场景。
-fn place(kind: BuildingId, pos: [u16; 2]) -> BuildingPlacement {
-    BuildingPlacement {
-        kind,
-        pos,
-        rot: 0,
-        mode: None,
-        item: None,
-        rate: None,
-        limit: None,
-        disabled: false,
-        storage_mode: false,
-        initial_items: BTreeMap::new(),
-        projections: Vec::new(),
-        auto_clear: false,
-        outputs: BTreeMap::new(),
-        source: None,
-        sink: false,
-    }
-}
-
-/// 构造正交折线路径段辅助函数。
-fn path(dir_in: Direction, dir_out: Direction, pts: Vec<[u16; 2]>) -> PathSegment {
-    PathSegment {
-        dir_in,
-        dir_out,
-        pts,
-    }
-}
+use common::{assert_clean, assert_issue, assert_no_issue_code, path, place};
 
 /// 校验静态校验器对开关、仓储模式、占地重叠、高架管道跨越权限与供电覆盖的精确判定。
 #[test]
@@ -93,7 +66,7 @@ fn validate_checks_switches_overlaps_overhead_pipes_and_power_coverage() {
             report.is_valid(),
             "支持开关的 {:?} 设置 disabled=true 应通过校验：{:?}",
             kind,
-            report.errors
+            report.errors()
         );
         assert_eq!(report.power_demand, 0, "关闭状态的设备不应计入额定耗电");
     }
@@ -124,7 +97,7 @@ fn validate_checks_switches_overlaps_overhead_pipes_and_power_coverage() {
     assert!(
         ok_overhead.is_valid(),
         "高架管道跨越地面传送带应合法：{:?}",
-        ok_overhead.errors
+        ok_overhead.errors()
     );
 
     let bad_overhead = factory_validate(
@@ -166,7 +139,7 @@ fn validate_checks_switches_overlaps_overhead_pipes_and_power_coverage() {
     assert!(
         report_stash_unpowered.is_valid(),
         "协议储存箱位于供电范围外应合法：{:?}",
-        report_stash_unpowered.errors
+        report_stash_unpowered.errors()
     );
     assert_eq!(report_stash_unpowered.power_demand, 0);
 }
@@ -615,12 +588,7 @@ fn protocol_core_port_io_reads_and_writes_shared_warehouse() {
     };
 
     let v = factory_validate(base, &layout).unwrap();
-    assert!(v.is_valid(), "协议核心测试蓝图静态校验失败：{:?}", v.errors);
-    assert!(
-        v.warnings.is_empty(),
-        "协议核心测试蓝图不应存在悬空端口告警：{:?}",
-        v.warnings
-    );
+    assert_clean(&v, "协议核心蓝图应通过校验且无悬空端口告警");
 
     let report = region_simulate(
         RegionId::ValleyIv,
@@ -665,12 +633,7 @@ fn unconfigured_warehouse_unloader_stays_idle_without_default_item() {
     };
 
     let v = factory_validate(base, &layout).unwrap();
-    assert!(v.is_valid(), "空置取货口应合法：{:?}", v.errors);
-    assert!(
-        v.warnings.is_empty(),
-        "首尾直连的两段传送带不应触发悬空端口告警：{:?}",
-        v.warnings
-    );
+    assert_clean(&v, "空置取货口应合法且首尾直连传送带不产生悬空端口告警");
 
     let report = region_simulate(
         RegionId::ValleyIv,
@@ -718,36 +681,45 @@ fn validate_enforces_port_slots_field_roles_and_region_bus_rules() {
         },
     )
     .unwrap();
-    assert!(
-        v1.errors
-            .iter()
-            .any(|e| e.contains("不存在可配置输出口「fluid_a」")),
-        "协议核心误填反应池槽位应报错：{:?}",
-        v1.errors
+    assert_issue(
+        &v1,
+        IssueSeverity::Error,
+        IssueCode::Config,
+        [0, 0],
+        "不存在可配置输出口「fluid_a」",
+        "协议核心误填反应池槽位应报错",
     );
-    assert!(
-        v1.errors
-            .iter()
-            .any(|e| e.contains("不存在可配置输出口「e1」")),
-        "反应池误填核心槽位应报错：{:?}",
-        v1.errors
+    assert_issue(
+        &v1,
+        IssueSeverity::Error,
+        IssueCode::Config,
+        [12, 0],
+        "不存在可配置输出口「e1」",
+        "反应池误填核心槽位应报错",
     );
-    assert!(
-        v1.errors
-            .iter()
-            .any(|e| e.contains("不支持复数配方阻塞自动清槽开关")),
-        "普通反应池开启 auto_clear 开关应报错：{:?}",
-        v1.errors
+    assert_issue(
+        &v1,
+        IssueSeverity::Error,
+        IssueCode::Config,
+        [12, 0],
+        "不支持复数配方阻塞自动清槽开关",
+        "普通反应池开启 auto_clear 开关应报错",
     );
-    assert!(
-        v1.errors.iter().any(|e| e.contains("不支持物品配置")),
-        "精炼炉误填 item 应报错：{:?}",
-        v1.errors
+    assert_issue(
+        &v1,
+        IssueSeverity::Error,
+        IssueCode::Config,
+        [20, 0],
+        "不支持物品配置",
+        "精炼炉误填 item 应报错",
     );
-    assert!(
-        v1.errors.iter().any(|e| e.contains("不支持外部排放配置")),
-        "精炼炉误填 sink 应报错：{:?}",
-        v1.errors
+    assert_issue(
+        &v1,
+        IssueSeverity::Error,
+        IssueCode::Config,
+        [20, 0],
+        "不支持外部排放配置",
+        "精炼炉误填 sink 应报错",
     );
 
     // 2. 四号谷地：禁止管道、禁止自建存取线、取货口须贴合北/西固定存取线
@@ -765,24 +737,29 @@ fn validate_enforces_port_slots_field_roles_and_region_bus_rules() {
         },
     )
     .unwrap();
-    assert!(
-        v2.errors
-            .iter()
-            .any(|e| e.contains("未贴合并朝内对接基地固定存取线边界")),
-        "四号谷地悬空取货口应报错：{:?}",
-        v2.errors
+    assert_issue(
+        &v2,
+        IssueSeverity::Error,
+        IssueCode::Port,
+        [10, 10],
+        "未贴合并朝内对接基地固定存取线边界",
+        "四号谷地悬空取货口应报错",
     );
-    assert!(
-        v2.errors
-            .iter()
-            .any(|e| e.contains("固定外沿存取线基地禁止摆放")),
-        "四号谷地自建源桩应报错：{:?}",
-        v2.errors
+    assert_issue(
+        &v2,
+        IssueSeverity::Error,
+        IssueCode::Config,
+        [0, 10],
+        "固定外沿存取线基地禁止摆放",
+        "四号谷地自建源桩应报错",
     );
-    assert!(
-        v2.errors.iter().any(|e| e.contains("不支持管道物流")),
-        "四号谷地铺设管道应报错：{:?}",
-        v2.errors
+    assert_issue(
+        &v2,
+        IssueSeverity::Error,
+        IssueCode::Config,
+        [20, 10],
+        "不支持管道物流",
+        "四号谷地铺设管道应报错",
     );
 
     // 3. 武陵自建存取线：断链基段与未贴合取货口均应报错
@@ -800,25 +777,23 @@ fn validate_enforces_port_slots_field_roles_and_region_bus_rules() {
         },
     )
     .unwrap();
-    assert!(
-        v3.errors
-            .iter()
-            .any(|e| e.contains("未与任何存取线源桩连通")),
-        "断开的存取线基段应报错：{:?}",
-        v3.errors
+    assert_issue(
+        &v3,
+        IssueSeverity::Error,
+        IssueCode::Path,
+        [10, 0],
+        "未与任何存取线源桩连通",
+        "断开的存取线基段应报错",
     );
-    assert!(
-        v3.errors
-            .iter()
-            .any(|e| e.contains("未贴合已连通的仓库存取线")),
-        "未贴合存取线的取货口应报错：{:?}",
-        v3.errors
+    assert_issue(
+        &v3,
+        IssueSeverity::Error,
+        IssueCode::Path,
+        [20, 20],
+        "未贴合已连通的仓库存取线",
+        "未贴合存取线的取货口应报错",
     );
-    assert!(
-        !v3.errors.iter().any(|e| e.contains("超出基地上限")),
-        "存取线组件数量不应纳入仿真上限校验：{:?}",
-        v3.errors
-    );
+    assert_no_issue_code(&v3, IssueCode::Limit, "存取线组件数量不应纳入仿真上限校验");
 }
 
 /// 回归测试：储液罐/储气罐存档恢复保留液/气内容并拒绝错误物态；暗管恢复按实机规则保留 1 种、上限 500 缓存。
@@ -1400,9 +1375,9 @@ fn blank_region_save_compiles_and_steps_for_both_regions() {
         for _ in 0..20 {
             assert!(world.step(), "空白地区开局推进不应中止");
         }
-        assert_eq!(world.tick, 20);
+        assert_eq!(world.tick(), 20);
         assert!(
-            world.warehouse[ItemId::OriginiumOre.index()] > 0,
+            world.warehouse()[ItemId::OriginiumOre.index()] > 0,
             "空白开局 10 秒后地区矿机应自动注入源矿至总仓"
         );
     }
@@ -1453,9 +1428,9 @@ fn realtime_session_mode_keeps_stepping_during_power_outage() {
     for _ in 0..10 {
         assert!(live_world.step(), "实时会话模式下欠电不应中止世界时间推进");
     }
-    assert_eq!(live_world.tick, 10);
-    assert!(live_world.power_outage, "欠电时仍应准确置位断电状态");
-    assert!(!live_world.terminated_by_blackout);
+    assert_eq!(live_world.tick(), 10);
+    assert!(live_world.power_outage(), "欠电时仍应准确置位断电状态");
+    assert!(!live_world.terminated_by_blackout());
 }
 
 /// 校验存档原子落盘后目标文件完整可读，且同目录不残留临时文件。
@@ -1522,7 +1497,7 @@ fn environment_emitter_locks_active_gas_until_channels_expire() {
         },
     );
     let emitter_idx = world
-        .compiled
+        .compiled()
         .devices
         .iter()
         .position(|d| d.kind == BuildingId::GasDispersingUnit)
@@ -1531,7 +1506,7 @@ fn environment_emitter_locks_active_gas_until_channels_expire() {
     // 第 1 拍消耗预装惰气激活，持续 20 拍（10s）；激活期间即便管口有酸气也不能覆写环境类型
     world.step();
     assert_eq!(
-        world.devices[emitter_idx].active_emission,
+        world.device_states()[emitter_idx].active_emission,
         Some(aic_data::EnvironmentEmission::Gas(
             aic_data::EnvironmentKind::InertGas
         )),
@@ -1541,7 +1516,7 @@ fn environment_emitter_locks_active_gas_until_channels_expire() {
     for _ in 0..18 {
         world.step();
         assert_eq!(
-            world.devices[emitter_idx].active_emission,
+            world.device_states()[emitter_idx].active_emission,
             Some(aic_data::EnvironmentEmission::Gas(
                 aic_data::EnvironmentKind::InertGas
             )),
@@ -1554,7 +1529,7 @@ fn environment_emitter_locks_active_gas_until_channels_expire() {
         world.step();
     }
     assert_eq!(
-        world.devices[emitter_idx].active_emission,
+        world.device_states()[emitter_idx].active_emission,
         Some(aic_data::EnvironmentEmission::Gas(
             aic_data::EnvironmentKind::AcidGas
         )),
@@ -1671,7 +1646,7 @@ fn initial_items_matter_validation_overflow_guard_and_save_version_check() {
         }
     }
     let world = aic_sim::SimWorld::new(std::sync::Arc::new(compiled), SimOptions::default());
-    for st in &world.devices {
+    for st in world.device_states() {
         assert!(
             st.inputs.slots.is_empty(),
             "初始化世界不应装入不符合储罐物态约束的预装物料"
@@ -1690,7 +1665,7 @@ fn initial_items_matter_validation_overflow_guard_and_save_version_check() {
     let extreme_report =
         factory_validate(valley_hub, &extreme_factory).expect("极端坐标静态校验应平稳返回报告");
     assert!(
-        !extreme_report.errors.is_empty(),
+        !extreme_report.errors().is_empty(),
         "越界极端坐标应平稳报错而不 panic"
     );
 
@@ -1774,7 +1749,7 @@ fn machine_mode_slot_limits_and_thermal_bank_single_fuel_slot() {
     // 2. 热能池仅有 1 个燃料槽，初始化装入第一种燃料后不会再装入第二种燃料
     let world = aic_sim::SimWorld::new(std::sync::Arc::clone(&compiled), SimOptions::default());
     assert_eq!(
-        world.devices[3].inputs.slots.len(),
+        world.device_states()[3].inputs.slots.len(),
         1,
         "热能池仅有 1 个燃料槽，不能同时容纳两种燃料"
     );

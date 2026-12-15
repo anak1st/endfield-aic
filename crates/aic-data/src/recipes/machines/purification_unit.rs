@@ -5,7 +5,7 @@ use crate::recipes::{EnvironmentKind, EnvironmentRequirement, RecipeDef, RecipeI
 
 /// 提纯机配方（共 7 条，按版本 v1.2 → v1.7 顺序排列）。
 pub const RECIPES: &[RecipeDef] = &[
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PurifyXirconEffluent,
         name: "壤晶废液（提纯机）",
         kind: RecipeKind::Crafting,
@@ -27,10 +27,8 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PurifyRedCupriumSolution,
         name: "赫铜溶液（提纯机）",
         kind: RecipeKind::Crafting,
@@ -52,10 +50,8 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PurifyGasRedCuprium,
         name: "气态赫铜（提纯机）",
         kind: RecipeKind::Crafting,
@@ -77,10 +73,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumRedGas,
             amount: 2.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PurifyGasRedCupriumInert,
         name: "气态赫铜（提纯机·惰气）",
         kind: RecipeKind::Crafting,
@@ -102,14 +96,13 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumRedGas,
             amount: 2.0,
         }],
-        activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: EnvironmentKind::InertGas,
             emitter: BuildingId::GasDispersingUnit,
             units: 1,
         }),
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PurifyHeavyXiragen,
         name: "重息壤气（提纯机）",
         kind: RecipeKind::Crafting,
@@ -131,10 +124,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::XiragenHeavy,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PurifyHeavyXiragenInert,
         name: "重息壤气（提纯机·惰气）",
         kind: RecipeKind::Crafting,
@@ -156,14 +147,13 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::XiragenHeavy,
             amount: 1.0,
         }],
-        activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: EnvironmentKind::InertGas,
             emitter: BuildingId::GasDispersingUnit,
             units: 1,
         }),
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PurifyClearBrightCupriumGas,
         name: "清型辉铜气（提纯机）",
         kind: RecipeKind::Crafting,
@@ -185,7 +175,5 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumBrightGasClear,
             amount: 2.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
 ];

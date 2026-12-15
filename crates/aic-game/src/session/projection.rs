@@ -44,7 +44,7 @@ pub fn project_device_status(
     if dev.disabled {
         return DeviceRunStatus::Disabled;
     }
-    if dev.requires_grid && (!dev.in_power_range || world.power_outage) {
+    if dev.requires_grid && (!dev.in_power_range || world.power_outage()) {
         return DeviceRunStatus::Unpowered;
     }
     match dev.behavior {
@@ -90,7 +90,7 @@ pub fn project_sim_frame(
     inspected_detail: Option<DeviceRuntimeDetail>,
 ) -> SimFrame {
     let target_base_idx = world
-        .compiled
+        .compiled()
         .bases
         .iter()
         .position(|b| b.zone == header.active_zone);
@@ -99,12 +99,12 @@ pub fn project_sim_frame(
     let mut device_statuses = Vec::new();
 
     if let Some(base_idx) = target_base_idx {
-        for node in &world.compiled.nodes {
+        for node in &world.compiled().nodes {
             if node.base_idx != base_idx {
                 continue;
             }
             for (offset, &[x, y]) in node.cell_positions.iter().enumerate() {
-                let slot = world.cells[node.cell_offset + offset];
+                let slot = world.cells()[node.cell_offset + offset];
                 if let Some(item_id) = slot.item {
                     cell_items.push(CellItemFrame {
                         channel: node.channel,
@@ -117,21 +117,21 @@ pub fn project_sim_frame(
             }
         }
 
-        for (dev_idx, dev) in world.compiled.devices.iter().enumerate() {
+        for (dev_idx, dev) in world.compiled().devices.iter().enumerate() {
             if dev.base_idx != base_idx {
                 continue;
             }
             device_statuses.push(DeviceStatusFrame {
                 pos: dev.pos,
                 kind: dev.kind,
-                status: project_device_status(world, dev, &world.devices[dev_idx]),
+                status: project_device_status(world, dev, &world.device_states()[dev_idx]),
             });
         }
     }
 
     let mut warehouse = BTreeMap::new();
     for &item in ItemId::ALL {
-        let count = world.warehouse[item.index()];
+        let count = world.warehouse()[item.index()];
         if count > 0 {
             warehouse.insert(item, count);
         }
@@ -147,15 +147,15 @@ pub fn project_sim_frame(
         dirty: header.dirty,
         paused: header.paused,
         speed: header.speed,
-        region: world.compiled.region,
+        region: world.compiled().region,
         zone: header.active_zone.to_string(),
         power_generation_w: world.current_power_generation(),
         power_demand_w: world.total_power_demand(),
-        power_outage: world.power_outage,
+        power_outage: world.power_outage(),
         cell_items,
         device_statuses,
         warehouse,
-        warehouse_cap: world.warehouse_cap,
+        warehouse_cap: world.warehouse_cap(),
         inspected_device: inspected_detail,
     }
 }
@@ -167,14 +167,14 @@ pub fn project_device_detail(
     zone: &str,
     pos: [u16; 2],
 ) -> Option<DeviceRuntimeDetail> {
-    let base_idx = world.compiled.bases.iter().position(|b| b.zone == zone)?;
+    let base_idx = world.compiled().bases.iter().position(|b| b.zone == zone)?;
     let (dev_idx, dev) = world
-        .compiled
+        .compiled()
         .devices
         .iter()
         .enumerate()
         .find(|(_, d)| d.base_idx == base_idx && d.pos == pos)?;
-    let st = &world.devices[dev_idx];
+    let st = &world.device_states()[dev_idx];
 
     let channels = st
         .channels

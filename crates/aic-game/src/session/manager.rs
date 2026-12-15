@@ -426,10 +426,9 @@ impl GameSessionManager {
                 stop_on_blackout: false,
                 ..SimOptions::default()
             };
-            let mut world = region_save.into_world(options).map_err(|err| {
+            let world = region_save.into_world(options).map_err(|err| {
                 format!("地区 {} 编译恢复失败：{err}", CATALOG.region(region).name)
             })?;
-            world.measuring = true;
 
             let last_zone = loaded
                 .snapshot
@@ -638,8 +637,8 @@ impl GameSessionManager {
                 .regions
                 .get_mut(&region)
                 .ok_or_else(|| format!("当前存档不存在地区：{}", region.as_str()))?;
-            let cap = rt.world.warehouse_cap;
-            let cur = rt.world.warehouse[item.index()];
+            let cap = rt.world.warehouse_cap();
+            let cur = rt.world.warehouse()[item.index()];
             let next = if let Some(val) = set {
                 val.min(cap)
             } else {
@@ -650,7 +649,7 @@ impl GameSessionManager {
                     cur.saturating_sub(d.unsigned_abs())
                 }
             };
-            rt.world.warehouse[item.index()] = next;
+            rt.world.set_warehouse_count(item, next);
             active.state_rev += 1;
             (active.layout_rev, active.unified_tick)
         };

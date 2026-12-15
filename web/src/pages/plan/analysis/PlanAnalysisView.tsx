@@ -64,7 +64,7 @@ export function PlanAnalysisView({
     const rateByItem = new Map<string, number>();
     const extNodeIds = new Map<number, string>();
     for (const n of plan.graph.nodes) {
-      if (n.kind === 'external_or_unmet' && n.key.startsWith('ext_')) {
+      if (n.kind === 'external_supply' && n.key.startsWith('ext_')) {
         extNodeIds.set(n.id, n.key.slice(4));
       }
     }

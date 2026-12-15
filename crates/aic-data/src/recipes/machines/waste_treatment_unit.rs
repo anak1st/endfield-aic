@@ -5,7 +5,7 @@ use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
 
 /// 废料处理机配方（共 4 条，按版本 v1.1 → v1.7 顺序排列）。
 pub const RECIPES: &[RecipeDef] = &[
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::TreatSewage,
         name: "废料处理（污水）",
         kind: RecipeKind::Disposal,
@@ -17,11 +17,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Sewage,
             amount: 1.0,
         }],
-        outputs: &[],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::TreatXirconEffluent,
         name: "废料处理（壤晶废液）",
         kind: RecipeKind::Disposal,
@@ -33,11 +30,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::XirconEffluent,
             amount: 1.0,
         }],
-        outputs: &[],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::TreatInertXirconEffluent,
         name: "废料处理（惰性壤晶废液）",
         kind: RecipeKind::Disposal,
@@ -49,11 +43,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::XirconEffluentInert,
             amount: 1.0,
         }],
-        outputs: &[],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::TreatTurbidBrightCupriumGas,
         name: "废料处理（浊型辉铜气）",
         kind: RecipeKind::Disposal,
@@ -65,8 +56,5 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumBrightGasTurbid,
             amount: 1.0,
         }],
-        outputs: &[],
-        activation_inputs: &[],
-        environment: None,
     },
 ];

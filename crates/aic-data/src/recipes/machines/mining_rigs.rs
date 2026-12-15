@@ -4,7 +4,7 @@ use crate::items::ItemId;
 use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
 
 pub const RECIPES: &[RecipeDef] = &[
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::ExtractOriginiumOre,
         name: "开采源矿",
         kind: RecipeKind::Extraction,
@@ -20,10 +20,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::OriginiumOre,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::ExtractAmethystOre,
         name: "开采紫晶矿",
         kind: RecipeKind::Extraction,
@@ -39,10 +37,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::AmethystOre,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::ExtractFerriumOre,
         name: "开采蓝铁矿",
         kind: RecipeKind::Extraction,
@@ -55,10 +51,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::FerriumOre,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::ExtractCupriumOre,
         name: "开采赤铜矿",
         kind: RecipeKind::Extraction,
@@ -74,7 +68,5 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumOre,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
 ];

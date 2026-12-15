@@ -5,7 +5,7 @@ use crate::recipes::{EnvironmentEmission, EnvironmentKind, RecipeDef, RecipeId, 
 
 /// 气体散布机运行配方
 pub const RECIPES: &[RecipeDef] = &[
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::DisperseInergen,
         name: "气体散布（惰气）",
         kind: RecipeKind::EnvironmentMaintenance {
@@ -19,11 +19,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Inergen,
             amount: 1.0,
         }],
-        outputs: &[],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::DisperseAcridgen,
         name: "气体散布（酸气）",
         kind: RecipeKind::EnvironmentMaintenance {
@@ -37,11 +34,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Acridgen,
             amount: 1.0,
         }],
-        outputs: &[],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::DisperseSteam,
         name: "气体散布（水蒸气）",
         kind: RecipeKind::EnvironmentMaintenance {
@@ -55,11 +49,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Steam,
             amount: 1.0,
         }],
-        outputs: &[],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::DisperseXiragen,
         name: "气体散布（息壤气）",
         kind: RecipeKind::EnvironmentMaintenance {
@@ -73,8 +64,5 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Xiragen,
             amount: 1.0,
         }],
-        outputs: &[],
-        activation_inputs: &[],
-        environment: None,
     },
 ];

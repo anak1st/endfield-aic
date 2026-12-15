@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use aic_data::{BuildingId, CATALOG, EnvironmentEmission, ItemId, RecipeId, RegionDef, SlotCounts};
+use aic_data::{BuildingId, CATALOG, EnvironmentEmission, ItemId, RecipeId, SlotCounts};
 
 use crate::compiler::{CompiledRegion, DeviceBehavior};
 use crate::factory::BaseFactory;
@@ -456,47 +456,45 @@ impl Default for WindowMetrics {
 /// 离散仿真运行态世界。
 pub struct SimWorld {
     /// 预编译的全地区静态拓扑与调度表共享只读句柄。
-    pub compiled: Arc<CompiledRegion>,
-    /// 所属地区的静态规格定义（仓库上限、资源限额等）。
-    pub region_def: &'static RegionDef,
+    pub(crate) compiled: Arc<CompiledRegion>,
     /// 本次仿真的运行参数配置。
-    pub options: SimOptions,
+    pub(crate) options: SimOptions,
     /// 当前已推进的世界累计离散拍号（从 0 开始，每拍 0.5 秒；断点续跑时递增延续）。
-    pub tick: u64,
+    pub(crate) tick: u64,
     /// 当前是否开启稳态指标采样（仅控制观测统计，不影响物理世界演化）。
-    pub measuring: bool,
+    pub(crate) measuring: bool,
     /// 地区共享总仓单种物品的最大存储上限。
-    pub warehouse_cap: u64,
+    pub(crate) warehouse_cap: u64,
     /// 协议核心提供的常驻基础供电功率（W）。
-    pub base_power_supply_w: u32,
+    pub(crate) base_power_supply_w: u32,
     /// 全区额定总耗电功率（W）。
-    pub total_power_demand_w: u32,
+    pub(crate) total_power_demand_w: u32,
     /// 当前拍是否处于全区断电停机状态。
-    pub power_outage: bool,
+    pub(crate) power_outage: bool,
     /// 连续断电累计 tick 数。
-    pub consecutive_blackout_ticks: u64,
+    pub(crate) consecutive_blackout_ticks: u64,
     /// 是否因不可恢复的断电提前终止仿真。
-    pub terminated_by_blackout: bool,
+    pub(crate) terminated_by_blackout: bool,
     /// 随机分支产出伪随机数状态（仅在 `options.stochastic_seed` 开启时推进）。
-    pub rng_state: Option<u64>,
+    pub(crate) rng_state: Option<u64>,
     /// 地区共享总仓库存（按 `ItemId::index()` 索引）。
-    pub warehouse: Vec<u64>,
+    pub(crate) warehouse: Vec<u64>,
     /// 各有限自然资源的 `1/6` 余数配额池（按 `ItemId::index()` 索引）。
-    pub quotas: Vec<ResourceQuota>,
+    pub(crate) quotas: Vec<ResourceQuota>,
     /// 全局扁平物流格槽数组。
-    pub cells: Vec<CellSlot>,
+    pub(crate) cells: Vec<CellSlot>,
     /// 所有物流节点的控制态。
-    pub nodes: Vec<NodeState>,
+    pub(crate) nodes: Vec<NodeState>,
     /// 所有状态设备的物理运行态。
-    pub devices: Vec<DeviceState>,
+    pub(crate) devices: Vec<DeviceState>,
     /// 阵列转化确定性百分比余数累加器。
-    pub formation_accum: Vec<u64>,
+    pub(crate) formation_accum: Vec<u64>,
     /// 稳态统计窗口数据（与物理运行态解耦）。
-    pub metrics: WindowMetrics,
+    pub(crate) metrics: WindowMetrics,
     /// 开启观测窗口时的共享总仓库存快照。
-    pub warehouse_at_measure_start: Vec<u64>,
+    pub(crate) warehouse_at_measure_start: Vec<u64>,
     /// 从存档鲁棒恢复运行态期间收集的诊断告警（如溢出裁剪、非法物品清理等）。
-    pub restore_warnings: Vec<String>,
+    pub(crate) restore_warnings: Vec<String>,
 }
 
 impl SimWorld {
@@ -615,7 +613,6 @@ impl SimWorld {
         let rng_state = options.stochastic_seed;
         Self {
             compiled,
-            region_def,
             options,
             tick: 0,
             measuring: true,
@@ -638,6 +635,71 @@ impl SimWorld {
         }
     }
 
+    /// 只读访问本次仿真的编译拓扑。
+    pub fn compiled(&self) -> &CompiledRegion {
+        &self.compiled
+    }
+
+    /// 当前世界累计离散拍号。
+    pub fn tick(&self) -> u64 {
+        self.tick
+    }
+
+    /// 当前拍是否处于全区断电停机状态。
+    pub fn power_outage(&self) -> bool {
+        self.power_outage
+    }
+
+    /// 是否因不可恢复的断电提前终止仿真。
+    pub fn terminated_by_blackout(&self) -> bool {
+        self.terminated_by_blackout
+    }
+
+    /// 是否正在采集稳态指标。
+    pub fn measuring(&self) -> bool {
+        self.measuring
+    }
+
+    /// 开启或关闭稳态指标采样；不改变任何物理运行态或已累计的观测计数。
+    pub fn set_measuring(&mut self, enabled: bool) {
+        self.measuring = enabled;
+    }
+
+    /// 只读访问稳态指标观测数据。
+    pub fn metrics(&self) -> &WindowMetrics {
+        &self.metrics
+    }
+
+    /// 共享总仓单种物品的容量上限。
+    pub fn warehouse_cap(&self) -> u64 {
+        self.warehouse_cap
+    }
+
+    /// 按 `ItemId::index()` 索引的共享总仓只读库存表。
+    pub fn warehouse(&self) -> &[u64] {
+        &self.warehouse
+    }
+
+    /// 将共享总仓内指定物品数量设为 `count`，自动裁剪到容量上限。
+    pub fn set_warehouse_count(&mut self, item: ItemId, count: u64) {
+        self.warehouse[item.index()] = count.min(self.warehouse_cap);
+    }
+
+    /// 只读访问全局扁平物流格槽数组。
+    pub fn cells(&self) -> &[CellSlot] {
+        &self.cells
+    }
+
+    /// 只读访问全部状态设备的物理运行态。
+    pub fn device_states(&self) -> &[DeviceState] {
+        &self.devices
+    }
+
+    /// 向指定设备追加一条活跃加工通道（供场景测试与运行态注入使用）。
+    pub fn push_active_channel(&mut self, device: usize, channel: ActiveChannel) {
+        self.devices[device].channels.push(channel);
+    }
+
     /// 重置并开启稳态指标观测窗口（仅影响最终报告统计，不改变任何物理运行态）。
     pub fn begin_measure_window(&mut self) {
         self.metrics.reset();
@@ -657,12 +719,6 @@ impl SimWorld {
         z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
         let r = z ^ (z >> 31);
         Some((r % u64::from(total_weight)) as u32)
-    }
-
-    /// 当前拍是否计入稳态指标统计窗口。
-    #[inline]
-    pub fn in_measure_window(&self) -> bool {
-        self.measuring
     }
 
     /// 计算全地区当前实时总发电功率（协议核心常驻基础供电 + 所有未停机热能池配方发电）。

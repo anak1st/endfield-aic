@@ -5,7 +5,8 @@
 //! - 每个 `Machine` / `Reactor` / 热能发电设备的候选配方都能把产物结算到正确缓存；
 //! - 反应池的共享槽位与输出选品配置各自生效。
 
-use std::collections::BTreeMap;
+mod common;
+
 use std::sync::Arc;
 
 use aic_data::{
@@ -14,30 +15,10 @@ use aic_data::{
 use aic_sim::compiler::{CompiledRegion, DeviceBehavior, region_compile};
 use aic_sim::world::{ActiveChannel, SlotLimit};
 use aic_sim::{BaseFactory, BuildingPlacement, PowerMode, SimOptions, SimWorld};
+use common::placement;
 
 /// 测试设备统一放在武陵城基地中部，周围留足最大 27×3 底座的展开空间。
 const DEVICE_POS: [u16; 2] = [20, 20];
-
-/// 构造一份默认字段的基地建筑摆放。
-fn placement(kind: BuildingId, pos: [u16; 2], mode: Option<BuildingMode>) -> BuildingPlacement {
-    BuildingPlacement {
-        kind,
-        pos,
-        rot: 0,
-        mode,
-        item: None,
-        rate: None,
-        limit: None,
-        disabled: false,
-        storage_mode: false,
-        initial_items: BTreeMap::new(),
-        projections: Vec::new(),
-        auto_clear: false,
-        outputs: BTreeMap::new(),
-        source: None,
-        sink: false,
-    }
-}
 
 /// 把一台设备放入武陵城基地；北侧 4 座供电桩保证任意设备底座都能落在供电覆盖内。
 fn compile_placement(device: BuildingPlacement) -> Arc<CompiledRegion> {
@@ -278,12 +259,15 @@ fn every_candidate_recipe_settles_its_products() {
                         ..SimOptions::default()
                     },
                 );
-                world.devices[0].channels.push(ActiveChannel {
-                    recipe: rid,
-                    remaining_ticks: 0,
-                    output_branch: None,
-                });
-                let produced_before = world.metrics.produced.clone();
+                world.push_active_channel(
+                    0,
+                    ActiveChannel {
+                        recipe: rid,
+                        remaining_ticks: 0,
+                        output_branch: None,
+                    },
+                );
+                let produced_before = world.metrics().produced.clone();
 
                 assert!(
                     world.step(),
@@ -293,13 +277,16 @@ fn every_candidate_recipe_settles_its_products() {
                     rid
                 );
                 assert_eq!(
-                    world.metrics.devices[0].completed_cycles, 1,
+                    world.metrics().devices[0].completed_cycles,
+                    1,
                     "设备 {:?} 的模式 {:?} 应以一条完成周期结算配方 {:?}",
-                    def.id, mode, rid
+                    def.id,
+                    mode,
+                    rid
                 );
 
                 for output in recipe.outputs {
-                    let produced = world.metrics.produced[output.item.index()]
+                    let produced = world.metrics().produced[output.item.index()]
                         - produced_before[output.item.index()];
                     assert_eq!(
                         produced,

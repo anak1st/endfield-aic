@@ -152,8 +152,8 @@ impl HistoryTracker {
         history.ticks_since_sample %= TICKS_PER_MIN;
         Self {
             history,
-            last_produced: world.metrics.produced.clone(),
-            last_consumed: world.metrics.consumed.clone(),
+            last_produced: world.metrics().produced.clone(),
+            last_consumed: world.metrics().consumed.clone(),
         }
     }
 
@@ -161,8 +161,8 @@ impl HistoryTracker {
     pub fn on_tick(&mut self, world: &SimWorld, unified_tick: u64) {
         for &item in ItemId::ALL {
             let idx = item.index();
-            let cur_prod = world.metrics.produced[idx];
-            let cur_cons = world.metrics.consumed[idx];
+            let cur_prod = world.metrics().produced[idx];
+            let cur_cons = world.metrics().consumed[idx];
             let delta_prod = cur_prod.saturating_sub(self.last_produced[idx]);
             let delta_cons = cur_cons.saturating_sub(self.last_consumed[idx]);
             self.last_produced[idx] = cur_prod;

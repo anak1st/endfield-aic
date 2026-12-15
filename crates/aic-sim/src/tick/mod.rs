@@ -9,32 +9,36 @@ mod begin;
 mod finish;
 mod transfer;
 
+use crate::ledger::{LedgerEvent, Meter};
 use crate::world::SimWorld;
 
 /// 推进一个离散 tick（0.5 秒）；返回 `false` 表示因不可恢复的电网断电提前终止仿真。
 ///
-/// 本函数仅负责纯粹的物理世界推进，不感知外部预热边界；若外部已开启观测窗口（`world.measuring`），
-/// 则同步累加统计样本。执行顺序：
+/// 本函数仅负责纯粹的物理世界推进，不感知外部预热边界；若观测窗口已开启，
+/// 则通过 `Meter` 同步累加统计样本。执行顺序：
 /// 1. Phase A（`begin`）：资源补给、电网校验、暗管搬运、冷却递减、配方到期结算与反应池阻塞清槽；
 /// 2. Phase B（`transfer`）：按逆拓扑推拉调度表执行全网物流与设备端口收发；
 /// 3. Phase C（`finish`）：激活续期、空转开机、协议储存箱周期上传与阵列原地转化；
 /// 4. 若处于观测窗口内则记录功率与断电样本，并递增全局拍号。
 pub fn tick_step(world: &mut SimWorld) -> bool {
-    begin::tick_begin(world);
+    let meter = Meter::new(world.measuring());
+    begin::tick_begin(world, meter);
     if world.terminated_by_blackout {
         return false;
     }
 
-    transfer::tick_transfer(world);
-    finish::tick_finish(world);
+    transfer::tick_transfer(world, meter);
+    finish::tick_finish(world, meter);
 
-    if world.in_measure_window() {
-        world.metrics.ticks += 1;
-        world.metrics.total_power_gen_ticks += world.current_power_generation() as u64;
-        if world.power_outage {
-            world.metrics.blackout_ticks += 1;
-        }
-    }
+    let power_generation_w = world.current_power_generation();
+    let power_outage = world.power_outage;
+    meter.record(
+        &mut world.metrics,
+        LedgerEvent::Tick {
+            power_generation_w,
+            power_outage,
+        },
+    );
     world.tick += 1;
     true
 }

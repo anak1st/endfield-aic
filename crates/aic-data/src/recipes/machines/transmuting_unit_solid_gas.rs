@@ -11,7 +11,7 @@ const XIRAGEN_ACTIVATION: &[RateAmount] = &[RateAmount {
 
 /// 固气转化机配方（共 16 条，按版本 v1.4 → v1.7 顺序排列；每条均含独立 `6/min` 息壤气激活消耗）。
 pub const RECIPES: &[RecipeDef] = &[
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::XiraniteFromXiragen,
         name: "息壤（固气转化机）",
         kind: RecipeKind::Crafting,
@@ -28,9 +28,8 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::XiragenFromXiranite,
         name: "息壤气（固气转化机）",
         kind: RecipeKind::Crafting,
@@ -47,9 +46,8 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::HeavyXiraniteFromGas,
         name: "重息壤（固气转化机）",
         kind: RecipeKind::Crafting,
@@ -66,9 +64,8 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 2.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::HeavyXiragenFromSolid,
         name: "重息壤气（固气转化机）",
         kind: RecipeKind::Crafting,
@@ -85,9 +82,8 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 5.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::CupriumFromGas,
         name: "赤铜块（固气转化机）",
         kind: RecipeKind::Crafting,
@@ -104,9 +100,8 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 2.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::GasCupriumFromSolid,
         name: "气态赤铜（固气转化机）",
         kind: RecipeKind::Crafting,
@@ -123,9 +118,8 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::RedCupriumFromGas,
         name: "赫铜块（固气转化机）",
         kind: RecipeKind::Crafting,
@@ -142,9 +136,8 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::GasRedCupriumFromSolid,
         name: "气态赫铜（固气转化机）",
         kind: RecipeKind::Crafting,
@@ -161,9 +154,8 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 2.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::ScorchedCupriumFromGas,
         name: "灼铜块（固气转化机）",
         kind: RecipeKind::Crafting,
@@ -180,9 +172,8 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::GasScorchedCupriumFromSolid,
         name: "气态灼铜（固气转化机）",
         kind: RecipeKind::Crafting,
@@ -199,9 +190,8 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::EquiraniteFromGas,
         name: "衡息壤（固气转化机）",
         kind: RecipeKind::Crafting,
@@ -218,9 +208,8 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 2.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::GasEquiraniteFromSolid,
         name: "气态衡息壤（固气转化机）",
         kind: RecipeKind::Crafting,
@@ -237,9 +226,8 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::EqupriumFromGas,
         name: "衡铜（固气转化机）",
         kind: RecipeKind::Crafting,
@@ -256,9 +244,8 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 2.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::GasEqupriumFromSolid,
         name: "气态衡铜（固气转化机）",
         kind: RecipeKind::Crafting,
@@ -275,9 +262,8 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::BrightCupriumFromGas,
         name: "辉铜（固气转化机）",
         kind: RecipeKind::Crafting,
@@ -294,9 +280,8 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 2.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::ClearBrightCupriumGasFromSolid,
         name: "清型辉铜气（固气转化机）",
         kind: RecipeKind::Crafting,
@@ -313,6 +298,5 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 2.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
-        environment: None,
     },
 ];

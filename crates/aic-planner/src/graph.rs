@@ -26,8 +26,12 @@ pub enum GraphNodeKind {
     Crafting,
     /// 环境覆盖设备维持节点。
     EnvironmentMaintenance,
-    /// 外部直供或未满足缺口节点。
-    ExternalOrUnmet,
+    /// 玩家指定外部输入的直供节点。
+    ExternalSupply,
+    /// 控产物料设定总产速低于下游需求形成的缺口节点。
+    ControlledShortfall,
+    /// 当前工艺与外部输入无法覆盖的供给缺口节点。
+    UnmetDemand,
 }
 
 /// 依赖图中的单个逻辑节点（对应一条活跃原子配方或外部来源）。
@@ -216,20 +220,19 @@ pub(crate) fn build_graph(solved: &SolvedFlows) -> DependencyGraph {
     special_sources.extend(solved.unmet_demands.keys().copied());
     special_sources.extend(solved.controlled_shortfalls.keys().copied());
     for item in special_sources {
-        let is_ext = solved.external_supply.contains_key(&item);
         let id = nodes.len();
-        let tag = if is_ext {
-            "外部直供"
+        let (kind, tag) = if solved.external_supply.contains_key(&item) {
+            (GraphNodeKind::ExternalSupply, "外部直供")
         } else if solved.controlled_shortfalls.contains_key(&item) {
-            "控产缺口"
+            (GraphNodeKind::ControlledShortfall, "控产缺口")
         } else {
-            "供给缺口"
+            (GraphNodeKind::UnmetDemand, "供给缺口")
         };
         nodes.push(GraphNode {
             id,
             key: format!("ext_{}", item.as_str()),
             label: format!("{} [{}]", CATALOG.item(item).name, tag),
-            kind: GraphNodeKind::ExternalOrUnmet,
+            kind,
             recipe: None,
             building: None,
             machines: 0.0,

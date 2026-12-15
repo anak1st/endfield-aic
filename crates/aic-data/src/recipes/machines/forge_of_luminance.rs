@@ -4,7 +4,7 @@ use crate::items::ItemId;
 use crate::recipes::{EnvironmentEmission, RecipeDef, RecipeId, RecipeKind};
 
 /// 分影明晦炉运行配方
-pub const RECIPES: &[RecipeDef] = &[RecipeDef {
+pub const RECIPES: &[RecipeDef] = &[crate::recipe! {
     id: RecipeId::RunForgeOfLuminance,
     name: "分影明晦炉投影维持",
     kind: RecipeKind::EnvironmentMaintenance {
@@ -21,7 +21,4 @@ pub const RECIPES: &[RecipeDef] = &[RecipeDef {
         item: ItemId::Xiragen,
         amount: 1.0,
     }],
-    outputs: &[],
-    activation_inputs: &[],
-    environment: None,
 }];

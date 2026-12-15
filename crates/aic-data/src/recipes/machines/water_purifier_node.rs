@@ -6,7 +6,7 @@ use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
 /// 净水节点配方：按 3 个进污管口满速吞吐（`360/min`）建模的污水处理装置。
 ///
 /// 壤晶废液产量极低，仿真不追踪该产物，也不保留输出槽位以免堵塞。
-pub const RECIPES: &[RecipeDef] = &[RecipeDef {
+pub const RECIPES: &[RecipeDef] = &[crate::recipe! {
     id: RecipeId::PurifySewageAtNode,
     name: "污水处理（净水节点）",
     kind: RecipeKind::Disposal,
@@ -18,7 +18,4 @@ pub const RECIPES: &[RecipeDef] = &[RecipeDef {
         item: ItemId::Sewage,
         amount: 30.0,
     }],
-    outputs: &[],
-    activation_inputs: &[],
-    environment: None,
 }];

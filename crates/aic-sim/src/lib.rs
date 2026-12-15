@@ -9,6 +9,7 @@
 pub mod compiler;
 pub mod error;
 pub mod factory;
+mod ledger;
 pub mod metrics;
 pub mod save;
 pub mod tick;
@@ -19,8 +20,8 @@ use aic_data::{BaseAreaDef, RegionId};
 pub use compiler::{CompiledRegion, region_compile};
 pub use error::SimError;
 pub use factory::{
-    BaseFactory, BaseGrid, BuildingPlacement, GridBuilding, GroundCell, PathSegment, PipeCell,
-    ValidationReport, factory_inspect, factory_validate,
+    BaseFactory, BaseGrid, BuildingPlacement, GridBuilding, GroundCell, IssueCode, IssueSeverity,
+    PathSegment, PipeCell, ValidationIssue, ValidationReport, factory_inspect, factory_validate,
 };
 pub use metrics::{BaseSummary, ItemFlowStat, MachineUtilization, SimReport};
 pub use save::{

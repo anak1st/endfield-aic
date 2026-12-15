@@ -298,9 +298,7 @@ export interface ValidationReport {
   pipe_cells: number;
   building_counts: Record<string, number>;
   power_demand: number;
-  errors: string[];
-  warnings: string[];
-  /** 结构化问题列表，带类别与网格坐标；`errors`/`warnings` 是它的文本投影。 */
+  /** 结构化问题列表，带级别、类别与网格坐标。 */
   issues: ValidationIssue[];
 }
 

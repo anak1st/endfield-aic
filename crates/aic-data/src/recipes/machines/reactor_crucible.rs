@@ -5,7 +5,7 @@ use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
 
 /// 反应池 / 扩容反应池共用配方（共 8 条，按武陵版本 v1.0 → v1.7 顺序排列）。
 pub const RECIPES: &[RecipeDef] = &[
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::MixLiquidXiranite,
         name: "液化息壤",
         kind: RecipeKind::Crafting,
@@ -30,10 +30,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::XiraniteLiquid,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::MixJincaoSolution,
         name: "锦草溶液",
         kind: RecipeKind::Crafting,
@@ -58,10 +56,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::JincaoSolution,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::MixYazhenSolution,
         name: "芽针溶液",
         kind: RecipeKind::Crafting,
@@ -86,10 +82,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::YazhenSolution,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::MixXirconEffluent,
         name: "壤晶废液",
         kind: RecipeKind::Crafting,
@@ -120,10 +114,8 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::MixXircon,
         name: "壤晶",
         kind: RecipeKind::Crafting,
@@ -154,10 +146,8 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::MixLiquidHeavyXiranite,
         name: "液化重息壤",
         kind: RecipeKind::Crafting,
@@ -182,10 +172,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::XiraniteHeavyLiquid,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::MixCupriumSolution,
         name: "赤铜溶液",
         kind: RecipeKind::Crafting,
@@ -210,10 +198,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumSolution,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::MixRedCuprium,
         name: "赫铜块（反应池）",
         kind: RecipeKind::Crafting,
@@ -244,7 +230,5 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
-        activation_inputs: &[],
-        environment: None,
     },
 ];

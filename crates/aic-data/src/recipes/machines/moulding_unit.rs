@@ -5,7 +5,7 @@ use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
 
 /// 塑形机配方（共 7 条，按版本 v1.0 → v1.7 顺序排列）。
 pub const RECIPES: &[RecipeDef] = &[
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::MouldAmethystBottle,
         name: "紫晶质瓶",
         kind: RecipeKind::Crafting,
@@ -21,10 +21,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::AmethystBottle,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::MouldCrystonBottle,
         name: "高晶质瓶",
         kind: RecipeKind::Crafting,
@@ -40,10 +38,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CrystonBottle,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::MouldFerriumBottle,
         name: "蓝铁瓶",
         kind: RecipeKind::Crafting,
@@ -59,10 +55,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::FerriumBottle,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::MouldSteelBottle,
         name: "钢质瓶",
         kind: RecipeKind::Crafting,
@@ -78,10 +72,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::SteelBottle,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::MouldCupriumBottle,
         name: "赤铜瓶",
         kind: RecipeKind::Crafting,
@@ -97,10 +89,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumBottle,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::MouldRedCupriumBottle,
         name: "赫铜瓶",
         kind: RecipeKind::Crafting,
@@ -116,10 +106,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumRedBottle,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::MouldCupriumJar,
         name: "赤铜耐压罐",
         kind: RecipeKind::Crafting,
@@ -141,7 +129,5 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumJar,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
 ];

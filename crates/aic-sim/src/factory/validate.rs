@@ -17,7 +17,7 @@ use crate::factory::schema::{
     BaseFactory, BuildingPlacement, IssueCode, IssueSeverity, ValidationIssue, ValidationReport,
 };
 
-/// 校验过程中收集结构化问题，并在结束时投影出兼容旧调用方的文本列表。
+/// 校验过程中收集结构化问题。
 #[derive(Default)]
 struct IssueSink {
     items: Vec<ValidationIssue>,
@@ -45,14 +45,6 @@ impl IssueSink {
             cells: cells.to_vec(),
             message,
         });
-    }
-
-    fn texts(&self, severity: IssueSeverity) -> Vec<String> {
-        self.items
-            .iter()
-            .filter(|issue| issue.severity == severity)
-            .map(|issue| issue.message.clone())
-            .collect()
     }
 }
 
@@ -313,8 +305,6 @@ pub fn factory_validate(
         pipe_cells,
         building_counts,
         power_demand,
-        errors: issues.texts(IssueSeverity::Error),
-        warnings: issues.texts(IssueSeverity::Warning),
         issues: issues.items,
     })
 }

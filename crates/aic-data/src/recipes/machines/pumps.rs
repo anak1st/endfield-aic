@@ -4,7 +4,7 @@ use crate::items::ItemId;
 use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
 
 pub const RECIPES: &[RecipeDef] = &[
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PumpCleanWater,
         name: "抽清水",
         kind: RecipeKind::Extraction,
@@ -17,10 +17,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::WaterClean,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PumpPrecipitationAcid,
         name: "抽沉积酸",
         kind: RecipeKind::Extraction,
@@ -33,10 +31,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::AcidPrecipitation,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::ExtractXiragen,
         name: "采集息壤气",
         kind: RecipeKind::Extraction,
@@ -49,10 +45,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Xiragen,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::ExtractInergen,
         name: "采集惰气",
         kind: RecipeKind::Extraction,
@@ -65,7 +59,5 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Inergen,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
 ];

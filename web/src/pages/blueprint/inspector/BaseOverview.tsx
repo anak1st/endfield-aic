@@ -30,28 +30,14 @@ interface Diagnostic {
   cells: [number, number][];
 }
 
-/** 优先使用结构化 issues；旧响应只有文本时退化为不可定位的列表。 */
+/** 把结构化校验问题整理为诊断列表。 */
 function toDiagnostics(validation: ValidationReport | undefined): Diagnostic[] {
   if (!validation) return [];
-  if (validation.issues.length > 0) {
-    return validation.issues.map((issue) => ({
-      severity: issue.severity,
-      message: issue.message,
-      cells: issue.cells,
-    }));
-  }
-  return [
-    ...validation.errors.map((message) => ({
-      severity: 'error' as const,
-      message,
-      cells: [],
-    })),
-    ...validation.warnings.map((message) => ({
-      severity: 'warning' as const,
-      message,
-      cells: [],
-    })),
-  ];
+  return validation.issues.map((issue) => ({
+    severity: issue.severity,
+    message: issue.message,
+    cells: issue.cells,
+  }));
 }
 
 /** 图例色块：颜色统一取自画布色板，避免与画布真实渲染结果漂移。 */
@@ -98,6 +84,9 @@ export function BaseOverview({
     ? Object.entries(validation.building_counts).sort((a, b) => b[1] - a[1])
     : [];
   const diagnostics = toDiagnostics(validation);
+  const errorCount = diagnostics.filter(
+    (diagnostic) => diagnostic.severity === 'error',
+  ).length;
 
   return (
     <div className="flex h-full w-full flex-col">
@@ -107,11 +96,9 @@ export function BaseOverview({
         </span>
         {validation && (
           <Badge
-            variant={validation.errors.length === 0 ? 'success' : 'destructive'}
+            variant={errorCount === 0 ? 'success' : 'destructive'}
           >
-            {validation.errors.length === 0
-              ? '校验通过'
-              : `${validation.errors.length} 错误`}
+            {errorCount === 0 ? '校验通过' : `${errorCount} 错误`}
           </Badge>
         )}
       </div>

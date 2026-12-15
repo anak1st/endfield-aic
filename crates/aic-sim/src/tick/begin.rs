@@ -5,6 +5,7 @@ use std::sync::Arc;
 use aic_data::{CATALOG, ItemId, discrete_output_branches};
 
 use crate::compiler::DeviceBehavior;
+use crate::ledger::{LedgerEvent, Meter};
 use crate::world::{
     CONDUIT_BUFFER_CAP, MAX_COLD_START_BLACKOUT_TICKS, PERIOD_10S_TICKS, PowerMode, SimWorld,
     SlotLimit,
@@ -13,22 +14,20 @@ use crate::world::{
 /// 执行前置结算：电网校验、资源补给、暗管传输、物流冷却刷新、配方到期结算与反应池阻塞清槽。
 ///
 /// 必须先校验电网再发放周期资源，确保断电终止拍不会在 `tick` 未推进时提前修改仓库与配额。
-pub(super) fn tick_begin(world: &mut SimWorld) {
-    let measure = world.in_measure_window();
-
+pub(super) fn tick_begin(world: &mut SimWorld, meter: Meter) {
     refresh_power_grid(world);
     if world.terminated_by_blackout {
         return;
     }
-    supply_regional_resources(world, measure);
-    transfer_conduits(world, measure);
-    refresh_logistics_nodes(world, measure);
-    advance_and_settle_devices(world, measure);
-    apply_reactor_blockage_auto_clear(world, measure);
+    supply_regional_resources(world, meter);
+    transfer_conduits(world, meter);
+    refresh_logistics_nodes(world, meter);
+    advance_and_settle_devices(world, meter);
+    apply_reactor_blockage_auto_clear(world, meter);
 }
 
 /// 每 10 秒按精确 `1/6` 整数余数补给地区有限矿/气。
-fn supply_regional_resources(world: &mut SimWorld, measure: bool) {
+fn supply_regional_resources(world: &mut SimWorld, meter: Meter) {
     if !world.tick.is_multiple_of(PERIOD_10S_TICKS) {
         return;
     }
@@ -48,9 +47,15 @@ fn supply_regional_resources(world: &mut SimWorld, measure: bool) {
             let space = world.warehouse_cap.saturating_sub(world.warehouse[idx]);
             let added = grant.min(space);
             world.warehouse[idx] += added;
-            if measure {
-                world.metrics.mined_in[idx] += added;
-                world.metrics.produced[idx] += added;
+            if added > 0 {
+                meter.record(
+                    &mut world.metrics,
+                    LedgerEvent::MinedIn { item, count: added },
+                );
+                meter.record(
+                    &mut world.metrics,
+                    LedgerEvent::Produced { item, count: added },
+                );
             }
         } else {
             q.available = (q.available + grant).min(q.per_min);
@@ -83,7 +88,7 @@ fn refresh_power_grid(world: &mut SimWorld) {
 }
 
 /// 执行边界外部暗管出口供料与基地内部暗管配对传输。
-fn transfer_conduits(world: &mut SimWorld, measure: bool) {
+fn transfer_conduits(world: &mut SimWorld, meter: Meter) {
     let compiled = Arc::clone(&world.compiled);
     for (dev_idx, dev) in compiled.devices.iter().enumerate() {
         if let DeviceBehavior::ConduitOutlet { source: Some(item) } = dev.behavior {
@@ -109,10 +114,10 @@ fn transfer_conduits(world: &mut SimWorld, measure: bool) {
                     SlotLimit::single(),
                 );
                 debug_assert!(added, "外部供料已预检容量却写入失败");
-                if added && measure {
-                    let idx = item.index();
-                    world.metrics.external_in[idx] += granted as u64;
-                    world.metrics.produced[idx] += granted as u64;
+                if added {
+                    let count = u64::from(granted);
+                    meter.record(&mut world.metrics, LedgerEvent::ExternalIn { item, count });
+                    meter.record(&mut world.metrics, LedgerEvent::Produced { item, count });
                 }
             }
         }
@@ -152,7 +157,7 @@ fn transfer_conduits(world: &mut SimWorld, measure: bool) {
 }
 
 /// 刷新全量物流格槽冷却、准入口 10s 限流窗与边界外部供料准入口。
-fn refresh_logistics_nodes(world: &mut SimWorld, measure: bool) {
+fn refresh_logistics_nodes(world: &mut SimWorld, meter: Meter) {
     for cell in &mut world.cells {
         cell.cooldown = cell.cooldown.saturating_sub(1);
     }
@@ -183,11 +188,20 @@ fn refresh_logistics_nodes(world: &mut SimWorld, measure: bool) {
                     if cnode.total_limit.is_some() {
                         st.total_passed = st.total_passed.saturating_add(1);
                     }
-                    if measure {
-                        let idx = src_item.index();
-                        world.metrics.external_in[idx] += 1;
-                        world.metrics.produced[idx] += 1;
-                    }
+                    meter.record(
+                        &mut world.metrics,
+                        LedgerEvent::ExternalIn {
+                            item: src_item,
+                            count: 1,
+                        },
+                    );
+                    meter.record(
+                        &mut world.metrics,
+                        LedgerEvent::Produced {
+                            item: src_item,
+                            count: 1,
+                        },
+                    );
                 }
             }
         }
@@ -200,7 +214,7 @@ fn refresh_logistics_nodes(world: &mut SimWorld, measure: bool) {
 /// - 端口冷却与激活倒计时每拍均推进（即便设备停电或关闭）；
 /// - 配方加工倒计时与到期出料仅在 `device_can_operate` 为真时执行；
 /// - 输出缓存放不下完整单周期产物时，通道保留 `remaining_ticks == 0` 计入输出阻塞。
-fn advance_and_settle_devices(world: &mut SimWorld, measure: bool) {
+fn advance_and_settle_devices(world: &mut SimWorld, meter: Meter) {
     for dev_idx in 0..world.compiled.devices.len() {
         let can_operate = world.device_can_operate(dev_idx);
         let st = &mut world.devices[dev_idx];
@@ -231,13 +245,16 @@ fn advance_and_settle_devices(world: &mut SimWorld, measure: bool) {
                 any_blocked = true;
             }
         }
-        if measure {
-            let dm = &mut world.metrics.devices[dev_idx];
-            if any_working {
-                dm.working_ticks += 1;
-            } else if any_blocked {
-                dm.blocked_ticks += 1;
-            }
+        if any_working {
+            meter.record(
+                &mut world.metrics,
+                LedgerEvent::DeviceWorking { device: dev_idx },
+            );
+        } else if any_blocked {
+            meter.record(
+                &mut world.metrics,
+                LedgerEvent::DeviceBlocked { device: dev_idx },
+            );
         }
 
         let dev = &world.compiled.devices[dev_idx];
@@ -270,14 +287,21 @@ fn advance_and_settle_devices(world: &mut SimWorld, measure: bool) {
                             }
                             let added = st.outputs.try_add(item, amt, *slot_cap, *output_slots);
                             debug_assert!(added, "机器产物已预检槽位却写入失败");
-                            if added && measure {
-                                world.metrics.produced[item.index()] += amt as u64;
+                            if added {
+                                meter.record(
+                                    &mut world.metrics,
+                                    LedgerEvent::Produced {
+                                        item,
+                                        count: u64::from(amt),
+                                    },
+                                );
                             }
                         }
                         st.channels.remove(i);
-                        if measure {
-                            world.metrics.devices[dev_idx].completed_cycles += 1;
-                        }
+                        meter.record(
+                            &mut world.metrics,
+                            LedgerEvent::DeviceCycleCompleted { device: dev_idx },
+                        );
                     } else {
                         i += 1;
                     }
@@ -300,23 +324,31 @@ fn advance_and_settle_devices(world: &mut SimWorld, measure: bool) {
                             }
                             let added = st.inputs.try_add(item, amt, *slot_cap, limit);
                             debug_assert!(added, "反应釜产物已预检槽位却写入失败");
-                            if added && measure {
-                                world.metrics.produced[item.index()] += amt as u64;
+                            if added {
+                                meter.record(
+                                    &mut world.metrics,
+                                    LedgerEvent::Produced {
+                                        item,
+                                        count: u64::from(amt),
+                                    },
+                                );
                             }
                         }
                         st.channels.remove(i);
-                        if measure {
-                            world.metrics.devices[dev_idx].completed_cycles += 1;
-                        }
+                        meter.record(
+                            &mut world.metrics,
+                            LedgerEvent::DeviceCycleCompleted { device: dev_idx },
+                        );
                     } else {
                         i += 1;
                     }
                 }
                 DeviceBehavior::ThermalGenerator { .. } => {
                     st.channels.remove(i);
-                    if measure {
-                        world.metrics.devices[dev_idx].completed_cycles += 1;
-                    }
+                    meter.record(
+                        &mut world.metrics,
+                        LedgerEvent::DeviceCycleCompleted { device: dev_idx },
+                    );
                 }
                 _ => {
                     st.channels.remove(i);
@@ -331,7 +363,7 @@ fn advance_and_settle_devices(world: &mut SimWorld, measure: bool) {
 /// 清槽统计口径：
 /// - 配方自身产物在产出时已被记为 `produced`，清槽不重复扣为原料消耗；
 /// - 通过传送带送入共享槽的非配方固态物品被清槽后计入 `consumed`，准确反映净消耗。
-fn apply_reactor_blockage_auto_clear(world: &mut SimWorld, measure: bool) {
+fn apply_reactor_blockage_auto_clear(world: &mut SimWorld, meter: Meter) {
     for dev_idx in 0..world.compiled.devices.len() {
         let DeviceBehavior::Reactor {
             candidate_recipes,
@@ -353,18 +385,28 @@ fn apply_reactor_blockage_auto_clear(world: &mut SimWorld, measure: bool) {
         let mut total_cleared = 0u64;
         for (it, cnt) in cleared {
             total_cleared += cnt as u64;
-            if measure {
+            if meter.is_enabled() {
                 let is_recipe_output = candidate_recipes
                     .iter()
                     .any(|&rid| CATALOG.recipe(rid).outputs.iter().any(|o| o.item == it));
                 if !is_recipe_output {
-                    world.metrics.consumed[it.index()] += cnt as u64;
+                    meter.record(
+                        &mut world.metrics,
+                        LedgerEvent::Consumed {
+                            item: it,
+                            count: u64::from(cnt),
+                        },
+                    );
                 }
             }
         }
-        if measure {
-            world.metrics.devices[dev_idx].overflow_cleared += total_cleared;
-        }
+        meter.record(
+            &mut world.metrics,
+            LedgerEvent::DeviceOverflowCleared {
+                device: dev_idx,
+                count: total_cleared,
+            },
+        );
     }
 }
 

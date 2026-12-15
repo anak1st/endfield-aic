@@ -25,7 +25,7 @@ pub const BRIGHT_CUPRIUM_GAS_BRANCHES: &[OutputBranch] = &[
 
 /// 气体反应炉配方（共 2 条，按版本 v1.4 → v1.7 顺序排列）。
 pub const RECIPES: &[RecipeDef] = &[
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::ReactGasScorchedCuprium,
         name: "气态灼铜（酸气）",
         kind: RecipeKind::Crafting,
@@ -47,7 +47,6 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumScorchedGas,
             amount: 1.0,
         }],
-        activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: EnvironmentKind::AcidGas,
             emitter: BuildingId::GasDispersingUnit,
@@ -55,7 +54,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }),
     },
     // 实机为 50% 概率产出清型辉铜气 x2、50% 概率产出浊型辉铜气 x2，静态规划按期望值 1:1 建模。
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::ReactBrightCupriumGas,
         name: "辉铜气（50% 清/浊期望）",
         kind: RecipeKind::Crafting,
@@ -83,7 +82,5 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
-        activation_inputs: &[],
-        environment: None,
     },
 ];

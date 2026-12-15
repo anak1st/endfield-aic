@@ -41,12 +41,12 @@ fn validate_all_three_wuling_graduation_bases() {
         assert!(
             report.is_valid(),
             "基地 {zone} 静态校验存在错误：{:?}",
-            report.errors
+            report.errors()
         );
         assert!(
-            report.warnings.is_empty(),
+            report.warnings().is_empty(),
             "基地 {zone} 静态校验存在未预期告警：{:?}",
-            report.warnings
+            report.warnings()
         );
     }
 }
@@ -247,12 +247,12 @@ fn validate_all_four_valley_iv_bases() {
         assert!(
             report.is_valid(),
             "基地 {zone} 静态校验存在错误：{:?}",
-            report.errors
+            report.errors()
         );
         assert!(
-            report.warnings.is_empty(),
+            report.warnings().is_empty(),
             "基地 {zone} 静态校验存在未预期告警：{:?}",
-            report.warnings
+            report.warnings()
         );
     }
 }

@@ -353,7 +353,7 @@ fn rejects_multiple_protocol_cores_on_capture_and_duplicate_zone_in_directory() 
 }
 
 #[test]
-fn stamp_with_options_aligns_requirements_on_non_empty_factory_with_offset_and_rotation() {
+fn stamp_with_mode_aligns_requirements_on_non_empty_factory_with_offset_and_rotation() {
     // 已有 1 台建筑的目标工厂，再带偏移与 90° 旋转落位带 stash/boundary/core 的蓝图
     let mut target = BaseFactory {
         buildings: vec![placement(BuildingId::RefiningUnit, [0, 0], 0)],
@@ -392,13 +392,13 @@ fn stamp_with_options_aligns_requirements_on_non_empty_factory_with_offset_and_r
     };
     bp.requirements.intended = None;
 
-    bp.stamp_with_options(
+    bp.stamp_with_mode(
         &mut target,
         [10, 5],
         90,
-        aic_blueprint::StampOptions::with_requirements(),
+        aic_blueprint::StampMode::WithRequirements,
     )
-    .expect("带偏移与旋转的 stamp_with_options 应成功");
+    .expect("带偏移与旋转的 stamp_with_mode 应成功");
 
     assert!(
         target.buildings[0].initial_items.is_empty(),
@@ -491,7 +491,7 @@ fn load_blueprints_by_region_supports_multi_region_glob_and_forbids_filename_gue
 }
 
 #[test]
-fn stamp_with_options_overflow_leaves_target_untouched() {
+fn stamp_with_mode_overflow_leaves_target_untouched() {
     let mut bp = Blueprint::default();
     bp.placement.buildings.push(BlueprintBuilding {
         id: "b1".to_string(),
@@ -513,11 +513,11 @@ fn stamp_with_options_overflow_leaves_target_untouched() {
         .push(placement(BuildingId::RefiningUnit, [1, 1], 0));
 
     let err = bp
-        .stamp_with_options(
+        .stamp_with_mode(
             &mut target,
             [1, 0],
             0,
-            aic_blueprint::StampOptions::with_requirements(),
+            aic_blueprint::StampMode::WithRequirements,
         )
         .expect_err("核心坐标溢出时必须返回 CoordinateOverflow");
     assert!(matches!(

@@ -76,13 +76,14 @@ pub fn format_compact_num(v: f64) -> String {
 /// 将单座基地静态校验报告格式化为紧凑中文状态文案。
 pub fn validation_status_zh(report: &ValidationReport) -> String {
     if report.is_valid() {
-        if report.warnings.is_empty() {
+        let warnings = report.warning_count();
+        if warnings == 0 {
             "通过".to_string()
         } else {
-            format!("通过（{} 告警）", report.warnings.len())
+            format!("通过（{warnings} 告警）")
         }
     } else {
-        format!("失败（{} 错误）", report.errors.len())
+        format!("失败（{} 错误）", report.error_count())
     }
 }
 

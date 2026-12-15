@@ -5,7 +5,7 @@ use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
 
 /// 封装机配方（共 15 条，按先四号谷地、后武陵及版本 v1.0 → v1.7 顺序排列）。
 pub const RECIPES: &[RecipeDef] = &[
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PackageLcValleyBattery,
         name: "低容谷地电池",
         kind: RecipeKind::Crafting,
@@ -27,10 +27,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::BatteryValleyLc,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PackageScValleyBattery,
         name: "中容谷地电池",
         kind: RecipeKind::Crafting,
@@ -52,10 +50,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::BatteryValleySc,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PackageHcValleyBattery,
         name: "高容谷地电池",
         kind: RecipeKind::Crafting,
@@ -77,10 +73,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::BatteryValleyHc,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PackageIndustrialExplosive,
         name: "工业爆炸物",
         kind: RecipeKind::Crafting,
@@ -102,10 +96,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::IndustrialExplosive,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PackageLcWulingBattery,
         name: "低容武陵电池",
         kind: RecipeKind::Crafting,
@@ -127,10 +119,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::BatteryWulingLc,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PackageJincaoDrink,
         name: "锦草软饮",
         kind: RecipeKind::Crafting,
@@ -152,10 +142,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::JincaoDrink,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PackageYazhenSyringe,
         name: "芽针针剂",
         kind: RecipeKind::Crafting,
@@ -177,10 +165,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::YazhenSyringe,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PackageScWulingBattery,
         name: "中容武陵电池",
         kind: RecipeKind::Crafting,
@@ -202,10 +188,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::BatteryWulingSc,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PackageJincaoTea,
         name: "优质锦草软饮",
         kind: RecipeKind::Crafting,
@@ -227,10 +211,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::JincaoTea,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PackageYazhenSyringeA,
         name: "优质芽针针剂",
         kind: RecipeKind::Crafting,
@@ -252,10 +234,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::YazhenSyringeA,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PackageFilterCore,
         name: "分离芯",
         kind: RecipeKind::Crafting,
@@ -277,10 +257,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::FilterCore,
             amount: 2.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PackageHcWulingBattery,
         name: "高容武陵电池",
         kind: RecipeKind::Crafting,
@@ -302,10 +280,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::BatteryWulingHc,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PackageCupkgLuminariteComponent,
         name: "铜封明壤元件",
         kind: RecipeKind::Crafting,
@@ -327,10 +303,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupkgLuminariteComponent,
             amount: 5.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PackageCupkgHeavyIc,
         name: "铜封重装组件",
         kind: RecipeKind::Crafting,
@@ -352,10 +326,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupkgHeavyIc,
             amount: 5.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PackageBrightCupriumCube,
         name: "辉铜能量块",
         kind: RecipeKind::Crafting,
@@ -377,7 +349,5 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumBrightCube,
             amount: 5.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
 ];

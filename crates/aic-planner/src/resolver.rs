@@ -251,13 +251,22 @@ fn single_pass(
     item_order: &[ItemId],
     current_alloc: &BTreeMap<(ItemId, ProcessId), f64>,
 ) -> PassSnapshot {
-    // 1. 计算各物品的内部消耗（附加激活/环境需求 + 上一轮活跃工艺的净工艺原料消耗）。
-    let mut internal_demands: BTreeMap<ItemId, f64> = BTreeMap::new();
-    for (&item, &rate) in extra_demands {
-        *internal_demands.entry(item).or_insert(0.0) += rate;
+    let (internal_demands, byproduct_supply) =
+        collect_previous_round_flows(current_alloc, extra_demands, rules);
+    let mut state = PassState::new(rules, byproduct_supply);
+    for &item in item_order {
+        state.allocate_item(item, target_demands, production_targets, &internal_demands);
     }
+    state.finish()
+}
 
-    // 2. 计算副产物供给池（主产物为 Y != X 的活跃工艺所附带产出的净物品 X）。
+/// 汇总上一轮活跃工艺产生的内部原料消耗与副产物供给池。
+fn collect_previous_round_flows(
+    current_alloc: &BTreeMap<(ItemId, ProcessId), f64>,
+    extra_demands: &BTreeMap<ItemId, f64>,
+    rules: &EffectiveRules,
+) -> (BTreeMap<ItemId, f64>, BTreeMap<ItemId, f64>) {
+    let mut internal_demands = extra_demands.clone();
     let mut byproduct_supply: BTreeMap<ItemId, f64> = BTreeMap::new();
 
     for ((primary_item, pid), &scale) in current_alloc {
@@ -279,24 +288,56 @@ fn single_pass(
             }
         }
     }
+    (internal_demands, byproduct_supply)
+}
 
-    // 3. 按确定性顺序分配各物品需求：优先抵扣副产物 → 再按工艺优先级链展开并处理建筑上限截断。
-    let mut remaining_building_cap: BTreeMap<BuildingId, f64> = rules
-        .building_limits
-        .iter()
-        .map(|(&b, &lim)| (b, f64::from(lim)))
-        .collect();
-    let mut remaining_byproduct = byproduct_supply.clone();
-    let mut recycler_pool = byproduct_supply.clone();
-    let mut next_alloc: BTreeMap<(ItemId, ProcessId), f64> = BTreeMap::new();
-    let mut byproduct_used: BTreeMap<ItemId, f64> = BTreeMap::new();
-    let mut external_supply: BTreeMap<ItemId, f64> = BTreeMap::new();
-    let mut unmet_demands: BTreeMap<ItemId, f64> = BTreeMap::new();
-    let mut controlled_surplus: BTreeMap<ItemId, f64> = BTreeMap::new();
-    let mut controlled_shortfalls: BTreeMap<ItemId, ControlledShortfall> = BTreeMap::new();
-    let mut truncations = Vec::new();
+/// 单次分配扫描期间的剩余建筑上限、副产物池与结果表。
+struct PassState<'a> {
+    rules: &'a EffectiveRules,
+    remaining_building_cap: BTreeMap<BuildingId, f64>,
+    remaining_byproduct: BTreeMap<ItemId, f64>,
+    recycler_pool: BTreeMap<ItemId, f64>,
+    next_alloc: BTreeMap<(ItemId, ProcessId), f64>,
+    byproduct_used: BTreeMap<ItemId, f64>,
+    external_supply: BTreeMap<ItemId, f64>,
+    unmet_demands: BTreeMap<ItemId, f64>,
+    controlled_surplus: BTreeMap<ItemId, f64>,
+    controlled_shortfalls: BTreeMap<ItemId, ControlledShortfall>,
+    truncations: Vec<CapTruncation>,
+}
 
-    for &item in item_order {
+impl<'a> PassState<'a> {
+    /// 以本轮生效的规则与副产物供给池初始化分配状态。
+    fn new(rules: &'a EffectiveRules, byproduct_supply: BTreeMap<ItemId, f64>) -> Self {
+        let remaining_building_cap = rules
+            .building_limits
+            .iter()
+            .map(|(&building, &limit)| (building, f64::from(limit)))
+            .collect();
+        Self {
+            rules,
+            remaining_building_cap,
+            remaining_byproduct: byproduct_supply.clone(),
+            recycler_pool: byproduct_supply,
+            next_alloc: BTreeMap::new(),
+            byproduct_used: BTreeMap::new(),
+            external_supply: BTreeMap::new(),
+            unmet_demands: BTreeMap::new(),
+            controlled_surplus: BTreeMap::new(),
+            controlled_shortfalls: BTreeMap::new(),
+            truncations: Vec::new(),
+        }
+    }
+
+    /// 按确定性顺序展开单个物品需求：优先副产抵扣，再按工艺优先级链分配并处理上限截断。
+    fn allocate_item(
+        &mut self,
+        item: ItemId,
+        target_demands: &BTreeMap<ItemId, f64>,
+        production_targets: &BTreeMap<ItemId, f64>,
+        internal_demands: &BTreeMap<ItemId, f64>,
+    ) {
+        let rules = self.rules;
         let internal = *internal_demands.get(&item).unwrap_or(&0.0);
         let net_target = *target_demands.get(&item).unwrap_or(&0.0);
         let downstream = internal + net_target;
@@ -304,7 +345,7 @@ fn single_pass(
         let demand = match production_targets.get(&item).copied() {
             Some(controlled_rate) => {
                 if downstream > controlled_rate + 1e-6 {
-                    controlled_shortfalls.insert(
+                    self.controlled_shortfalls.insert(
                         item,
                         ControlledShortfall {
                             controlled_rate,
@@ -315,7 +356,7 @@ fn single_pass(
                 } else {
                     let surplus = controlled_rate - internal;
                     if surplus > 1e-6 {
-                        controlled_surplus.insert(item, surplus);
+                        self.controlled_surplus.insert(item, surplus);
                     }
                 }
                 controlled_rate
@@ -323,38 +364,38 @@ fn single_pass(
             None => downstream,
         };
         if demand <= EPS {
-            continue;
+            return;
         }
 
         let mut remaining = demand;
 
-        // 3a. 外部直供物品直接满足，不展开上游。
+        // 外部直供物品直接满足，不展开上游。
         if rules.external_inputs.contains(&item) {
-            external_supply.insert(item, remaining);
-            continue;
+            self.external_supply.insert(item, remaining);
+            return;
         }
 
-        // 3b. 优先用系统内自然产生的副产物抵扣需求。
-        if let Some(avail) = remaining_byproduct.get_mut(&item)
+        // 优先用系统内自然产生的副产物抵扣需求。
+        if let Some(avail) = self.remaining_byproduct.get_mut(&item)
             && *avail > EPS
         {
             let used = remaining.min(*avail);
             *avail -= used;
             remaining -= used;
-            *byproduct_used.entry(item).or_insert(0.0) += used;
+            *self.byproduct_used.entry(item).or_insert(0.0) += used;
         }
 
         if remaining <= EPS {
-            continue;
+            return;
         }
 
-        // 3c. 副产专属物品无独立主生产工艺，副产池不足时直接记录缺口。
+        // 副产专属物品无独立主生产工艺，副产池不足时直接记录缺口。
         if rules.byproduct_only_items.contains(&item) {
-            unmet_demands.insert(item, remaining);
-            continue;
+            self.unmet_demands.insert(item, remaining);
+            return;
         }
 
-        // 3d. 按显式优先级链依次分配候选工艺。
+        // 按显式优先级链依次分配候选工艺。
         for (cand_idx, pid) in rules.candidates(item).iter().enumerate() {
             if remaining <= EPS {
                 break;
@@ -371,7 +412,7 @@ fn single_pass(
             // 受副产物回收池限制的工艺，倍率不超过当前可用副产物池。
             let byproduct_limits = rules.byproduct_limiting_inputs(item, cand_idx, proc_def);
             for &(byp_item, net_in_per_unit) in &byproduct_limits {
-                let avail = *recycler_pool.get(&byp_item).unwrap_or(&0.0);
+                let avail = *self.recycler_pool.get(&byp_item).unwrap_or(&0.0);
                 let max_s = (avail / net_in_per_unit).max(0.0);
                 alloc_scale = alloc_scale.min(max_s);
             }
@@ -382,7 +423,7 @@ fn single_pass(
                 if weight <= EPS {
                     continue;
                 }
-                if let Some(&cap_left) = remaining_building_cap.get(&building) {
+                if let Some(&cap_left) = self.remaining_building_cap.get(&building) {
                     let max_s = (cap_left / weight).max(0.0);
                     if alloc_scale > max_s + EPS {
                         alloc_scale = max_s;
@@ -392,17 +433,17 @@ fn single_pass(
             }
 
             if alloc_scale > EPS {
-                *next_alloc.entry((item, pid.clone())).or_insert(0.0) += alloc_scale;
+                *self.next_alloc.entry((item, pid.clone())).or_insert(0.0) += alloc_scale;
 
                 for (&building, &weight) in &proc_def.building_weights {
-                    if let Some(cap_left) = remaining_building_cap.get_mut(&building) {
+                    if let Some(cap_left) = self.remaining_building_cap.get_mut(&building) {
                         *cap_left = (*cap_left - alloc_scale * weight).max(0.0);
                     }
                 }
 
                 for &(byp_item, net_in_per_unit) in &byproduct_limits {
                     let consumed = alloc_scale * net_in_per_unit;
-                    if let Some(avail) = recycler_pool.get_mut(&byp_item) {
+                    if let Some(avail) = self.recycler_pool.get_mut(&byp_item) {
                         *avail = (*avail - consumed).max(0.0);
                     }
                 }
@@ -411,7 +452,7 @@ fn single_pass(
                 remaining = (remaining - fulfilled).max(0.0);
 
                 if let Some(building) = capped_building {
-                    truncations.push(CapTruncation {
+                    self.truncations.push(CapTruncation {
                         item,
                         process: pid.clone(),
                         building,
@@ -421,11 +462,12 @@ fn single_pass(
                     });
                 }
             } else if let Some(building) = capped_building
-                && !truncations
+                && !self
+                    .truncations
                     .iter()
                     .any(|t| t.item == item && t.building == building)
             {
-                truncations.push(CapTruncation {
+                self.truncations.push(CapTruncation {
                     item,
                     process: pid.clone(),
                     building,
@@ -437,30 +479,30 @@ fn single_pass(
         }
 
         if remaining > 1e-6 {
-            unmet_demands.insert(item, remaining);
+            self.unmet_demands.insert(item, remaining);
         }
     }
 
-    // 4. 计算各物品最终未被消纳的净副产物盈余。
-    let mut byproduct_surplus = BTreeMap::new();
-    for (&item, &left) in &remaining_byproduct {
-        if left > 1e-6 {
-            byproduct_surplus.insert(item, left);
+    /// 收束本轮结果并计算各物品未被消纳的净副产物盈余。
+    fn finish(self) -> PassSnapshot {
+        let mut byproduct_surplus = BTreeMap::new();
+        for (&item, &left) in &self.remaining_byproduct {
+            if left > 1e-6 {
+                byproduct_surplus.insert(item, left);
+            }
         }
-    }
-
-    PassSnapshot {
-        next_alloc,
-        byproduct_used,
-        byproduct_surplus,
-        external_supply,
-        unmet_demands,
-        controlled_surplus,
-        controlled_shortfalls,
-        truncations,
+        PassSnapshot {
+            next_alloc: self.next_alloc,
+            byproduct_used: self.byproduct_used,
+            byproduct_surplus,
+            external_supply: self.external_supply,
+            unmet_demands: self.unmet_demands,
+            controlled_surplus: self.controlled_surplus,
+            controlled_shortfalls: self.controlled_shortfalls,
+            truncations: self.truncations,
+        }
     }
 }
-
 /// 构造确定性物品处理顺序（用户目标与控产物品优先，其余按 `ItemId::ALL` 顺序）。
 fn build_item_order(
     target_demands: &BTreeMap<ItemId, f64>,

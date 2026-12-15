@@ -108,10 +108,16 @@ pub fn region_compile(
     for (base_idx, &(base_def, factory)) in bases.iter().enumerate() {
         let report = factory_validate(base_def, factory)?;
         if !report.is_valid() {
+            let first = report
+                .errors()
+                .first()
+                .copied()
+                .unwrap_or_default()
+                .to_string();
             return Err(SimError::ValidationFailed {
                 zone: base_def.zone.to_string(),
-                count: report.errors.len(),
-                first: report.errors[0].clone(),
+                count: report.error_count(),
+                first,
             });
         }
         base_infos.push(CompiledBaseInfo {

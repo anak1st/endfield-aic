@@ -5,7 +5,7 @@ use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
 
 /// 给水器倾倒配方（水或酸直接销毁，不产出物品）。
 pub const RECIPES: &[RecipeDef] = &[
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::DumpCleanWater,
         name: "倾倒清水",
         kind: RecipeKind::Disposal,
@@ -17,11 +17,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::WaterClean,
             amount: 1.0,
         }],
-        outputs: &[],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::DumpPrecipitationAcid,
         name: "倾倒沉积酸",
         kind: RecipeKind::Disposal,
@@ -33,8 +30,5 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::AcidPrecipitation,
             amount: 1.0,
         }],
-        outputs: &[],
-        activation_inputs: &[],
-        environment: None,
     },
 ];

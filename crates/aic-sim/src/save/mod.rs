@@ -96,7 +96,7 @@ impl RegionSave {
         if warmup_ticks == 0 {
             world.begin_measure_window();
         } else {
-            world.measuring = false;
+            world.set_measuring(false);
         }
 
         let report_step = (total_ticks / 200).clamp(1, 1200);

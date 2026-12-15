@@ -5,7 +5,7 @@ use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
 
 /// 配件机配方（共 10 条，按先四号谷地、后武陵及版本 v1.0 → v1.7 顺序排列）。
 pub const RECIPES: &[RecipeDef] = &[
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::FitAmethystPart,
         name: "紫晶零件",
         kind: RecipeKind::Crafting,
@@ -21,10 +21,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::AmethystPart,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::FitCrystonPart,
         name: "高晶零件",
         kind: RecipeKind::Crafting,
@@ -40,10 +38,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CrystonPart,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::FitFerriumPart,
         name: "铁制零件",
         kind: RecipeKind::Crafting,
@@ -59,10 +55,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::FerriumPart,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::FitSteelPart,
         name: "钢制零件",
         kind: RecipeKind::Crafting,
@@ -78,10 +72,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::SteelPart,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::FitCupriumPart,
         name: "赤铜零件",
         kind: RecipeKind::Crafting,
@@ -97,10 +89,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumPart,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::FitRedCupriumPart,
         name: "赫铜零件",
         kind: RecipeKind::Crafting,
@@ -116,10 +106,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumRedPart,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::FitScorchedCupriumPart,
         name: "灼铜零件",
         kind: RecipeKind::Crafting,
@@ -135,10 +123,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumScorchedPart,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::FitLuminCupriumPart,
         name: "明状赤铜零件",
         kind: RecipeKind::Crafting,
@@ -154,10 +140,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumLuminPart,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::FitTurbidCupriumPart,
         name: "晦状赤铜零件",
         kind: RecipeKind::Crafting,
@@ -173,10 +157,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumTurbidPart,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::FitBrightCupriumPart,
         name: "辉铜零件",
         kind: RecipeKind::Crafting,
@@ -192,7 +174,5 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumBrightPart,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
 ];

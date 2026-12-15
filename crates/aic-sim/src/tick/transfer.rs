@@ -3,6 +3,7 @@
 use aic_data::{CATALOG, ItemId, PortFlow, PortKind};
 
 use crate::compiler::{ChannelKind, DeviceBehavior, Endpoint, TransferAction};
+use crate::ledger::{LedgerEvent, Meter};
 use crate::world::{
     ACTIVATION_BUFFER_CAP, CONDUIT_BUFFER_CAP, FullWarehousePolicy, SimWorld, SlotLimit,
 };
@@ -14,52 +15,52 @@ use crate::world::{
 /// 2. 顺序执行逆拓扑推拉分层主调度表（先下游后上游，同层内按阻尼/放置序竞争）；
 /// 3. 执行纯物流闭环回边补偿表，防止紧环管道因单向扫描掉速；
 /// 4. 若满仓策略为 `MultiPassConverge`，再重扫一轮主调度表以收敛边界交互。
-pub(super) fn tick_transfer(world: &mut SimWorld) {
+pub(super) fn tick_transfer(world: &mut SimWorld, meter: Meter) {
     if world.options.warehouse_policy == FullWarehousePolicy::OutBeforeIn {
         for i in 0..world.compiled.unloader_devices.len() {
             let dev_idx = world.compiled.unloader_devices[i];
-            transfer_push_device(world, dev_idx);
+            transfer_push_device(world, dev_idx, meter);
         }
     }
 
     let sched_len = world.compiled.transfer_schedule.len();
     for i in 0..sched_len {
         let action = world.compiled.transfer_schedule[i];
-        execute_transfer_action(world, action);
+        execute_transfer_action(world, action, meter);
     }
 
     let cyc_len = world.compiled.cycle_followup_actions.len();
     for i in 0..cyc_len {
         let action = world.compiled.cycle_followup_actions[i];
-        execute_transfer_action(world, action);
+        execute_transfer_action(world, action, meter);
     }
 
     if world.options.warehouse_policy == FullWarehousePolicy::MultiPassConverge {
         for i in 0..sched_len {
             let action = world.compiled.transfer_schedule[i];
-            execute_transfer_action(world, action);
+            execute_transfer_action(world, action, meter);
         }
     }
 }
 
 /// 分发执行单条物流搬运调度原语。
 #[inline]
-fn execute_transfer_action(world: &mut SimWorld, action: TransferAction) {
+fn execute_transfer_action(world: &mut SimWorld, action: TransferAction, meter: Meter) {
     match action {
         TransferAction::NodeStep(nid) => {
-            transfer_step_node(world, nid);
+            transfer_step_node(world, nid, meter);
         }
         TransferAction::ConvergerPull(nid) => {
-            transfer_pull_converger(world, nid);
+            transfer_pull_converger(world, nid, meter);
         }
         TransferAction::DevicePush(dev_idx) => {
-            transfer_push_device(world, dev_idx);
+            transfer_push_device(world, dev_idx, meter);
         }
     }
 }
 
 /// 推进单个物流节点：将尾格推送至非汇流下游，并将多格路径段内部格槽从尾向头整体顺移。
-fn transfer_step_node(world: &mut SimWorld, nid: usize) -> bool {
+fn transfer_step_node(world: &mut SimWorld, nid: usize, meter: Meter) -> bool {
     let cnode = &world.compiled.nodes[nid];
     let head = cnode.cell_offset;
     let len = cnode.cell_len;
@@ -82,7 +83,7 @@ fn transfer_step_node(world: &mut SimWorld, nid: usize) -> bool {
                 {
                     continue;
                 }
-                if deliver_endpoint(world, target, item) {
+                if deliver_endpoint(world, target, item, meter) {
                     world.cells[tail].item = None;
                     world.nodes[nid].out_cursor = (idx + 1) % out_len;
                     moved = true;
@@ -111,7 +112,7 @@ fn transfer_step_node(world: &mut SimWorld, nid: usize) -> bool {
 }
 
 /// 汇流器按轮询游标主动从上游输入口拉取 1 件物品进入空闲格槽。
-fn transfer_pull_converger(world: &mut SimWorld, dst_nid: usize) -> bool {
+fn transfer_pull_converger(world: &mut SimWorld, dst_nid: usize, meter: Meter) -> bool {
     let dst_cell = world.compiled.nodes[dst_nid].cell_offset;
     if world.cells[dst_cell].item.is_some() {
         return false;
@@ -125,7 +126,7 @@ fn transfer_pull_converger(world: &mut SimWorld, dst_nid: usize) -> bool {
     for offset in 0..n {
         let idx = (cursor + offset) % n;
         let src = world.compiled.nodes[dst_nid].inputs[idx];
-        if transfer_pull_endpoint(world, src, dst_nid) {
+        if transfer_pull_endpoint(world, src, dst_nid, meter) {
             world.nodes[dst_nid].in_cursor = (idx + 1) % n;
             return true;
         }
@@ -134,7 +135,12 @@ fn transfer_pull_converger(world: &mut SimWorld, dst_nid: usize) -> bool {
 }
 
 /// 尝试令汇流器从指定上游端点（物流节点尾格或设备输出口）拉取 1 件可接收物品。
-fn transfer_pull_endpoint(world: &mut SimWorld, src: Endpoint, dst_nid: usize) -> bool {
+fn transfer_pull_endpoint(
+    world: &mut SimWorld,
+    src: Endpoint,
+    dst_nid: usize,
+    meter: Meter,
+) -> bool {
     let dst_period = world.compiled.nodes[dst_nid].channel.period_ticks();
     match src {
         Endpoint::Node(src_nid) => {
@@ -163,7 +169,7 @@ fn transfer_pull_endpoint(world: &mut SimWorld, src: Endpoint, dst_nid: usize) -
             if !node_can_accept(world, dst_nid, item) {
                 return false;
             }
-            device_output_take(world, device, item);
+            device_output_take(world, device, item, meter);
             node_accept(world, dst_nid, item, dst_period);
             let pkind = world.compiled.devices[device].ports[port].kind;
             world.devices[device].port_cooldowns[port] = port_period_ticks(pkind);
@@ -173,7 +179,7 @@ fn transfer_pull_endpoint(world: &mut SimWorld, src: Endpoint, dst_nid: usize) -
 }
 
 /// 状态设备向非汇流输出口推送物品（按 `out_cursor` 轮询起点，多口有货时同拍并行）。
-fn transfer_push_device(world: &mut SimWorld, dev_idx: usize) -> bool {
+fn transfer_push_device(world: &mut SimWorld, dev_idx: usize, meter: Meter) -> bool {
     let port_len = world.compiled.devices[dev_idx].ports.len();
     if port_len == 0 {
         return false;
@@ -201,8 +207,8 @@ fn transfer_push_device(world: &mut SimWorld, dev_idx: usize) -> bool {
             continue;
         };
         let pkind = port.kind;
-        if deliver_endpoint(world, target, item) {
-            device_output_take(world, dev_idx, item);
+        if deliver_endpoint(world, target, item, meter) {
+            device_output_take(world, dev_idx, item, meter);
             world.devices[dev_idx].port_cooldowns[port_idx] = port_period_ticks(pkind);
             next_cursor = (port_idx + 1) % port_len;
             moved = true;
@@ -262,13 +268,14 @@ fn device_output_peek(world: &SimWorld, dev_idx: usize, port_idx: usize) -> Opti
 }
 
 /// 在下游确认接收后，从设备对应缓存或地区总仓中正式扣减 1 件已送出物品。
-fn device_output_take(world: &mut SimWorld, dev_idx: usize, item: ItemId) {
+fn device_output_take(world: &mut SimWorld, dev_idx: usize, item: ItemId, meter: Meter) {
     match world.compiled.devices[dev_idx].behavior {
         DeviceBehavior::WarehouseUnloader { .. } | DeviceBehavior::ProtocolCore => {
             world.warehouse[item.index()] -= 1;
-            if world.in_measure_window() {
-                world.metrics.warehouse_out[item.index()] += 1;
-            }
+            meter.record(
+                &mut world.metrics,
+                LedgerEvent::WarehouseOut { item, count: 1 },
+            );
         }
         DeviceBehavior::Machine { .. } => {
             world.devices[dev_idx].outputs.remove(item, 1);
@@ -283,7 +290,7 @@ fn device_output_take(world: &mut SimWorld, dev_idx: usize, item: ItemId) {
 }
 
 /// 向目标端点（物流节点头格或设备输入口）投递 1 件物品，返回是否成功接收。
-fn deliver_endpoint(world: &mut SimWorld, target: Endpoint, item: ItemId) -> bool {
+fn deliver_endpoint(world: &mut SimWorld, target: Endpoint, item: ItemId, meter: Meter) -> bool {
     match target {
         Endpoint::Node(nid) => {
             if !node_can_accept(world, nid, item) {
@@ -293,7 +300,7 @@ fn deliver_endpoint(world: &mut SimWorld, target: Endpoint, item: ItemId) -> boo
             node_accept(world, nid, item, period);
             true
         }
-        Endpoint::DevicePort { device, port } => deliver_device(world, device, port, item),
+        Endpoint::DevicePort { device, port } => deliver_device(world, device, port, item, meter),
     }
 }
 
@@ -341,13 +348,18 @@ fn node_accept(world: &mut SimWorld, nid: usize, item: ItemId, period: u8) {
 /// 特殊行为：
 /// - 反应池传送带输入口接收任意固态物品（不限于配方原料），管道输入口则按配方流体白名单过滤；
 /// - 协议储存箱采用多槽共用堆叠（`try_add_slotted`），即便电源关闭仍允许正常收料与出料。
-fn deliver_device(world: &mut SimWorld, dev_idx: usize, port_idx: usize, item: ItemId) -> bool {
+fn deliver_device(
+    world: &mut SimWorld,
+    dev_idx: usize,
+    port_idx: usize,
+    item: ItemId,
+    meter: Meter,
+) -> bool {
     let dev = &world.compiled.devices[dev_idx];
     let port = &dev.ports[port_idx];
     if world.devices[dev_idx].port_cooldowns[port_idx] > 0 {
         return false;
     }
-    let measure = world.in_measure_window();
     let cd = port_period_ticks(port.kind);
 
     let accepted = match &dev.behavior {
@@ -355,21 +367,24 @@ fn deliver_device(world: &mut SimWorld, dev_idx: usize, port_idx: usize, item: I
             let idx = item.index();
             if world.warehouse[idx] < world.warehouse_cap {
                 world.warehouse[idx] += 1;
-                if measure {
-                    world.metrics.warehouse_in[idx] += 1;
-                }
+                meter.record(
+                    &mut world.metrics,
+                    LedgerEvent::WarehouseIn { item, count: 1 },
+                );
                 true
             } else {
-                if measure {
-                    world.metrics.warehouse_full_rejects[idx] += 1;
-                }
+                meter.record(
+                    &mut world.metrics,
+                    LedgerEvent::WarehouseFullRejected { item },
+                );
                 false
             }
         }
         DeviceBehavior::RebuildingSupplyPort => {
-            if measure {
-                world.metrics.rebuilding_delivered[item.index()] += 1;
-            }
+            meter.record(
+                &mut world.metrics,
+                LedgerEvent::RebuildingDelivered { item },
+            );
             true
         }
         DeviceBehavior::ProtocolStash {
@@ -385,9 +400,10 @@ fn deliver_device(world: &mut SimWorld, dev_idx: usize, port_idx: usize, item: I
         }
         DeviceBehavior::ConduitInlet { sink } => {
             if *sink {
-                if measure {
-                    world.metrics.external_sunk[item.index()] += 1;
-                }
+                meter.record(
+                    &mut world.metrics,
+                    LedgerEvent::ExternalSunk { item, count: 1 },
+                );
                 true
             } else {
                 world.devices[dev_idx].inputs.try_add(

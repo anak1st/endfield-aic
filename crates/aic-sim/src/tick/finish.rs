@@ -8,19 +8,19 @@ use aic_data::{
 };
 
 use crate::compiler::{DeviceBehavior, emission_matches_requirement};
+use crate::ledger::{LedgerEvent, Meter};
 use crate::world::{ACTIVATION_MAX_CHANNELS, ActiveChannel, ItemBuffer, SimWorld, TICKS_PER_SEC};
 
 /// 执行后置结算：激活消耗续期、空转设备锁料开机、协议储存箱周期上传与阵列原地转化。
-pub(super) fn tick_finish(world: &mut SimWorld) {
-    let measure = world.in_measure_window();
-    renew_activations(world, measure);
-    start_idle_devices(world, measure);
-    settle_stash(world, measure);
-    settle_formation(world, measure);
+pub(super) fn tick_finish(world: &mut SimWorld, meter: Meter) {
+    renew_activations(world, meter);
+    start_idle_devices(world, meter);
+    settle_stash(world, meter);
+    settle_formation(world, meter);
 }
 
 /// 环境发射器与设备激活口独立续期：按 10s 离散计量，最多保留 `ACTIVATION_MAX_CHANNELS` 次待结算消耗。
-fn renew_activations(world: &mut SimWorld, measure: bool) {
+fn renew_activations(world: &mut SimWorld, meter: Meter) {
     for dev_idx in 0..world.compiled.devices.len() {
         if !world.device_can_operate(dev_idx) {
             continue;
@@ -45,9 +45,13 @@ fn renew_activations(world: &mut SimWorld, measure: bool) {
                     for i in recipe.inputs {
                         let amt = i.amount.round() as u32;
                         world.devices[dev_idx].activation.remove(i.item, amt);
-                        if measure {
-                            world.metrics.consumed[i.item.index()] += amt as u64;
-                        }
+                        meter.record(
+                            &mut world.metrics,
+                            LedgerEvent::Consumed {
+                                item: i.item,
+                                count: u64::from(amt),
+                            },
+                        );
                     }
                     let ticks = (recipe.duration_secs * TICKS_PER_SEC as f64)
                         .round()
@@ -66,9 +70,13 @@ fn renew_activations(world: &mut SimWorld, measure: bool) {
                         break;
                     }
                     world.devices[dev_idx].activation_channels.push(ticks);
-                    if measure {
-                        world.metrics.consumed[act_item.index()] += 1;
-                    }
+                    meter.record(
+                        &mut world.metrics,
+                        LedgerEvent::Consumed {
+                            item: act_item,
+                            count: 1,
+                        },
+                    );
                 }
             }
             _ => {}
@@ -77,7 +85,7 @@ fn renew_activations(world: &mut SimWorld, measure: bool) {
 }
 
 /// 空转设备、反应池空闲通道与热能发电站锁料开机。
-fn start_idle_devices(world: &mut SimWorld, measure: bool) {
+fn start_idle_devices(world: &mut SimWorld, meter: Meter) {
     let compiled = Arc::clone(&world.compiled);
     for dev_idx in 0..compiled.devices.len() {
         if !world.device_can_operate(dev_idx) {
@@ -104,7 +112,7 @@ fn start_idle_devices(world: &mut SimWorld, measure: bool) {
                         && has_all_inputs(&world.devices[dev_idx].inputs, r)
                 });
                 if let Some(rid) = chosen {
-                    start_recipe(world, dev_idx, rid, measure);
+                    start_recipe(world, dev_idx, rid, meter);
                 }
             }
             DeviceBehavior::Reactor {
@@ -124,7 +132,7 @@ fn start_idle_devices(world: &mut SimWorld, measure: bool) {
                             && has_all_inputs(&world.devices[dev_idx].inputs, CATALOG.recipe(rid))
                     });
                     if let Some(rid) = chosen {
-                        start_recipe(world, dev_idx, rid, measure);
+                        start_recipe(world, dev_idx, rid, meter);
                     } else {
                         break;
                     }
@@ -142,7 +150,7 @@ fn start_idle_devices(world: &mut SimWorld, measure: bool) {
                     has_all_inputs(&world.devices[dev_idx].inputs, CATALOG.recipe(rid))
                 });
                 if let Some(rid) = chosen {
-                    start_recipe(world, dev_idx, rid, measure);
+                    start_recipe(world, dev_idx, rid, meter);
                 }
             }
             _ => {}
@@ -177,14 +185,18 @@ fn has_all_inputs(buf: &ItemBuffer, recipe: &RecipeDef) -> bool {
 }
 
 /// 从设备输入缓存中锁定并扣除单周期原料，压入一条新的活跃加工通道。
-fn start_recipe(world: &mut SimWorld, dev_idx: usize, rid: RecipeId, measure: bool) {
+fn start_recipe(world: &mut SimWorld, dev_idx: usize, rid: RecipeId, meter: Meter) {
     let recipe = CATALOG.recipe(rid);
     for i in recipe.inputs {
         let amt = i.amount.round() as u32;
         world.devices[dev_idx].inputs.remove(i.item, amt);
-        if measure {
-            world.metrics.consumed[i.item.index()] += amt as u64;
-        }
+        meter.record(
+            &mut world.metrics,
+            LedgerEvent::Consumed {
+                item: i.item,
+                count: u64::from(amt),
+            },
+        );
     }
     let duration_ticks = (recipe.duration_secs * TICKS_PER_SEC as f64)
         .round()
@@ -215,7 +227,7 @@ fn pick_output_branch(world: &mut SimWorld, rid: RecipeId) -> Option<u8> {
 }
 
 /// 按固定周期将协议储存箱当前槽位中滞留的物品上传至地区共享总仓。
-fn settle_stash(world: &mut SimWorld, measure: bool) {
+fn settle_stash(world: &mut SimWorld, meter: Meter) {
     if world.power_outage {
         return;
     }
@@ -243,11 +255,15 @@ fn settle_stash(world: &mut SimWorld, measure: bool) {
             let moved = (count as u64).min(space);
             world.warehouse[idx] += moved;
             count -= moved as u32;
-            if measure {
-                world.metrics.warehouse_in[idx] += moved;
-                if count > 0 {
-                    world.metrics.warehouse_full_rejects[idx] += 1;
-                }
+            meter.record(
+                &mut world.metrics,
+                LedgerEvent::WarehouseIn { item, count: moved },
+            );
+            if count > 0 {
+                meter.record(
+                    &mut world.metrics,
+                    LedgerEvent::WarehouseFullRejected { item },
+                );
             }
             if count > 0 {
                 remaining.push((item, count));
@@ -263,7 +279,7 @@ fn settle_stash(world: &mut SimWorld, measure: bool) {
 /// 1. 统计当前激活中贡献者的明/晦叠层数，确定生效相位（纯明、纯晦或明晦平衡）及转化比例；
 /// 2. 扫描落入投影区的全部传送带格槽，筛选出可转化的候选格；
 /// 3. 通过确定性百分比累加器计算本周期精准转化配额，并按随周期滚动的均匀步长就地替换物品。
-fn settle_formation(world: &mut SimWorld, measure: bool) {
+fn settle_formation(world: &mut SimWorld, meter: Meter) {
     for (zone_idx, zone) in world.compiled.formations.iter().enumerate() {
         let mut light_layers = 0usize;
         let mut dark_layers = 0usize;
@@ -323,10 +339,20 @@ fn settle_formation(world: &mut SimWorld, measure: bool) {
                 continue;
             };
             world.cells[cell_idx].item = Some(new_item);
-            if measure {
-                world.metrics.consumed[old.index()] += 1;
-                world.metrics.produced[new_item.index()] += 1;
-            }
+            meter.record(
+                &mut world.metrics,
+                LedgerEvent::Consumed {
+                    item: old,
+                    count: 1,
+                },
+            );
+            meter.record(
+                &mut world.metrics,
+                LedgerEvent::Produced {
+                    item: new_item,
+                    count: 1,
+                },
+            );
         }
     }
 }

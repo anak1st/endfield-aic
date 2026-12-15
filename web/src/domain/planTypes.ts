@@ -26,7 +26,9 @@ export type GraphNodeKind =
   | 'extraction'
   | 'crafting'
   | 'environment_maintenance'
-  | 'external_or_unmet';
+  | 'external_supply'
+  | 'controlled_shortfall'
+  | 'unmet_demand';
 
 export interface GraphNode {
   id: number;

@@ -5,7 +5,7 @@ use crate::recipes::{EnvironmentKind, EnvironmentRequirement, RecipeDef, RecipeI
 
 /// 天有洪炉配方（按武陵版本 v1.0 → v1.7 顺序排列；规划优先级由 `priorities.rs` 独立控制）。
 pub const RECIPES: &[RecipeDef] = &[
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::XiraniteFromStabilizedCarbon,
         name: "息壤（稳定碳块）",
         kind: RecipeKind::Crafting,
@@ -27,10 +27,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Xiranite,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::ForgeHeavyXiranite,
         name: "重息壤",
         kind: RecipeKind::Crafting,
@@ -52,10 +50,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::XiraniteHeavy,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::XiraniteFromCarbon,
         name: "息壤（碳块·惰气）",
         kind: RecipeKind::Crafting,
@@ -77,7 +73,6 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Xiranite,
             amount: 1.0,
         }],
-        activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: EnvironmentKind::InertGas,
             emitter: BuildingId::GasDispersingUnit,

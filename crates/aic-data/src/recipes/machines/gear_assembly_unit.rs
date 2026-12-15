@@ -5,7 +5,7 @@ use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
 
 /// 装备原件机配方（共 7 条，按先四号谷地、后武陵及版本 v1.0 → v1.7 顺序排列）。
 pub const RECIPES: &[RecipeDef] = &[
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::AssembleAmethystComponent,
         name: "紫晶装备原件",
         kind: RecipeKind::Crafting,
@@ -27,10 +27,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::AmethystComponent,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::AssembleFerriumComponent,
         name: "蓝铁装备原件",
         kind: RecipeKind::Crafting,
@@ -52,10 +50,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::FerriumComponent,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::AssembleCrystonComponent,
         name: "高晶装备原件",
         kind: RecipeKind::Crafting,
@@ -77,10 +73,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CrystonComponent,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::AssembleXiraniteComponent,
         name: "息壤装备原件",
         kind: RecipeKind::Crafting,
@@ -102,10 +96,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::XiraniteComponent,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::AssembleCupriumComponent,
         name: "赤铜装备原件",
         kind: RecipeKind::Crafting,
@@ -127,10 +119,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumComponent,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::AssembleRedCupriumComponent,
         name: "赫铜装备原件",
         kind: RecipeKind::Crafting,
@@ -152,10 +142,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumRedComponent,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::AssembleScorchedCupriumComponent,
         name: "灼铜装备原件",
         kind: RecipeKind::Crafting,
@@ -177,7 +165,5 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumScorchedComponent,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
 ];

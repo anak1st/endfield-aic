@@ -191,15 +191,46 @@ pub struct ValidationReport {
     pub building_counts: BTreeMap<BuildingId, u32>,
     /// 基地设备额定总耗电（不含发电）。
     pub power_demand: u32,
-    /// 阻塞性静态错误文本（`issues` 中 `Error` 项的投影，供终端与既有调用方使用）。
-    pub errors: Vec<String>,
-    /// 非阻塞告警文本（`issues` 中 `Warning` 项的投影）。
-    pub warnings: Vec<String>,
-    /// 结构化问题列表，带类别与网格坐标。
+    /// 结构化问题列表，带严重级别、类别、网格坐标与中文描述。
     pub issues: Vec<ValidationIssue>,
 }
 
 impl ValidationReport {
+    /// 按记录顺序收集全部阻塞性错误的描述文本。
+    pub fn errors(&self) -> Vec<&str> {
+        self.messages(IssueSeverity::Error)
+    }
+
+    /// 按记录顺序收集全部非阻塞告警的描述文本。
+    pub fn warnings(&self) -> Vec<&str> {
+        self.messages(IssueSeverity::Warning)
+    }
+
+    /// 按严重级别筛选问题描述。
+    fn messages(&self, severity: IssueSeverity) -> Vec<&str> {
+        self.issues
+            .iter()
+            .filter(move |issue| issue.severity == severity)
+            .map(|issue| issue.message.as_str())
+            .collect()
+    }
+
+    /// 阻塞性错误数量。
+    pub fn error_count(&self) -> usize {
+        self.issues
+            .iter()
+            .filter(|issue| issue.severity == IssueSeverity::Error)
+            .count()
+    }
+
+    /// 非阻塞告警数量。
+    pub fn warning_count(&self) -> usize {
+        self.issues
+            .iter()
+            .filter(|issue| issue.severity == IssueSeverity::Warning)
+            .count()
+    }
+
     /// 地面空间利用率（百分比 `0.0..=100.0`）。
     pub fn occupancy_percent(&self) -> f64 {
         if self.total_cells == 0 {
@@ -211,6 +242,6 @@ impl ValidationReport {
 
     /// 校验是否无阻塞性错误。
     pub fn is_valid(&self) -> bool {
-        self.errors.is_empty()
+        self.error_count() == 0
     }
 }

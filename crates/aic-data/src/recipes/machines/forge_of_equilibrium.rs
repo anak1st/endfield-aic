@@ -5,7 +5,7 @@ use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
 
 /// 平衡炉配方（共 3 条，全量 v1.7）。
 pub const RECIPES: &[RecipeDef] = &[
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::BalanceRedCuprium,
         name: "赫铜块（平衡炉）",
         kind: RecipeKind::Crafting,
@@ -27,10 +27,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumRed,
             amount: 5.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::BalanceHeavyXiranite,
         name: "重息壤（平衡炉）",
         kind: RecipeKind::Crafting,
@@ -52,10 +50,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::XiraniteHeavy,
             amount: 2.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::BalanceBrightCuprium,
         name: "辉铜（平衡炉）",
         kind: RecipeKind::Crafting,
@@ -77,7 +73,5 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumBright,
             amount: 5.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
 ];

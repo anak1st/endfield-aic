@@ -5,7 +5,7 @@ use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
 
 /// 采种机配方（按先四号谷地、后武陵及版本顺序排列）。
 pub const RECIPES: &[RecipeDef] = &[
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PickSandleafSeed,
         name: "采种砂叶",
         kind: RecipeKind::Crafting,
@@ -21,10 +21,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::SandleafSeed,
             amount: 2.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PickBuckflowerSeed,
         name: "采种荞花",
         kind: RecipeKind::Crafting,
@@ -40,10 +38,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::BuckflowerSeed,
             amount: 2.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PickCitromeSeed,
         name: "采种柑实",
         kind: RecipeKind::Crafting,
@@ -59,10 +55,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CitromeSeed,
             amount: 2.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PickAketineSeed,
         name: "采种酮化灌木",
         kind: RecipeKind::Crafting,
@@ -78,10 +72,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::AketineSeed,
             amount: 2.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PickJincaoSeed,
         name: "采种锦草",
         kind: RecipeKind::Crafting,
@@ -97,10 +89,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::JincaoSeed,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PickYazhenSeed,
         name: "采种芽针",
         kind: RecipeKind::Crafting,
@@ -116,7 +106,5 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::YazhenSeed,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
 ];

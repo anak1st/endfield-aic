@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use aic_data::{
-    BuildingId, BuildingMode, CATALOG, ItemId, ItemMatter, RecipeDef, RecipeId, RegionId,
+    BuildingId, BuildingMode, CATALOG, ItemId, ItemMatter, RecipeDef, RecipeId, RegionDef, RegionId,
 };
 use serde::{Deserialize, Serialize};
 
@@ -240,278 +240,15 @@ const MIN_TARGET_RATE: f64 = 1e-4;
 impl EffectiveRules {
     /// 校验请求并与 `aic-data` 默认规则合并，构建确定性规划规则上下文。
     pub fn build(request: &PlanRequest) -> Result<Self, PlanError> {
-        if request.targets.is_empty() && request.production_targets.is_empty() {
-            return Err(PlanError::EmptyTargets);
-        }
-        for target in &request.targets {
-            if !target.rate_per_min.is_finite() || target.rate_per_min < MIN_TARGET_RATE {
-                return Err(PlanError::InvalidTargetRate {
-                    item: CATALOG.item(target.item).name,
-                    rate: target.rate_per_min,
-                });
-            }
-        }
-        for (&item, &rate) in &request.production_targets {
-            if !rate.is_finite() || rate < MIN_TARGET_RATE {
-                return Err(PlanError::InvalidTargetRate {
-                    item: CATALOG.item(item).name,
-                    rate,
-                });
-            }
-        }
-        for (&item, &limit_opt) in &request.resource_limit_overrides {
-            if let Some(limit) = limit_opt
-                && (!limit.is_finite() || limit < 0.0)
-            {
-                return Err(PlanError::InvalidResourceLimit {
-                    item: CATALOG.item(item).name,
-                    limit,
-                });
-            }
-        }
-
-        // 0. 注册全部原子配方、内置组合配方与用户自定义组合配方。
-        let mut processes: BTreeMap<ProcessId, ProcessDef> = BTreeMap::new();
-        for recipe in CATALOG.recipes() {
-            let def = ProcessDef::from_atomic(recipe);
-            processes.insert(def.id.clone(), def);
-        }
-        for comp in CATALOG.composite_recipes() {
-            let members: Vec<(RecipeId, f64)> = comp
-                .members
-                .iter()
-                .map(|m| (m.recipe, m.machines))
-                .collect();
-            let def =
-                ProcessDef::from_composite(comp.id.to_string(), comp.name.to_string(), members);
-            processes.insert(def.id.clone(), def);
-        }
-        for custom in &request.custom_composites {
-            let id = custom.id.trim();
-            let name = custom.name.trim();
-            if id.is_empty() || name.is_empty() {
-                return Err(PlanError::InvalidCompositeRecipe {
-                    name: custom.name.clone(),
-                    reason: "标识与名称均不能为空".to_string(),
-                });
-            }
-            if custom.members.is_empty() {
-                return Err(PlanError::InvalidCompositeRecipe {
-                    name: name.to_string(),
-                    reason: "成员配方列表不能为空".to_string(),
-                });
-            }
-            for &(rid, ratio) in &custom.members {
-                if !ratio.is_finite() || ratio <= 0.0 {
-                    return Err(PlanError::InvalidCompositeRecipe {
-                        name: name.to_string(),
-                        reason: format!(
-                            "成员「{}」的台数比例必须为正有限数（当前为 {ratio}）",
-                            CATALOG.recipe(rid).name
-                        ),
-                    });
-                }
-            }
-            let pid = ProcessId::Composite(id.to_string());
-            if processes.contains_key(&pid) {
-                return Err(PlanError::InvalidCompositeRecipe {
-                    name: name.to_string(),
-                    reason: format!("组合标识「{id}」已存在"),
-                });
-            }
-            let def = ProcessDef::from_composite(
-                id.to_string(),
-                name.to_string(),
-                custom.members.clone(),
-            );
-            if def.net_outputs.is_empty() {
-                return Err(PlanError::InvalidCompositeRecipe {
-                    name: name.to_string(),
-                    reason: "合并抵消后没有任何净产出物品".to_string(),
-                });
-            }
-            processes.insert(pid, def);
-        }
-
-        // 校验用户自定义配方覆写均已注册且确实净产出对应物品。
-        for (&item, procs) in &request.recipe_overrides {
-            for pid in procs {
-                let proc_def = processes.get(pid).ok_or_else(|| match pid {
-                    ProcessId::Composite(id) => {
-                        PlanError::UnknownCompositeRecipe { id: id.clone() }
-                    }
-                    ProcessId::Atomic(rid) => PlanError::InvalidRecipeOverride {
-                        item: CATALOG.item(item).name,
-                        recipe: CATALOG.recipe(*rid).name.to_string(),
-                    },
-                })?;
-                if proc_def.net_output_of(item) <= EPS {
-                    return Err(PlanError::InvalidRecipeOverride {
-                        item: CATALOG.item(item).name,
-                        recipe: proc_def.name.clone(),
-                    });
-                }
-            }
-        }
-
+        validate_request(request)?;
+        let processes = build_processes(request)?;
         let region_def = CATALOG.region(request.region);
-
-        // 1. 合并设备上限。
-        let mut building_limits = BTreeMap::new();
-        if request.enforce_building_limits {
-            for &(building, limit) in region_def.building_limits {
-                building_limits.insert(building, limit);
-            }
-            for (&building, &override_opt) in &request.building_limit_overrides {
-                match override_opt {
-                    Some(limit) => {
-                        building_limits.insert(building, limit);
-                    }
-                    None => {
-                        building_limits.remove(&building);
-                    }
-                }
-            }
-        }
-
-        // 2. 合并资源上限。
-        let mut resource_limits = BTreeMap::new();
-        for limit in region_def.resource_limits {
-            resource_limits.insert(limit.item, limit.per_min);
-        }
-        for (&item, &override_opt) in &request.resource_limit_overrides {
-            match override_opt {
-                Some(limit) => {
-                    resource_limits.insert(item, limit);
-                }
-                None => {
-                    resource_limits.remove(&item);
-                }
-            }
-        }
-
-        // 3. 初筛地区允许的原子配方（排除禁用与不支持管道地区的流体/气体配方）。
-        let mut allowed_atomic: BTreeSet<RecipeId> = CATALOG
-            .recipes()
-            .filter(|r| !request.disabled_recipes.contains(&ProcessId::Atomic(r.id)))
-            .filter(|r| is_recipe_allowed_in_region(r, region_def.supports_pipes))
-            .map(|r| r.id)
-            .collect();
-
-        // 4. 迭代剪枝依赖不可获取物品的原子配方。
-        loop {
-            let mut producible: BTreeSet<ItemId> = request.external_inputs.clone();
-            for &rid in &allowed_atomic {
-                let r = CATALOG.recipe(rid);
-                for out in r.outputs {
-                    if r.output_rate_per_min(out.item) > r.input_rate_per_min(out.item) {
-                        producible.insert(out.item);
-                    }
-                }
-            }
-
-            let before = allowed_atomic.len();
-            let snapshot_allowed = allowed_atomic.clone();
-            allowed_atomic.retain(|&rid| {
-                let r = CATALOG.recipe(rid);
-                let inputs_ok = r.inputs.iter().all(|i| producible.contains(&i.item));
-                let acts_ok = r
-                    .activation_inputs
-                    .iter()
-                    .all(|a| producible.contains(&a.item));
-                let env_ok = match r.environment {
-                    Some(env) => {
-                        let emitter = CATALOG.building(env.emitter);
-                        let cap_ok = building_limits.get(&env.emitter).is_none_or(|&lim| lim > 0);
-                        let pipe_ok = region_def.supports_pipes
-                            || emitter.modes.contains(&BuildingMode::Normal);
-                        let maint_ok = snapshot_allowed.iter().any(|&mid| {
-                            let mr = CATALOG.recipe(mid);
-                            mr.buildings.contains(&env.emitter)
-                                && mr
-                                    .kind
-                                    .emitted_environment()
-                                    .is_some_and(|em| em.satisfies(env.kind))
-                        });
-                        cap_ok && pipe_ok && maint_ok
-                    }
-                    None => true,
-                };
-                inputs_ok && acts_ok && env_ok
-            });
-            if allowed_atomic.len() == before {
-                break;
-            }
-        }
-
-        // 组合配方在所有成员原子配方均允许且自身未被禁用时可用。
-        let allowed_processes: BTreeSet<ProcessId> = processes
-            .iter()
-            .filter(|(pid, def)| {
-                !request.disabled_recipes.contains(*pid)
-                    && def
-                        .members
-                        .iter()
-                        .all(|(rid, _)| allowed_atomic.contains(rid))
-            })
-            .map(|(pid, _)| pid.clone())
-            .collect();
-
-        // 5. 识别“仅由其他配方副产产生、无独立主生产配方”的物品集合（用户显式覆写时不短路）。
-        let mut byproduct_only_items = BTreeSet::new();
-        for &item in ItemId::ALL {
-            if request.external_inputs.contains(&item)
-                || request.recipe_overrides.contains_key(&item)
-            {
-                continue;
-            }
-            let producers: Vec<&RecipeDef> = allowed_atomic
-                .iter()
-                .map(|&rid| CATALOG.recipe(rid))
-                .filter(|r| r.output_rate_per_min(item) > r.input_rate_per_min(item))
-                .collect();
-            if producers.is_empty() {
-                continue;
-            }
-            let has_primary_producer = producers.iter().any(|r| {
-                r.outputs.len() == 1 || r.outputs.first().is_some_and(|first| first.item == item)
-            });
-            if !has_primary_producer {
-                byproduct_only_items.insert(item);
-            }
-        }
-
-        // 6. 为所有物品构建最终有序候选工艺链（默认优先挂载内置标准组合配方）。
-        let mut candidates_by_item = BTreeMap::new();
-        for &item in ItemId::ALL {
-            if request.external_inputs.contains(&item) {
-                candidates_by_item.insert(item, Vec::new());
-                continue;
-            }
-            let raw_order: Vec<ProcessId> = match request.recipe_overrides.get(&item) {
-                Some(custom) => custom.clone(),
-                None => {
-                    let mut list = Vec::new();
-                    if let Some(comp) = CATALOG.default_composite_for(item) {
-                        list.push(ProcessId::Composite(comp.id.to_string()));
-                    }
-                    for rid in CATALOG.default_recipes_for(item) {
-                        list.push(ProcessId::Atomic(rid));
-                    }
-                    list
-                }
-            };
-            let filtered: Vec<ProcessId> = raw_order
-                .into_iter()
-                .filter(|pid| allowed_processes.contains(pid))
-                .filter(|pid| {
-                    processes
-                        .get(pid)
-                        .is_some_and(|p| p.net_output_of(item) > EPS)
-                })
-                .collect();
-            candidates_by_item.insert(item, filtered);
-        }
+        let building_limits = merge_building_limits(request, region_def);
+        let resource_limits = merge_resource_limits(request, region_def);
+        let allowed_atomic = prune_allowed_atomic(request, region_def, &building_limits);
+        let allowed_processes = filter_allowed_processes(request, &processes, &allowed_atomic);
+        let byproduct_only_items = find_byproduct_only_items(request, &allowed_atomic);
+        let candidates_by_item = build_candidates(request, &processes, &allowed_processes);
 
         Ok(Self {
             region: request.region,
@@ -565,6 +302,310 @@ impl EffectiveRules {
         }
         limiting
     }
+}
+
+/// 校验目标速率、资源上限覆写的基本合法性。
+fn validate_request(request: &PlanRequest) -> Result<(), PlanError> {
+    if request.targets.is_empty() && request.production_targets.is_empty() {
+        return Err(PlanError::EmptyTargets);
+    }
+    for target in &request.targets {
+        if !target.rate_per_min.is_finite() || target.rate_per_min < MIN_TARGET_RATE {
+            return Err(PlanError::InvalidTargetRate {
+                item: CATALOG.item(target.item).name,
+                rate: target.rate_per_min,
+            });
+        }
+    }
+    for (&item, &rate) in &request.production_targets {
+        if !rate.is_finite() || rate < MIN_TARGET_RATE {
+            return Err(PlanError::InvalidTargetRate {
+                item: CATALOG.item(item).name,
+                rate,
+            });
+        }
+    }
+    for (&item, &limit_opt) in &request.resource_limit_overrides {
+        if let Some(limit) = limit_opt
+            && (!limit.is_finite() || limit < 0.0)
+        {
+            return Err(PlanError::InvalidResourceLimit {
+                item: CATALOG.item(item).name,
+                limit,
+            });
+        }
+    }
+    Ok(())
+}
+
+/// 注册全部原子配方、内置组合配方与用户自定义组合配方，并校验配方覆写。
+fn build_processes(request: &PlanRequest) -> Result<BTreeMap<ProcessId, ProcessDef>, PlanError> {
+    let mut processes: BTreeMap<ProcessId, ProcessDef> = BTreeMap::new();
+    for recipe in CATALOG.recipes() {
+        let def = ProcessDef::from_atomic(recipe);
+        processes.insert(def.id.clone(), def);
+    }
+    for comp in CATALOG.composite_recipes() {
+        let members: Vec<(RecipeId, f64)> = comp
+            .members
+            .iter()
+            .map(|m| (m.recipe, m.machines))
+            .collect();
+        let def = ProcessDef::from_composite(comp.id.to_string(), comp.name.to_string(), members);
+        processes.insert(def.id.clone(), def);
+    }
+    for custom in &request.custom_composites {
+        let id = custom.id.trim();
+        let name = custom.name.trim();
+        if id.is_empty() || name.is_empty() {
+            return Err(PlanError::InvalidCompositeRecipe {
+                name: custom.name.clone(),
+                reason: "标识与名称均不能为空".to_string(),
+            });
+        }
+        if custom.members.is_empty() {
+            return Err(PlanError::InvalidCompositeRecipe {
+                name: name.to_string(),
+                reason: "成员配方列表不能为空".to_string(),
+            });
+        }
+        for &(rid, ratio) in &custom.members {
+            if !ratio.is_finite() || ratio <= 0.0 {
+                return Err(PlanError::InvalidCompositeRecipe {
+                    name: name.to_string(),
+                    reason: format!(
+                        "成员「{}」的台数比例必须为正有限数（当前为 {ratio}）",
+                        CATALOG.recipe(rid).name
+                    ),
+                });
+            }
+        }
+        let pid = ProcessId::Composite(id.to_string());
+        if processes.contains_key(&pid) {
+            return Err(PlanError::InvalidCompositeRecipe {
+                name: name.to_string(),
+                reason: format!("组合标识「{id}」已存在"),
+            });
+        }
+        let def =
+            ProcessDef::from_composite(id.to_string(), name.to_string(), custom.members.clone());
+        if def.net_outputs.is_empty() {
+            return Err(PlanError::InvalidCompositeRecipe {
+                name: name.to_string(),
+                reason: "合并抵消后没有任何净产出物品".to_string(),
+            });
+        }
+        processes.insert(pid, def);
+    }
+
+    for (&item, procs) in &request.recipe_overrides {
+        for pid in procs {
+            let proc_def = processes.get(pid).ok_or_else(|| match pid {
+                ProcessId::Composite(id) => PlanError::UnknownCompositeRecipe { id: id.clone() },
+                ProcessId::Atomic(rid) => PlanError::InvalidRecipeOverride {
+                    item: CATALOG.item(item).name,
+                    recipe: CATALOG.recipe(*rid).name.to_string(),
+                },
+            })?;
+            if proc_def.net_output_of(item) <= EPS {
+                return Err(PlanError::InvalidRecipeOverride {
+                    item: CATALOG.item(item).name,
+                    recipe: proc_def.name.clone(),
+                });
+            }
+        }
+    }
+    Ok(processes)
+}
+
+/// 合并地区默认建筑上限与请求覆写。
+fn merge_building_limits(
+    request: &PlanRequest,
+    region_def: &RegionDef,
+) -> BTreeMap<BuildingId, u32> {
+    let mut limits = BTreeMap::new();
+    if !request.enforce_building_limits {
+        return limits;
+    }
+    for &(building, limit) in region_def.building_limits {
+        limits.insert(building, limit);
+    }
+    for (&building, &override_opt) in &request.building_limit_overrides {
+        match override_opt {
+            Some(limit) => {
+                limits.insert(building, limit);
+            }
+            None => {
+                limits.remove(&building);
+            }
+        }
+    }
+    limits
+}
+
+/// 合并地区默认资源上限与请求覆写。
+fn merge_resource_limits(request: &PlanRequest, region_def: &RegionDef) -> BTreeMap<ItemId, f64> {
+    let mut limits = BTreeMap::new();
+    for limit in region_def.resource_limits {
+        limits.insert(limit.item, limit.per_min);
+    }
+    for (&item, &override_opt) in &request.resource_limit_overrides {
+        match override_opt {
+            Some(limit) => {
+                limits.insert(item, limit);
+            }
+            None => {
+                limits.remove(&item);
+            }
+        }
+    }
+    limits
+}
+
+/// 初筛并迭代剪枝地区允许、且所有投入都可由外部输入或允许配方获得的原子配方。
+fn prune_allowed_atomic(
+    request: &PlanRequest,
+    region_def: &RegionDef,
+    building_limits: &BTreeMap<BuildingId, u32>,
+) -> BTreeSet<RecipeId> {
+    let mut allowed: BTreeSet<RecipeId> = CATALOG
+        .recipes()
+        .filter(|r| !request.disabled_recipes.contains(&ProcessId::Atomic(r.id)))
+        .filter(|r| is_recipe_allowed_in_region(r, region_def.supports_pipes))
+        .map(|r| r.id)
+        .collect();
+
+    loop {
+        let mut producible: BTreeSet<ItemId> = request.external_inputs.clone();
+        for &rid in &allowed {
+            let r = CATALOG.recipe(rid);
+            for out in r.outputs {
+                if r.output_rate_per_min(out.item) > r.input_rate_per_min(out.item) {
+                    producible.insert(out.item);
+                }
+            }
+        }
+
+        let before = allowed.len();
+        let snapshot_allowed = allowed.clone();
+        allowed.retain(|&rid| {
+            let r = CATALOG.recipe(rid);
+            let inputs_ok = r.inputs.iter().all(|i| producible.contains(&i.item));
+            let acts_ok = r
+                .activation_inputs
+                .iter()
+                .all(|a| producible.contains(&a.item));
+            let env_ok = match r.environment {
+                Some(env) => {
+                    let emitter = CATALOG.building(env.emitter);
+                    let cap_ok = building_limits.get(&env.emitter).is_none_or(|&lim| lim > 0);
+                    let pipe_ok =
+                        region_def.supports_pipes || emitter.modes.contains(&BuildingMode::Normal);
+                    let maint_ok = snapshot_allowed.iter().any(|&mid| {
+                        let mr = CATALOG.recipe(mid);
+                        mr.buildings.contains(&env.emitter)
+                            && mr
+                                .kind
+                                .emitted_environment()
+                                .is_some_and(|em| em.satisfies(env.kind))
+                    });
+                    cap_ok && pipe_ok && maint_ok
+                }
+                None => true,
+            };
+            inputs_ok && acts_ok && env_ok
+        });
+        if allowed.len() == before {
+            break;
+        }
+    }
+    allowed
+}
+
+/// 保留所有成员原子配方均可用、且自身未被禁用的组合或原子工艺。
+fn filter_allowed_processes(
+    request: &PlanRequest,
+    processes: &BTreeMap<ProcessId, ProcessDef>,
+    allowed_atomic: &BTreeSet<RecipeId>,
+) -> BTreeSet<ProcessId> {
+    processes
+        .iter()
+        .filter(|(pid, def)| {
+            !request.disabled_recipes.contains(*pid)
+                && def
+                    .members
+                    .iter()
+                    .all(|(rid, _)| allowed_atomic.contains(rid))
+        })
+        .map(|(pid, _)| pid.clone())
+        .collect()
+}
+
+/// 识别仅作为其他配方副产物出现、没有独立主生产路线的物品。
+fn find_byproduct_only_items(
+    request: &PlanRequest,
+    allowed_atomic: &BTreeSet<RecipeId>,
+) -> BTreeSet<ItemId> {
+    let mut byproduct_only = BTreeSet::new();
+    for &item in ItemId::ALL {
+        if request.external_inputs.contains(&item) || request.recipe_overrides.contains_key(&item) {
+            continue;
+        }
+        let producers: Vec<&RecipeDef> = allowed_atomic
+            .iter()
+            .map(|&rid| CATALOG.recipe(rid))
+            .filter(|r| r.output_rate_per_min(item) > r.input_rate_per_min(item))
+            .collect();
+        if producers.is_empty() {
+            continue;
+        }
+        let has_primary_producer = producers.iter().any(|r| {
+            r.outputs.len() == 1 || r.outputs.first().is_some_and(|first| first.item == item)
+        });
+        if !has_primary_producer {
+            byproduct_only.insert(item);
+        }
+    }
+    byproduct_only
+}
+
+/// 为所有物品构建最终有序候选工艺链，默认优先挂载内置标准组合配方。
+fn build_candidates(
+    request: &PlanRequest,
+    processes: &BTreeMap<ProcessId, ProcessDef>,
+    allowed_processes: &BTreeSet<ProcessId>,
+) -> BTreeMap<ItemId, Vec<ProcessId>> {
+    let mut candidates_by_item = BTreeMap::new();
+    for &item in ItemId::ALL {
+        if request.external_inputs.contains(&item) {
+            candidates_by_item.insert(item, Vec::new());
+            continue;
+        }
+        let raw_order: Vec<ProcessId> = match request.recipe_overrides.get(&item) {
+            Some(custom) => custom.clone(),
+            None => {
+                let mut list = Vec::new();
+                if let Some(comp) = CATALOG.default_composite_for(item) {
+                    list.push(ProcessId::Composite(comp.id.to_string()));
+                }
+                for rid in CATALOG.default_recipes_for(item) {
+                    list.push(ProcessId::Atomic(rid));
+                }
+                list
+            }
+        };
+        let filtered: Vec<ProcessId> = raw_order
+            .into_iter()
+            .filter(|pid| allowed_processes.contains(pid))
+            .filter(|pid| {
+                processes
+                    .get(pid)
+                    .is_some_and(|p| p.net_output_of(item) > EPS)
+            })
+            .collect();
+        candidates_by_item.insert(item, filtered);
+    }
+    candidates_by_item
 }
 
 /// 判断单条原子配方是否满足地区的基础物流能力要求。

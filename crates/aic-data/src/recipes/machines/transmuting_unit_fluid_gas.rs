@@ -11,7 +11,7 @@ const LIQUID_XIRANITE_ACTIVATION: &[RateAmount] = &[RateAmount {
 
 /// 液气转化机配方（共 12 条，全量 v1.4；每条均含独立 `6/min` 液化息壤激活消耗）。
 pub const RECIPES: &[RecipeDef] = &[
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::TransmuteWaterFromSteam,
         name: "清水（液气转化机）",
         kind: RecipeKind::Crafting,
@@ -28,9 +28,8 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::TransmuteSteamFromWater,
         name: "水蒸气（液气转化机）",
         kind: RecipeKind::Crafting,
@@ -47,9 +46,8 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::TransmuteAcidFromAcridgen,
         name: "沉积酸（液气转化机）",
         kind: RecipeKind::Crafting,
@@ -66,9 +64,8 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::TransmuteAcridgenFromAcid,
         name: "酸气（液气转化机）",
         kind: RecipeKind::Crafting,
@@ -85,9 +82,8 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::TransmuteLiquidXiraniteFromXiragen,
         name: "液化息壤（液气转化机）",
         kind: RecipeKind::Crafting,
@@ -104,9 +100,8 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::TransmuteXiragenFromLiquidXiranite,
         name: "息壤气（液气转化机）",
         kind: RecipeKind::Crafting,
@@ -123,9 +118,8 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::TransmuteLiquidHeavyXiraniteFromGas,
         name: "液化重息壤（液气转化机）",
         kind: RecipeKind::Crafting,
@@ -142,9 +136,8 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 2.0,
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::TransmuteHeavyXiragenFromLiquid,
         name: "重息壤气（液气转化机）",
         kind: RecipeKind::Crafting,
@@ -161,9 +154,8 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 5.0,
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::TransmuteCupriumSolutionFromGas,
         name: "赤铜溶液（液气转化机）",
         kind: RecipeKind::Crafting,
@@ -180,9 +172,8 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 2.0,
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::TransmuteGasCupriumFromSolution,
         name: "气态赤铜（液气转化机）",
         kind: RecipeKind::Crafting,
@@ -199,9 +190,8 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::TransmuteRedCupriumSolutionFromGas,
         name: "赫铜溶液（液气转化机）",
         kind: RecipeKind::Crafting,
@@ -218,9 +208,8 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::TransmuteGasRedCupriumFromSolution,
         name: "气态赫铜（液气转化机）",
         kind: RecipeKind::Crafting,
@@ -237,6 +226,5 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
-        environment: None,
     },
 ];

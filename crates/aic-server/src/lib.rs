@@ -265,9 +265,9 @@ mod tests {
             "四号谷地枢纽区协议核心应位于 requirements.core 建议区"
         );
         assert!(
-            detail["validation"]["errors"]
+            detail["validation"]["issues"]
                 .as_array()
-                .is_some_and(Vec::is_empty),
+                .is_some_and(|issues| issues.iter().all(|issue| issue["severity"] != "error")),
             "在建议基地下的参考校验应无阻塞错误"
         );
 

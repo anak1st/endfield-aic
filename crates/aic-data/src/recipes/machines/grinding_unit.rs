@@ -5,7 +5,7 @@ use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
 
 /// 研磨机配方（共 7 条，全量 v1.0）。
 pub const RECIPES: &[RecipeDef] = &[
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::GrindDenseOriginiumPowder,
         name: "致密源石粉末",
         kind: RecipeKind::Crafting,
@@ -27,10 +27,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::OriginiumPowderDense,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::GrindDenseOrigocrustPowder,
         name: "致密晶体粉末（研磨）",
         kind: RecipeKind::Crafting,
@@ -52,10 +50,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::OrigocrustPowderDense,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::GrindDenseCarbonPowder,
         name: "致密碳粉末",
         kind: RecipeKind::Crafting,
@@ -77,10 +73,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CarbonPowderDense,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::GrindCrystonPowder,
         name: "高晶粉末",
         kind: RecipeKind::Crafting,
@@ -102,10 +96,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CrystonPowder,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::GrindDenseFerriumPowder,
         name: "致密蓝铁粉末",
         kind: RecipeKind::Crafting,
@@ -127,10 +119,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::FerriumPowderDense,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::GrindGroundBuckflowerPowder,
         name: "细磨荞花粉末",
         kind: RecipeKind::Crafting,
@@ -152,10 +142,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::BuckflowerPowderGround,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::GrindGroundCitromePowder,
         name: "细磨柑实粉末",
         kind: RecipeKind::Crafting,
@@ -177,7 +165,5 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CitromePowderGround,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
 ];

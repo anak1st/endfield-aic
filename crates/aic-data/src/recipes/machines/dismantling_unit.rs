@@ -5,7 +5,7 @@ use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
 
 /// 拆解机配方：拆解当前保留的 4 种溶液瓶，回收空瓶与溶液。
 pub const RECIPES: &[RecipeDef] = &[
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::DismantleFerriumBottleJincao,
         name: "拆解蓝铁瓶(锦草溶液)",
         kind: RecipeKind::Crafting,
@@ -27,10 +27,8 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::DismantleFerriumBottleYazhen,
         name: "拆解蓝铁瓶(芽针溶液)",
         kind: RecipeKind::Crafting,
@@ -52,10 +50,8 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::DismantleCupriumBottleJincao,
         name: "拆解赤铜瓶(锦草溶液)",
         kind: RecipeKind::Crafting,
@@ -77,10 +73,8 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::DismantleCupriumBottleYazhen,
         name: "拆解赤铜瓶(芽针溶液)",
         kind: RecipeKind::Crafting,
@@ -102,7 +96,5 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
-        activation_inputs: &[],
-        environment: None,
     },
 ];

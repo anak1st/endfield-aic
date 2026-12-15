@@ -42,7 +42,7 @@ pub fn render_check_report(
     let mut details = Vec::new();
     for rep in reports {
         let b_total: u32 = rep.building_counts.values().sum();
-        total_errors += rep.errors.len();
+        total_errors += rep.error_count();
         table.add_row(vec![
             format!("{}（{}）", rep.zone_name, rep.zone),
             format!("{}×{}", rep.width, rep.height),
@@ -53,10 +53,10 @@ pub fn render_check_report(
             format!("{}W", rep.power_demand),
             validation_status_zh(rep),
         ]);
-        for e in &rep.errors {
+        for e in rep.errors() {
             details.push(format!("  [错误][{}] {e}", rep.zone_name));
         }
-        for w in &rep.warnings {
+        for w in rep.warnings() {
             details.push(format!("  [告警][{}] {w}", rep.zone_name));
         }
     }

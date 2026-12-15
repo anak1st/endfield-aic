@@ -5,7 +5,7 @@ use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
 
 /// 种植机配方（按先四号谷地、后武陵及版本顺序排列）。
 pub const RECIPES: &[RecipeDef] = &[
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PlantSandleaf,
         name: "种植砂叶",
         kind: RecipeKind::Crafting,
@@ -21,10 +21,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Sandleaf,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PlantBuckflower,
         name: "种植荞花",
         kind: RecipeKind::Crafting,
@@ -40,10 +38,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Buckflower,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PlantCitrome,
         name: "种植柑实",
         kind: RecipeKind::Crafting,
@@ -59,10 +55,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Citrome,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PlantAketine,
         name: "种植酮化灌木",
         kind: RecipeKind::Crafting,
@@ -78,10 +72,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Aketine,
             amount: 1.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PlantJincao,
         name: "种植锦草",
         kind: RecipeKind::Crafting,
@@ -103,10 +95,8 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Jincao,
             amount: 2.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
-    RecipeDef {
+    crate::recipe! {
         id: RecipeId::PlantYazhen,
         name: "种植芽针",
         kind: RecipeKind::Crafting,
@@ -128,7 +118,5 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Yazhen,
             amount: 2.0,
         }],
-        activation_inputs: &[],
-        environment: None,
     },
 ];
