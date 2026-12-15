@@ -229,7 +229,6 @@ fn compile_device_behavior(
         BuildingRole::Reactor {
             slot_cap,
             shared_slots,
-            max_channels,
             auto_clear_blocked_channels,
         } => {
             let candidate_recipes = recipes_for_device(b.kind, mode);
@@ -239,7 +238,6 @@ fn compile_device_behavior(
                 accepted_pipe_inputs,
                 slot_cap,
                 shared_slots: usize::from(shared_slots),
-                max_channels: usize::from(max_channels),
                 auto_clear_blocked_channels: b
                     .auto_clear
                     .then_some(auto_clear_blocked_channels)

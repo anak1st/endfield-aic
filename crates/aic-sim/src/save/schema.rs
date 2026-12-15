@@ -364,7 +364,7 @@ pub struct DeviceSnapshot {
     /// 当前激活状态最大剩余 tick（与 `activation_channels` 同步维护，便于兼容旧存档）。
     #[serde(default, skip_serializing_if = "is_zero_u32")]
     pub active_ticks: u32,
-    /// 激活口各并行消耗通道剩余 tick 列表。
+    /// 激活口各待结算消耗的剩余 tick 列表。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub activation_channels: Vec<u32>,
     /// 环境发射器当前生效的环境域类型。

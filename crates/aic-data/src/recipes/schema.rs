@@ -11,10 +11,14 @@ use crate::recipes::RecipeId;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EnvironmentKind {
-    /// 惰气环境。
+    /// 惰气产生的稳定环境。
     InertGas,
-    /// 酸气环境。
+    /// 酸气产生的酸性环境。
     AcidGas,
+    /// 水蒸气产生的湿润环境（用于农业）。
+    WaterVapor,
+    /// 息壤气产生的息壤环境（用于农业）。
+    Xiragen,
     /// 单侧明投影。
     LightProjection,
     /// 单侧晦投影。
@@ -196,7 +200,7 @@ pub struct RecipeDef {
     pub inputs: &'static [ItemAmount],
     /// 单周期产物输出列表。
     pub outputs: &'static [ItemAmount],
-    /// 单路激活通道的固定每分钟激活消耗。
+    /// 规划默认采用的最低维持激活消耗（每分钟），实际消耗会随上游供气速度提高。
     pub activation_inputs: &'static [RateAmount],
     /// 若该配方依赖外部环境域，则在此声明所需环境与发射设备。
     pub environment: Option<EnvironmentRequirement>,

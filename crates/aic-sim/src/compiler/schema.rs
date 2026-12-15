@@ -154,9 +154,9 @@ pub enum DeviceBehavior {
         /// 当前模式下输出缓存的槽位约束。
         output_slots: SlotLimit,
     },
-    /// 共享缓存多通道反应设备（传送带入口接受任意固态物品；多通道输出阻塞时可触发自动清槽）。
+    /// 共享缓存反应设备（按缓存内的原料自动执行不同配方；输出阻塞达到阈值时可触发自动清槽）。
     Reactor {
-        /// 可并发执行的候选配方列表。
+        /// 可按共享缓存状态自动启动的候选配方列表。
         candidate_recipes: Vec<RecipeId>,
         /// 允许送入管道输入口的流体/气体白名单（按 `ItemId::index()` 索引）。
         accepted_pipe_inputs: [bool; ItemId::COUNT],
@@ -164,8 +164,6 @@ pub enum DeviceBehavior {
         slot_cap: u32,
         /// 共享缓冲槽数。
         shared_slots: usize,
-        /// 最大并发配方通道数。
-        max_channels: usize,
         /// 输出阻塞通道数达到该阈值时清空共享缓冲槽；`None` 表示不清槽。
         auto_clear_blocked_channels: Option<usize>,
     },

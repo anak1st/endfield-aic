@@ -6,8 +6,9 @@
 use std::collections::HashSet;
 
 use crate::{
-    BuildingId, BuildingRole, CATALOG, FORMATION_RULES, FormationPhase, ItemId, PortFlow, RecipeId,
-    RecipeKind, RegionId, WarehouseBusSpec, buildings, recipes,
+    BuildingId, BuildingRole, CATALOG, EnvironmentEmission, EnvironmentKind, FORMATION_RULES,
+    FormationPhase, ItemId, PortFlow, RecipeId, RecipeKind, RegionId, WarehouseBusSpec, buildings,
+    recipes,
 };
 
 /// 校验所有 ItemId 枚举项与 ITEM_GROUPS 表一一对应且无重复。
@@ -97,6 +98,55 @@ fn all_buildings_exist_with_valid_ports() {
                 b.id
             );
         }
+    }
+}
+
+/// 校验气体散布机覆盖四种气体环境，且每种环境只消耗对应的气体物品。
+#[test]
+fn gas_disperser_covers_four_gas_environments() {
+    let expected = [
+        (
+            RecipeId::DisperseInergen,
+            ItemId::Inergen,
+            EnvironmentKind::InertGas,
+        ),
+        (
+            RecipeId::DisperseAcridgen,
+            ItemId::Acridgen,
+            EnvironmentKind::AcidGas,
+        ),
+        (
+            RecipeId::DisperseSteam,
+            ItemId::Steam,
+            EnvironmentKind::WaterVapor,
+        ),
+        (
+            RecipeId::DisperseXiragen,
+            ItemId::Xiragen,
+            EnvironmentKind::Xiragen,
+        ),
+    ];
+    for (recipe_id, item, kind) in expected {
+        let recipe = CATALOG.recipe(recipe_id);
+        assert!(recipe.buildings.contains(&BuildingId::GasDispersingUnit));
+        assert_eq!(
+            recipe.kind.emitted_environment(),
+            Some(EnvironmentEmission::Gas(kind)),
+            "配方 {:?} 应发射对应环境",
+            recipe_id
+        );
+        assert_eq!(
+            recipe.inputs.len(),
+            1,
+            "配方 {:?} 应只消耗一种气体物品",
+            recipe_id
+        );
+        assert_eq!(recipe.inputs[0].item, item);
+        assert!(
+            (recipe.input_rate_per_min(item) - 6.0).abs() < 1e-6,
+            "配方 {:?} 的维持消耗应为 6/min",
+            recipe_id
+        );
     }
 }
 
@@ -262,6 +312,27 @@ fn priority_rules_only_reference_producing_recipes() {
             }
         }
     }
+}
+
+/// 校验两处按资源最优毕业方案确定的默认路线不会再被调换。
+#[test]
+fn default_priorities_follow_graduation_routes() {
+    assert_eq!(
+        CATALOG
+            .default_recipes_for(ItemId::XiraniteHeavy)
+            .first()
+            .copied(),
+        Some(RecipeId::BalanceHeavyXiranite),
+        "重息壤默认应走平衡炉"
+    );
+    assert_eq!(
+        CATALOG
+            .default_recipes_for(ItemId::CupriumRedGas)
+            .first()
+            .copied(),
+        Some(RecipeId::GasRedCupriumFromSolid),
+        "气态赫铜默认应走固气转化机"
+    );
 }
 
 /// 校验默认候选配方图严格为无环前向树（排除合法的种植↔采种正增益环与副产物回收环后，严禁存在任何倒车环）。

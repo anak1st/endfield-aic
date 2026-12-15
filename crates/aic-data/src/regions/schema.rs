@@ -9,7 +9,7 @@ use crate::regions::RegionId;
 /// 工业基地层级标记。
 ///
 /// 主基地与副基地的基础工业建造能力基本一致，“主/副”仅作为基地层级标记；
-/// 真正决定可建造范围的工程约束体现在：网格大小、仓库存取线形态与数量上限、
+/// 真正决定可建造范围的工程约束体现在：网格大小、仓库存取线形态、
 /// 所属地区能力（如四号谷地不支持管道与息壤系设备）以及设备数量上限。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -25,7 +25,7 @@ pub enum BaseKind {
 /// - **四号谷地**（`FixedPerimeter`）：仓库存取线固定预建在基地外沿指定边界上，不占用基地内部可建格，
 ///   与长度/段数无关，沿所列方向整边全覆盖；
 /// - **武陵**（`BuildableComponents`）：基地内由玩家自主拼搭「仓库存取线源桩（核心）」与
-///   「仓库存取线基段」，两者均受单基地建造数量上限约束。
+///   「仓库存取线基段」，仿真不限制两者数量。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum WarehouseBusSpec {
     /// 固定预建于基地外沿指定边界的整边全覆盖存取线（不计段数，显式列出具体边界方向）。
@@ -33,13 +33,8 @@ pub enum WarehouseBusSpec {
         /// 具备界外全覆盖存取线的基地边界方向列表（以北为上、东为右为坐标基准）。
         edges: &'static [Direction],
     },
-    /// 基地内自由拼搭的组件式存取线（仓库存取线源桩 + 仓库存取线基段，均有数量上限）。
-    BuildableComponents {
-        /// 仓库存取线源桩（核心）单基地数量上限（待实机核实时记为 `None`）。
-        max_sources: Option<u16>,
-        /// 仓库存取线基段单基地数量上限（待实机核实时记为 `None`）。
-        max_segments: Option<u16>,
-    },
+    /// 基地内自由拼搭的组件式存取线（仓库存取线源桩 + 仓库存取线基段）。
+    BuildableComponents,
 }
 
 /// 地区内单个可建造工业基地的规格与工程约束。

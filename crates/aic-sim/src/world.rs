@@ -17,7 +17,8 @@ use crate::save::{RegionSave, SAVE_FORMAT_VERSION};
 pub const CONDUIT_BUFFER_CAP: u32 = 500;
 /// 激活口（转化机与环境发射器）专用缓冲容量（单槽上限 5 件）。
 pub const ACTIVATION_BUFFER_CAP: u32 = 5;
-/// 激活口并行 10s 消耗通道数（至少 1 路维持 6/min 激活，不限速时满载 5 路空烧至 30/min）。
+/// 激活消耗在 2Hz 仿真中按每 10s 消耗 1 个气体物品离散计量，最多同时保留 5 次待结算消耗；
+/// 对应 6/min 的最低维持到 30/min 的上限（实际速率由上游供应决定）。
 pub const ACTIVATION_MAX_CHANNELS: usize = 5;
 /// 2Hz 固定步长下的每秒 tick 数。
 pub const TICKS_PER_SEC: u64 = 2;
@@ -326,7 +327,7 @@ pub struct DeviceState {
     pub outputs: ItemBuffer,
     /// 激活口专用缓存（单槽上限 `ACTIVATION_BUFFER_CAP`）。
     pub activation: ItemBuffer,
-    /// 激活口并行消耗通道剩余 tick 列表（最多 `ACTIVATION_MAX_CHANNELS` 路，非空即处于激活态）。
+    /// 激活口待结算的离散消耗计时列表（每项对应一次 `10s` 消耗，非空即处于激活态）。
     pub activation_channels: Vec<u32>,
     /// 环境发射器当前生效的环境域类型（由维持配方数据驱动）。
     pub active_emission: Option<EnvironmentEmission>,
@@ -339,7 +340,7 @@ pub struct DeviceState {
 }
 
 impl DeviceState {
-    /// 判断设备激活通道当前是否处于生效状态（至少有一路并行通道未到期）。
+    /// 判断设备激活口当前是否处于生效状态（至少有一次待结算消耗未到期）。
     pub fn is_activated(&self) -> bool {
         !self.activation_channels.is_empty()
     }

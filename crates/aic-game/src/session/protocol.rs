@@ -97,9 +97,9 @@ pub struct DeviceRuntimeDetail {
     pub kind: BuildingId,
     /// 当前运行状态。
     pub status: DeviceRunStatus,
-    /// 激活通道当前是否处于生效态。
+    /// 激活口当前是否处于生效态。
     pub activated: bool,
-    /// 激活通道最大剩余有效拍数。
+    /// 激活状态最大剩余有效拍数。
     pub activation_remaining_ticks: u32,
     /// 输入缓存（对反应池/储存箱/暗管亦为主共享缓存）。
     pub inputs: Vec<SlotItemFrame>,

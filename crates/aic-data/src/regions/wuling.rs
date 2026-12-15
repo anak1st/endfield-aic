@@ -1,6 +1,7 @@
 //! 武陵地区预设与下辖工业基地（按任务解锁先后与版本顺序排列）。
 //!
-//! 武陵基地内通过「仓库存取线源桩（核心）+ 仓库存取线基段」自主拼搭存取线，两者均有单基地数量上限。
+//! 武陵基地内通过「仓库存取线源桩（核心）+ 仓库存取线基段」自主拼搭存取线；
+//! 实机数量上限仅作文档记录，不纳入仿真约束。
 //!
 //! 注：v1.6 解锁的「武陵农用地」与「缘缘庄」仅限建造农田设施、无法建造传统工业设备，
 //! 不计入工业产线规划与布局基地列表。
@@ -22,10 +23,7 @@ pub const BASES: &[BaseAreaDef] = &[
         width: 80,
         height: 80,
         outer_ring: 10,
-        warehouse_bus: WarehouseBusSpec::BuildableComponents {
-            max_sources: Some(2),
-            max_segments: Some(25),
-        },
+        warehouse_bus: WarehouseBusSpec::BuildableComponents,
         building_limits: &[],
     },
     BaseAreaDef {
@@ -38,10 +36,7 @@ pub const BASES: &[BaseAreaDef] = &[
         width: 50,
         height: 50,
         outer_ring: 10,
-        warehouse_bus: WarehouseBusSpec::BuildableComponents {
-            max_sources: Some(2),
-            max_segments: Some(12),
-        },
+        warehouse_bus: WarehouseBusSpec::BuildableComponents,
         building_limits: &[],
     },
     BaseAreaDef {
@@ -54,10 +49,7 @@ pub const BASES: &[BaseAreaDef] = &[
         width: 50,
         height: 50,
         outer_ring: 10,
-        warehouse_bus: WarehouseBusSpec::BuildableComponents {
-            max_sources: Some(2),
-            max_segments: Some(12),
-        },
+        warehouse_bus: WarehouseBusSpec::BuildableComponents,
         building_limits: &[],
     },
     BaseAreaDef {
@@ -70,10 +62,7 @@ pub const BASES: &[BaseAreaDef] = &[
         width: 50,
         height: 50,
         outer_ring: 10,
-        warehouse_bus: WarehouseBusSpec::BuildableComponents {
-            max_sources: Some(2),
-            max_segments: Some(12),
-        },
+        warehouse_bus: WarehouseBusSpec::BuildableComponents,
         building_limits: &[],
     },
     BaseAreaDef {
@@ -86,10 +75,7 @@ pub const BASES: &[BaseAreaDef] = &[
         width: 65,
         height: 65,
         outer_ring: 10,
-        warehouse_bus: WarehouseBusSpec::BuildableComponents {
-            max_sources: Some(3),
-            max_segments: Some(35),
-        },
+        warehouse_bus: WarehouseBusSpec::BuildableComponents,
         building_limits: &[],
     },
 ];

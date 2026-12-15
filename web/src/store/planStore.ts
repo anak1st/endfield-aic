@@ -19,8 +19,8 @@ export const GRADUATION_PRESETS: Record<string, PlanTarget[]> = {
   ],
   valley_iv: [
     { item: 'battery_valley_hc', rate_per_min: 18 },
-    { item: 'buck_capsule_a', rate_per_min: 18 },
-    { item: 'buck_capsule', rate_per_min: 24 },
+    { item: 'citrome_canned_a', rate_per_min: 18 },
+    { item: 'citrome_canned', rate_per_min: 24 },
   ],
 };
 

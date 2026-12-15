@@ -24,7 +24,7 @@
 | 息壤（`xiranite`） | 1. 息壤（碳块·惰气）（`xiranite_from_carbon`） → 2. 息壤（稳定碳块）（`xiranite_from_stabilized_carbon`） → 3. 息壤（固气转化机）（`xiranite_from_xiragen`） |
 | 液化息壤（`xiranite_liquid`） | 1. 液化息壤（`mix_liquid_xiranite`） → 2. 液化息壤（液气转化机）（`transmute_liquid_xiranite_from_xiragen`） |
 | 壤晶废液（`xircon_effluent`） | 1. 壤晶废液（提纯机）（`purify_xircon_effluent`） → 2. 壤晶废液（`mix_xircon_effluent`） |
-| 重息壤（`xiranite_heavy`） | 1. 重息壤（平衡炉）（`balance_heavy_xiranite`） → 2. 重息壤（`forge_heavy_xiranite`） → 3. 重息壤（固气转化机）（`heavy_xiranite_from_gas`） |
+| 重息壤（`xiranite_heavy`） | 1. 重息壤（平衡炉）（`balance_heavy_xiranite`） → 2. 重息壤（天有洪炉）（`forge_heavy_xiranite`） → 3. 重息壤（固气转化机）（`heavy_xiranite_from_gas`） |
 | 液化重息壤（`xiranite_heavy_liquid`） | 1. 液化重息壤（`mix_liquid_heavy_xiranite`） |
 | 重息壤气（`xiragen_heavy`） | 1. 重息壤气（提纯机·惰气）（`purify_heavy_xiragen_inert`） → 2. 重息壤气（提纯机）（`purify_heavy_xiragen`） |
 | 赤铜溶液（`cuprium_solution`） | 1. 赤铜溶液（`mix_cuprium_solution`） |
@@ -45,6 +45,8 @@
 | 赤铜瓶（`cuprium_bottle`） | 1. 赤铜瓶（`mould_cuprium_bottle`） |
 | 锦草溶液（`jincao_solution`） | 1. 锦草溶液（`mix_jincao_solution`） |
 | 芽针溶液（`yazhen_solution`） | 1. 芽针溶液（`mix_yazhen_solution`） |
+
+> 注：重息壤与气态赫铜的首选路线按两份资源最优毕业方案确定，与游戏 Wiki 默认配方表不同；游戏默认分别偏向固气转化机和提纯机·惰气。本项目规划默认采用能使毕业目标在地区资源上限内收敛的路线，仍可通过 `recipe_overrides` 覆盖。
 
 ## 二、地区预设与基地规格
 
@@ -104,4 +106,4 @@
 
 > 注：代码与布局文件统一使用 `(region, zone)` 定位（如 `wuling` + `yinglongguan`），同时保留 `zone_name`（区域名）与 `name`（建设点名）；v1.6 解锁的「武陵农用地」与「缘缘庄」仅限建造农田设施、无法建造传统工业设备，故不纳入工业基地列表。
 >
-> **暂未纳入引擎强校验的实机上限备忘**：单基地设备总数/负载上限，以及武陵各基地管道物流功能件上限（实测参考：武陵城 `128`、景玉谷/首墩/应龙关 `64`、旧水坝 `96`）当前仅作文档记录，不在 `aic-data` / `aic-sim` 中强制报错。
+> **仅文档记录的实机上限**：除武陵全区天有洪炉 `≤16` 台外，单基地设备总数/负载上限、地区设备白名单、武陵各基地的仓库存取线源桩/基段上限（见上表）以及管道物流功能件上限（实测参考：武陵城 `128`、景玉谷/首墩/应龙关 `64`、旧水坝 `96`）均不在引擎中作强制校验。当前只保留数值备忘，用于以后查阅。

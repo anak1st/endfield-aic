@@ -252,6 +252,8 @@ define_id_enum! {
         // 环境维持运行
         DisperseInergen => "disperse_inergen",
         DisperseAcridgen => "disperse_acridgen",
+        DisperseSteam => "disperse_steam",
+        DisperseXiragen => "disperse_xiragen",
         RunForgeOfLuminance => "run_forge_of_luminance",
     }
 }

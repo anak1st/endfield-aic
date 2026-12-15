@@ -344,14 +344,14 @@ fn restore_single_device(
                 || ds.active_ticks > 0
             {
                 warnings.push(format!(
-                    "存档恢复：{dev_label} 不具备激活通道，已清理多余激活态"
+                    "存档恢复：{dev_label} 不具备激活口，已清理多余激活态"
                 ));
             }
             restore_channels(
                 &mut st.channels,
                 &ds.channels,
                 candidate_recipes,
-                1,
+                Some(1),
                 &dev_label,
                 warnings,
             );
@@ -361,7 +361,6 @@ fn restore_single_device(
             accepted_pipe_inputs,
             slot_cap,
             shared_slots,
-            max_channels,
             ..
         } => {
             fill_checked_buffer(
@@ -389,7 +388,7 @@ fn restore_single_device(
                 &mut st.channels,
                 &ds.channels,
                 candidate_recipes,
-                *max_channels,
+                None,
                 &dev_label,
                 warnings,
             );
@@ -413,7 +412,7 @@ fn restore_single_device(
                 &mut st.channels,
                 &ds.channels,
                 candidate_recipes,
-                1,
+                Some(1),
                 &dev_label,
                 warnings,
             );
@@ -598,7 +597,7 @@ fn fill_checked_buffer<F>(
     }
 }
 
-/// 校验并恢复激活口并行消耗通道列表（兼容仅带 `active_ticks` 的旧版快照）。
+/// 校验并恢复激活口的待结算消耗计时列表（兼容仅带 `active_ticks` 的旧版快照）。
 fn restore_activation_channels(
     target: &mut Vec<u32>,
     channels: &[u32],
@@ -613,7 +612,7 @@ fn restore_activation_channels(
             }
             if target.len() >= ACTIVATION_MAX_CHANNELS {
                 warnings.push(format!(
-                    "存档恢复：{dev_label} 激活通道数超出上限 {ACTIVATION_MAX_CHANNELS}，已丢弃多余通道"
+                    "存档恢复：{dev_label} 激活消耗次数超出上限 {ACTIVATION_MAX_CHANNELS}，已丢弃多余计时"
                 ));
                 break;
             }
@@ -624,19 +623,21 @@ fn restore_activation_channels(
     }
 }
 
-/// 校验并恢复设备配方加工通道，剔除不再属于候选配方的非法通道及超限通道。
+/// 校验并恢复设备配方加工通道，剔除不再属于候选配方的非法通道及超出显式上限的通道。
 fn restore_channels(
     target: &mut Vec<ActiveChannel>,
     src: &[ActiveChannelSnapshot],
     candidates: &[aic_data::RecipeId],
-    max_channels: usize,
+    channel_limit: Option<usize>,
     dev_label: &str,
     warnings: &mut Vec<String>,
 ) {
     for &ch in src {
-        if target.len() >= max_channels {
+        if let Some(limit) = channel_limit
+            && target.len() >= limit
+        {
             warnings.push(format!(
-                "存档恢复：{dev_label} 配方通道数超出上限 {max_channels}，已丢弃多余通道"
+                "存档恢复：{dev_label} 配方通道数超出上限 {limit}，已丢弃多余通道"
             ));
             break;
         }
@@ -824,6 +825,64 @@ mod tests {
             source: None,
             sink: false,
         }
+    }
+
+    /// 反应池恢复不设固定通道上限，显式声明通道上限的设备仍须按上限裁剪。
+    #[test]
+    fn restore_channels_respects_optional_channel_limit() {
+        let candidates = [
+            RecipeId::MixLiquidXiranite,
+            RecipeId::MixJincaoSolution,
+            RecipeId::MixYazhenSolution,
+            RecipeId::MixXirconEffluent,
+            RecipeId::MixXircon,
+        ];
+        let source: Vec<ActiveChannelSnapshot> = candidates
+            .iter()
+            .map(|&recipe| ActiveChannelSnapshot {
+                recipe,
+                remaining_ticks: 4,
+                output_branch: None,
+            })
+            .collect();
+
+        let mut restored = Vec::new();
+        let mut warnings = Vec::new();
+        restore_channels(
+            &mut restored,
+            &source,
+            &candidates,
+            None,
+            "反应池",
+            &mut warnings,
+        );
+        assert_eq!(
+            restored.len(),
+            candidates.len(),
+            "未设上限的反应池应保留全部合法通道"
+        );
+        assert!(
+            warnings.is_empty(),
+            "合法通道恢复不应产生告警：{warnings:?}"
+        );
+
+        let mut limited = Vec::new();
+        let mut limited_warnings = Vec::new();
+        restore_channels(
+            &mut limited,
+            &source,
+            &candidates,
+            Some(1),
+            "单通道设备",
+            &mut limited_warnings,
+        );
+        assert_eq!(limited.len(), 1, "显式通道上限仍应限制恢复数量");
+        assert!(
+            limited_warnings
+                .iter()
+                .any(|warning| warning.contains("配方通道数超出上限 1")),
+            "裁剪超限通道时应给出中文告警：{limited_warnings:?}"
+        );
     }
 
     /// 校验被手工篡改或布局变动后的脏存档能够鲁棒恢复：

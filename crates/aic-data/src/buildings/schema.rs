@@ -377,14 +377,12 @@ pub enum BuildingRole {
         /// 各运行模式的输入/输出槽位布局。
         slot_layouts: &'static [MachineSlotLayout],
     },
-    /// 共享缓存多通道反应设备，可并发执行多条配方并在达到阻塞通道阈值时清槽。
+    /// 共享缓存反应设备，可按缓存内的原料自动执行多条不同配方，并在达到阻塞通道阈值时清槽。
     Reactor {
         /// 单格缓存最大堆叠数。
         slot_cap: u32,
         /// 共享缓冲槽数。
         shared_slots: u8,
-        /// 最大并发配方通道数。
-        max_channels: u8,
         /// 输出阻塞通道数达到该阈值时清空缓冲槽；`None` 表示不清槽。
         auto_clear_blocked_channels: Option<u8>,
     },

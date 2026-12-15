@@ -621,11 +621,8 @@ fn validate_base_specs(
         WarehouseBusSpec::FixedPerimeter { edges } => {
             validate_fixed_perimeter_bus(base, factory, edges, issues);
         }
-        WarehouseBusSpec::BuildableComponents {
-            max_sources,
-            max_segments,
-        } => {
-            validate_buildable_bus(factory, building_counts, max_sources, max_segments, issues);
+        WarehouseBusSpec::BuildableComponents => {
+            validate_buildable_bus(factory, building_counts, issues);
         }
     }
 }
@@ -681,12 +678,10 @@ fn validate_fixed_perimeter_bus(
     }
 }
 
-/// 校验自建存取线基地：限制源桩/基段上限，并在存在存取线组件时验证全连通与存取口贴合。
+/// 校验自建存取线基地：在存在存取线组件时验证全连通与存取口贴合，不限制组件数量。
 fn validate_buildable_bus(
     factory: &BaseFactory,
     building_counts: &BTreeMap<BuildingId, u32>,
-    max_sources: Option<u16>,
-    max_segments: Option<u16>,
     issues: &mut IssueSink,
 ) {
     let sources = *building_counts
@@ -695,25 +690,6 @@ fn validate_buildable_bus(
     let segments = *building_counts
         .get(&BuildingId::WarehouseBusSegment)
         .unwrap_or(&0);
-    if let Some(limit) = max_sources
-        && sources > u32::from(limit)
-    {
-        issues.error(
-            IssueCode::Limit,
-            &[],
-            format!("存取线源桩数量 {sources} 超出基地上限 {limit}"),
-        );
-    }
-    if let Some(limit) = max_segments
-        && segments > u32::from(limit)
-    {
-        issues.error(
-            IssueCode::Limit,
-            &[],
-            format!("存取线基段数量 {segments} 超出基地上限 {limit}"),
-        );
-    }
-
     if sources == 0 && segments == 0 {
         return;
     }

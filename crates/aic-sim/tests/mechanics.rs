@@ -791,6 +791,8 @@ fn validate_enforces_port_slots_field_roles_and_region_bus_rules() {
         &BaseFactory {
             buildings: vec![
                 place(BuildingId::WarehouseBusSource, [0, 0]),
+                place(BuildingId::WarehouseBusSource, [0, 10]),
+                place(BuildingId::WarehouseBusSource, [0, 20]),
                 place(BuildingId::WarehouseBusSegment, [10, 0]), // 与源桩断开
                 place(BuildingId::WarehouseUnloader, [20, 20]),  // 未贴合任何存取线
             ],
@@ -810,6 +812,11 @@ fn validate_enforces_port_slots_field_roles_and_region_bus_rules() {
             .iter()
             .any(|e| e.contains("未贴合已连通的仓库存取线")),
         "未贴合存取线的取货口应报错：{:?}",
+        v3.errors
+    );
+    assert!(
+        !v3.errors.iter().any(|e| e.contains("超出基地上限")),
+        "存取线组件数量不应纳入仿真上限校验：{:?}",
         v3.errors
     );
 }
@@ -1203,7 +1210,7 @@ fn conduit_transfer_does_not_drop_items_when_outlet_slots_full() {
     );
 }
 
-/// 回归测试：激活口具备 5 路并行 10s 消耗通道——不限速时最高空烧 30/min，加 6/min 准入口则精确控在 6/min。
+/// 回归测试：激活消耗随上游供应达到 6～30/min——不限速时最高消耗 30/min，加 6/min 准入口后精确控在 6/min。
 #[test]
 fn activation_port_burns_30_per_min_unthrottled_and_6_per_min_throttled() {
     let base = CATALOG.base(RegionId::Wuling, "yinglongguan").unwrap();
@@ -1237,7 +1244,7 @@ fn activation_port_burns_30_per_min_unthrottled_and_6_per_min_throttled() {
         .map_or(0.0, |s| s.consumed_per_min);
     assert!(
         (unthrottled_cons - 30.0).abs() < 0.2,
-        "不限速的激活口应触发 5 路并行空烧 30/min，实测 {unthrottled_cons:.2}/min"
+        "不限速的激活口应达到 30/min 消耗上限，实测 {unthrottled_cons:.2}/min"
     );
 
     // 场景 B：在管道中串入 6/min 管道准入口，消耗精确控制在 6/min

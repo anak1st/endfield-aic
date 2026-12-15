@@ -280,7 +280,6 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         role: BuildingRole::Reactor {
             slot_cap: 50,
             shared_slots: 5,
-            max_channels: 4,
             auto_clear_blocked_channels: None,
         },
         placement: PlacementScope::Base,
@@ -315,7 +314,6 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         role: BuildingRole::Reactor {
             slot_cap: 50,
             shared_slots: 8,
-            max_channels: 8,
             auto_clear_blocked_channels: Some(2),
         },
         placement: PlacementScope::Base,

@@ -102,7 +102,6 @@ export type BuildingRole =
       reactor: {
         slot_cap: number;
         shared_slots: number;
-        max_channels: number;
         auto_clear_blocked_channels: number | null;
       };
     }
@@ -155,7 +154,7 @@ export type BaseKind = 'main_base' | 'sub_base';
 
 export type WarehouseBusSpec =
   | { FixedPerimeter: { edges: Direction[] } }
-  | { BuildableComponents: { max_sources: number | null; max_segments: number | null } };
+  | 'BuildableComponents';
 
 export interface BaseAreaDef {
   region: string;

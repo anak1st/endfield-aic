@@ -530,7 +530,6 @@ mod tests {
                 accepted_pipe_inputs: [false; ItemId::COUNT],
                 slot_cap: 50,
                 shared_slots: 4,
-                max_channels: 4,
                 auto_clear_blocked_channels: None,
             },
         };

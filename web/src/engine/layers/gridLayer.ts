@@ -36,7 +36,7 @@ export function buildGridLayer(layout: ResolvedBaseLayout): GridLayerHandle {
   baseG.rect(0, 0, wPx, hPx).fill({ color: CANVAS_PALETTE.baseSurface });
 
   const bus = layout.baseDef.warehouse_bus;
-  if ('FixedPerimeter' in bus) {
+  if (typeof bus === 'object' && 'FixedPerimeter' in bus) {
     const band = 8;
     for (const edge of bus.FixedPerimeter.edges) {
       if (edge === 'north') {

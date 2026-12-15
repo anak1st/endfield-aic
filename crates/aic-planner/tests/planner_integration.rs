@@ -266,11 +266,11 @@ fn valley_iv_graduation_blueprint_fits_all_resource_caps() {
                 rate_per_min: 18.0,
             },
             PlanTarget {
-                item: ItemId::BuckCapsuleA,
+                item: ItemId::CitromeCannedA,
                 rate_per_min: 18.0,
             },
             PlanTarget {
-                item: ItemId::BuckCapsule,
+                item: ItemId::CitromeCanned,
                 rate_per_min: 24.0,
             },
         ],
@@ -397,9 +397,15 @@ fn wuling_graduation_steady_state_item_flows_conserve() {
         ItemId::CupriumBright,
         vec![RecipeId::BrightCupriumFromGas.into()],
     );
-
     let res = plan(&req).expect("武陵毕业产线应成功收敛");
-    assert!(res.resources.iter().all(|r| !r.exceeded));
+    assert!(
+        res.resources.iter().all(|r| !r.exceeded),
+        "默认规划不应超出地区资源上限：{:?}",
+        res.resources
+            .iter()
+            .filter(|r| r.exceeded)
+            .collect::<Vec<_>>()
+    );
 
     // 校验关键中间产物与最终产物的稳态产出/消耗/自返料守恒。
     let find_flow = |id: ItemId| {
@@ -486,7 +492,14 @@ fn controlled_intermediate_production_handles_surplus_shortfall_and_standalone()
     );
 
     let res = plan(&req).expect("控产中间产物规划应成功收敛");
-    assert!(res.resources.iter().all(|r| !r.exceeded));
+    assert!(
+        res.resources.iter().all(|r| !r.exceeded),
+        "控产中间产物不应超出地区资源上限：{:?}",
+        res.resources
+            .iter()
+            .filter(|r| r.exceeded)
+            .collect::<Vec<_>>()
+    );
 
     let heavy = res
         .items

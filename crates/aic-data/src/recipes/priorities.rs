@@ -101,6 +101,7 @@ pub const DEFAULT_PRIORITIES: &[PriorityRule] = &[
         item: ItemId::XirconEffluent,
         recipes: &[RecipeId::PurifyXirconEffluent, RecipeId::MixXirconEffluent],
     },
+    // 重息壤：按资源最优毕业方案优先走平衡炉，固气转化机与天有洪炉路线作为后备。
     PriorityRule {
         item: ItemId::XiraniteHeavy,
         recipes: &[
@@ -120,7 +121,7 @@ pub const DEFAULT_PRIORITIES: &[PriorityRule] = &[
             RecipeId::PurifyHeavyXiragen,
         ],
     },
-    // ==================== 武陵赤铜/赫铜/灼铜/明晦/辉铜链（枢纽 B 锁定 v1.7 固 → 气） ====================
+    // ==================== 武陵赤铜/赫铜/灼铜/明晦/辉铜链 ====================
     PriorityRule {
         item: ItemId::CupriumSolution,
         recipes: &[RecipeId::MixCupriumSolution],
@@ -141,7 +142,7 @@ pub const DEFAULT_PRIORITIES: &[PriorityRule] = &[
         item: ItemId::CupriumRed,
         recipes: &[RecipeId::BalanceRedCuprium, RecipeId::MixRedCuprium],
     },
-    // 气态赫铜：v1.7 默认优先由平衡炉赫铜块固气转化（省赤铜且免分离芯），次选 v1.4 提纯与液气线。
+    // 气态赫铜：按资源最优毕业方案优先由平衡炉赫铜块固气转化，其次提纯与液气线。
     PriorityRule {
         item: ItemId::CupriumRedGas,
         recipes: &[

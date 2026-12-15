@@ -1,4 +1,4 @@
-//! Phase C：激活通道续期、空转设备锁料开机、10s 协议储存箱积压上传与 5×5 阵列原地转化。
+//! Phase C：激活消耗续期、空转设备锁料开机、10s 协议储存箱积压上传与 5×5 阵列原地转化。
 
 use std::sync::Arc;
 
@@ -10,7 +10,7 @@ use aic_data::{
 use crate::compiler::{DeviceBehavior, emission_matches_requirement};
 use crate::world::{ACTIVATION_MAX_CHANNELS, ActiveChannel, ItemBuffer, SimWorld, TICKS_PER_SEC};
 
-/// 执行后置结算：激活通道续期、空转设备锁料开机、协议储存箱周期上传与阵列原地转化。
+/// 执行后置结算：激活消耗续期、空转设备锁料开机、协议储存箱周期上传与阵列原地转化。
 pub(super) fn tick_finish(world: &mut SimWorld) {
     let measure = world.in_measure_window();
     renew_activations(world, measure);
@@ -19,7 +19,7 @@ pub(super) fn tick_finish(world: &mut SimWorld) {
     settle_formation(world, measure);
 }
 
-/// 环境发射器与设备激活口独立续期（最多 `ACTIVATION_MAX_CHANNELS` 路并行消耗，不限速时可达 `30/min`）。
+/// 环境发射器与设备激活口独立续期：按 10s 离散计量，最多保留 `ACTIVATION_MAX_CHANNELS` 次待结算消耗。
 fn renew_activations(world: &mut SimWorld, measure: bool) {
     for dev_idx in 0..world.compiled.devices.len() {
         if !world.device_can_operate(dev_idx) {
@@ -108,14 +108,13 @@ fn start_idle_devices(world: &mut SimWorld, measure: bool) {
                 }
             }
             DeviceBehavior::Reactor {
-                candidate_recipes,
-                max_channels,
-                ..
+                candidate_recipes, ..
             } => {
                 if world.devices[dev_idx].inputs.slots.is_empty() {
                     continue;
                 }
-                while world.devices[dev_idx].channels.len() < *max_channels {
+                // 反应池按共享缓存里已有的原料自动匹配配方，实际可并行数量由共享槽位自然限制。
+                loop {
                     let chosen = candidate_recipes.iter().copied().find(|&rid| {
                         let already = world.devices[dev_idx]
                             .channels

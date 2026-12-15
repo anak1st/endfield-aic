@@ -63,9 +63,7 @@ function resolvePreviewBaseDef(detail: BlueprintDetailResponse): {
       width: minW,
       height: minH,
       outer_ring: 2,
-      warehouse_bus: {
-        BuildableComponents: { max_sources: null, max_segments: null },
-      },
+      warehouse_bus: 'BuildableComponents',
       building_limits: [],
     },
     supportsPipes: hasPipes || (intendedSupportsPipes ?? true),

@@ -169,7 +169,10 @@ pub(crate) fn compute_auxiliary_demands(
                 EnvironmentKind::LightProjection => light_sides += units,
                 EnvironmentKind::DarkProjection => dark_sides += units,
                 EnvironmentKind::DualProjection => dual_units += units,
-                EnvironmentKind::InertGas | EnvironmentKind::AcidGas => {
+                EnvironmentKind::InertGas
+                | EnvironmentKind::AcidGas
+                | EnvironmentKind::WaterVapor
+                | EnvironmentKind::Xiragen => {
                     gas_reqs.push((kind, units));
                 }
             }
@@ -178,7 +181,7 @@ pub(crate) fn compute_auxiliary_demands(
         let emitter_limit = rules.building_limits.get(&emitter).copied();
         let mut remaining_emitter_cap = emitter_limit;
 
-        // 气体散布类按气种独立配置设备台数（惰气与酸气不能由同一台散布机同时散布）。
+        // 气体散布类按气种独立配置设备台数（不同气种不能由同一台散布机同时散布）。
         for (kind, units) in gas_reqs {
             let required = units.div_ceil(capacity);
             let mut count = required;
@@ -307,6 +310,8 @@ fn env_kind_label(kind: EnvironmentKind) -> &'static str {
     match kind {
         EnvironmentKind::InertGas => "惰气",
         EnvironmentKind::AcidGas => "酸气",
+        EnvironmentKind::WaterVapor => "水蒸气",
+        EnvironmentKind::Xiragen => "息壤气",
         EnvironmentKind::LightProjection => "明投影",
         EnvironmentKind::DarkProjection => "晦投影",
         EnvironmentKind::DualProjection => "明/晦投影",

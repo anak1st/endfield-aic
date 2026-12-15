@@ -215,14 +215,7 @@ fn warehouse_bus_zh(spec: WarehouseBusSpec) -> String {
                 .join("、");
             format!("界外全覆盖（{sides}）")
         }
-        WarehouseBusSpec::BuildableComponents {
-            max_sources,
-            max_segments,
-        } => {
-            let src = max_sources.map_or_else(|| "待核实".into(), |v| format!("≤{v}"));
-            let seg = max_segments.map_or_else(|| "待核实".into(), |v| format!("≤{v}"));
-            format!("自建源桩({src}) + 基段({seg})")
-        }
+        WarehouseBusSpec::BuildableComponents => "自建源桩 + 基段".into(),
     }
 }
 

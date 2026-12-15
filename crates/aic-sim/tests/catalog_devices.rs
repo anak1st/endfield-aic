@@ -3,7 +3,7 @@
 //! 以全量 `aic-data` 设备目录为输入：
 //! - 每个设备 × 每个运行模式都能通过静态校验并编译成与原型对应的行为；
 //! - 每个 `Machine` / `Reactor` / 热能发电设备的候选配方都能把产物结算到正确缓存；
-//! - 反应池的共享槽位、并发通道与输出选品配置各自生效。
+//! - 反应池的共享槽位与输出选品配置各自生效。
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -156,20 +156,17 @@ fn every_device_mode_compiles_into_matching_behavior() {
                 BuildingRole::Reactor {
                     slot_cap,
                     shared_slots,
-                    max_channels,
                     auto_clear_blocked_channels,
                 } => match &device.behavior {
                     DeviceBehavior::Reactor {
                         candidate_recipes,
                         slot_cap: actual_slot_cap,
                         shared_slots: actual_shared_slots,
-                        max_channels: actual_max_channels,
                         auto_clear_blocked_channels: actual_auto_clear,
                         ..
                     } => {
                         assert_eq!(actual_slot_cap, slot_cap);
                         assert_eq!(*actual_shared_slots, usize::from(*shared_slots));
-                        assert_eq!(*actual_max_channels, usize::from(*max_channels));
                         assert_eq!(
                             *actual_auto_clear,
                             auto_clear_blocked_channels.map(usize::from)
@@ -326,24 +323,22 @@ fn every_candidate_recipe_settles_its_products() {
     );
 }
 
-/// 校验反应池的共享槽位数、并发通道数与输出选品配置映射互相独立。
+/// 校验反应池的共享槽位数与输出选品配置映射互相独立。
 #[test]
-fn reactor_shared_slots_channels_and_output_selection_are_wired() {
-    for (kind, shared_slots, max_channels) in [
-        (BuildingId::ReactorCrucible, 5, 4),
-        (BuildingId::ReactorCrucibleExpanded, 8, 8),
+fn reactor_shared_slots_and_output_selection_are_wired() {
+    for (kind, shared_slots) in [
+        (BuildingId::ReactorCrucible, 5),
+        (BuildingId::ReactorCrucibleExpanded, 8),
     ] {
         let compiled = compile_device(kind, BuildingMode::Liquid);
         let DeviceBehavior::Reactor {
             shared_slots: actual_shared_slots,
-            max_channels: actual_max_channels,
             ..
         } = &compiled.devices[0].behavior
         else {
             panic!("{kind:?} 应编译为 Reactor");
         };
         assert_eq!(*actual_shared_slots, shared_slots);
-        assert_eq!(*actual_max_channels, max_channels);
 
         let output_ports: Vec<_> = compiled.devices[0]
             .ports

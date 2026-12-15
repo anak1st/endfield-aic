@@ -41,4 +41,40 @@ pub const RECIPES: &[RecipeDef] = &[
         activation_inputs: &[],
         environment: None,
     },
+    RecipeDef {
+        id: RecipeId::DisperseSteam,
+        name: "气体散布（水蒸气）",
+        kind: RecipeKind::EnvironmentMaintenance {
+            emits: EnvironmentEmission::Gas(EnvironmentKind::WaterVapor),
+        },
+        introduced_in: GameVersion::V1_4,
+        buildings: &[BuildingId::GasDispersingUnit],
+        building_mode: Some(BuildingMode::Gas),
+        duration_secs: 10.0,
+        inputs: &[ItemAmount {
+            item: ItemId::Steam,
+            amount: 1.0,
+        }],
+        outputs: &[],
+        activation_inputs: &[],
+        environment: None,
+    },
+    RecipeDef {
+        id: RecipeId::DisperseXiragen,
+        name: "气体散布（息壤气）",
+        kind: RecipeKind::EnvironmentMaintenance {
+            emits: EnvironmentEmission::Gas(EnvironmentKind::Xiragen),
+        },
+        introduced_in: GameVersion::V1_4,
+        buildings: &[BuildingId::GasDispersingUnit],
+        building_mode: Some(BuildingMode::Gas),
+        duration_secs: 10.0,
+        inputs: &[ItemAmount {
+            item: ItemId::Xiragen,
+            amount: 1.0,
+        }],
+        outputs: &[],
+        activation_inputs: &[],
+        environment: None,
+    },
 ];
