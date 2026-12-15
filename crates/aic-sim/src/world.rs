@@ -568,7 +568,7 @@ impl SimWorld {
                         DeviceBehavior::Reactor {
                             accepted_pipe_inputs,
                             slot_cap,
-                            max_channels,
+                            shared_slots,
                             ..
                         } if CATALOG.item(item).form.is_solid()
                             || accepted_pipe_inputs[item.index()] =>
@@ -577,7 +577,7 @@ impl SimWorld {
                                 item,
                                 count,
                                 *slot_cap,
-                                SlotLimit::Shared(*max_channels),
+                                SlotLimit::Shared(*shared_slots),
                             );
                         }
                         DeviceBehavior::ThermalGenerator {

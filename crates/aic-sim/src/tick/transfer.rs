@@ -245,24 +245,11 @@ fn device_output_peek(world: &SimWorld, dev_idx: usize, port_idx: usize) -> Opti
             .iter()
             .find(|&&(it, c)| c > 0 && match_matter(it))
             .map(|&(it, _)| it),
-        DeviceBehavior::Reactor {
-            candidate_recipes, ..
-        } => world.devices[dev_idx]
-            .inputs
-            .slots
-            .iter()
-            .find(|&&(it, c)| {
-                if c == 0 || !match_matter(it) {
-                    return false;
-                }
-                if filter.is_some() {
-                    return true;
-                }
-                candidate_recipes
-                    .iter()
-                    .any(|&rid| CATALOG.recipe(rid).outputs.iter().any(|o| o.item == it))
-            })
-            .map(|&(it, _)| it),
+        DeviceBehavior::Reactor { .. } => {
+            // 反应池的共享缓存混放原料与产物，只有显式选品的输出口才允许取料。
+            let item = filter?;
+            (world.devices[dev_idx].inputs.count(item) > 0 && match_matter(item)).then_some(item)
+        }
         DeviceBehavior::ProtocolStash { .. } | DeviceBehavior::ConduitOutlet { .. } => world
             .devices[dev_idx]
             .inputs
@@ -446,7 +433,7 @@ fn deliver_device(world: &mut SimWorld, dev_idx: usize, port_idx: usize, item: I
         DeviceBehavior::Reactor {
             accepted_pipe_inputs,
             slot_cap,
-            max_channels,
+            shared_slots,
             ..
         } => {
             let valid = match port.kind {
@@ -458,7 +445,7 @@ fn deliver_device(world: &mut SimWorld, dev_idx: usize, port_idx: usize, item: I
                     item,
                     1,
                     *slot_cap,
-                    SlotLimit::Shared(*max_channels),
+                    SlotLimit::Shared(*shared_slots),
                 )
         }
         DeviceBehavior::Machine {
@@ -497,5 +484,87 @@ const fn port_period_ticks(kind: PortKind) -> u8 {
     match kind {
         PortKind::Belt => ChannelKind::Belt.period_ticks(),
         PortKind::Pipe => ChannelKind::Pipe.period_ticks(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+    use std::sync::Arc;
+
+    use aic_data::{BuildingId, ItemId, PortFlow, PortKind, RegionId};
+
+    use super::device_output_peek;
+    use crate::compiler::{CompiledDevice, CompiledPort, CompiledRegion, DeviceBehavior};
+    use crate::world::{SimOptions, SimWorld, SlotLimit};
+
+    /// 反应池共享缓存混放原料与产物，输出口必须显式选品才会出料。
+    #[test]
+    fn reactor_output_requires_a_configured_item_filter() {
+        let item = ItemId::Xiranite;
+        let device = CompiledDevice {
+            base_idx: 0,
+            kind: BuildingId::ReactorCrucible,
+            pos: [0, 0],
+            rot: 0,
+            disabled: false,
+            requires_grid: false,
+            in_power_range: true,
+            initial_items: Vec::new(),
+            ports: vec![
+                CompiledPort {
+                    kind: PortKind::Belt,
+                    flow: PortFlow::Output,
+                    item_filter: None,
+                    link: None,
+                },
+                CompiledPort {
+                    kind: PortKind::Belt,
+                    flow: PortFlow::Output,
+                    item_filter: Some(item),
+                    link: None,
+                },
+            ],
+            behavior: DeviceBehavior::Reactor {
+                candidate_recipes: Vec::new(),
+                accepted_pipe_inputs: [false; ItemId::COUNT],
+                slot_cap: 50,
+                shared_slots: 4,
+                max_channels: 4,
+                auto_clear_blocked_channels: None,
+            },
+        };
+        let compiled = CompiledRegion {
+            region: RegionId::Wuling,
+            bases: Vec::new(),
+            total_cells: 0,
+            nodes: Vec::new(),
+            devices: vec![device],
+            conduit_links: Vec::new(),
+            formations: Vec::new(),
+            initial_warehouse: BTreeMap::new(),
+            transfer_schedule: Vec::new(),
+            cycle_followup_actions: Vec::new(),
+            unloader_devices: Vec::new(),
+            thermal_generators: Vec::new(),
+            has_connected_thermal_generator: false,
+        };
+        let mut world = SimWorld::new(Arc::new(compiled), SimOptions::default());
+        assert!(
+            world.devices[0]
+                .inputs
+                .try_add(item, 1, 50, SlotLimit::Shared(4))
+        );
+
+        assert_eq!(
+            device_output_peek(&world, 0, 0),
+            None,
+            "未配置选品的反应池输出口不应出料"
+        );
+        assert_eq!(
+            device_output_peek(&world, 0, 1),
+            Some(item),
+            "已配置选品的反应池输出口应允许对应产物出料"
+        );
     }
 }

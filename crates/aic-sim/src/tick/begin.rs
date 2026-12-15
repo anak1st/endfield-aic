@@ -284,14 +284,14 @@ fn advance_and_settle_devices(world: &mut SimWorld, measure: bool) {
                 }
                 DeviceBehavior::Reactor {
                     slot_cap,
-                    max_channels,
+                    shared_slots,
                     ..
                 } => {
                     let outputs: Vec<(ItemId, u32)> = resolved_outputs
                         .iter()
                         .map(|o| (o.item, o.amount.round() as u32))
                         .collect();
-                    let limit = SlotLimit::Shared(*max_channels);
+                    let limit = SlotLimit::Shared(*shared_slots);
                     let can_fit = st.inputs.can_add_all(&outputs, *slot_cap, limit);
                     if can_fit {
                         for &(item, amt) in &outputs {

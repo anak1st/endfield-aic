@@ -360,6 +360,7 @@ fn restore_single_device(
             candidate_recipes,
             accepted_pipe_inputs,
             slot_cap,
+            shared_slots,
             max_channels,
             ..
         } => {
@@ -367,7 +368,7 @@ fn restore_single_device(
                 &mut st.inputs,
                 &ds.inputs,
                 *slot_cap,
-                SlotLimit::Shared(*max_channels),
+                SlotLimit::Shared(*shared_slots),
                 |item| {
                     CATALOG.item(item).matter() == ItemMatter::Solid
                         || accepted_pipe_inputs[item.index()]

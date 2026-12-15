@@ -671,3 +671,132 @@ fn machine_slot_layouts_match_all_mode_recipes() {
         }
     }
 }
+
+/// 校验净水节点、给水器、拆解机与矿机/水泵兼容口径与本轮裁定一致。
+#[test]
+fn machinery_compatibility_and_reduced_processing_scope() {
+    use crate::BuildingMode;
+
+    // 净水节点：按 3 个进污口满速处理 360 污水/min 的销毁配方，不产出、不留输出口。
+    let purifier = CATALOG.recipe(RecipeId::PurifySewageAtNode);
+    assert_eq!(purifier.kind, RecipeKind::Disposal);
+    assert!(purifier.outputs.is_empty());
+    assert_eq!(purifier.input_rate_per_min(ItemId::Sewage), 360.0);
+    let purifier_def = CATALOG.building(BuildingId::WaterPurifierNode);
+    assert!(
+        purifier_def
+            .ports
+            .iter()
+            .all(|port| port.flow == PortFlow::Input),
+        "净水节点简化后只保留 3 个进污管口"
+    );
+    let purifier_layout = purifier_def
+        .machine_slot_layout(BuildingMode::Liquid)
+        .expect("净水节点液体模式应有槽位布局");
+    assert_eq!(
+        (purifier_layout.output.solid, purifier_layout.output.fluid),
+        (0, 0)
+    );
+
+    // 给水器：两条 0.5s 倾倒销毁配方，无输出槽位。
+    for (rid, input) in [
+        (RecipeId::DumpCleanWater, ItemId::WaterClean),
+        (RecipeId::DumpPrecipitationAcid, ItemId::AcidPrecipitation),
+    ] {
+        let recipe = CATALOG.recipe(rid);
+        assert_eq!(recipe.kind, RecipeKind::Disposal);
+        assert_eq!(recipe.duration_secs, 0.5);
+        assert!(recipe.outputs.is_empty());
+        assert_eq!(recipe.inputs.len(), 1);
+        assert_eq!(recipe.inputs[0].item, input);
+        assert_eq!(recipe.default_building(), BuildingId::FluidDumper);
+    }
+    let dumper_layout = CATALOG
+        .building(BuildingId::FluidDumper)
+        .machine_slot_layout(BuildingMode::Liquid)
+        .expect("给水器液体模式应有槽位布局");
+    assert_eq!(
+        (dumper_layout.input.solid, dumper_layout.input.fluid),
+        (0, 1)
+    );
+    assert_eq!(
+        (dumper_layout.output.solid, dumper_layout.output.fluid),
+        (0, 0)
+    );
+
+    // 拆解机：只覆盖现有 4 种溶液瓶，Normal 模式 1 固入 → 1 固出 + 1 流出。
+    let dismantles: Vec<_> = CATALOG
+        .recipes()
+        .filter(|recipe| recipe.buildings.contains(&BuildingId::DismantlingUnit))
+        .collect();
+    assert_eq!(dismantles.len(), 4, "拆解机只拆现有 4 种溶液瓶");
+    for recipe in dismantles {
+        assert_eq!(recipe.building_mode, Some(BuildingMode::Normal));
+        assert_eq!(recipe.duration_secs, 2.0);
+        assert_eq!(recipe.inputs.len(), 1);
+        assert_eq!(recipe.outputs.len(), 2);
+        assert!(matches!(
+            recipe.outputs[0].item,
+            ItemId::FerriumBottle | ItemId::CupriumBottle
+        ));
+        assert!(matches!(
+            recipe.outputs[1].item,
+            ItemId::JincaoSolution | ItemId::YazhenSolution
+        ));
+    }
+    let dismantle_layout = CATALOG
+        .building(BuildingId::DismantlingUnit)
+        .machine_slot_layout(BuildingMode::Normal)
+        .expect("拆解机基础模式应有槽位布局");
+    assert_eq!(
+        (
+            dismantle_layout.input.solid,
+            dismantle_layout.input.fluid,
+            dismantle_layout.output.solid,
+            dismantle_layout.output.fluid
+        ),
+        (1, 0, 1, 1)
+    );
+
+    // 拆解回流不进入默认候选链，避免默认图被逆向闭环污染。
+    for (item, forward) in [
+        (ItemId::FerriumBottle, RecipeId::MouldFerriumBottle),
+        (ItemId::CupriumBottle, RecipeId::MouldCupriumBottle),
+        (ItemId::JincaoSolution, RecipeId::MixJincaoSolution),
+        (ItemId::YazhenSolution, RecipeId::MixYazhenSolution),
+    ] {
+        assert_eq!(
+            CATALOG.default_recipes_for(item),
+            vec![forward],
+            "物品 {:?} 的默认候选应只有正向配方",
+            item
+        );
+    }
+
+    // 矿机：普通矿以一代为默认、二代兼容；高阶矿只列二代。
+    for rid in [RecipeId::ExtractOriginiumOre, RecipeId::ExtractAmethystOre] {
+        assert_eq!(
+            CATALOG.recipe(rid).buildings,
+            &[
+                BuildingId::MiningRigElectric,
+                BuildingId::MiningRigElectricMk2
+            ][..],
+            "配方 {:?} 应默认一代矿机并兼容二代",
+            rid
+        );
+    }
+    assert_eq!(
+        CATALOG.recipe(RecipeId::ExtractFerriumOre).buildings,
+        &[BuildingId::MiningRigElectricMk2][..]
+    );
+
+    // 水泵：耐酸泵兼容抽清水；抽沉积酸只由耐酸泵执行。
+    assert_eq!(
+        CATALOG.recipe(RecipeId::PumpCleanWater).buildings,
+        &[BuildingId::PumpFluid, BuildingId::PumpAcidMk2][..]
+    );
+    assert_eq!(
+        CATALOG.recipe(RecipeId::PumpPrecipitationAcid).buildings,
+        &[BuildingId::PumpAcidMk2][..]
+    );
+}

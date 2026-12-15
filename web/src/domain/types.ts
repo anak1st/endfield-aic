@@ -98,7 +98,14 @@ export type BuildingRole =
         }[];
       };
     }
-  | { reactor: { slot_cap: number; max_channels: number; auto_clear_blocked_channels: number | null } }
+  | {
+      reactor: {
+        slot_cap: number;
+        shared_slots: number;
+        max_channels: number;
+        auto_clear_blocked_channels: number | null;
+      };
+    }
   | { thermal_generator: { slot_cap: number } }
   | { environment_emitter: { planning_capacity: number; default_maintenance_recipe: string } }
   | { warehouse: WarehouseRole }

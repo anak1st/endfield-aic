@@ -3,11 +3,13 @@ use crate::common::{GameVersion, ItemAmount};
 use crate::items::ItemId;
 use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
 
-/// 净水节点配方（3 进污口满载 `360/min`，按 `30 污水 → 1 壤晶废液` 输出最高 `12/min` 壤晶废液）。
+/// 净水节点配方：按 3 个进污管口满速吞吐（`360/min`）建模的污水处理装置。
+///
+/// 壤晶废液产量极低，仿真不追踪该产物，也不保留输出槽位以免堵塞。
 pub const RECIPES: &[RecipeDef] = &[RecipeDef {
     id: RecipeId::PurifySewageAtNode,
-    name: "壤晶废液（净水节点）",
-    kind: RecipeKind::Crafting,
+    name: "污水处理（净水节点）",
+    kind: RecipeKind::Disposal,
     introduced_in: GameVersion::V1_4,
     buildings: &[BuildingId::WaterPurifierNode],
     building_mode: Some(BuildingMode::Liquid),
@@ -16,10 +18,7 @@ pub const RECIPES: &[RecipeDef] = &[RecipeDef {
         item: ItemId::Sewage,
         amount: 30.0,
     }],
-    outputs: &[ItemAmount {
-        item: ItemId::XirconEffluent,
-        amount: 1.0,
-    }],
+    outputs: &[],
     activation_inputs: &[],
     environment: None,
 }];

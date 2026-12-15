@@ -12,6 +12,8 @@ define_id_enum! {
         ExtractCupriumOre => "extract_cuprium_ore",
         PumpCleanWater => "pump_clean_water",
         PumpPrecipitationAcid => "pump_precipitation_acid",
+        DumpCleanWater => "dump_clean_water",
+        DumpPrecipitationAcid => "dump_precipitation_acid",
         ExtractXiragen => "extract_xiragen",
         ExtractInergen => "extract_inergen",
         PurifySewageAtNode => "purify_sewage_at_node",
@@ -112,6 +114,12 @@ define_id_enum! {
         FillFerriumBottleYazhen => "fill_ferrium_bottle_yazhen",
         FillCupriumBottleJincao => "fill_cuprium_bottle_jincao",
         FillCupriumBottleYazhen => "fill_cuprium_bottle_yazhen",
+
+        // 拆解机（只拆解本仓保留的 4 种溶液瓶）
+        DismantleFerriumBottleJincao => "dismantle_ferrium_bottle_jincao",
+        DismantleFerriumBottleYazhen => "dismantle_ferrium_bottle_yazhen",
+        DismantleCupriumBottleJincao => "dismantle_cuprium_bottle_jincao",
+        DismantleCupriumBottleYazhen => "dismantle_cuprium_bottle_yazhen",
 
         // 封装机
         PackageLcValleyBattery => "package_lc_valley_battery",

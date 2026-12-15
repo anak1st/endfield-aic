@@ -3,8 +3,10 @@
 //! 一设备一文件（源头矿机与泵类适度聚合），方便对照游戏内每台设备的配方列表逐项核对与增补。
 
 pub mod arrays;
+pub mod dismantling_unit;
 pub mod filling_unit;
 pub mod fitting_unit;
+pub mod fluid_dumper;
 pub mod forge_of_equilibrium;
 pub mod forge_of_luminance;
 pub mod forge_of_the_sky;
@@ -34,6 +36,7 @@ use crate::recipes::RecipeDef;
 pub const RECIPE_GROUPS: &[&[RecipeDef]] = &[
     mining_rigs::RECIPES,
     pumps::RECIPES,
+    fluid_dumper::RECIPES,
     water_purifier_node::RECIPES,
     refining_unit::RECIPES,
     shredding_unit::RECIPES,
@@ -46,6 +49,7 @@ pub const RECIPE_GROUPS: &[&[RecipeDef]] = &[
     filling_unit::RECIPES,
     packaging_unit::RECIPES,
     grinding_unit::RECIPES,
+    dismantling_unit::RECIPES,
     reactor_crucible::RECIPES,
     forge_of_the_sky::RECIPES,
     purification_unit::RECIPES,

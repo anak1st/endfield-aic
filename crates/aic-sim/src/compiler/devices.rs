@@ -228,6 +228,7 @@ fn compile_device_behavior(
         }
         BuildingRole::Reactor {
             slot_cap,
+            shared_slots,
             max_channels,
             auto_clear_blocked_channels,
         } => {
@@ -237,6 +238,7 @@ fn compile_device_behavior(
                 candidate_recipes,
                 accepted_pipe_inputs,
                 slot_cap,
+                shared_slots: usize::from(shared_slots),
                 max_channels: usize::from(max_channels),
                 auto_clear_blocked_channels: b
                     .auto_clear

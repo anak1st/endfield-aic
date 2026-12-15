@@ -5,6 +5,7 @@
 ## 一、默认配方优先级链（严格无环前向主干，运行时可自由覆盖）
 
 > 仅收录稳态产线树中的合法前向路径（自动隔离粉末回炼与逆向气/液/固倒车路径），默认图无环由单元测试强制校验。
+> 拆解机回流（如溶液瓶 → 空瓶 + 溶液）同样不进入默认候选链，默认仍由正向配方制造空瓶与溶液。
 
 | 目标物品 | 优先级顺序（高 → 低） |
 | :--- | :--- |
@@ -40,6 +41,10 @@
 | 衡铜（`equprium`） | 1. 衡铜（1阶阵列·衡 40%）（`form_equprium_t1`） → 2. 衡铜（2阶阵列·衡 80%）（`form_equprium_t2`） |
 | 清型辉铜气（`cuprium_bright_gas_clear`） | 1. 清型辉铜气（提纯机）（`purify_clear_bright_cuprium_gas`） → 2. 辉铜气（50% 清/浊期望）（`react_bright_cuprium_gas`） |
 | 辉铜（`cuprium_bright`） | 1. 辉铜（固气转化机）（`bright_cuprium_from_gas`） → 2. 辉铜（平衡炉）（`balance_bright_cuprium`） |
+| 蓝铁瓶（`ferrium_bottle`） | 1. 蓝铁瓶（`mould_ferrium_bottle`） |
+| 赤铜瓶（`cuprium_bottle`） | 1. 赤铜瓶（`mould_cuprium_bottle`） |
+| 锦草溶液（`jincao_solution`） | 1. 锦草溶液（`mix_jincao_solution`） |
+| 芽针溶液（`yazhen_solution`） | 1. 芽针溶液（`mix_yazhen_solution`） |
 
 ## 二、地区预设与基地规格
 
@@ -100,4 +105,3 @@
 > 注：代码与布局文件统一使用 `(region, zone)` 定位（如 `wuling` + `yinglongguan`），同时保留 `zone_name`（区域名）与 `name`（建设点名）；v1.6 解锁的「武陵农用地」与「缘缘庄」仅限建造农田设施、无法建造传统工业设备，故不纳入工业基地列表。
 >
 > **暂未纳入引擎强校验的实机上限备忘**：单基地设备总数/负载上限，以及武陵各基地管道物流功能件上限（实测参考：武陵城 `128`、景玉谷/首墩/应龙关 `64`、旧水坝 `96`）当前仅作文档记录，不在 `aic-data` / `aic-sim` 中强制报错。
-

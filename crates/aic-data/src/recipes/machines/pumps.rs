@@ -9,7 +9,7 @@ pub const RECIPES: &[RecipeDef] = &[
         name: "抽清水",
         kind: RecipeKind::Extraction,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::PumpFluid],
+        buildings: &[BuildingId::PumpFluid, BuildingId::PumpAcidMk2],
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 1.0,
         inputs: &[],

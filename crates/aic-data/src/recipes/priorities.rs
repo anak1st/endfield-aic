@@ -214,4 +214,21 @@ pub const DEFAULT_PRIORITIES: &[PriorityRule] = &[
             RecipeId::BalanceBrightCuprium,
         ],
     },
+    // ==================== 拆解机回流：默认仍由正向配方制造空瓶与溶液 ====================
+    PriorityRule {
+        item: ItemId::FerriumBottle,
+        recipes: &[RecipeId::MouldFerriumBottle],
+    },
+    PriorityRule {
+        item: ItemId::CupriumBottle,
+        recipes: &[RecipeId::MouldCupriumBottle],
+    },
+    PriorityRule {
+        item: ItemId::JincaoSolution,
+        recipes: &[RecipeId::MixJincaoSolution],
+    },
+    PriorityRule {
+        item: ItemId::YazhenSolution,
+        recipes: &[RecipeId::MixYazhenSolution],
+    },
 ];

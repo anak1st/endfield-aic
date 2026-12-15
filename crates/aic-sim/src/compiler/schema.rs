@@ -162,7 +162,9 @@ pub enum DeviceBehavior {
         accepted_pipe_inputs: [bool; ItemId::COUNT],
         /// 单槽最大堆叠数量。
         slot_cap: u32,
-        /// 共享缓冲槽数兼最大并发配方通道数。
+        /// 共享缓冲槽数。
+        shared_slots: usize,
+        /// 最大并发配方通道数。
         max_channels: usize,
         /// 输出阻塞通道数达到该阈值时清空共享缓冲槽；`None` 表示不清槽。
         auto_clear_blocked_channels: Option<usize>,

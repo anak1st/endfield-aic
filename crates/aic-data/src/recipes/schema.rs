@@ -196,7 +196,7 @@ pub struct RecipeDef {
     pub inputs: &'static [ItemAmount],
     /// 单周期产物输出列表。
     pub outputs: &'static [ItemAmount],
-    /// 单台设备激活时的固定每分钟激活消耗。
+    /// 单路激活通道的固定每分钟激活消耗。
     pub activation_inputs: &'static [RateAmount],
     /// 若该配方依赖外部环境域，则在此声明所需环境与发射设备。
     pub environment: Option<EnvironmentRequirement>,

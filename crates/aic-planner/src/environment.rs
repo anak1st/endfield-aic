@@ -79,7 +79,7 @@ pub(crate) fn compute_auxiliary_demands(
 ) -> AuxiliarySummary {
     let mut summary = AuxiliarySummary::default();
 
-    // 1. 核算每条带 `activation_inputs` 的配方的固定激活消耗（按向上取整台数计）。
+    // 1. 核算每条带 `activation_inputs` 的配方的固定激活消耗（按向上取整台数、每台一路最低维持计）。
     for (&rid, &machines) in recipe_machines {
         if machines <= CEIL_EPS {
             continue;

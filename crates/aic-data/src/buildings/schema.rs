@@ -381,7 +381,9 @@ pub enum BuildingRole {
     Reactor {
         /// 单格缓存最大堆叠数。
         slot_cap: u32,
-        /// 共享缓冲槽数兼最大并发配方通道数。
+        /// 共享缓冲槽数。
+        shared_slots: u8,
+        /// 最大并发配方通道数。
         max_channels: u8,
         /// 输出阻塞通道数达到该阈值时清空缓冲槽；`None` 表示不清槽。
         auto_clear_blocked_channels: Option<u8>,

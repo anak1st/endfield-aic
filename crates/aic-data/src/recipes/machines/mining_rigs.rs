@@ -10,8 +10,8 @@ pub const RECIPES: &[RecipeDef] = &[
         kind: RecipeKind::Extraction,
         introduced_in: GameVersion::V1_0,
         buildings: &[
-            BuildingId::MiningRigElectricMk2,
             BuildingId::MiningRigElectric,
+            BuildingId::MiningRigElectricMk2,
         ],
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 3.0,
@@ -29,8 +29,8 @@ pub const RECIPES: &[RecipeDef] = &[
         kind: RecipeKind::Extraction,
         introduced_in: GameVersion::V1_0,
         buildings: &[
-            BuildingId::MiningRigElectricMk2,
             BuildingId::MiningRigElectric,
+            BuildingId::MiningRigElectricMk2,
         ],
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 3.0,

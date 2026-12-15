@@ -12,12 +12,13 @@ use crate::common::{Direction, GameVersion};
 const PORTS_3X3_PIPE_OUT_EAST: &[PortDef] = &[pipe_out(2, 1, Direction::East)];
 /// 3×3 给水器 / 水驱矿机西侧单管入口。
 const PORTS_3X3_PIPE_IN_WEST: &[PortDef] = &[pipe_in(0, 1, Direction::West)];
-/// 27×3 净水节点南侧端口：3 个污水管道输入（`x = 1, 9, 17`）+ 1 个壤晶废液管道输出（`x = 25`）。
+/// 27×3 净水节点南侧 3 个污水管道输入（`x = 1, 9, 17`）。
+///
+/// 简化模型不追踪壤晶废液产物，因此不声明对应的管道输出口。
 const PORTS_27X3_WATER_PURIFIER_NODE: &[PortDef] = &[
     pipe_in(1, 2, Direction::South),
     pipe_in(9, 2, Direction::South),
     pipe_in(17, 2, Direction::South),
-    pipe_out(25, 2, Direction::South),
 ];
 
 /// 官方分类：资源开采（按四号谷地 → 武陵与任务解锁顺序排列）。
@@ -77,7 +78,7 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         height: 3,
         power: PowerProfile::Consumer { demand_w: 10 },
         layer: LAYER_GROUND,
-        role: machine_role(&[]),
+        role: machine_role(&[MachineSlotLayout::new(BuildingMode::Liquid, 0, 1, 0, 0)]),
         placement: PlacementScope::Field,
         ports: PORTS_3X3_PIPE_IN_WEST,
         ranges: &[],
@@ -137,7 +138,7 @@ pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
         height: 3,
         power: PowerProfile::Passive,
         layer: LAYER_GROUND,
-        role: machine_role(&[MachineSlotLayout::new(BuildingMode::Liquid, 0, 1, 0, 1)]),
+        role: machine_role(&[MachineSlotLayout::new(BuildingMode::Liquid, 0, 1, 0, 0)]),
         placement: PlacementScope::Field,
         ports: PORTS_27X3_WATER_PURIFIER_NODE,
         ranges: &[],
