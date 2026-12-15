@@ -301,13 +301,12 @@ export interface ValidationReport {
   power_demand: number;
   errors: string[];
   warnings: string[];
-  infos: string[];
   /** 结构化问题列表，带类别与网格坐标；`errors`/`warnings` 是它的文本投影。 */
   issues: ValidationIssue[];
 }
 
 /** 校验问题的严重级别。 */
-export type IssueSeverity = 'error' | 'warning' | 'info';
+export type IssueSeverity = 'error' | 'warning';
 
 /** 校验问题类别。 */
 export type IssueCode =

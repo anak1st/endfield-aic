@@ -32,10 +32,6 @@ impl IssueSink {
         self.push(IssueSeverity::Warning, code, cells, message);
     }
 
-    fn info(&mut self, code: IssueCode, cells: &[[u16; 2]], message: String) {
-        self.push(IssueSeverity::Info, code, cells, message);
-    }
-
     fn push(
         &mut self,
         severity: IssueSeverity,
@@ -319,7 +315,6 @@ pub fn factory_validate(
         power_demand,
         errors: issues.texts(IssueSeverity::Error),
         warnings: issues.texts(IssueSeverity::Warning),
-        infos: issues.texts(IssueSeverity::Info),
         issues: issues.items,
     })
 }
@@ -483,17 +478,6 @@ fn validate_building_config(
             }
             Some(_) => {}
         }
-    }
-
-    if matches!(def.role, BuildingRole::Reactor { .. }) && b.outputs.is_empty() {
-        issues.info(
-            IssueCode::Config,
-            &[b.pos],
-            format!(
-                "{}({x},{y}) 未配置输出选品：不会向外出货，共享缓存中的产物会阻塞或按自动清槽处理",
-                def.name
-            ),
-        );
     }
 
     if !b.projections.is_empty() {

@@ -126,8 +126,6 @@ pub enum IssueSeverity {
     Error,
     /// 非阻塞告警，仅提示可能不符合预期。
     Warning,
-    /// 行为提示，不影响运行，用于提前暴露可能的停滞或低效配置。
-    Info,
 }
 
 /// 校验问题的类别，供前端按类型着色或筛选。
@@ -197,8 +195,6 @@ pub struct ValidationReport {
     pub errors: Vec<String>,
     /// 非阻塞告警文本（`issues` 中 `Warning` 项的投影）。
     pub warnings: Vec<String>,
-    /// 行为提示文本（`issues` 中 `Info` 项的投影）。
-    pub infos: Vec<String>,
     /// 结构化问题列表，带类别与网格坐标。
     pub issues: Vec<ValidationIssue>,
 }
