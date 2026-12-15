@@ -130,7 +130,7 @@ fn main() {
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
                 .title("ENDFIELD AIC // 集成工业检视终端")
                 .inner_size(1440.0, 900.0)
-                .min_inner_size(960.0, 640.0)
+                .min_inner_size(1280.0, 720.0)
                 .center()
                 .build()?;
 

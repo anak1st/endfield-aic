@@ -6,9 +6,9 @@ import { Maximize2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Z_LAYER } from '@/ui/layers';
 
-/** 浏览器端最小可用视口阈值（桌面 Tauri 端窗口本身已设 960×640 下限）。 */
-const MIN_WIDTH = 860;
-const MIN_HEIGHT = 540;
+/** 浏览器端最小可用视口阈值（桌面 Tauri 端窗口同样设为 1280×720 下限）。 */
+const MIN_WIDTH = 1280;
+const MIN_HEIGHT = 720;
 
 function readViewport() {
   return { width: window.innerWidth, height: window.innerHeight };
