@@ -59,6 +59,9 @@ pub fn render_check_report(
         for w in &rep.warnings {
             details.push(format!("  [告警][{}] {w}", rep.zone_name));
         }
+        for info in &rep.infos {
+            details.push(format!("  [提示][{}] {info}", rep.zone_name));
+        }
     }
 
     let mut out = String::new();

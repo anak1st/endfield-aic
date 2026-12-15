@@ -75,14 +75,14 @@ pub fn format_compact_num(v: f64) -> String {
 
 /// 将单座基地静态校验报告格式化为紧凑中文状态文案。
 pub fn validation_status_zh(report: &ValidationReport) -> String {
-    if report.is_valid() {
-        if report.warnings.is_empty() {
-            "通过".to_string()
-        } else {
-            format!("通过（{} 告警）", report.warnings.len())
-        }
-    } else {
-        format!("失败（{} 错误）", report.errors.len())
+    if !report.is_valid() {
+        return format!("失败（{} 错误）", report.errors.len());
+    }
+    match (report.warnings.len(), report.infos.len()) {
+        (0, 0) => "通过".to_string(),
+        (warnings, 0) => format!("通过（{warnings} 告警）"),
+        (0, infos) => format!("通过（{infos} 提示）"),
+        (warnings, infos) => format!("通过（{warnings} 告警，{infos} 提示）"),
     }
 }
 

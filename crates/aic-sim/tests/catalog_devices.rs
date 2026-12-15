@@ -12,8 +12,9 @@ use aic_data::{
     BuildingId, BuildingMode, BuildingRole, CATALOG, ItemId, PortFlow, PortKind, RegionId,
 };
 use aic_sim::compiler::{CompiledRegion, DeviceBehavior, region_compile};
+use aic_sim::factory::schema::IssueSeverity;
 use aic_sim::world::{ActiveChannel, SlotLimit};
-use aic_sim::{BaseFactory, BuildingPlacement, PowerMode, SimOptions, SimWorld};
+use aic_sim::{BaseFactory, BuildingPlacement, PowerMode, SimOptions, SimWorld, factory_validate};
 
 /// 测试设备统一放在武陵城基地中部，周围留足最大 27×3 底座的展开空间。
 const DEVICE_POS: [u16; 2] = [20, 20];
@@ -39,11 +40,8 @@ fn placement(kind: BuildingId, pos: [u16; 2], mode: Option<BuildingMode>) -> Bui
     }
 }
 
-/// 把一台设备放入武陵城基地；北侧 4 座供电桩保证任意设备底座都能落在供电覆盖内。
-fn compile_placement(device: BuildingPlacement) -> Arc<CompiledRegion> {
-    let base = CATALOG
-        .base(RegionId::Wuling, "city")
-        .expect("武陵城基地应存在于静态目录中");
+/// 构造包含单台设备的最小基地工厂；北侧 4 座供电桩保证任意设备底座都能落在供电覆盖内。
+fn build_factory(device: BuildingPlacement) -> BaseFactory {
     let mut buildings = vec![device];
     for x in [15, 25, 35, 45] {
         buildings.push(placement(
@@ -52,10 +50,18 @@ fn compile_placement(device: BuildingPlacement) -> Arc<CompiledRegion> {
             Some(BuildingMode::Normal),
         ));
     }
-    let factory = BaseFactory {
+    BaseFactory {
         buildings,
         ..BaseFactory::default()
-    };
+    }
+}
+
+/// 把一台设备放入武陵城基地并编译为完整地区拓扑。
+fn compile_placement(device: BuildingPlacement) -> Arc<CompiledRegion> {
+    let base = CATALOG
+        .base(RegionId::Wuling, "city")
+        .expect("武陵城基地应存在于静态目录中");
+    let factory = build_factory(device);
     let compiled = region_compile(RegionId::Wuling, &[(base, &factory)]).unwrap_or_else(|err| {
         panic!(
             "设备 {:?} 的最小编译场景应通过静态校验：{err:?}",
@@ -394,4 +400,52 @@ fn reactor_shared_slots_channels_and_output_selection_are_wired() {
             "{kind:?} 的 solid 选品不应影响管道出口"
         );
     }
+}
+
+/// 校验「反应池未配置输出选品」以 info 报告，而不是错误或告警。
+#[test]
+fn unselected_reactor_output_is_reported_as_info() {
+    let base = CATALOG
+        .base(RegionId::Wuling, "city")
+        .expect("武陵城基地应存在于静态目录中");
+
+    let unselected = build_factory(placement(
+        BuildingId::ReactorCrucible,
+        DEVICE_POS,
+        Some(BuildingMode::Liquid),
+    ));
+    let report = factory_validate(base, &unselected).unwrap();
+    assert!(report.is_valid(), "未配置选品仍然合法，只是不会出料");
+    assert!(report.warnings.is_empty(), "未配置选品不应计为告警");
+    assert!(
+        report
+            .issues
+            .iter()
+            .any(|issue| issue.severity == IssueSeverity::Info
+                && issue.message.contains("未配置输出选品")),
+        "应以 info 级别报告未配置输出选品"
+    );
+    assert!(
+        report
+            .infos
+            .iter()
+            .any(|message| message.contains("未配置输出选品"))
+    );
+
+    let mut configured = placement(
+        BuildingId::ReactorCrucible,
+        DEVICE_POS,
+        Some(BuildingMode::Liquid),
+    );
+    configured
+        .outputs
+        .insert("solid".to_string(), ItemId::Xiranite);
+    let report = factory_validate(base, &build_factory(configured)).unwrap();
+    assert!(
+        report
+            .infos
+            .iter()
+            .all(|message| !message.contains("未配置输出选品")),
+        "已配置选品时不应再报告该提示"
+    );
 }

@@ -8,9 +8,7 @@ use aic_data::{
 };
 
 use crate::compiler::{DeviceBehavior, emission_matches_requirement};
-use crate::world::{
-    ACTIVATION_MAX_CHANNELS, ActiveChannel, ItemBuffer, PERIOD_10S_TICKS, SimWorld, TICKS_PER_SEC,
-};
+use crate::world::{ACTIVATION_MAX_CHANNELS, ActiveChannel, ItemBuffer, SimWorld, TICKS_PER_SEC};
 
 /// 执行后置结算：激活通道续期、空转设备锁料开机、协议储存箱周期上传与阵列原地转化。
 pub(super) fn tick_finish(world: &mut SimWorld) {
@@ -18,9 +16,7 @@ pub(super) fn tick_finish(world: &mut SimWorld) {
     renew_activations(world, measure);
     start_idle_devices(world, measure);
     settle_stash(world, measure);
-    if world.tick % PERIOD_10S_TICKS == PERIOD_10S_TICKS - 1 {
-        settle_formation(world, measure);
-    }
+    settle_formation(world, measure);
 }
 
 /// 环境发射器与设备激活口独立续期（最多 `ACTIVATION_MAX_CHANNELS` 路并行消耗，不限速时可达 `30/min`）。
@@ -291,6 +287,10 @@ fn settle_formation(world: &mut SimWorld, measure: bool) {
             (FormationPhase::Dark, dark_layers)
         };
         let rule = formation_rule(phase);
+        let period_ticks = u64::from(rule.period_secs) * TICKS_PER_SEC;
+        if period_ticks == 0 || world.tick % period_ticks != period_ticks - 1 {
+            continue;
+        }
         let ratio_pct = u64::from(rule.ratio_pct_for_layers(layers));
         if ratio_pct == 0 {
             continue;
@@ -313,7 +313,7 @@ fn settle_formation(world: &mut SimWorld, measure: bool) {
         world.formation_accum[zone_idx] = total % 100;
 
         let len = candidates.len();
-        let phase_offset = (world.tick / PERIOD_10S_TICKS) as usize;
+        let phase_offset = (world.tick / period_ticks) as usize;
         for k in 0..quota {
             let pick = (k * len / quota + phase_offset) % len;
             let cell_idx = candidates[pick];
