@@ -16,6 +16,7 @@ import {
   fetchGameSaveDetail,
   fetchGameSaves,
   loadGameSession,
+  quitGameApp,
   renameGameSave,
   saveGameSession,
 } from '@/domain/api';
@@ -171,6 +172,7 @@ export interface GameState {
   saveDetails: Record<string, GameSaveDetail>;
   actionBusy: boolean;
   actionError: string | null;
+  appExited: boolean;
 
   // —— 连接与生命周期动作 ——
   connect: () => void;
@@ -193,6 +195,8 @@ export interface GameState {
   removeSave: (saveId: string) => Promise<void>;
   removeSnapshot: (saveId: string, snapshotId: string) => Promise<void>;
   exitSession: () => Promise<void>;
+  quitApp: (opts?: { saveFirst?: boolean }) => Promise<void>;
+  relaunchApp: () => void;
 
   // —— 局内实时控制（WS） ——
   selectView: (region: string, zone?: string) => void;
@@ -305,6 +309,7 @@ export const useGameStore = create<GameState>((set, get) => {
     saveDetails: {},
     actionBusy: false,
     actionError: null,
+    appExited: false,
 
     connect: () => {
       manualDisconnected = false;
@@ -520,6 +525,38 @@ export const useGameStore = create<GameState>((set, get) => {
           actionError: err instanceof Error ? err.message : '退出会话失败',
         });
       }
+    },
+
+    quitApp: async (opts) => {
+      set({ actionBusy: true, actionError: null });
+      try {
+        if (opts?.saveFirst && get().session) {
+          await get().saveCurrent();
+        }
+        await quitGameApp().catch(() => null);
+      } finally {
+        get().disconnect();
+        set({
+          actionBusy: false,
+          drawer: null,
+          session: null,
+          viewRegion: null,
+          viewZone: null,
+          layout: null,
+          topology: null,
+          validation: null,
+          appExited: true,
+        });
+        if (typeof window !== 'undefined') {
+          window.close();
+        }
+      }
+    },
+
+    relaunchApp: () => {
+      set({ appExited: false, actionError: null });
+      get().connect();
+      void get().refreshSaves();
     },
 
     selectView: (region, zone) => {

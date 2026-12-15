@@ -10,6 +10,7 @@ pub mod routes;
 pub mod saves;
 pub mod session;
 
+use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -26,7 +27,6 @@ use crate::saves::SaveStore;
 use crate::session::GameSessionManager;
 
 /// 服务端共享配置态。
-#[derive(Debug)]
 pub struct AppState {
     /// 可读写数据根目录（内置蓝图位于 `<data_dir>/blueprints/builtin/`，用户蓝图位于 `<data_dir>/blueprints/user/`，存档位于 `<data_dir>/saves/`）。
     pub data_dir: PathBuf,
@@ -36,6 +36,20 @@ pub struct AppState {
     pub blueprint_cache: BlueprintCache,
     /// 实时游戏会话管理器（维护当前活跃世界、2Hz 推演任务与 WebSocket 帧广播）。
     pub session: GameSessionManager,
+    /// 可选的桌面宿主退出回调（桌面端用于响应前端「结束游戏」退出进程）。
+    pub on_quit: Option<Arc<dyn Fn() + Send + Sync>>,
+}
+
+impl fmt::Debug for AppState {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AppState")
+            .field("data_dir", &self.data_dir)
+            .field("bundled_dir", &self.bundled_dir)
+            .field("blueprint_cache", &self.blueprint_cache)
+            .field("session", &self.session)
+            .field("has_quit_handler", &self.on_quit.is_some())
+            .finish()
+    }
 }
 
 impl AppState {
@@ -52,7 +66,14 @@ impl AppState {
             bundled_dir,
             blueprint_cache: BlueprintCache::default(),
             session: GameSessionManager::new(save_store),
+            on_quit: None,
         }
+    }
+
+    /// 绑定宿主退出回调（如 Tauri 桌面端调用 `app_handle.exit(0)`）。
+    pub fn with_quit_handler(mut self, handler: impl Fn() + Send + Sync + 'static) -> Self {
+        self.on_quit = Some(Arc::new(handler));
+        self
     }
 
     /// 返回数据目录下的蓝图总目录路径。

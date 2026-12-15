@@ -179,3 +179,16 @@ export function closeGameSession(): Promise<{ closed: boolean }> {
     method: 'POST',
   });
 }
+
+/** 结束游戏：关闭活跃会话，桌面端由宿主退出整个应用进程。 */
+export function quitGameApp(): Promise<{
+  closing: boolean;
+  mode: 'desktop' | 'web';
+}> {
+  return fetchJson<{ closing: boolean; mode: 'desktop' | 'web' }>(
+    '/api/app/quit',
+    {
+      method: 'POST',
+    },
+  );
+}

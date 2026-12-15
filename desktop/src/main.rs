@@ -104,8 +104,11 @@ fn main() {
                 web_dir.display()
             );
 
+            let app_handle = app.handle().clone();
             let router = build_router_with_web(
-                AppState::with_bundled_dir(data_dir, bundled_dir),
+                AppState::with_bundled_dir(data_dir, bundled_dir).with_quit_handler(move || {
+                    app_handle.exit(0);
+                }),
                 Some(web_dir),
             );
             tauri::async_runtime::spawn(async move {

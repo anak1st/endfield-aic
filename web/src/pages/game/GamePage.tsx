@@ -13,7 +13,7 @@ import { TopDownViewport } from '@/engine/TopDownViewport';
 import { GameBottomHud } from '@/pages/game/GameBottomHud';
 import { GameStartScreen } from '@/pages/game/GameStartScreen';
 import { GameTopHud } from '@/pages/game/GameTopHud';
-import { WarehouseDrawer } from '@/pages/game/WarehouseDrawer';
+import { WarehouseDialog } from '@/pages/game/WarehouseDialog';
 import { BLUEPRINTS_PATH, SAVES_PATH } from '@/shell/routes';
 import { useGameStore } from '@/store/gameStore';
 import { useOverlayStore } from '@/store/overlayStore';
@@ -140,7 +140,7 @@ export function GamePage() {
             </button>
           </div>
 
-          {drawer === 'warehouse' && <WarehouseDrawer />}
+          <WarehouseDialog />
         </>
       ) : (
         <GameStartScreen />

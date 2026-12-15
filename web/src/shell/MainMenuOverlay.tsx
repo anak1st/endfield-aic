@@ -13,7 +13,9 @@ import {
   Compass,
   Layers,
   LogOut,
+  Power,
   RefreshCw,
+  Save,
   Settings,
 } from 'lucide-react';
 import { type CSSProperties, useState } from 'react';
@@ -33,6 +35,7 @@ import { useBlueprintStore } from '@/store/blueprintStore';
 import { useGameStore } from '@/store/gameStore';
 import { useOverlayStore } from '@/store/overlayStore';
 import { PageHeader } from '@/ui/PageHeader';
+import { Button } from '@/ui/Button';
 import { Z_LAYER } from '@/ui/layers';
 
 /** 蓝图库磁贴右侧淡出的工程细网格底纹。 */
@@ -286,8 +289,10 @@ export function MainMenuOverlay() {
   const enterFromMenu = useOverlayStore((s) => s.enterFromMenu);
 
   const session = useGameStore((s) => s.session);
+  const dirty = useGameStore((s) => s.dirty);
   const actionBusy = useGameStore((s) => s.actionBusy);
   const exitSession = useGameStore((s) => s.exitSession);
+  const quitApp = useGameStore((s) => s.quitApp);
 
   const loading = useBlueprintStore((s) => s.listLoading);
   const listError = useBlueprintStore((s) => s.listError);
@@ -295,6 +300,7 @@ export function MainMenuOverlay() {
   const [reloadStatus, setReloadStatus] = useState<'idle' | 'ok' | 'err'>(
     'idle',
   );
+  const [quitConfirmOpen, setQuitConfirmOpen] = useState(false);
   const navigate = useNavigate();
 
   const go = (path: string) => {
@@ -311,6 +317,12 @@ export function MainMenuOverlay() {
     await exitSession();
     closeMenu();
     navigate(GAME_PATH);
+  };
+
+  const handleConfirmQuit = async (saveFirst: boolean) => {
+    setQuitConfirmOpen(false);
+    closeMenu();
+    await quitApp({ saveFirst });
   };
 
   return (
@@ -529,14 +541,14 @@ export function MainMenuOverlay() {
                 </button>
               </div>
 
-              {/* 底部对称操作条：刷新本地蓝图 / 返回开始界面 */}
+              {/* 底部对称操作条：刷新本地蓝图 / 返回开始界面 / 结束游戏 */}
               <div className="mt-3.5 grid grid-cols-12 gap-3.5">
                 <button
                   type="button"
                   disabled={loading}
                   onClick={() => void handleReload()}
                   style={tileDelay(145)}
-                  className="aic-tile-in group relative col-span-12 flex items-center justify-between gap-3 border border-border bg-card px-5 py-3.5 text-left transition-colors hover:border-foreground focus-visible:outline-none focus-visible:border-foreground disabled:opacity-55 md:col-span-6 cursor-pointer"
+                  className="aic-tile-in group relative col-span-12 flex items-center justify-between gap-3 border border-border bg-card px-5 py-3.5 text-left transition-colors hover:border-foreground focus-visible:outline-none focus-visible:border-foreground disabled:opacity-55 md:col-span-4 cursor-pointer"
                 >
                   <span className="absolute inset-y-0 left-0 w-[3px] bg-transparent transition-colors group-hover:bg-signal" />
                   <div className="flex min-w-0 items-center gap-3">
@@ -574,24 +586,104 @@ export function MainMenuOverlay() {
                   disabled={!session || actionBusy}
                   onClick={() => void handleExitToStart()}
                   style={tileDelay(165)}
-                  className="aic-tile-in group relative col-span-12 flex items-center justify-between gap-3 border border-border bg-card px-5 py-3.5 text-left transition-colors hover:border-destructive/70 focus-visible:outline-none focus-visible:border-destructive disabled:opacity-55 md:col-span-6 cursor-pointer"
+                  className="aic-tile-in group relative col-span-12 flex items-center justify-between gap-3 border border-border bg-card px-5 py-3.5 text-left transition-colors hover:border-foreground focus-visible:outline-none focus-visible:border-foreground disabled:opacity-55 md:col-span-4 cursor-pointer"
+                >
+                  <span className="absolute inset-y-0 left-0 w-[3px] bg-transparent transition-colors group-hover:bg-signal" />
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-border bg-background text-foreground transition-colors group-hover:border-foreground/60">
+                      <LogOut className="h-4 w-4" />
+                    </span>
+                    <span className="truncate text-xs font-semibold text-foreground">
+                      返回开始界面
+                    </span>
+                  </div>
+                  <span className="font-mono shrink-0 text-3xs tracking-[0.16em] text-muted-foreground/70 transition-colors group-hover:text-foreground">
+                    TITLE
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={actionBusy}
+                  onClick={() => setQuitConfirmOpen(true)}
+                  style={tileDelay(185)}
+                  className="aic-tile-in group relative col-span-12 flex items-center justify-between gap-3 border border-border bg-card px-5 py-3.5 text-left transition-colors hover:border-destructive/70 focus-visible:outline-none focus-visible:border-destructive disabled:opacity-55 md:col-span-4 cursor-pointer"
                 >
                   <span className="absolute inset-y-0 left-0 w-[3px] bg-transparent transition-colors group-hover:bg-destructive" />
                   <div className="flex min-w-0 items-center gap-3">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-border bg-background text-muted-foreground transition-colors group-hover:border-destructive/40 group-hover:text-destructive">
-                      <LogOut className="h-4 w-4" />
+                      <Power className="h-4 w-4" />
                     </span>
                     <span className="truncate text-xs font-semibold text-foreground transition-colors group-hover:text-destructive">
-                      返回开始界面
+                      结束游戏
                     </span>
                   </div>
                   <span className="font-mono shrink-0 text-3xs tracking-[0.16em] text-muted-foreground/70 transition-colors group-hover:text-destructive">
-                    TITLE
+                    QUIT
                   </span>
                 </button>
               </div>
             </nav>
           </div>
+
+          {/* 结束游戏二次确认弹窗 */}
+          <Dialog.Root
+            open={quitConfirmOpen}
+            onOpenChange={setQuitConfirmOpen}
+          >
+            <Dialog.Portal>
+              <Dialog.Overlay
+                className={`fixed inset-0 ${Z_LAYER.ENTITY_DIALOG} bg-foreground/25 backdrop-blur-[1px]`}
+              />
+              <Dialog.Content
+                aria-describedby={undefined}
+                className={`fixed left-1/2 top-1/2 ${Z_LAYER.ENTITY_DIALOG} w-full max-w-sm -translate-x-1/2 -translate-y-1/2 border border-border bg-card p-5 shadow-lg focus-visible:outline-none`}
+              >
+                <div className="flex items-center gap-2 text-foreground">
+                  <Power className="h-4 w-4 shrink-0 text-destructive" />
+                  <Dialog.Title className="text-sm font-semibold">
+                    结束游戏
+                  </Dialog.Title>
+                </div>
+
+                <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+                  {dirty
+                    ? '当前进度尚未保存，是否先保存至当前存档后再结束游戏？'
+                    : '确认结束当前游戏？'}
+                </p>
+
+                <div className="mt-5 flex justify-end gap-2">
+                  <Button
+                    size="default"
+                    variant="outline"
+                    onClick={() => setQuitConfirmOpen(false)}
+                  >
+                    取消
+                  </Button>
+                  {dirty && (
+                    <Button
+                      size="default"
+                      variant="default"
+                      disabled={actionBusy}
+                      onClick={() => void handleConfirmQuit(true)}
+                    >
+                      <Save className="h-3.5 w-3.5" />
+                      <span>保存并结束</span>
+                    </Button>
+                  )}
+                  <Button
+                    size="default"
+                    variant="default"
+                    disabled={actionBusy}
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                    onClick={() => void handleConfirmQuit(false)}
+                  >
+                    <span>{dirty ? '直接结束' : '确认结束'}</span>
+                  </Button>
+                </div>
+              </Dialog.Content>
+            </Dialog.Portal>
+          </Dialog.Root>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

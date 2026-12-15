@@ -7,7 +7,9 @@ pub mod saves;
 pub mod session;
 
 use std::sync::Arc;
+use std::time::Duration;
 
+use axum::extract::State;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Serialize;
@@ -27,10 +29,40 @@ async fn health() -> Json<HealthResponse> {
     Json(HealthResponse { status: "ok" })
 }
 
+/// 应用退出请求响应。
+#[derive(Debug, Serialize)]
+struct QuitAppResponse {
+    /// 是否由桌面宿主接管退出进程。
+    closing: bool,
+    /// 运行模式标识（`desktop` 或 `web`）。
+    mode: &'static str,
+}
+
+/// `POST /api/app/quit`：优雅关闭活跃游戏会话，桌面端延迟触发进程退出。
+async fn quit_app(State(state): State<Arc<AppState>>) -> Json<QuitAppResponse> {
+    state.session.close();
+    if let Some(handler) = state.on_quit.clone() {
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(60)).await;
+            handler();
+        });
+        Json(QuitAppResponse {
+            closing: true,
+            mode: "desktop",
+        })
+    } else {
+        Json(QuitAppResponse {
+            closing: false,
+            mode: "web",
+        })
+    }
+}
+
 /// 组装全部 `/api/*` 路由表。
 pub fn api_router() -> Router<Arc<AppState>> {
     Router::new()
         .route("/health", get(health))
+        .route("/app/quit", post(quit_app))
         .route("/blueprints", get(blueprints::list_blueprints))
         .route("/blueprints/user", post(blueprints::save_user_blueprint))
         .route(
