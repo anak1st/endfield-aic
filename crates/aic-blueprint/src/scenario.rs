@@ -12,7 +12,7 @@ use aic_data::{BaseAreaDef, CATALOG, RegionId};
 use aic_sim::{BaseFactory, RegionSave};
 
 use crate::error::BlueprintError;
-use crate::model::Blueprint;
+use crate::model::{Blueprint, is_protocol_core};
 
 /// 已按地区内置基地顺序加载完毕的单地区蓝图集合。
 #[derive(Debug, Clone)]
@@ -50,6 +50,41 @@ impl LoadedRegionBlueprints {
         let pairs: Vec<_> = factories
             .iter()
             .map(|(base, factory)| (*base, factory))
+            .collect();
+        Ok(RegionSave::from_bases(self.region, &pairs))
+    }
+
+    /// 装配该地区的完整初始存档（游戏蓝图开局）。
+    ///
+    /// 地区内全部工业基地都会进入存档；没有蓝图覆盖的基地保留默认居中核心。
+    /// 蓝图声明了协议核心建议时，先把蓝图铺在默认基地上，再用建议替换地图常驻核心的
+    /// 类型、位置、朝向与出货口配置，保证每座基地最终恰好保留一台协议核心。
+    pub fn to_complete_save(&self) -> Result<RegionSave, BlueprintError> {
+        let mut region_save = RegionSave::new_blank_region(self.region);
+        for (base, blueprint) in &self.bases {
+            let factory = region_save
+                .bases
+                .get_mut(base.zone)
+                .expect("完整地区空白存档应包含全部内置基地");
+            if blueprint.requirements.core.is_some() {
+                factory
+                    .buildings
+                    .retain(|building| !is_protocol_core(building.kind));
+            }
+            blueprint.stamp_with_mode(factory, [0, 0], 0, crate::StampMode::WithRequirements)?;
+        }
+
+        let pairs: Vec<_> = CATALOG
+            .region(self.region)
+            .bases
+            .iter()
+            .map(|base| {
+                let factory = region_save
+                    .bases
+                    .get(base.zone)
+                    .expect("完整地区空白存档应包含全部内置基地");
+                (base, factory)
+            })
             .collect();
         Ok(RegionSave::from_bases(self.region, &pairs))
     }

@@ -2748,6 +2748,13 @@
         "item": "acid_precipitation"
       }
     ],
+    "core": {
+      "kind": "protocol_core",
+      "pos": [
+        18,
+        29
+      ]
+    },
     "intended": {
       "region": "wuling",
       "zone": "yinglongguan"

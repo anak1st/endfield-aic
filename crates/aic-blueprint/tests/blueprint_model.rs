@@ -4,8 +4,8 @@ use aic_blueprint::{
     Blueprint, BlueprintBuilding, BlueprintRequirements, BlueprintScope, BoundaryFlow,
     BoundaryRequirement, Placement, StashRequirement,
 };
-use aic_data::{BuildingId, Direction, ItemId};
-use aic_sim::factory::{BaseFactory, BuildingPlacement, PathSegment};
+use aic_data::{BuildingId, CATALOG, Direction, ItemId, RegionId};
+use aic_sim::factory::{BaseFactory, BuildingPlacement, PathSegment, factory_validate};
 
 fn placement(kind: BuildingId, pos: [u16; 2], rot: u16) -> BuildingPlacement {
     BuildingPlacement {
@@ -529,4 +529,68 @@ fn stamp_with_mode_overflow_leaves_target_untouched() {
         target.initial_warehouse.is_empty(),
         "落位失败后不得写入启动总仓库存"
     );
+}
+
+#[test]
+fn complete_region_saves_cover_every_base_and_keep_exactly_one_core() {
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join("blueprints/builtin");
+
+    for region in [RegionId::ValleyIv, RegionId::Wuling] {
+        let loaded =
+            aic_blueprint::load_region_from_dir(&root, region).expect("应加载该地区的全部内置蓝图");
+        let save = loaded.to_complete_save().expect("完整地区种子应装配成功");
+        let bases = CATALOG.region(region).bases;
+
+        assert_eq!(
+            save.bases.len(),
+            bases.len(),
+            "蓝图开局存档必须包含该地区的全部工业基地"
+        );
+
+        for (base, blueprint) in &loaded.bases {
+            let core_requirement = blueprint
+                .requirements
+                .core
+                .as_ref()
+                .expect("有内置蓝图的基地必须声明协议核心落点");
+            let factory = save.bases.get(base.zone).expect("应存在该基地的工厂");
+            let cores: Vec<_> = factory
+                .buildings
+                .iter()
+                .filter(|building| aic_blueprint::is_protocol_core(building.kind))
+                .collect();
+            assert_eq!(cores.len(), 1, "{} 基地应恰好保留一台协议核心", base.zone);
+            assert_eq!(cores[0].kind, core_requirement.kind);
+            assert_eq!(cores[0].pos, core_requirement.pos);
+            assert_eq!(cores[0].rot, core_requirement.rot);
+            assert_eq!(cores[0].outputs, core_requirement.outputs);
+        }
+
+        for base in bases {
+            let factory = save
+                .bases
+                .get(base.zone)
+                .expect("完整地区种子应包含全部工业基地");
+            assert_eq!(
+                factory
+                    .buildings
+                    .iter()
+                    .filter(|building| aic_blueprint::is_protocol_core(building.kind))
+                    .count(),
+                1,
+                "{} 基地应恰好存在一台协议核心",
+                base.zone
+            );
+            let report = factory_validate(base, factory).expect("完整地区种子应可执行静态校验");
+            assert!(
+                report.is_valid(),
+                "{} 基地蓝图落位后不应产生阻塞性错误：{:?}",
+                base.zone,
+                report.errors()
+            );
+        }
+    }
 }

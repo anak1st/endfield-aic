@@ -7,7 +7,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use aic_data::{ItemId, RegionId};
+use aic_data::{CATALOG, ItemId, RegionId};
 use aic_game::{
     AUTO_SAVE_MAX_COUNT, CreateSaveParams, GameRuntime, GameRuntimeError, RegionHistory,
     SaveSeedMode, SaveSnapshotKind, SaveStore, SaveStoreError, SnapshotDraft,
@@ -480,5 +480,66 @@ async fn lifecycle_guards_block_active_delete_and_stale_commit() {
         Err(SaveStoreError::NotFound(_))
     ));
 
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// 蓝图开局必须覆盖全部地区基地，并为每座基地保留恰好一台协议核心。
+#[tokio::test]
+async fn blueprint_seed_contains_every_base_with_one_protocol_core() {
+    let dir = temp_dir("blueprint-seed");
+    let runtime = GameRuntime::new(dir.join("saves"));
+    let builtin_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join("blueprints/builtin");
+
+    let created = runtime
+        .create_save(CreateSaveParams {
+            name: "蓝图开局校验档".to_string(),
+            active_region: RegionId::ValleyIv,
+            default_seed: SaveSeedMode::Blueprint,
+            per_region_seed: BTreeMap::new(),
+            builtin_blueprints_dir: builtin_dir,
+            load: true,
+            paused: true,
+        })
+        .await
+        .expect("完整蓝图开局应创建并加载成功");
+    let session = created.session.expect("立即加载应返回会话快照");
+
+    for region in [RegionId::ValleyIv, RegionId::Wuling] {
+        let region_snapshot = session.regions.get(&region).expect("应包含全部地区");
+        let bases = CATALOG.region(region).bases;
+        assert_eq!(
+            region_snapshot.bases.len(),
+            bases.len(),
+            "蓝图开局应包含地区全部工业基地"
+        );
+        for base in bases {
+            let factory = region_snapshot
+                .bases
+                .get(base.zone)
+                .expect("应包含每座基地的地图");
+            assert_eq!(
+                factory
+                    .buildings
+                    .iter()
+                    .filter(|building| aic_blueprint::is_protocol_core(building.kind))
+                    .count(),
+                1,
+                "{} 基地应恰好存在一台协议核心",
+                base.zone
+            );
+        }
+        assert!(
+            region_snapshot
+                .validations
+                .iter()
+                .all(aic_sim::ValidationReport::is_valid),
+            "蓝图开局全部基地应通过静态校验"
+        );
+    }
+
+    runtime.close_session().await;
     let _ = fs::remove_dir_all(&dir);
 }

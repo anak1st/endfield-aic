@@ -5179,6 +5179,13 @@
         "item": "xiragen"
       }
     ],
+    "core": {
+      "kind": "protocol_core",
+      "pos": [
+        0,
+        0
+      ]
+    },
     "intended": {
       "region": "wuling",
       "zone": "old_dam"

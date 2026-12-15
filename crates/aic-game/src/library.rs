@@ -181,7 +181,9 @@ impl BlueprintCache {
         Ok(entries)
     }
 
-    /// 从扁平内置蓝图目录按 `requirements.intended` 装配指定地区的种子初始存档（供新游戏蓝图开局使用）。
+    /// 从扁平内置蓝图目录按 `requirements.intended` 装配指定地区的完整种子初始存档（供新游戏蓝图开局使用）。
+    ///
+    /// 该地区全部工业基地都会进入存档；缺少蓝图覆盖的基地保留默认协议核心。
     pub fn load_region_seed(
         &self,
         region: RegionId,
@@ -193,7 +195,7 @@ impl BlueprintCache {
                 CATALOG.region(region).name
             )
         })?;
-        loaded.to_save().map_err(|err| {
+        loaded.to_complete_save().map_err(|err| {
             format!(
                 "装配地区 {} 蓝图存档失败：{err}",
                 CATALOG.region(region).name

@@ -8878,6 +8878,13 @@
         "item": "water_clean"
       }
     ],
+    "core": {
+      "kind": "protocol_core",
+      "pos": [
+        55,
+        24
+      ]
+    },
     "intended": {
       "region": "wuling",
       "zone": "city"
