@@ -105,7 +105,7 @@ function BlueprintIconTile({
       onClick={onSelect}
       onDoubleClick={onOpenPreview}
       title={`${displayName} (${entry.width}×${entry.height})`}
-      className={`group flex flex-col items-center gap-2 border bg-card p-3 text-center transition-colors cursor-pointer ${
+      className={`group flex flex-col items-center gap-2 rounded-[2px] border bg-card p-3 text-center transition-colors cursor-pointer ${
         active
           ? 'border-foreground shadow-[inset_0_0_0_1.5px_var(--signal)]'
           : 'border-border hover:border-foreground/45'
@@ -116,7 +116,7 @@ function BlueprintIconTile({
         style={ASSET_STAGE_STYLE}
       >
         <span
-          className={`absolute left-1 top-1 px-1 text-[10px] leading-tight ${
+          className={`absolute left-1 top-1 px-1 text-3xs leading-4 ${
             entry.source === 'user'
               ? 'bg-signal/85 font-medium text-foreground'
               : 'bg-card/90 text-muted-foreground'

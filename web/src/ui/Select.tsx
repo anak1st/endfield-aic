@@ -96,7 +96,7 @@ export function Select({
                     setOpen(false);
                   }}
                   className={cn(
-                    'flex w-full items-center justify-between gap-4 rounded-[1px] px-2 py-1.5 text-left text-xs transition-colors cursor-pointer',
+                    'flex w-full items-center justify-between gap-4 rounded-[2px] px-2 py-1.5 text-left text-xs transition-colors cursor-pointer',
                     active
                       ? 'bg-accent font-medium text-foreground'
                       : 'text-foreground/80 hover:bg-muted/80 hover:text-foreground',

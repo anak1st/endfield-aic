@@ -25,16 +25,24 @@ export interface RecipeOutputView {
   chance: number | null;
 }
 
+/** 一个产出结果的发生概率；确定性配方返回 null。 */
+export function recipeOutcomeChance(
+  recipe: RecipeDef,
+  outcomeIndex: number,
+): number | null {
+  if (recipe.outputs.length <= 1) return null;
+  const totalWeight = recipe.outputs.reduce((sum, outcome) => sum + outcome.weight, 0);
+  const outcome = recipe.outputs[outcomeIndex];
+  if (!outcome || totalWeight <= 0) return null;
+  return outcome.weight / totalWeight;
+}
+
 /** 将配方的互斥产出结果展开为展示条目；随机结果带上发生概率。 */
 export function recipeOutputViews(recipe: RecipeDef): RecipeOutputView[] {
-  const totalWeight = recipe.outputs.reduce((sum, outcome) => sum + outcome.weight, 0);
-  const probabilistic = recipe.outputs.length > 1;
-  return recipe.outputs.flatMap((outcome) =>
-    outcome.outputs.map((output) => ({
-      ...output,
-      chance: probabilistic && totalWeight > 0 ? outcome.weight / totalWeight : null,
-    })),
-  );
+  return recipe.outputs.flatMap((outcome, outcomeIndex) => {
+    const chance = recipeOutcomeChance(recipe, outcomeIndex);
+    return outcome.outputs.map((output) => ({ ...output, chance }));
+  });
 }
 
 /** 将 0..1 的概率格式化为简短百分比。 */

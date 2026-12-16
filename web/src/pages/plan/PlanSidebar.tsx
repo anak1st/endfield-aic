@@ -77,7 +77,7 @@ export function PlanSidebar({ plan, onRegionChanged }: PlanSidebarProps) {
                         onRegionChanged();
                         setRegion(rt.id);
                       }}
-                      className={`inline-flex h-full items-center justify-center rounded-[1px] text-xs font-medium transition-colors cursor-pointer ${
+                      className={`inline-flex h-full items-center justify-center rounded-[2px] text-xs font-medium transition-colors cursor-pointer ${
                         active
                           ? 'bg-card text-foreground shadow-[inset_0_-2px_0_0_var(--signal)]'
                           : 'text-muted-foreground hover:text-foreground'

@@ -10,6 +10,7 @@ import {
 import { CATEGORY_STYLES, modeZh } from '@/domain/palette';
 import type { BuildingDef } from '@/domain/types';
 import { ASSET_STAGE_STYLE, AssetImage } from './AssetImage';
+import { GALLERY_CARD_HEIGHT_CLASS } from './galleryCardStyle';
 import { VectorPreviewImage } from './VectorPreviewImage';
 
 interface BuildingCardGridProps {
@@ -24,7 +25,7 @@ export function BuildingCardGrid({
   onSelect,
 }: BuildingCardGridProps) {
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 min-[1800px]:grid-cols-8">
       {buildings.map((b) => {
         const catStyle = CATEGORY_STYLES[b.category];
         const active = selectedId === b.id;
@@ -34,7 +35,7 @@ export function BuildingCardGrid({
             key={b.id}
             type="button"
             onClick={() => onSelect(b)}
-            className={`flex flex-col border bg-card p-2 text-left transition-colors cursor-pointer ${
+            className={`flex flex-col rounded-[2px] border bg-card p-2 text-left transition-colors cursor-pointer ${GALLERY_CARD_HEIGHT_CLASS} ${
               active
                 ? 'border-foreground shadow-[inset_0_0_0_1.5px_var(--signal)]'
                 : 'border-border hover:border-foreground/40'
@@ -67,7 +68,7 @@ export function BuildingCardGrid({
             <div className="mt-2 grid grid-cols-2 gap-2">
               <div className="flex flex-col">
                 <div
-                  className="flex h-24 items-center justify-center overflow-hidden p-1.5"
+                  className="flex h-[82px] items-center justify-center overflow-hidden p-1.5"
                   style={ASSET_STAGE_STYLE}
                 >
                   {buildableIcon ? (
@@ -90,7 +91,7 @@ export function BuildingCardGrid({
 
               <div className="flex flex-col">
                 <div
-                  className="flex h-24 items-center justify-center overflow-hidden p-1.5"
+                  className="flex h-[82px] items-center justify-center overflow-hidden p-1.5"
                   style={ASSET_STAGE_STYLE}
                 >
                   <VectorPreviewImage

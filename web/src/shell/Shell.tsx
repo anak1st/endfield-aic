@@ -7,7 +7,6 @@ import { useEffect } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { EntityDialog } from '@/features/entity/EntityDialog';
 import { MainMenuOverlay } from '@/shell/MainMenuOverlay';
-import { ViewportGuard } from '@/shell/ViewportGuard';
 import { BLUEPRINTS_PATH, GAME_PATH, resolveRouteKey } from '@/shell/routes';
 import { useBlueprintStore } from '@/store/blueprintStore';
 import { useBlueprintViewStore } from '@/store/blueprintViewStore';
@@ -237,7 +236,6 @@ export function Shell() {
         )}
         <MainMenuOverlay />
         <EntityDialog />
-        <ViewportGuard />
       </div>
     </TooltipProvider>
   );

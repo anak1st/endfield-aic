@@ -42,8 +42,8 @@ export function ItemView({ itemId }: ItemViewProps) {
 
   return (
     <div className="space-y-4">
-      <header className="flex items-start gap-3">
-        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[2px] border border-border bg-card p-1.5">
+      <header className="flex items-stretch gap-3">
+        <div className="flex w-14 shrink-0 items-center justify-center rounded-[2px] border border-border bg-card p-1.5">
           <img
             src={itemIconUrl(item.id)}
             alt={item.name}

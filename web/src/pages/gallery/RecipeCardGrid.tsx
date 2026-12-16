@@ -11,14 +11,19 @@ import {
   formationPhaseOf,
   formatChance,
   recipeEnvironmentEmissionLabel,
+  recipeKindKey,
   recipeKindLabel,
-  recipeOutputViews,
+  recipeOutcomeChance,
   recipePowerW,
 } from '@/domain/recipes';
 import type { BuildingDef, ItemDef, RecipeDef } from '@/domain/types';
 import { formatAmount, formatPerMin } from '@/features/recipe/format';
 import { Badge } from '@/ui/Badge';
-import { ASSET_STAGE_STYLE, AssetImage } from './AssetImage';
+import { AssetImage } from './AssetImage';
+import {
+  GALLERY_CARD_HEIGHT_CLASS,
+  RECIPE_KIND_ACCENT,
+} from './galleryCardStyle';
 
 interface RecipeCardGridProps {
   recipes: RecipeDef[];
@@ -28,16 +33,22 @@ interface RecipeCardGridProps {
   onSelect: (recipe: RecipeDef) => void;
 }
 
+/** 缩略图右下角/右上角共用的数量与概率角标样式。 */
+const THUMB_META_CLASS =
+  'font-mono absolute bg-card/92 px-1 text-3xs leading-4 tabular-nums text-muted-foreground';
+
 /** 配方卡片内单个物品的紧凑图标块。 */
 function RecipeItemThumb({
   itemId,
   item,
   badgeText,
+  chance = null,
   tone,
 }: {
   itemId: string;
   item?: ItemDef;
   badgeText: string;
+  chance?: number | null;
   tone: 'input' | 'output' | 'activation';
 }) {
   const borderClass =
@@ -50,7 +61,7 @@ function RecipeItemThumb({
   return (
     <div
       title={item?.name ?? itemId}
-      className={`relative flex h-11 w-11 shrink-0 items-center justify-center border p-1 ${borderClass}`}
+      className={`relative flex h-15 w-15 shrink-0 items-center justify-center rounded-[2px] border ${borderClass}`}
     >
       <AssetImage
         src={itemIconUrl(itemId)}
@@ -58,9 +69,12 @@ function RecipeItemThumb({
         className="h-full w-full object-contain"
         fallbackText=""
       />
-      <span className="font-mono absolute bottom-0 right-0 bg-card/92 px-1 text-[10px] leading-tight text-foreground">
-        {badgeText}
-      </span>
+      <span className={`${THUMB_META_CLASS} bottom-0 right-0`}>{badgeText}</span>
+      {chance !== null && (
+        <span className={`${THUMB_META_CLASS} right-0 top-0`}>
+          {formatChance(chance)}
+        </span>
+      )}
     </div>
   );
 }
@@ -92,7 +106,7 @@ export function RecipeCardGrid({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
       {recipes.map((recipe) => {
         const active = selectedId === recipe.id;
         const phase = formationPhaseOf(recipe);
@@ -101,14 +115,13 @@ export function RecipeCardGrid({
         const hasInputs =
           recipe.inputs.length > 0 || recipe.activation_inputs.length > 0;
         const cycles = formatPerMin(cyclesPerMin(recipe));
-        const outputs = recipeOutputViews(recipe);
 
         return (
           <button
             key={recipe.id}
             type="button"
             onClick={() => onSelect(recipe)}
-            className={`flex flex-col border bg-card p-2.5 text-left transition-colors cursor-pointer ${
+            className={`flex flex-col rounded-[2px] border bg-card p-2.5 text-left transition-colors cursor-pointer ${GALLERY_CARD_HEIGHT_CLASS} ${
               active
                 ? 'border-foreground shadow-[inset_0_0_0_1.5px_var(--signal)]'
                 : 'border-border hover:border-foreground/40'
@@ -116,8 +129,17 @@ export function RecipeCardGrid({
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <div className="truncate text-2xs font-semibold text-foreground">
-                  {recipe.name}
+                <div className="flex items-center gap-2">
+                  <span
+                    className="h-2 w-2 shrink-0"
+                    style={{
+                      backgroundColor:
+                        RECIPE_KIND_ACCENT[recipeKindKey(recipe.kind)],
+                    }}
+                  />
+                  <span className="truncate text-2xs font-semibold text-foreground">
+                    {recipe.name}
+                  </span>
                 </div>
                 <div className="font-mono mt-0.5 truncate text-3xs text-muted-foreground">
                   {recipe.id}
@@ -136,11 +158,8 @@ export function RecipeCardGrid({
             </div>
 
             {/* 物料流：输入图标 → 输出图标或特殊结果（纯底色展台，无多余横线） */}
-            <div
-              className="mt-2.5 flex min-h-14 items-center gap-2 px-2.5 py-1.5"
-              style={ASSET_STAGE_STYLE}
-            >
-              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+            <div className="mt-2.5 grid min-h-14 flex-1 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-1.5 px-0 py-0">
+              <div className="flex min-w-0 flex-wrap items-center justify-center gap-1.5">
                 {hasInputs ? (
                   <>
                     {recipe.inputs.map((input) => (
@@ -169,26 +188,47 @@ export function RecipeCardGrid({
                 )}
               </div>
 
-              <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              <ArrowRight aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
 
-              <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-                {outputs.length > 0 ? (
-                  outputs.map((output, index) => (
-                    <RecipeItemThumb
-                      key={`out-${output.item}-${index}`}
-                      itemId={output.item}
-                      item={itemMap.get(output.item)}
-                      badgeText={`×${formatAmount(output.amount)}${output.chance !== null ? ` · ${formatChance(output.chance)}` : ''}`}
-                      tone="output"
-                    />
-                  ))
+              <div className="flex min-w-0 flex-wrap items-center justify-center gap-1.5">
+                {recipe.outputs.length > 0 ? (
+                  recipe.outputs.map((outcome, outcomeIndex) => {
+                    const chance = recipeOutcomeChance(recipe, outcomeIndex);
+                    return (
+                      <div
+                        key={`out-group-${outcomeIndex}`}
+                        role="group"
+                        aria-label={
+                          chance === null
+                            ? undefined
+                            : `${formatChance(chance)} 概率的产出结果`
+                        }
+                        className={`flex min-w-0 flex-wrap items-center justify-end gap-1.5 ${
+                          outcomeIndex > 0
+                            ? 'border-l border-foreground/30 pl-1.5'
+                            : ''
+                        }`}
+                      >
+                        {outcome.outputs.map((output) => (
+                          <RecipeItemThumb
+                            key={`out-${output.item}-${outcomeIndex}`}
+                            itemId={output.item}
+                            item={itemMap.get(output.item)}
+                            badgeText={`×${formatAmount(output.amount)}`}
+                            chance={chance}
+                            tone="output"
+                          />
+                        ))}
+                      </div>
+                    );
+                  })
                 ) : powerW !== null ? (
-                  <span className="inline-flex items-center gap-1 border border-amber-500/40 bg-amber-500/10 px-2 py-1 font-mono text-2xs font-medium text-amber-700">
+                  <span className="inline-flex h-6 items-center gap-1 rounded-[2px] border border-amber-500/40 bg-amber-500/10 px-2 font-mono text-2xs font-medium text-amber-700">
                     <Zap className="h-3.5 w-3.5" />
                     {powerW}W
                   </span>
                 ) : emissionLabel ? (
-                  <span className="inline-flex items-center gap-1 border border-border bg-card px-2 py-1 text-3xs text-foreground">
+                  <span className="inline-flex h-6 items-center gap-1 rounded-[2px] border border-border bg-card px-2 text-3xs text-foreground">
                     <Sparkles className="h-3 w-3 text-muted-foreground" />
                     {emissionLabel}
                   </span>

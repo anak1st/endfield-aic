@@ -14,20 +14,19 @@ import {
   environmentKindLabel,
   formationPhaseLabel,
   formationPhaseOf,
-  formatChance,
   recipeKindLabel,
-  recipeOutputViews,
 } from '@/domain/recipes';
 import { modeZh } from '@/domain/palette';
 import type { BuildingDef, ItemDef, RecipeDef } from '@/domain/types';
 import { BuildingChip } from './BuildingChip';
 import { ItemChip } from './ItemChip';
+import { RecipeOutcomeList } from './RecipeOutcomeList';
 import { formatAmount, formatPerMin } from './format';
 
 interface RecipeCardProps {
   recipe: RecipeDef;
-  itemMap: Map<string, ItemDef>;
-  buildingMap?: Map<string, BuildingDef>;
+  itemMap: ReadonlyMap<string, ItemDef>;
+  buildingMap?: ReadonlyMap<string, BuildingDef>;
   onPickItem?: (itemId: string) => void;
   /** 点击配方名称时进入配方详情；未提供时名称不可点击。 */
   onOpenRecipe?: (recipeId: string) => void;
@@ -40,7 +39,7 @@ const LABEL_CLASS = 'text-3xs leading-5 text-muted-foreground';
 
 /** 空段占位：与物品条同高，避免空行把卡片撑高或让标签悬空。 */
 function EmptySlot() {
-  return <span className="inline-flex h-5 items-center text-3xs text-muted-foreground/70">—</span>;
+  return <span className="inline-flex h-6 items-center text-3xs text-muted-foreground/70">—</span>;
 }
 
 export function RecipeCard({
@@ -58,12 +57,11 @@ export function RecipeCard({
       : null;
   const environment = recipe.environment;
   const cycles = formatPerMin(cyclesPerMin(recipe));
-  const outputs = recipeOutputViews(recipe);
   const hasInputs =
     recipe.inputs.length > 0 || recipe.activation_inputs.length > 0;
 
   return (
-    <div className="flex h-full flex-col rounded-[2px] border border-l-2 border-border border-l-foreground/60 bg-secondary/30 px-2 py-1.5">
+    <div className="flex h-full flex-col rounded-[2px] border border-l-2 border-border border-l-foreground/60 bg-card px-2 py-1.5">
       <div className="flex min-h-5 min-w-0 items-center gap-1.5">
         <span className="inline-flex shrink-0 items-center gap-1 font-mono text-3xs uppercase tracking-wider text-muted-foreground">
           <Cog className="h-3 w-3" />
@@ -90,7 +88,7 @@ export function RecipeCard({
 
       <div className="mt-1 grid grid-cols-[1.75rem_minmax(0,1fr)] items-start gap-x-1.5 gap-y-1">
         <span className={LABEL_CLASS}>设备</span>
-        <div className="flex min-h-5 min-w-0 flex-wrap items-center gap-1">
+        <div className="flex min-h-6 min-w-0 flex-wrap items-center gap-1">
           {recipe.buildings.length > 0 ? (
             recipe.buildings.map((buildingId) => (
               <BuildingChip
@@ -98,7 +96,6 @@ export function RecipeCard({
                 buildingId={buildingId}
                 building={buildingMap?.get(buildingId)}
                 onPick={onOpenBuilding}
-                dense
                 tone="muted"
               />
             ))
@@ -118,7 +115,7 @@ export function RecipeCard({
         </div>
 
         <span className={LABEL_CLASS}>输入</span>
-        <div className="flex min-h-5 min-w-0 flex-wrap items-center gap-1">
+        <div className="flex min-h-6 min-w-0 flex-wrap items-center gap-1">
           {hasInputs ? (
             <>
               {recipe.inputs.map((input) => (
@@ -141,7 +138,6 @@ export function RecipeCard({
                   trailing="rate"
                   tone="activation"
                   prefix="激活"
-                  dense
                   onPick={onPickItem}
                 />
               ))}
@@ -152,25 +148,13 @@ export function RecipeCard({
         </div>
 
         <span className={LABEL_CLASS}>输出</span>
-        <div className="flex min-h-5 min-w-0 flex-wrap items-center gap-1">
-          {outputs.length > 0 ? (
-            outputs.map((output, index) => (
-              <div key={`out-${output.item}-${index}`} className="inline-flex items-center gap-1">
-                {output.chance !== null && (
-                  <span className="font-mono text-3xs text-muted-foreground">
-                    {formatChance(output.chance)}
-                  </span>
-                )}
-                <ItemChip
-                  itemId={output.item}
-                  item={itemMap.get(output.item)}
-                  amount={output.amount}
-                  perMin={amountPerMin(recipe, output.amount)}
-                  tone="output"
-                  onPick={onPickItem}
-                />
-              </div>
-            ))
+        <div className="flex min-h-6 min-w-0 flex-wrap items-center gap-1.5">
+          {recipe.outputs.length > 0 ? (
+            <RecipeOutcomeList
+              recipe={recipe}
+              itemMap={itemMap}
+              onPickItem={onPickItem}
+            />
           ) : (
             <EmptySlot />
           )}

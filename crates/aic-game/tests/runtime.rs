@@ -538,6 +538,8 @@ async fn auto_save_timer_uses_wall_time_while_paused() {
     let save_id = created.slot.id.clone();
     assert!(created.session.expect("应返回会话").paused);
 
+    // 让刚创建的自动存档任务先执行到 sleep，确保它会注册在下面推进的 600 秒时间点上。
+    tokio::task::yield_now().await;
     tokio::time::advance(std::time::Duration::from_secs(AUTO_SAVE_INTERVAL_SECS)).await;
 
     let mut snapshot_count = 0usize;

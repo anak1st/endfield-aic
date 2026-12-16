@@ -5,6 +5,7 @@
 import { itemIconUrl } from '@/domain/catalog';
 import type { ItemDef } from '@/domain/types';
 import { formatAmount, formatPerMin } from './format';
+import { formatChance } from '@/domain/recipes';
 
 interface ItemChipProps {
   itemId: string;
@@ -21,10 +22,8 @@ interface ItemChipProps {
   tone?: 'input' | 'output' | 'activation' | 'plain';
   /** 可选前置微标签（例如「激活」），与物品条共享同一边框和行高。 */
   prefix?: string;
-  /** 在链条中的弱化样式（更紧凑）。 */
-  dense?: boolean;
-  /** 是否绘制外框；嵌在已有边框的行内时关闭。 */
-  bordered?: boolean;
+  /** 随机产出概率（0..1），写在数量之后、同一个按钮内部。 */
+  probability?: number | null;
 }
 
 const TONE_CLASS: Record<'input' | 'output' | 'activation' | 'plain', string> = {
@@ -43,8 +42,7 @@ export function ItemChip({
   onPick,
   tone = 'plain',
   prefix,
-  dense = false,
-  bordered = true,
+  probability = null,
 }: ItemChipProps) {
   const name = item?.name ?? itemId;
   const trailingText =
@@ -59,6 +57,7 @@ export function ItemChip({
     name,
     amount !== undefined ? `单周期 ×${formatAmount(amount)}` : '',
     perMin !== undefined ? `满载 ${formatPerMin(perMin)}/min` : '',
+    probability !== null ? `${formatChance(probability)} 概率` : '',
   ]
     .filter(Boolean)
     .join(' · ');
@@ -73,24 +72,23 @@ export function ItemChip({
       <img
         src={itemIconUrl(itemId)}
         alt=""
-        className={`${dense ? 'h-3.5 w-3.5' : 'h-4 w-4'} shrink-0 object-contain`}
+        className="h-4 w-4 shrink-0 object-contain"
       />
       <span className="max-w-[104px] truncate">{name}</span>
       {trailingText !== undefined && (
-        <span
-          className={`font-mono shrink-0 text-3xs ${
-            trailing === 'rate' ? '' : 'text-muted-foreground'
-          }`}
-        >
+        <span className="font-mono shrink-0 text-3xs tabular-nums text-muted-foreground">
           {trailingText}
+        </span>
+      )}
+      {probability !== null && (
+        <span className="font-mono shrink-0 text-3xs tabular-nums text-muted-foreground">
+          {formatChance(probability)}
         </span>
       )}
     </>
   );
 
-  const className = `inline-flex max-w-full items-center gap-1 rounded-[2px] px-1.5 text-3xs leading-5 text-foreground ${
-    bordered ? `border ${TONE_CLASS[tone]}` : ''
-  } ${
+  const className = `inline-flex h-6 max-w-full items-center gap-1 rounded-[2px] border ${TONE_CLASS[tone]} px-1.5 text-3xs text-foreground transition-colors ${
     onPick ? 'cursor-pointer' : ''
   }`;
 

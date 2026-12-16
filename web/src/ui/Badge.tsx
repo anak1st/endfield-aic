@@ -1,6 +1,6 @@
 /**
- * 统一语义标签原语：全站标签强制共享同一高度（`h-5`）、同一圆角（`rounded-[2px]`）、
- * 同一字号（`text-3xs`）与语义色板，禁止在业务组件中各自手写散乱胶囊样式。
+ * 统一语义标签原语：全站标签与小号按钮、物品条共享同一高度（`h-6`）、同一圆角
+ *（`rounded-[2px]`）、同一字号（`text-3xs`）与语义色板。
  */
 
 import { type VariantProps, cva } from 'class-variance-authority';
@@ -8,7 +8,7 @@ import type * as React from 'react';
 import { cn } from '@/ui/cn';
 
 const badgeVariants = cva(
-  'inline-flex h-5 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-[2px] border px-1.5 text-3xs font-medium leading-none tracking-tight',
+  'inline-flex h-6 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-[2px] border px-1.5 text-3xs font-medium leading-none tracking-tight',
   {
     variants: {
       variant: {

@@ -11,15 +11,14 @@ import {
   environmentKindLabel,
   formationPhaseLabel,
   formationPhaseOf,
-  formatChance,
   recipeKindLabel,
-  recipeOutputViews,
 } from '@/domain/recipes';
 import { pushEntity } from '@/store/entityNavStore';
 import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalogData';
-import { formatAmount, formatPerMin } from '@/features/recipe/format';
+import { formatAmount } from '@/features/recipe/format';
 import { BuildingChip } from '@/features/recipe/BuildingChip';
 import { ItemChip } from '@/features/recipe/ItemChip';
+import { RecipeOutcomeList } from '@/features/recipe/RecipeOutcomeList';
 
 interface RecipeViewProps {
   recipeId: string;
@@ -34,7 +33,6 @@ export function RecipeView({ recipeId }: RecipeViewProps) {
 
   const phase = formationPhaseOf(recipe);
   const environment = recipe.environment;
-  const outputs = recipeOutputViews(recipe);
   const specs: KVEntry[] = [
     { label: '引入版本', value: recipe.introduced_in, mono: true },
   ];
@@ -72,7 +70,6 @@ export function RecipeView({ recipeId }: RecipeViewProps) {
                   item={ITEM_MAP.get(input.item)}
                   amount={input.amount}
                   tone="input"
-                  dense
                   onPick={(id) => pushEntity({ kind: 'item', id })}
                 />
               ))}
@@ -83,26 +80,12 @@ export function RecipeView({ recipeId }: RecipeViewProps) {
         </Section>
 
         <Section title="OUTPUTS // 工艺产出">
-          {outputs.length > 0 ? (
-            <div className="flex flex-wrap gap-1">
-              {outputs.map((output, index) => (
-                <div key={`${output.item}-${index}`} className="inline-flex items-center gap-1">
-                  {output.chance !== null && (
-                    <span className="font-mono text-3xs text-muted-foreground">
-                      {formatChance(output.chance)}
-                    </span>
-                  )}
-                  <ItemChip
-                    itemId={output.item}
-                    item={ITEM_MAP.get(output.item)}
-                    amount={output.amount}
-                    tone="output"
-                    dense
-                    onPick={(id) => pushEntity({ kind: 'item', id })}
-                  />
-                </div>
-              ))}
-            </div>
+          {recipe.outputs.length > 0 ? (
+            <RecipeOutcomeList
+              recipe={recipe}
+              itemMap={ITEM_MAP}
+              onPickItem={(id) => pushEntity({ kind: 'item', id })}
+            />
           ) : (
             <p className="text-3xs text-muted-foreground">无工艺产出</p>
           )}
@@ -113,21 +96,16 @@ export function RecipeView({ recipeId }: RecipeViewProps) {
         <Section title="ACTIVATION // 激活消耗">
           <div className="flex flex-wrap gap-1">
             {recipe.activation_inputs.map((input) => (
-              <div
+              <ItemChip
                 key={input.item}
-                className="flex w-full items-center justify-between gap-2 border border-border bg-background/60 px-2 py-1"
-              >
-                <ItemChip
-                  itemId={input.item}
-                  item={ITEM_MAP.get(input.item)}
-                  dense
-                  bordered={false}
-                  onPick={(id) => pushEntity({ kind: 'item', id })}
-                />
-                <span className="font-mono shrink-0 text-3xs text-muted-foreground">
-                  {formatPerMin(input.per_min)} / min
-                </span>
-              </div>
+                itemId={input.item}
+                item={ITEM_MAP.get(input.item)}
+                perMin={input.per_min}
+                trailing="rate"
+                tone="activation"
+                prefix="激活"
+                onPick={(id) => pushEntity({ kind: 'item', id })}
+              />
             ))}
           </div>
         </Section>

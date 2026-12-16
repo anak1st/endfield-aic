@@ -12,10 +12,8 @@ import {
   environmentKindLabel,
   formationPhaseLabel,
   formationPhaseOf,
-  formatChance,
   recipeEnvironmentEmissionLabel,
   recipeKindLabel,
-  recipeOutputViews,
   recipePrimaryOutput,
   recipePowerW,
 } from '@/domain/recipes';
@@ -23,10 +21,11 @@ import type { BuildingDef, ItemDef, RecipeDef } from '@/domain/types';
 import { BuildingChip } from '@/features/recipe/BuildingChip';
 import { formatAmount, formatPerMin } from '@/features/recipe/format';
 import { ItemChip } from '@/features/recipe/ItemChip';
+import { RecipeOutcomeList } from '@/features/recipe/RecipeOutcomeList';
 import { Button } from '@/ui/Button';
 import { KVGrid, type KVEntry } from '@/ui/KVGrid';
 import { Section } from '@/ui/Section';
-import { ASSET_STAGE_STYLE, AssetImage } from './AssetImage';
+import { AssetImage } from './AssetImage';
 
 interface RecipeDetailBodyProps {
   recipe: RecipeDef;
@@ -54,7 +53,7 @@ export function RecipeDetailBody({
   const powerW = recipePowerW(recipe);
   const emissionLabel = recipeEnvironmentEmissionLabel(recipe);
   const cycles = formatPerMin(cyclesPerMin(recipe));
-  const outputs = recipeOutputViews(recipe);
+  const outputItems = recipe.outputs.flatMap((outcome) => outcome.outputs);
   const primaryOutputId = recipePrimaryOutput(recipe);
   const canTracePrimary =
     primaryOutputId !== null &&
@@ -89,10 +88,10 @@ export function RecipeDetailBody({
       <section>
         <div
           className="flex items-center justify-center gap-3 rounded-[2px] p-3"
-          style={{ height: PREVIEW_HEIGHT, ...ASSET_STAGE_STYLE }}
+          style={{ height: PREVIEW_HEIGHT }}
         >
-          {outputs.length > 0 ? (
-            outputs.map((output, index) => {
+          {outputItems.length > 0 ? (
+            outputItems.map((output, index) => {
               const item = itemMap.get(output.item);
               return (
                 <button
@@ -107,10 +106,6 @@ export function RecipeDetailBody({
                     alt={item?.name ?? output.item}
                     className="h-20 w-20 object-contain"
                   />
-                  <span className="font-mono bg-card/90 px-1.5 text-3xs text-foreground">
-                    ×{formatAmount(output.amount)}
-                    {output.chance !== null && ` · ${formatChance(output.chance)}`}
-                  </span>
                 </button>
               );
             })
@@ -155,7 +150,7 @@ export function RecipeDetailBody({
 
       <Section title="INPUTS // 工艺输入">
         {recipe.inputs.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1">
             {recipe.inputs.map((input) => (
               <ItemChip
                 key={input.item}
@@ -175,7 +170,7 @@ export function RecipeDetailBody({
 
       {recipe.activation_inputs.length > 0 && (
         <Section title="ACTIVATION // 激活消耗">
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1">
             {recipe.activation_inputs.map((input) => (
               <ItemChip
                 key={input.item}
@@ -193,26 +188,12 @@ export function RecipeDetailBody({
       )}
 
       <Section title="OUTPUTS // 工艺产出">
-        {outputs.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5">
-            {outputs.map((output, index) => (
-              <div key={`${output.item}-${index}`} className="inline-flex items-center gap-1">
-                {output.chance !== null && (
-                  <span className="font-mono text-3xs text-muted-foreground">
-                    {formatChance(output.chance)}
-                  </span>
-                )}
-                <ItemChip
-                  itemId={output.item}
-                  item={itemMap.get(output.item)}
-                  amount={output.amount}
-                  perMin={amountPerMin(recipe, output.amount)}
-                  tone="output"
-                  onPick={onPickItem}
-                />
-              </div>
-            ))}
-          </div>
+        {recipe.outputs.length > 0 ? (
+          <RecipeOutcomeList
+            recipe={recipe}
+            itemMap={itemMap}
+            onPickItem={onPickItem}
+          />
         ) : (
           <p className="text-3xs text-muted-foreground">无物品产出</p>
         )}
@@ -230,7 +211,7 @@ export function RecipeDetailBody({
       )}
 
       <Section title="BUILDINGS // 可执行设备">
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-1">
           {recipe.buildings.map((buildingId) => (
             <BuildingChip
               key={buildingId}

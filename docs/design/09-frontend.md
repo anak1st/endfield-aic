@@ -19,7 +19,7 @@
 | `/plan` | `PlanPage`：配方分析工作台（目标输入、四张表与依赖树） |
 | `/settings` | `SettingsPage`：随包数据状态与覆盖恢复、运行概览 |
 
-`web/src/shell/Shell.tsx` 是整个 SPA 的壳：无全局顶栏，承载 `Outlet`、全局 `EntityDialog`、`MainMenuOverlay`、`ViewportGuard`，负责全站键盘/Esc 规则与覆盖层层级。**Shell 挂载后会一直维持一条实时 WebSocket 连接并加载存档摘要**，切换功能页不重复握手；卸载时断开。
+`web/src/shell/Shell.tsx` 是整个 SPA 的壳：无全局顶栏，承载 `Outlet`、全局 `EntityDialog`、`MainMenuOverlay`，负责全站键盘/Esc 规则与覆盖层层级。**Shell 挂载后会一直维持一条实时 WebSocket 连接并加载存档摘要**，切换功能页不重复握手；卸载时断开。
 
 页面返回用 React Router 导航；`usePageBack` 目前依据全局 `entryOrigin`（由菜单进入时设置）决定返回主舞台还是重新打开菜单，这是后续计划改为 `location.state` 的待收口处。
 
