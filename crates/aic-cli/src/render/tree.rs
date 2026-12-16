@@ -25,7 +25,13 @@ pub fn render_plan_tree(result: &PlanResult, ascii: bool) -> String {
     // 1. 统一多列对齐依赖树（目标树 + 环境维持 + 下方共享中间产物独立树）
     out.push_str("【依赖树】\n");
     let mut table = ColumnTable::new(
-        &["依赖链路", "速率/min", "物流折算", "选用配方", "设备与台数"],
+        &[
+            "依赖链路",
+            "速率/min",
+            "物流折算",
+            "选用配方",
+            "设备 / 阵列用量",
+        ],
         &[
             Align::Left,
             Align::Right,
@@ -164,9 +170,9 @@ fn render_summary_tables(result: &PlanResult) -> String {
                 "过阵物料",
                 "净产出/min",
                 "过阵总速/min",
-                "连续带数",
+                "直穿格 / 连续带",
                 "整带数",
-                "最少5x5片",
+                "最少5x5区",
                 "所需投影",
             ],
             &[
@@ -188,10 +194,14 @@ fn render_summary_tables(result: &PlanResult) -> String {
                     format!("{} -> {}", it.input_name, it.output_name),
                     fmt_num(it.net_output_per_min),
                     fmt_num(it.gross_belt_rate_per_min),
-                    format!("{} 带", fmt_num(it.continuous_belts)),
+                    format!(
+                        "{} 格 / {} 带",
+                        fmt_num(it.exact_cells),
+                        fmt_num(it.continuous_belts)
+                    ),
                     format!("{} 带", it.discrete_belts),
-                    format!("{} 片", lane.min_zones),
-                    format!("{} 片", lane.projections),
+                    format!("{} 区", lane.min_zones),
+                    format!("{} 投影", lane.projections),
                 ]);
             } else {
                 for it in &lane.items {
@@ -200,7 +210,11 @@ fn render_summary_tables(result: &PlanResult) -> String {
                         format!("{} -> {}", it.input_name, it.output_name),
                         fmt_num(it.net_output_per_min),
                         fmt_num(it.gross_belt_rate_per_min),
-                        format!("{} 带", fmt_num(it.continuous_belts)),
+                        format!(
+                            "{} 格 / {} 带",
+                            fmt_num(it.exact_cells),
+                            fmt_num(it.continuous_belts)
+                        ),
                         format!("{} 带", it.discrete_belts),
                         "-".to_string(),
                         "-".to_string(),
@@ -211,10 +225,14 @@ fn render_summary_tables(result: &PlanResult) -> String {
                     "小计".to_string(),
                     fmt_num(lane.net_output_per_min),
                     fmt_num(lane.gross_belt_rate_per_min),
-                    format!("{} 带", fmt_num(lane.continuous_belts)),
+                    format!(
+                        "{} 格 / {} 带",
+                        fmt_num(lane.exact_cells),
+                        fmt_num(lane.continuous_belts)
+                    ),
                     format!("{} 带", lane.discrete_belts),
-                    format!("{} 片", lane.min_zones),
-                    format!("{} 片", lane.projections),
+                    format!("{} 区", lane.min_zones),
+                    format!("{} 投影", lane.projections),
                 ]);
             }
         }
@@ -362,31 +380,15 @@ fn push_tree_rows(
     };
 
     let mut building_str = if !node.combined_recipes.is_empty() {
-        // 同一建筑在组合内出现多条成员配方时合并台数展示，保持首次出现顺序。
-        let mut grouped: Vec<(&str, f64)> = Vec::new();
-        for p in &node.combined_recipes {
-            if let Some((_, total)) = grouped
-                .iter_mut()
-                .find(|(name, _)| *name == p.building_name)
-            {
-                *total += p.machines;
-            } else {
-                grouped.push((p.building_name.as_str(), p.machines));
-            }
-        }
-        grouped
-            .into_iter()
-            .map(|(name, m)| format!("{name} x{}", fmt_num(m)))
+        node.combined_recipes
+            .iter()
+            .map(|part| workload_label(&part.building_name, &part.workload))
             .collect::<Vec<_>>()
             .join(" + ")
     } else {
-        let is_formation = node
-            .recipe
-            .is_some_and(|rid| aic_data::CATALOG.recipe(rid).kind.is_formation());
-        match (&node.building_name, node.machines) {
-            (Some(b), Some(m)) if is_formation => format!("{b} · {} 带", fmt_num(m / 5.0)),
-            (Some(b), Some(m)) => format!("{b} x{}", fmt_num(m)),
-            (Some(b), None) => b.clone(),
+        match (&node.building_name, &node.workload) {
+            (Some(building), Some(workload)) => workload_label(building, workload),
+            (Some(building), None) => building.clone(),
             _ => "-".to_string(),
         }
     };
@@ -455,6 +457,19 @@ fn render_header_targets(result: &PlanResult) -> String {
 }
 
 /// 紧凑数字格式化（整数省略 `.00`，小数保留最多两位并去尾零）。
+/// 将实体设备用量或阵列用量格式化为便于终端阅读的标签。
+fn workload_label(name: &str, workload: &aic_planner::RecipeWorkload) -> String {
+    match workload {
+        aic_planner::RecipeWorkload::Equipment { exact_machines, .. } => {
+            format!("{name} x{}", fmt_num(*exact_machines))
+        }
+        aic_planner::RecipeWorkload::Array {
+            exact_cells,
+            full_belts,
+        } => format!("{name} · {} 带（{} 格）", full_belts, fmt_num(*exact_cells)),
+    }
+}
+
 fn fmt_num(v: f64) -> String {
     if (v - v.round()).abs() < 1e-4 {
         format!("{}", v.round() as i64)

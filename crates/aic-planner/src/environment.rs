@@ -1,7 +1,7 @@
 //! 终末地特有附加机制核算器：固定激活消耗与区域覆盖环境设备。
 //!
 //! 统一基于 `aic-data` 的通用元数据（`RecipeDef::activation_inputs`、
-//! `RecipeDef::environment`、`BuildingDef::ranges` 与 `BuildingRole::EnvironmentEmitter`）进行核算，
+//! `RecipeDef::environment` 与环境域能力表）进行核算，
 //! 不针对特定配方写死特判。
 
 use std::collections::BTreeMap;
@@ -12,19 +12,9 @@ use aic_data::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::formation::{FormationLaneSummary, build_formation_lanes};
 use crate::request::EffectiveRules;
-
-/// 浮点取整容差，防止 `1.000000000001` 误向上取整为 `2`。
-pub(crate) const CEIL_EPS: f64 = 1e-9;
-
-/// 安全的向上取整台数计算。
-pub(crate) fn safe_ceil(value: f64) -> u32 {
-    if value <= CEIL_EPS {
-        0
-    } else {
-        (value - CEIL_EPS).ceil().max(0.0) as u32
-    }
-}
+use crate::workload::{CEIL_EPS, safe_ceil};
 
 /// 单类环境发射设备的规划分配明细。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -67,6 +57,8 @@ pub(crate) struct AuxiliarySummary {
     pub activation_by_recipe: BTreeMap<RecipeId, Vec<(ItemId, f64)>>,
     /// 所有环境发射设备的分配列表。
     pub environment_allocations: Vec<EnvironmentAllocation>,
+    /// 生产侧阵列配方的整带、阵列区与投影核算结果。
+    pub formation_lanes: Vec<FormationLaneSummary>,
     /// 环境发射设备受地区建造上限截断后的缺口列表。
     pub environment_shortfalls: Vec<EnvironmentShortfall>,
     /// 环境维持配方对应的整数运行台数（用于并入 BOM、依赖图与树视图）。
@@ -101,49 +93,37 @@ pub(crate) fn compute_auxiliary_demands(
         summary.activation_by_recipe.insert(rid, items);
     }
 
-    // 2. 汇总各环境发射设备在不同环境域下的需求单位数：
-    //    - 常规制造设备：按 `ceil(台数) * req.units` 累加；
-    //    - 阵列原地转化（`RecipeKind::Formation`）：不同物品不混带直穿，先按单配方换算整带数，
-    //      再按单片 `5×5` 最多并行 5 条满带折算片数并乘以叠层数。
+    // 2. 先核算阵列的整带、阵列区与投影，再与常规设备的覆盖需求合并。
     let mut machine_env_units: BTreeMap<(BuildingId, EnvironmentKind), u32> = BTreeMap::new();
-    let mut formation_belts: BTreeMap<(BuildingId, EnvironmentKind), (u32, u32)> = BTreeMap::new();
+    let formation_lanes = build_formation_lanes(recipe_machines);
 
     for (&rid, &machines) in recipe_machines {
         if machines <= CEIL_EPS {
             continue;
         }
         let recipe = CATALOG.recipe(rid);
+        if recipe.kind.is_formation() {
+            continue;
+        }
         let Some(env) = recipe.environment else {
             continue;
         };
         let Some(emitter) = rules.environment_emitter(env.kind) else {
             continue;
         };
-        if recipe.kind.is_formation() {
-            let entry = formation_belts.entry((emitter, env.kind)).or_insert((0, 0));
-            // 直穿一片 5×5 区域长度 5 格 = 1 条传送带。
-            entry.0 += safe_ceil(machines / 5.0);
-            entry.1 = entry.1.max(u32::from(env.units));
-        } else {
-            let units = safe_ceil(machines) * u32::from(env.units);
-            *machine_env_units.entry((emitter, env.kind)).or_insert(0) += units;
-        }
+        let units = safe_ceil(machines) * u32::from(env.units);
+        *machine_env_units.entry((emitter, env.kind)).or_insert(0) += units;
     }
 
-    // 将阵列总整带数按单片 5×5 极限并行带宽（投影区宽度）折算为环境投影片数。
-    for ((emitter, kind), (belts, max_layers)) in formation_belts {
-        let building = CATALOG.building(emitter);
-        let lanes_per_zone = building
-            .ranges
-            .iter()
-            .find(|r| matches!(r.effect, aic_data::RangeEffect::LuminanceProjection { .. }))
-            .map(|r| u32::from(r.rect.width))
-            .unwrap_or(5)
-            .max(1);
-        let zones = belts.div_ceil(lanes_per_zone);
-        let units = zones * max_layers;
-        *machine_env_units.entry((emitter, kind)).or_insert(0) += units;
+    for lane in &formation_lanes {
+        let Some(emitter) = rules.environment_emitter(lane.environment_kind) else {
+            continue;
+        };
+        *machine_env_units
+            .entry((emitter, lane.environment_kind))
+            .or_insert(0) += lane.projections;
     }
+    summary.formation_lanes = formation_lanes;
 
     // 按发射设备聚合，分别处理单类气体散布类与双侧投影配对类（明/晦/双侧）。
     let mut by_emitter: BTreeMap<BuildingId, Vec<(EnvironmentKind, u32)>> = BTreeMap::new();

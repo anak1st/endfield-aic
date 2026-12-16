@@ -5,7 +5,7 @@
 import { useMemo, useState } from 'react';
 import type { PlanResult, TreeNode } from '@/domain/planTypes';
 import type { AnalysisTab, OptionalColumnKey } from './columns';
-import { itemMatterOf } from './format';
+import { itemMatterOf, workloadExact } from './format';
 import { BomAndFormationTable } from './BomAndFormationTable';
 import { DependencyTreeTable } from './DependencyTreeTable';
 import {
@@ -54,7 +54,7 @@ export function PlanAnalysisView({
       const la = layerByRecipe.get(a.recipe) ?? -1;
       const lb = layerByRecipe.get(b.recipe) ?? -1;
       if (la !== lb) return lb - la;
-      return b.machines - a.machines;
+      return workloadExact(b.workload) - workloadExact(a.workload);
     });
   }, [plan.recipes, plan.graph.nodes]);
 

@@ -5,6 +5,16 @@
 use crate::items::ItemId;
 use crate::recipes::{FormationPhase, FormationPhaseRule};
 
+/// 规划采用的最优阵列摆法：一片 `5×5` 区域内五条直线满带，每条穿过五格。
+pub const FORMATION_ZONE_SIDE: u8 = 5;
+/// 一片阵列区可容纳的直线满带条数。
+pub const FORMATION_BELTS_PER_ZONE: u8 = FORMATION_ZONE_SIDE;
+/// 每条完整直穿带占用的格数。
+pub const FORMATION_CELLS_PER_BELT: u8 = FORMATION_ZONE_SIDE;
+/// 一片阵列区的直穿总格数（五条带各占五格）。
+pub const FORMATION_CELLS_PER_ZONE: u16 =
+    FORMATION_BELTS_PER_ZONE as u16 * FORMATION_CELLS_PER_BELT as u16;
+
 /// 4 阶明/晦阵列 1~4 层转化百分比。
 const RATIOS_LIGHT_DARK: &[u8] = &[20, 40, 60, 100];
 /// 平衡阵列 1~2 层转化百分比。

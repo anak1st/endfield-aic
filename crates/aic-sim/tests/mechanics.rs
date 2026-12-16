@@ -1253,7 +1253,7 @@ fn activation_port_burns_30_per_min_unthrottled_and_6_per_min_throttled() {
     );
 }
 
-/// 回归测试：辉铜气随机分支模式按 50% 清型×2 / 50% 浊型×2 产出，同种子断点续跑逐拍完全一致。
+/// 回归测试：默认即按真实 50% 清型×2 / 50% 浊型×2 产出，同种子断点续跑逐拍完全一致。
 #[test]
 fn stochastic_bright_cuprium_gas_branches_and_checkpoint_determinism() {
     use aic_sim::RegionSave;
@@ -1302,7 +1302,6 @@ fn stochastic_bright_cuprium_gas_branches_and_checkpoint_determinism() {
             duration_secs: 600,
             warmup_secs: 0,
             power_mode: PowerMode::Infinite,
-            stochastic_seed: Some(42),
             ..SimOptions::default()
         })
         .expect("随机分支连续仿真应成功");

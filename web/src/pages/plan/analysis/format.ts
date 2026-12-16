@@ -7,11 +7,18 @@ import {
   ITEM_MAP,
   PIPE_CAPACITY_PER_MIN,
 } from '@/domain/catalogData';
-import type { PlanItemMatter } from '@/domain/planTypes';
+import type { PlanItemMatter, RecipeWorkload } from '@/domain/planTypes';
 
 export function formatQuantity(v: number): string {
   if (Math.abs(v - Math.round(v)) < 0.01) return String(Math.round(v));
   return v.toFixed(v < 10 ? 2 : 1);
+}
+
+/** 排序或展示用的理论用量：设备看台数，阵列看直穿格数。 */
+export function workloadExact(workload: RecipeWorkload): number {
+  return workload.kind === 'equipment'
+    ? workload.exact_machines
+    : workload.exact_cells;
 }
 
 export function formatLogisticsLines(

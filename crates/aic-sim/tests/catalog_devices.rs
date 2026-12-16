@@ -10,11 +10,13 @@ mod common;
 use std::sync::Arc;
 
 use aic_data::{
-    BuildingId, BuildingMode, BuildingRole, CATALOG, ItemId, PortFlow, PortKind, RegionId,
+    BuildingId, BuildingMode, BuildingRole, CATALOG, ItemId, PortFlow, PortKind, RecipeId, RegionId,
 };
 use aic_sim::compiler::{CompiledRegion, DeviceBehavior, region_compile};
 use aic_sim::world::{ActiveChannel, SlotLimit};
-use aic_sim::{BaseFactory, BuildingPlacement, PowerMode, SimOptions, SimWorld};
+use aic_sim::{
+    BaseFactory, BuildingPlacement, DEFAULT_STOCHASTIC_SEED, PowerMode, SimOptions, SimWorld,
+};
 use common::placement;
 
 /// 测试设备统一放在武陵城基地中部，周围留足最大 27×3 底座的展开空间。
@@ -304,6 +306,78 @@ fn every_candidate_recipe_settles_its_products() {
     assert!(
         checked_recipes > 0,
         "全量设备候选配方的结算路径应有实际覆盖"
+    );
+}
+
+/// 校验水、气体与概率设备的代表性配方已经挂到正确设备和模式上。
+#[test]
+fn water_gas_and_probability_device_families_are_wired() {
+    let machine_cases = [
+        (
+            BuildingId::WaterPurifierNode,
+            BuildingMode::Liquid,
+            RecipeId::PurifySewageAtNode,
+        ),
+        (
+            BuildingId::GasReactor,
+            BuildingMode::Gas,
+            RecipeId::ReactBrightCupriumGas,
+        ),
+        (
+            BuildingId::TransmutingUnitSolidGas,
+            BuildingMode::Solid,
+            RecipeId::XiraniteFromXiragen,
+        ),
+        (
+            BuildingId::TransmutingUnitFluidGas,
+            BuildingMode::Gas,
+            RecipeId::TransmuteAcridgenFromAcid,
+        ),
+    ];
+    for (kind, mode, recipe_id) in machine_cases {
+        let compiled = compile_device(kind, mode);
+        let DeviceBehavior::Machine {
+            candidate_recipes, ..
+        } = &compiled.devices[0].behavior
+        else {
+            panic!("{kind:?}/{mode:?} 应编译为受配方驱动的 Machine");
+        };
+        assert!(
+            candidate_recipes.contains(&recipe_id),
+            "{kind:?}/{mode:?} 的候选配方应包含 {recipe_id:?}"
+        );
+        let recipe = CATALOG.recipe(recipe_id);
+        assert!(recipe.buildings.contains(&kind));
+        assert_eq!(recipe.building_mode, Some(mode));
+    }
+
+    // 水泵是 Extractor 行为，配方由供水能力与建筑模式决定。
+    for (kind, recipe_id) in [
+        (BuildingId::PumpFluid, RecipeId::PumpCleanWater),
+        (BuildingId::PumpAcidMk2, RecipeId::PumpPrecipitationAcid),
+    ] {
+        let recipe = CATALOG.recipe(recipe_id);
+        assert!(recipe.buildings.contains(&kind));
+        assert_eq!(recipe.building_mode, Some(BuildingMode::Liquid));
+        assert_eq!(
+            CATALOG.building(kind).role,
+            BuildingRole::Extractor,
+            "{kind:?} 应为采集类设备"
+        );
+    }
+
+    let probability = CATALOG.recipe(RecipeId::ReactBrightCupriumGas);
+    assert_eq!(probability.output_branches.len(), 2);
+    assert!(
+        probability
+            .output_branches
+            .iter()
+            .all(|branch| branch.weight > 0)
+    );
+    assert_eq!(
+        SimOptions::default().stochastic_seed,
+        Some(DEFAULT_STOCHASTIC_SEED),
+        "未显式指定种子时也应默认启用真实概率分支"
     );
 }
 

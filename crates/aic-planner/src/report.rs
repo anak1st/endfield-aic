@@ -3,15 +3,16 @@
 use std::collections::BTreeMap;
 
 use aic_data::{
-    BELT_CAPACITY_PER_MIN, BuildingId, CATALOG, ItemCategory, ItemId, ItemMatter, RecipeId,
-    RecipeKind, RegionId,
+    BuildingId, CATALOG, ItemCategory, ItemId, ItemMatter, RecipeId, RecipeKind, RegionId,
 };
 use serde::{Deserialize, Serialize};
 
-use crate::environment::{EnvironmentAllocation, safe_ceil};
+use crate::environment::EnvironmentAllocation;
+pub use crate::formation::{FormationItemLane, FormationLaneSummary};
 use crate::graph::{DependencyGraph, TreeNode};
 use crate::request::{EffectiveRules, PlanTarget};
 use crate::resolver::SolvedFlows;
+use crate::workload::RecipeWorkload;
 
 const EPS: f64 = 1e-9;
 
@@ -28,10 +29,8 @@ pub struct RecipeSummary {
     pub building: BuildingId,
     /// 建筑中文名。
     pub building_name: String,
-    /// 精确理论台数。
-    pub machines: f64,
-    /// 向上取整实际台数。
-    pub actual_machines: u32,
+    /// 配方用量：实体设备按台数，阵列按直穿格数与整带数。
+    pub workload: RecipeWorkload,
     /// 总净工艺输入列表（物品、每分钟速率）。
     pub inputs: Vec<(ItemId, f64)>,
     /// 总净产出列表（物品、每分钟速率）。
@@ -61,50 +60,6 @@ pub struct BuildingBomEntry {
     pub region_limit: Option<u32>,
     /// 是否触发或达到上限。
     pub at_or_over_limit: bool,
-}
-
-/// 单个物品在明晦阵列上的直穿过带明细。
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct FormationItemLane {
-    /// 过阵原料物品标识。
-    pub input_item: ItemId,
-    /// 过阵原料中文名。
-    pub input_name: String,
-    /// 转化产出物品标识。
-    pub output_item: ItemId,
-    /// 转化产出中文名。
-    pub output_name: String,
-    /// 净产出速率（个/分钟）。
-    pub net_output_per_min: f64,
-    /// 含自返料在内的过阵传送带总流量（个/分钟）。
-    pub gross_belt_rate_per_min: f64,
-    /// 理论连续过阵带数（按传送带满载速率折算）。
-    pub continuous_belts: f64,
-    /// 该物品不混带所需的整带条数。
-    pub discrete_belts: u32,
-}
-
-/// 明晦阵列直穿过带与投影理论下限单类汇总。
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct FormationLaneSummary {
-    /// 阵列类型标识。
-    pub building: BuildingId,
-    /// 阵列中文名。
-    pub building_name: String,
-    /// 该阵列上按物品拆分的过带明细。
-    pub items: Vec<FormationItemLane>,
-    /// 净产出速率合计（个/分钟）。
-    pub net_output_per_min: f64,
-    /// 含自返料在内的过阵传送带总流量合计（个/分钟）。
-    pub gross_belt_rate_per_min: f64,
-    /// 理论连续过阵带数合计（按传送带满载速率折算）。
-    pub continuous_belts: f64,
-    /// 按单物品不混带分别向上取整后的整带条数合计。
-    pub discrete_belts: u32,
-    /// 按单片 `5×5` 直穿最多 5 条满带折算的理论最少片数。
-    pub min_zones: u32,
-    /// 该类阵列所需的总投影片数。
-    pub projections: u32,
 }
 
 /// 源头自然资源消耗与地区上限占比。
@@ -280,8 +235,6 @@ pub(crate) fn build_report(
         } else {
             r.default_building()
         };
-        let actual_machines = safe_ceil(machines);
-
         let inputs: Vec<(ItemId, f64)> = r
             .inputs
             .iter()
@@ -311,8 +264,7 @@ pub(crate) fn build_report(
             kind: r.kind,
             building: b,
             building_name: CATALOG.building(b).name.to_string(),
-            machines,
-            actual_machines,
+            workload: RecipeWorkload::from_recipe(r, machines),
             inputs,
             outputs,
             primary_output: r.primary_output(),
@@ -400,61 +352,19 @@ pub(crate) fn build_report(
     // 按角色分组（最终产物 → 中间产物 → 源头资源 → 副产盈余），同组保持 ItemId 任务引入顺序。
     items.sort_by_key(|entry| (entry.role, entry.item));
 
-    // 2. 分别汇总真实建造设备清单与明晦阵列直穿过带（阵列为传送带区域，不计入实体设备台数）。
+    // 2. 阵列用量由附加机制核算时统一得出；这里只汇总真实建造设备清单。
+    let formation_lanes = solved.auxiliary.formation_lanes.clone();
     let mut bom_map: BTreeMap<BuildingId, (f64, u32)> = BTreeMap::new();
-    let mut formation_map: BTreeMap<BuildingId, (Vec<FormationItemLane>, u32)> = BTreeMap::new();
     for rs in &recipes {
-        if rs.kind.is_formation() {
-            let r = CATALOG.recipe(rs.recipe);
-            let input_item = r.inputs.first().map(|i| i.item).unwrap_or(ItemId::Xiranite);
-            let output_item = r.primary_output().unwrap_or(input_item);
-            let net_out: f64 = rs.outputs.iter().map(|(_, rate)| *rate).sum();
-            let gross_rate = rs.machines * r.input_rate_per_min(input_item);
-            let continuous_belts = gross_rate / BELT_CAPACITY_PER_MIN;
-            let discrete_belts = safe_ceil(continuous_belts);
-            let layers = r.environment.map_or(1, |e| u32::from(e.units));
-
-            let entry = formation_map
-                .entry(rs.building)
-                .or_insert_with(|| (Vec::new(), 0));
-            entry.0.push(FormationItemLane {
-                input_item,
-                input_name: CATALOG.item(input_item).name.to_string(),
-                output_item,
-                output_name: CATALOG.item(output_item).name.to_string(),
-                net_output_per_min: net_out,
-                gross_belt_rate_per_min: gross_rate,
-                continuous_belts,
-                discrete_belts,
-            });
-            entry.1 = entry.1.max(layers);
-        } else {
+        if let RecipeWorkload::Equipment {
+            exact_machines,
+            actual_machines,
+        } = rs.workload
+        {
             let entry = bom_map.entry(rs.building).or_insert((0.0, 0));
-            entry.0 += rs.machines;
-            entry.1 += rs.actual_machines;
+            entry.0 += exact_machines;
+            entry.1 += actual_machines;
         }
-    }
-
-    let mut formation_lanes = Vec::new();
-    for (building, (mut lane_items, layers)) in formation_map {
-        lane_items.sort_by_key(|it| (it.input_item, it.output_item));
-        let net_output_per_min: f64 = lane_items.iter().map(|it| it.net_output_per_min).sum();
-        let gross_belt_rate_per_min: f64 =
-            lane_items.iter().map(|it| it.gross_belt_rate_per_min).sum();
-        let continuous_belts = gross_belt_rate_per_min / BELT_CAPACITY_PER_MIN;
-        let discrete_belts: u32 = lane_items.iter().map(|it| it.discrete_belts).sum();
-        let min_zones = discrete_belts.div_ceil(5);
-        formation_lanes.push(FormationLaneSummary {
-            building,
-            building_name: CATALOG.building(building).name.to_string(),
-            items: lane_items,
-            net_output_per_min,
-            gross_belt_rate_per_min,
-            continuous_belts,
-            discrete_belts,
-            min_zones,
-            projections: min_zones * layers,
-        });
     }
 
     let mut bom = Vec::new();

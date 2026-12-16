@@ -274,8 +274,9 @@ fn settle_stash(world: &mut SimWorld, meter: Meter) {
 ///
 /// 结算步骤：
 /// 1. 统计当前激活中贡献者的明/晦叠层数，确定生效相位（纯明、纯晦或明晦平衡）及转化比例；
-/// 2. 扫描落入投影区的全部传送带格槽，筛选出可转化的候选格；
-/// 3. 通过确定性百分比累加器计算本周期精准转化配额，并按随周期滚动的均匀步长就地替换物品。
+/// 2. 把投影区内所有已铺传送带格（含空槽和无法转化的物品）作为选格范围；
+/// 3. 通过确定性百分比累加器计算本周期精准选格配额，选中的空格或不可转化格仍占用名额；
+/// 4. 按随周期滚动的均匀步长就地替换选中格中的可转化物品。
 fn settle_formation(world: &mut SimWorld, meter: Meter) {
     for (zone_idx, zone) in world.compiled.formations.iter().enumerate() {
         let mut light_layers = 0usize;
@@ -308,27 +309,25 @@ fn settle_formation(world: &mut SimWorld, meter: Meter) {
             continue;
         }
 
-        let mut candidates = Vec::new();
-        for &cell_idx in &zone.belt_cells {
-            if let Some(it) = world.cells[cell_idx].item
-                && rule.convert(it).is_some()
-            {
-                candidates.push(cell_idx);
-            }
-        }
-        if candidates.is_empty() {
+        let belt_cells = &zone.belt_cells;
+        if belt_cells.is_empty() {
             continue;
         }
 
-        let total = world.formation_accum[zone_idx] + (candidates.len() as u64) * ratio_pct;
-        let quota = (total / 100).min(candidates.len() as u64) as usize;
+        // 选格范围是投影区内所有传送带格，不先剔除空格或无法转化的物品；
+        // 因而用户把传送带弯折铺得稀疏时，被选中的无效格同样消耗名额。
+        let total = world.formation_accum[zone_idx] + (belt_cells.len() as u64) * ratio_pct;
+        let quota = (total / 100).min(belt_cells.len() as u64) as usize;
         world.formation_accum[zone_idx] = total % 100;
+        if quota == 0 {
+            continue;
+        }
 
-        let len = candidates.len();
+        let len = belt_cells.len();
         let phase_offset = (world.tick / period_ticks) as usize;
         for k in 0..quota {
             let pick = (k * len / quota + phase_offset) % len;
-            let cell_idx = candidates[pick];
+            let cell_idx = belt_cells[pick];
             let Some(old) = world.cells[cell_idx].item else {
                 continue;
             };
@@ -351,5 +350,118 @@ fn settle_formation(world: &mut SimWorld, meter: Meter) {
                 },
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+    use std::sync::Arc;
+
+    use aic_data::{
+        BuildingId, CATALOG, Direction, EnvironmentEmission, ItemId, ProjectionKind, RegionId,
+    };
+
+    use crate::factory::BuildingPlacement;
+    use crate::{BaseFactory, PathSegment, PowerMode, SimOptions, SimWorld, region_compile};
+
+    fn forge_at(pos: [u16; 2]) -> BuildingPlacement {
+        BuildingPlacement {
+            kind: BuildingId::ForgeOfLuminance,
+            pos,
+            rot: 0,
+            mode: None,
+            item: None,
+            rate: None,
+            limit: None,
+            disabled: false,
+            storage_mode: false,
+            initial_items: BTreeMap::new(),
+            projections: vec![ProjectionKind::Light],
+            auto_clear: false,
+            outputs: BTreeMap::new(),
+            source: None,
+            sink: false,
+        }
+    }
+
+    fn belt(points: Vec<[u16; 2]>) -> PathSegment {
+        PathSegment {
+            dir_in: Direction::West,
+            dir_out: Direction::East,
+            pts: points,
+        }
+    }
+
+    fn world_after_nineteen_ticks(belts: Vec<PathSegment>) -> SimWorld {
+        let base = CATALOG
+            .base(RegionId::Wuling, "city")
+            .expect("武陵城基地应存在");
+        let factory = BaseFactory {
+            buildings: vec![forge_at([2, 2])],
+            belts,
+            ..BaseFactory::default()
+        };
+        let compiled =
+            region_compile(RegionId::Wuling, &[(base, &factory)]).expect("阵列布局应能编译");
+        let mut world = SimWorld::new(
+            Arc::new(compiled),
+            SimOptions {
+                power_mode: PowerMode::Infinite,
+                stop_on_blackout: false,
+                ..SimOptions::default()
+            },
+        );
+        for _ in 0..19 {
+            assert!(world.step());
+        }
+        let forge = world
+            .compiled()
+            .devices
+            .iter()
+            .position(|device| device.kind == BuildingId::ForgeOfLuminance)
+            .expect("应存在单侧明晦炉");
+        world.devices[forge].activation_channels = vec![20];
+        world.devices[forge].active_emission = Some(EnvironmentEmission::LuminanceProjection);
+        world
+    }
+
+    #[test]
+    fn arbitrary_bent_belt_cells_are_supported() {
+        // 东侧投影片内的 U 形传送带与普通直线传送带没有行为区别，7 个带格都应进入阵列选区。
+        let world =
+            world_after_nineteen_ticks(vec![belt(vec![[11, 2], [13, 2], [13, 4], [11, 4]])]);
+        let zones = &world.compiled().formations;
+        assert_eq!(zones.len(), 1);
+        assert_eq!(zones[0].belt_cells.len(), 7, "弯折路径的 7 格都应被收集");
+
+        let cells = zones[0].belt_cells.clone();
+        let mut world = world;
+        for &cell in &cells {
+            world.cells[cell].item = Some(ItemId::Xiranite);
+        }
+        let before = world.metrics().produced[ItemId::Luminarite.index()];
+        assert!(world.step());
+        let converted = world.metrics().produced[ItemId::Luminarite.index()] - before;
+        assert_eq!(converted, 1, "7 格 × 20% 应只转化 1 格");
+    }
+
+    #[test]
+    fn empty_selected_cells_consume_the_conversion_quota() {
+        let world =
+            world_after_nineteen_ticks(vec![belt(vec![[11, 2], [13, 2], [13, 4], [11, 4]])]);
+        let cells = world.compiled().formations[0].belt_cells.clone();
+        let mut world = world;
+        // 第一拍选格步长从下标 0 开始；其余 6 格都放可转化物品，但选中的空格仍占掉唯一名额。
+        for &cell in &cells[1..] {
+            world.cells[cell].item = Some(ItemId::Xiranite);
+        }
+        let before = world.metrics().produced[ItemId::Luminarite.index()];
+        assert!(world.step());
+        assert_eq!(
+            world.metrics().produced[ItemId::Luminarite.index()] - before,
+            0,
+            "选中空格后不应再补抽其他可转化格"
+        );
     }
 }

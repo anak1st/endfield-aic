@@ -10,9 +10,9 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use aic_data::{BuildingId, CATALOG, ItemId, ItemMatter, RecipeId, RecipeKind};
 use serde::{Deserialize, Serialize};
 
-use crate::environment::safe_ceil;
 use crate::request::{EffectiveRules, ProcessId};
 use crate::resolver::SolvedFlows;
+use crate::workload::RecipeWorkload;
 
 const EPS: f64 = 1e-9;
 
@@ -49,10 +49,8 @@ pub struct GraphNode {
     pub recipe: Option<RecipeId>,
     /// 对应默认执行建筑标识。
     pub building: Option<BuildingId>,
-    /// 精确理论运行台数。
-    pub machines: f64,
-    /// 向上取整后的实际建造台数。
-    pub actual_machines: u32,
+    /// 配方用量：实体设备按台数，阵列按直穿格数与整带数；非配方节点为空。
+    pub workload: Option<RecipeWorkload>,
     /// 拓扑分层深度（源头采集为 0，逐层向成品递增）。
     pub topo_layer: usize,
 }
@@ -144,8 +142,8 @@ pub struct TreeRecipePart {
     pub building: BuildingId,
     /// 建筑中文名。
     pub building_name: String,
-    /// 该成员配方在本节点分摊的理论台数。
-    pub machines: f64,
+    /// 该成员配方在本节点分摊的用量。
+    pub workload: RecipeWorkload,
 }
 
 /// 面向无框线多列依赖树渲染的树节点。
@@ -169,8 +167,8 @@ pub struct TreeNode {
     pub building: Option<BuildingId>,
     /// 建筑中文名。
     pub building_name: Option<String>,
-    /// 原子配方分摊的理论设备台数。
-    pub machines: Option<f64>,
+    /// 原子配方分摊的用量：实体设备台数或阵列直穿格数。
+    pub workload: Option<RecipeWorkload>,
     /// 组合配方节点包含的成员原子配方与台数明细（原子配方节点为空）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub combined_recipes: Vec<TreeRecipePart>,
@@ -208,8 +206,7 @@ pub(crate) fn build_graph(solved: &SolvedFlows) -> DependencyGraph {
             kind,
             recipe: Some(rid),
             building: Some(building),
-            machines,
-            actual_machines: safe_ceil(machines),
+            workload: Some(RecipeWorkload::from_recipe(recipe, machines)),
             topo_layer: 0,
         });
         recipe_to_node.insert(rid, id);
@@ -235,8 +232,7 @@ pub(crate) fn build_graph(solved: &SolvedFlows) -> DependencyGraph {
             kind,
             recipe: None,
             building: None,
-            machines: 0.0,
-            actual_machines: 0,
+            workload: None,
             topo_layer: 0,
         });
         external_to_node.insert(item, id);
@@ -516,7 +512,10 @@ pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> Vec<Tr
                 recipe_name: Some(alloc.maintenance_recipe_name.clone()),
                 building: Some(alloc.emitter),
                 building_name: Some(alloc.emitter_name.clone()),
-                machines: Some(f64::from(alloc.emitter_count)),
+                workload: Some(RecipeWorkload::from_recipe(
+                    CATALOG.recipe(alloc.maintenance_recipe),
+                    f64::from(alloc.emitter_count),
+                )),
                 combined_recipes: Vec::new(),
                 tag: TreeFoldTag::None,
                 note: Some("环境维持".to_string()),
@@ -533,7 +532,7 @@ pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> Vec<Tr
             recipe_name: None,
             building: None,
             building_name: None,
-            machines: None,
+            workload: None,
             combined_recipes: Vec::new(),
             tag: TreeFoldTag::None,
             note: None,
@@ -604,7 +603,7 @@ fn expand_item_node(
             recipe_name: None,
             building: None,
             building_name: None,
-            machines: None,
+            workload: None,
             combined_recipes: Vec::new(),
             tag: TreeFoldTag::CycleRef,
             note: Some("闭环回流".to_string()),
@@ -624,7 +623,7 @@ fn expand_item_node(
             recipe_name: None,
             building: None,
             building_name: None,
-            machines: None,
+            workload: None,
             combined_recipes: Vec::new(),
             tag: TreeFoldTag::SharedRef,
             note: Some("见下".to_string()),
@@ -663,7 +662,7 @@ fn expand_item_node(
             recipe_name: None,
             building: None,
             building_name: None,
-            machines: None,
+            workload: None,
             combined_recipes: Vec::new(),
             tag: TreeFoldTag::SharedRef,
             note: Some("见上".to_string()),
@@ -700,7 +699,7 @@ fn expand_item_node(
             ),
             building: None,
             building_name: None,
-            machines: None,
+            workload: None,
             combined_recipes: Vec::new(),
             tag: if is_ext {
                 TreeFoldTag::None
@@ -723,7 +722,7 @@ fn expand_item_node(
             recipe_name: Some("副产物抵扣".to_string()),
             building: None,
             building_name: None,
-            machines: None,
+            workload: None,
             combined_recipes: Vec::new(),
             tag: TreeFoldTag::None,
             note: None,
@@ -776,7 +775,7 @@ fn expand_item_node(
             recipe_name: Some("副产物抵扣".to_string()),
             building: None,
             building_name: None,
-            machines: None,
+            workload: None,
             combined_recipes: Vec::new(),
             tag: TreeFoldTag::None,
             note: None,
@@ -816,7 +815,7 @@ fn expand_item_node(
             recipe_name: Some("外部直供".to_string()),
             building: None,
             building_name: None,
-            machines: None,
+            workload: None,
             combined_recipes: Vec::new(),
             tag: TreeFoldTag::None,
             note: None,
@@ -843,7 +842,7 @@ fn expand_item_node(
             ),
             building: None,
             building_name: None,
-            machines: None,
+            workload: None,
             combined_recipes: Vec::new(),
             tag: TreeFoldTag::Unmet,
             note: Some(
@@ -870,7 +869,7 @@ fn expand_item_node(
         recipe_name: Some("多路线合并".to_string()),
         building: None,
         building_name: None,
-        machines: None,
+        workload: None,
         combined_recipes: Vec::new(),
         tag: TreeFoldTag::None,
         note: None,
@@ -920,7 +919,7 @@ fn build_process_tree_node(
         .iter()
         .find(|t| t.item == item && t.process == *pid);
 
-    let (recipe, building, building_name, machines, combined_recipes, self_ret_note) = match pid {
+    let (recipe, building, building_name, workload, combined_recipes, self_ret_note) = match pid {
         ProcessId::Atomic(rid) => {
             let r = CATALOG.recipe(*rid);
             let b = r.default_building();
@@ -928,7 +927,7 @@ fn build_process_tree_node(
                 Some(*rid),
                 Some(b),
                 Some(CATALOG.building(b).name.to_string()),
-                Some(branch_scale),
+                Some(RecipeWorkload::from_recipe(r, branch_scale)),
                 Vec::new(),
                 self_return_note(r),
             )
@@ -945,7 +944,7 @@ fn build_process_tree_node(
                         recipe_name: r.name.to_string(),
                         building: b,
                         building_name: CATALOG.building(b).name.to_string(),
-                        machines: branch_scale * ratio,
+                        workload: RecipeWorkload::from_recipe(r, branch_scale * ratio),
                     }
                 })
                 .collect();
@@ -971,7 +970,7 @@ fn build_process_tree_node(
         recipe_name: Some(proc_def.name.clone()),
         building,
         building_name,
-        machines,
+        workload,
         combined_recipes,
         tag: if trunc.is_some() {
             TreeFoldTag::Capped

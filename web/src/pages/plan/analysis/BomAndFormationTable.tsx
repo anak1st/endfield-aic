@@ -137,10 +137,10 @@ export function BomAndFormationTable({
                 含返料带速
               </th>
               <th className={`${TH_CELL_CLASS} px-3 text-right`}>
-                理论 / 整带
+                理论格 / 整带
               </th>
               <th className={`${TH_CELL_CLASS} pl-3 pr-4 text-right`}>
-                最少片 / 投影
+                阵列区 / 投影
               </th>
             </tr>
           </thead>
@@ -208,10 +208,10 @@ export function BomAndFormationTable({
                     {formatQuantity(lane.gross_belt_rate_per_min)}
                   </td>
                   <td className="font-mono h-9 whitespace-nowrap px-3 py-0 text-right text-foreground">
-                    {formatQuantity(lane.continuous_belts)} / {lane.discrete_belts} 带
+                    {formatQuantity(lane.exact_cells)} 格 / {lane.discrete_belts} 带
                   </td>
                   <td className="font-mono h-9 whitespace-nowrap py-0 pl-3 pr-4 text-right text-foreground">
-                    {lane.min_zones} 片 · {lane.projections} 投影
+                    {lane.min_zones} 区 · {lane.projections} 投影
                   </td>
                 </tr>
               );

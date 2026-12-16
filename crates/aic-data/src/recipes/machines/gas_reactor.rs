@@ -56,7 +56,7 @@ pub const RECIPES: &[RecipeDef] = &[
             units: 1,
         }),
     },
-    // 实机为 50% 概率产出清型辉铜气 x2、50% 概率产出浊型辉铜气 x2，静态规划按期望值 1:1 建模。
+    // 实机为 50% 概率产出清型辉铜气 x2、50% 概率产出浊型辉铜气 x2；静态 outputs 仅作为规划期望值 1:1，离散仿真默认按 output_branches 掷骰。
     RecipeDef {
         id: RecipeId::ReactBrightCupriumGas,
         name: "辉铜气（50% 清/浊期望）",

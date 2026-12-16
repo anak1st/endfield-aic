@@ -11,7 +11,10 @@ pub mod priorities;
 pub mod schema;
 
 pub use composites::{COMPOSITE_RECIPES, CompositeMember, CompositeRecipeDef};
-pub use formations::{FORMATION_RULES, formation_rule};
+pub use formations::{
+    FORMATION_BELTS_PER_ZONE, FORMATION_CELLS_PER_BELT, FORMATION_CELLS_PER_ZONE, FORMATION_RULES,
+    FORMATION_ZONE_SIDE, formation_rule,
+};
 pub use id::RecipeId;
 pub use machines::RECIPE_GROUPS;
 pub use priorities::DEFAULT_PRIORITIES;

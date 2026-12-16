@@ -9,7 +9,12 @@ import { Button } from '@/ui/Button';
 import { ScrollArea } from '@/ui/ScrollArea';
 import { InlineSupplySwitcher } from './InlineSupplySwitcher';
 import { UtilizationBar } from './UtilizationBar';
-import { formatLogisticsLines, formatQuantity, itemMatterOf } from './format';
+import {
+  formatLogisticsLines,
+  formatQuantity,
+  itemMatterOf,
+  workloadExact,
+} from './format';
 import {
   DATA_ROW_CLASS,
   TABLE_CLASS,
@@ -88,7 +93,7 @@ export function RecipeSummaryTable({
                   </th>
                 )}
                 <th className={`${TH_CELL_CLASS} px-3`}>工艺 / 供给</th>
-                <th className={`${TH_CELL_CLASS} px-3`}>设备与台数</th>
+                <th className={`${TH_CELL_CLASS} px-3`}>设备 / 阵列用量</th>
                 {showUtilization && (
                   <th className={`${TH_CELL_CLASS} px-3`}>满载率</th>
                 )}
@@ -117,7 +122,9 @@ export function RecipeSummaryTable({
             bld && typeof bld.power === 'object' && 'consumer' in bld.power
               ? bld.power.consumer.demand_w
               : 0;
-          const totalPower = unitPower * rs.actual_machines;
+          const equipment =
+            rs.workload.kind === 'equipment' ? rs.workload : null;
+          const totalPower = unitPower * (equipment?.actual_machines ?? 0);
           const isTarget = primaryItemId
             ? targetItems.has(primaryItemId)
             : false;
@@ -240,10 +247,21 @@ export function RecipeSummaryTable({
                     {rs.building_name}
                   </button>
                   <span className="font-mono flex shrink-0 items-baseline gap-1 text-foreground">
-                    <span>{formatQuantity(rs.machines)}</span>
-                    <span className="text-3xs text-muted-foreground">
-                      /{rs.actual_machines}台
-                    </span>
+                    {rs.workload.kind === 'equipment' ? (
+                      <>
+                        <span>{formatQuantity(rs.workload.exact_machines)}</span>
+                        <span className="text-3xs text-muted-foreground">
+                          /{rs.workload.actual_machines}台
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span>{formatQuantity(rs.workload.exact_cells)}</span>
+                        <span className="text-3xs text-muted-foreground">
+                          格 / {rs.workload.full_belts}带
+                        </span>
+                      </>
+                    )}
                   </span>
                 </div>
               </td>
@@ -251,8 +269,12 @@ export function RecipeSummaryTable({
               {showUtilization && (
                 <td className="h-9 whitespace-nowrap py-0 pl-3 pr-4">
                   <UtilizationBar
-                    exact={rs.machines}
-                    actual={rs.actual_machines}
+                    exact={workloadExact(rs.workload)}
+                    actual={
+                      rs.workload.kind === 'equipment'
+                        ? rs.workload.actual_machines
+                        : rs.workload.full_belts * 5
+                    }
                   />
                 </td>
               )}

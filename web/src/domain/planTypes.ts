@@ -2,9 +2,22 @@
  * 后端静态产线规划接口（`POST /api/plan`）对应的 TypeScript 领域类型定义。
  */
 
-import type { RecipeKind } from '@/domain/types';
+import type { EnvironmentKind, RecipeKind } from '@/domain/types';
 
 export type PlanItemMatter = 'solid' | 'liquid' | 'gas';
+
+/** 一条配方的理论用量与可建造数量：实体设备按台数，阵列按直穿格数与整带数。 */
+export type RecipeWorkload =
+  | {
+      kind: 'equipment';
+      exact_machines: number;
+      actual_machines: number;
+    }
+  | {
+      kind: 'array';
+      exact_cells: number;
+      full_belts: number;
+    };
 
 export interface PlanTarget {
   item: string;
@@ -37,8 +50,7 @@ export interface GraphNode {
   kind: GraphNodeKind;
   recipe: string | null;
   building: string | null;
-  machines: number;
-  actual_machines: number;
+  workload: RecipeWorkload | null;
   topo_layer: number;
 }
 
@@ -78,7 +90,7 @@ export interface TreeRecipePart {
   recipe_name: string;
   building: string;
   building_name: string;
-  machines: number;
+  workload: RecipeWorkload;
 }
 
 export interface TreeNode {
@@ -91,7 +103,7 @@ export interface TreeNode {
   recipe_name: string | null;
   building: string | null;
   building_name: string | null;
-  machines: number | null;
+  workload: RecipeWorkload | null;
   combined_recipes?: TreeRecipePart[];
   tag: TreeFoldTag;
   note: string | null;
@@ -104,8 +116,7 @@ export interface RecipeSummary {
   kind: RecipeKind;
   building: string;
   building_name: string;
-  machines: number;
-  actual_machines: number;
+  workload: RecipeWorkload;
   inputs: [string, number][];
   outputs: [string, number][];
   /** 配方主产物；仅用于区分主产与副产展示。 */
@@ -131,6 +142,7 @@ export interface FormationItemLane {
   output_name: string;
   net_output_per_min: number;
   gross_belt_rate_per_min: number;
+  exact_cells: number;
   continuous_belts: number;
   discrete_belts: number;
 }
@@ -138,9 +150,12 @@ export interface FormationItemLane {
 export interface FormationLaneSummary {
   building: string;
   building_name: string;
+  environment_kind: EnvironmentKind;
+  projection_units_per_zone: number;
   items: FormationItemLane[];
   net_output_per_min: number;
   gross_belt_rate_per_min: number;
+  exact_cells: number;
   continuous_belts: number;
   discrete_belts: number;
   min_zones: number;

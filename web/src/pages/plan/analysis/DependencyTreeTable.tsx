@@ -12,7 +12,7 @@ import { BuildingIcon } from '@/ui/BuildingIcon';
 import { Button } from '@/ui/Button';
 import { ScrollArea } from '@/ui/ScrollArea';
 import { InlineSupplySwitcher } from './InlineSupplySwitcher';
-import { formatLogisticsLines, formatQuantity } from './format';
+import { formatLogisticsLines, formatQuantity, workloadExact } from './format';
 import { SectionBandLabel } from './tablePrimitives';
 import {
   SECTION_BAND_CLASS,
@@ -170,7 +170,7 @@ export function DependencyTreeTable({
                   </th>
                 )}
                 <th className={`${TH_CELL_CLASS} px-3`}>工艺 / 供给</th>
-                <th className={`${TH_CELL_CLASS} px-3`}>设备与台数</th>
+                <th className={`${TH_CELL_CLASS} px-3`}>设备 / 阵列用量</th>
                 <th
                   className={`${TH_CELL_CLASS} pl-3 pr-4 text-right`}
                   aria-label="操作"
@@ -502,11 +502,13 @@ function TreeGroupRows({
                     >
                       {node.building_name}
                     </button>
-                    {node.machines !== null && (
+                    {node.workload !== null && (
                       <span className="font-mono flex shrink-0 items-baseline gap-1 text-foreground">
-                        <span>{formatQuantity(node.machines)}</span>
+                        <span>{formatQuantity(workloadExact(node.workload))}</span>
                         <span className="text-3xs text-muted-foreground">
-                          /{Math.ceil(node.machines - 1e-9)}台
+                          {node.workload.kind === 'equipment'
+                            ? `/${node.workload.actual_machines}台`
+                            : `格 / ${node.workload.full_belts}带`}
                         </span>
                       </span>
                     )}

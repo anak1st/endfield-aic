@@ -24,6 +24,8 @@ pub const ACTIVATION_MAX_CHANNELS: usize = 5;
 pub const TICKS_PER_SEC: u64 = 2;
 /// 周期性结算边界（10 秒 = 20 ticks）。
 pub const PERIOD_10S_TICKS: u64 = 20;
+/// 默认随机分支种子：固定种子保证同一存档的仿真可复现，产出仍按权重真实掷骰。
+pub const DEFAULT_STOCHASTIC_SEED: u64 = 42;
 /// 每分钟 tick 数（60 秒 = 120 ticks）。
 pub const TICKS_PER_MIN: u64 = 120;
 /// 严格电网模式下允许冷启动等待燃料到达热能池的最大连续断电时长（10 分钟）。
@@ -67,7 +69,8 @@ pub struct SimOptions {
     pub warehouse_cap_override: Option<u64>,
     /// 额外覆盖/注入的地区总仓冷启动初始库存（合并于基地声明的 `initial_warehouse` 之上）。
     pub initial_warehouse_override: BTreeMap<ItemId, u64>,
-    /// 离散随机分支产出种子（`None` 按期望值确定性产出，`Some(seed)` 按真实概率掷骰产出）。
+    /// 随机分支产出种子；默认固定为 [`DEFAULT_STOCHASTIC_SEED`]，按真实概率掷骰。
+    /// 仅显式设为 `None` 时关闭掷骰，改按期望值确定性产出用于理论核对。
     pub stochastic_seed: Option<u64>,
     /// 严格电网下无可用热能发电或连续断电超时时是否中止仿真（批处理默认 `true`，实时游戏会话为 `false`）。
     pub stop_on_blackout: bool,
@@ -82,7 +85,7 @@ impl Default for SimOptions {
             warehouse_policy: FullWarehousePolicy::OutBeforeIn,
             warehouse_cap_override: None,
             initial_warehouse_override: BTreeMap::new(),
-            stochastic_seed: None,
+            stochastic_seed: Some(DEFAULT_STOCHASTIC_SEED),
             stop_on_blackout: true,
         }
     }

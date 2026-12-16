@@ -7,7 +7,8 @@ use std::collections::HashSet;
 
 use crate::{
     BuildingId, BuildingRole, CATALOG, ENVIRONMENT_DOMAINS, EnvironmentEmission, EnvironmentKind,
-    FORMATION_RULES, FormationPhase, GasKind, ItemId, PortFlow, RecipeBuildings, RecipeId,
+    FORMATION_BELTS_PER_ZONE, FORMATION_CELLS_PER_BELT, FORMATION_CELLS_PER_ZONE, FORMATION_RULES,
+    FORMATION_ZONE_SIDE, FormationPhase, GasKind, ItemId, PortFlow, RecipeBuildings, RecipeId,
     RecipeKind, RegionId, WarehouseBusSpec, buildings, environment_domain, formation_rule, recipes,
 };
 
@@ -218,6 +219,14 @@ fn formation_rules_cover_all_phases_and_valid_solids() {
     for rule in FORMATION_RULES {
         assert!(rule.projection_units_per_layer > 0);
     }
+    assert_eq!(FORMATION_ZONE_SIDE, 5);
+    assert_eq!(FORMATION_BELTS_PER_ZONE, 5);
+    assert_eq!(FORMATION_CELLS_PER_BELT, 5);
+    assert_eq!(FORMATION_CELLS_PER_ZONE, 25);
+    assert_eq!(
+        u16::from(FORMATION_ZONE_SIDE) * u16::from(FORMATION_ZONE_SIDE),
+        FORMATION_CELLS_PER_ZONE
+    );
     for recipe in CATALOG.recipes() {
         let RecipeKind::Formation { phase } = recipe.kind else {
             continue;

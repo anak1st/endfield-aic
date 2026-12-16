@@ -27,15 +27,15 @@ fn wuling_forge_cap_fallback_and_activation() {
         .iter()
         .find(|r| r.recipe == RecipeId::XiraniteFromCarbon)
         .expect("应启用天有洪炉（碳块·惰气）");
-    assert_close(forge.machines, 16.0, "天有洪炉台数");
+    assert_close(forge.workload.exact(), 16.0, "天有洪炉台数");
 
     let trans = res
         .recipes
         .iter()
         .find(|r| r.recipe == RecipeId::XiraniteFromXiragen)
         .expect("触顶后应回退启用固气转化机");
-    assert_close(trans.machines, 2.0, "固气转化机台数");
-    assert_eq!(trans.actual_machines, 2);
+    assert_close(trans.workload.exact(), 2.0, "固气转化机台数");
+    assert_eq!(trans.workload.actual_machines().unwrap(), 2);
 
     // 2. 固气转化机工艺消耗 60/min + 激活消耗 2*6 = 12/min → 总息壤气 72/min。
     let xiragen = res
@@ -79,14 +79,14 @@ fn wuling_xircon_effluent_byproduct_recycle_loop() {
         .iter()
         .find(|r| r.recipe == RecipeId::MixXirconEffluent)
         .expect("应包含反应池合成壤晶废液");
-    assert_close(mix.machines, 1.6, "反应池（壤晶废液）台数");
+    assert_close(mix.workload.exact(), 1.6, "反应池（壤晶废液）台数");
 
     let purify = res
         .recipes
         .iter()
         .find(|r| r.recipe == RecipeId::PurifyXirconEffluent)
         .expect("应包含提纯机回收惰性壤晶废液");
-    assert_close(purify.machines, 0.4, "提纯机台数");
+    assert_close(purify.workload.exact(), 0.4, "提纯机台数");
 
     // 惰性壤晶废液应 100% 回收，无盈余。
     assert!(
@@ -114,7 +114,12 @@ fn wuling_equiranite_self_return_and_bipolar_forge() {
         .iter()
         .find(|r| r.recipe == RecipeId::FormEquiraniteT1)
         .expect("应使用 1阶阵列·衡");
-    assert_close(array.machines, 12.5, "1阶阵列·衡格数");
+    assert_close(array.workload.exact(), 12.5, "1阶阵列·衡格数");
+    assert_eq!(
+        array.workload.full_belts(),
+        Some(3),
+        "12.5 格应按整带向上取整为 3 条"
+    );
 
     let forge = res
         .recipes
@@ -122,7 +127,7 @@ fn wuling_equiranite_self_return_and_bipolar_forge() {
         .find(|r| r.recipe == RecipeId::XiraniteFromCarbon)
         .expect("净息壤应由天有洪炉产出");
     assert_close(
-        forge.machines,
+        forge.workload.exact(),
         1.0,
         "扣除 60% 自返料后天有洪炉应恰好为 1.0 台",
     );
@@ -135,6 +140,9 @@ fn wuling_equiranite_self_return_and_bipolar_forge() {
         "阵列传送带区域不应计入实体设备清单"
     );
     assert_eq!(res.formation_lanes.len(), 1);
+    assert_close(res.formation_lanes[0].exact_cells, 12.5, "1阶衡直穿格数");
+    assert_eq!(res.formation_lanes[0].discrete_belts, 3);
+    assert_eq!(res.formation_lanes[0].min_zones, 1);
     assert_close(
         res.formation_lanes[0].continuous_belts,
         2.5,
@@ -230,14 +238,14 @@ fn wuling_bright_cuprium_turbid_gas_recycle() {
         .find(|r| r.recipe == RecipeId::ReactBrightCupriumGas)
         .expect("应启用气体反应炉");
     // 气体反应炉单台产 30/min 清 + 30/min 浊 → 提纯机(单台吞60/min浊产60/min清)运行 0.5 台 → 总产 60/min 清。
-    assert_close(reactor.machines, 1.0, "气体反应炉台数");
+    assert_close(reactor.workload.exact(), 1.0, "气体反应炉台数");
 
     let purify = res
         .recipes
         .iter()
         .find(|r| r.recipe == RecipeId::PurifyClearBrightCupriumGas)
         .expect("应启用提纯机回收浊型辉铜气");
-    assert_close(purify.machines, 0.5, "提纯机回收台数");
+    assert_close(purify.workload.exact(), 0.5, "提纯机回收台数");
 
     assert!(
         !res.byproducts
@@ -281,7 +289,7 @@ fn valley_iv_blocks_pipes_and_falls_back_carbon_to_sandleaf() {
         .find(|r| r.recipe == RecipeId::PlantSandleaf)
         .expect("应包含种植砂叶");
     assert_close(
-        plant.machines,
+        plant.workload.exact(),
         4.0,
         "60/min 净砂叶需 4 台种植机（120/min 毛产）",
     );
@@ -290,7 +298,7 @@ fn valley_iv_blocks_pipes_and_falls_back_carbon_to_sandleaf() {
         .iter()
         .find(|r| r.recipe == RecipeId::PickSandleafSeed)
         .expect("应包含采种砂叶");
-    assert_close(seed.machines, 2.0, "60/min 净砂叶需 2 台采种机");
+    assert_close(seed.workload.exact(), 2.0, "60/min 净砂叶需 2 台采种机");
 }
 
 #[test]
@@ -608,10 +616,10 @@ fn shared_subtrees_are_extracted_and_tree_machines_match_global_bom() {
         for n in nodes {
             if !n.combined_recipes.is_empty() {
                 for part in &n.combined_recipes {
-                    *out.entry(part.recipe).or_insert(0.0) += part.machines;
+                    *out.entry(part.recipe).or_insert(0.0) += part.workload.exact();
                 }
-            } else if let (Some(rid), Some(m)) = (n.recipe, n.machines) {
-                *out.entry(rid).or_insert(0.0) += m;
+            } else if let (Some(rid), Some(workload)) = (n.recipe, &n.workload) {
+                *out.entry(rid).or_insert(0.0) += workload.exact();
             }
             sum_tree_recipes(&n.children, out);
         }
@@ -737,7 +745,7 @@ fn shared_subtrees_are_extracted_and_tree_machines_match_global_bom() {
     );
     for rs in &res.recipes {
         let got = *tree_machines.get(&rs.recipe).unwrap_or(&0.0);
-        assert_close(got, rs.machines, rs.recipe_name.as_str());
+        assert_close(got, rs.workload.exact(), rs.recipe_name.as_str());
     }
 }
 

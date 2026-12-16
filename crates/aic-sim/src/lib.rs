@@ -30,7 +30,8 @@ pub use save::{
     WorldSnapshot, atomic_write_string,
 };
 pub use world::{
-    DeviceMetrics, FullWarehousePolicy, PowerMode, SimOptions, SimWorld, TICKS_PER_SEC,
+    DEFAULT_STOCHASTIC_SEED, DeviceMetrics, FullWarehousePolicy, PowerMode, SimOptions, SimWorld,
+    TICKS_PER_SEC,
 };
 
 /// 编译并运行整套地区多基地离散仿真，返回稳态诊断报表。

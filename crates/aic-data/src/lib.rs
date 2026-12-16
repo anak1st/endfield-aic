@@ -39,7 +39,9 @@ pub use items::{
 };
 pub use recipes::{
     CompositeMember, CompositeRecipeDef, EnvironmentEmission, EnvironmentKind,
-    EnvironmentRequirement, FORMATION_RULES, FormationPhase, FormationPhaseRule, GasKind,
-    OutputBranch, PriorityRule, RecipeBuildings, RecipeDef, RecipeId, RecipeKind, formation_rule,
+    EnvironmentRequirement, FORMATION_BELTS_PER_ZONE, FORMATION_CELLS_PER_BELT,
+    FORMATION_CELLS_PER_ZONE, FORMATION_RULES, FORMATION_ZONE_SIDE, FormationPhase,
+    FormationPhaseRule, GasKind, OutputBranch, PriorityRule, RecipeBuildings, RecipeDef, RecipeId,
+    RecipeKind, formation_rule,
 };
 pub use regions::{BaseAreaDef, BaseKind, RegionDef, RegionId, WarehouseBusSpec};

@@ -9,23 +9,26 @@
 pub mod cycle;
 pub mod environment;
 pub mod error;
+pub mod formation;
 pub mod graph;
 pub mod report;
 pub mod request;
 pub mod resolver;
+pub mod workload;
 
 pub use environment::EnvironmentAllocation;
 pub use error::PlanError;
+pub use formation::{FormationItemLane, FormationLaneSummary};
 pub use graph::{
     DependencyGraph, GraphEdge, GraphEdgeKind, GraphNode, GraphNodeKind, TreeFoldTag, TreeNode,
     TreeNodeKind, TreeRecipePart,
 };
 pub use report::{
-    BuildingBomEntry, ByproductSurplus, FormationItemLane, FormationLaneSummary, ItemFlowRole,
-    ItemFlowSummary, PlanResult, PlanWarning, PowerSummary, RecipeSummary, ResourceUsage,
-    WarningLevel,
+    BuildingBomEntry, ByproductSurplus, ItemFlowRole, ItemFlowSummary, PlanResult, PlanWarning,
+    PowerSummary, RecipeSummary, ResourceUsage, WarningLevel,
 };
 pub use request::{CustomCompositeRecipe, PlanRequest, PlanTarget, ProcessId};
+pub use workload::RecipeWorkload;
 
 use crate::request::EffectiveRules;
 
