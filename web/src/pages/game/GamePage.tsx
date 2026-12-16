@@ -37,7 +37,6 @@ export function GamePage() {
   const clearNotice = useGameStore((s) => s.clearNotice);
   const clearActionError = useGameStore((s) => s.clearActionError);
 
-  const [zoomPercent, setZoomPercent] = useState(100);
   const [hover, setHover] = useState<HoverInfo | null>(null);
 
   useEffect(() => {
@@ -66,10 +65,9 @@ export function GamePage() {
                 // Phase 2 在此接入单击已有设备直接弹出实时设备详情（普通模式无选中态）
               }}
               onHover={setHover}
-              onZoomChange={setZoomPercent}
             />
             <GameTopHud />
-            <GameBottomHud zoomPercent={zoomPercent} hover={hover} />
+            <GameBottomHud hover={hover} />
           </div>
 
           {/* 局内右侧居中竖排快捷入口：仓库 / 存档 / 蓝图 */}

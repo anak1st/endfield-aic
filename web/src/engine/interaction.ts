@@ -4,7 +4,7 @@
  * 纯相机变换（平移 / 缩放 / 视图旋转）统一见 `camera.ts`，本模块只处理已换算到网格坐标后的语义。
  */
 
-import type { ResolvedBaseLayout } from '@/domain/geometry';
+import type { ResolvedBaseLayout, ResolvedBuilding } from '@/domain/geometry';
 import type { HoverInfo, LayerVisibility, SelectionRef } from '@/domain/types';
 
 /** 按当前可见图层与管道专注优先级执行单元格命中检测。 */
@@ -63,4 +63,24 @@ export function buildHoverInfo(
     pipeIndex:
       layout.pipeSegmentAt[flat] !== -1 ? layout.pipeSegmentAt[flat] : null,
   };
+}
+
+/** 当前悬停格命中的建筑；传送带、管道与空地返回 null。 */
+export function hoveredBuilding(
+  layout: ResolvedBaseLayout,
+  layers: LayerVisibility,
+  hover: HoverInfo | null,
+): ResolvedBuilding | null {
+  if (
+    !hover ||
+    hover.x < 0 ||
+    hover.y < 0 ||
+    hover.x >= layout.width ||
+    hover.y >= layout.height
+  ) {
+    return null;
+  }
+  const hit = hitTestCell(layout, layers, hover.x, hover.y);
+  if (!hit || hit.type !== 'building') return null;
+  return layout.buildings[hit.index] ?? null;
 }

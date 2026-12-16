@@ -30,7 +30,6 @@ export function BlueprintPage({ onRetry }: BlueprintPageProps) {
   const cameraCommand = useBlueprintViewStore((s) => s.cameraCommand);
   const setSelection = useBlueprintViewStore((s) => s.setSelection);
 
-  const [zoomPercent, setZoomPercent] = useState(100);
   const [hover, setHover] = useState<HoverInfo | null>(null);
 
   return (
@@ -71,9 +70,8 @@ export function BlueprintPage({ onRetry }: BlueprintPageProps) {
               cameraCommand={cameraCommand}
               onSelect={setSelection}
               onHover={setHover}
-              onZoomChange={setZoomPercent}
             />
-            <ViewportHud zoomPercent={zoomPercent} hover={hover} />
+            <ViewportHud hover={hover} />
           </>
         ) : (
           <div className="flex h-full items-center justify-center font-mono text-xs text-muted-foreground">
