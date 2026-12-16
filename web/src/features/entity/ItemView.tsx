@@ -12,6 +12,7 @@ import {
 import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalogData';
 import { candidateRecipesForItem } from '@/domain/itemTree';
 import { ItemRecipeSections } from '@/features/recipe/ItemRecipeSections';
+import { EntityHeader } from './EntityHeader';
 import { PLAN_PATH } from '@/shell/routes';
 import {
   pushEntity,
@@ -42,20 +43,19 @@ export function ItemView({ itemId }: ItemViewProps) {
 
   return (
     <div className="space-y-4">
-      <header className="flex items-stretch gap-3">
-        <div className="flex w-14 shrink-0 items-center justify-center rounded-[2px] border border-border bg-card p-1.5">
+      <EntityHeader
+        icon={
           <img
             src={itemIconUrl(item.id)}
             alt={item.name}
             className="h-full w-full object-contain"
           />
-        </div>
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-base font-semibold text-foreground">
-            {item.name}
-          </h2>
-          <p className="font-mono text-3xs text-muted-foreground">{item.id}</p>
-          <div className="mt-1.5 flex flex-wrap items-center gap-1">
+        }
+        iconClassName="rounded-[2px] border border-border bg-card p-1.5"
+        name={item.name}
+        id={item.id}
+        badges={
+          <>
             <Badge variant="secondary">
               {ITEM_CATEGORY_LABELS[item.category]}
             </Badge>
@@ -65,33 +65,35 @@ export function ItemView({ itemId }: ItemViewProps) {
                 燃料功率 {item.fuel.power_w} · {item.fuel.burn_secs}s
               </Badge>
             )}
-          </div>
-        </div>
-        {hasRecipes && (
-          <div className="flex shrink-0 items-center gap-2">
-            <Button
-              size="default"
-              variant="outline"
-              onClick={() => pushItemChain(item.id)}
-            >
-              <GitFork className="h-3.5 w-3.5" />
-              <span>合成树</span>
-            </Button>
-            <Button
-              size="default"
-              variant="signal"
-              onClick={() => {
-                seedForItem(item.id);
-                closeEntity();
-                navigate(PLAN_PATH);
-              }}
-            >
-              <TableProperties className="h-3.5 w-3.5" />
-              <span>配方分析</span>
-            </Button>
-          </div>
-        )}
-      </header>
+          </>
+        }
+        actions={
+          hasRecipes ? (
+            <>
+              <Button
+                size="default"
+                variant="outline"
+                onClick={() => pushItemChain(item.id)}
+              >
+                <GitFork className="h-3.5 w-3.5" />
+                <span>合成树</span>
+              </Button>
+              <Button
+                size="default"
+                variant="signal"
+                onClick={() => {
+                  seedForItem(item.id);
+                  closeEntity();
+                  navigate(PLAN_PATH);
+                }}
+              >
+                <TableProperties className="h-3.5 w-3.5" />
+                <span>配方分析</span>
+              </Button>
+            </>
+          ) : undefined
+        }
+      />
 
       <ItemRecipeSections
         itemId={item.id}

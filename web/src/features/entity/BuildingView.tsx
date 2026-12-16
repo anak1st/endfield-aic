@@ -14,6 +14,7 @@ import { pushEntity } from '@/store/entityNavStore';
 import { Badge } from '@/ui/Badge';
 import { BuildingIcon } from '@/ui/BuildingIcon';
 import { KVGrid, type KVEntry } from '@/ui/KVGrid';
+import { EntityHeader } from './EntityHeader';
 import { Section } from '@/ui/Section';
 import { PortGroups } from './PortGroups';
 
@@ -40,26 +41,27 @@ export function BuildingView({ buildingId, instance }: BuildingViewProps) {
 
   return (
     <div className="space-y-4">
-      <header className="flex items-stretch gap-3">
-        <div className="flex w-14 shrink-0 items-center justify-center border border-border bg-muted/40 p-1">
+      <EntityHeader
+        icon={
           <BuildingIcon
             buildingId={def.id}
             alt={def.name}
             className="h-full w-full"
             fallbackIconClassName="h-5 w-5"
           />
-        </div>
-        <div className="min-w-0">
-          <h2 className="truncate text-base font-semibold text-foreground">{def.name}</h2>
-          <p className="font-mono text-3xs text-muted-foreground select-text">{def.id}</p>
-          <div className="mt-1.5 flex flex-wrap items-center gap-1">
+        }
+        iconClassName="border border-border bg-muted/40 p-1"
+        name={def.name}
+        id={def.id}
+        badges={
+          <>
             <Badge variant="secondary">{catStyle.label}</Badge>
             <Badge variant="outline">
               {def.width} × {def.height}
             </Badge>
-          </div>
-        </div>
-      </header>
+          </>
+        }
+      />
 
       {instance && (
         <div className="border border-border bg-background/60 px-2 py-1.5">

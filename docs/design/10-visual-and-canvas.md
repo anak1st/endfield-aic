@@ -11,6 +11,7 @@
 - **双字体**：中文和常规英文用 MiSans，数字、内部 ID、速率用 JetBrains Mono。字体是可选维护资源，`just fonts` 通过 `scripts/fetch_fonts.py` 下载到 `web/public/fonts/`（被 git 忽略）；未下载时用系统回退字体，不影响构建/测试。
 - **克制动效**：短促过渡，响应 `prefers-reduced-motion`；图标按钮有 `aria-label` 或提示，弹窗聚焦圈与 Esc 关闭可访问。
 - **一种内容一种控件**：卡片、标签、物品条、设备条与按钮统一使用 2px 圆角；说明标签、物品/设备条与小号操作同为 24px，常规操作 28px。物品条用 `ItemChip`，设备条用 `BuildingChip`，配方产出用 `RecipeOutcomeList`；详情中的概率写在物品数量之后并与数量同色，图鉴缩略图的概率角标在图标右上角（数量在右下角），随机结果之间用竖线分隔，不额外套一层卡片。图鉴的建筑、物品、配方卡片保持各自布局，共用同一最小高度与标题栏分类色点；配方标签页保留缩略图网格 `RecipeCardGrid`，网格列宽按各自内容设置。设备/物品详情与蓝图检视的配方列表共用 `RecipeCard`，实体弹窗的配方详情使用 `RecipeView`。
+- **共享控件**：跨页面复用的交互控件放在 `web/src/ui/`，页面只组合这些控件并保留自身布局。`Button` 提供 `icon-xs` 20px 档位；需要共享一条接缝的相邻控件用 `ControlGroup`，页面筛选搜索用 `SearchInput`，实体弹窗标题栏用 `features/entity/EntityHeader`。
 - **窗口自适应**：页面不设全局最小视口遮罩，窗口变小时由弹性布局、侧栏宽度断点与滚动区域适配；桌面端窗口最小尺寸为 1024×640。
 
 ---

@@ -13,6 +13,7 @@ import { HoveredBuildingBadge } from '@/features/canvas/HoveredBuildingBadge';
 import { LayerVisibilityPopover } from '@/features/canvas/LayerVisibilityPopover';
 import { useGameStore } from '@/store/gameStore';
 import { Button } from '@/ui/Button';
+import { ControlGroup } from '@/ui/ControlGroup';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/Tooltip';
 import { Z_LAYER } from '@/ui/layers';
 
@@ -40,7 +41,7 @@ export function GameBottomHud({ hover }: GameBottomHudProps) {
       className={`pointer-events-none absolute inset-x-4 bottom-4 ${Z_LAYER.HUD} flex items-end justify-between gap-3`}
     >
       {/* 左下角：图层控制 + 归位 */}
-      <div className="pointer-events-auto inline-flex items-center -space-x-px [&>button]:rounded-none [&>button:first-child]:rounded-l-[2px] [&>button:last-child]:rounded-r-[2px]">
+      <ControlGroup className="pointer-events-auto">
         <LayerVisibilityPopover
           layers={layers}
           supportsPipes={supportsPipes}
@@ -57,7 +58,7 @@ export function GameBottomHud({ hover }: GameBottomHudProps) {
           </TooltipTrigger>
           <TooltipContent>适配完整基地 (F)</TooltipContent>
         </Tooltip>
-      </div>
+      </ControlGroup>
 
       {/* 右下角：当前悬浮设备 */}
       {hovered && <HoveredBuildingBadge building={hovered} />}

@@ -12,7 +12,6 @@ import {
   Layers,
   Map as MapIcon,
   RefreshCw,
-  Search,
   Trash2,
   X,
 } from 'lucide-react';
@@ -45,6 +44,7 @@ import { PageHeader } from '@/ui/PageHeader';
 import { PanelEmptyState } from '@/ui/PanelEmptyState';
 import { ScrollArea } from '@/ui/ScrollArea';
 import { Section } from '@/ui/Section';
+import { SearchInput } from '@/ui/SearchInput';
 import { Select, type SelectOption } from '@/ui/Select';
 import { SidePanel } from '@/ui/SidePanel';
 import { Tabs, TabsList, TabsTrigger } from '@/ui/Tabs';
@@ -337,28 +337,14 @@ export function BlueprintLibraryPage() {
           onValueChange={(v) => setSortBy(v as BlueprintSort)}
         />
 
-        <div className="relative ml-auto flex items-center">
-          <Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜索蓝图名、ID 或标签..."
-            aria-label="搜索蓝图"
-            className="h-7 w-44 rounded-[2px] border border-border bg-background pl-7 pr-6 text-xs text-foreground outline-none focus:border-foreground/50 lg:w-52"
-          />
-          {query && (
-            <button
-              type="button"
-              aria-label="清空搜索关键词"
-              title="清空搜索"
-              onClick={() => setQuery('')}
-              className="absolute right-1.5 text-muted-foreground hover:text-foreground cursor-pointer"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
+        <SearchInput
+          className="ml-auto"
+          value={query}
+          onValueChange={setQuery}
+          placeholder="搜索蓝图名、ID 或标签..."
+          ariaLabel="搜索蓝图"
+          clearLabel="清空搜索"
+        />
       </PageHeader>
 
       {actionError && (

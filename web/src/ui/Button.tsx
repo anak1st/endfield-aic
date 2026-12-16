@@ -1,5 +1,5 @@
 /**
- * 统一按钮原语：提供默认、信号黄、描边、幽灵与危险五种风格，以及四档固定高度。
+ * 统一按钮原语：提供默认、信号黄、描边、幽灵与危险五种风格，以及多档固定高度。
  */
 
 import { type VariantProps, cva } from 'class-variance-authority';
@@ -27,6 +27,7 @@ const buttonVariants = cva(
         sm: 'h-6 px-2 text-2xs',
         icon: 'h-7 w-7',
         'icon-sm': 'h-6 w-6',
+        'icon-xs': 'h-5 w-5',
       },
     },
     defaultVariants: {

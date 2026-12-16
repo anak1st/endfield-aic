@@ -35,7 +35,11 @@ import {
   type SimFrame,
 } from '@/domain/gameTypes';
 import { type ResolvedBaseLayout, resolveBaseLayout } from '@/domain/geometry';
-import { DEFAULT_LAYERS } from '@/domain/layers';
+import {
+  DEFAULT_LAYERS,
+  normalizeLayers,
+  toggleLayerVisibility,
+} from '@/domain/layers';
 import {
   clearSimFrameBuffer,
   writeSimFrameBuffer,
@@ -592,11 +596,9 @@ export const useGameStore = create<GameState>((set, get) => {
     },
 
     toggleLayer: (key) =>
-      set((s) => ({
-        layers: { ...s.layers, [key]: !s.layers[key] },
-      })),
+      set((s) => ({ layers: toggleLayerVisibility(s.layers, key) })),
 
-    setLayers: (layers) => set({ layers }),
+    setLayers: (layers) => set({ layers: normalizeLayers(layers) }),
 
     requestFit: () =>
       set({ cameraCommand: { id: ++cameraSeq, kind: 'fit' } }),

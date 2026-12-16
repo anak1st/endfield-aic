@@ -2,7 +2,6 @@
  * 素材图鉴全屏页（`/gallery`）：统一页头筛选条 + 左侧素材网格 + 右侧常驻检视面板。
  */
 
-import { Search, X } from 'lucide-react';
 import { useMemo } from 'react';
 import {
   BUILDING_CATEGORY_ORDER,
@@ -35,6 +34,7 @@ import { openEntity } from '@/store/entityNavStore';
 import { type GalleryTab, useGalleryStore } from '@/store/galleryStore';
 import { PageHeader } from '@/ui/PageHeader';
 import { ScrollArea } from '@/ui/ScrollArea';
+import { SearchInput } from '@/ui/SearchInput';
 import { Select, type SelectOption } from '@/ui/Select';
 import { SidePanel } from '@/ui/SidePanel';
 import { Tabs, TabsList, TabsTrigger } from '@/ui/Tabs';
@@ -207,32 +207,18 @@ export function GalleryPage() {
           </>
         )}
 
-        <div className="relative ml-auto flex items-center">
-          <Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-muted-foreground" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={
-              tab === 'recipes'
-                ? '筛选配方、物品或设备...'
-                : '筛选中文名或 ID...'
-            }
-            aria-label="筛选素材"
-            className="h-7 w-44 rounded-[2px] border border-border bg-background pl-7 pr-6 text-xs text-foreground outline-none focus:border-foreground/50 lg:w-52"
-          />
-          {query && (
-            <button
-              type="button"
-              aria-label="清空筛选关键词"
-              title="清空筛选"
-              onClick={() => setQuery('')}
-              className="absolute right-1.5 text-muted-foreground hover:text-foreground cursor-pointer"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
+        <SearchInput
+          className="ml-auto"
+          value={query}
+          onValueChange={setQuery}
+          placeholder={
+            tab === 'recipes'
+              ? '筛选配方、物品或设备...'
+              : '筛选中文名或 ID...'
+          }
+          ariaLabel="筛选素材"
+          clearLabel="清空筛选"
+        />
       </PageHeader>
 
       <div className="flex min-h-0 flex-1 overflow-hidden">

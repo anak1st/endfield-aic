@@ -3,7 +3,11 @@
  */
 
 import { create } from 'zustand';
-import { DEFAULT_LAYERS } from '@/domain/layers';
+import {
+  DEFAULT_LAYERS,
+  normalizeLayers,
+  toggleLayerVisibility,
+} from '@/domain/layers';
 import type {
   CameraCommand,
   LayerVisibility,
@@ -41,22 +45,10 @@ export const useBlueprintViewStore = create<BlueprintViewState>((set) => ({
   viewRotation: 0,
   cameraCommand: null,
 
-  toggleLayer: (key) => {
-    set((state) => {
-      const next = { ...state.layers, [key]: !state.layers[key] };
-      if (key === 'pipeFocus' && next.pipeFocus) {
-        next.pipe = true;
-      } else if (key === 'pipe' && !next.pipe) {
-        next.pipeFocus = false;
-      }
-      return { layers: next };
-    });
-  },
+  toggleLayer: (key) =>
+    set((state) => ({ layers: toggleLayerVisibility(state.layers, key) })),
 
-  setLayers: (layers) =>
-    set({
-      layers: layers.pipe ? layers : { ...layers, pipeFocus: false },
-    }),
+  setLayers: (layers) => set({ layers: normalizeLayers(layers) }),
 
   setSelection: (selection) => set({ selection }),
 

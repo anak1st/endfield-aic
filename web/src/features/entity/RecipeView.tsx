@@ -18,6 +18,7 @@ import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalogData';
 import { formatAmount } from '@/features/recipe/format';
 import { BuildingChip } from '@/features/recipe/BuildingChip';
 import { ItemChip } from '@/features/recipe/ItemChip';
+import { EntityHeader } from './EntityHeader';
 import { RecipeOutcomeList } from '@/features/recipe/RecipeOutcomeList';
 
 interface RecipeViewProps {
@@ -42,20 +43,25 @@ export function RecipeView({ recipeId }: RecipeViewProps) {
 
   return (
     <div className="space-y-4">
-      <header className="flex items-stretch gap-3">
-        <div className="flex w-14 shrink-0 items-center justify-center border border-border bg-secondary/40">
-          <Cog className="h-6 w-6 text-muted-foreground" />
-        </div>
-        <div className="min-w-0">
-          <h2 className="text-base font-semibold text-foreground">{recipe.name}</h2>
-          <p className="font-mono text-3xs text-muted-foreground">{recipe.id}</p>
-          <div className="mt-1.5 flex flex-wrap items-center gap-1">
+      <EntityHeader
+        icon={<Cog className="h-6 w-6 text-muted-foreground" />}
+        iconClassName="border border-border bg-secondary/40"
+        name={recipe.name}
+        id={recipe.id}
+        badges={
+          <>
             <Badge variant="secondary">{recipeKindLabel(recipe.kind)}</Badge>
-            {phase && <Badge variant="outline">{formationPhaseLabel(phase)}阵列转化</Badge>}
-            <Badge variant="outline">周期 {formatAmount(recipe.duration_secs)}s</Badge>
-          </div>
-        </div>
-      </header>
+            {phase && (
+              <Badge variant="outline">
+                {formationPhaseLabel(phase)}阵列转化
+              </Badge>
+            )}
+            <Badge variant="outline">
+              周期 {formatAmount(recipe.duration_secs)}s
+            </Badge>
+          </>
+        }
+      />
 
       <KVGrid entries={specs} />
 

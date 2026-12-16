@@ -18,6 +18,7 @@ import { REGIONS } from '@/domain/catalogData';
 import { useGameStore } from '@/store/gameStore';
 import { useOverlayStore } from '@/store/overlayStore';
 import { Button } from '@/ui/Button';
+import { ControlGroup } from '@/ui/ControlGroup';
 import { Select, type SelectOption } from '@/ui/Select';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/Tooltip';
 import { cn } from '@/ui/cn';
@@ -80,8 +81,8 @@ export function GameTopHud() {
         </button>
 
         {/* 地区与基地切换：两个控件连成一组，组内两个地区选项仍保持原样式 */}
-        <div className="inline-flex items-center rounded-[2px] shadow-sm backdrop-blur-xs">
-          <div className="flex h-7 items-center gap-0.5 rounded-l-[2px] rounded-r-none border border-border bg-card/95 px-1">
+        <ControlGroup className="rounded-[2px] shadow-sm backdrop-blur-xs">
+          <div className="flex h-7 items-center gap-0.5 border border-border bg-card/95 px-1">
             {REGIONS.map((reg) => {
               const active = reg.id === viewRegion;
               return (
@@ -107,10 +108,10 @@ export function GameTopHud() {
               value={viewZone}
               options={zoneOptions}
               onValueChange={(nextZone) => selectView(viewRegion, nextZone)}
-              className="-ml-px rounded-l-none rounded-r-[2px] bg-card/95"
+              className="bg-card/95"
             />
           )}
-        </div>
+        </ControlGroup>
       </div>
 
       {/* 右侧组合：断线提示 + 实时电网功率与播放控制（共用一条接缝） */}
@@ -126,11 +127,11 @@ export function GameTopHud() {
           </span>
         )}
 
-        <div className="inline-flex h-7 items-stretch rounded-[2px] shadow-sm backdrop-blur-xs">
+        <ControlGroup className="h-7 rounded-[2px] shadow-sm backdrop-blur-xs">
           {/* 电网功率读数：位于最左，数字位数变化仅向左伸展，锚定右侧播放按钮不位移 */}
           <div
             className={cn(
-              'flex h-7 min-w-[104px] items-center justify-end gap-1 rounded-l-[2px] border border-border bg-card/95 px-2 font-mono text-2xs',
+              'flex h-7 min-w-[104px] items-center justify-end gap-1 border border-border bg-card/95 px-2 font-mono text-2xs',
               powerOutage ? 'font-semibold text-destructive' : 'text-foreground',
             )}
             title={powerOutage ? '当前地区功率不足' : '功率：发电 / 耗电'}
@@ -145,15 +146,14 @@ export function GameTopHud() {
             </span>
           </div>
 
-          <div className="-ml-px flex h-7 items-center gap-1.5 rounded-r-[2px] border border-border bg-card/95 px-2">
+          <div className="flex h-7 items-center gap-1.5 border border-border bg-card/95 px-2">
             {/* 暂停 / 继续 */}
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
-                  size="icon"
+                  size="icon-xs"
                   variant={paused ? 'default' : 'ghost'}
                   aria-label={paused ? '继续' : '暂停'}
-                  className="h-5 w-5"
                   onClick={() => void setPlayback(!paused)}
                 >
                   {paused ? (
@@ -191,10 +191,9 @@ export function GameTopHud() {
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
-                  size="icon"
+                  size="icon-xs"
                   variant="ghost"
                   aria-label="单步推进"
-                  className="h-5 w-5"
                   onClick={() => void stepTicks(1)}
                 >
                   <SkipForward className="h-3 w-3" />
@@ -203,7 +202,7 @@ export function GameTopHud() {
               <TooltipContent>单步推进 0.5 秒</TooltipContent>
             </Tooltip>
           </div>
-        </div>
+        </ControlGroup>
       </div>
     </div>
   );

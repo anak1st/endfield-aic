@@ -16,16 +16,6 @@ export const DEFAULT_LAYERS: LayerVisibility = {
   pipeFocus: false,
 };
 
-/** 只看管道：保留地面作为参照，并打开端口与管道专注。 */
-export function pipeFocusLayers(): LayerVisibility {
-  return {
-    ...DEFAULT_LAYERS,
-    pipe: true,
-    ports: true,
-    pipeFocus: true,
-  };
-}
-
 /** 只看供电：关闭管道层以减少遮挡。 */
 export function powerFocusLayers(): LayerVisibility {
   return {
@@ -33,4 +23,21 @@ export function powerFocusLayers(): LayerVisibility {
     pipe: false,
     power: true,
   };
+}
+
+/** 约束管道模式与管道图层：管道层关闭时同时关闭管道模式。 */
+export function normalizeLayers(layers: LayerVisibility): LayerVisibility {
+  return layers.pipe ? layers : { ...layers, pipeFocus: false };
+}
+
+/** 切换单项图层，并保持管道模式与管道层的依赖关系。 */
+export function toggleLayerVisibility(
+  layers: LayerVisibility,
+  key: keyof LayerVisibility,
+): LayerVisibility {
+  const next = { ...layers, [key]: !layers[key] };
+  if (key === 'pipeFocus' && next.pipeFocus) {
+    next.pipe = true;
+  }
+  return normalizeLayers(next);
 }

@@ -1,7 +1,8 @@
 /**
- * 共用的画布显示图层控制弹层（供蓝图预览画布与游戏实时主舞台共享）。
+ * 共用的画布图层控制弹层（供蓝图预览画布与游戏实时主舞台共享）。
  *
- * 包含 3 组快捷预设（默认 / 管道 / 供电）与 5 项独立图层开关，自动按当前地区是否支持管道控制管道项可用性。
+ * 普通图层开关之外，管道模式是独立开关：它负责淡化其他内容、优先显示并选中管道，
+ * 不是“把几个图层一起打开”的预设。
  */
 
 import { Popover } from 'radix-ui';
@@ -9,7 +10,6 @@ import { Check, Eye, Layers, Plug, Sparkles, Zap } from 'lucide-react';
 import { useState } from 'react';
 import {
   DEFAULT_LAYERS,
-  pipeFocusLayers,
   powerFocusLayers,
 } from '@/domain/layers';
 import type { LayerVisibility } from '@/domain/types';
@@ -38,8 +38,8 @@ interface LayerVisibilityPopoverProps {
   layers: LayerVisibility;
   /** 当前地区或蓝图是否支持管道图层。 */
   supportsPipes: boolean;
-  /** 切换单项图层开关。 */
-  onToggleLayer: (key: Exclude<keyof LayerVisibility, 'pipeFocus'>) => void;
+  /** 切换单项图层或管道模式。 */
+  onToggleLayer: (key: keyof LayerVisibility) => void;
   /** 应用整套图层预设。 */
   onSetLayers: (layers: LayerVisibility) => void;
 }
@@ -51,16 +51,15 @@ export function LayerVisibilityPopover({
   onSetLayers,
 }: LayerVisibilityPopoverProps) {
   const [open, setOpen] = useState(false);
+  const pipeFocus = supportsPipes && layers.pipeFocus;
 
   const activeLayerCount = LAYER_ROWS.filter(
     (row) => !(row.pipeOnly && !supportsPipes) && layers[row.key],
   ).length;
 
-  const applyPreset = (preset: 'default' | 'pipe' | 'power') => {
+  const applyPreset = (preset: 'default' | 'power') => {
     if (preset === 'default') {
       onSetLayers({ ...DEFAULT_LAYERS, pipe: supportsPipes });
-    } else if (preset === 'pipe') {
-      onSetLayers(pipeFocusLayers());
     } else {
       onSetLayers(powerFocusLayers());
     }
@@ -71,7 +70,10 @@ export function LayerVisibilityPopover({
       <Tooltip>
         <TooltipTrigger asChild>
           <Popover.Trigger asChild>
-            <Button size="default" variant={open ? 'default' : 'outline'}>
+            <Button
+              size="default"
+              variant={open ? 'default' : 'outline'}
+            >
               <Layers className="h-3.5 w-3.5" />
               <span>图层</span>
               <span className="font-mono text-3xs opacity-75">
@@ -91,19 +93,63 @@ export function LayerVisibilityPopover({
           onEscapeKeyDown={(event) => event.stopPropagation()}
           className={cn(
             Z_LAYER.POPOVER,
-            'aic-popover-in w-60 rounded-[2px] border border-border bg-card/95 p-3 shadow-md backdrop-blur-xs focus-visible:outline-none',
+            'aic-popover-in w-64 rounded-[2px] border border-border bg-card/95 p-3 shadow-md backdrop-blur-xs focus-visible:outline-none',
           )}
         >
           <div className="mb-2 flex items-center justify-between">
             <span className="font-mono text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
-              LAYERS // 显示图层
+              LAYERS // 图层
             </span>
             <span className="font-mono text-3xs text-muted-foreground">
-              已开 {activeLayerCount}
+              已开 {activeLayerCount} 层
             </span>
           </div>
 
-          <div className="mb-2 grid grid-cols-3 gap-1">
+          {supportsPipes && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={pipeFocus}
+              onClick={() => onToggleLayer('pipeFocus')}
+              className={cn(
+                'mb-2 flex w-full items-start gap-2.5 rounded-[2px] border px-2.5 py-2 text-left transition-colors cursor-pointer',
+                pipeFocus
+                  ? 'border-sky-600/50 bg-sky-50/80 text-foreground'
+                  : 'border-border bg-background/40 text-foreground hover:bg-accent/60',
+              )}
+            >
+              <Eye
+                className={cn(
+                  'mt-0.5 h-3.5 w-3.5 shrink-0',
+                  pipeFocus ? 'text-sky-700' : 'text-muted-foreground',
+                )}
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs font-semibold">管道模式</span>
+                <span className="mt-0.5 block text-3xs leading-relaxed text-muted-foreground">
+                  淡化其他建筑与传送带，优先显示并选中管道
+                </span>
+              </span>
+              <span
+                aria-hidden
+                className={cn(
+                  'mt-0.5 flex h-4 w-7 shrink-0 items-center rounded-[2px] border px-0.5 transition-colors',
+                  pipeFocus
+                    ? 'justify-end border-sky-700/50 bg-sky-600'
+                    : 'justify-start border-border bg-muted',
+                )}
+              >
+                <span
+                  className={cn(
+                    'h-2.5 w-2.5 rounded-[1px]',
+                    pipeFocus ? 'bg-white' : 'bg-card',
+                  )}
+                />
+              </span>
+            </button>
+          )}
+
+          <div className="mb-2 grid grid-cols-2 gap-1">
             <Button
               size="default"
               variant="outline"
@@ -111,15 +157,6 @@ export function LayerVisibilityPopover({
               onClick={() => applyPreset('default')}
             >
               默认
-            </Button>
-            <Button
-              size="default"
-              variant="outline"
-              disabled={!supportsPipes}
-              className="px-2"
-              onClick={() => applyPreset('pipe')}
-            >
-              管道
             </Button>
             <Button
               size="default"
