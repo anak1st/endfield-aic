@@ -131,9 +131,9 @@ export function BaseOverview({
                   </div>
                 </div>
                 <div className="border border-border bg-background/50 p-2">
-                  <div className="text-3xs text-muted-foreground">额定耗电</div>
+                  <div className="text-3xs text-muted-foreground">额定功率</div>
                   <div className="font-mono mt-0.5 text-sm font-semibold">
-                    {validation.power_demand} W
+                    {validation.power_demand}
                   </div>
                 </div>
               </div>

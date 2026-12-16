@@ -68,20 +68,20 @@ export function BuildingDetail({
     [layout, topology, selection],
   );
 
-  const demandW =
+  const powerLabel =
     typeof b.def.power === 'object' && 'consumer' in b.def.power
-      ? `${b.def.power.consumer.demand_w} W`
+      ? `${b.def.power.consumer.demand_w}`
       : typeof b.def.power === 'object' && 'base_supply' in b.def.power
-        ? `+${b.def.power.base_supply.output_w} W`
+        ? `+${b.def.power.base_supply.output_w}`
         : b.def.power === 'generator'
           ? '燃料发电'
-          : '0 W';
+          : '0';
 
   const specEntries: KVEntry[] = [
     { label: '坐标', value: `[${b.x}, ${b.y}]`, mono: true },
     { label: '旋转角', value: `${b.rot}°`, mono: true },
     { label: '实际占地', value: `${b.width} × ${b.height} 格`, mono: true },
-    { label: '电力特性', value: demandW, mono: true },
+    { label: '功率', value: powerLabel, mono: true },
   ];
   if (b.placement.item) {
     specEntries.push({

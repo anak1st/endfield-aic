@@ -79,7 +79,7 @@ export function GamePage() {
               onClick={() => toggleWarehouse()}
               title="打开当前地区仓库"
               className={cn(
-                'group relative flex w-16 flex-col items-center gap-2 border bg-card/95 py-3 text-xs font-medium text-foreground shadow-sm backdrop-blur-xs transition-colors cursor-pointer',
+                'group relative flex w-14 flex-col items-center gap-1.5 border bg-card/95 py-2.5 text-xs font-medium text-foreground shadow-sm backdrop-blur-xs transition-colors cursor-pointer',
                 warehouseOpen
                   ? 'border-foreground'
                   : 'border-border hover:border-foreground/60 hover:bg-card',
@@ -93,7 +93,7 @@ export function GamePage() {
                     : 'bg-transparent group-hover:bg-signal',
                 )}
               />
-              <span className="flex h-8 w-8 items-center justify-center border border-border bg-background transition-colors group-hover:border-foreground/50">
+              <span className="flex h-7 w-7 items-center justify-center border border-border bg-background transition-colors group-hover:border-foreground/50">
                 <Package className="h-4 w-4 text-foreground" />
               </span>
               <span className="text-2xs font-semibold leading-none tracking-wide">
@@ -108,10 +108,10 @@ export function GamePage() {
                 navigate(SAVES_PATH);
               }}
               title="打开存档管理"
-              className="group relative flex w-16 flex-col items-center gap-2 border border-border bg-card/95 py-3 text-xs font-medium text-foreground shadow-sm backdrop-blur-xs transition-colors hover:border-foreground/60 hover:bg-card cursor-pointer"
+              className="group relative flex w-14 flex-col items-center gap-1.5 border border-border bg-card/95 py-2.5 text-xs font-medium text-foreground shadow-sm backdrop-blur-xs transition-colors hover:border-foreground/60 hover:bg-card cursor-pointer"
             >
               <span className="absolute inset-y-0 left-0 w-[2px] bg-transparent transition-colors group-hover:bg-signal" />
-              <span className="flex h-8 w-8 items-center justify-center border border-border bg-background transition-colors group-hover:border-foreground/50">
+              <span className="flex h-7 w-7 items-center justify-center border border-border bg-background transition-colors group-hover:border-foreground/50">
                 <Archive className="h-4 w-4 text-foreground" />
               </span>
               <span className="text-2xs font-semibold leading-none tracking-wide">
@@ -126,10 +126,10 @@ export function GamePage() {
                 navigate(BLUEPRINTS_PATH);
               }}
               title="打开蓝图库"
-              className="group relative flex w-16 flex-col items-center gap-2 border border-border bg-card/95 py-3 text-xs font-medium text-foreground shadow-sm backdrop-blur-xs transition-colors hover:border-foreground/60 hover:bg-card cursor-pointer"
+              className="group relative flex w-14 flex-col items-center gap-1.5 border border-border bg-card/95 py-2.5 text-xs font-medium text-foreground shadow-sm backdrop-blur-xs transition-colors hover:border-foreground/60 hover:bg-card cursor-pointer"
             >
               <span className="absolute inset-y-0 left-0 w-[2px] bg-transparent transition-colors group-hover:bg-signal" />
-              <span className="flex h-8 w-8 items-center justify-center border border-border bg-background transition-colors group-hover:border-foreground/50">
+              <span className="flex h-7 w-7 items-center justify-center border border-border bg-background transition-colors group-hover:border-foreground/50">
                 <Layers className="h-4 w-4 text-foreground" />
               </span>
               <span className="text-2xs font-semibold leading-none tracking-wide">

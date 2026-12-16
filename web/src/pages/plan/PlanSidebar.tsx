@@ -167,13 +167,13 @@ export function PlanSidebar({ plan, onRegionChanged }: PlanSidebarProps) {
               <div className="grid grid-cols-2 gap-2">
                 <div className="rounded-[2px] border border-border bg-background/45 px-2.5 py-2">
                   <div className="text-3xs text-muted-foreground">
-                    总耗电
+                    总功率
                   </div>
                   <div className="font-mono mt-0.5 text-xs font-semibold text-foreground">
-                    {plan.power.total_power_usage.toLocaleString()} W
+                    {plan.power.total_power_usage.toLocaleString()}
                   </div>
                   <div className="font-mono mt-0.5 text-3xs text-muted-foreground">
-                    净需 {plan.power.net_power_required.toLocaleString()} W
+                    净功率 {plan.power.net_power_required.toLocaleString()}
                   </div>
                 </div>
                 <div className="rounded-[2px] border border-border bg-background/45 px-2.5 py-2">

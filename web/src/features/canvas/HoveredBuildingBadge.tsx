@@ -13,7 +13,7 @@ export function HoveredBuildingBadge({
   return (
     <div
       title={`当前悬浮设备：${building.def.name}`}
-      className="pointer-events-auto flex h-9 items-center gap-1.5 rounded-[2px] border border-border bg-card/90 px-2.5 text-2xs text-foreground shadow-sm backdrop-blur-xs"
+      className="pointer-events-auto flex h-7 items-center gap-1.5 rounded-[2px] border border-border bg-card/90 px-2 text-2xs text-foreground shadow-sm backdrop-blur-xs"
     >
       <BuildingIcon
         buildingId={building.def.id}

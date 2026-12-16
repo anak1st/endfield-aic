@@ -40,7 +40,7 @@ export function GameBottomHud({ hover }: GameBottomHudProps) {
       className={`pointer-events-none absolute inset-x-4 bottom-4 ${Z_LAYER.HUD} flex items-end justify-between gap-3`}
     >
       {/* 左下角：图层控制 + 归位 */}
-      <div className="pointer-events-auto flex items-center gap-2 rounded-[2px] border border-border bg-card/95 px-2 py-1 shadow-sm backdrop-blur-xs">
+      <div className="pointer-events-auto inline-flex items-center -space-x-px [&>button]:rounded-none [&>button:first-child]:rounded-l-[2px] [&>button:last-child]:rounded-r-[2px]">
         <LayerVisibilityPopover
           layers={layers}
           supportsPipes={supportsPipes}

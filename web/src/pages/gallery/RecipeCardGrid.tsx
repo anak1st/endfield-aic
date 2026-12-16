@@ -225,7 +225,7 @@ export function RecipeCardGrid({
                 ) : powerW !== null ? (
                   <span className="inline-flex h-6 items-center gap-1 rounded-[2px] border border-amber-500/40 bg-amber-500/10 px-2 font-mono text-2xs font-medium text-amber-700">
                     <Zap className="h-3.5 w-3.5" />
-                    {powerW}W
+                    功率 {powerW}
                   </span>
                 ) : emissionLabel ? (
                   <span className="inline-flex h-6 items-center gap-1 rounded-[2px] border border-border bg-card px-2 text-3xs text-foreground">

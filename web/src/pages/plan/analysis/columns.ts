@@ -23,7 +23,7 @@ export const TAB_OPTIONAL_COLUMNS: Record<AnalysisTab, OptionalColumnDef[]> = {
   summary: [
     { key: 'summary_logistics', label: '带 / 管' },
     { key: 'summary_utilization', label: '满载率' },
-    { key: 'summary_power', label: '耗电 (W)' },
+    { key: 'summary_power', label: '功率' },
   ],
   tree: [{ key: 'tree_logistics', label: '带 / 管' }],
   bom: [

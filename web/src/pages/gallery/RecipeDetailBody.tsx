@@ -77,7 +77,7 @@ export function RecipeDetailBody({
     specs.push({ label: '运行模式', value: modeZh(recipe.building_mode) });
   }
   if (powerW !== null) {
-    specs.push({ label: '发电功率', value: `${powerW} W`, mono: true });
+    specs.push({ label: '功率', value: `${powerW}`, mono: true });
   }
   if (emissionLabel) {
     specs.push({ label: '维持环境', value: emissionLabel });
@@ -112,7 +112,7 @@ export function RecipeDetailBody({
           ) : powerW !== null ? (
             <div className="flex flex-col items-center gap-1.5 text-amber-700">
               <Zap className="h-9 w-9" />
-              <span className="font-mono text-sm font-semibold">{powerW} W</span>
+              <span className="font-mono text-sm font-semibold">功率 {powerW}</span>
             </div>
           ) : emissionLabel ? (
             <div className="flex flex-col items-center gap-1.5 text-foreground">

@@ -99,7 +99,7 @@ export function RecipeSummaryTable({
                 )}
                 {showPower && (
                   <th className={`${TH_CELL_CLASS} px-3 text-right`}>
-                    耗电 (W)
+                    功率
                   </th>
                 )}
                 <th

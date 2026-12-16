@@ -62,7 +62,7 @@ export function ItemView({ itemId }: ItemViewProps) {
             <Badge variant="outline">{itemMatterZh(item.matter)}</Badge>
             {item.fuel && (
               <Badge variant="outline">
-                燃料 {item.fuel.power_w} W · {item.fuel.burn_secs}s
+                燃料功率 {item.fuel.power_w} · {item.fuel.burn_secs}s
               </Badge>
             )}
           </div>

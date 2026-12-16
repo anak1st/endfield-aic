@@ -180,7 +180,7 @@ export function RecipeCard({
           {power !== null && (
             <span className="inline-flex items-center gap-0.5 text-amber-700">
               <Zap className="h-3 w-3" />
-              电力 {power}W
+              功率 {power}
             </span>
           )}
         </div>

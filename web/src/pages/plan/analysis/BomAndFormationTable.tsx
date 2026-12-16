@@ -53,7 +53,7 @@ export function BomAndFormationTable({
             {showLimit && (
               <th className={`${TH_CELL_CLASS} px-3 text-right`}>地区上限</th>
             )}
-            <th className={`${TH_CELL_CLASS} pl-3 pr-4 text-right`}>耗电 (W)</th>
+            <th className={`${TH_CELL_CLASS} pl-3 pr-4 text-right`}>功率</th>
           </tr>
         </thead>
         <tbody>

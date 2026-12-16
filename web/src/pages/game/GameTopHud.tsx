@@ -19,7 +19,6 @@ import { useGameStore } from '@/store/gameStore';
 import { useOverlayStore } from '@/store/overlayStore';
 import { Button } from '@/ui/Button';
 import { Select, type SelectOption } from '@/ui/Select';
-import { ToolbarDivider } from '@/ui/ToolbarDivider';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/Tooltip';
 import { cn } from '@/ui/cn';
 import { Z_LAYER } from '@/ui/layers';
@@ -80,131 +79,131 @@ export function GameTopHud() {
           </span>
         </button>
 
-        {/* 地区切换（四号谷地 / 武陵） */}
-        <div className="flex h-7 items-center gap-0.5 rounded-[2px] border border-border bg-card/95 px-1 shadow-sm backdrop-blur-xs">
-          {REGIONS.map((reg) => {
-            const active = reg.id === viewRegion;
-            return (
-              <button
-                key={reg.id}
-                type="button"
-                onClick={() => selectView(reg.id)}
-                className={cn(
-                  'h-5 rounded-[2px] px-2 text-2xs font-medium transition-colors cursor-pointer',
-                  active
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                )}
-              >
-                {reg.name}
-              </button>
-            );
-          })}
-        </div>
+        {/* 地区与基地切换：两个控件连成一组，组内两个地区选项仍保持原样式 */}
+        <div className="inline-flex items-center rounded-[2px] shadow-sm backdrop-blur-xs">
+          <div className="flex h-7 items-center gap-0.5 rounded-l-[2px] rounded-r-none border border-border bg-card/95 px-1">
+            {REGIONS.map((reg) => {
+              const active = reg.id === viewRegion;
+              return (
+                <button
+                  key={reg.id}
+                  type="button"
+                  onClick={() => selectView(reg.id)}
+                  className={cn(
+                    'h-5 rounded-[2px] px-2 text-2xs font-medium transition-colors cursor-pointer',
+                    active
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                  )}
+                >
+                  {reg.name}
+                </button>
+              );
+            })}
+          </div>
 
-        {/* 基地切换（使用统一自定义下拉组件） */}
-        {zoneOptions.length > 0 && (
-          <Select
-            value={viewZone}
-            options={zoneOptions}
-            onValueChange={(nextZone) => selectView(viewRegion, nextZone)}
-            className="bg-card/95 shadow-sm backdrop-blur-xs"
-          />
-        )}
+          {zoneOptions.length > 0 && (
+            <Select
+              value={viewZone}
+              options={zoneOptions}
+              onValueChange={(nextZone) => selectView(viewRegion, nextZone)}
+              className="-ml-px rounded-l-none rounded-r-[2px] bg-card/95"
+            />
+          )}
+        </div>
       </div>
 
-      {/* 右侧组合：断线提示 + 实时电网功率（放左侧防右端播放控件抖动） + 播放控制 */}
-      <div className="pointer-events-auto flex h-7 items-center gap-1.5 rounded-[2px] border border-border bg-card/95 px-2 shadow-sm backdrop-blur-xs">
+      {/* 右侧组合：断线提示 + 实时电网功率与播放控制（共用一条接缝） */}
+      <div className="pointer-events-auto flex items-center gap-2">
         {wsStatus !== 'connected' && (
-          <>
-            <span className="flex items-center gap-1 font-mono text-3xs text-amber-700">
-              <WifiOff className="h-3 w-3" />
-              {wsStatus === 'superseded'
-                ? '已被接管'
-                : wsStatus === 'reconnecting'
-                  ? '重连中'
-                  : '连接中'}
-            </span>
-            <ToolbarDivider />
-          </>
+          <span className="flex items-center gap-1 font-mono text-3xs text-amber-700">
+            <WifiOff className="h-3 w-3" />
+            {wsStatus === 'superseded'
+              ? '已被接管'
+              : wsStatus === 'reconnecting'
+                ? '重连中'
+                : '连接中'}
+          </span>
         )}
 
-        {/* 电网功率读数：位于最左，数字位数变化仅向左伸展，锚定右侧播放按钮不位移 */}
-        <div
-          className={cn(
-            'flex min-w-[104px] items-center justify-end gap-1 font-mono text-2xs',
-            powerOutage ? 'font-semibold text-destructive' : 'text-foreground',
-          )}
-          title={powerOutage ? '当前地区发电不足' : '发电 / 耗电'}
-        >
-          {powerOutage ? (
-            <AlertTriangle className="h-3 w-3 shrink-0" />
-          ) : (
-            <Zap className="h-3 w-3 shrink-0 text-amber-600" />
-          )}
-          <span>
-            {powerGenW} / {powerDemandW} W
-          </span>
+        <div className="inline-flex h-7 items-stretch rounded-[2px] shadow-sm backdrop-blur-xs">
+          {/* 电网功率读数：位于最左，数字位数变化仅向左伸展，锚定右侧播放按钮不位移 */}
+          <div
+            className={cn(
+              'flex h-7 min-w-[104px] items-center justify-end gap-1 rounded-l-[2px] border border-border bg-card/95 px-2 font-mono text-2xs',
+              powerOutage ? 'font-semibold text-destructive' : 'text-foreground',
+            )}
+            title={powerOutage ? '当前地区功率不足' : '功率：发电 / 耗电'}
+          >
+            {powerOutage ? (
+              <AlertTriangle className="h-3 w-3 shrink-0" />
+            ) : (
+              <Zap className="h-3 w-3 shrink-0 text-amber-600" />
+            )}
+            <span>
+              功率 {powerGenW} / {powerDemandW}
+            </span>
+          </div>
+
+          <div className="-ml-px flex h-7 items-center gap-1.5 rounded-r-[2px] border border-border bg-card/95 px-2">
+            {/* 暂停 / 继续 */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  size="icon"
+                  variant={paused ? 'default' : 'ghost'}
+                  aria-label={paused ? '继续' : '暂停'}
+                  className="h-5 w-5"
+                  onClick={() => void setPlayback(!paused)}
+                >
+                  {paused ? (
+                    <Play className="h-3 w-3" />
+                  ) : (
+                    <Pause className="h-3 w-3" />
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                {paused ? '继续 (Space)' : '暂停 (Space)'}
+              </TooltipContent>
+            </Tooltip>
+
+            {/* 1x / 2x / 4x 倍速 */}
+            <div className="flex items-center gap-0.5">
+              {SPEED_OPTIONS.map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => void setPlayback(false, opt)}
+                  className={cn(
+                    'h-5 rounded-[2px] px-1.5 font-mono text-3xs font-semibold transition-colors cursor-pointer',
+                    !paused && speed === opt
+                      ? 'bg-signal text-foreground ring-1 ring-foreground/20'
+                      : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                  )}
+                >
+                  {opt}x
+                </button>
+              ))}
+            </div>
+
+            {/* 单步 +1 拍 */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label="单步推进"
+                  className="h-5 w-5"
+                  onClick={() => void stepTicks(1)}
+                >
+                  <SkipForward className="h-3 w-3" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>单步推进 0.5 秒</TooltipContent>
+            </Tooltip>
+          </div>
         </div>
-
-        <ToolbarDivider />
-
-        {/* 暂停 / 继续 */}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              size="icon"
-              variant={paused ? 'default' : 'ghost'}
-              aria-label={paused ? '继续' : '暂停'}
-              className="h-5 w-5"
-              onClick={() => void setPlayback(!paused)}
-            >
-              {paused ? (
-                <Play className="h-3 w-3" />
-              ) : (
-                <Pause className="h-3 w-3" />
-              )}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>
-            {paused ? '继续 (Space)' : '暂停 (Space)'}
-          </TooltipContent>
-        </Tooltip>
-
-        {/* 1x / 2x / 4x 倍速 */}
-        <div className="flex items-center gap-0.5">
-          {SPEED_OPTIONS.map((opt) => (
-            <button
-              key={opt}
-              type="button"
-              onClick={() => void setPlayback(false, opt)}
-              className={cn(
-                'h-5 rounded-[2px] px-1.5 font-mono text-3xs font-semibold transition-colors cursor-pointer',
-                !paused && speed === opt
-                  ? 'bg-signal text-foreground ring-1 ring-foreground/20'
-                  : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-              )}
-            >
-              {opt}x
-            </button>
-          ))}
-        </div>
-
-        {/* 单步 +1 拍 */}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label="单步推进"
-              className="h-5 w-5"
-              onClick={() => void stepTicks(1)}
-            >
-              <SkipForward className="h-3 w-3" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>单步推进 0.5 秒</TooltipContent>
-        </Tooltip>
       </div>
     </div>
   );
