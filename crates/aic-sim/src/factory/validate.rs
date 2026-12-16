@@ -559,7 +559,7 @@ fn validate_building_config(
             BuildingRole::Machine { .. }
                 | BuildingRole::Reactor { .. }
                 | BuildingRole::ThermalGenerator { .. }
-                | BuildingRole::EnvironmentEmitter { .. }
+                | BuildingRole::EnvironmentEmitter
                 | BuildingRole::Warehouse(WarehouseRole::Stash { .. } | WarehouseRole::Tank { .. },)
         ) {
             issues.error(
@@ -612,7 +612,7 @@ fn validate_base_specs(
             validate_fixed_perimeter_bus(base, factory, edges, issues);
         }
         WarehouseBusSpec::BuildableComponents => {
-            validate_buildable_bus(factory, building_counts, issues);
+            validate_buildable_bus(factory, issues);
         }
     }
 }
@@ -625,21 +625,19 @@ fn validate_fixed_perimeter_bus(
     issues: &mut IssueSink,
 ) {
     for b in &factory.buildings {
-        match b.kind {
-            BuildingId::WarehouseBusSource | BuildingId::WarehouseBusSegment => {
+        let def = CATALOG.building(b.kind);
+        match def.warehouse_role() {
+            Some(WarehouseRole::BusSource | WarehouseRole::BusSegment) => {
                 issues.error(
                     IssueCode::Config,
                     &[b.pos],
                     format!(
                         "固定外沿存取线基地禁止摆放 {}({},{})",
-                        CATALOG.building(b.kind).name,
-                        b.pos[0],
-                        b.pos[1]
+                        def.name, b.pos[0], b.pos[1]
                     ),
                 );
             }
-            BuildingId::WarehouseUnloader | BuildingId::WarehouseLoader => {
-                let def = CATALOG.building(b.kind);
+            Some(WarehouseRole::Unloader | WarehouseRole::Loader) => {
                 let (fw, fh) = rotate_footprint(def.width as u16, def.height as u16, b.rot);
                 let port_dir = def.ports[0].dir.rotate_cw(b.rot);
                 let [x0, y0] = b.pos;
@@ -669,18 +667,14 @@ fn validate_fixed_perimeter_bus(
 }
 
 /// 校验自建存取线基地：在存在存取线组件时验证全连通与存取口贴合，不限制组件数量。
-fn validate_buildable_bus(
-    factory: &BaseFactory,
-    building_counts: &BTreeMap<BuildingId, u32>,
-    issues: &mut IssueSink,
-) {
-    let sources = *building_counts
-        .get(&BuildingId::WarehouseBusSource)
-        .unwrap_or(&0);
-    let segments = *building_counts
-        .get(&BuildingId::WarehouseBusSegment)
-        .unwrap_or(&0);
-    if sources == 0 && segments == 0 {
+fn validate_buildable_bus(factory: &BaseFactory, issues: &mut IssueSink) {
+    let has_bus_components = factory.buildings.iter().any(|b| {
+        matches!(
+            CATALOG.building(b.kind).warehouse_role(),
+            Some(WarehouseRole::BusSource | WarehouseRole::BusSegment)
+        )
+    });
+    if !has_bus_components {
         return;
     }
 
@@ -693,8 +687,8 @@ fn validate_buildable_bus(
         let def = CATALOG.building(b.kind);
         let (fw, fh) = rotate_footprint(def.width as u16, def.height as u16, b.rot);
         let [x0, y0] = b.pos;
-        match b.kind {
-            BuildingId::WarehouseBusSource => {
+        match def.warehouse_role() {
+            Some(WarehouseRole::BusSource) => {
                 for dx in 0..fw {
                     for dy in 0..fh {
                         if let (Some(cx), Some(cy)) = (x0.checked_add(dx), y0.checked_add(dy)) {
@@ -703,7 +697,7 @@ fn validate_buildable_bus(
                     }
                 }
             }
-            BuildingId::WarehouseBusSegment => {
+            Some(WarehouseRole::BusSegment) => {
                 for dx in 0..fw {
                     for dy in 0..fh {
                         if let (Some(cx), Some(cy)) = (x0.checked_add(dx), y0.checked_add(dy)) {
@@ -713,7 +707,7 @@ fn validate_buildable_bus(
                 }
                 segment_instances.push((b.pos, fw, fh));
             }
-            BuildingId::WarehouseUnloader | BuildingId::WarehouseLoader => {
+            Some(WarehouseRole::Unloader | WarehouseRole::Loader) => {
                 io_instances.push((def.name, b.pos, fw, fh));
             }
             _ => {}

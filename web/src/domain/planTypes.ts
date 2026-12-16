@@ -108,6 +108,8 @@ export interface RecipeSummary {
   actual_machines: number;
   inputs: [string, number][];
   outputs: [string, number][];
+  /** 配方主产物；仅用于区分主产与副产展示。 */
+  primary_output: string | null;
   activation_inputs: [string, number][];
 }
 

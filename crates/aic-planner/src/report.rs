@@ -36,6 +36,8 @@ pub struct RecipeSummary {
     pub inputs: Vec<(ItemId, f64)>,
     /// 总净产出列表（物品、每分钟速率）。
     pub outputs: Vec<(ItemId, f64)>,
+    /// 该配方的主产物；仅用于区分主产与副产展示。
+    pub primary_output: Option<ItemId>,
     /// 固定激活消耗列表（物品、每分钟速率）。
     pub activation_inputs: Vec<(ItemId, f64)>,
 }
@@ -268,7 +270,16 @@ pub(crate) fn build_report(
             continue;
         }
         let r = CATALOG.recipe(rid);
-        let b = r.default_building();
+        let b = if r.kind.is_environment_maintenance() {
+            solved
+                .auxiliary
+                .environment_allocations
+                .iter()
+                .find(|allocation| allocation.maintenance_recipe == rid)
+                .map_or_else(|| r.default_building(), |allocation| allocation.emitter)
+        } else {
+            r.default_building()
+        };
         let actual_machines = safe_ceil(machines);
 
         let inputs: Vec<(ItemId, f64)> = r
@@ -304,6 +315,7 @@ pub(crate) fn build_report(
             actual_machines,
             inputs,
             outputs,
+            primary_output: r.primary_output(),
             activation_inputs,
         });
     }
@@ -395,7 +407,7 @@ pub(crate) fn build_report(
         if rs.kind.is_formation() {
             let r = CATALOG.recipe(rs.recipe);
             let input_item = r.inputs.first().map(|i| i.item).unwrap_or(ItemId::Xiranite);
-            let output_item = rs.outputs.first().map(|o| o.0).unwrap_or(input_item);
+            let output_item = r.primary_output().unwrap_or(input_item);
             let net_out: f64 = rs.outputs.iter().map(|(_, rate)| *rate).sum();
             let gross_rate = rs.machines * r.input_rate_per_min(input_item);
             let continuous_belts = gross_rate / BELT_CAPACITY_PER_MIN;

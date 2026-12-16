@@ -1,6 +1,6 @@
 //! 官方物品分类：自然资源（按四号谷地低→高，再武陵 v1.0 → v1.4 任务引入顺序排列）。
 
-use crate::items::presets::{gas, liquid, solid, solid_fuel};
+use crate::items::presets::{FUEL_ORIGINIUM_ORE, gas, liquid, solid, solid_fuel};
 use crate::items::{ItemCategory, ItemDef, ItemId};
 
 /// 自然资源物品列表（矿石、农作物、水源、沉积酸与气体）。
@@ -10,8 +10,7 @@ pub const ITEMS: &[ItemDef] = &[
         ItemId::OriginiumOre,
         "源矿",
         ItemCategory::NaturalResource,
-        50,
-        8,
+        FUEL_ORIGINIUM_ORE,
     ),
     solid(ItemId::AmethystOre, "紫晶矿", ItemCategory::NaturalResource),
     solid(ItemId::FerriumOre, "蓝铁矿", ItemCategory::NaturalResource),

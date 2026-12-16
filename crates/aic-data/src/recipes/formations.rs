@@ -15,6 +15,7 @@ pub const FORMATION_RULES: &[FormationPhaseRule] = &[
     FormationPhaseRule {
         phase: FormationPhase::Light,
         period_secs: 10,
+        projection_units_per_layer: 1,
         layer_ratios_pct: RATIOS_LIGHT_DARK,
         conversions: &[
             (ItemId::Xiranite, ItemId::Luminarite),
@@ -24,6 +25,7 @@ pub const FORMATION_RULES: &[FormationPhaseRule] = &[
     FormationPhaseRule {
         phase: FormationPhase::Dark,
         period_secs: 10,
+        projection_units_per_layer: 1,
         layer_ratios_pct: RATIOS_LIGHT_DARK,
         conversions: &[
             (ItemId::Xiranite, ItemId::Turbidarite),
@@ -33,6 +35,7 @@ pub const FORMATION_RULES: &[FormationPhaseRule] = &[
     FormationPhaseRule {
         phase: FormationPhase::Equilibrium,
         period_secs: 10,
+        projection_units_per_layer: 2,
         layer_ratios_pct: RATIOS_EQUILIBRIUM,
         conversions: &[
             (ItemId::Xiranite, ItemId::Equiranite),
@@ -42,9 +45,10 @@ pub const FORMATION_RULES: &[FormationPhaseRule] = &[
 ];
 
 /// 按相位查找对应的阵列转化规则。
-pub fn formation_rule(phase: FormationPhase) -> &'static FormationPhaseRule {
-    FORMATION_RULES
-        .iter()
-        .find(|r| r.phase == phase)
-        .expect("所有 FormationPhase 均已在 FORMATION_RULES 中注册")
+pub const fn formation_rule(phase: FormationPhase) -> &'static FormationPhaseRule {
+    match phase {
+        FormationPhase::Light => &FORMATION_RULES[0],
+        FormationPhase::Dark => &FORMATION_RULES[1],
+        FormationPhase::Equilibrium => &FORMATION_RULES[2],
+    }
 }

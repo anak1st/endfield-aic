@@ -174,6 +174,43 @@ fn wuling_equiranite_self_return_and_bipolar_forge() {
 }
 
 #[test]
+fn wuling_single_side_forge_serves_projection_when_bipolar_is_unavailable() {
+    let mut req = PlanRequest::new(
+        RegionId::Wuling,
+        vec![PlanTarget {
+            item: ItemId::Luminarite,
+            rate_per_min: 60.0,
+        }],
+    );
+    req.building_limit_overrides
+        .insert(BuildingId::ForgeOfLuminanceBipolar, Some(0));
+
+    let res = plan(&req).expect("分影明晦炉受限时应回退到明晦炉提供投影");
+    assert!(
+        res.bom
+            .iter()
+            .all(|b| b.building != BuildingId::ForgeOfLuminanceBipolar),
+        "分影明晦炉上限为 0 时不应进入设备清单"
+    );
+    let single = res
+        .bom
+        .iter()
+        .find(|b| b.building == BuildingId::ForgeOfLuminance)
+        .expect("应由明晦炉提供投影");
+    assert!(single.actual_count > 0, "明晦炉台数应为正");
+    let xiragen = res
+        .resources
+        .iter()
+        .find(|r| r.item == ItemId::Xiragen)
+        .expect("明晦炉应消耗息壤气");
+    assert_close(
+        xiragen.rate_per_min,
+        6.0 * f64::from(single.actual_count),
+        "明晦炉每台应按 6/min 消耗息壤气",
+    );
+}
+
+#[test]
 fn wuling_bright_cuprium_turbid_gas_recycle() {
     let mut req = PlanRequest::new(
         RegionId::Wuling,

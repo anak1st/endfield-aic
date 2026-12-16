@@ -252,7 +252,7 @@ pub(crate) fn build_graph(solved: &SolvedFlows) -> DependencyGraph {
             continue;
         };
         let recipe = CATALOG.recipe(rid);
-        let primary_item = recipe.outputs.first().map(|o| o.item);
+        let primary_item = recipe.primary_output();
         for out in recipe.outputs {
             let net_out =
                 recipe.output_rate_per_min(out.item) - recipe.input_rate_per_min(out.item);

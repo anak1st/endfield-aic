@@ -7,7 +7,6 @@ use crate::buildings::{
     PowerProfile, RangeEffect, RangeMatch,
 };
 use crate::common::{Direction, GameVersion};
-use crate::recipes::RecipeId;
 
 /// 气体散布机（3×3）：西侧 `(0,1) W` 气体激活口。
 const PORTS_3X3_PIPE_ACTIVATE_WEST: &[PortDef] = &[pipe_activate(0, 1, Direction::West)];
@@ -78,10 +77,7 @@ pub const FUNCTIONAL_BUILDINGS: &[BuildingDef] = &[
         height: 3,
         power: PowerProfile::SwitchablePassive,
         layer: LAYER_GROUND,
-        role: BuildingRole::EnvironmentEmitter {
-            planning_capacity: 4,
-            default_maintenance_recipe: RecipeId::DisperseInergen,
-        },
+        role: BuildingRole::EnvironmentEmitter,
         placement: PlacementScope::Base,
         ports: PORTS_3X3_PIPE_ACTIVATE_WEST,
         ranges: RANGES_GAS_DISPERSER,
@@ -96,10 +92,7 @@ pub const FUNCTIONAL_BUILDINGS: &[BuildingDef] = &[
         height: 5,
         power: PowerProfile::SwitchablePassive,
         layer: LAYER_GROUND,
-        role: BuildingRole::EnvironmentEmitter {
-            planning_capacity: 1,
-            default_maintenance_recipe: RecipeId::RunForgeOfLuminance,
-        },
+        role: BuildingRole::EnvironmentEmitter,
         placement: PlacementScope::Base,
         ports: PORTS_5X5_PIPE_ACTIVATE_NORTH,
         ranges: RANGES_FORGE_SINGLE,
@@ -114,10 +107,7 @@ pub const FUNCTIONAL_BUILDINGS: &[BuildingDef] = &[
         height: 5,
         power: PowerProfile::SwitchablePassive,
         layer: LAYER_GROUND,
-        role: BuildingRole::EnvironmentEmitter {
-            planning_capacity: 2,
-            default_maintenance_recipe: RecipeId::RunForgeOfLuminance,
-        },
+        role: BuildingRole::EnvironmentEmitter,
         placement: PlacementScope::Base,
         ports: PORTS_5X5_PIPE_ACTIVATE_NORTH,
         ranges: RANGES_FORGE_BIPOLAR,

@@ -105,9 +105,11 @@ export function RecipeSummaryTable({
           </thead>
           <tbody>
         {recipes.map((rs) => {
-          const primary = rs.outputs[0];
-          const primaryItemId = primary?.[0] ?? null;
-          const primaryRate = primary?.[1] ?? null;
+          const primaryItemId = rs.primary_output ?? null;
+          const primaryRate =
+            primaryItemId === null
+              ? null
+              : (rs.outputs.find(([id]) => id === primaryItemId)?.[1] ?? null);
           const matter = primaryItemId ? itemMatterOf(primaryItemId) : null;
           const logistics = formatLogisticsLines(primaryRate, matter);
           const bld = BUILDING_MAP.get(rs.building);

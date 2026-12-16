@@ -1,16 +1,16 @@
 use crate::buildings::{BuildingId, BuildingMode};
 use crate::common::{GameVersion, ItemAmount};
 use crate::items::ItemId;
-use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
+use crate::recipes::{RecipeBuildings, RecipeDef, RecipeId, RecipeKind};
 
 /// 研磨机配方（共 7 条，全量 v1.0）。
 pub const RECIPES: &[RecipeDef] = &[
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::GrindDenseOriginiumPowder,
         name: "致密源石粉末",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::GrindingUnit],
+        buildings: RecipeBuildings::new(BuildingId::GrindingUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[
@@ -27,13 +27,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::OriginiumPowderDense,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::GrindDenseOrigocrustPowder,
         name: "致密晶体粉末（研磨）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::GrindingUnit],
+        buildings: RecipeBuildings::new(BuildingId::GrindingUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[
@@ -50,13 +54,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::OrigocrustPowderDense,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::GrindDenseCarbonPowder,
         name: "致密碳粉末",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::GrindingUnit],
+        buildings: RecipeBuildings::new(BuildingId::GrindingUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[
@@ -73,13 +81,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CarbonPowderDense,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::GrindCrystonPowder,
         name: "高晶粉末",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::GrindingUnit],
+        buildings: RecipeBuildings::new(BuildingId::GrindingUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[
@@ -96,13 +108,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CrystonPowder,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::GrindDenseFerriumPowder,
         name: "致密蓝铁粉末",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::GrindingUnit],
+        buildings: RecipeBuildings::new(BuildingId::GrindingUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[
@@ -119,13 +135,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::FerriumPowderDense,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::GrindGroundBuckflowerPowder,
         name: "细磨荞花粉末",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::GrindingUnit],
+        buildings: RecipeBuildings::new(BuildingId::GrindingUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[
@@ -142,13 +162,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::BuckflowerPowderGround,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::GrindGroundCitromePowder,
         name: "细磨柑实粉末",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::GrindingUnit],
+        buildings: RecipeBuildings::new(BuildingId::GrindingUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[
@@ -165,5 +189,9 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CitromePowderGround,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
 ];

@@ -4,8 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::buildings::BuildingId;
 use crate::common::{Direction, GameVersion};
-use crate::items::ItemMatter;
-use crate::recipes::RecipeId;
+use crate::items::{BELT_CAPACITY_PER_MIN, ItemMatter, PIPE_CAPACITY_PER_MIN};
 
 /// 游戏内官方设备运行模式。
 ///
@@ -61,6 +60,14 @@ impl PortKind {
         match self {
             Self::Belt => matches!(matter, ItemMatter::Solid),
             Self::Pipe => matches!(matter, ItemMatter::Liquid | ItemMatter::Gas),
+        }
+    }
+
+    /// 返回该通道的每分钟理论满载吞吐量。
+    pub const fn capacity_per_min(self) -> f64 {
+        match self {
+            Self::Belt => BELT_CAPACITY_PER_MIN,
+            Self::Pipe => PIPE_CAPACITY_PER_MIN,
         }
     }
 }
@@ -308,6 +315,10 @@ pub enum WarehouseRole {
     },
     /// 终极产物交付端口。
     RebuildingSupply,
+    /// 自建存取线的源桩。
+    BusSource,
+    /// 自建存取线的连续基段。
+    BusSegment,
 }
 
 /// 按物态分开的独立槽位数（液态与气态共用流态槽位）。
@@ -391,13 +402,8 @@ pub enum BuildingRole {
         /// 单燃料槽最大堆叠数。
         slot_cap: u32,
     },
-    /// 区域环境发射器。
-    EnvironmentEmitter {
-        /// 静态规划时的默认参考覆盖台数。
-        planning_capacity: u8,
-        /// 静态规划时的默认环境维持配方。
-        default_maintenance_recipe: RecipeId,
-    },
+    /// 区域环境发射器；可提供的环境、覆盖台数与维持配方统一见环境域能力表。
+    EnvironmentEmitter,
     /// 共享总仓接口。
     Warehouse(WarehouseRole),
     /// 流体/气体暗管端点。
@@ -484,13 +490,10 @@ impl BuildingDef {
         self.layer.allows_pipe_overhead()
     }
 
-    /// 若为环境域发射器，返回 `(规划参考覆盖台数, 默认维持配方)`。
-    pub const fn planning_emitter_info(&self) -> Option<(u8, RecipeId)> {
+    /// 若为仓库存取建筑，返回其具体角色。
+    pub const fn warehouse_role(&self) -> Option<WarehouseRole> {
         match self.role {
-            BuildingRole::EnvironmentEmitter {
-                planning_capacity,
-                default_maintenance_recipe,
-            } => Some((planning_capacity, default_maintenance_recipe)),
+            BuildingRole::Warehouse(role) => Some(role),
             _ => None,
         }
     }

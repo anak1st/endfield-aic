@@ -1,16 +1,16 @@
 use crate::buildings::{BuildingId, BuildingMode};
 use crate::common::{GameVersion, ItemAmount};
 use crate::items::ItemId;
-use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
+use crate::recipes::{RecipeBuildings, RecipeDef, RecipeId, RecipeKind};
 
 /// 拆解机配方：拆解当前保留的 4 种溶液瓶，回收空瓶与溶液。
 pub const RECIPES: &[RecipeDef] = &[
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::DismantleFerriumBottleJincao,
         name: "拆解蓝铁瓶(锦草溶液)",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::DismantlingUnit],
+        buildings: RecipeBuildings::new(BuildingId::DismantlingUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -27,13 +27,17 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
+        primary_output: Some(ItemId::FerriumBottle),
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::DismantleFerriumBottleYazhen,
         name: "拆解蓝铁瓶(芽针溶液)",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::DismantlingUnit],
+        buildings: RecipeBuildings::new(BuildingId::DismantlingUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -50,13 +54,17 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
+        primary_output: Some(ItemId::FerriumBottle),
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::DismantleCupriumBottleJincao,
         name: "拆解赤铜瓶(锦草溶液)",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_1,
-        buildings: &[BuildingId::DismantlingUnit],
+        buildings: RecipeBuildings::new(BuildingId::DismantlingUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -73,13 +81,17 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
+        primary_output: Some(ItemId::CupriumBottle),
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::DismantleCupriumBottleYazhen,
         name: "拆解赤铜瓶(芽针溶液)",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_1,
-        buildings: &[BuildingId::DismantlingUnit],
+        buildings: RecipeBuildings::new(BuildingId::DismantlingUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -96,5 +108,9 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
+        primary_output: Some(ItemId::CupriumBottle),
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
 ];

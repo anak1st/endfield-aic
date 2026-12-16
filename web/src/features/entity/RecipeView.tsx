@@ -127,11 +127,6 @@ export function RecipeView({ recipeId }: RecipeViewProps) {
       {environment && (
         <Section title="ENVIRONMENT // 环境">
           <div className="flex flex-wrap items-center gap-2 text-3xs text-muted-foreground">
-            <BuildingChip
-              buildingId={environment.emitter}
-              building={BUILDING_MAP.get(environment.emitter)}
-              onPick={(id) => pushEntity({ kind: 'building', id })}
-            />
             <span>
               {environmentKindLabel(environment.kind)} · {environment.units} 单位
             </span>

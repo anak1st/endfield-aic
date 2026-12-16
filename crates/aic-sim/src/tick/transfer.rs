@@ -496,7 +496,7 @@ fn deliver_device(
 }
 
 /// 返回指定物理端口类型的单件收发冷却周期（tick 数）。
-const fn port_period_ticks(kind: PortKind) -> u8 {
+fn port_period_ticks(kind: PortKind) -> u8 {
     match kind {
         PortKind::Belt => ChannelKind::Belt.period_ticks(),
         PortKind::Pipe => ChannelKind::Pipe.period_ticks(),

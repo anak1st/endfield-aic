@@ -80,6 +80,8 @@ export type WarehouseRole =
   | 'unloader'
   | 'loader'
   | 'rebuilding_supply'
+  | 'bus_source'
+  | 'bus_segment'
   | { stash: { slot_count: number; slot_cap: number; upload_interval_secs: number } }
   | { tank: { capacity: number } };
 
@@ -106,7 +108,7 @@ export type BuildingRole =
       };
     }
   | { thermal_generator: { slot_cap: number } }
-  | { environment_emitter: { planning_capacity: number; default_maintenance_recipe: string } }
+  | 'environment_emitter'
   | { warehouse: WarehouseRole }
   | { conduit: { flow: ConduitFlow } };
 
@@ -195,16 +197,21 @@ export interface ItemAmount {
 export type EnvironmentKind =
   | 'inert_gas'
   | 'acid_gas'
+  | 'water_vapor'
+  | 'xiragen'
   | 'light_projection'
   | 'dark_projection'
   | 'dual_projection';
+
+/** 气体环境域类别。 */
+export type GasKind = 'inert_gas' | 'acid_gas' | 'water_vapor' | 'xiragen';
 
 /** 阵列投影区的合成相位类型。 */
 export type FormationPhase = 'light' | 'dark' | 'equilibrium';
 
 /** 环境维持配方激活后向外提供的环境域。 */
 export type EnvironmentEmission =
-  | { gas: EnvironmentKind }
+  | { gas: GasKind }
   | 'luminance_projection';
 
 /** 配方的功能大类与语义载荷。 */
@@ -219,7 +226,6 @@ export type RecipeKind =
 /** 配方对周边环境域的依赖描述。 */
 export interface EnvironmentRequirement {
   kind: EnvironmentKind;
-  emitter: string;
   units: number;
 }
 
@@ -234,6 +240,8 @@ export interface RecipeDef {
   duration_secs: number;
   inputs: ItemAmount[];
   outputs: ItemAmount[];
+  primary_output: string | null;
+  output_branches: { weight: number; outputs: ItemAmount[] }[];
   activation_inputs: RateAmount[];
   environment: EnvironmentRequirement | null;
 }

@@ -3,6 +3,10 @@
  */
 
 import { ArrowDownLeft, ArrowUpRight, GitBranch, X } from 'lucide-react';
+import {
+  BELT_CAPACITY_PER_MIN,
+  PIPE_CAPACITY_PER_MIN,
+} from '@/domain/catalogData';
 import type { ResolvedBaseLayout, ResolvedPath } from '@/domain/geometry';
 import { directionZh } from '@/domain/palette';
 import type { PathConnectionInfo } from '@/domain/topology';
@@ -79,7 +83,9 @@ export function PathDetail({
               {isPipe ? '高架管道段' : '地面传送带段'} #{seg.index}
             </h2>
             <p className="font-mono mt-0.5 text-2xs text-muted-foreground">
-              {isPipe ? '120 / min · 1 tick/格' : '30 / min · 4 tick/格'}
+              {isPipe
+                ? `${PIPE_CAPACITY_PER_MIN} / min`
+                : `${BELT_CAPACITY_PER_MIN} / min`}
             </p>
           </div>
           <Button

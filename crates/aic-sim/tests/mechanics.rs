@@ -1508,7 +1508,7 @@ fn environment_emitter_locks_active_gas_until_channels_expire() {
     assert_eq!(
         world.device_states()[emitter_idx].active_emission,
         Some(aic_data::EnvironmentEmission::Gas(
-            aic_data::EnvironmentKind::InertGas
+            aic_data::GasKind::InertGas
         )),
         "惰气首拍激活后应维持惰气环境"
     );
@@ -1518,7 +1518,7 @@ fn environment_emitter_locks_active_gas_until_channels_expire() {
         assert_eq!(
             world.device_states()[emitter_idx].active_emission,
             Some(aic_data::EnvironmentEmission::Gas(
-                aic_data::EnvironmentKind::InertGas
+                aic_data::GasKind::InertGas
             )),
             "惰气通道尚未到期前不得被酸气覆盖或混入"
         );
@@ -1531,7 +1531,7 @@ fn environment_emitter_locks_active_gas_until_channels_expire() {
     assert_eq!(
         world.device_states()[emitter_idx].active_emission,
         Some(aic_data::EnvironmentEmission::Gas(
-            aic_data::EnvironmentKind::AcidGas
+            aic_data::GasKind::AcidGas
         )),
         "惰气通道耗尽后应正常切换为酸气环境"
     );

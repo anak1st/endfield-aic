@@ -3,7 +3,9 @@
 use std::fs;
 use std::path::Path;
 
-use aic_data::{BuildingDef, CATALOG, ItemDef, RecipeDef};
+use aic_data::{
+    BELT_CAPACITY_PER_MIN, BuildingDef, CATALOG, ItemDef, PIPE_CAPACITY_PER_MIN, RecipeDef,
+};
 use anyhow::{Context, Result, bail};
 use serde::Serialize;
 
@@ -16,6 +18,13 @@ struct CatalogFile {
     name: &'static str,
     /// 序列化后的 JSON 文本。
     body: String,
+}
+
+/// 前端与游戏内核共用的物流吞吐常量导出结构。
+#[derive(Serialize)]
+struct TransportConstants {
+    belt_capacity_per_min: f64,
+    pipe_capacity_per_min: f64,
 }
 
 /// 执行 `aic data` 子命令。
@@ -36,7 +45,12 @@ pub fn run(action: DataAction) -> Result<()> {
 
 /// 将一类定义序列化为稳定格式的 JSON 文本。
 fn render_section<T: Serialize>(values: &[T]) -> Result<String> {
-    let mut json = serde_json::to_string_pretty(values).context("序列化静态目录失败")?;
+    render_value(values)
+}
+
+/// 将任意可序列化值转为带末尾换行的稳定格式 JSON 文本。
+fn render_value<T: Serialize + ?Sized>(value: &T) -> Result<String> {
+    let mut json = serde_json::to_string_pretty(value).context("序列化静态目录失败")?;
     json.push('\n');
     Ok(json)
 }
@@ -67,6 +81,13 @@ fn render_catalog_files() -> Result<Vec<CatalogFile>> {
         CatalogFile {
             name: "regions.json",
             body: render_section(CATALOG.regions())?,
+        },
+        CatalogFile {
+            name: "transport.json",
+            body: render_value(&TransportConstants {
+                belt_capacity_per_min: BELT_CAPACITY_PER_MIN,
+                pipe_capacity_per_min: PIPE_CAPACITY_PER_MIN,
+            })?,
         },
     ])
 }
@@ -132,18 +153,31 @@ mod tests {
         );
         assert_eq!(
             first.len(),
-            5,
-            "应按物品、建筑、配方、优先级、地区拆为五个文件"
+            6,
+            "应按物品、建筑、配方、优先级、地区、物流常量拆为六个文件"
         );
 
         for file in &first {
             let json: serde_json::Value =
                 serde_json::from_str(&file.body).expect("导出应为合法 JSON");
-            assert!(
-                json.as_array().is_some_and(|list| !list.is_empty()),
-                "{} 应为非空数组",
-                file.name
-            );
+            if file.name == "transport.json" {
+                assert!(
+                    json.get("belt_capacity_per_min")
+                        .and_then(|v| v.as_f64())
+                        .is_some_and(|v| v > 0.0)
+                        && json
+                            .get("pipe_capacity_per_min")
+                            .and_then(|v| v.as_f64())
+                            .is_some_and(|v| v > 0.0),
+                    "物流常量应声明正的传送带与管道吞吐"
+                );
+            } else {
+                assert!(
+                    json.as_array().is_some_and(|list| !list.is_empty()),
+                    "{} 应为非空数组",
+                    file.name
+                );
+            }
         }
     }
 }

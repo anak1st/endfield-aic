@@ -1,16 +1,16 @@
 use crate::buildings::{BuildingId, BuildingMode};
 use crate::common::{GameVersion, ItemAmount};
 use crate::items::ItemId;
-use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
+use crate::recipes::{RecipeBuildings, RecipeDef, RecipeId, RecipeKind};
 
 /// 装备原件机配方（共 7 条，按先四号谷地、后武陵及版本 v1.0 → v1.7 顺序排列）。
 pub const RECIPES: &[RecipeDef] = &[
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::AssembleAmethystComponent,
         name: "紫晶装备原件",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::GearAssemblyUnit],
+        buildings: RecipeBuildings::new(BuildingId::GearAssemblyUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 10.0,
         inputs: &[
@@ -27,13 +27,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::AmethystComponent,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::AssembleFerriumComponent,
         name: "蓝铁装备原件",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::GearAssemblyUnit],
+        buildings: RecipeBuildings::new(BuildingId::GearAssemblyUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 10.0,
         inputs: &[
@@ -50,13 +54,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::FerriumComponent,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::AssembleCrystonComponent,
         name: "高晶装备原件",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::GearAssemblyUnit],
+        buildings: RecipeBuildings::new(BuildingId::GearAssemblyUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 10.0,
         inputs: &[
@@ -73,13 +81,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CrystonComponent,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::AssembleXiraniteComponent,
         name: "息壤装备原件",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::GearAssemblyUnit],
+        buildings: RecipeBuildings::new(BuildingId::GearAssemblyUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 10.0,
         inputs: &[
@@ -96,13 +108,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::XiraniteComponent,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::AssembleCupriumComponent,
         name: "赤铜装备原件",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_1,
-        buildings: &[BuildingId::GearAssemblyUnit],
+        buildings: RecipeBuildings::new(BuildingId::GearAssemblyUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 10.0,
         inputs: &[
@@ -119,13 +135,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumComponent,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::AssembleRedCupriumComponent,
         name: "赫铜装备原件",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_2,
-        buildings: &[BuildingId::GearAssemblyUnit],
+        buildings: RecipeBuildings::new(BuildingId::GearAssemblyUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 10.0,
         inputs: &[
@@ -142,13 +162,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumRedComponent,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::AssembleScorchedCupriumComponent,
         name: "灼铜装备原件",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_4,
-        buildings: &[BuildingId::GearAssemblyUnit],
+        buildings: RecipeBuildings::new(BuildingId::GearAssemblyUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 10.0,
         inputs: &[
@@ -165,5 +189,9 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumScorchedComponent,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
 ];

@@ -54,12 +54,6 @@ export function WarehouseDialog() {
         item.name.toLowerCase().includes(q) ||
         item.id.toLowerCase().includes(q)
       );
-    }).sort((a, b) => {
-      const ca = warehouse[a.id] ?? 0;
-      const cb = warehouse[b.id] ?? 0;
-      if (ca > 0 && cb === 0) return -1;
-      if (ca === 0 && cb > 0) return 1;
-      return 0;
     });
   }, [category, nonZeroOnly, query, warehouse]);
 

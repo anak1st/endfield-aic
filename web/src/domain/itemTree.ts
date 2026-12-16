@@ -13,6 +13,7 @@ import {
   ITEM_MAP,
   RECIPE_INDEX,
 } from '@/domain/catalogData';
+import { recipePrimaryOutput } from '@/domain/recipes';
 import type { RecipeDef } from '@/domain/types';
 
 export const TREE_NODE_WIDTH = 244;
@@ -166,7 +167,7 @@ function isByproductOnlyItem(itemId: string): boolean {
   if (DEFAULT_PRIORITY_MAP.has(itemId)) return false;
   const candidates = candidateRecipesForItem(itemId);
   if (candidates.length === 0) return false;
-  return candidates.every((r) => r.outputs[0]?.item !== itemId);
+  return candidates.every((r) => recipePrimaryOutput(r) !== itemId);
 }
 
 /**

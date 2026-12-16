@@ -1,16 +1,16 @@
 use crate::buildings::{BuildingId, BuildingMode};
 use crate::common::{GameVersion, ItemAmount};
 use crate::items::ItemId;
-use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
+use crate::recipes::{RecipeBuildings, RecipeDef, RecipeId, RecipeKind};
 
 /// 灌装机配方（共 10 条：6 条成品胶囊/罐头 + 4 条下游封装必需溶液瓶；跳过不常用的杂项瓶子×液体灌装）。
 pub const RECIPES: &[RecipeDef] = &[
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::FillBuckCapsule,
         name: "荞愈胶囊",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::FillingUnit],
+        buildings: RecipeBuildings::new(BuildingId::FillingUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 10.0,
         inputs: &[
@@ -27,13 +27,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::BuckCapsule,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::FillBuckCapsuleB,
         name: "优质荞愈胶囊",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::FillingUnit],
+        buildings: RecipeBuildings::new(BuildingId::FillingUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 10.0,
         inputs: &[
@@ -50,13 +54,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::BuckCapsuleB,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::FillBuckCapsuleA,
         name: "精选荞愈胶囊",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::FillingUnit],
+        buildings: RecipeBuildings::new(BuildingId::FillingUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 10.0,
         inputs: &[
@@ -73,13 +81,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::BuckCapsuleA,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::FillCannedCitrome,
         name: "柑实罐头",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::FillingUnit],
+        buildings: RecipeBuildings::new(BuildingId::FillingUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 10.0,
         inputs: &[
@@ -96,13 +108,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CitromeCanned,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::FillCannedCitromeB,
         name: "优质柑实罐头",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::FillingUnit],
+        buildings: RecipeBuildings::new(BuildingId::FillingUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 10.0,
         inputs: &[
@@ -119,13 +135,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CitromeCannedB,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::FillCannedCitromeA,
         name: "精选柑实罐头",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::FillingUnit],
+        buildings: RecipeBuildings::new(BuildingId::FillingUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 10.0,
         inputs: &[
@@ -142,13 +162,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CitromeCannedA,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::FillFerriumBottleJincao,
         name: "蓝铁瓶(锦草溶液)",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::FillingUnit],
+        buildings: RecipeBuildings::new(BuildingId::FillingUnit, &[]),
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[
@@ -165,13 +189,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::FerriumBottleJincao,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::FillFerriumBottleYazhen,
         name: "蓝铁瓶(芽针溶液)",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::FillingUnit],
+        buildings: RecipeBuildings::new(BuildingId::FillingUnit, &[]),
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[
@@ -188,13 +216,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::FerriumBottleYazhen,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::FillCupriumBottleJincao,
         name: "赤铜瓶(锦草溶液)",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_1,
-        buildings: &[BuildingId::FillingUnit],
+        buildings: RecipeBuildings::new(BuildingId::FillingUnit, &[]),
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[
@@ -211,13 +243,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumBottleJincao,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::FillCupriumBottleYazhen,
         name: "赤铜瓶(芽针溶液)",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_1,
-        buildings: &[BuildingId::FillingUnit],
+        buildings: RecipeBuildings::new(BuildingId::FillingUnit, &[]),
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[
@@ -234,5 +270,9 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumBottleYazhen,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
 ];

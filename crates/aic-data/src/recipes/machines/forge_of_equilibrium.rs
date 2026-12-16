@@ -1,16 +1,16 @@
 use crate::buildings::{BuildingId, BuildingMode};
 use crate::common::{GameVersion, ItemAmount};
 use crate::items::ItemId;
-use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
+use crate::recipes::{RecipeBuildings, RecipeDef, RecipeId, RecipeKind};
 
 /// 平衡炉配方（共 3 条，全量 v1.7）。
 pub const RECIPES: &[RecipeDef] = &[
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::BalanceRedCuprium,
         name: "赫铜块（平衡炉）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_7,
-        buildings: &[BuildingId::ForgeOfEquilibrium],
+        buildings: RecipeBuildings::new(BuildingId::ForgeOfEquilibrium, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 10.0,
         inputs: &[
@@ -27,13 +27,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumRed,
             amount: 5.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::BalanceHeavyXiranite,
         name: "重息壤（平衡炉）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_7,
-        buildings: &[BuildingId::ForgeOfEquilibrium],
+        buildings: RecipeBuildings::new(BuildingId::ForgeOfEquilibrium, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 10.0,
         inputs: &[
@@ -50,13 +54,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::XiraniteHeavy,
             amount: 2.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::BalanceBrightCuprium,
         name: "辉铜（平衡炉）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_7,
-        buildings: &[BuildingId::ForgeOfEquilibrium],
+        buildings: RecipeBuildings::new(BuildingId::ForgeOfEquilibrium, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 10.0,
         inputs: &[
@@ -73,5 +81,9 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumBright,
             amount: 5.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
 ];

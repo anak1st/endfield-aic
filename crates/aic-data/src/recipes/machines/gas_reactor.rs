@@ -2,7 +2,8 @@ use crate::buildings::{BuildingId, BuildingMode};
 use crate::common::{GameVersion, ItemAmount};
 use crate::items::ItemId;
 use crate::recipes::{
-    EnvironmentKind, EnvironmentRequirement, OutputBranch, RecipeDef, RecipeId, RecipeKind,
+    EnvironmentKind, EnvironmentRequirement, OutputBranch, RecipeBuildings, RecipeDef, RecipeId,
+    RecipeKind,
 };
 
 /// 辉铜气离散仿真真实概率分支（50% 清型 ×2 / 50% 浊型 ×2）。
@@ -25,12 +26,12 @@ pub const BRIGHT_CUPRIUM_GAS_BRANCHES: &[OutputBranch] = &[
 
 /// 气体反应炉配方（共 2 条，按版本 v1.4 → v1.7 顺序排列）。
 pub const RECIPES: &[RecipeDef] = &[
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::ReactGasScorchedCuprium,
         name: "气态灼铜（酸气）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_4,
-        buildings: &[BuildingId::GasReactor],
+        buildings: RecipeBuildings::new(BuildingId::GasReactor, &[]),
         building_mode: Some(BuildingMode::Gas),
         duration_secs: 2.0,
         inputs: &[
@@ -47,19 +48,21 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumScorchedGas,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: EnvironmentKind::AcidGas,
-            emitter: BuildingId::GasDispersingUnit,
             units: 1,
         }),
     },
     // 实机为 50% 概率产出清型辉铜气 x2、50% 概率产出浊型辉铜气 x2，静态规划按期望值 1:1 建模。
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::ReactBrightCupriumGas,
         name: "辉铜气（50% 清/浊期望）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_7,
-        buildings: &[BuildingId::GasReactor],
+        buildings: RecipeBuildings::new(BuildingId::GasReactor, &[]),
         building_mode: Some(BuildingMode::Gas),
         duration_secs: 2.0,
         inputs: &[
@@ -82,5 +85,9 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
+        primary_output: Some(ItemId::CupriumBrightGasClear),
+        output_branches: BRIGHT_CUPRIUM_GAS_BRANCHES,
+        activation_inputs: &[],
+        environment: None,
     },
 ];

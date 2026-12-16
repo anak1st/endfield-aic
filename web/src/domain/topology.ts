@@ -125,8 +125,13 @@ function addEdgeKey(
   upstreamOf.get(toKey)!.add(fromKey);
 }
 
-function isWarehouseBusId(id: string): boolean {
-  return id === 'warehouse_bus_source' || id === 'warehouse_bus_segment';
+function isWarehouseBus(def: ResolvedBuilding['def']): boolean {
+  return (
+    typeof def.role === 'object' &&
+    'warehouse' in def.role &&
+    (def.role.warehouse === 'bus_source' ||
+      def.role.warehouse === 'bus_segment')
+  );
 }
 
 function getWarehouseIoRole(
@@ -353,7 +358,7 @@ export function buildStaticTopology(layout: ResolvedBaseLayout): StaticTopology 
   // 7. 仓库存取线（源桩 / 基段）与贴合的存货口 / 取货口建立有向联动
   const busCellOwner = new Map<string, number>();
   for (const b of layout.buildings) {
-    if (!isWarehouseBusId(b.def.id)) continue;
+    if (!isWarehouseBus(b.def)) continue;
     for (let dy = 0; dy < b.height; dy++) {
       for (let dx = 0; dx < b.width; dx++) {
         busCellOwner.set(`${b.x + dx},${b.y + dy}`, b.index);
@@ -452,7 +457,7 @@ export function traceConnectedChain(
   const originBuilding =
     origin.type === 'building' ? layout.buildings[origin.index] : undefined;
   const originIsBus = Boolean(
-    originBuilding && isWarehouseBusId(originBuilding.def.id),
+    originBuilding && isWarehouseBus(originBuilding.def),
   );
   const originIsConnector = originBuilding?.logisticsKind === 'connector';
   const originDisplayKey = selectionToKey(origin);

@@ -33,12 +33,12 @@
 | 赫铜块（`cuprium_red`） | 1. 赫铜块（平衡炉）（`balance_red_cuprium`） → 2. 赫铜块（反应池）（`mix_red_cuprium`） |
 | 气态赫铜（`cuprium_red_gas`） | 1. 气态赫铜（固气转化机）（`gas_red_cuprium_from_solid`） → 2. 气态赫铜（提纯机·惰气）（`purify_gas_red_cuprium_inert`） → 3. 气态赫铜（提纯机）（`purify_gas_red_cuprium`） → 4. 气态赫铜（液气转化机）（`transmute_gas_red_cuprium_from_solution`） |
 | 气态灼铜（`cuprium_scorched_gas`） | 1. 气态灼铜（酸气）（`react_gas_scorched_cuprium`） |
-| 明状息壤（`luminarite`） | 1. 明状息壤（4阶阵列·明 100%）（`form_luminarite_t4`） → 2. 明状息壤（3阶阵列·明 60%）（`form_luminarite_t3`） → 3. 明状息壤（2阶阵列·明 40%）（`form_luminarite_t2`） → 4. 明状息壤（1阶阵列·明 20%）（`form_luminarite_t1`） |
-| 晦状息壤（`turbidarite`） | 1. 晦状息壤（4阶阵列·晦 100%）（`form_turbidarite_t4`） → 2. 晦状息壤（3阶阵列·晦 60%）（`form_turbidarite_t3`） → 3. 晦状息壤（2阶阵列·晦 40%）（`form_turbidarite_t2`） → 4. 晦状息壤（1阶阵列·晦 20%）（`form_turbidarite_t1`） |
-| 衡息壤（`equiranite`） | 1. 衡息壤（1阶阵列·衡 40%）（`form_equiranite_t1`） → 2. 衡息壤（2阶阵列·衡 80%）（`form_equiranite_t2`） |
-| 明状赤铜（`cuprium_lumin`） | 1. 明状赤铜（4阶阵列·明 100%）（`form_cuprium_lumin_t4`） → 2. 明状赤铜（3阶阵列·明 60%）（`form_cuprium_lumin_t3`） → 3. 明状赤铜（2阶阵列·明 40%）（`form_cuprium_lumin_t2`） → 4. 明状赤铜（1阶阵列·明 20%）（`form_cuprium_lumin_t1`） |
-| 晦状赤铜（`cuprium_turbid`） | 1. 晦状赤铜（4阶阵列·晦 100%）（`form_cuprium_turbid_t4`） → 2. 晦状赤铜（3阶阵列·晦 60%）（`form_cuprium_turbid_t3`） → 3. 晦状赤铜（2阶阵列·晦 40%）（`form_cuprium_turbid_t2`） → 4. 晦状赤铜（1阶阵列·晦 20%）（`form_cuprium_turbid_t1`） |
-| 衡铜（`equprium`） | 1. 衡铜（1阶阵列·衡 40%）（`form_equprium_t1`） → 2. 衡铜（2阶阵列·衡 80%）（`form_equprium_t2`） |
+| 明状息壤（`luminarite`） | 1. 明状息壤（4阶阵列·明）（`form_luminarite_t4`） → 2. 明状息壤（3阶阵列·明）（`form_luminarite_t3`） → 3. 明状息壤（2阶阵列·明）（`form_luminarite_t2`） → 4. 明状息壤（1阶阵列·明）（`form_luminarite_t1`） |
+| 晦状息壤（`turbidarite`） | 1. 晦状息壤（4阶阵列·晦）（`form_turbidarite_t4`） → 2. 晦状息壤（3阶阵列·晦）（`form_turbidarite_t3`） → 3. 晦状息壤（2阶阵列·晦）（`form_turbidarite_t2`） → 4. 晦状息壤（1阶阵列·晦）（`form_turbidarite_t1`） |
+| 衡息壤（`equiranite`） | 1. 衡息壤（1阶阵列·衡）（`form_equiranite_t1`） → 2. 衡息壤（2阶阵列·衡）（`form_equiranite_t2`） |
+| 明状赤铜（`cuprium_lumin`） | 1. 明状赤铜（4阶阵列·明）（`form_cuprium_lumin_t4`） → 2. 明状赤铜（3阶阵列·明）（`form_cuprium_lumin_t3`） → 3. 明状赤铜（2阶阵列·明）（`form_cuprium_lumin_t2`） → 4. 明状赤铜（1阶阵列·明）（`form_cuprium_lumin_t1`） |
+| 晦状赤铜（`cuprium_turbid`） | 1. 晦状赤铜（4阶阵列·晦）（`form_cuprium_turbid_t4`） → 2. 晦状赤铜（3阶阵列·晦）（`form_cuprium_turbid_t3`） → 3. 晦状赤铜（2阶阵列·晦）（`form_cuprium_turbid_t2`） → 4. 晦状赤铜（1阶阵列·晦）（`form_cuprium_turbid_t1`） |
+| 衡铜（`equprium`） | 1. 衡铜（1阶阵列·衡）（`form_equprium_t1`） → 2. 衡铜（2阶阵列·衡）（`form_equprium_t2`） |
 | 清型辉铜气（`cuprium_bright_gas_clear`） | 1. 清型辉铜气（提纯机）（`purify_clear_bright_cuprium_gas`） → 2. 辉铜气（50% 清/浊期望）（`react_bright_cuprium_gas`） |
 | 辉铜（`cuprium_bright`） | 1. 辉铜（固气转化机）（`bright_cuprium_from_gas`） → 2. 辉铜（平衡炉）（`balance_bright_cuprium`） |
 | 蓝铁瓶（`ferrium_bottle`） | 1. 蓝铁瓶（`mould_ferrium_bottle`） |

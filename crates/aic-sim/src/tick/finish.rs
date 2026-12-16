@@ -2,10 +2,7 @@
 
 use std::sync::Arc;
 
-use aic_data::{
-    CATALOG, FormationPhase, ProjectionKind, RecipeDef, RecipeId, discrete_output_branches,
-    formation_rule,
-};
+use aic_data::{CATALOG, FormationPhase, ProjectionKind, RecipeDef, RecipeId, formation_rule};
 
 use crate::compiler::{DeviceBehavior, emission_matches_requirement};
 use crate::ledger::{LedgerEvent, Meter};
@@ -211,7 +208,7 @@ fn start_recipe(world: &mut SimWorld, dev_idx: usize, rid: RecipeId, meter: Mete
 
 /// 若仿真开启了随机分支模式且配方声明了概率产出分支，则按权重抽取并锁定本周期分支下标。
 fn pick_output_branch(world: &mut SimWorld, rid: RecipeId) -> Option<u8> {
-    let branches = discrete_output_branches(rid);
+    let branches = CATALOG.recipe(rid).output_branches;
     if branches.is_empty() {
         return None;
     }

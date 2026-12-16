@@ -113,7 +113,7 @@ pub fn render_recipes(query: Option<&str>) -> String {
         let b_names = r
             .buildings
             .iter()
-            .map(|&id| CATALOG.building(id).name)
+            .map(|id| CATALOG.building(id).name)
             .collect::<Vec<_>>()
             .join("/");
         let cpm = r.cycles_per_min();

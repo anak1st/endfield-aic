@@ -1,7 +1,7 @@
 use crate::buildings::{BuildingId, BuildingMode};
 use crate::common::{GameVersion, ItemAmount, RateAmount};
 use crate::items::ItemId;
-use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
+use crate::recipes::{RecipeBuildings, RecipeDef, RecipeId, RecipeKind};
 
 /// 固气转化机每台固定每分钟激活消耗（独立激活管道通入 `6/min` 息壤气）。
 const XIRAGEN_ACTIVATION: &[RateAmount] = &[RateAmount {
@@ -11,12 +11,12 @@ const XIRAGEN_ACTIVATION: &[RateAmount] = &[RateAmount {
 
 /// 固气转化机配方（共 16 条，按版本 v1.4 → v1.7 顺序排列；每条均含独立 `6/min` 息壤气激活消耗）。
 pub const RECIPES: &[RecipeDef] = &[
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::XiraniteFromXiragen,
         name: "息壤（固气转化机）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_4,
-        buildings: &[BuildingId::TransmutingUnitSolidGas],
+        buildings: RecipeBuildings::new(BuildingId::TransmutingUnitSolidGas, &[]),
         building_mode: Some(BuildingMode::Solid),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -28,13 +28,16 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
+        primary_output: None,
+        output_branches: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::XiragenFromXiranite,
         name: "息壤气（固气转化机）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_4,
-        buildings: &[BuildingId::TransmutingUnitSolidGas],
+        buildings: RecipeBuildings::new(BuildingId::TransmutingUnitSolidGas, &[]),
         building_mode: Some(BuildingMode::Gas),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -46,13 +49,16 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
+        primary_output: None,
+        output_branches: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::HeavyXiraniteFromGas,
         name: "重息壤（固气转化机）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_4,
-        buildings: &[BuildingId::TransmutingUnitSolidGas],
+        buildings: RecipeBuildings::new(BuildingId::TransmutingUnitSolidGas, &[]),
         building_mode: Some(BuildingMode::Solid),
         duration_secs: 10.0,
         inputs: &[ItemAmount {
@@ -64,13 +70,16 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 2.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
+        primary_output: None,
+        output_branches: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::HeavyXiragenFromSolid,
         name: "重息壤气（固气转化机）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_4,
-        buildings: &[BuildingId::TransmutingUnitSolidGas],
+        buildings: RecipeBuildings::new(BuildingId::TransmutingUnitSolidGas, &[]),
         building_mode: Some(BuildingMode::Gas),
         duration_secs: 10.0,
         inputs: &[ItemAmount {
@@ -82,13 +91,16 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 5.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
+        primary_output: None,
+        output_branches: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::CupriumFromGas,
         name: "赤铜块（固气转化机）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_4,
-        buildings: &[BuildingId::TransmutingUnitSolidGas],
+        buildings: RecipeBuildings::new(BuildingId::TransmutingUnitSolidGas, &[]),
         building_mode: Some(BuildingMode::Solid),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -100,13 +112,16 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 2.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
+        primary_output: None,
+        output_branches: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::GasCupriumFromSolid,
         name: "气态赤铜（固气转化机）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_4,
-        buildings: &[BuildingId::TransmutingUnitSolidGas],
+        buildings: RecipeBuildings::new(BuildingId::TransmutingUnitSolidGas, &[]),
         building_mode: Some(BuildingMode::Gas),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -118,13 +133,16 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
+        primary_output: None,
+        output_branches: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::RedCupriumFromGas,
         name: "赫铜块（固气转化机）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_4,
-        buildings: &[BuildingId::TransmutingUnitSolidGas],
+        buildings: RecipeBuildings::new(BuildingId::TransmutingUnitSolidGas, &[]),
         building_mode: Some(BuildingMode::Solid),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -136,13 +154,16 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
+        primary_output: None,
+        output_branches: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::GasRedCupriumFromSolid,
         name: "气态赫铜（固气转化机）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_4,
-        buildings: &[BuildingId::TransmutingUnitSolidGas],
+        buildings: RecipeBuildings::new(BuildingId::TransmutingUnitSolidGas, &[]),
         building_mode: Some(BuildingMode::Gas),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -154,13 +175,16 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 2.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
+        primary_output: None,
+        output_branches: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::ScorchedCupriumFromGas,
         name: "灼铜块（固气转化机）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_4,
-        buildings: &[BuildingId::TransmutingUnitSolidGas],
+        buildings: RecipeBuildings::new(BuildingId::TransmutingUnitSolidGas, &[]),
         building_mode: Some(BuildingMode::Solid),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -172,13 +196,16 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
+        primary_output: None,
+        output_branches: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::GasScorchedCupriumFromSolid,
         name: "气态灼铜（固气转化机）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_4,
-        buildings: &[BuildingId::TransmutingUnitSolidGas],
+        buildings: RecipeBuildings::new(BuildingId::TransmutingUnitSolidGas, &[]),
         building_mode: Some(BuildingMode::Gas),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -190,13 +217,16 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
+        primary_output: None,
+        output_branches: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::EquiraniteFromGas,
         name: "衡息壤（固气转化机）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_7,
-        buildings: &[BuildingId::TransmutingUnitSolidGas],
+        buildings: RecipeBuildings::new(BuildingId::TransmutingUnitSolidGas, &[]),
         building_mode: Some(BuildingMode::Solid),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -208,13 +238,16 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 2.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
+        primary_output: None,
+        output_branches: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::GasEquiraniteFromSolid,
         name: "气态衡息壤（固气转化机）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_7,
-        buildings: &[BuildingId::TransmutingUnitSolidGas],
+        buildings: RecipeBuildings::new(BuildingId::TransmutingUnitSolidGas, &[]),
         building_mode: Some(BuildingMode::Gas),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -226,13 +259,16 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
+        primary_output: None,
+        output_branches: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::EqupriumFromGas,
         name: "衡铜（固气转化机）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_7,
-        buildings: &[BuildingId::TransmutingUnitSolidGas],
+        buildings: RecipeBuildings::new(BuildingId::TransmutingUnitSolidGas, &[]),
         building_mode: Some(BuildingMode::Solid),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -244,13 +280,16 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 2.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
+        primary_output: None,
+        output_branches: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::GasEqupriumFromSolid,
         name: "气态衡铜（固气转化机）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_7,
-        buildings: &[BuildingId::TransmutingUnitSolidGas],
+        buildings: RecipeBuildings::new(BuildingId::TransmutingUnitSolidGas, &[]),
         building_mode: Some(BuildingMode::Gas),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -262,13 +301,16 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
+        primary_output: None,
+        output_branches: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::BrightCupriumFromGas,
         name: "辉铜（固气转化机）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_7,
-        buildings: &[BuildingId::TransmutingUnitSolidGas],
+        buildings: RecipeBuildings::new(BuildingId::TransmutingUnitSolidGas, &[]),
         building_mode: Some(BuildingMode::Solid),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -280,13 +322,16 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 2.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
+        primary_output: None,
+        output_branches: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::ClearBrightCupriumGasFromSolid,
         name: "清型辉铜气（固气转化机）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_7,
-        buildings: &[BuildingId::TransmutingUnitSolidGas],
+        buildings: RecipeBuildings::new(BuildingId::TransmutingUnitSolidGas, &[]),
         building_mode: Some(BuildingMode::Gas),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -298,5 +343,8 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 2.0,
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
+        primary_output: None,
+        output_branches: &[],
+        environment: None,
     },
 ];

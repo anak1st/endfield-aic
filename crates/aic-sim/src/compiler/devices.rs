@@ -169,7 +169,10 @@ fn compile_device_behavior(
         BuildingRole::Infrastructure
         | BuildingRole::Extractor
         | BuildingRole::VirtualFormation
-        | BuildingRole::Logistics { .. } => DeviceBehavior::Passive,
+        | BuildingRole::Logistics { .. }
+        | BuildingRole::Warehouse(WarehouseRole::BusSource | WarehouseRole::BusSegment) => {
+            DeviceBehavior::Passive
+        }
         BuildingRole::Conduit {
             flow: ConduitFlow::Inlet,
         } => {
@@ -182,7 +185,7 @@ fn compile_device_behavior(
             ctx.conduit_dev_by_pos.insert(b.pos, dev_idx);
             DeviceBehavior::ConduitOutlet { source: b.source }
         }
-        BuildingRole::EnvironmentEmitter { .. } => {
+        BuildingRole::EnvironmentEmitter => {
             // 将该发射器声明的气体场与投影区转换至世界坐标并登记到基地上下文。
             for range in def.ranges {
                 let world_rect = range_world_rect(b.pos, def.width, def.height, b.rot, range.rect);
@@ -391,7 +394,7 @@ pub fn check_initial_item_acceptance(
             }
             Ok(())
         }
-        BuildingRole::EnvironmentEmitter { .. } => {
+        BuildingRole::EnvironmentEmitter => {
             let recipes = maintenance_recipes_for_device(def.id, resolved_mode);
             let accepted_gases = input_whitelist(&recipes);
             if !accepted_gases[item.index()] {

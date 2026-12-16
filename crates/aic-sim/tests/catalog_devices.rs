@@ -70,7 +70,7 @@ fn is_device_role(role: BuildingRole) -> bool {
         BuildingRole::Machine { .. }
             | BuildingRole::Reactor { .. }
             | BuildingRole::ThermalGenerator { .. }
-            | BuildingRole::EnvironmentEmitter { .. }
+            | BuildingRole::EnvironmentEmitter
             | BuildingRole::Extractor
     )
 }
@@ -183,17 +183,14 @@ fn every_device_mode_compiles_into_matching_behavior() {
                         def.id, mode, other
                     ),
                 },
-                BuildingRole::EnvironmentEmitter {
-                    default_maintenance_recipe,
-                    ..
-                } => match &device.behavior {
+                BuildingRole::EnvironmentEmitter => match &device.behavior {
                     DeviceBehavior::EnvironmentEmitter {
                         maintenance_recipes,
                         ..
                     } => {
                         assert!(
-                            maintenance_recipes.contains(default_maintenance_recipe),
-                            "环境发射器 {:?} 的默认维持配方应出现在候选列表中",
+                            !maintenance_recipes.is_empty(),
+                            "环境发射器 {:?} 应有可执行的维持配方",
                             def.id
                         );
                     }

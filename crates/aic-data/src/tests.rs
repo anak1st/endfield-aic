@@ -6,9 +6,9 @@
 use std::collections::HashSet;
 
 use crate::{
-    BuildingId, BuildingRole, CATALOG, EnvironmentEmission, EnvironmentKind, FORMATION_RULES,
-    FormationPhase, ItemId, PortFlow, RecipeId, RecipeKind, RegionId, WarehouseBusSpec, buildings,
-    recipes,
+    BuildingId, BuildingRole, CATALOG, ENVIRONMENT_DOMAINS, EnvironmentEmission, EnvironmentKind,
+    FORMATION_RULES, FormationPhase, GasKind, ItemId, PortFlow, RecipeBuildings, RecipeId,
+    RecipeKind, RegionId, WarehouseBusSpec, buildings, environment_domain, formation_rule, recipes,
 };
 
 /// 校验所有 ItemId 枚举项与 ITEM_GROUPS 表一一对应且无重复。
@@ -81,14 +81,13 @@ fn all_buildings_exist_with_valid_ports() {
                 );
             }
         }
-        if let Some((cap, maint)) = b.planning_emitter_info() {
-            assert!(cap > 0, "环境发射器 {:?} 的规划覆盖参考数必须大于 0", b.id);
-            let maint_recipe = CATALOG.recipe(maint);
+        if b.role == BuildingRole::EnvironmentEmitter {
             assert!(
-                maint_recipe.kind.is_environment_maintenance(),
-                "环境发射器 {:?} 引用的维持配方 {:?} 必须为 EnvironmentMaintenance",
-                b.id,
-                maint
+                ENVIRONMENT_DOMAINS
+                    .iter()
+                    .any(|domain| domain.emitters.iter().any(|e| e.building == b.id)),
+                "环境发射器 {:?} 必须登记在环境域能力表中",
+                b.id
             );
         }
         for r in b.ranges {
@@ -108,23 +107,15 @@ fn gas_disperser_covers_four_gas_environments() {
         (
             RecipeId::DisperseInergen,
             ItemId::Inergen,
-            EnvironmentKind::InertGas,
+            GasKind::InertGas,
         ),
         (
             RecipeId::DisperseAcridgen,
             ItemId::Acridgen,
-            EnvironmentKind::AcidGas,
+            GasKind::AcidGas,
         ),
-        (
-            RecipeId::DisperseSteam,
-            ItemId::Steam,
-            EnvironmentKind::WaterVapor,
-        ),
-        (
-            RecipeId::DisperseXiragen,
-            ItemId::Xiragen,
-            EnvironmentKind::Xiragen,
-        ),
+        (RecipeId::DisperseSteam, ItemId::Steam, GasKind::WaterVapor),
+        (RecipeId::DisperseXiragen, ItemId::Xiragen, GasKind::Xiragen),
     ];
     for (recipe_id, item, kind) in expected {
         let recipe = CATALOG.recipe(recipe_id);
@@ -224,6 +215,107 @@ fn formation_rules_cover_all_phases_and_valid_solids() {
         }
     }
     assert_eq!(FORMATION_RULES.len(), 3);
+    for rule in FORMATION_RULES {
+        assert!(rule.projection_units_per_layer > 0);
+    }
+    for recipe in CATALOG.recipes() {
+        let RecipeKind::Formation { phase } = recipe.kind else {
+            continue;
+        };
+        let rule = formation_rule(phase);
+        let tier = usize::from(recipe.environment.expect("阵列配方应声明环境需求").units)
+            / usize::from(rule.projection_units_per_layer);
+        let source = recipe.inputs[0].item;
+        let converted = recipe.primary_output().expect("阵列配方应有主产物");
+        let expected_outputs = if rule.return_ratio(tier) > 0.0 { 2 } else { 1 };
+        assert_eq!(recipe.outputs.len(), expected_outputs);
+        assert_eq!(recipe.outputs[0].item, converted);
+        assert!((recipe.outputs[0].amount - rule.conversion_ratio(tier)).abs() < 1e-9);
+        if expected_outputs == 2 {
+            assert_eq!(recipe.outputs[1].item, source);
+            assert!((recipe.outputs[1].amount - rule.return_ratio(tier)).abs() < 1e-9);
+        }
+        assert!((recipe.duration_secs - f64::from(rule.period_secs)).abs() < 1e-9);
+        assert_eq!(rule.convert(source), Some(converted));
+    }
+}
+
+/// 校验环境域能力表覆盖全部环境类别、发射设备登记与维持配方互相一致。
+#[test]
+fn environment_domains_cover_all_kinds_and_consistent_emitters() {
+    for &kind in EnvironmentKind::ALL {
+        let domain = environment_domain(kind);
+        assert_eq!(domain.kind, kind);
+        assert!(
+            !domain.emitters.is_empty(),
+            "环境域 {:?} 至少需要一个候选发射设备",
+            kind
+        );
+        assert!(
+            domain.emitters.iter().any(|e| e.preferred),
+            "环境域 {:?} 应明确一个默认优先的发射设备",
+            kind
+        );
+        for emitter in domain.emitters {
+            assert!(emitter.capacity > 0, "环境发射设备容量必须大于 0");
+            let def = CATALOG.building(emitter.building);
+            assert_eq!(
+                def.role,
+                BuildingRole::EnvironmentEmitter,
+                "环境域 {:?} 登记了非发射设备 {:?}",
+                kind,
+                emitter.building
+            );
+            assert!(
+                !emitter.maintenance_recipes.is_empty(),
+                "环境发射设备 {:?} 缺少维持配方",
+                emitter.building
+            );
+            for &recipe_id in emitter.maintenance_recipes {
+                let recipe = CATALOG.recipe(recipe_id);
+                assert!(recipe.buildings.contains(&emitter.building));
+                assert!(recipe.kind.is_environment_maintenance());
+                assert!(
+                    recipe
+                        .kind
+                        .emitted_environment()
+                        .is_some_and(|emission| emission.satisfies(kind)),
+                    "维持配方 {:?} 不能提供环境域 {:?}",
+                    recipe_id,
+                    kind
+                );
+            }
+        }
+    }
+    for def in CATALOG.buildings() {
+        if def.role == BuildingRole::EnvironmentEmitter {
+            assert!(
+                EnvironmentKind::ALL.iter().any(|&kind| {
+                    environment_domain(kind)
+                        .emitters
+                        .iter()
+                        .any(|e| e.building == def.id)
+                }),
+                "环境发射设备 {:?} 未登记任何环境域能力",
+                def.id
+            );
+        }
+    }
+    for recipe in CATALOG.recipes() {
+        if let Some(env) = recipe.environment {
+            assert!(
+                env.units > 0,
+                "配方 {:?} 的环境需求单位数必须大于 0",
+                recipe.id
+            );
+            assert!(
+                !environment_domain(env.kind).emitters.is_empty(),
+                "配方 {:?} 引用了没有发射设备的环境域 {:?}",
+                recipe.id,
+                env.kind
+            );
+        }
+    }
 }
 
 /// 校验所有配方均唯一注册，周期为正，且设备、模式、输入输出引用有效。
@@ -244,7 +336,12 @@ fn all_recipes_are_valid_and_unique() {
             "配方 {:?} 必须至少指定一台执行设备",
             r.id
         );
-        for &b in r.buildings {
+        assert!(
+            !r.buildings.compatible.contains(&r.buildings.default),
+            "配方 {:?} 的兼容设备列表不应重复默认设备",
+            r.id
+        );
+        for b in r.buildings.iter() {
             let building = CATALOG.building(b);
             if let Some(req_mode) = r.building_mode {
                 assert!(
@@ -270,7 +367,42 @@ fn all_recipes_are_valid_and_unique() {
         }
         if let Some(env) = r.environment {
             assert!(env.units > 0, "配方 {:?} 环境需求单位数必须大于 0", r.id);
-            let _ = CATALOG.building(env.emitter);
+            let _ = environment_domain(env.kind);
+        }
+        if let Some(primary) = r.primary_output {
+            assert!(
+                r.outputs.iter().any(|out| out.item == primary),
+                "配方 {:?} 的主产物 {:?} 不在产出列表中",
+                r.id,
+                primary
+            );
+        }
+        if r.outputs.len() > 1 {
+            assert!(
+                r.primary_output.is_some(),
+                "多产物配方 {:?} 必须显式声明主产物",
+                r.id
+            );
+        }
+        for branch in r.output_branches {
+            assert!(
+                branch.weight > 0,
+                "配方 {:?} 的随机分支权重必须大于 0",
+                r.id
+            );
+            assert!(
+                !branch.outputs.is_empty(),
+                "配方 {:?} 的随机分支必须包含至少一种产物",
+                r.id
+            );
+            for output in branch.outputs {
+                assert!(
+                    output.amount > 0.0,
+                    "配方 {:?} 的随机分支存在非正产出量",
+                    r.id
+                );
+                let _ = CATALOG.item(output.item);
+            }
         }
     }
 }
@@ -299,9 +431,7 @@ fn priority_rules_only_reference_producing_recipes() {
         let producers = CATALOG.recipes_producing(item);
         if producers.len() > 1 {
             // 仅作为副产物出现的物品不要求显式优先级。
-            let has_primary = producers
-                .iter()
-                .any(|r| r.outputs.len() == 1 || r.outputs.first().is_some_and(|o| o.item == item));
+            let has_primary = producers.iter().any(|r| r.has_primary_output(item));
             if has_primary {
                 assert!(
                     covered_items.contains(&item),
@@ -344,11 +474,7 @@ fn default_recipe_graph_has_no_unintended_cycles() {
     let mut byproduct_only = HashSet::new();
     for &item in ItemId::ALL {
         let producers = CATALOG.recipes_producing(item);
-        if !producers.is_empty()
-            && !producers
-                .iter()
-                .any(|r| r.outputs.len() == 1 || r.outputs.first().is_some_and(|o| o.item == item))
-        {
+        if !producers.is_empty() && !producers.iter().any(|r| r.has_primary_output(item)) {
             byproduct_only.insert(item);
         }
     }
@@ -802,6 +928,10 @@ fn machinery_compatibility_and_reduced_processing_scope() {
         .collect();
     assert_eq!(dismantles.len(), 4, "拆解机只拆现有 4 种溶液瓶");
     for recipe in dismantles {
+        assert!(
+            recipe.primary_output().is_some(),
+            "拆解机配方应有明确主产物"
+        );
         assert_eq!(recipe.building_mode, Some(BuildingMode::Normal));
         assert_eq!(recipe.duration_secs, 2.0);
         assert_eq!(recipe.inputs.len(), 1);
@@ -848,26 +978,26 @@ fn machinery_compatibility_and_reduced_processing_scope() {
     for rid in [RecipeId::ExtractOriginiumOre, RecipeId::ExtractAmethystOre] {
         assert_eq!(
             CATALOG.recipe(rid).buildings,
-            &[
+            RecipeBuildings::new(
                 BuildingId::MiningRigElectric,
-                BuildingId::MiningRigElectricMk2
-            ][..],
+                &[BuildingId::MiningRigElectricMk2]
+            ),
             "配方 {:?} 应默认一代矿机并兼容二代",
             rid
         );
     }
     assert_eq!(
         CATALOG.recipe(RecipeId::ExtractFerriumOre).buildings,
-        &[BuildingId::MiningRigElectricMk2][..]
+        RecipeBuildings::new(BuildingId::MiningRigElectricMk2, &[])
     );
 
     // 水泵：耐酸泵兼容抽清水；抽沉积酸只由耐酸泵执行。
     assert_eq!(
         CATALOG.recipe(RecipeId::PumpCleanWater).buildings,
-        &[BuildingId::PumpFluid, BuildingId::PumpAcidMk2][..]
+        RecipeBuildings::new(BuildingId::PumpFluid, &[BuildingId::PumpAcidMk2])
     );
     assert_eq!(
         CATALOG.recipe(RecipeId::PumpPrecipitationAcid).buildings,
-        &[BuildingId::PumpAcidMk2][..]
+        RecipeBuildings::new(BuildingId::PumpAcidMk2, &[])
     );
 }

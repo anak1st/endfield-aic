@@ -10,7 +10,7 @@ use aic_data::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::world::SlotLimit;
+use crate::world::{SlotLimit, TICKS_PER_SEC};
 
 /// 物流通道类型（决定单格移动周期与所属网格层）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -24,11 +24,18 @@ pub enum ChannelKind {
 
 impl ChannelKind {
     /// 返回 2Hz 仿真步长下的单格移动周期（tick 数）。
-    pub const fn period_ticks(self) -> u8 {
-        match self {
-            Self::Belt => 4,
-            Self::Pipe => 1,
-        }
+    pub fn period_ticks(self) -> u8 {
+        let ticks_per_minute = 60.0 * TICKS_PER_SEC as f64;
+        let capacity = match self {
+            Self::Belt => aic_data::BELT_CAPACITY_PER_MIN,
+            Self::Pipe => aic_data::PIPE_CAPACITY_PER_MIN,
+        };
+        let period = ticks_per_minute / capacity;
+        debug_assert!(
+            (period - period.round()).abs() < 1e-9,
+            "物流通道满载能力必须整除每分钟拍数"
+        );
+        period.round().max(1.0) as u8
     }
 
     /// 由建筑物理端口通道类型转换为物流通道类型。
@@ -336,5 +343,5 @@ pub const fn emission_matches_requirement(
     emitted: EnvironmentEmission,
     req: EnvironmentKind,
 ) -> bool {
-    matches!(emitted, EnvironmentEmission::Gas(k) if k as u8 == req as u8)
+    emitted.satisfies(req)
 }

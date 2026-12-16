@@ -6,7 +6,10 @@
 
 use std::collections::BTreeMap;
 
-use aic_data::{BuildingId, CATALOG, EnvironmentKind, ItemId, RecipeDef, RecipeId};
+use aic_data::{
+    BuildingId, CATALOG, EnvironmentEmitterDef, EnvironmentKind, ItemId, RecipeDef, RecipeId,
+    environment_domain,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::request::EffectiveRules;
@@ -113,18 +116,17 @@ pub(crate) fn compute_auxiliary_demands(
         let Some(env) = recipe.environment else {
             continue;
         };
+        let Some(emitter) = rules.environment_emitter(env.kind) else {
+            continue;
+        };
         if recipe.kind.is_formation() {
-            let entry = formation_belts
-                .entry((env.emitter, env.kind))
-                .or_insert((0, 0));
+            let entry = formation_belts.entry((emitter, env.kind)).or_insert((0, 0));
             // 直穿一片 5×5 区域长度 5 格 = 1 条传送带。
             entry.0 += safe_ceil(machines / 5.0);
             entry.1 = entry.1.max(u32::from(env.units));
         } else {
             let units = safe_ceil(machines) * u32::from(env.units);
-            *machine_env_units
-                .entry((env.emitter, env.kind))
-                .or_insert(0) += units;
+            *machine_env_units.entry((emitter, env.kind)).or_insert(0) += units;
         }
     }
 
@@ -152,12 +154,6 @@ pub(crate) fn compute_auxiliary_demands(
     }
 
     for (emitter, reqs) in by_emitter {
-        let building = CATALOG.building(emitter);
-        let Some((planning_capacity, default_maint)) = building.planning_emitter_info() else {
-            continue;
-        };
-        let capacity = u32::from(planning_capacity).max(1);
-
         // 检查是否包含明/晦/双侧投影（双侧发射设备可一炉同时覆盖 1 侧明 + 1 侧晦）。
         let mut light_sides = 0u32;
         let mut dark_sides = 0u32;
@@ -183,6 +179,10 @@ pub(crate) fn compute_auxiliary_demands(
 
         // 气体散布类按气种独立配置设备台数（不同气种不能由同一台散布机同时散布）。
         for (kind, units) in gas_reqs {
+            let Some(emitter_def) = environment_domain(kind).emitter(emitter) else {
+                continue;
+            };
+            let capacity = u32::from(emitter_def.capacity).max(1);
             let required = units.div_ceil(capacity);
             let mut count = required;
             if let Some(rem) = remaining_emitter_cap.as_mut() {
@@ -200,8 +200,7 @@ pub(crate) fn compute_auxiliary_demands(
                     limit,
                 });
             }
-            if let Some(maint_recipe) = maintenance_recipe_for(emitter, kind, default_maint, rules)
-            {
+            if let Some(maint_recipe) = maintenance_recipe_for(emitter, emitter_def, kind, rules) {
                 push_env_allocation(
                     &mut summary,
                     emitter,
@@ -217,6 +216,12 @@ pub(crate) fn compute_auxiliary_demands(
         let total_dark = dark_sides + dual_units.div_ceil(2);
         let total_projections = total_light + total_dark;
         if total_projections > 0 {
+            let Some(emitter_def) =
+                environment_domain(EnvironmentKind::DualProjection).emitter(emitter)
+            else {
+                continue;
+            };
+            let capacity = u32::from(emitter_def.capacity).max(1);
             let required = total_projections.div_ceil(capacity);
             let mut count = required;
             if let Some(rem) = remaining_emitter_cap.as_mut() {
@@ -235,12 +240,9 @@ pub(crate) fn compute_auxiliary_demands(
                     limit,
                 });
             }
-            if let Some(maint_recipe) = maintenance_recipe_for(
-                emitter,
-                EnvironmentKind::DualProjection,
-                default_maint,
-                rules,
-            ) {
+            if let Some(maint_recipe) =
+                maintenance_recipe_for(emitter, emitter_def, EnvironmentKind::DualProjection, rules)
+            {
                 push_env_allocation(&mut summary, emitter, label, maint_recipe, count);
             }
         }
@@ -249,26 +251,26 @@ pub(crate) fn compute_auxiliary_demands(
     summary
 }
 
-/// 根据发射设备、环境类别与当前允许的原子配方，匹配未被禁用的环境维持配方。
+/// 从环境域能力表登记的顺序中，选择当前规则允许且发射类别匹配的维持配方。
 fn maintenance_recipe_for(
     emitter: BuildingId,
+    emitter_def: &EnvironmentEmitterDef,
     kind: EnvironmentKind,
-    default_recipe: RecipeId,
     rules: &EffectiveRules,
 ) -> Option<RecipeId> {
-    if let Some(found) = CATALOG.recipes().find(|r| {
-        rules.allowed_atomic.contains(&r.id)
-            && r.buildings.contains(&emitter)
-            && r.kind
-                .emitted_environment()
-                .is_some_and(|em| em.satisfies(kind))
-    }) {
-        return Some(found.id);
-    }
-    rules
-        .allowed_atomic
-        .contains(&default_recipe)
-        .then_some(default_recipe)
+    emitter_def
+        .maintenance_recipes
+        .iter()
+        .copied()
+        .find(|&recipe_id| {
+            let recipe = CATALOG.recipe(recipe_id);
+            rules.allowed_atomic.contains(&recipe_id)
+                && recipe.buildings.contains(&emitter)
+                && recipe
+                    .kind
+                    .emitted_environment()
+                    .is_some_and(|emission| emission.satisfies(kind))
+        })
 }
 
 /// 将环境设备分配结果写入汇总并回灌其维持原料需求。

@@ -56,6 +56,8 @@ export function makeRecipe(
     duration_secs: 2,
     inputs: [],
     outputs: [],
+    primary_output: null,
+    output_branches: [],
     activation_inputs: [],
     environment: null,
     ...overrides,

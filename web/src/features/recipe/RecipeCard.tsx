@@ -108,18 +108,9 @@ export function RecipeCard({
             </Badge>
           )}
           {environment && (
-            <>
-              <BuildingChip
-                buildingId={environment.emitter}
-                building={buildingMap?.get(environment.emitter)}
-                onPick={onOpenBuilding}
-                dense
-                tone="muted"
-              />
-              <Badge variant="environment">
-                环境·{environmentKindLabel(environment.kind)} ×{environment.units}
-              </Badge>
-            </>
+            <Badge variant="environment">
+              环境·{environmentKindLabel(environment.kind)} ×{environment.units}
+            </Badge>
           )}
         </div>
 

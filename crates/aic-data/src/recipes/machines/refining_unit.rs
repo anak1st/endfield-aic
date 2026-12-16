@@ -1,16 +1,16 @@
 use crate::buildings::{BuildingId, BuildingMode};
 use crate::common::{GameVersion, ItemAmount};
 use crate::items::ItemId;
-use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
+use crate::recipes::{RecipeBuildings, RecipeDef, RecipeId, RecipeKind};
 
 /// 精炼炉配方（共 25 条，按先四号谷地、后武陵及版本 v1.0 → v1.7 顺序排列）。
 pub const RECIPES: &[RecipeDef] = &[
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::RefineOrigocrustFromOre,
         name: "晶体外壳（源矿）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::RefiningUnit],
+        buildings: RecipeBuildings::new(BuildingId::RefiningUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -21,13 +21,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Origocrust,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::RefineOrigocrustFromPowder,
         name: "晶体外壳（晶体粉末）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::RefiningUnit],
+        buildings: RecipeBuildings::new(BuildingId::RefiningUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -38,13 +42,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Origocrust,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::RefineOrigocrustPowder,
         name: "晶体外壳粉末（精炼）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::RefiningUnit],
+        buildings: RecipeBuildings::new(BuildingId::RefiningUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -55,13 +63,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::OrigocrustPowder,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::RefineDenseOrigocrustPowder,
         name: "致密晶体粉末（精炼）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::RefiningUnit],
+        buildings: RecipeBuildings::new(BuildingId::RefiningUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -72,13 +84,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::OrigocrustPowderDense,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::RefinePackedOrigocrust,
         name: "密制晶体",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::RefiningUnit],
+        buildings: RecipeBuildings::new(BuildingId::RefiningUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -89,13 +105,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::OrigocrustPacked,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::RefineAmethystFiber,
         name: "紫晶纤维（紫晶矿）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::RefiningUnit],
+        buildings: RecipeBuildings::new(BuildingId::RefiningUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -106,13 +126,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::AmethystFiber,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::RefineAmethystFiberFromPowder,
         name: "紫晶纤维（紫晶粉末）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::RefiningUnit],
+        buildings: RecipeBuildings::new(BuildingId::RefiningUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -123,13 +147,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::AmethystFiber,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::RefineCrystonFiber,
         name: "高晶纤维",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::RefiningUnit],
+        buildings: RecipeBuildings::new(BuildingId::RefiningUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -140,13 +168,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CrystonFiber,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::RefineFerrium,
         name: "蓝铁块（蓝铁矿）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::RefiningUnit],
+        buildings: RecipeBuildings::new(BuildingId::RefiningUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -157,13 +189,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Ferrium,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::RefineFerriumFromPowder,
         name: "蓝铁块（蓝铁粉末）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::RefiningUnit],
+        buildings: RecipeBuildings::new(BuildingId::RefiningUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -174,13 +210,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Ferrium,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::RefineSteel,
         name: "钢块",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::RefiningUnit],
+        buildings: RecipeBuildings::new(BuildingId::RefiningUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -191,13 +231,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Steel,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::RefineCarbonFromSandleaf,
         name: "碳块（砂叶）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::RefiningUnit],
+        buildings: RecipeBuildings::new(BuildingId::RefiningUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -208,13 +252,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Carbon,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::RefineCarbonFromBuckflower,
         name: "碳块（荞花）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::RefiningUnit],
+        buildings: RecipeBuildings::new(BuildingId::RefiningUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -225,13 +273,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Carbon,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::RefineCarbonFromCitrome,
         name: "碳块（柑实）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::RefiningUnit],
+        buildings: RecipeBuildings::new(BuildingId::RefiningUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -242,13 +294,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Carbon,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::RefineCarbonFromJincao,
         name: "碳块（锦草）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::RefiningUnit],
+        buildings: RecipeBuildings::new(BuildingId::RefiningUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -259,13 +315,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Carbon,
             amount: 2.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::RefineCarbonFromYazhen,
         name: "碳块（芽针）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::RefiningUnit],
+        buildings: RecipeBuildings::new(BuildingId::RefiningUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -276,13 +336,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Carbon,
             amount: 2.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::RefineCarbonPowderFromBuckflower,
         name: "碳粉末（荞花粉末）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::RefiningUnit],
+        buildings: RecipeBuildings::new(BuildingId::RefiningUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -293,13 +357,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CarbonPowder,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::RefineCarbonPowderFromCitrome,
         name: "碳粉末（柑实粉末）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::RefiningUnit],
+        buildings: RecipeBuildings::new(BuildingId::RefiningUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -310,13 +378,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CarbonPowder,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::RefineCarbonPowderFromSandleaf,
         name: "碳粉末（砂叶粉末）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::RefiningUnit],
+        buildings: RecipeBuildings::new(BuildingId::RefiningUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -327,13 +399,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CarbonPowder,
             amount: 2.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::RefineCarbonPowderFromJincao,
         name: "碳粉末（锦草粉末）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::RefiningUnit],
+        buildings: RecipeBuildings::new(BuildingId::RefiningUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -344,13 +420,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CarbonPowder,
             amount: 2.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::RefineCarbonPowderFromYazhen,
         name: "碳粉末（芽针粉末）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::RefiningUnit],
+        buildings: RecipeBuildings::new(BuildingId::RefiningUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -361,13 +441,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CarbonPowder,
             amount: 2.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::RefineDenseCarbonFromBuckflower,
         name: "致密碳粉末（细磨荞花）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::RefiningUnit],
+        buildings: RecipeBuildings::new(BuildingId::RefiningUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -378,13 +462,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CarbonPowderDense,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::RefineDenseCarbonFromCitrome,
         name: "致密碳粉末（细磨柑实）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::RefiningUnit],
+        buildings: RecipeBuildings::new(BuildingId::RefiningUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -395,13 +483,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CarbonPowderDense,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::RefineStabilizedCarbon,
         name: "稳定碳块",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::RefiningUnit],
+        buildings: RecipeBuildings::new(BuildingId::RefiningUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -412,13 +504,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CarbonStabilized,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::RefineCuprium,
         name: "赤铜块",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_1,
-        buildings: &[BuildingId::RefiningUnit],
+        buildings: RecipeBuildings::new(BuildingId::RefiningUnit, &[]),
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[
@@ -441,5 +537,9 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
+        primary_output: Some(ItemId::Cuprium),
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
 ];

@@ -1,6 +1,7 @@
 //! 配方与优先级领域数据结构定义（配方主体、环境依赖与默认优先级规则）。
 
-use serde::{Deserialize, Serialize};
+use serde::ser::SerializeSeq;
+use serde::{Deserialize, Serialize, Serializer};
 
 use crate::buildings::{BuildingId, BuildingMode};
 use crate::common::{GameVersion, ItemAmount, RateAmount};
@@ -27,13 +28,73 @@ pub enum EnvironmentKind {
     DualProjection,
 }
 
+/// 气体环境域的具体类别。
+///
+/// 独立于 [`EnvironmentKind`]，避免把投影需求错误地装进气体发射枚举。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GasKind {
+    /// 惰气。
+    InertGas,
+    /// 酸气。
+    AcidGas,
+    /// 水蒸气。
+    WaterVapor,
+    /// 息壤气。
+    Xiragen,
+}
+
+impl GasKind {
+    /// 转换为配方环境需求使用的环境类别。
+    pub const fn environment_kind(self) -> EnvironmentKind {
+        match self {
+            Self::InertGas => EnvironmentKind::InertGas,
+            Self::AcidGas => EnvironmentKind::AcidGas,
+            Self::WaterVapor => EnvironmentKind::WaterVapor,
+            Self::Xiragen => EnvironmentKind::Xiragen,
+        }
+    }
+
+    /// 从环境需求类别中取出气体类别；投影类别返回 `None`。
+    pub const fn from_environment_kind(kind: EnvironmentKind) -> Option<Self> {
+        match kind {
+            EnvironmentKind::InertGas => Some(Self::InertGas),
+            EnvironmentKind::AcidGas => Some(Self::AcidGas),
+            EnvironmentKind::WaterVapor => Some(Self::WaterVapor),
+            EnvironmentKind::Xiragen => Some(Self::Xiragen),
+            EnvironmentKind::LightProjection
+            | EnvironmentKind::DarkProjection
+            | EnvironmentKind::DualProjection => None,
+        }
+    }
+}
+
+impl EnvironmentKind {
+    /// 所有环境需求类别（用于穷举校验与按类别查找能力）。
+    pub const ALL: &'static [Self] = &[
+        Self::InertGas,
+        Self::AcidGas,
+        Self::WaterVapor,
+        Self::Xiragen,
+        Self::LightProjection,
+        Self::DarkProjection,
+        Self::DualProjection,
+    ];
+
+    /// 是否为明晦投影类需求。
+    pub const fn is_projection(self) -> bool {
+        matches!(
+            self,
+            Self::LightProjection | Self::DarkProjection | Self::DualProjection
+        )
+    }
+}
+
 /// 配方对周边环境域的依赖描述。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct EnvironmentRequirement {
     /// 所需的环境域类别。
     pub kind: EnvironmentKind,
-    /// 负责提供该环境的发射设备标识。
-    pub emitter: BuildingId,
     /// 每台运行该配方的设备所需占用的环境/投影单位数。
     pub units: u8,
 }
@@ -50,6 +111,17 @@ pub enum FormationPhase {
     Equilibrium,
 }
 
+impl FormationPhase {
+    /// 该阵列相位对应的环境需求类别。
+    pub const fn environment_kind(self) -> EnvironmentKind {
+        match self {
+            Self::Light => EnvironmentKind::LightProjection,
+            Self::Dark => EnvironmentKind::DarkProjection,
+            Self::Equilibrium => EnvironmentKind::DualProjection,
+        }
+    }
+}
+
 /// 单个阵列相位的周期转化规则。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct FormationPhaseRule {
@@ -57,6 +129,8 @@ pub struct FormationPhaseRule {
     pub phase: FormationPhase,
     /// 周期性原地转化结算间隔（秒）。
     pub period_secs: u16,
+    /// 每一叠层占用的投影单位数（单侧相位为 1，衡相位同时占用明、晦两侧为 2）。
+    pub projection_units_per_layer: u8,
     /// 按叠加层数（1-based，超出切片长度时取末项）对应的转化百分比。
     pub layer_ratios_pct: &'static [u8],
     /// 原地转化映射：`(原始物品, 转化后物品)`。
@@ -83,6 +157,16 @@ impl FormationPhaseRule {
             .iter()
             .find_map(|&(from, to)| (from == item).then_some(to))
     }
+
+    /// 指定叠层下的转化比例（`0.0..=1.0`）。
+    pub const fn conversion_ratio(&self, layers: usize) -> f64 {
+        self.ratio_pct_for_layers(layers) as f64 / 100.0
+    }
+
+    /// 指定叠层下保持未转化的返料比例（`0.0..=1.0`）。
+    pub const fn return_ratio(&self, layers: usize) -> f64 {
+        (100 - self.ratio_pct_for_layers(layers)) as f64 / 100.0
+    }
 }
 
 /// 环境维持配方激活后向外提供的环境域类型。
@@ -90,7 +174,7 @@ impl FormationPhaseRule {
 #[serde(rename_all = "snake_case")]
 pub enum EnvironmentEmission {
     /// 气体环境域。
-    Gas(EnvironmentKind),
+    Gas(GasKind),
     /// 明晦投影环境域。
     LuminanceProjection,
 }
@@ -99,7 +183,13 @@ impl EnvironmentEmission {
     /// 判断该发射环境域是否可满足目标环境需求。
     pub const fn satisfies(self, req: EnvironmentKind) -> bool {
         match self {
-            Self::Gas(k) => k as u8 == req as u8,
+            Self::Gas(kind) => matches!(
+                (kind, req),
+                (GasKind::InertGas, EnvironmentKind::InertGas)
+                    | (GasKind::AcidGas, EnvironmentKind::AcidGas)
+                    | (GasKind::WaterVapor, EnvironmentKind::WaterVapor)
+                    | (GasKind::Xiragen, EnvironmentKind::Xiragen)
+            ),
             Self::LuminanceProjection => matches!(
                 req,
                 EnvironmentKind::LightProjection
@@ -179,6 +269,59 @@ pub struct OutputBranch {
     pub outputs: &'static [ItemAmount],
 }
 
+/// 配方的可执行设备集合：显式区分默认主设备与兼容设备。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RecipeBuildings {
+    /// 默认主执行设备。
+    pub default: BuildingId,
+    /// 可替代默认设备执行同一配方的兼容设备列表。
+    pub compatible: &'static [BuildingId],
+}
+
+impl RecipeBuildings {
+    /// 构造一个设备集合。
+    pub const fn new(default: BuildingId, compatible: &'static [BuildingId]) -> Self {
+        Self {
+            default,
+            compatible,
+        }
+    }
+
+    /// 判断指定设备是否可执行该配方。
+    pub fn contains(&self, building: &BuildingId) -> bool {
+        self.default == *building || self.compatible.contains(building)
+    }
+
+    /// 依次迭代默认设备与全部兼容设备。
+    pub fn iter(&self) -> impl Iterator<Item = BuildingId> + '_ {
+        std::iter::once(self.default).chain(self.compatible.iter().copied())
+    }
+
+    /// 设备总数。
+    pub const fn len(&self) -> usize {
+        1 + self.compatible.len()
+    }
+
+    /// 是否没有任何设备（恒为假，保留以表达集合语义）。
+    pub const fn is_empty(&self) -> bool {
+        false
+    }
+}
+
+impl Serialize for RecipeBuildings {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        let mut seq = serializer.serialize_seq(Some(self.len()))?;
+        seq.serialize_element(&self.default)?;
+        for building in self.compatible {
+            seq.serialize_element(building)?;
+        }
+        seq.end()
+    }
+}
+
 /// 配方静态定义。
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct RecipeDef {
@@ -190,8 +333,8 @@ pub struct RecipeDef {
     pub kind: RecipeKind,
     /// 该配方首次引入的游戏版本号（仅作记录，不用于优先级排序）。
     pub introduced_in: GameVersion,
-    /// 可执行该配方的设备列表（第一项为默认主设备，后续为兼容设备）。
-    pub buildings: &'static [BuildingId],
+    /// 可执行该配方的设备集合。
+    pub buildings: RecipeBuildings,
     /// 执行该配方时设备所处的运行模式。
     pub building_mode: Option<BuildingMode>,
     /// 单次制作周期时长（秒）。
@@ -200,9 +343,13 @@ pub struct RecipeDef {
     pub inputs: &'static [ItemAmount],
     /// 单周期产物输出列表。
     pub outputs: &'static [ItemAmount],
+    /// 明确声明的主产物；多产物配方必须写明，单产物配方省略时可由 [`Self::primary_output`] 唯一确定。
+    pub primary_output: Option<ItemId>,
+    /// 离散仿真中的随机产出分支；为空表示确定性按 `outputs` 产出。
+    pub output_branches: &'static [OutputBranch],
     /// 规划默认采用的最低维持激活消耗（每分钟），实际消耗会随上游供气速度提高。
     pub activation_inputs: &'static [RateAmount],
-    /// 若该配方依赖外部环境域，则在此声明所需环境与发射设备。
+    /// 若该配方依赖外部环境域，则在此声明所需环境类别与每台设备占用的单位数。
     pub environment: Option<EnvironmentRequirement>,
 }
 
@@ -232,7 +379,23 @@ impl RecipeDef {
 
     /// 返回该配方的默认主执行设备。
     pub fn default_building(&self) -> BuildingId {
-        self.buildings[0]
+        self.buildings.default
+    }
+
+    /// 返回该配方的主产物；单产物配方省略显式声明时就是其唯一产物。
+    pub fn primary_output(&self) -> Option<ItemId> {
+        self.primary_output.or_else(|| {
+            if self.outputs.len() == 1 {
+                Some(self.outputs[0].item)
+            } else {
+                None
+            }
+        })
+    }
+
+    /// 判断指定物品是否为该配方的主产物。
+    pub fn has_primary_output(&self, item: ItemId) -> bool {
+        self.primary_output() == Some(item)
     }
 }
 

@@ -1,16 +1,16 @@
 use crate::buildings::{BuildingId, BuildingMode};
 use crate::common::{GameVersion, ItemAmount};
 use crate::items::ItemId;
-use crate::recipes::{RecipeDef, RecipeId, RecipeKind};
+use crate::recipes::{RecipeBuildings, RecipeDef, RecipeId, RecipeKind};
 
 /// 种植机配方（按先四号谷地、后武陵及版本顺序排列）。
 pub const RECIPES: &[RecipeDef] = &[
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::PlantSandleaf,
         name: "种植砂叶",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::PlantingUnit],
+        buildings: RecipeBuildings::new(BuildingId::PlantingUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -21,13 +21,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Sandleaf,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::PlantBuckflower,
         name: "种植荞花",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::PlantingUnit],
+        buildings: RecipeBuildings::new(BuildingId::PlantingUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -38,13 +42,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Buckflower,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::PlantCitrome,
         name: "种植柑实",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::PlantingUnit],
+        buildings: RecipeBuildings::new(BuildingId::PlantingUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -55,13 +63,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Citrome,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::PlantAketine,
         name: "种植酮化灌木",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::PlantingUnit],
+        buildings: RecipeBuildings::new(BuildingId::PlantingUnit, &[]),
         building_mode: Some(BuildingMode::Normal),
         duration_secs: 2.0,
         inputs: &[ItemAmount {
@@ -72,13 +84,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Aketine,
             amount: 1.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::PlantJincao,
         name: "种植锦草",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::PlantingUnit],
+        buildings: RecipeBuildings::new(BuildingId::PlantingUnit, &[]),
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[
@@ -95,13 +111,17 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Jincao,
             amount: 2.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
-    crate::recipe! {
+    RecipeDef {
         id: RecipeId::PlantYazhen,
         name: "种植芽针",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_0,
-        buildings: &[BuildingId::PlantingUnit],
+        buildings: RecipeBuildings::new(BuildingId::PlantingUnit, &[]),
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 2.0,
         inputs: &[
@@ -118,5 +138,9 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Yazhen,
             amount: 2.0,
         }],
+        primary_output: None,
+        output_branches: &[],
+        activation_inputs: &[],
+        environment: None,
     },
 ];

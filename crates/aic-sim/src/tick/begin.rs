@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use aic_data::{CATALOG, ItemId, discrete_output_branches};
+use aic_data::{CATALOG, ItemId};
 
 use crate::compiler::DeviceBehavior;
 use crate::ledger::{LedgerEvent, Meter};
@@ -267,7 +267,7 @@ fn advance_and_settle_devices(world: &mut SimWorld, meter: Meter) {
             let recipe = CATALOG.recipe(st.channels[i].recipe);
             let resolved_outputs = st.channels[i]
                 .output_branch
-                .and_then(|idx| discrete_output_branches(recipe.id).get(idx as usize))
+                .and_then(|idx| recipe.output_branches.get(idx as usize))
                 .map_or(recipe.outputs, |b| b.outputs);
             match &dev.behavior {
                 DeviceBehavior::Machine {

@@ -2,7 +2,11 @@
  * 配方分析表的展示格式化辅助（纯函数）。
  */
 
-import { ITEM_MAP } from '@/domain/catalogData';
+import {
+  BELT_CAPACITY_PER_MIN,
+  ITEM_MAP,
+  PIPE_CAPACITY_PER_MIN,
+} from '@/domain/catalogData';
 import type { PlanItemMatter } from '@/domain/planTypes';
 
 export function formatQuantity(v: number): string {
@@ -16,7 +20,7 @@ export function formatLogisticsLines(
 ): string | null {
   if (ratePerMin === null || ratePerMin <= 0 || !matter) return null;
   const isFluid = matter !== 'solid';
-  const lines = ratePerMin / (isFluid ? 120 : 30);
+  const lines = ratePerMin / (isFluid ? PIPE_CAPACITY_PER_MIN : BELT_CAPACITY_PER_MIN);
   return `${formatQuantity(lines)} ${isFluid ? '管' : '带'}`;
 }
 

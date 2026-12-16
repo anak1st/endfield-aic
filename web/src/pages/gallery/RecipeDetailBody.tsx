@@ -14,6 +14,7 @@ import {
   formationPhaseOf,
   recipeEnvironmentEmissionLabel,
   recipeKindLabel,
+  recipePrimaryOutput,
   recipePowerW,
 } from '@/domain/recipes';
 import type { BuildingDef, ItemDef, RecipeDef } from '@/domain/types';
@@ -51,7 +52,7 @@ export function RecipeDetailBody({
   const powerW = recipePowerW(recipe);
   const emissionLabel = recipeEnvironmentEmissionLabel(recipe);
   const cycles = formatPerMin(cyclesPerMin(recipe));
-  const primaryOutputId = recipe.outputs[0]?.item ?? null;
+  const primaryOutputId = recipePrimaryOutput(recipe);
   const canTracePrimary =
     primaryOutputId !== null &&
     candidateRecipesForItem(primaryOutputId).length > 0;
@@ -210,11 +211,6 @@ export function RecipeDetailBody({
       {recipe.environment && (
         <Section title="ENVIRONMENT // 环境需求">
           <div className="flex flex-wrap items-center gap-2 text-3xs text-muted-foreground">
-            <BuildingChip
-              buildingId={recipe.environment.emitter}
-              building={buildingMap.get(recipe.environment.emitter)}
-              onPick={onOpenBuilding}
-            />
             <span>
               {environmentKindLabel(recipe.environment.kind)} ·{' '}
               {recipe.environment.units} 单位

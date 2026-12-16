@@ -9,6 +9,7 @@ import itemsJson from '@/generated/items.json';
 import prioritiesJson from '@/generated/priorities.json';
 import recipesJson from '@/generated/recipes.json';
 import regionsJson from '@/generated/regions.json';
+import transportJson from '@/generated/transport.json';
 import { type RecipeIndex, buildRecipeIndex } from './recipes';
 import type {
   BuildingDef,
@@ -32,6 +33,10 @@ export const PRIORITIES = prioritiesJson as unknown as PriorityRule[];
 
 /** 全量地区与基地预设。 */
 export const REGIONS = regionsJson as unknown as RegionDef[];
+
+/** 传送带与管道的每分钟理论吞吐（由游戏数据统一导出）。 */
+export const BELT_CAPACITY_PER_MIN: number = transportJson.belt_capacity_per_min;
+export const PIPE_CAPACITY_PER_MIN: number = transportJson.pipe_capacity_per_min;
 
 /** 物品 ID → 默认配方优先级顺序。 */
 export const DEFAULT_PRIORITY_MAP: Map<string, string[]> = new Map(

@@ -172,6 +172,12 @@ export function recipeEnvironmentEmissionLabel(recipe: RecipeDef): string | null
   return environmentKindLabel(emits.gas);
 }
 
+/** 返回配方主产物：优先显式声明，单产物配方回退到唯一产物。 */
+export function recipePrimaryOutput(recipe: RecipeDef): string | null {
+  if (recipe.primary_output) return recipe.primary_output;
+  return recipe.outputs.length === 1 ? recipe.outputs[0].item : null;
+}
+
 /** 环境域类别的中文标签。 */
 export function environmentKindLabel(kind: EnvironmentKind): string {
   switch (kind) {
@@ -179,6 +185,10 @@ export function environmentKindLabel(kind: EnvironmentKind): string {
       return '惰气';
     case 'acid_gas':
       return '酸气';
+    case 'water_vapor':
+      return '水蒸气';
+    case 'xiragen':
+      return '息壤气';
     case 'light_projection':
       return '明投影';
     case 'dark_projection':
