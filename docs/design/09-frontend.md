@@ -1,0 +1,137 @@
+# 前端结构、页面与本地流程
+
+`web/` 是 React 19 + TypeScript + Vite 的单页应用，使用 Zustand 存状态、PixiJS 画实时/蓝图底图、React Flow 展示依赖树、Radix 负责可访问弹窗/下拉、Tailwind 负责样式。前端只通过本机 HTTP 与 WebSocket 同 `aic-server` 交互，不直接读 Rust 数据或文件。
+
+---
+
+## 一、入口、路由与壳层
+
+- 入口 `web/src/Main.tsx`：`BrowserRouter` 包 `ErrorBoundary` 和 `App`。
+- 路由表 `web/src/App.tsx`，主舞台同步加载，其余页面懒加载：
+
+| 路径 | 页面 |
+| :--- | :--- |
+| `/` | `GamePage`：无会话时是开始界面，有会话时是实时基地舞台 |
+| `/saves` | `SavesPage`：多存档列表、时间线、重命名/保存/加载/删除 |
+| `/blueprints` | `BlueprintLibraryPage`：内置 + 用户蓝图筛选与摘要 |
+| `/blueprints/:source/:id` | `BlueprintPreviewPage`：单张蓝图 2D 只读预览、校验与来源信息 |
+| `/gallery` | `GalleryPage`：建筑/物品/配方图鉴与详情侧栏 |
+| `/plan` | `PlanPage`：配方分析工作台（目标输入、四张表与依赖树） |
+| `/settings` | `SettingsPage`：随包数据状态与覆盖恢复、运行概览 |
+
+`web/src/shell/Shell.tsx` 是整个 SPA 的壳：无全局顶栏，承载 `Outlet`、全局 `EntityDialog`、`MainMenuOverlay`、`ViewportGuard`，负责全站键盘/Esc 规则与覆盖层层级。**Shell 挂载后会一直维持一条实时 WebSocket 连接并加载存档摘要**，切换功能页不重复握手；卸载时断开。
+
+页面返回用 React Router 导航；`usePageBack` 目前依据全局 `entryOrigin`（由菜单进入时设置）决定返回主舞台还是重新打开菜单，这是后续计划改为 `location.state` 的待收口处。
+
+---
+
+## 二、静态数据与几何
+
+- `web/src/generated/{items,buildings,recipes,priorities,regions,transport}.json` 由 `just catalog` 从 `aic-data` 生成并提交；`domain/catalog.ts` 的 `CATALOG`/`catalogData.ts` 的 `BUILDING_MAP`、`REGION_MAP` 等构建查询索引。
+- `domain/geometry.ts` 的 `resolveBaseLayout(baseDef, factory)` 把 `BaseFactory` 的实体坐标、旋转、路径段、端口、暗管展开为 2D 画布用的 `ResolvedBaseLayout`。
+- `domain/topology.ts` 的 `buildStaticTopology(layout)` 推导端口/路径的静态连通，用于画布悬停链路高亮与点击；合法性仍以服务端 `ValidationReport` 为准。
+- `domain/gameTypes.ts`、`domain/planTypes.ts`、`domain/types.ts` 是接口与页面类型；`domain/api.ts` 封装全部 HTTP 调用，`domain/gameTransport.ts` 封装 WS。
+- `domain/layers.ts` 定义画布图层默认可见性、配色；`domain/palette.ts` 提供视觉色值；`domain/simBuffer.ts` 保存实时帧的逐拍在途数据，避免每拍全量进入 React 状态。
+
+修改 `aic-data` 后必须通过 `just catalog` 重新导出；前端页面不应手写与导出重复的数值常量。
+
+---
+
+## 三、Zustand 状态仓库
+
+| 仓库 | 职责 | 关键状态 |
+| :--- | :--- | :--- |
+| `gameStore.ts` | 实时会话骨架、帧标量、存档列表/详情与全部存档动作 | `session: SessionSnapshot?`、`viewRegion`、`viewZone`、`layout`、`topology`、`validation`、`tick/worldSecs/paused/speed/stateRev/savedRev/dirty`、`warehouse`、`saves`、`saveDetails`、`actionBusy`、`actionError`、`appExited` |
+| `blueprintStore.ts` | 蓝图摘要列表、单图详情缓存、当前蓝图 2D 布局与拓扑 | `entries`、`detailCache`、`active*`、`layout/topology` |
+| `blueprintViewStore.ts` | 蓝图画布视图设置 | `layers`、`selection`、`traceEnabled`、`viewRotation`、`cameraCommand` |
+| `entityNavStore.ts` | 全局实体弹窗的历史栈 | `stack`、`push/back/close` |
+| `galleryStore.ts` | 图鉴筛选与选中项 | 类别/搜索/选中 |
+| `planStore.ts` | 规划请求与最近结果 | 目标/地区/参数/`PlanResult` |
+| `overlayStore.ts` | 主菜单开关与进入来源 | `menuOpen`、`entryOrigin` |
+
+### gameStore 的权威状态
+
+- `session` 保存 `SessionSnapshot`：`session_id`、存档身份、`dirty/state_rev/saved_rev`、`paused/speed/tick/world_secs`、全部地区静态布局与校验。
+- 每次 `frame` 消息只把低频标量（`tick`、`worldSecs`、`paused`、`speed`、`stateRev`、`savedRev`、`dirty`、`power*`、`warehouse`、`inTransitCount`）写入 store；在途格槽/设备状态明细写入全局 `simFrameBuffer`，由 Pixi 渲染层按帧读取，防止每拍 React 重渲染。
+- `snapshot` 消息到来时 `applySnapshot(snapshot, true)`：重置 `session`、`viewRegion` 为 `default_region`、`viewZone` 为该地区默认基地、重新计算布局/拓扑/校验并发送 `subscribe`。
+- `idle` 消息清空会话、视角、布局、仓库、版本计数；`auto_saved` 只对当前同一存档推进 `savedRev/dirty`；`ack` 交给 `GameSessionTransport` 按 `req_id` 匹配调用方的 Promise。
+- 对于切档/旧会话回执，`saveCurrent` 会用响应 `session_id` 与当前 `session.session_id` 比对，不匹配就不回写。
+
+---
+
+## 四、传输客户端（`GameSessionTransport`）
+
+- `connect()` 按当前页面 URL 构造同源 WS；保存连接代次并自动重连（退避）；主动断开或 `appExited` 不重连。
+- 发送普通命令时自动加 `req_id`（`req-<n>`），`ack` 由 `resolveAck(req_id, ok, error)` 完成 Promise；8 秒超时。
+- 收到关闭码 `4001` 或 reason `superseded` 时进入 `superseded` 状态并**停止自动重连**，保留「重新接管」入口；状态通过 `useGameStore.wsStatus` 显示在 HUD/外壳。
+- 连接状态 `connecting/open/reconnecting/superseded/idle` 驱动顶部提示与开始界面可用性。
+- `connect()` 在 `Shell` 挂载时调用；`disconnect()` 在卸载或退出桌面时调用。
+
+---
+
+## 五、主要交互流程
+
+### 1. 应用进入与游戏开始
+
+1. `Shell` 挂载 → `useGameStore.connect()` + `refreshSaves()`（GET `/api/saves`）。
+2. 无活跃会话时 `GamePage` 渲染 `GameStartScreen`：有最近存档可「继续游戏」；「开始新游戏」打开 `NewGameDialog`。
+3. `NewGameDialog` 收集存档名以及两个地区各自的开局方式（`blueprint` / `blank`），提交 `createAndOpenSave`：
+   - POST `/api/saves`（`load: true`，同时带 `region_seeds`、`paused:false`）。
+   - 后端建初始快照、加载会话并返回 `SessionSnapshot`。
+   - 前端 `applySnapshot` 设会话，WS 将收到 `snapshot`+`frame`；之后页面进入画布模式。
+4. 继续最近存档调用 `openSave(saveId)`：POST `/api/session/load { save_id }`，以返回的 `SessionSnapshot` 更新 store，随后 WS 推送。
+
+### 2. 游戏主舞台
+
+- `TopDownViewport` 以 `liveSim` 打开，读取 store 中的 `layout/topology` 与 `simFrameBuffer` 绘制 2Hz 在途物品、设备状态灯、供电/气体/投影范围、总仓等。
+- 顶/底 HUD：地区-基地切换（发送 `subscribe`）、电网功率与断电、暂停/继续、倍速 1×/2×/4×、单步（`step` 默认 1 拍）、图层切换、归位。
+- 右侧竖排快捷入口：仓库（`WarehouseDialog` 修改当前地区共享总仓，`adjust_warehouse`）、存档页、蓝图库。
+- 当前已实现的是 Phase 1 的观察与仓库/播放控制；设备详情、建造、批量操作等是 TODO 中后续阶段，不在当前交互内。
+- 局内提示：`notice` 三秒后自动清除；`actionError` 常驻直到用户主动清除或新动作重设。
+
+### 3. 存档页 `SavesPage`
+
+- 顶栏在游戏进行中显示当前存档名称与手动保存名称输入框；「保存」调用 `saveCurrent({label})` → POST `/api/session/save`。
+- 左栏列表来自 `refreshSaves`；右栏选中槽位后 `loadSaveDetail(saveId)` → GET `/api/saves/{id}`，展示完整时间线与最新标记（列表中第一条为最新）。
+- 操作：
+  - 重命名槽位 → PATCH；成功后同步 `session.save_name`。
+  - 加载最新/指定快照 → POST `/api/session/load`；若当前会话有未保存改动，界面弹出「先保存再切换 / 直接加载 / 取消」确认（`pendingLoad`）。
+  - 删除整个存档（确认弹窗；活跃存档服务端拒绝）；删除一条快照（确认弹窗；至少保留一条）。
+  - 删除后刷新列表与详情；当前没有本地乐观改写时间线。
+- `exitSession` 调用 `/api/session/close` 后清空会话、缓冲和存档相关状态并刷新列表；当前不会自动保存。
+- `quitApp(opts)`：可选先 `saveCurrent()` 再 POST `/api/app/quit`；退出后断开 WS、置 `appExited`、尝试关闭窗口（仅桌面生效）。
+
+### 4. 蓝图库与预览
+
+- `BlueprintLibraryPage`：`loadBlueprints()` → GET `/api/blueprints`；按来源/标签/关键词筛选；右侧展示选中摘要、来源与校验。打开单图调用 `openBlueprint(source,id)` → GET `/api/blueprints/{source}/{id}` 并缓存。
+- `blueprintStore` 为当前预览生成 `ResolvedBaseLayout`/`StaticTopology`；`BlueprintPreviewPage` 用 `TopDownViewport` 静态渲染（`liveSim=false`），可切图层、旋转视图、点选实体、打开 `EntityDialog`。
+- 用户蓝图删除走 `deleteUserBlueprint`；删除后清缓存并刷新列表。保存用户蓝图由 HTTP `POST /api/blueprints/user` 完成（蓝图编辑/提取入口当前在 CLI 与后端能力上，页面管理主要是查看和删除）。
+
+### 5. 图鉴与配方分析
+
+- `/gallery` 使用构建期 `CATALOG` 数据，按物品/建筑/配方 Grid 展示；点击任意实体写入全局 `entityNavStore` 栈并打开 `EntityDialog`，可连续点关联内容、按面包屑返回。
+- `/plan` 由 `PlanPage`/`PlanSidebar`/`usePlanSolve` 组成：用户选地区、添加目标与产速、选择已有库存、覆盖配方/限制后调用 POST `/api/plan`；结果分多张表（配方汇总、设备/阵列用量、资源/BOM、物品流量）与依赖树。规划结果是后端 `PlanResult`，前端只做格式化与图形化。
+- `/settings` 调用 `/api/data/status`（存在 bundled 源时）、`/api/data/restore` 覆盖随包内置蓝图；此外展示运行概况。
+
+### 6. 全局实体弹窗与依赖树
+
+- `features/entity` 的 `EntityDialog` 依赖 `entityNavStore` 历史栈；能根据选中实体解析物品/配方/建筑/合成树视图。
+- `features/chain` 的 `ItemTreeView` 从成品向左展开合成树；遇到祖先环或自返料循环截断并标注；多配方节点可切换优先工艺。
+- `EntityDialog`、主菜单、仓库、删除确认等均基于 Radix，确保焦点圈、Esc 逐层关闭和无障碍标注。
+
+---
+
+## 六、错误、忙碌与并发现状
+
+- `gameStore.actionBusy` 是存档/会话动作的单一布尔：任何保存、删除、加载、退出期间会禁用这些按钮；不同动作共享它，不能区分是哪一个在忙。`actionError` 也是同一文字区。
+- 请求没有全局取消；HTTP `fetchJson` 在非 2xx 时读取 `{error}` 并抛出 `Error`，store 捕获后写 `actionError`。
+- 画布 `simFrameBuffer` 与 store 的逐拍标量分开更新；任何写操作后如需立即看到最新状态，由 store 显式调用 `refreshSaves/loadSaveDetail` 或等待 WS 消息。
+- 路由页面懒加载，主舞台与外壳不懒加载以缩短首次进入游戏时间。
+
+---
+
+## 七、相关文档
+
+- 视觉语言、画布层次、覆盖层顺序与 Esc 规则：[10-visual-and-canvas.md](./10-visual-and-canvas.md)。
+- 后端接口、错误码、静态托管：[08-server.md](./08-server.md)。
+- 实时消息与状态版本：[06-session.md](./06-session.md)；存档动作与数据：[07-saves.md](./07-saves.md)。

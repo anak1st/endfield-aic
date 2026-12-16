@@ -1,84 +1,209 @@
-# 模块分工、核心流程与会话事务模型
+# 程序架构与模块边界
 
-本文说明工作区各子包的分工与依赖关系、主要数据链路，以及单人实时会话与三层存档的事务模型。
-
----
-
-## 一、子包分工与技术栈
-
-| 子包 | 负责什么 |
-| :--- | :--- |
-| `aic-data` | 物品、建筑、配方、地区、默认优先级与环境域能力；配方显式声明默认/兼容设备、主产物与随机产出分支，阵列数值由相位规则表派生（仅依赖 `serde`） |
-| `aic-planner` | 稳态产线规划：按优先级展开配方、建筑上限回退、副产抵扣、闭环收敛与环境维持 |
-| `aic-sim` | 单地区工厂校验、扁平拓扑编译、2Hz 离散仿真引擎与原生 `RegionSave` 恢复 |
-| `aic-blueprint` | 蓝图文档读写（`placement` / `info` / `requirements`）、旋转、提取、原子落位与多文件/通配符地区装配 |
-| `aic-game` | 游戏运行态与持久化核心：三层多存档（`SaveStore`）、三档生产历史（`RegionHistory`）、单人实时多地区会话（`GameSessionManager`）、生命周期事务门面（`GameRuntime`）与蓝图目录缓存 |
-| `aic-cli` | 薄命令行壳：`data` / `plan` / `bp` / `sim` 参数解析与终端报表/地图渲染 |
-| `aic-server` | 薄本地 HTTP + WebSocket 服务壳（Axum）：映射路由、Origin 防护、随包数据同步与可选前端静态托管 |
-| `web/` | React + TypeScript + Vite + Tailwind + Zustand + Radix UI + PixiJS + React Flow 前端界面 |
-| `desktop/` | Tauri 2 独立桌面交付壳（`exclude = ["desktop"]`），进程内绑定随机本机端口启动 `aic-server` 并随附默认资源与 CLI |
-
-**依赖方向**：运行期严格单向——`aic-data` 在最底层，`aic-planner` 仅依赖 `aic-data`，`aic-sim` → `aic-blueprint` → `aic-game` → `aic-server` 逐层向上（测试期例外：`aic-sim` 的 `dev-dependencies` 引用 `aic-blueprint` 以复用内置蓝图做集成仿真测试）。前端仅通过本机 HTTP 与 WebSocket 通信，不直接依赖 Rust 代码。
+本文是程序设计的入口：说明仓库由哪些 crate 组成、各自负责什么、包之间的真实依赖方向，以及一次操作从入口到存储会经过哪些层。
 
 ---
 
-## 二、三条核心流程
+## 一、Cargo 工作区与依赖
 
-### 1. 静态产线规划
-
-```text
-TOML 配置或网页请求 → 合并地区限制与用户覆写 → 迭代收敛稳态流量
-→ 生成拓扑依赖图与共享独立多树 → 输出稳态速率、设备清单、资源占比与告警
-```
-
-同样的输入产出确定性结果；建筑上限触顶回退与环境/资源缺口均带显式告警。阵列用量单独记为直穿格、整带、阵列区与投影片，不与实体设备台数混用；规划按五条直线满带的最优摆法估算，实际蓝图仿真仍逐格处理任意布局。
-
-### 2. 蓝图装配与离线仿真
+主工作区在根目录 `Cargo.toml`，包含 `crates/` 下七个包；桌面壳 `desktop/` 有独立的工作区，不参与主工作区的测试，也不把 Tauri 平台依赖带给核心库。
 
 ```text
-读取单/多张蓝图（支持通配符）或已有 RegionSave → 展开双层网格并做静态校验
-→ 编译成扁平拓扑并恢复运行态 → 逐拍推进 2Hz 三阶段仿真 → 导出新存档与统计报告
+aic-data ──▶ aic-sim ──▶ aic-blueprint ──▶ aic-game ──▶ aic-server
+   │            ▲                              ▲             ▲
+   ├──▶ aic-planner ───────────────────────────┼─────────────┤
+   └───────────────────────────────────────────┴──▶ aic-cli ──┘
 ```
 
-预热（`--warmup`）仅过滤统计观测窗口，不改变物理演化轨迹；手工改过的 `RegionSave` 恢复时会自动清洗非法运行态并输出诊断告警。
+- `aic-data` 只依赖 `serde`。
+- `aic-sim` 运行期只依赖 `aic-data`、`serde`、`serde_json`、`thiserror`；`aic-blueprint` 只出现在它的测试依赖中，用来复用内置蓝图。
+- `aic-blueprint` 依赖 `aic-data` 与 `aic-sim`，把蓝图落成 `BaseFactory` 并用工厂校验器检查。
+- `aic-planner` 只依赖 `aic-data` 和 `serde`，不依赖仿真或运行时。
+- `aic-game` 依赖 `aic-blueprint`、`aic-data`、`aic-sim`，再加 `serde`/`serde_json`/`tokio`/`tracing`。
+- `aic-server` 汇聚 `aic-game`、`aic-planner`、`aic-sim`、`aic-blueprint`、`aic-data`，使用 Axum、Tokio、Tower HTTP 提供传输壳。
+- `aic-cli` 汇聚 `aic-data`、`aic-planner`、`aic-sim`、`aic-blueprint`，使用 Clap 提供命令行壳。
 
-### 3. 本地实时游玩与桌面交付
-
-```text
-独立服务或桌面壳启动（绑定 data_dir）
-→ 前端直接导入构建期导出的静态目录（web/src/generated/）
-→ HTTP 管局外资源（蓝图、规划、存档管理、会话生命周期）
-→ 单条 WebSocket（/api/session/ws）承载局内订阅、实时命令与 2Hz 动态帧推送
-```
+**方向约束**：静态定义在最底层；计划、校验、仿真是不接触 HTTP/界面表现的计算层；`aic-game` 把静态规则、仿真世界和本地持久化组成单人游戏运行时；`aic-server` 只做协议映射和资源托管，不重新实现领域规则。
 
 ---
 
-## 三、单人会话与保存事务模型
+## 二、每个 crate 的职责
 
-软件定位为**单人单会话本地工具**，所有实时状态、版本与落盘权威都在后端 `aic-game`：
+### `aic-data`（静态数据）
 
-```mermaid
-flowchart LR
-    Client["浏览器 / 桌面窗口"] -->|"HTTP 生命周期"| Runtime["GameRuntime (lifecycle_lock)"]
-    Client <-->|"唯一 WS (4001 接管)"| Session["GameSessionManager"]
-    Runtime -->|"load / delete / close"| Session
-    Runtime -->|"save / create / delete"| Store["SaveStore (write_lock)"]
-    Session -->|"10m 后台自动存档"| Store
+- 定义强类型 ID：`ItemId`、`BuildingId`、`RecipeId`、`RegionId`。
+- 维护物品、建筑、配方、地区与默认优先级的全部手工数据。
+- 维护跨数据的规则表：`ENVIRONMENT_DOMAINS`（哪些发射设备提供哪类环境、容量、维持配方、默认优先设备）、`FORMATION_RULES`（明/晦/衡阵列的周期、每层投影单位、转化比例与物品映射），以及物流速率与燃料常量。
+- 提供 `CATALOG` 统一目录与校验测试；运行期不读取外部数据文件。
+
+### `aic-sim`（单地区仿真内核）
+
+- `factory`：`BaseFactory`/`BuildingPlacement` 等基地实体表示，及静态校验 `factory_validate`（碰撞、边界、端口、供电覆盖、配置、地区/建筑上限）。
+- `compiler`：一次性的冷路径编译，把实体坐标与物流折线展开为 `CompiledRegion`（设备行为、端口与端点连接、暗管、投影区、物流节点、逆拓扑调度表）。
+- `world`：`SimWorld` 与紧凑数组运行态、随机数、配额池、满仓策略、运行选项。
+- `tick`：2Hz 三阶段推进 `tick_step`。
+- `save`：`RegionSave`/`WorldSnapshot` 的拍摄、鲁棒恢复、读写，以及 `validate`/`inspect`/`compile`/`simulate` 统一入口。
+- `metrics`：稳态报告 `SimReport`。
+- `ledger`：统计计量事件 `LedgerEvent` 与采样窗口 `Meter`。
+
+### `aic-blueprint`（蓝图文档）
+
+- `model`：`Blueprint` 由 `placement`、`info`、`requirements` 三段组成；实现包围盒、归一化、旋转、BOM 与结构校验。
+- `ops`：落位 `stamp`/`stamp_with_mode`、整基地转工厂、从基地框选提取 `capture`/`from_factory`。
+- `scenario`：按 `requirements.intended` 把多个文件/通配符/目录里的蓝图分组到地区和基地，生成完整初始 `RegionSave`。
+
+### `aic-planner`（静态规划）
+
+- `request`：请求字段、原子/组合工艺单元 `ProcessDef`、地区限制与用户覆写合并后的 `EffectiveRules`。
+- `resolver`：两层不动点求解（内层连续流量分配与外层激活/环境需求回灌）。
+- `graph`：从稳态解生成 `DependencyGraph` 与面向界面的 `Vec<TreeNode>`。
+- `environment`/`formation`/`workload`：激活与环境维持、阵列直穿过带、设备或阵列用量。
+- `report`/`cycle`/`error`：结果汇总、循环诊断与错误。
+
+### `aic-game`（本地游戏运行时）
+
+- `saves`：三层存档的模型 `SaveSlotMeta`/`SnapshotMeta`/`SnapshotDraft`、原子读写器 `SaveStore`。
+- `history`：`RegionHistory` 三档生产历史与逐拍采样器 `HistoryTracker`。
+- `session`：`GameSessionManager`、后台 2Hz 驱动循环、`SimFrame`/`DeviceRuntimeDetail` 投影、WebSocket 消息与内部信号。
+- `library`：蓝图目录指纹缓存 `BlueprintCache`、单图隔离摘要、蓝图种子存档读取。
+- `runtime`：`GameRuntime` 生命周期门面，持有存储、会话、缓存与生命周期锁，负责保存/读档/重命名/删除/关闭等跨层事务。
+
+### `aic-server`（传输壳）
+
+- `routes/*`：把 HTTP/WS 请求翻译为 `aic-planner::plan`、`BlueprintCache`、`GameRuntime` 调用并映射错误码。
+- `lib.rs`：`AppState`、本机 Origin 校验、CORS、压缩、Trace、静态文件与 SPA 回退。
+- `error.rs`：领域错误到 HTTP 状态码与 `{ "error": "中文说明" }` 的统一映射。
+
+### `aic-cli`（命令行壳）
+
+- 四组子命令：`data`、`plan`、`blueprint`（别名 `bp`）、`sim`。
+- 参数解析与终端输出在 CLI；计算与文件格式全部来自库。
+
+### `web` 与 `desktop`
+
+- `web/` 只通过本机 HTTP 与 WebSocket 和 `aic-server` 通信。
+- `desktop/` 是 Tauri 2 壳：启动时在进程内绑定随机本机端口运行 `aic-server`，打开指向该地址的窗口，并随包携带静态前端和 Release 版 CLI/Server。
+
+---
+
+## 三、运行时对象关系
+
+```text
+aic-server::AppState
+├── data_dir / bundled_dir
+├── on_quit 回调（可选）
+├── game: GameRuntime
+│   ├── save_store: SaveStore ────────────── <data_dir>/saves
+│   ├── session: Arc<GameSessionManager>
+│   │   ├── host: Mutex<SessionHost>（active、driver_started、shutdown、active_ws）
+│   │   ├── signals: broadcast::Sender<SessionSignal>
+│   │   ├── wakeup: Notify
+│   │   └── save_store（后台自动存档使用）
+│   ├── blueprint_cache: Arc<BlueprintCache>
+│   └── lifecycle_lock: tokio::sync::Mutex<()>
+└── blueprint_cache()/session()/save_store() 访问器
 ```
 
-1. **时钟所有权**：
-   - 每个地区的 `SimWorld` 独立拥有自身物理拍号 `world.tick`，加载与步进均不强行改写；
-   - 会话级统一时钟 `unified_tick` 从 `snapshot.json` 的 `tick` 恢复，每推进一拍递增 `1`，用于前端世界时钟与三档历史桶 `end_tick`。
-2. **版本与未保存标记**：
-   - 每次加载生成唯一 `session_id`，`state_rev` 与 `saved_rev` 归零；每推进一步或调整总仓库存 `state_rev += 1`；
-   - 权威未保存标记 `dirty = (state_rev > saved_rev) || save_id.is_none()`，随每次 `Snapshot`、`Frame` 与保存回执下发，前端不自行推算。
-3. **保存提交顺序与冲突处理**：
-   - 落盘写入前在内存短锁内捕获 `CapturedSessionState { session_id, state_rev, ... }`，文件 IO 放在阻塞线程池完成；
-   - `SaveStore` 在 `write_lock` 下写入临时目录并原子重命名入位；同一 `session_id` 内仅当 `draft.state_rev >= slot.latest_state_rev` 时推进 `save.json` 的 `latest_snapshot_id`（不同 `session_id` 如读档新分支则推进为新 latest），杜绝迟到自动存档把最新指针回退到旧状态；
-   - 落盘后调用 `mark_saved` 校验当前活跃会话的 `(session_id, save_id)`：若落盘期间已切换或关闭会话，手动保存返回 **HTTP `409 Conflict`**，后台自动存档静默放弃回写且不广播 `AutoSaved`；前端收到 `SaveSessionResponse` 后同样核对 `session_id` 才回写状态。
-4. **生命周期串行与整档 fail-closed**：
-   - `GameRuntime` 用异步 `lifecycle_lock` 串行化「建档并加载」「读档」「删档」「删快照」「关闭会话」，杜绝删除活跃存档与读档之间的 TOCTOU；服务端禁止删除当前活跃存档或存档内唯一快照；
-   - 存档采用**整档 fail-closed**：扫描或加载某存档时，若 `save.json`、`latest_snapshot_id` 或任意快照的 `snapshot.json`、地区清单 `regions`、以及所声明的 `regions/<r>.json` / `history/<r>.json` 缺失或损坏，均将该存档整体标记为损坏并拒绝加载（不影响同目录下其他独立存档的展示与加载）。
-5. **单 WebSocket 接管语义**：
-   - 同一时刻至多存在一条活跃 `/api/session/ws` 连接；新连接接入时，服务端向旧连接发送专用关闭码 **`4001 (superseded)`** 并结束旧连接；
-   - 前端收到 `4001` 后立即进入 `superseded` 状态并**停止自动重连**（防止多标签页互踢），顶部提示用户并保留「重新接管」按钮。
+- `GameRuntime::new` 只构造对象，不启动后台任务。
+- 第一次 `load_from_snapshot`（在建档并加载或单独读档时）通过 `ensure_driver_started` 懒启动 2Hz 驱动循环，整个管理器生命周期只有一条驱动任务。
+- `close_session` 清空活跃会话并广播 `Closed`；驱动循环继续存在，停在 `Notify` 上等待下一次加载唤醒，直到运行时销毁时 `shutdown` 置位。
+
+---
+
+## 四、核心数据流
+
+### 1. 静态规划
+
+```text
+HTTP POST /api/plan 或 CLI plan
+→ PlanRequest（地区、目标、控产、覆写、禁用、外供、上限）
+→ EffectiveRules::build 合并地区限制并建立候选工艺
+→ resolver 两层收敛
+→ graph 依赖图与多树 → report::PlanResult
+→ JSON / 终端报表
+```
+
+不读写任何用户文件，不修改游戏状态，结果由请求完全确定。
+
+### 2. 蓝图到地区存档、再到仿真
+
+```text
+蓝图 JSON → Blueprint::from_file（结构校验）
+→ to_factory / to_test_factory / 地区场景 to_complete_save
+→ BaseFactory / RegionSave（静态布局，runtime=None）
+→ RegionSave::into_world → compile + 注入总仓 + 恢复 WorldSnapshot
+→ tick_step × N
+→ world.capture_save → 新 RegionSave（runtime=Some(WorldSnapshot)）
+```
+
+`warmup` 只控制统计窗口，不改变物理过程；`simulate_with_progress` 只输出报告和新存档，不自己写文件。
+
+### 3. 实时会话启动与推进
+
+```text
+浏览器/桌面
+→ GET /api/session/ws 升级 → register_ws_connection
+→ 推送 idle 或 snapshot + frame
+→ 服务端 2Hz driver 每拍对全部地区 step_all_regions_once
+→ SessionSignal::Tick → 当前连接按订阅视角 project_frame
+→ WebSocket 下行 frame（传送带在途、设备状态、总仓、功率等）
+```
+
+命令通过同一 WebSocket 上行：`subscribe`、`playback`、`step`、`adjust_warehouse`、`ping`；有 `req_id` 时回报 `ack`。
+
+### 4. 手动保存、自动存档与读档
+
+```text
+手动保存 POST /api/session/save
+→ GameRuntime::save_active_session
+→ capture_state 复制当前全部地区 RegionSave + 历史
+→ SaveStore::append_snapshot 写快照目录并更新槽位最新指针
+→ mark_saved 校验当前会话并推进 saved_rev
+→ 返回新快照元信息与会话版本
+
+自动存档
+→ 后台驱动累计非暂停时长到 600s → 同样 append_snapshot → AutoSaved 广播
+
+读档 POST /api/session/load
+→ SaveStore::load 读目标快照全部地区与历史
+→ load_from_snapshot 重建各地区 SimWorld、恢复历史
+→ 新建 session_id，state_rev/saved_rev 归零
+```
+
+### 5. 本地文件写入
+
+- 存档写入由 `SaveStore` 自己的进程内 `write_lock` 串行化。
+- JSON 文件通过 `aic_sim::atomic_write_string` 写入：同目录隐藏临时文件 → `sync_all` → 原子重命名。
+- 蓝图用户文件同样经过 `atomic_write_string`；内置蓝图只读。
+
+---
+
+## 五、并发与权威
+
+| 状态/动作 | 保护方式 | 权威所在 |
+| :--- | :--- | :--- |
+| 活跃会话、视图、连接代次、驱动标志 | `std::sync::Mutex<SessionHost>` | `GameSessionManager` |
+| 会话实例身份、加载/删除/重命名等生命周期 | `tokio::sync::Mutex<lifecycle_lock>` | `GameRuntime` |
+| 存档目录、快照与槽位文件 | 进程内 `write_lock`；读操作不加锁；单文件原子替换 | `SaveStore` |
+| 蓝图目录列表缓存 | `RwLock<HashMap<...>>` + 目录指纹 | `BlueprintCache` |
+| `state_rev`/`saved_rev`/`dirty` | 由服务端维护并随帧与保存回执下发 | `GameSessionManager` |
+| 布局展开、选中、相机、图层 | 前端内存 | `web/src/store/*` |
+
+软件定位是**单人单会话本地工具**：同一时刻至多一个活跃会话、一条活跃 WebSocket 连接；新的 WS 连接会接管旧连接并向旧连接发送 `4001 (superseded)`。多进程同时操作同一数据目录不在保护范围内。
+
+---
+
+## 六、数据归属与边界
+
+| 类别 | 内容 | 存放位置 | 进入前端的方式 |
+| :--- | :--- | :--- | :--- |
+| 静态定义 | 物品、建筑、配方、地区、优先级、物流速率常量 | `crates/aic-data` 源码 | `aic-cli data export` 生成 `web/src/generated/*.json`，构建时打包 |
+| 用户蓝图 | 用户自建蓝图 JSON | `<data_dir>/blueprints/user/<id>.json` | 蓝图 HTTP 接口 |
+| 内置蓝图 | 随仓库携带的蓝图 | 仓库 `blueprints/builtin/`；桌面包随包资源；运行数据目录副本 | 蓝图 HTTP 接口 |
+| 游戏存档 | 三层保存点与历史 | `<data_dir>/saves/` | 存档 HTTP 接口与会话接口 |
+| 计算结果 | 规划结果、校验报告、实时帧与单机详情 | `aic-planner`/`aic-sim`/`aic-game` 进程内存 | HTTP 响应或 WebSocket |
+| 界面状态 | 路由、选中的实体、弹窗栈、相机、图层、检查状态 | 浏览器/WebView 内存 | 不离开前端 |
+
+接口只传内部 ID 与状态数据；中文名、图标、尺寸等由前端从生成的静态目录补齐。校验文案由后端统一生成，CLI 和网页共用同一句中文描述。
+
+详细的数据目录格式见 [02-data.md](./02-data.md)；会话与存档协议见 [06-session.md](./06-session.md)、[07-saves.md](./07-saves.md)。
