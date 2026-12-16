@@ -1,6 +1,6 @@
 set windows-shell := ["pwsh.exe", "-NoLogo", "-Command"]
 
-# 跨平台 Python 解释器名（Windows 默认 python，类 Unix 默认 python3）
+# 跨平台 Python 解释器名（仅维护任务使用；Windows 默认 python，类 Unix 默认 python3）
 python := if os_family() == "windows" { "python" } else { "python3" }
 
 # 默认按声明顺序列出全部任务
@@ -59,7 +59,7 @@ install-web:
 
 # 启动前端开发服务器（另开终端运行 just server）
 [group('Web')]
-web: fonts catalog
+web: catalog
     cd web && pnpm dev
 
 # 前端类型检查、ESLint 与单元测试
@@ -69,7 +69,7 @@ web-check: catalog
 
 # 构建前端生产产物（web/dist，Vite production 模式）
 [group('Web')]
-web-build: fonts catalog
+web-build: catalog
     cd web && pnpm build
 
 # ==================== Desktop（desktop/） ====================
@@ -96,18 +96,13 @@ desktop-check: desktop-stage
 
 # ==================== Repository ====================
 
-# 首次准备：安装 web/ 与 desktop/ 前端依赖并下载字体
+# 首次准备：安装 web/ 与 desktop/ 前端依赖（字体可选，需要时运行 just fonts）
 [group('Repository')]
-setup: install fonts
+setup: install
 
 # 安装 web/ 与 desktop/ 前端依赖
 [group('Repository')]
 install: install-web install-desktop
-
-# 下载或刷新自托管字体（MiSans + JetBrains Mono，已存在时跳过；--force 强制刷新）
-[group('Repository')]
-fonts *args:
-    {{ python }} scripts/fetch_fonts.py {{ args }}
 
 # 统一格式化 Rust 代码（工作区 + 桌面壳）与 justfile
 [group('Repository')]
@@ -144,6 +139,12 @@ clean:
 [group('Maintenance')]
 fetch-refs *args:
     {{ python }} scripts/fetch_refs.py {{ args }}
+
+# 可选：下载或刷新自托管字体（MiSans + JetBrains Mono，已存在时跳过；--force 强制刷新）
+# 不属于日常构建链路；缺少字体时前端使用系统回退字体，仍可正常构建和运行。
+[group('Maintenance')]
+fonts *args:
+    {{ python }} scripts/fetch_fonts.py {{ args }}
 
 # ==================== 内部步骤（不在 just --list 中显示） ====================
 

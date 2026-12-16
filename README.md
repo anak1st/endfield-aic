@@ -19,8 +19,11 @@
 日常任务通过仓库根目录的 `justfile` 运行（`just` 按 Rust / Web / Desktop 目录顺序分组查看全部命令）：
 
 ```bash
-# 首次准备：安装前端与桌面依赖，并下载字体
+# 首次准备：安装前端与桌面依赖
 just setup
+
+# 可选：下载自托管字体；不下载时使用系统回退字体，不影响开发、构建和检查
+just fonts
 
 # 查询内置游戏数据
 just cli data items 电池
