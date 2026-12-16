@@ -6,7 +6,7 @@ import { GitFork, TableProperties } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import {
   ITEM_CATEGORY_LABELS,
-  itemFormZh,
+  itemMatterZh,
   itemIconUrl,
 } from '@/domain/catalog';
 import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalogData';
@@ -59,7 +59,7 @@ export function ItemView({ itemId }: ItemViewProps) {
             <Badge variant="secondary">
               {ITEM_CATEGORY_LABELS[item.category]}
             </Badge>
-            <Badge variant="outline">{itemFormZh(item.form)}</Badge>
+            <Badge variant="outline">{itemMatterZh(item.matter)}</Badge>
             {item.fuel && (
               <Badge variant="outline">
                 燃料 {item.fuel.power_w} W · {item.fuel.burn_secs}s

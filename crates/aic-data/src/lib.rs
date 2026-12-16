@@ -34,14 +34,14 @@ pub use environment::{
     ENVIRONMENT_DOMAINS, EnvironmentDomainDef, EnvironmentEmitterDef, environment_domain,
 };
 pub use items::{
-    BELT_CAPACITY_PER_MIN, FuelSpec, ItemCategory, ItemDef, ItemForm, ItemId, ItemMatter,
+    BELT_CAPACITY_PER_MIN, FuelSpec, ItemCategory, ItemDef, ItemId, ItemMatter,
     PIPE_CAPACITY_PER_MIN,
 };
 pub use recipes::{
-    CompositeMember, CompositeRecipeDef, EnvironmentEmission, EnvironmentKind,
-    EnvironmentRequirement, FORMATION_BELTS_PER_ZONE, FORMATION_CELLS_PER_BELT,
-    FORMATION_CELLS_PER_ZONE, FORMATION_RULES, FORMATION_ZONE_SIDE, FormationPhase,
-    FormationPhaseRule, GasKind, OutputBranch, PriorityRule, RecipeBuildings, RecipeDef, RecipeId,
-    RecipeKind, formation_rule,
+    ACTIVATION_RATE_MAX_PER_MIN, ACTIVATION_RATE_MIN_PER_MIN, CompositeMember, CompositeRecipeDef,
+    EnvironmentEmission, EnvironmentKind, EnvironmentRequirement, FORMATION_BELTS_PER_ZONE,
+    FORMATION_CELLS_PER_BELT, FORMATION_CELLS_PER_ZONE, FORMATION_RULES, FORMATION_ZONE_SIDE,
+    FormationPhase, FormationPhaseRule, GasKind, PriorityRule, RecipeBuildings, RecipeDef,
+    RecipeId, RecipeKind, RecipeOutcome, RecipeOutput, formation_rule,
 };
 pub use regions::{BaseAreaDef, BaseKind, RegionDef, RegionId, WarehouseBusSpec};

@@ -43,7 +43,7 @@ fn supply_regional_resources(world: &mut SimWorld, meter: Meter) {
         if grant == 0 {
             continue;
         }
-        if CATALOG.item(item).form.is_solid() {
+        if CATALOG.item(item).matter.is_solid() {
             let space = world.warehouse_cap.saturating_sub(world.warehouse[idx]);
             let added = grant.min(space);
             world.warehouse[idx] += added;
@@ -266,9 +266,10 @@ fn advance_and_settle_devices(world: &mut SimWorld, meter: Meter) {
             }
             let recipe = CATALOG.recipe(st.channels[i].recipe);
             let resolved_outputs = st.channels[i]
-                .output_branch
-                .and_then(|idx| recipe.output_branches.get(idx as usize))
-                .map_or(recipe.outputs, |b| b.outputs);
+                .outcome_index
+                .and_then(|idx| recipe.outputs.get(idx as usize))
+                .or_else(|| recipe.outputs.first())
+                .map_or(&[][..], |outcome| outcome.outputs);
             match &dev.behavior {
                 DeviceBehavior::Machine {
                     slot_cap,
@@ -388,7 +389,7 @@ fn apply_reactor_blockage_auto_clear(world: &mut SimWorld, meter: Meter) {
             if meter.is_enabled() {
                 let is_recipe_output = candidate_recipes
                     .iter()
-                    .any(|&rid| CATALOG.recipe(rid).outputs.iter().any(|o| o.item == it));
+                    .any(|&rid| CATALOG.recipe(rid).produces_item(it));
                 if !is_recipe_output {
                     meter.record(
                         &mut world.metrics,

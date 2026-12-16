@@ -1,4 +1,4 @@
-//! 本地三层多存档管理 HTTP 接口（`/api/saves`）。
+//! 本地多存档管理 HTTP 接口（`/api/saves`）。
 
 use std::collections::BTreeMap;
 use std::sync::Arc;

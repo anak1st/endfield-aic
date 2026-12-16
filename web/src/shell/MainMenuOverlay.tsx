@@ -63,11 +63,9 @@ export function MainMenuOverlay() {
   const enterFromMenu = useOverlayStore((s) => s.enterFromMenu);
 
   const session = useGameStore((s) => s.session);
-  const dirty = useGameStore((s) => s.dirty);
   const actionBusy = useGameStore((s) => s.actionBusy);
   const actionError = useGameStore((s) => s.actionError);
   const clearActionError = useGameStore((s) => s.clearActionError);
-  const saveCurrent = useGameStore((s) => s.saveCurrent);
   const exitSession = useGameStore((s) => s.exitSession);
   const quitApp = useGameStore((s) => s.quitApp);
 
@@ -97,27 +95,13 @@ export function MainMenuOverlay() {
     setConfirmAction(kind);
   };
 
-  const handleExitToStartClick = async () => {
-    if (dirty) {
-      openConfirm('exit_to_start');
-      return;
-    }
-    const ok = await exitSession();
-    if (ok) {
-      closeMenu();
-      navigate(GAME_PATH);
-    } else {
-      setConfirmAction('exit_to_start');
-    }
+  const handleExitToStartClick = () => {
+    openConfirm('exit_to_start');
   };
 
-  const handleConfirmAction = async (saveFirst: boolean) => {
+  const handleConfirmAction = async () => {
     if (!confirmAction) return;
     if (confirmAction === 'exit_to_start') {
-      if (saveFirst && session) {
-        const saved = await saveCurrent();
-        if (!saved) return;
-      }
       const exited = await exitSession();
       if (exited) {
         setConfirmAction(null);
@@ -127,7 +111,7 @@ export function MainMenuOverlay() {
       return;
     }
 
-    const ok = await quitApp({ saveFirst });
+    const ok = await quitApp();
     if (ok) {
       setConfirmAction(null);
       closeMenu();
@@ -468,12 +452,8 @@ export function MainMenuOverlay() {
 
                 <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
                   {confirmAction === 'exit_to_start'
-                    ? dirty
-                      ? '当前进度尚未保存，是否先保存至当前存档后再返回开始界面？'
-                      : '确认关闭当前会话并返回开始界面？'
-                    : dirty
-                      ? '当前进度尚未保存，是否先保存至当前存档后再结束游戏？'
-                      : '确认结束当前游戏？'}
+                    ? '退出前会自动保存当前进度，然后返回开始界面。'
+                    : '结束前会自动保存当前进度，然后结束游戏。'}
                 </p>
 
                 {actionError && (
@@ -494,36 +474,18 @@ export function MainMenuOverlay() {
                   >
                     取消
                   </Button>
-                  {dirty && session && (
-                    <Button
-                      size="default"
-                      variant="default"
-                      disabled={actionBusy}
-                      onClick={() => void handleConfirmAction(true)}
-                    >
-                      <Save className="h-3.5 w-3.5" />
-                      <span>
-                        {confirmAction === 'exit_to_start'
-                          ? '保存并返回'
-                          : '保存并结束'}
-                      </span>
-                    </Button>
-                  )}
                   <Button
                     size="default"
                     variant="default"
                     disabled={actionBusy}
                     className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                    onClick={() => void handleConfirmAction(false)}
+                    onClick={() => void handleConfirmAction()}
                   >
+                    <Save className="h-3.5 w-3.5" />
                     <span>
                       {confirmAction === 'exit_to_start'
-                        ? dirty
-                          ? '直接返回'
-                          : '确认返回'
-                        : dirty
-                          ? '直接结束'
-                          : '确认结束'}
+                        ? '保存并返回'
+                        : '保存并结束'}
                     </span>
                   </Button>
                 </div>

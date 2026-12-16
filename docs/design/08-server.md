@@ -12,7 +12,7 @@
 | :--- | :--- |
 | `data_dir: PathBuf` | 可读写数据根目录 |
 | `bundled_dir: Option<PathBuf>` | 可选的随包只读默认资源目录 |
-| `game: GameRuntime` | 多存档、会话、蓝图缓存与生命周期锁 |
+| `game: GameRuntime` | 多存档、会话与蓝图缓存；同一时刻只允许一个存档操作 |
 | `on_quit: Option<Arc<dyn Fn() + Send + Sync>>` | 桌面宿主的退出回调 |
 
 构造函数：
@@ -31,7 +31,7 @@
 | 方法 | 路径 | 作用 | 请求/响应要点 |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/health` | 存活检查 | `{ "status": "ok" }` |
-| `POST` | `/api/app/quit` | 关闭活跃会话；有桌面回调时延迟 60ms 退出进程 | `{ closing, mode: "desktop"|"web" }`；当前实现不保存未保存会话（见 [07-saves.md](./07-saves.md)） |
+| `POST` | `/api/app/quit` | 先保存当前会话，成功后再关闭；有桌面回调时延迟 60ms 退出进程 | `{ closing, mode: "desktop"|"web" }`；保存失败返回错误，不触发退出 |
 | `GET` | `/api/blueprints` | 合并用户 + 内置蓝图摘要 | `Vec<BlueprintSummary>` |
 | `POST` | `/api/blueprints/user` | 保存用户蓝图 | `{ id?, blueprint }` → 摘要；结构校验、原子写、清缓存 |
 | `DELETE` | `/api/blueprints/user/{id}` | 删除用户蓝图 | `{ deleted_id }` |
@@ -46,8 +46,8 @@
 | `DELETE` | `/api/saves/{id}` | 删除整个存档 | `{ deleted_id }`；不允许活跃存档 |
 | `DELETE` | `/api/saves/{id}/snapshots/{snapshot_id}` | 删除一条时间线记录 | `{ save_id, deleted_snapshot_id }`；至少保留一份 |
 | `POST` | `/api/session/load` | 加载最新或指定历史快照并激活会话 | `{ save_id, snapshot_id?, paused? }` → `SessionSnapshot` |
-| `POST` | `/api/session/save` | 手动保存当前活跃会话 | `{ label? }` → `SaveSessionResponse` |
-| `POST` | `/api/session/close` | 关闭当前活跃会话 | `{ closed: true }` |
+| `POST` | `/api/session/save` | 手动保存当前活跃会话 | `{ label? }` → `{ session_id, slot, snapshot }` |
+| `POST` | `/api/session/close` | 先保存当前会话，成功后再关闭 | `{ closed: true }`；保存失败返回错误 |
 | `GET` | `/api/session/ws` | WebSocket 实时连接 | 见 [06-session.md](./06-session.md) |
 
 未知 `/api/*` 路由统一返回 `404` 与 `{ "error": "接口不存在" }`。
@@ -57,7 +57,8 @@
 - `CreateSaveRequest`：`name?`、`active_region?`（slug，默认 `valley_iv`）、`seed`（`blank`/`blueprint`）、`region_seeds?`、`load?`、`paused?`。路由把名称留空时的默认名设为「新建游戏存档」/「蓝图开局存档」；未知地区/地区种子返回 400。
 - `RenameSaveRequest`：`name`。
 - `LoadSessionRequest`：`save_id`、`snapshot_id?`、`paused?`（默认 `false`）。
-- `SaveSessionRequest`：`label?`。**当前代码**没有要求客户端携带 `session_id`；`GameRuntime::save_active_session` 保存的是服务器当时的活跃会话，前端只在收到响应后核对 `session_id` 是否还匹配。
+- `SaveSessionRequest`：`label?`。请求不携带 `session_id`；`GameRuntime::save_active_session` 保存服务器当前的活跃会话，前端在收到响应后核对 `session_id` 是否匹配。响应为 `{ session_id, slot, snapshot }`。
+- 同一时间只允许一个存档操作；忙碌时手动请求返回 `409 Conflict`（“当前有存档操作正在进行，请稍后再试”），自动存档跳过本轮。
 - 蓝图详情来源字符串仅接受 `builtin` / `user`；非法 ID 返回 400。
 - 数据恢复作用域当前只有 `blueprints`；未知作用域 400；请求 `scopes` 为空则恢复所有可用作用域。
 
@@ -116,9 +117,7 @@
 
 ## 六、应用退出
 
-`POST /api/app/quit`：调用 `state.game.close_session().await`；若存在 `on_quit`（仅桌面端），`tokio::spawn` 等待 60ms 后调用宿主回调（`app_handle.exit(0)`），响应 `{ closing: true, mode: "desktop" }`；否则响应 `{ closing: false, mode: "web" }`。前端 `quitApp` 随后主动断开 WS 并把 `appExited=true`、尝试 `window.close()`。
-
-当前实现调用的是只清空、不保存的 `close_session`；这与“退出时一定保存”的已确认规则不一致，属于 [TODO.md](../../TODO.md) 待收口项。
+`POST /api/app/quit`：调用 `state.game.close_session().await`（先保存，成功后关闭）；若保存失败则返回错误，不调用桌面退出回调。成功且存在 `on_quit`（仅桌面端）时，`tokio::spawn` 等待 60ms 后调用宿主回调（`app_handle.exit(0)`），响应 `{ closing: true, mode: "desktop" }`；否则响应 `{ closing: false, mode: "web" }`。前端 `quitApp` 随后主动断开 WS 并把 `appExited=true`、尝试 `window.close()`。
 
 ---
 

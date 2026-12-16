@@ -1,5 +1,5 @@
 /**
- * 实时游戏模式跨边界类型定义（对应 `aic-server` 三层多存档与正交 WS 协议）。
+ * 实时游戏模式跨边界类型定义（对应 `aic-server` 多存档与正交 WS 协议）。
  */
 
 import type { BaseFactory, ValidationReport } from '@/domain/types';
@@ -20,7 +20,6 @@ export interface SaveSlotMeta {
   name: string;
   created_at_ms: number;
   updated_at_ms: number;
-  latest_snapshot_id?: string | null;
 }
 
 /** 单个地区在快照元数据中的轻量概况。 */
@@ -85,10 +84,6 @@ export interface SaveSessionResponse {
   session_id: string;
   slot: SaveSlotMeta;
   snapshot: SnapshotMeta;
-  became_latest: boolean;
-  state_rev: number;
-  saved_rev: number;
-  dirty: boolean;
 }
 
 /** 单个设备在当前拍的实时视觉运行状态。 */
@@ -138,10 +133,8 @@ export interface DeviceRuntimeDetail {
   kind: string;
   status: DeviceRunStatus;
   activated: boolean;
-  activation_remaining_ticks: number;
   inputs: SlotItemFrame[];
   outputs: SlotItemFrame[];
-  activation: SlotItemFrame[];
   channels: ChannelProgressFrame[];
 }
 
@@ -151,9 +144,6 @@ export interface SimFrame {
   tick: number;
   world_secs: number;
   layout_rev: number;
-  state_rev: number;
-  saved_rev: number;
-  dirty: boolean;
   paused: boolean;
   speed: 1 | 2 | 4;
   region: string;
@@ -183,10 +173,6 @@ export interface SessionSnapshot {
   session_id: string;
   save_id?: string;
   save_name: string;
-  latest_snapshot_id?: string;
-  dirty: boolean;
-  state_rev: number;
-  saved_rev: number;
   layout_rev: number;
   default_region: string;
   default_zone: string;
@@ -214,8 +200,6 @@ export type ServerMessage =
       save_id: string;
       snapshot_id: string;
       tick: number;
-      saved_rev: number;
-      dirty: boolean;
     }
   | { type: 'pong' };
 

@@ -2,7 +2,9 @@
 
 use std::fmt::Write as _;
 
-use aic_data::{BuildingDef, BuildingMode, CATALOG, PortFlow, PortKind, WarehouseBusSpec};
+use aic_data::{
+    BuildingDef, BuildingMode, CATALOG, ItemAmount, PortFlow, PortKind, WarehouseBusSpec,
+};
 
 use crate::render::columns::{Align, ColumnTable};
 use crate::render::fmt::{
@@ -14,14 +16,8 @@ use crate::render::fmt::{
 pub fn render_items(query: Option<&str>) -> String {
     let items = CATALOG.search_items(query.unwrap_or(""));
     let mut table = ColumnTable::new(
-        &["ID", "名称", "形态", "分类", "堆叠"],
-        &[
-            Align::Left,
-            Align::Left,
-            Align::Left,
-            Align::Left,
-            Align::Right,
-        ],
+        &["ID", "名称", "形态", "分类"],
+        &[Align::Left, Align::Left, Align::Left, Align::Left],
     );
     for item in items {
         table.add_row(vec![
@@ -29,7 +25,6 @@ pub fn render_items(query: Option<&str>) -> String {
             item.name.into(),
             matter_zh(item.matter()).into(),
             item_category_zh(item.category).into(),
-            item.stack().map_or_else(|| "-".into(), |s| s.to_string()),
         ]);
     }
     table.render()
@@ -102,10 +97,15 @@ pub fn render_recipes(query: Option<&str>) -> String {
     for r in CATALOG.recipes() {
         if !q.is_empty() {
             let matches_self = r.id.as_str().contains(&lower) || r.name.contains(q);
-            let matches_io = r.inputs.iter().chain(r.outputs.iter()).any(|io| {
-                let item = CATALOG.item(io.item);
-                item.id.as_str().contains(&lower) || item.name.contains(q)
-            });
+            let matches_io = r
+                .inputs
+                .iter()
+                .map(|io| io.item)
+                .chain(r.expected_outputs().into_iter().map(|(item, _)| item))
+                .any(|item_id| {
+                    let item = CATALOG.item(item_id);
+                    item.id.as_str().contains(&lower) || item.name.contains(q)
+                });
             if !matches_self && !matches_io {
                 continue;
             }
@@ -117,6 +117,11 @@ pub fn render_recipes(query: Option<&str>) -> String {
             .collect::<Vec<_>>()
             .join("/");
         let cpm = r.cycles_per_min();
+        let expected_outputs: Vec<ItemAmount> = r
+            .expected_outputs()
+            .into_iter()
+            .map(|(item, amount)| ItemAmount { item, amount })
+            .collect();
         table.add_row(vec![
             r.id.as_str().into(),
             r.name.into(),
@@ -124,7 +129,7 @@ pub fn render_recipes(query: Option<&str>) -> String {
             b_names,
             format!("{}s", format_compact_num(r.duration_secs)),
             format_recipe_io(r.inputs, cpm),
-            format_recipe_io(r.outputs, cpm),
+            format_recipe_io(&expected_outputs, cpm),
         ]);
     }
     table.render()

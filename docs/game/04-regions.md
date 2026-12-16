@@ -39,7 +39,7 @@
 | 明状赤铜（`cuprium_lumin`） | 1. 明状赤铜（4阶阵列·明）（`form_cuprium_lumin_t4`） → 2. 明状赤铜（3阶阵列·明）（`form_cuprium_lumin_t3`） → 3. 明状赤铜（2阶阵列·明）（`form_cuprium_lumin_t2`） → 4. 明状赤铜（1阶阵列·明）（`form_cuprium_lumin_t1`） |
 | 晦状赤铜（`cuprium_turbid`） | 1. 晦状赤铜（4阶阵列·晦）（`form_cuprium_turbid_t4`） → 2. 晦状赤铜（3阶阵列·晦）（`form_cuprium_turbid_t3`） → 3. 晦状赤铜（2阶阵列·晦）（`form_cuprium_turbid_t2`） → 4. 晦状赤铜（1阶阵列·晦）（`form_cuprium_turbid_t1`） |
 | 衡铜（`equprium`） | 1. 衡铜（1阶阵列·衡）（`form_equprium_t1`） → 2. 衡铜（2阶阵列·衡）（`form_equprium_t2`） |
-| 清型辉铜气（`cuprium_bright_gas_clear`） | 1. 清型辉铜气（提纯机）（`purify_clear_bright_cuprium_gas`） → 2. 辉铜气（50% 清/浊期望）（`react_bright_cuprium_gas`） |
+| 清型辉铜气（`cuprium_bright_gas_clear`） | 1. 清型辉铜气（提纯机）（`purify_clear_bright_cuprium_gas`） → 2. 辉铜气（50% 清型 / 50% 浊型）（`react_bright_cuprium_gas`） |
 | 辉铜（`cuprium_bright`） | 1. 辉铜（固气转化机）（`bright_cuprium_from_gas`） → 2. 辉铜（平衡炉）（`balance_bright_cuprium`） |
 | 蓝铁瓶（`ferrium_bottle`） | 1. 蓝铁瓶（`mould_ferrium_bottle`） |
 | 赤铜瓶（`cuprium_bottle`） | 1. 赤铜瓶（`mould_cuprium_bottle`） |

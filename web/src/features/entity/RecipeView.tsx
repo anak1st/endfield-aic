@@ -11,7 +11,9 @@ import {
   environmentKindLabel,
   formationPhaseLabel,
   formationPhaseOf,
+  formatChance,
   recipeKindLabel,
+  recipeOutputViews,
 } from '@/domain/recipes';
 import { pushEntity } from '@/store/entityNavStore';
 import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalogData';
@@ -32,6 +34,7 @@ export function RecipeView({ recipeId }: RecipeViewProps) {
 
   const phase = formationPhaseOf(recipe);
   const environment = recipe.environment;
+  const outputs = recipeOutputViews(recipe);
   const specs: KVEntry[] = [
     { label: '引入版本', value: recipe.introduced_in, mono: true },
   ];
@@ -80,18 +83,24 @@ export function RecipeView({ recipeId }: RecipeViewProps) {
         </Section>
 
         <Section title="OUTPUTS // 工艺产出">
-          {recipe.outputs.length > 0 ? (
+          {outputs.length > 0 ? (
             <div className="flex flex-wrap gap-1">
-              {recipe.outputs.map((output) => (
-                <ItemChip
-                  key={output.item}
-                  itemId={output.item}
-                  item={ITEM_MAP.get(output.item)}
-                  amount={output.amount}
-                  tone="output"
-                  dense
-                  onPick={(id) => pushEntity({ kind: 'item', id })}
-                />
+              {outputs.map((output, index) => (
+                <div key={`${output.item}-${index}`} className="inline-flex items-center gap-1">
+                  {output.chance !== null && (
+                    <span className="font-mono text-3xs text-muted-foreground">
+                      {formatChance(output.chance)}
+                    </span>
+                  )}
+                  <ItemChip
+                    itemId={output.item}
+                    item={ITEM_MAP.get(output.item)}
+                    amount={output.amount}
+                    tone="output"
+                    dense
+                    onPick={(id) => pushEntity({ kind: 'item', id })}
+                  />
+                </div>
               ))}
             </div>
           ) : (

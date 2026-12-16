@@ -2,24 +2,26 @@ use crate::buildings::{BuildingId, BuildingMode};
 use crate::common::{GameVersion, ItemAmount};
 use crate::items::ItemId;
 use crate::recipes::{
-    EnvironmentKind, EnvironmentRequirement, OutputBranch, RecipeBuildings, RecipeDef, RecipeId,
-    RecipeKind,
+    EnvironmentKind, EnvironmentRequirement, RecipeBuildings, RecipeDef, RecipeId, RecipeKind,
+    RecipeOutcome, RecipeOutput,
 };
 
-/// 辉铜气离散仿真真实概率分支（50% 清型 ×2 / 50% 浊型 ×2）。
-pub const BRIGHT_CUPRIUM_GAS_BRANCHES: &[OutputBranch] = &[
-    OutputBranch {
+/// 辉铜气的两种互斥结果：各 50% 概率产出清型 ×2 或浊型 ×2。
+pub const BRIGHT_CUPRIUM_GAS_OUTCOMES: &[RecipeOutcome] = &[
+    RecipeOutcome {
         weight: 1,
-        outputs: &[ItemAmount {
+        outputs: &[RecipeOutput {
             item: ItemId::CupriumBrightGasClear,
             amount: 2.0,
+            primary: true,
         }],
     },
-    OutputBranch {
+    RecipeOutcome {
         weight: 1,
-        outputs: &[ItemAmount {
+        outputs: &[RecipeOutput {
             item: ItemId::CupriumBrightGasTurbid,
             amount: 2.0,
+            primary: false,
         }],
     },
 ];
@@ -44,22 +46,23 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::CupriumScorchedGas,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CupriumScorchedGas,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: EnvironmentKind::AcidGas,
             units: 1,
         }),
     },
-    // 实机为 50% 概率产出清型辉铜气 x2、50% 概率产出浊型辉铜气 x2；静态 outputs 仅作为规划期望值 1:1，离散仿真默认按 output_branches 掷骰。
     RecipeDef {
         id: RecipeId::ReactBrightCupriumGas,
-        name: "辉铜气（50% 清/浊期望）",
+        name: "辉铜气（50% 清型 / 50% 浊型）",
         kind: RecipeKind::Crafting,
         introduced_in: GameVersion::V1_7,
         buildings: RecipeBuildings::new(BuildingId::GasReactor, &[]),
@@ -75,18 +78,7 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
-        outputs: &[
-            ItemAmount {
-                item: ItemId::CupriumBrightGasClear,
-                amount: 1.0,
-            },
-            ItemAmount {
-                item: ItemId::CupriumBrightGasTurbid,
-                amount: 1.0,
-            },
-        ],
-        primary_output: Some(ItemId::CupriumBrightGasClear),
-        output_branches: BRIGHT_CUPRIUM_GAS_BRANCHES,
+        outputs: BRIGHT_CUPRIUM_GAS_OUTCOMES,
         activation_inputs: &[],
         environment: None,
     },

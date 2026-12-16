@@ -453,7 +453,7 @@ fn deliver_device(
             ..
         } => {
             let valid = match port.kind {
-                PortKind::Belt => CATALOG.item(item).form.is_solid(),
+                PortKind::Belt => CATALOG.item(item).matter.is_solid(),
                 PortKind::Pipe => accepted_pipe_inputs[item.index()],
             };
             valid
@@ -556,13 +556,13 @@ mod tests {
             nodes: Vec::new(),
             devices: vec![device],
             conduit_links: Vec::new(),
-            formations: Vec::new(),
             initial_warehouse: BTreeMap::new(),
             transfer_schedule: Vec::new(),
             cycle_followup_actions: Vec::new(),
             unloader_devices: Vec::new(),
             thermal_generators: Vec::new(),
             has_connected_thermal_generator: false,
+            formations: Vec::new(),
         };
         let mut world = SimWorld::new(Arc::new(compiled), SimOptions::default());
         assert!(

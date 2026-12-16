@@ -1,7 +1,8 @@
 use crate::buildings::{BuildingId, BuildingMode};
-use crate::common::{GameVersion, ItemAmount};
+use crate::common::GameVersion;
 use crate::items::ItemId;
 use crate::recipes::{RecipeBuildings, RecipeDef, RecipeId, RecipeKind};
+use crate::recipes::{RecipeOutcome, RecipeOutput};
 
 pub const RECIPES: &[RecipeDef] = &[
     RecipeDef {
@@ -13,12 +14,14 @@ pub const RECIPES: &[RecipeDef] = &[
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 1.0,
         inputs: &[],
-        outputs: &[ItemAmount {
-            item: ItemId::WaterClean,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::WaterClean,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -31,12 +34,14 @@ pub const RECIPES: &[RecipeDef] = &[
         building_mode: Some(BuildingMode::Liquid),
         duration_secs: 1.0,
         inputs: &[],
-        outputs: &[ItemAmount {
-            item: ItemId::AcidPrecipitation,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::AcidPrecipitation,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -49,12 +54,14 @@ pub const RECIPES: &[RecipeDef] = &[
         building_mode: Some(BuildingMode::Gas),
         duration_secs: 3.0,
         inputs: &[],
-        outputs: &[ItemAmount {
-            item: ItemId::Xiragen,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::Xiragen,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -67,12 +74,14 @@ pub const RECIPES: &[RecipeDef] = &[
         building_mode: Some(BuildingMode::Gas),
         duration_secs: 3.0,
         inputs: &[],
-        outputs: &[ItemAmount {
-            item: ItemId::Inergen,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::Inergen,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },

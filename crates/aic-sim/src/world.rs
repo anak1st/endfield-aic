@@ -6,7 +6,10 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use aic_data::{BuildingId, CATALOG, EnvironmentEmission, ItemId, RecipeId, SlotCounts};
+use aic_data::{
+    ACTIVATION_RATE_MAX_PER_MIN, ACTIVATION_RATE_MIN_PER_MIN, BuildingId, CATALOG,
+    EnvironmentEmission, ItemId, RecipeId, SlotCounts,
+};
 
 use crate::compiler::{CompiledRegion, DeviceBehavior};
 use crate::factory::BaseFactory;
@@ -15,11 +18,12 @@ use crate::save::{RegionSave, SAVE_FORMAT_VERSION};
 
 /// 暗管端点的流体/气体缓冲容量（对齐实机规则：单槽缓存 500）。
 pub const CONDUIT_BUFFER_CAP: u32 = 500;
-/// 激活口（转化机与环境发射器）专用缓冲容量（单槽上限 5 件）。
-pub const ACTIVATION_BUFFER_CAP: u32 = 5;
-/// 激活消耗在 2Hz 仿真中按每 10s 消耗 1 个气体物品离散计量，最多同时保留 5 次待结算消耗；
-/// 对应 6/min 的最低维持到 30/min 的上限（实际速率由上游供应决定）。
-pub const ACTIVATION_MAX_CHANNELS: usize = 5;
+/// 激活槽位的离散实现：从最低维持速度到最高速度之间有 5 个最低速率单位。
+/// 这个 5 由 `30/min ÷ 6/min` 推算，不是另外的玩法常量。
+pub const ACTIVATION_MAX_CHANNELS: usize =
+    (ACTIVATION_RATE_MAX_PER_MIN / ACTIVATION_RATE_MIN_PER_MIN) as usize;
+/// 激活槽位内部缓冲容量，与待结算通道数采用同一个换算结果。
+pub const ACTIVATION_BUFFER_CAP: u32 = ACTIVATION_MAX_CHANNELS as u32;
 /// 2Hz 固定步长下的每秒 tick 数。
 pub const TICKS_PER_SEC: u64 = 2;
 /// 周期性结算边界（10 秒 = 20 ticks）。
@@ -69,9 +73,8 @@ pub struct SimOptions {
     pub warehouse_cap_override: Option<u64>,
     /// 额外覆盖/注入的地区总仓冷启动初始库存（合并于基地声明的 `initial_warehouse` 之上）。
     pub initial_warehouse_override: BTreeMap<ItemId, u64>,
-    /// 随机分支产出种子；默认固定为 [`DEFAULT_STOCHASTIC_SEED`]，按真实概率掷骰。
-    /// 仅显式设为 `None` 时关闭掷骰，改按期望值确定性产出用于理论核对。
-    pub stochastic_seed: Option<u64>,
+    /// 随机产出种子；默认固定为 [`DEFAULT_STOCHASTIC_SEED`]，按真实概率掷骰。
+    pub stochastic_seed: u64,
     /// 严格电网下无可用热能发电或连续断电超时时是否中止仿真（批处理默认 `true`，实时游戏会话为 `false`）。
     pub stop_on_blackout: bool,
 }
@@ -85,7 +88,7 @@ impl Default for SimOptions {
             warehouse_policy: FullWarehousePolicy::OutBeforeIn,
             warehouse_cap_override: None,
             initial_warehouse_override: BTreeMap::new(),
-            stochastic_seed: Some(DEFAULT_STOCHASTIC_SEED),
+            stochastic_seed: DEFAULT_STOCHASTIC_SEED,
             stop_on_blackout: true,
         }
     }
@@ -123,7 +126,7 @@ pub struct ActiveChannel {
     /// 剩余加工 tick 数；为 0 表示加工完成但输出槽满（阻塞等待）。
     pub remaining_ticks: u32,
     /// 若该周期按真实概率抽中了随机产出分支，则锁定对应分支下标（输出阻塞期间不重抽）。
-    pub output_branch: Option<u8>,
+    pub outcome_index: Option<u8>,
 }
 
 /// 缓存槽位容量约束。
@@ -148,11 +151,11 @@ impl SlotLimit {
         match self {
             Self::Shared(_) => buffer.slots.len(),
             Self::Separate(_) => {
-                let is_solid = CATALOG.item(item).form.is_solid();
+                let is_solid = CATALOG.item(item).matter.is_solid();
                 buffer
                     .slots
                     .iter()
-                    .filter(|(id, _)| CATALOG.item(*id).form.is_solid() == is_solid)
+                    .filter(|(id, _)| CATALOG.item(*id).matter.is_solid() == is_solid)
                     .count()
             }
         }
@@ -162,7 +165,7 @@ impl SlotLimit {
     fn limit_for(self, item: ItemId) -> usize {
         match self {
             Self::Shared(limit) => limit,
-            Self::Separate(counts) => usize::from(if CATALOG.item(item).form.is_solid() {
+            Self::Separate(counts) => usize::from(if CATALOG.item(item).matter.is_solid() {
                 counts.solid
             } else {
                 counts.fluid
@@ -235,7 +238,7 @@ impl ItemBuffer {
                 let mut new_solid = 0usize;
                 let mut new_fluid = 0usize;
                 for item in new_items {
-                    if CATALOG.item(item).form.is_solid() {
+                    if CATALOG.item(item).matter.is_solid() {
                         new_solid += 1;
                     } else {
                         new_fluid += 1;
@@ -244,7 +247,7 @@ impl ItemBuffer {
                 let used_solid = self
                     .slots
                     .iter()
-                    .filter(|(id, _)| CATALOG.item(*id).form.is_solid())
+                    .filter(|(id, _)| CATALOG.item(*id).matter.is_solid())
                     .count();
                 let used_fluid = self.slots.len() - used_solid;
                 used_solid + new_solid <= usize::from(counts.solid)
@@ -478,8 +481,8 @@ pub struct SimWorld {
     pub(crate) consecutive_blackout_ticks: u64,
     /// 是否因不可恢复的断电提前终止仿真。
     pub(crate) terminated_by_blackout: bool,
-    /// 随机分支产出伪随机数状态（仅在 `options.stochastic_seed` 开启时推进）。
-    pub(crate) rng_state: Option<u64>,
+    /// 随机产出伪随机数状态。
+    pub(crate) rng_state: u64,
     /// 地区共享总仓库存（按 `ItemId::index()` 索引）。
     pub(crate) warehouse: Vec<u64>,
     /// 各有限自然资源的 `1/6` 余数配额池（按 `ItemId::index()` 索引）。
@@ -490,8 +493,6 @@ pub struct SimWorld {
     pub(crate) nodes: Vec<NodeState>,
     /// 所有状态设备的物理运行态。
     pub(crate) devices: Vec<DeviceState>,
-    /// 阵列转化确定性百分比余数累加器。
-    pub(crate) formation_accum: Vec<u64>,
     /// 稳态统计窗口数据（与物理运行态解耦）。
     pub(crate) metrics: WindowMetrics,
     /// 开启观测窗口时的共享总仓库存快照。
@@ -572,7 +573,7 @@ impl SimWorld {
                             slot_cap,
                             shared_slots,
                             ..
-                        } if CATALOG.item(item).form.is_solid()
+                        } if CATALOG.item(item).matter.is_solid()
                             || accepted_pipe_inputs[item.index()] =>
                         {
                             st.inputs.try_add(
@@ -606,7 +607,6 @@ impl SimWorld {
                 st
             })
             .collect();
-        let formation_accum = vec![0u64; compiled.formations.len()];
         let base_power_supply_w = CATALOG
             .building(BuildingId::ProtocolCore)
             .base_power_output();
@@ -632,7 +632,6 @@ impl SimWorld {
             cells,
             nodes,
             devices,
-            formation_accum,
             metrics: WindowMetrics::new(device_count),
             restore_warnings: Vec::new(),
         }
@@ -710,18 +709,17 @@ impl SimWorld {
         self.measuring = true;
     }
 
-    /// 按 SplitMix64 推进伪随机状态并抽取 `[0, total_weight)` 区间整数（未开启随机模式时返回 `None`）。
-    pub fn next_weighted_roll(&mut self, total_weight: u32) -> Option<u32> {
-        let state = self.rng_state.as_mut()?;
+    /// 按 SplitMix64 推进伪随机状态并抽取 `[0, total_weight)` 区间整数。
+    pub fn next_weighted_roll(&mut self, total_weight: u32) -> u32 {
         if total_weight == 0 {
-            return None;
+            return 0;
         }
-        *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = *state;
+        self.rng_state = self.rng_state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.rng_state;
         z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
         z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
         let r = z ^ (z >> 31);
-        Some((r % u64::from(total_weight)) as u32)
+        (r % u64::from(total_weight)) as u32
     }
 
     /// 计算全地区当前实时总发电功率（协议核心常驻基础供电 + 所有未停机热能池配方发电）。

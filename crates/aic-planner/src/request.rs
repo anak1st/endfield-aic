@@ -135,11 +135,10 @@ impl ProcessDef {
                 net_inputs.push((input.item, net));
             }
         }
-        for output in recipe.outputs {
-            let net =
-                recipe.output_rate_per_min(output.item) - recipe.input_rate_per_min(output.item);
+        for (item, _) in recipe.expected_outputs() {
+            let net = recipe.output_rate_per_min(item) - recipe.input_rate_per_min(item);
             if net > EPS {
-                net_outputs.push((output.item, net));
+                net_outputs.push((item, net));
             }
         }
         let mut building_weights = BTreeMap::new();
@@ -166,9 +165,8 @@ impl ProcessDef {
                 *net_balance.entry(input.item).or_insert(0.0) -=
                     ratio * r.input_rate_per_min(input.item);
             }
-            for output in r.outputs {
-                *net_balance.entry(output.item).or_insert(0.0) +=
-                    ratio * r.output_rate_per_min(output.item);
+            for (item, _) in r.expected_outputs() {
+                *net_balance.entry(item).or_insert(0.0) += ratio * r.output_rate_per_min(item);
             }
         }
 
@@ -549,9 +547,9 @@ fn prune_allowed_atomic(
         let mut producible: BTreeSet<ItemId> = request.external_inputs.clone();
         for &rid in &allowed {
             let r = CATALOG.recipe(rid);
-            for out in r.outputs {
-                if r.output_rate_per_min(out.item) > r.input_rate_per_min(out.item) {
-                    producible.insert(out.item);
+            for (item, _) in r.expected_outputs() {
+                if r.output_rate_per_min(item) > r.input_rate_per_min(item) {
+                    producible.insert(item);
                 }
             }
         }
@@ -687,7 +685,7 @@ fn is_recipe_allowed_in_region(recipe: &RecipeDef, supports_pipes: bool) -> bool
         .inputs
         .iter()
         .map(|x| x.item)
-        .chain(recipe.outputs.iter().map(|x| x.item))
+        .chain(recipe.expected_outputs().into_iter().map(|(item, _)| item))
         .chain(recipe.activation_inputs.iter().map(|x| x.item))
         .any(|id| {
             matches!(

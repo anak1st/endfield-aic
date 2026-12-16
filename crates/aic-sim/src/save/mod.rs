@@ -21,9 +21,9 @@ use crate::tick;
 use crate::world::{SimOptions, SimWorld, TICKS_PER_SEC};
 
 pub use schema::{
-    ActiveChannelSnapshot, CellSnapshot, DeviceSnapshot, FormationSnapshot, NodeSnapshot,
-    QuotaSnapshot, RegionSave, SAVE_FORMAT_VERSION, SaveBaseSummary, SaveSummary, SlotSnapshot,
-    WorldSnapshot, atomic_write_string,
+    ActiveChannelSnapshot, CellSnapshot, DeviceSnapshot, NodeSnapshot, QuotaSnapshot, RegionSave,
+    SAVE_FORMAT_VERSION, SaveBaseSummary, SaveSummary, SlotSnapshot, WorldSnapshot,
+    atomic_write_string,
 };
 
 impl RegionSave {

@@ -2,6 +2,7 @@ use crate::buildings::{BuildingId, BuildingMode};
 use crate::common::{GameVersion, ItemAmount};
 use crate::items::ItemId;
 use crate::recipes::{RecipeBuildings, RecipeDef, RecipeId, RecipeKind};
+use crate::recipes::{RecipeOutcome, RecipeOutput};
 
 /// 种植机配方（按先四号谷地、后武陵及版本顺序排列）。
 pub const RECIPES: &[RecipeDef] = &[
@@ -17,12 +18,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::SandleafSeed,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::Sandleaf,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::Sandleaf,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -38,12 +41,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::BuckflowerSeed,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::Buckflower,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::Buckflower,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -59,12 +64,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CitromeSeed,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::Citrome,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::Citrome,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -80,12 +87,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::AketineSeed,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::Aketine,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::Aketine,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -107,12 +116,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::Jincao,
-            amount: 2.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::Jincao,
+                amount: 2.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -134,12 +145,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::Yazhen,
-            amount: 2.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::Yazhen,
+                amount: 2.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },

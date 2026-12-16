@@ -2,6 +2,7 @@ use crate::buildings::{BuildingId, BuildingMode};
 use crate::common::{GameVersion, ItemAmount};
 use crate::items::ItemId;
 use crate::recipes::{RecipeBuildings, RecipeDef, RecipeId, RecipeKind};
+use crate::recipes::{RecipeOutcome, RecipeOutput};
 
 /// 灌装机配方（共 10 条：6 条成品胶囊/罐头 + 4 条下游封装必需溶液瓶；跳过不常用的杂项瓶子×液体灌装）。
 pub const RECIPES: &[RecipeDef] = &[
@@ -23,12 +24,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 5.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::BuckCapsule,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::BuckCapsule,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -50,12 +53,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 10.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::BuckCapsuleB,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::BuckCapsuleB,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -77,12 +82,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 10.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::BuckCapsuleA,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::BuckCapsuleA,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -104,12 +111,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 5.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::CitromeCanned,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CitromeCanned,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -131,12 +140,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 10.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::CitromeCannedB,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CitromeCannedB,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -158,12 +169,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 10.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::CitromeCannedA,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CitromeCannedA,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -185,12 +198,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::FerriumBottleJincao,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::FerriumBottleJincao,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -212,12 +227,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::FerriumBottleYazhen,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::FerriumBottleYazhen,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -239,12 +256,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::CupriumBottleJincao,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CupriumBottleJincao,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -266,12 +285,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::CupriumBottleYazhen,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CupriumBottleYazhen,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },

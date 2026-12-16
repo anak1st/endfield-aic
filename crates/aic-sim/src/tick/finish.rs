@@ -198,29 +198,29 @@ fn start_recipe(world: &mut SimWorld, dev_idx: usize, rid: RecipeId, meter: Mete
     let duration_ticks = (recipe.duration_secs * TICKS_PER_SEC as f64)
         .round()
         .max(1.0) as u32;
-    let output_branch = pick_output_branch(world, rid);
+    let outcome_index = pick_outcome_index(world, rid);
     world.devices[dev_idx].channels.push(ActiveChannel {
         recipe: rid,
         remaining_ticks: duration_ticks,
-        output_branch,
+        outcome_index,
     });
 }
 
-/// 若仿真开启了随机分支模式且配方声明了概率产出分支，则按权重抽取并锁定本周期分支下标。
-fn pick_output_branch(world: &mut SimWorld, rid: RecipeId) -> Option<u8> {
-    let branches = CATALOG.recipe(rid).output_branches;
-    if branches.is_empty() {
+/// 配方有多个互斥产出结果时按权重抽取并锁定本周期结果下标；固定产出返回 `None`。
+fn pick_outcome_index(world: &mut SimWorld, rid: RecipeId) -> Option<u8> {
+    let outcomes = CATALOG.recipe(rid).outputs;
+    if outcomes.len() <= 1 {
         return None;
     }
-    let total_weight: u32 = branches.iter().map(|b| b.weight).sum();
-    let mut roll = world.next_weighted_roll(total_weight)?;
-    for (idx, branch) in branches.iter().enumerate() {
-        if roll < branch.weight {
+    let total_weight: u32 = outcomes.iter().map(|outcome| outcome.weight).sum();
+    let mut roll = world.next_weighted_roll(total_weight);
+    for (idx, outcome) in outcomes.iter().enumerate() {
+        if roll < outcome.weight {
             return u8::try_from(idx).ok();
         }
-        roll -= branch.weight;
+        roll -= outcome.weight;
     }
-    u8::try_from(branches.len().saturating_sub(1)).ok()
+    u8::try_from(outcomes.len().saturating_sub(1)).ok()
 }
 
 /// 按固定周期将协议储存箱当前槽位中滞留的物品上传至地区共享总仓。
@@ -274,11 +274,11 @@ fn settle_stash(world: &mut SimWorld, meter: Meter) {
 ///
 /// 结算步骤：
 /// 1. 统计当前激活中贡献者的明/晦叠层数，确定生效相位（纯明、纯晦或明晦平衡）及转化比例；
-/// 2. 把投影区内所有已铺传送带格（含空槽和无法转化的物品）作为选格范围；
-/// 3. 通过确定性百分比累加器计算本周期精准选格配额，选中的空格或不可转化格仍占用名额；
-/// 4. 按随周期滚动的均匀步长就地替换选中格中的可转化物品。
+/// 2. 投影区内每个可转化传送带格独立按叠层比例抽签；
+/// 3. 抽中该格时，就地把它上面的物品替换为转化产物。
 fn settle_formation(world: &mut SimWorld, meter: Meter) {
-    for (zone_idx, zone) in world.compiled.formations.iter().enumerate() {
+    let compiled = world.compiled.clone();
+    for zone in &compiled.formations {
         let mut light_layers = 0usize;
         let mut dark_layers = 0usize;
         for &(forge_idx, proj) in &zone.contributors {
@@ -304,7 +304,7 @@ fn settle_formation(world: &mut SimWorld, meter: Meter) {
         if period_ticks == 0 || world.tick % period_ticks != period_ticks - 1 {
             continue;
         }
-        let ratio_pct = u64::from(rule.ratio_pct_for_layers(layers));
+        let ratio_pct = u32::from(rule.ratio_pct_for_layers(layers));
         if ratio_pct == 0 {
             continue;
         }
@@ -314,26 +314,16 @@ fn settle_formation(world: &mut SimWorld, meter: Meter) {
             continue;
         }
 
-        // 选格范围是投影区内所有传送带格，不先剔除空格或无法转化的物品；
-        // 因而用户把传送带弯折铺得稀疏时，被选中的无效格同样消耗名额。
-        let total = world.formation_accum[zone_idx] + (belt_cells.len() as u64) * ratio_pct;
-        let quota = (total / 100).min(belt_cells.len() as u64) as usize;
-        world.formation_accum[zone_idx] = total % 100;
-        if quota == 0 {
-            continue;
-        }
-
-        let len = belt_cells.len();
-        let phase_offset = (world.tick / period_ticks) as usize;
-        for k in 0..quota {
-            let pick = (k * len / quota + phase_offset) % len;
-            let cell_idx = belt_cells[pick];
+        for &cell_idx in belt_cells {
             let Some(old) = world.cells[cell_idx].item else {
                 continue;
             };
             let Some(new_item) = rule.convert(old) else {
                 continue;
             };
+            if world.next_weighted_roll(100) >= ratio_pct {
+                continue;
+            }
             world.cells[cell_idx].item = Some(new_item);
             meter.record(
                 &mut world.metrics,
@@ -428,7 +418,7 @@ mod tests {
 
     #[test]
     fn arbitrary_bent_belt_cells_are_supported() {
-        // 东侧投影片内的 U 形传送带与普通直线传送带没有行为区别，7 个带格都应进入阵列选区。
+        // 东侧投影片内的 U 形传送带与普通直线传送带没有行为区别，7 个带格都应各自独立抽签。
         let world =
             world_after_nineteen_ticks(vec![belt(vec![[11, 2], [13, 2], [13, 4], [11, 4]])]);
         let zones = &world.compiled().formations;
@@ -443,16 +433,19 @@ mod tests {
         let before = world.metrics().produced[ItemId::Luminarite.index()];
         assert!(world.step());
         let converted = world.metrics().produced[ItemId::Luminarite.index()] - before;
-        assert_eq!(converted, 1, "7 格 × 20% 应只转化 1 格");
+        assert_eq!(
+            converted, 1,
+            "默认种子下 7 个 20% 的独立判定应恰好转化 1 格"
+        );
     }
 
     #[test]
-    fn empty_selected_cells_consume_the_conversion_quota() {
+    fn empty_belt_cells_do_not_consume_conversion_chances() {
         let world =
             world_after_nineteen_ticks(vec![belt(vec![[11, 2], [13, 2], [13, 4], [11, 4]])]);
         let cells = world.compiled().formations[0].belt_cells.clone();
         let mut world = world;
-        // 第一拍选格步长从下标 0 开始；其余 6 格都放可转化物品，但选中的空格仍占掉唯一名额。
+        // 第一个带格留空，其余 6 格放可转化物品；空格不参加抽签，不应占掉任何名额。
         for &cell in &cells[1..] {
             world.cells[cell].item = Some(ItemId::Xiranite);
         }
@@ -460,8 +453,8 @@ mod tests {
         assert!(world.step());
         assert_eq!(
             world.metrics().produced[ItemId::Luminarite.index()] - before,
-            0,
-            "选中空格后不应再补抽其他可转化格"
+            1,
+            "空格不消耗抽签机会，默认种子下剩余 6 格中仍有 1 格转化为明状息壤"
         );
     }
 }

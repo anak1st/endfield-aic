@@ -10,7 +10,7 @@ import { Suspense, lazy } from 'react';
 import { useNavigate } from 'react-router';
 import {
   ITEM_CATEGORY_LABELS,
-  itemFormZh,
+  itemMatterZh,
   itemIconUrl,
 } from '@/domain/catalog';
 import { ITEM_MAP } from '@/domain/catalogData';
@@ -74,7 +74,7 @@ export function ChainView({ itemId, overrides }: ChainViewProps) {
             <Badge variant="secondary">
               {ITEM_CATEGORY_LABELS[item.category]}
             </Badge>
-            <Badge variant="outline">{itemFormZh(item.form)}</Badge>
+            <Badge variant="outline">{itemMatterZh(item.matter)}</Badge>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">

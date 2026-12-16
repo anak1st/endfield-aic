@@ -67,7 +67,7 @@ pub struct DeviceStatusFrame {
 pub struct SlotItemFrame {
     /// 物品内部标识。
     pub item: ItemId,
-    /// 当前堆叠数量。
+    /// 当前数量。
     pub count: u32,
 }
 
@@ -97,16 +97,12 @@ pub struct DeviceRuntimeDetail {
     pub kind: BuildingId,
     /// 当前运行状态。
     pub status: DeviceRunStatus,
-    /// 激活口当前是否处于生效态。
+    /// 激活槽位当前是否处于生效态。
     pub activated: bool,
-    /// 激活状态最大剩余有效拍数。
-    pub activation_remaining_ticks: u32,
     /// 输入缓存（对反应池/储存箱/暗管亦为主共享缓存）。
     pub inputs: Vec<SlotItemFrame>,
     /// 输出缓存（常规生产设备）。
     pub outputs: Vec<SlotItemFrame>,
-    /// 激活口专用缓存。
-    pub activation: Vec<SlotItemFrame>,
     /// 正在运行或阻塞的配方通道列表。
     pub channels: Vec<ChannelProgressFrame>,
 }
@@ -122,12 +118,6 @@ pub struct SimFrame {
     pub world_secs: u64,
     /// 静态布局版本号（每次布局变动递增）。
     pub layout_rev: u64,
-    /// 权威状态修改版本号（每推进一拍或修改仓库/状态单调递增）。
-    pub state_rev: u64,
-    /// 最近一次落盘成功覆盖的状态版本号。
-    pub saved_rev: u64,
-    /// 权威未保存标记（`state_rev > saved_rev || save_id.is_none()`）。
-    pub dirty: bool,
     /// 当前是否暂停。
     pub paused: bool,
     /// 当前倍速（`1` / `2` / `4`）。
@@ -182,15 +172,6 @@ pub struct SessionSnapshot {
     pub save_id: Option<String>,
     /// 存档展示名称。
     pub save_name: String,
-    /// 最近一次保存或加载的第二层快照标识。
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub latest_snapshot_id: Option<String>,
-    /// 权威未保存标记（`state_rev > saved_rev || save_id.is_none()`）。
-    pub dirty: bool,
-    /// 权威状态修改版本号。
-    pub state_rev: u64,
-    /// 最近一次落盘成功覆盖的状态版本号。
-    pub saved_rev: u64,
     /// 静态布局版本号。
     pub layout_rev: u64,
     /// 存档记录的默认打开地区。
@@ -234,10 +215,6 @@ pub enum SessionSignal {
         snapshot_id: String,
         /// 存档时刻的统一会话拍号。
         tick: u64,
-        /// 本次自动存档已覆盖到的权威状态版本号。
-        saved_rev: u64,
-        /// 落盘提交完成后当前会话是否仍有未保存修改。
-        dirty: bool,
     },
     /// 当前活跃会话已关闭。
     Closed,
@@ -275,10 +252,6 @@ pub enum ServerMessage {
         snapshot_id: String,
         /// 存档时刻的统一会话拍号。
         tick: u64,
-        /// 本次自动存档已覆盖到的权威状态版本号。
-        saved_rev: u64,
-        /// 落盘提交完成后当前会话是否仍有未保存修改。
-        dirty: bool,
     },
     /// 心跳响应。
     Pong,

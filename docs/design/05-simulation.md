@@ -10,7 +10,7 @@
 
 | 字段 | 含义 |
 | :--- | :--- |
-| `version` | 地区存档格式版本，当前 `SAVE_FORMAT_VERSION = 1` |
+| `version` | 地区存档格式版本，当前 `SAVE_FORMAT_VERSION = 2`（只接受当前版本，旧格式拒绝） |
 | `region` | 地区标识 |
 | `warehouse` | 该地区共享总仓当前库存（`BTreeMap<ItemId,u64>`，只存非零项） |
 | `bases` | `BTreeMap<zone, BaseFactory>`：各工业基地的实体布局与冷启动预装库存 |
@@ -24,11 +24,10 @@
 | :--- | :--- |
 | `tick` | 世界累计拍号（2Hz；每拍 0.5 秒） |
 | `power_outage`、`consecutive_blackout_ticks` | 是否断电与连续断电拍数 |
-| `rng_state: Option<u64>` | 随机分支生成器状态；未启用随机时为 `None` |
+| `rng_state: u64` | 随机产出生成器状态；每次随机判定都会推进，随快照保存 |
 | `quotas: BTreeMap<ItemId, QuotaSnapshot>` | 有限自然资源配额池：`sixth_remainder`（1/6 单位余数）与 `available`（当前可用存量） |
-| `devices: Vec<DeviceSnapshot>` | 有状态设备：缓存槽（`inputs`/`outputs`/`activation`）、激活剩余拍/通道、当前发射环境、配方通道（配方、剩余拍、固定随机分支）、输出游标、端口冷却 |
+| `devices: Vec<DeviceSnapshot>` | 有状态设备：缓存槽（`inputs`/`outputs`/`activation`）、激活剩余拍/通道、当前发射环境、配方通道（配方、剩余拍、已抽中的产出结果下标）、输出游标、端口冷却 |
 | `nodes: Vec<NodeSnapshot>` | 物流节点：通道、类型、起止坐标、`cell_len`、分流/汇流游标、准入口窗口配额/余数/累计通行、稀疏在途格（offset、item、cooldown） |
-| `formations: Vec<FormationSnapshot>` | 阵列投影区的 `accum`（按 `zone`、`rect` 定位） |
 
 拍摄采用稀疏记录：全空的设备/节点/格槽不写入；`save.json` 风格的 `skip_serializing_if` 省略零值。`RegionSave` 的 JSON 写入由 `atomic_write_string` 完成（同目录临时文件 + `sync_all` + 重命名）。
 
@@ -107,9 +106,9 @@
 
 - 只读编译拓扑 `compiled: Arc<CompiledRegion>`、运行参数 `options: SimOptions`。
 - `tick`、`measuring`、`power_outage`、`consecutive_blackout_ticks`、`terminated_by_blackout`。
-- `rng_state: Option<u64>`（`stochastic_seed` 开启时为种子；默认 `Some(42)`；`None` 时配方按 `outputs` 期望值结算）。
+- `rng_state: u64`（初始化自 `stochastic_seed`；默认 `42`，之后每次掷骰推进）。
 - `warehouse_cap`、`base_power_supply_w`、`total_power_demand_w`、`warehouse: Vec<u64>`、`quotas: Vec<ResourceQuota>`。
-- `cells: Vec<CellSlot>`（全局展开格槽：`item: Option<ItemId>`、`cooldown: u8`）、`nodes: Vec<NodeState>`、`devices: Vec<DeviceState>`、`formation_accum: Vec<u64>`。
+- `cells: Vec<CellSlot>`（全局展开格槽：`item: Option<ItemId>`、`cooldown: u8`）、`nodes: Vec<NodeState>`、`devices: Vec<DeviceState>`。
 - `metrics: WindowMetrics`、`warehouse_at_measure_start`、`restore_warnings`。
 
 ### `SimOptions`
@@ -122,7 +121,7 @@
 | `warehouse_policy` | `OutBeforeIn` | 满仓边界策略：先出仓再入仓 / 多轮收敛 / 严格单轮 |
 | `warehouse_cap_override` | `None` | 覆盖地区单物品总仓上限 |
 | `initial_warehouse_override` | 空 | 额外冷启动库存，最后覆盖 |
-| `stochastic_seed` | `Some(42)` | 随机分支种子；`None` 关闭掷骰按期望产出 |
+| `stochastic_seed` | `42` | 随机产出种子；始终按权重掷骰 |
 | `stop_on_blackout` | `true` | 严格模式下是否因不可恢复断电提前终止（实时会话设为 `false`） |
 
 ### 统计与报告（`metrics.rs` / `ledger.rs`）
@@ -149,10 +148,10 @@
    - 若 `MultiPassConverge`，再重扫一轮主调度表。
    - 节点与设备只在目标缓存可接收时搬运；满仓入仓被拒收并计量。
 3. **Phase C · `tick_finish`**
-   - `renew_activations`：环境发射器与带激活口的设备按激活供料续期。10s 周期、最多 5 个待结算通道只是 2Hz 离散实现，用来表达 6~30/min 的消耗速度；不是游戏里可见的槽位、容量或堆叠。
+   - `renew_activations`：环境发射器与带激活槽位的设备按激活供料续期。10s 周期及由此推导出的待结算通道数只是 2Hz 离散实现，用来表达 6~30/min 的消耗速度，不是另立的玩法常量或可见库存。
    - `start_idle_devices`：空闲设备按候选配方顺序（环境、原料、设备模式）锁料并开始加工/发电；反应池空闲通道按原料激活；热能发电站消耗燃料。
    - `settle_stash`：协议储存箱在 10s 边界把滞留积压件上传至地区共享总仓（需通电、未 `disabled`、未 `storage_mode`）。
-   - `settle_formation`：在 10s 边界按 5×5 投影区对落入的地面传送带格执行原地物品转化，按累计余数均匀选格，空格或不可转化物仍占名额。
+   - `settle_formation`：在 10s 边界按 5×5 投影区逐格判定：每个带可转化物品的传送带格独立按当前叠层的转化百分比掷骰；空格、不可转化物品不参与，也不占“名额”。这是真随机，没有固定配额或余数累加器。
 4. 计量本拍功率与断电，`world.tick += 1`。
 
 Tick 的阶段顺序、数据驱动的间隔和计数余数设计见 [../game/08-tick.md](../game/08-tick.md) 与 [../game/09-overflow.md](../game/09-overflow.md)。
@@ -167,11 +166,10 @@ Tick 的阶段顺序、数据驱动的间隔和计数余数设计见 [../game/08
 2. 配额池按 `ItemId` 对齐；当前地区不限额的资源忽略并告警；`sixth_remainder >= 6` 时把进位并回 `available`，余数取模。
 3. 设备按 `(zone, kind, pos)` 语义锚点匹配（同锚点多实例用队列），逐项清洗：
    - 槽位容量裁剪；不接受的输入/输出物态或非法物品剔除；多槽顺序保留；
-   - 配方通道只保留当前设备在该模式下允许的配方，剩余拍按新周期夹取；随机分支下标校验；
+   - 配方通道只保留当前设备在该模式下允许的配方，剩余拍按新周期夹取；随机产出结果下标校验；
    - 激活缓存、冷却、输出游标按当前设备规格夹取；不匹配的旧设备忽略。
 4. 节点按 `(zone, channel, kind, start_pos, end_pos, cell_len)` 匹配；在途格清掉物态与通道不符或槽位溢出的项，游标与准入口窗口计数复位/夹取。
-5. 阵列余数按 `(zone, rect)` 匹配恢复。
-6. 全部修复动作写入 `world.restore_warnings`，最终进入 `SimReport.warnings`；恢复失败不会在控制台乱抛异常导致整个会话崩溃。
+5. 全部修复动作写入 `world.restore_warnings`，最终进入 `SimReport.warnings`；恢复失败不会在控制台乱抛异常导致整个会话崩溃。
 
 ---
 
@@ -179,6 +177,6 @@ Tick 的阶段顺序、数据驱动的间隔和计数余数设计见 [../game/08
 
 - 热路径全部扁平数组 + 预编译调度表：无哈希表或字符串匹配；单拍复杂度线性于设备/节点/格槽数量。
 - `CompiledRegion` 只在 `compile()` 时构建一次；`SimWorld::new` 之后只改运行态。
-- 确定性：给定 `RegionSave`、`SimOptions`（包括种子）和 `Tick` 数，结果完全确定。随机分支使用内部 `next_weighted_roll`，同一种子可复现。
+- 确定性：给定 `RegionSave`、`SimOptions`（包括种子）和 `Tick` 数，结果完全确定。随机产出使用内部 `next_weighted_roll`，同一种子可复现。
 - 目标规模：武陵三座主力基地的满载毕业工厂通常是几百个节点和几百台设备；正式性能测试/基准见已有测试与 CLI 仿真时长，不在本文编造数字。
 - 实时会话的严格电网模式使用 `stop_on_blackout: false`，因此欠电只停机不终止整个会话；批处理默认在不可恢复断电时提前返回报告。

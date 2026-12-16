@@ -202,7 +202,7 @@ async fn ws_read_frame(stream: &mut TcpStream) -> WsFrame {
     }
 }
 
-/// 验证完整 HTTP 存档与会话生命周期：建档、加载、保存回执携带 `session_id` / `became_latest`、
+/// 验证完整 HTTP 存档与会话生命周期：建档、加载、保存回执携带 `session_id`、
 /// 禁止删除活跃存档与唯一快照、损坏存档整档标错、以及跨站 Origin 拦截。
 #[tokio::test]
 async fn http_saves_and_session_lifecycle_roundtrip() {
@@ -230,8 +230,6 @@ async fn http_saves_and_session_lifecycle_roundtrip() {
         .as_str()
         .unwrap()
         .to_string();
-    assert_eq!(created["session"]["dirty"], false);
-
     // 2. 禁止删除活跃存档与唯一快照（HTTP 400）
     let (status, _) = send_json(&app, Method::DELETE, &format!("/api/saves/{save_id}"), None).await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "不得删除活跃存档");
@@ -245,7 +243,7 @@ async fn http_saves_and_session_lifecycle_roundtrip() {
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "不得删除存档内唯一快照");
 
-    // 3. 手动保存回执必须携带 session_id、became_latest 与权威版本
+    // 3. 手动保存回执携带 session_id、槽位与新存档元信息
     let (status, saved) = send_json(
         &app,
         Method::POST,
@@ -255,8 +253,6 @@ async fn http_saves_and_session_lifecycle_roundtrip() {
     .await;
     assert_eq!(status, StatusCode::OK, "手动保存应成功");
     assert_eq!(saved["session_id"], session_id);
-    assert_eq!(saved["became_latest"], true);
-    assert_eq!(saved["dirty"], false);
     assert_eq!(saved["snapshot"]["kind"], "manual");
 
     // 4. 重命名并校验详情包含两条时间线快照
@@ -363,16 +359,15 @@ async fn real_ws_single_connection_takeover_sends_4001_superseded_close_frame() 
     };
     let frame_json: Value = serde_json::from_str(&frame_text).unwrap();
     assert_eq!(frame_json["type"], "frame");
-    assert_eq!(frame_json["dirty"], false);
 
-    // 3. 客户端 A 发送手动步进命令并验证收到 ack + 推进后帧（dirty=true）
+    // 3. 客户端 A 发送手动步进命令并验证收到 ack 与推进后帧
     ws_send_text(
         &mut client_a,
         &json!({ "type": "step", "req_id": "req-step-1", "ticks": 2 }).to_string(),
     )
     .await;
     let mut got_ack = false;
-    let mut got_dirty_frame = false;
+    let mut got_advanced_frame = false;
     for _ in 0..4 {
         let frame = tokio::time::timeout(Duration::from_secs(2), ws_read_frame(&mut client_a))
             .await
@@ -381,17 +376,17 @@ async fn real_ws_single_connection_takeover_sends_4001_superseded_close_frame() 
             let v: Value = serde_json::from_str(&txt).unwrap();
             if v["type"] == "ack" && v["req_id"] == "req-step-1" && v["ok"] == true {
                 got_ack = true;
-            } else if v["type"] == "frame" && v["tick"] == 2 && v["dirty"] == true {
-                got_dirty_frame = true;
+            } else if v["type"] == "frame" && v["tick"] == 2 {
+                got_advanced_frame = true;
             }
         }
-        if got_ack && got_dirty_frame {
+        if got_ack && got_advanced_frame {
             break;
         }
     }
     assert!(
-        got_ack && got_dirty_frame,
-        "客户端 A 应收到步进 ack 与 dirty=true 新帧"
+        got_ack && got_advanced_frame,
+        "客户端 A 应收到步进 ack 与推进到 2 拍的新帧"
     );
 
     // 4. 客户端 B 接入接管会话：客户端 A 必须收到 4001 (superseded) 关闭帧，客户端 B 正常收到 snapshot

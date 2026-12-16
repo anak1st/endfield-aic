@@ -2,6 +2,7 @@ use crate::buildings::{BuildingId, BuildingMode};
 use crate::common::{GameVersion, ItemAmount};
 use crate::items::ItemId;
 use crate::recipes::{RecipeBuildings, RecipeDef, RecipeId, RecipeKind};
+use crate::recipes::{RecipeOutcome, RecipeOutput};
 
 /// 塑形机配方（共 7 条，按版本 v1.0 → v1.7 顺序排列）。
 pub const RECIPES: &[RecipeDef] = &[
@@ -17,12 +18,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::AmethystFiber,
             amount: 2.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::AmethystBottle,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::AmethystBottle,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -38,12 +41,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CrystonFiber,
             amount: 2.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::CrystonBottle,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CrystonBottle,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -59,12 +64,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Ferrium,
             amount: 2.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::FerriumBottle,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::FerriumBottle,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -80,12 +87,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Steel,
             amount: 2.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::SteelBottle,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::SteelBottle,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -101,12 +110,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Cuprium,
             amount: 2.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::CupriumBottle,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CupriumBottle,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -122,12 +133,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumRed,
             amount: 2.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::CupriumRedBottle,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CupriumRedBottle,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -149,12 +162,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::CupriumJar,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CupriumJar,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },

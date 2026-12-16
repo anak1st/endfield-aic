@@ -23,7 +23,7 @@ use crate::world::TICKS_PER_SEC;
 static ATOMIC_TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// 当前存档格式版本号。
-pub const SAVE_FORMAT_VERSION: u32 = 1;
+pub const SAVE_FORMAT_VERSION: u32 = 2;
 
 /// 辅助序列化判定：数值为 `0` 时省略以保持存档 JSON 紧凑。
 fn is_zero_u64(v: &u64) -> bool {
@@ -135,13 +135,13 @@ impl RegionSave {
         save
     }
 
-    /// 从 JSON 字符串反序列化地区存档，并校验格式版本号处于当前支持范围。
+    /// 从 JSON 字符串反序列化地区存档，并校验格式版本号等于当前版本；旧格式一律拒绝。
     pub fn from_json_str(content: &str, path_hint: &Path) -> Result<Self, SimError> {
         let save: Self = serde_json::from_str(content).map_err(|source| SimError::Json {
             path: path_hint.to_path_buf(),
             source,
         })?;
-        if save.version == 0 || save.version > SAVE_FORMAT_VERSION {
+        if save.version != SAVE_FORMAT_VERSION {
             return Err(SimError::UnsupportedSaveVersion {
                 path: path_hint.to_path_buf(),
                 found: save.version,
@@ -293,9 +293,9 @@ pub struct WorldSnapshot {
     /// 连续断电累计 tick 数。
     #[serde(default, skip_serializing_if = "is_zero_u64")]
     pub consecutive_blackout_ticks: u64,
-    /// 随机分支产出伪随机数状态（仅开启随机仿真时记录）。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub rng_state: Option<u64>,
+    /// 随机产出伪随机数状态。
+    #[serde(default, skip_serializing_if = "is_zero_u64")]
+    pub rng_state: u64,
     /// 有限自然资源的 `1/6` 余数与可用配额池快照。
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub quotas: BTreeMap<ItemId, QuotaSnapshot>,
@@ -305,9 +305,6 @@ pub struct WorldSnapshot {
     /// 所有物流节点的控制态与稀疏在途格槽快照（仅记录有状态或有在途物品的节点）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub nodes: Vec<NodeSnapshot>,
-    /// 阵列投影区的确定性百分比余数累加器快照。
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub formations: Vec<FormationSnapshot>,
 }
 
 /// 单项有限自然资源配额池快照。
@@ -331,7 +328,7 @@ pub struct ActiveChannelSnapshot {
     pub remaining_ticks: u32,
     /// 已锁定的随机分支下标（确定性配方为 `None`）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub output_branch: Option<u8>,
+    pub outcome_index: Option<u8>,
 }
 
 /// 单个设备内部缓存槽位快照（保留原始槽位顺序以保证多槽出料逐 tick 确定性）。
@@ -427,18 +424,6 @@ pub struct NodeSnapshot {
     /// 稀疏在途格槽列表（仅记录非空格槽）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cells: Vec<CellSnapshot>,
-}
-
-/// 单个明晦投影阵列区的余数累加器快照。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FormationSnapshot {
-    /// 所属基地的区域标识。
-    pub zone: String,
-    /// 投影区世界坐标矩形 `[x, y, width, height]`。
-    pub rect: [u16; 4],
-    /// 确定性百分比余数累加器。
-    #[serde(default, skip_serializing_if = "is_zero_u64")]
-    pub accum: u64,
 }
 
 /// 将文本以「同目录临时文件写入并落盘 + 原子重命名替换」方式写入目标路径，避免半写损坏。

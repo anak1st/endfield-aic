@@ -4,7 +4,7 @@
  * - 传输生命周期委托给 `GameSessionTransport`（连接代次隔离、`4001 superseded` 停重连与命令回执）；
  * - 持有整局静态骨架（`SessionSnapshot`）与当前查看基地的几何/拓扑展开缓存；
  * - 高频在途物品数组直接写入 `simFrameBuffer`，仅将低频 HUD 标量、权威保存版本与总仓库存同步进 store；
- * - 管理本地三层多存档列表、时间线快照详情以及局内仓库弹窗状态。
+ * - 管理本地多存档列表、时间线存档详情以及局内仓库弹窗状态。
  */
 
 import { create } from 'zustand';
@@ -102,9 +102,6 @@ export interface GameState {
   worldSecs: number;
   paused: boolean;
   speed: 1 | 2 | 4;
-  stateRev: number;
-  savedRev: number;
-  dirty: boolean;
   powerGenW: number;
   powerDemandW: number;
   powerOutage: boolean;
@@ -146,7 +143,7 @@ export interface GameState {
   removeSave: (saveId: string) => Promise<void>;
   removeSnapshot: (saveId: string, snapshotId: string) => Promise<void>;
   exitSession: () => Promise<boolean>;
-  quitApp: (opts?: { saveFirst?: boolean }) => Promise<boolean>;
+  quitApp: () => Promise<boolean>;
   relaunchApp: () => void;
 
   // —— 局内实时控制（WS） ——
@@ -213,9 +210,6 @@ export const useGameStore = create<GameState>((set, get) => {
       worldSecs: snapshot.world_secs,
       paused: snapshot.paused,
       speed: snapshot.speed,
-      stateRev: snapshot.state_rev,
-      savedRev: snapshot.saved_rev,
-      dirty: snapshot.dirty,
       layers: supportsPipes
         ? s.layers
         : { ...s.layers, pipe: false, pipeFocus: false },
@@ -256,9 +250,6 @@ export const useGameStore = create<GameState>((set, get) => {
     worldSecs: 0,
     paused: false,
     speed: 1,
-    stateRev: 0,
-    savedRev: 0,
-    dirty: false,
     powerGenW: 0,
     powerDemandW: 0,
     powerOutage: false,
@@ -383,19 +374,10 @@ export const useGameStore = create<GameState>((set, get) => {
           }
           return {
             actionBusy: false,
-            stateRev: res.state_rev,
-            savedRev: res.saved_rev,
-            dirty: res.dirty,
             session: {
               ...s.session,
               save_id: res.slot.id,
               save_name: res.slot.name,
-              latest_snapshot_id: res.became_latest
-                ? res.snapshot.id
-                : s.session.latest_snapshot_id,
-              state_rev: res.state_rev,
-              saved_rev: res.saved_rev,
-              dirty: res.dirty,
             },
           };
         });
@@ -444,12 +426,6 @@ export const useGameStore = create<GameState>((set, get) => {
           return {
             actionBusy: false,
             saveDetails: nextDetails,
-            session:
-              s.session && s.session.save_id === saveId
-                ? { ...s.session, save_id: undefined, dirty: true }
-                : s.session,
-            dirty:
-              s.session && s.session.save_id === saveId ? true : s.dirty,
           };
         });
         await get().refreshSaves();
@@ -490,9 +466,6 @@ export const useGameStore = create<GameState>((set, get) => {
           layout: null,
           topology: null,
           validation: null,
-          stateRev: 0,
-          savedRev: 0,
-          dirty: false,
         });
         await get().refreshSaves();
         return true;
@@ -505,15 +478,9 @@ export const useGameStore = create<GameState>((set, get) => {
       }
     },
 
-    quitApp: async (opts) => {
+    quitApp: async () => {
       set({ actionBusy: true, actionError: null });
       try {
-        if (opts?.saveFirst && get().session) {
-          const saved = await get().saveCurrent();
-          if (!saved) {
-            return false;
-          }
-        }
         await quitGameApp();
         get().disconnect();
         set({
@@ -525,9 +492,6 @@ export const useGameStore = create<GameState>((set, get) => {
           layout: null,
           topology: null,
           validation: null,
-          stateRev: 0,
-          savedRev: 0,
-          dirty: false,
           appExited: true,
         });
         if (typeof window !== 'undefined') {
@@ -648,9 +612,6 @@ export const useGameStore = create<GameState>((set, get) => {
             layout: null,
             topology: null,
             validation: null,
-            stateRev: 0,
-            savedRev: 0,
-            dirty: false,
             inTransitCount: 0,
             warehouse: {},
           });
@@ -672,9 +633,6 @@ export const useGameStore = create<GameState>((set, get) => {
             worldSecs: simFrame.world_secs,
             paused: simFrame.paused,
             speed: simFrame.speed,
-            stateRev: simFrame.state_rev,
-            savedRev: simFrame.saved_rev,
-            dirty: simFrame.dirty,
             powerGenW: simFrame.power_generation_w,
             powerDemandW: simFrame.power_demand_w,
             powerOutage: simFrame.power_outage,
@@ -693,23 +651,13 @@ export const useGameStore = create<GameState>((set, get) => {
           return;
         }
         case 'auto_saved': {
-          set((s) => {
-            const sameSave = s.session?.save_id === msg.save_id;
-            return {
-              savedRev: sameSave ? msg.saved_rev : s.savedRev,
-              dirty: sameSave ? msg.dirty : s.dirty,
-              notice: `自动存档完成（${formatWorldClock(Math.floor(msg.tick / SIM_TICKS_PER_SEC))}）`,
-              session:
-                sameSave && s.session
-                  ? {
-                      ...s.session,
-                      latest_snapshot_id: msg.snapshot_id,
-                      saved_rev: msg.saved_rev,
-                      dirty: msg.dirty,
-                    }
-                  : s.session,
-            };
-          });
+          set((s) =>
+            s.session?.save_id === msg.save_id
+              ? {
+                  notice: `自动存档完成（${formatWorldClock(Math.floor(msg.tick / SIM_TICKS_PER_SEC))}）`,
+                }
+              : {},
+          );
           void get().refreshSaves();
           if (get().saveDetails[msg.save_id]) {
             void get().loadSaveDetail(msg.save_id);

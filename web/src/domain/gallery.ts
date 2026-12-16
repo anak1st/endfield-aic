@@ -4,7 +4,7 @@
  * 默认不自动选中首项：当 `selectedId` 为空或不在当前筛选结果内时返回 `null`。
  */
 
-import { type RecipeKindKey, recipeKindKey } from './recipes';
+import { type RecipeKindKey, recipeKindKey, recipeOutputItems } from './recipes';
 import type {
   BuildingCategory,
   BuildingDef,
@@ -64,7 +64,7 @@ export function matchesRecipeQuery(
 
   for (const itemId of [
     ...recipe.inputs.map((entry) => entry.item),
-    ...recipe.outputs.map((entry) => entry.item),
+    ...recipeOutputItems(recipe),
     ...recipe.activation_inputs.map((entry) => entry.item),
   ]) {
     if (itemId.toLowerCase().includes(q)) return true;

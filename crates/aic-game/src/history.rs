@@ -1,6 +1,6 @@
 //! 地区生产与消耗三档曲线历史时间桶（供生产报表曲线图与回档一致的历史趋势使用）。
 //!
-//! 历史数据按地区独立维护并随每次保存落盘到第三层 `history/<region>.json`，对应曲线图三档点位：
+//! 历史数据按地区独立维护并随每次保存落盘到 `history/<region>.json`，对应曲线图三档点位：
 //! - 最近 60 分钟：60 个点（每 1 分钟 = 120 拍 1 点）；
 //! - 最近 24 小时：24 个点（每 1 小时 1 点，由 60 个 1 分钟桶聚合）；
 //! - 最近 7 天：14 个点（每 12 小时 1 点，由 12 个 1 小时桶聚合）。
@@ -60,7 +60,7 @@ pub struct PendingRollup {
     pub bucket: HistoryBucket,
 }
 
-/// 单个地区完整的三档生产消耗历史数据（对应第三层 `history/<region>.json`）。
+/// 单个地区完整的三档生产消耗历史数据（对应 `history/<region>.json`）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RegionHistory {
     /// 历史格式版本号。

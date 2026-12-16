@@ -41,7 +41,7 @@
 
 | 仓库 | 职责 | 关键状态 |
 | :--- | :--- | :--- |
-| `gameStore.ts` | 实时会话骨架、帧标量、存档列表/详情与全部存档动作 | `session: SessionSnapshot?`、`viewRegion`、`viewZone`、`layout`、`topology`、`validation`、`tick/worldSecs/paused/speed/stateRev/savedRev/dirty`、`warehouse`、`saves`、`saveDetails`、`actionBusy`、`actionError`、`appExited` |
+| `gameStore.ts` | 实时会话骨架、帧标量、存档列表/详情与全部存档动作 | `session: SessionSnapshot?`、`viewRegion`、`viewZone`、`layout`、`topology`、`validation`、`tick/worldSecs/paused/speed`、`warehouse`、`saves`、`saveDetails`、`actionBusy`、`actionError`、`appExited` |
 | `blueprintStore.ts` | 蓝图摘要列表、单图详情缓存、当前蓝图 2D 布局与拓扑 | `entries`、`detailCache`、`active*`、`layout/topology` |
 | `blueprintViewStore.ts` | 蓝图画布视图设置 | `layers`、`selection`、`traceEnabled`、`viewRotation`、`cameraCommand` |
 | `entityNavStore.ts` | 全局实体弹窗的历史栈 | `stack`、`push/back/close` |
@@ -51,10 +51,10 @@
 
 ### gameStore 的权威状态
 
-- `session` 保存 `SessionSnapshot`：`session_id`、存档身份、`dirty/state_rev/saved_rev`、`paused/speed/tick/world_secs`、全部地区静态布局与校验。
-- 每次 `frame` 消息只把低频标量（`tick`、`worldSecs`、`paused`、`speed`、`stateRev`、`savedRev`、`dirty`、`power*`、`warehouse`、`inTransitCount`）写入 store；在途格槽/设备状态明细写入全局 `simFrameBuffer`，由 Pixi 渲染层按帧读取，防止每拍 React 重渲染。
+- `session` 保存 `SessionSnapshot`：`session_id`、存档身份、`paused/speed/tick/world_secs`、全部地区静态布局与校验。
+- 每次 `frame` 消息只把低频标量（`tick`、`worldSecs`、`paused`、`speed`、`power*`、`warehouse`、`inTransitCount`）写入 store；在途格槽/设备状态明细写入全局 `simFrameBuffer`，由 Pixi 渲染层按帧读取，防止每拍 React 重渲染。
 - `snapshot` 消息到来时 `applySnapshot(snapshot, true)`：重置 `session`、`viewRegion` 为 `default_region`、`viewZone` 为该地区默认基地、重新计算布局/拓扑/校验并发送 `subscribe`。
-- `idle` 消息清空会话、视角、布局、仓库、版本计数；`auto_saved` 只对当前同一存档推进 `savedRev/dirty`；`ack` 交给 `GameSessionTransport` 按 `req_id` 匹配调用方的 Promise。
+- `idle` 消息清空会话、视角、布局、仓库；`auto_saved` 在仍是同一存档时显示提示并刷新存档列表/详情，不更新任何版本号；`ack` 交给 `GameSessionTransport` 按 `req_id` 匹配调用方的 Promise。
 - 对于切档/旧会话回执，`saveCurrent` 会用响应 `session_id` 与当前 `session.session_id` 比对，不匹配就不回写。
 
 ---
@@ -95,11 +95,11 @@
 - 左栏列表来自 `refreshSaves`；右栏选中槽位后 `loadSaveDetail(saveId)` → GET `/api/saves/{id}`，展示完整时间线与最新标记（列表中第一条为最新）。
 - 操作：
   - 重命名槽位 → PATCH；成功后同步 `session.save_name`。
-  - 加载最新/指定快照 → POST `/api/session/load`；若当前会话有未保存改动，界面弹出「先保存再切换 / 直接加载 / 取消」确认（`pendingLoad`）。
+  - 加载最新/指定快照 → POST `/api/session/load`；服务端在切档前自动保存当前会话（失败则留在原会话）。
   - 删除整个存档（确认弹窗；活跃存档服务端拒绝）；删除一条快照（确认弹窗；至少保留一条）。
   - 删除后刷新列表与详情；当前没有本地乐观改写时间线。
-- `exitSession` 调用 `/api/session/close` 后清空会话、缓冲和存档相关状态并刷新列表；当前不会自动保存。
-- `quitApp(opts)`：可选先 `saveCurrent()` 再 POST `/api/app/quit`；退出后断开 WS、置 `appExited`、尝试关闭窗口（仅桌面生效）。
+- `exitSession` 调用 `/api/session/close`；服务端先保存当前状态，成功后才清空会话、缓冲与存档相关状态，前端随后刷新列表。
+- `quitApp()`：POST `/api/app/quit`，服务端同样先保存再关闭会话；成功后断开 WS、置 `appExited`、尝试关闭窗口（仅桌面生效）。失败时留在会话并显示错误。主菜单的退出确认只有“保存并返回 / 保存并结束”一条路径，没有“丢弃并退出”。
 
 ### 4. 蓝图库与预览
 

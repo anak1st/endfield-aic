@@ -7,7 +7,7 @@
  * - `icons/buildings/<building_id>.webp`：256×256 游戏建筑面板图标。
  */
 
-import type { BuildingCategory, ItemCategory, ItemForm } from '@/domain/types';
+import type { BuildingCategory, ItemCategory, ItemMatter } from '@/domain/types';
 
 /** 建筑官方分类排序（供图鉴筛选与分组展示共用）。 */
 export const BUILDING_CATEGORY_ORDER: BuildingCategory[] = [
@@ -70,8 +70,8 @@ export const ITEM_CATEGORY_LABELS: Record<ItemCategory, string> = {
 };
 
 /** 物品形态中文展示文案。 */
-export function itemFormZh(form: ItemForm): string {
-  if (form === 'liquid') return '液态';
-  if (form === 'gas') return '气态';
-  return `固态 · 堆叠 ${form.solid.stack}`;
+export function itemMatterZh(matter: ItemMatter): string {
+  if (matter === 'liquid') return '液态';
+  if (matter === 'gas') return '气态';
+  return '固态';
 }

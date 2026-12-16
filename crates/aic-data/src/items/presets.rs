@@ -1,6 +1,6 @@
 //! 物品静态表的编译期辅助构造器。
 
-use crate::items::{FuelSpec, ItemCategory, ItemDef, ItemForm, ItemId};
+use crate::items::{FuelSpec, ItemCategory, ItemDef, ItemId, ItemMatter};
 
 /// 各类可燃烧物品的唯一燃料参数表；热能池配方也直接引用这些常量。
 pub(crate) const FUEL_ORIGINIUM_ORE: FuelSpec = FuelSpec {
@@ -32,18 +32,18 @@ pub(crate) const FUEL_BATTERY_WULING_HC: FuelSpec = FuelSpec {
     burn_secs: 40,
 };
 
-/// 构造固态物品定义（默认单格堆叠上限 50）。
+/// 构造固态物品定义。
 pub(crate) const fn solid(id: ItemId, name: &'static str, category: ItemCategory) -> ItemDef {
     ItemDef {
         id,
         name,
-        form: ItemForm::Solid { stack: 50 },
+        matter: ItemMatter::Solid,
         category,
         fuel: None,
     }
 }
 
-/// 构造可燃烧固态燃料物品定义（默认单格堆叠上限 50）。
+/// 构造可燃烧固态燃料物品定义。
 pub(crate) const fn solid_fuel(
     id: ItemId,
     name: &'static str,
@@ -53,29 +53,29 @@ pub(crate) const fn solid_fuel(
     ItemDef {
         id,
         name,
-        form: ItemForm::Solid { stack: 50 },
+        matter: ItemMatter::Solid,
         category,
         fuel: Some(fuel),
     }
 }
 
-/// 构造液态物品定义（走管道，无堆叠上限）。
+/// 构造液态物品定义。
 pub(crate) const fn liquid(id: ItemId, name: &'static str, category: ItemCategory) -> ItemDef {
     ItemDef {
         id,
         name,
-        form: ItemForm::Liquid,
+        matter: ItemMatter::Liquid,
         category,
         fuel: None,
     }
 }
 
-/// 构造气态物品定义（走管道，无堆叠上限）。
+/// 构造气态物品定义。
 pub(crate) const fn gas(id: ItemId, name: &'static str, category: ItemCategory) -> ItemDef {
     ItemDef {
         id,
         name,
-        form: ItemForm::Gas,
+        matter: ItemMatter::Gas,
         category,
         fuel: None,
     }

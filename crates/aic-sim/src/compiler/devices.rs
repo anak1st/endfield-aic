@@ -373,7 +373,7 @@ pub fn check_initial_item_acceptance(
             Ok(())
         }
         BuildingRole::Reactor { .. } => {
-            if item_def.form.is_solid() {
+            if item_def.matter.is_solid() {
                 return Ok(());
             }
             let recipes = recipes_for_device(def.id, resolved_mode);

@@ -2,6 +2,7 @@ use crate::buildings::{BuildingId, BuildingMode};
 use crate::common::{GameVersion, ItemAmount};
 use crate::items::ItemId;
 use crate::recipes::{RecipeBuildings, RecipeDef, RecipeId, RecipeKind};
+use crate::recipes::{RecipeOutcome, RecipeOutput};
 
 /// 装备原件机配方（共 7 条，按先四号谷地、后武陵及版本 v1.0 → v1.7 顺序排列）。
 pub const RECIPES: &[RecipeDef] = &[
@@ -23,12 +24,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 5.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::AmethystComponent,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::AmethystComponent,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -50,12 +53,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 10.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::FerriumComponent,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::FerriumComponent,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -77,12 +82,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 10.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::CrystonComponent,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CrystonComponent,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -104,12 +111,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 10.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::XiraniteComponent,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::XiraniteComponent,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -131,12 +140,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 10.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::CupriumComponent,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CupriumComponent,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -158,12 +169,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 2.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::CupriumRedComponent,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CupriumRedComponent,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -185,12 +198,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 2.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::CupriumScorchedComponent,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CupriumScorchedComponent,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },

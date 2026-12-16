@@ -6,6 +6,11 @@ use serde::{Deserialize, Serialize, Serializer};
 use crate::buildings::{BuildingId, BuildingMode};
 use crate::common::{GameVersion, ItemAmount, RateAmount};
 use crate::items::ItemId;
+
+/// 激活槽位允许的消耗速度下限（每分钟）；规划默认按这个最低维持速率计算。
+pub const ACTIVATION_RATE_MIN_PER_MIN: u32 = 6;
+/// 激活槽位允许的消耗速度上限（每分钟）；实际速度随上游供气量提高。
+pub const ACTIVATION_RATE_MAX_PER_MIN: u32 = 30;
 use crate::recipes::RecipeId;
 
 /// 配方所需的环境域类别。
@@ -260,13 +265,24 @@ impl RecipeKind {
     }
 }
 
-/// 离散仿真中的随机产出分支（静态规划仍使用 `RecipeDef::outputs` 期望值）。
+/// 一个产出结果中的单条物品产出。
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-pub struct OutputBranch {
-    /// 该分支被抽中的相对权重（须为正整数）。
+pub struct RecipeOutput {
+    /// 产出物品。
+    pub item: ItemId,
+    /// 单周期产出数量。
+    pub amount: f64,
+    /// 是否为该结果的主产物。
+    pub primary: bool,
+}
+
+/// 配方的一次可能产出结果；同一配方的多个结果按权重互斥抽取。
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct RecipeOutcome {
+    /// 该结果被抽中的相对权重（须为正整数）。
     pub weight: u32,
-    /// 抽中该分支时本周期实际产出的物品列表。
-    pub outputs: &'static [ItemAmount],
+    /// 抽中该结果时本周期实际产出的物品列表。
+    pub outputs: &'static [RecipeOutput],
 }
 
 /// 配方的可执行设备集合：显式区分默认主设备与兼容设备。
@@ -341,12 +357,8 @@ pub struct RecipeDef {
     pub duration_secs: f64,
     /// 单周期原料输入列表。
     pub inputs: &'static [ItemAmount],
-    /// 单周期产物输出列表。
-    pub outputs: &'static [ItemAmount],
-    /// 明确声明的主产物；多产物配方必须写明，单产物配方省略时可由 [`Self::primary_output`] 唯一确定。
-    pub primary_output: Option<ItemId>,
-    /// 离散仿真中的随机产出分支；为空表示确定性按 `outputs` 产出。
-    pub output_branches: &'static [OutputBranch],
+    /// 单周期产物结果列表。固定产出只有一个权重为 1 的结果；随机产出有多个按权重互斥的结果。
+    pub outputs: &'static [RecipeOutcome],
     /// 规划默认采用的最低维持激活消耗（每分钟），实际消耗会随上游供气速度提高。
     pub activation_inputs: &'static [RateAmount],
     /// 若该配方依赖外部环境域，则在此声明所需环境类别与每台设备占用的单位数。
@@ -359,13 +371,41 @@ impl RecipeDef {
         60.0 / self.duration_secs
     }
 
-    /// 计算单台满载设备每分钟产出指定物品的速率。
-    pub fn output_rate_per_min(&self, item: ItemId) -> f64 {
+    /// 按产出结果的权重计算单周期期望产出列表（每个物品只出现一次）。
+    pub fn expected_outputs(&self) -> Vec<(ItemId, f64)> {
+        let total_weight: u32 = self.outputs.iter().map(|outcome| outcome.weight).sum();
+        if total_weight == 0 {
+            return Vec::new();
+        }
+        let mut expected: Vec<(ItemId, f64)> = Vec::new();
+        for outcome in self.outputs {
+            let share = f64::from(outcome.weight) / f64::from(total_weight);
+            for output in outcome.outputs {
+                let amount = output.amount * share;
+                if let Some(entry) = expected.iter_mut().find(|(item, _)| *item == output.item) {
+                    entry.1 += amount;
+                } else {
+                    expected.push((output.item, amount));
+                }
+            }
+        }
+        expected
+    }
+
+    /// 判断指定物品是否出现在该配方的任一产出结果中（无论概率或主副）。
+    pub fn produces_item(&self, item: ItemId) -> bool {
         self.outputs
             .iter()
-            .filter(|o| o.item == item)
-            .map(|o| o.amount * self.cycles_per_min())
-            .sum()
+            .flat_map(|outcome| outcome.outputs.iter())
+            .any(|output| output.item == item)
+    }
+
+    /// 计算单台满载设备每分钟产出指定物品的期望速率。
+    pub fn output_rate_per_min(&self, item: ItemId) -> f64 {
+        self.expected_outputs()
+            .iter()
+            .find(|(output_item, _)| *output_item == item)
+            .map_or(0.0, |(_, amount)| amount * self.cycles_per_min())
     }
 
     /// 计算单台满载设备每分钟消耗指定物品的工艺进料速率（不含固定激活消耗）。
@@ -382,20 +422,22 @@ impl RecipeDef {
         self.buildings.default
     }
 
-    /// 返回该配方的主产物；单产物配方省略显式声明时就是其唯一产物。
+    /// 返回该配方的唯一主产物；没有产物时返回 `None`。
     pub fn primary_output(&self) -> Option<ItemId> {
-        self.primary_output.or_else(|| {
-            if self.outputs.len() == 1 {
-                Some(self.outputs[0].item)
-            } else {
-                None
-            }
-        })
+        self.outputs
+            .iter()
+            .flat_map(|outcome| outcome.outputs.iter())
+            .filter(|output| output.primary)
+            .map(|output| output.item)
+            .next()
     }
 
-    /// 判断指定物品是否为该配方的主产物。
+    /// 判断指定物品是否在任一产出结果中被标为主产物。
     pub fn has_primary_output(&self, item: ItemId) -> bool {
-        self.primary_output() == Some(item)
+        self.outputs
+            .iter()
+            .flat_map(|outcome| outcome.outputs.iter())
+            .any(|output| output.item == item && output.primary)
     }
 }
 

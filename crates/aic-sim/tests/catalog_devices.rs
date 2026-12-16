@@ -263,7 +263,7 @@ fn every_candidate_recipe_settles_its_products() {
                     ActiveChannel {
                         recipe: rid,
                         remaining_ticks: 0,
-                        output_branch: None,
+                        outcome_index: None,
                     },
                 );
                 let produced_before = world.metrics().produced.clone();
@@ -284,17 +284,23 @@ fn every_candidate_recipe_settles_its_products() {
                     rid
                 );
 
-                for output in recipe.outputs {
-                    let produced = world.metrics().produced[output.item.index()]
-                        - produced_before[output.item.index()];
+                // 注入通道没有锁定随机结果时按第一条产出结果结算；固定配方只有这一条。
+                let selected_outcome = recipe
+                    .outputs
+                    .first()
+                    .map_or(&[][..], |outcome| outcome.outputs);
+                for output in selected_outcome {
+                    let (item, amount) = (output.item, output.amount);
+                    let produced =
+                        world.metrics().produced[item.index()] - produced_before[item.index()];
                     assert_eq!(
                         produced,
-                        u64::from(output.amount.round() as u32),
+                        amount.round() as u64,
                         "设备 {:?} 的模式 {:?} 结算配方 {:?} 时应产出正确数量的 {:?}",
                         def.id,
                         mode,
                         rid,
-                        output.item
+                        item
                     );
                 }
 
@@ -367,17 +373,12 @@ fn water_gas_and_probability_device_families_are_wired() {
     }
 
     let probability = CATALOG.recipe(RecipeId::ReactBrightCupriumGas);
-    assert_eq!(probability.output_branches.len(), 2);
-    assert!(
-        probability
-            .output_branches
-            .iter()
-            .all(|branch| branch.weight > 0)
-    );
+    assert_eq!(probability.outputs.len(), 2);
+    assert!(probability.outputs.iter().all(|outcome| outcome.weight > 0));
     assert_eq!(
         SimOptions::default().stochastic_seed,
-        Some(DEFAULT_STOCHASTIC_SEED),
-        "未显式指定种子时也应默认启用真实概率分支"
+        DEFAULT_STOCHASTIC_SEED,
+        "未显式指定种子时也应默认启用真实概率"
     );
 }
 

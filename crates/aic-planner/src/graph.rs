@@ -248,14 +248,12 @@ pub(crate) fn build_graph(solved: &SolvedFlows) -> DependencyGraph {
             continue;
         };
         let recipe = CATALOG.recipe(rid);
-        let primary_item = recipe.primary_output();
-        for out in recipe.outputs {
-            let net_out =
-                recipe.output_rate_per_min(out.item) - recipe.input_rate_per_min(out.item);
+        for (item, _) in recipe.expected_outputs() {
+            let net_out = recipe.output_rate_per_min(item) - recipe.input_rate_per_min(item);
             if net_out > EPS {
-                let is_byp = primary_item.is_some_and(|p| p != out.item);
+                let is_byp = !recipe.has_primary_output(item);
                 suppliers
-                    .entry(out.item)
+                    .entry(item)
                     .or_default()
                     .push((node_id, machines * net_out, is_byp));
             }

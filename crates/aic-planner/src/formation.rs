@@ -100,13 +100,11 @@ pub(crate) fn build_formation_lanes(
         let continuous_belts = gross_belt_rate_per_min / BELT_CAPACITY_PER_MIN;
         let discrete_belts = safe_ceil(continuous_belts);
         let net_output_per_min = recipe
-            .outputs
-            .iter()
-            .map(|output| {
+            .expected_outputs()
+            .into_iter()
+            .map(|(item, _)| {
                 units
-                    * (recipe.output_rate_per_min(output.item)
-                        - recipe.input_rate_per_min(output.item))
-                    .max(0.0)
+                    * (recipe.output_rate_per_min(item) - recipe.input_rate_per_min(item)).max(0.0)
             })
             .sum::<f64>();
         let building = recipe.default_building();

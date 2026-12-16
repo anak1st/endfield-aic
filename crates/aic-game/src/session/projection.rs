@@ -21,12 +21,6 @@ pub struct FrameHeader<'a> {
     pub unified_tick: u64,
     /// 静态布局版本号。
     pub layout_rev: u64,
-    /// 权威状态版本号。
-    pub state_rev: u64,
-    /// 已保存状态版本号。
-    pub saved_rev: u64,
-    /// 权威未保存标记。
-    pub dirty: bool,
     /// 当前是否暂停。
     pub paused: bool,
     /// 当前倍速。
@@ -142,9 +136,6 @@ pub fn project_sim_frame(
         tick: header.unified_tick,
         world_secs: header.unified_tick / TICKS_PER_SEC,
         layout_rev: header.layout_rev,
-        state_rev: header.state_rev,
-        saved_rev: header.saved_rev,
-        dirty: header.dirty,
         paused: header.paused,
         speed: header.speed,
         region: world.compiled().region,
@@ -199,10 +190,8 @@ pub fn project_device_detail(
         kind: dev.kind,
         status: project_device_status(world, dev, st),
         activated: st.is_activated(),
-        activation_remaining_ticks: st.max_active_ticks(),
         inputs: project_buffer(&st.inputs),
         outputs: project_buffer(&st.outputs),
-        activation: project_buffer(&st.activation),
         channels,
     })
 }

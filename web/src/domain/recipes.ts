@@ -16,6 +16,53 @@ import type {
   RecipeKind,
 } from './types';
 
+/** 单个输出条目在前端展示用的派生视图。 */
+export interface RecipeOutputView {
+  item: string;
+  amount: number;
+  primary: boolean;
+  /** 多结果配方中的发生概率（0..1）；确定性配方为 null。 */
+  chance: number | null;
+}
+
+/** 将配方的互斥产出结果展开为展示条目；随机结果带上发生概率。 */
+export function recipeOutputViews(recipe: RecipeDef): RecipeOutputView[] {
+  const totalWeight = recipe.outputs.reduce((sum, outcome) => sum + outcome.weight, 0);
+  const probabilistic = recipe.outputs.length > 1;
+  return recipe.outputs.flatMap((outcome) =>
+    outcome.outputs.map((output) => ({
+      ...output,
+      chance: probabilistic && totalWeight > 0 ? outcome.weight / totalWeight : null,
+    })),
+  );
+}
+
+/** 将 0..1 的概率格式化为简短百分比。 */
+export function formatChance(chance: number): string {
+  return `${Number((chance * 100).toFixed(1))}%`;
+}
+
+/** 配方涉及的全部产出物品（去重，保持首次出现顺序）。 */
+export function recipeOutputItems(recipe: RecipeDef): string[] {
+  return [...new Set(recipe.outputs.flatMap((outcome) => outcome.outputs.map((output) => output.item)))];
+}
+
+/** 按权重期望计算单周期指定物品的产出量。 */
+export function recipeExpectedOutputAmount(recipe: RecipeDef, itemId: string): number {
+  const totalWeight = recipe.outputs.reduce((sum, outcome) => sum + outcome.weight, 0);
+  if (totalWeight <= 0) return 0;
+  return recipe.outputs.reduce(
+    (sum, outcome) =>
+      sum +
+      (outcome.outputs
+        .filter((output) => output.item === itemId)
+        .reduce((amount, output) => amount + output.amount, 0) *
+        outcome.weight) /
+        totalWeight,
+    0,
+  );
+}
+
 /** 配方静态索引：全量、按设备、按产出物品与按消耗物品四种查询入口。 */
 export interface RecipeIndex {
   all: RecipeDef[];
@@ -61,8 +108,8 @@ export function buildRecipeIndex(recipes: readonly RecipeDef[]): RecipeIndex {
     for (const activation of recipe.activation_inputs) {
       pushTo(index.consuming, activation.item, recipe);
     }
-    for (const output of recipe.outputs) {
-      pushTo(index.producing, output.item, recipe);
+    for (const itemId of recipeOutputItems(recipe)) {
+      pushTo(index.producing, itemId, recipe);
     }
   }
   return index;
@@ -174,8 +221,14 @@ export function recipeEnvironmentEmissionLabel(recipe: RecipeDef): string | null
 
 /** 返回配方主产物：优先显式声明，单产物配方回退到唯一产物。 */
 export function recipePrimaryOutput(recipe: RecipeDef): string | null {
-  if (recipe.primary_output) return recipe.primary_output;
-  return recipe.outputs.length === 1 ? recipe.outputs[0].item : null;
+  return recipeOutputViews(recipe).find((output) => output.primary)?.item ?? null;
+}
+
+/** 指定物品是否在该配方的某个产出结果中被标为主产物。 */
+export function recipeHasPrimaryOutput(recipe: RecipeDef, itemId: string): boolean {
+  return recipe.outputs.some((outcome) =>
+    outcome.outputs.some((output) => output.item === itemId && output.primary),
+  );
 }
 
 /** 环境域类别的中文标签。 */

@@ -29,7 +29,7 @@ const smeltRecipe = makeRecipe('smelt_part', {
   kind: 'crafting',
   buildings: ['smelter'],
   inputs: [{ item: 'ore', amount: 2 }],
-  outputs: [{ item: 'part', amount: 1 }],
+  outputs: [{ weight: 1, outputs: [{ item: 'part', amount: 1, primary: true }] }],
 });
 const powerRecipe = makeRecipe('burn_battery', {
   name: '电池发电',

@@ -128,10 +128,7 @@ export interface BuildingDef {
   ranges: BuildingRange[];
 }
 
-export type ItemForm =
-  | 'liquid'
-  | 'gas'
-  | { solid: { stack: number } };
+export type ItemMatter = 'solid' | 'liquid' | 'gas';
 
 export type ItemCategory =
   | 'natural_resource'
@@ -147,7 +144,7 @@ export interface FuelSpec {
 export interface ItemDef {
   id: string;
   name: string;
-  form: ItemForm;
+  matter: ItemMatter;
   category: ItemCategory;
   fuel: FuelSpec | null;
 }
@@ -230,6 +227,18 @@ export interface EnvironmentRequirement {
 }
 
 /** 配方静态定义（严格镜像 `aic-data::recipes::RecipeDef` 的序列化结果）。 */
+export interface RecipeOutput {
+  item: string;
+  amount: number;
+  primary: boolean;
+}
+
+/** 配方的一次可能产出结果；多个结果按 weight 互斥抽取。 */
+export interface RecipeOutcome {
+  weight: number;
+  outputs: RecipeOutput[];
+}
+
 export interface RecipeDef {
   id: string;
   name: string;
@@ -239,9 +248,7 @@ export interface RecipeDef {
   building_mode: BuildingMode | null;
   duration_secs: number;
   inputs: ItemAmount[];
-  outputs: ItemAmount[];
-  primary_output: string | null;
-  output_branches: { weight: number; outputs: ItemAmount[] }[];
+  outputs: RecipeOutcome[];
   activation_inputs: RateAmount[];
   environment: EnvironmentRequirement | null;
 }

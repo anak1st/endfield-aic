@@ -12,8 +12,10 @@ import {
   environmentKindLabel,
   formationPhaseLabel,
   formationPhaseOf,
+  formatChance,
   recipeEnvironmentEmissionLabel,
   recipeKindLabel,
+  recipeOutputViews,
   recipePrimaryOutput,
   recipePowerW,
 } from '@/domain/recipes';
@@ -52,6 +54,7 @@ export function RecipeDetailBody({
   const powerW = recipePowerW(recipe);
   const emissionLabel = recipeEnvironmentEmissionLabel(recipe);
   const cycles = formatPerMin(cyclesPerMin(recipe));
+  const outputs = recipeOutputViews(recipe);
   const primaryOutputId = recipePrimaryOutput(recipe);
   const canTracePrimary =
     primaryOutputId !== null &&
@@ -88,12 +91,12 @@ export function RecipeDetailBody({
           className="flex items-center justify-center gap-3 rounded-[2px] p-3"
           style={{ height: PREVIEW_HEIGHT, ...ASSET_STAGE_STYLE }}
         >
-          {recipe.outputs.length > 0 ? (
-            recipe.outputs.map((output) => {
+          {outputs.length > 0 ? (
+            outputs.map((output, index) => {
               const item = itemMap.get(output.item);
               return (
                 <button
-                  key={output.item}
+                  key={`${output.item}-${index}`}
                   type="button"
                   title={`查看产出物品：${item?.name ?? output.item}`}
                   onClick={() => onPickItem(output.item)}
@@ -106,6 +109,7 @@ export function RecipeDetailBody({
                   />
                   <span className="font-mono bg-card/90 px-1.5 text-3xs text-foreground">
                     ×{formatAmount(output.amount)}
+                    {output.chance !== null && ` · ${formatChance(output.chance)}`}
                   </span>
                 </button>
               );
@@ -189,18 +193,24 @@ export function RecipeDetailBody({
       )}
 
       <Section title="OUTPUTS // 工艺产出">
-        {recipe.outputs.length > 0 ? (
+        {outputs.length > 0 ? (
           <div className="flex flex-wrap gap-1.5">
-            {recipe.outputs.map((output) => (
-              <ItemChip
-                key={output.item}
-                itemId={output.item}
-                item={itemMap.get(output.item)}
-                amount={output.amount}
-                perMin={amountPerMin(recipe, output.amount)}
-                tone="output"
-                onPick={onPickItem}
-              />
+            {outputs.map((output, index) => (
+              <div key={`${output.item}-${index}`} className="inline-flex items-center gap-1">
+                {output.chance !== null && (
+                  <span className="font-mono text-3xs text-muted-foreground">
+                    {formatChance(output.chance)}
+                  </span>
+                )}
+                <ItemChip
+                  itemId={output.item}
+                  item={itemMap.get(output.item)}
+                  amount={output.amount}
+                  perMin={amountPerMin(recipe, output.amount)}
+                  tone="output"
+                  onPick={onPickItem}
+                />
+              </div>
             ))}
           </div>
         ) : (

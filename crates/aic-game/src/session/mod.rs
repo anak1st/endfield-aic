@@ -10,7 +10,7 @@ pub mod projection;
 pub mod protocol;
 
 pub use manager::{
-    CapturedSessionState, GameSessionManager, MAX_MANUAL_STEP_TICKS, SaveCommitInfo, is_valid_speed,
+    CapturedSessionState, GameSessionManager, MAX_MANUAL_STEP_TICKS, is_valid_speed,
 };
 pub use protocol::{
     CellItemFrame, ChannelProgressFrame, ClientMessage, DeviceRunStatus, DeviceRuntimeDetail,

@@ -4,6 +4,7 @@ use crate::items::ItemId;
 use crate::recipes::{
     EnvironmentKind, EnvironmentRequirement, RecipeBuildings, RecipeDef, RecipeId, RecipeKind,
 };
+use crate::recipes::{RecipeOutcome, RecipeOutput};
 
 /// 提纯机配方（共 7 条，按版本 v1.2 → v1.7 顺序排列）。
 pub const RECIPES: &[RecipeDef] = &[
@@ -19,18 +20,21 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::XirconEffluentInert,
             amount: 4.0,
         }],
-        outputs: &[
-            ItemAmount {
-                item: ItemId::XirconEffluent,
-                amount: 1.0,
-            },
-            ItemAmount {
-                item: ItemId::WaterClean,
-                amount: 1.0,
-            },
-        ],
-        primary_output: Some(ItemId::XirconEffluent),
-        output_branches: &[],
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[
+                RecipeOutput {
+                    item: ItemId::XirconEffluent,
+                    amount: 1.0,
+                    primary: true,
+                },
+                RecipeOutput {
+                    item: ItemId::WaterClean,
+                    amount: 1.0,
+                    primary: false,
+                },
+            ],
+        }],
         activation_inputs: &[],
         environment: None,
     },
@@ -46,18 +50,21 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumSolution,
             amount: 4.0,
         }],
-        outputs: &[
-            ItemAmount {
-                item: ItemId::CupriumRedSolution,
-                amount: 1.0,
-            },
-            ItemAmount {
-                item: ItemId::AcidPrecipitation,
-                amount: 1.0,
-            },
-        ],
-        primary_output: Some(ItemId::CupriumRedSolution),
-        output_branches: &[],
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[
+                RecipeOutput {
+                    item: ItemId::CupriumRedSolution,
+                    amount: 1.0,
+                    primary: true,
+                },
+                RecipeOutput {
+                    item: ItemId::AcidPrecipitation,
+                    amount: 1.0,
+                    primary: false,
+                },
+            ],
+        }],
         activation_inputs: &[],
         environment: None,
     },
@@ -79,12 +86,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 2.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::CupriumRedGas,
-            amount: 2.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CupriumRedGas,
+                amount: 2.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -106,12 +115,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::CupriumRedGas,
-            amount: 2.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CupriumRedGas,
+                amount: 2.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: EnvironmentKind::InertGas,
@@ -136,12 +147,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 2.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::XiragenHeavy,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::XiragenHeavy,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -163,12 +176,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::XiragenHeavy,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::XiragenHeavy,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: EnvironmentKind::InertGas,
@@ -193,12 +208,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 2.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::CupriumBrightGasClear,
-            amount: 2.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CupriumBrightGasClear,
+                amount: 2.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },

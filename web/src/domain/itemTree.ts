@@ -13,7 +13,10 @@ import {
   ITEM_MAP,
   RECIPE_INDEX,
 } from '@/domain/catalogData';
-import { recipePrimaryOutput } from '@/domain/recipes';
+import {
+  recipeExpectedOutputAmount,
+  recipeHasPrimaryOutput,
+} from '@/domain/recipes';
 import type { RecipeDef } from '@/domain/types';
 
 export const TREE_NODE_WIDTH = 244;
@@ -134,9 +137,7 @@ export function candidateRecipesForItem(itemId: string): RecipeDef[] {
     ) {
       return false;
     }
-    const outAmt = r.outputs
-      .filter((o) => o.item === itemId)
-      .reduce((s, o) => s + o.amount, 0);
+    const outAmt = recipeExpectedOutputAmount(r, itemId);
     const inAmt = r.inputs
       .filter((i) => i.item === itemId)
       .reduce((s, i) => s + i.amount, 0);
@@ -167,7 +168,7 @@ function isByproductOnlyItem(itemId: string): boolean {
   if (DEFAULT_PRIORITY_MAP.has(itemId)) return false;
   const candidates = candidateRecipesForItem(itemId);
   if (candidates.length === 0) return false;
-  return candidates.every((r) => recipePrimaryOutput(r) !== itemId);
+  return candidates.every((r) => !recipeHasPrimaryOutput(r, itemId));
 }
 
 /**
@@ -183,7 +184,7 @@ function isSelfByproductRecycleRecipe(
     const producers = candidateRecipesForItem(inp.item);
     return (
       producers.length > 0 &&
-      producers.every((p) => p.outputs.some((o) => o.item === itemId))
+      producers.every((p) => recipeExpectedOutputAmount(p, itemId) > 0)
     );
   });
 }
@@ -226,9 +227,9 @@ function pickDefaultRecipe(
 }
 
 function matterShortLabel(itemId: string): '固' | '液' | '气' {
-  const form = ITEM_MAP.get(itemId)?.form;
-  if (form === 'liquid') return '液';
-  if (form === 'gas') return '气';
+  const matter = ITEM_MAP.get(itemId)?.matter;
+  if (matter === 'liquid') return '液';
+  if (matter === 'gas') return '气';
   return '固';
 }
 

@@ -4,6 +4,7 @@ use crate::items::ItemId;
 use crate::recipes::{
     EnvironmentKind, EnvironmentRequirement, RecipeBuildings, RecipeDef, RecipeId, RecipeKind,
 };
+use crate::recipes::{RecipeOutcome, RecipeOutput};
 
 /// 天有洪炉配方（按武陵版本 v1.0 → v1.7 顺序排列；规划优先级由 `priorities.rs` 独立控制）。
 pub const RECIPES: &[RecipeDef] = &[
@@ -25,12 +26,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::Xiranite,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::Xiranite,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -52,12 +55,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 5.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::XiraniteHeavy,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::XiraniteHeavy,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -79,12 +84,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::Xiranite,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::Xiranite,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: EnvironmentKind::InertGas,

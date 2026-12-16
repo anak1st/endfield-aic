@@ -12,7 +12,7 @@ const smelt = makeRecipe('smelt', {
   buildings: ['furnace'],
   duration_secs: 4,
   inputs: [{ item: 'ore', amount: 2 }],
-  outputs: [{ item: 'ingot', amount: 1 }],
+  outputs: [{ weight: 1, outputs: [{ item: 'ingot', amount: 1, primary: true }] }],
   activation_inputs: [{ item: 'fuel', per_min: 6 }],
 });
 
@@ -20,7 +20,7 @@ const press = makeRecipe('press', {
   buildings: ['furnace'],
   building_mode: 'liquid',
   inputs: [{ item: 'ingot', amount: 1 }],
-  outputs: [{ item: 'plate', amount: 1 }],
+  outputs: [{ weight: 1, outputs: [{ item: 'plate', amount: 1, primary: true }] }],
 });
 
 describe('配方双向索引', () => {

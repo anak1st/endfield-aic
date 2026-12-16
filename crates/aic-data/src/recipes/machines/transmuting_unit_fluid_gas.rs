@@ -2,6 +2,7 @@ use crate::buildings::{BuildingId, BuildingMode};
 use crate::common::{GameVersion, ItemAmount, RateAmount};
 use crate::items::ItemId;
 use crate::recipes::{RecipeBuildings, RecipeDef, RecipeId, RecipeKind};
+use crate::recipes::{RecipeOutcome, RecipeOutput};
 
 /// 液气转化机每台固定每分钟激活消耗（独立激活管道通入 `6/min` 液化息壤）。
 const LIQUID_XIRANITE_ACTIVATION: &[RateAmount] = &[RateAmount {
@@ -23,13 +24,15 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Steam,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::WaterClean,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::WaterClean,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
-        primary_output: None,
-        output_branches: &[],
         environment: None,
     },
     RecipeDef {
@@ -44,13 +47,15 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::WaterClean,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::Steam,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::Steam,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
-        primary_output: None,
-        output_branches: &[],
         environment: None,
     },
     RecipeDef {
@@ -65,13 +70,15 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Acridgen,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::AcidPrecipitation,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::AcidPrecipitation,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
-        primary_output: None,
-        output_branches: &[],
         environment: None,
     },
     RecipeDef {
@@ -86,13 +93,15 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::AcidPrecipitation,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::Acridgen,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::Acridgen,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
-        primary_output: None,
-        output_branches: &[],
         environment: None,
     },
     RecipeDef {
@@ -107,13 +116,15 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Xiragen,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::XiraniteLiquid,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::XiraniteLiquid,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
-        primary_output: None,
-        output_branches: &[],
         environment: None,
     },
     RecipeDef {
@@ -128,13 +139,15 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::XiraniteLiquid,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::Xiragen,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::Xiragen,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
-        primary_output: None,
-        output_branches: &[],
         environment: None,
     },
     RecipeDef {
@@ -149,13 +162,15 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::XiragenHeavy,
             amount: 5.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::XiraniteHeavyLiquid,
-            amount: 2.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::XiraniteHeavyLiquid,
+                amount: 2.0,
+                primary: true,
+            }],
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
-        primary_output: None,
-        output_branches: &[],
         environment: None,
     },
     RecipeDef {
@@ -170,13 +185,15 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::XiraniteHeavyLiquid,
             amount: 2.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::XiragenHeavy,
-            amount: 5.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::XiragenHeavy,
+                amount: 5.0,
+                primary: true,
+            }],
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
-        primary_output: None,
-        output_branches: &[],
         environment: None,
     },
     RecipeDef {
@@ -191,13 +208,15 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumGas,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::CupriumSolution,
-            amount: 2.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CupriumSolution,
+                amount: 2.0,
+                primary: true,
+            }],
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
-        primary_output: None,
-        output_branches: &[],
         environment: None,
     },
     RecipeDef {
@@ -212,13 +231,15 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumSolution,
             amount: 2.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::CupriumGas,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CupriumGas,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
-        primary_output: None,
-        output_branches: &[],
         environment: None,
     },
     RecipeDef {
@@ -233,13 +254,15 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumRedGas,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::CupriumRedSolution,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CupriumRedSolution,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
-        primary_output: None,
-        output_branches: &[],
         environment: None,
     },
     RecipeDef {
@@ -254,13 +277,15 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumRedSolution,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::CupriumRedGas,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CupriumRedGas,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
-        primary_output: None,
-        output_branches: &[],
         environment: None,
     },
 ];

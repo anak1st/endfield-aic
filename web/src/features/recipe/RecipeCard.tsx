@@ -14,7 +14,9 @@ import {
   environmentKindLabel,
   formationPhaseLabel,
   formationPhaseOf,
+  formatChance,
   recipeKindLabel,
+  recipeOutputViews,
 } from '@/domain/recipes';
 import { modeZh } from '@/domain/palette';
 import type { BuildingDef, ItemDef, RecipeDef } from '@/domain/types';
@@ -56,6 +58,7 @@ export function RecipeCard({
       : null;
   const environment = recipe.environment;
   const cycles = formatPerMin(cyclesPerMin(recipe));
+  const outputs = recipeOutputViews(recipe);
   const hasInputs =
     recipe.inputs.length > 0 || recipe.activation_inputs.length > 0;
 
@@ -150,17 +153,23 @@ export function RecipeCard({
 
         <span className={LABEL_CLASS}>输出</span>
         <div className="flex min-h-5 min-w-0 flex-wrap items-center gap-1">
-          {recipe.outputs.length > 0 ? (
-            recipe.outputs.map((output) => (
-              <ItemChip
-                key={`out-${output.item}`}
-                itemId={output.item}
-                item={itemMap.get(output.item)}
-                amount={output.amount}
-                perMin={amountPerMin(recipe, output.amount)}
-                tone="output"
-                onPick={onPickItem}
-              />
+          {outputs.length > 0 ? (
+            outputs.map((output, index) => (
+              <div key={`out-${output.item}-${index}`} className="inline-flex items-center gap-1">
+                {output.chance !== null && (
+                  <span className="font-mono text-3xs text-muted-foreground">
+                    {formatChance(output.chance)}
+                  </span>
+                )}
+                <ItemChip
+                  itemId={output.item}
+                  item={itemMap.get(output.item)}
+                  amount={output.amount}
+                  perMin={amountPerMin(recipe, output.amount)}
+                  tone="output"
+                  onPick={onPickItem}
+                />
+              </div>
             ))
           ) : (
             <EmptySlot />

@@ -29,44 +29,10 @@ impl ItemMatter {
             Self::Liquid | Self::Gas => PIPE_CAPACITY_PER_MIN,
         }
     }
-}
-
-/// 物品的物理承载形式（固态携带单格堆叠上限，液/气态无堆叠概念）。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ItemForm {
-    /// 固态物品。
-    Solid {
-        /// 单个槽位允许堆叠的最大件数。
-        stack: u32,
-    },
-    /// 液态流体。
-    Liquid,
-    /// 气态流体。
-    Gas,
-}
-
-impl ItemForm {
-    /// 返回对应的轻量物理形态枚举。
-    pub const fn matter(self) -> ItemMatter {
-        match self {
-            Self::Solid { .. } => ItemMatter::Solid,
-            Self::Liquid => ItemMatter::Liquid,
-            Self::Gas => ItemMatter::Gas,
-        }
-    }
-
-    /// 若为固态物品则返回单格堆叠上限；液/气态返回 `None`。
-    pub const fn stack(self) -> Option<u32> {
-        match self {
-            Self::Solid { stack } => Some(stack),
-            Self::Liquid | Self::Gas => None,
-        }
-    }
 
     /// 是否为固态物品。
     pub const fn is_solid(self) -> bool {
-        matches!(self, Self::Solid { .. })
+        matches!(self, Self::Solid)
     }
 }
 
@@ -100,8 +66,8 @@ pub struct ItemDef {
     pub id: ItemId,
     /// 游戏内官方中文名称。
     pub name: &'static str,
-    /// 物理承载形式（固态含堆叠上限，液/气态无堆叠）。
-    pub form: ItemForm,
+    /// 物理形态。槽位容量由设备/槽位定义，不属于物品。
+    pub matter: ItemMatter,
     /// 游戏内官方物品分类。
     pub category: ItemCategory,
     /// 若该物品可在热能池燃烧发电，则声明其燃料参数。
@@ -111,11 +77,6 @@ pub struct ItemDef {
 impl ItemDef {
     /// 返回物品的物理传输形态。
     pub const fn matter(&self) -> ItemMatter {
-        self.form.matter()
-    }
-
-    /// 返回物品的单格堆叠上限（液/气态为 `None`）。
-    pub const fn stack(&self) -> Option<u32> {
-        self.form.stack()
+        self.matter
     }
 }

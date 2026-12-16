@@ -2,6 +2,7 @@ use crate::buildings::{BuildingId, BuildingMode};
 use crate::common::{GameVersion, ItemAmount};
 use crate::items::ItemId;
 use crate::recipes::{RecipeBuildings, RecipeDef, RecipeId, RecipeKind};
+use crate::recipes::{RecipeOutcome, RecipeOutput};
 
 /// 平衡炉配方（共 3 条，全量 v1.7）。
 pub const RECIPES: &[RecipeDef] = &[
@@ -23,12 +24,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 10.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::CupriumRed,
-            amount: 5.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CupriumRed,
+                amount: 5.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -50,12 +53,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 5.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::XiraniteHeavy,
-            amount: 2.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::XiraniteHeavy,
+                amount: 2.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -77,12 +82,14 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 10.0,
             },
         ],
-        outputs: &[ItemAmount {
-            item: ItemId::CupriumBright,
-            amount: 5.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CupriumBright,
+                amount: 5.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },

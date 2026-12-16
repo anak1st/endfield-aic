@@ -1,7 +1,8 @@
-//! 串联存档存储与单人实时会话的生命周期事务门面。
+//! 串联存档存储与单人实时会话的运行时门面。
 //!
-//! 通过统一的 `lifecycle_lock` 串行化「建档并加载」「读档」「删档」「删快照」「关闭会话」，
-//! 避免删除活跃存档与读档之间的 TOCTOU 竞态，同时向传输层隐藏阻塞线程池调度细节。
+//! 同一时刻只允许一个会读取/修改存档的操作：用共享的 `ArchiveOperationGuard`
+//! 拒绝并发的保存、读档、关闭、删除与重命名，并在操作期间暂停推进 tick。
+//! 保存、切档前保存与退出前保存都使用同一套流程，不存在落盘后按版本号回写的分支。
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -11,7 +12,6 @@ use aic_data::{CATALOG, RegionId};
 use aic_sim::RegionSave;
 use serde::Deserialize;
 use thiserror::Error;
-use tokio::sync::Mutex as AsyncMutex;
 
 use crate::history::RegionHistory;
 use crate::library::BlueprintCache;
@@ -19,6 +19,7 @@ use crate::saves::{
     GameSaveDetail, GameSaveSummary, SaveSlotMeta, SaveSnapshotKind, SaveStore, SaveStoreError,
     SnapshotDraft, SnapshotMeta,
 };
+use crate::session::manager::ArchiveOperationGuard;
 use crate::session::{GameSessionManager, SessionSnapshot};
 
 /// 新建存档时单个地区的初始化来源。
@@ -54,9 +55,9 @@ pub struct CreateSaveParams {
 /// 创建新存档事务的输出结果。
 #[derive(Debug, Clone)]
 pub struct CreateSaveOutcome {
-    /// 新建第一层存档槽位元信息。
+    /// 新建存档槽位元信息。
     pub slot: SaveSlotMeta,
-    /// 首条第二层初始快照元信息。
+    /// 首条初始存档元信息。
     pub snapshot: SnapshotMeta,
     /// 若指定立即加载，则附带已激活的整游会话骨架。
     pub session: Option<SessionSnapshot>,
@@ -65,20 +66,12 @@ pub struct CreateSaveOutcome {
 /// 手动保存活跃会话事务的输出结果。
 #[derive(Debug, Clone)]
 pub struct SaveSessionOutcome {
-    /// 提交对应的会话实例标识（前端用于核对响应归属）。
+    /// 提交对应的会话实例标识（用于区分实时的会话）。
     pub session_id: String,
-    /// 所属第一层存档槽位元信息。
+    /// 所属存档槽位元信息。
     pub slot: SaveSlotMeta,
-    /// 新落盘的第二层快照元信息。
+    /// 新落盘的一份存档元信息。
     pub snapshot: SnapshotMeta,
-    /// 本次落盘是否成为该槽位的最新快照。
-    pub became_latest: bool,
-    /// 提交后当前活跃会话的权威状态版本号。
-    pub state_rev: u64,
-    /// 提交后已落盘覆盖的状态版本号。
-    pub saved_rev: u64,
-    /// 提交后当前会话是否仍有未保存修改。
-    pub dirty: bool,
 }
 
 /// 游戏运行时门面的领域错误分类（由调用层按需映射为 HTTP 状态码或 CLI 错误）。
@@ -90,7 +83,7 @@ pub enum GameRuntimeError {
     /// 目标资源不存在（存档、快照或内置蓝图目录缺失）。
     #[error("{0}")]
     NotFound(String),
-    /// 会话状态已变更，当前保存提交已过期（如落盘期间已切档或关闭会话）。
+    /// 已有存档操作正在进行或会话状态不允许本次操作。
     #[error("{0}")]
     Conflict(String),
     /// 磁盘存储、反序列化或后台任务执行失败。
@@ -108,16 +101,14 @@ impl From<SaveStoreError> for GameRuntimeError {
     }
 }
 
-/// 单人游戏运行时门面：统一持有三层多存档、实时会话管理器、蓝图缓存与生命周期事务锁。
+/// 单人游戏运行时门面：统一持有本地多存档、实时会话管理器与蓝图缓存。
 pub struct GameRuntime {
-    /// 三层本地多存档存储句柄。
+    /// 本地多存档存储句柄。
     save_store: SaveStore,
     /// 实时全游戏会话管理器。
     session: Arc<GameSessionManager>,
     /// 蓝图扁平目录缓存。
     blueprint_cache: Arc<BlueprintCache>,
-    /// 串行化建档加载、读档、删档、删快照与关闭会话的异步生命周期锁。
-    lifecycle_lock: AsyncMutex<()>,
 }
 
 impl std::fmt::Debug for GameRuntime {
@@ -137,11 +128,10 @@ impl GameRuntime {
             save_store,
             session,
             blueprint_cache: Arc::new(BlueprintCache::default()),
-            lifecycle_lock: AsyncMutex::new(()),
         }
     }
 
-    /// 返回共享的三层多存档存储句柄。
+    /// 返回共享的本地多存档存储句柄。
     pub fn save_store(&self) -> SaveStore {
         self.save_store.clone()
     }
@@ -156,8 +146,16 @@ impl GameRuntime {
         &self.blueprint_cache
     }
 
+    /// 占用唯一的存档操作名额；已有操作时立即拒绝。
+    fn begin_archive_operation(&self) -> Result<ArchiveOperationGuard, GameRuntimeError> {
+        self.session.try_begin_archive_operation().ok_or_else(|| {
+            GameRuntimeError::Conflict("当前有存档操作正在进行，请稍后再试".to_string())
+        })
+    }
+
     /// 列出全部本地游戏存档摘要（按最后保存时间倒序）。
     pub async fn list_saves(&self) -> Result<Vec<GameSaveSummary>, GameRuntimeError> {
+        let _operation = self.begin_archive_operation()?;
         let store = self.save_store.clone();
         tokio::task::spawn_blocking(move || store.list())
             .await
@@ -165,11 +163,12 @@ impl GameRuntime {
             .map_err(Into::into)
     }
 
-    /// 读取指定存档详情及其全部第二层时间线快照（整档 fail-closed）。
+    /// 读取指定存档详情及其全部时间线保存列表（整档 fail-closed）。
     pub async fn get_save_detail(
         &self,
         save_id: String,
     ) -> Result<GameSaveDetail, GameRuntimeError> {
+        let _operation = self.begin_archive_operation()?;
         let store = self.save_store.clone();
         tokio::task::spawn_blocking(move || store.get_detail(&save_id))
             .await
@@ -178,10 +177,13 @@ impl GameRuntime {
     }
 
     /// 创建包含全部地区的新本地存档，并可选立即加载进入活跃会话。
+    ///
+    /// 如果当前已有会话且要求立即加载，会先在同一个操作名额内保存当前会话，再切到新存档。
     pub async fn create_save(
         &self,
         params: CreateSaveParams,
     ) -> Result<CreateSaveOutcome, GameRuntimeError> {
+        let _operation = self.begin_archive_operation()?;
         let CreateSaveParams {
             name,
             active_region,
@@ -191,11 +193,10 @@ impl GameRuntime {
             load,
             paused,
         } = params;
-        let _lifecycle_guard = if load {
-            Some(self.lifecycle_lock.lock().await)
-        } else {
-            None
-        };
+
+        if load && self.session.has_active_session() {
+            self.save_current_session("切换前保存").await?;
+        }
 
         let store = self.save_store.clone();
         let cache = Arc::clone(&self.blueprint_cache);
@@ -233,8 +234,6 @@ impl GameRuntime {
             }
 
             let draft = SnapshotDraft {
-                session_id: None,
-                state_rev: 0,
                 kind: SaveSnapshotKind::Manual,
                 label: Some("初始建档".to_string()),
                 active_region,
@@ -273,17 +272,43 @@ impl GameRuntime {
         })
     }
 
-    /// 加载指定存档的最新快照（或历史快照）并激活实时会话（受生命周期锁保护）。
+    /// 加载指定存档的最新一份存档（或指定历史快照）并激活实时会话。
+    ///
+    /// 切档前一定先保存当前会话；保存失败则留在原会话，不执行加载。
     pub async fn load_save(
         &self,
         save_id: String,
         snapshot_id: Option<String>,
         paused: bool,
     ) -> Result<SessionSnapshot, GameRuntimeError> {
-        let _guard = self.lifecycle_lock.lock().await;
+        let _operation = self.begin_archive_operation()?;
+
+        // 在切档前保存之前先确定目标，避免“切换前保存”恰好成为同一存档的新最新一份。
+        let target_id = match snapshot_id {
+            Some(id) => Some(id),
+            None => {
+                let store = self.save_store.clone();
+                let detail_save_id = save_id.clone();
+                tokio::task::spawn_blocking(move || {
+                    store
+                        .get_detail(&detail_save_id)
+                        .map(|detail| detail.snapshots.first().map(|snapshot| snapshot.id.clone()))
+                })
+                .await
+                .map_err(|err| {
+                    GameRuntimeError::Storage(format!("读取存档详情任务异常中断：{err}"))
+                })?
+                .map_err(GameRuntimeError::from)?
+            }
+        };
+
+        if self.session.has_active_session() {
+            self.save_current_session("切换前保存").await?;
+        }
+
         let store = self.save_store.clone();
         let loaded =
-            tokio::task::spawn_blocking(move || store.load(&save_id, snapshot_id.as_deref()))
+            tokio::task::spawn_blocking(move || store.load(&save_id, target_id.as_deref()))
                 .await
                 .map_err(|err| {
                     GameRuntimeError::Storage(format!("读取存档快照任务异常中断：{err}"))
@@ -297,64 +322,55 @@ impl GameRuntime {
             .map_err(GameRuntimeError::InvalidInput)
     }
 
-    /// 手动保存当前活跃会话，落盘后校验会话身份；若落盘期间已切换/关闭会话则返回 `Conflict`。
+    /// 手动保存当前活跃会话。
     pub async fn save_active_session(
         &self,
         label: Option<String>,
     ) -> Result<SaveSessionOutcome, GameRuntimeError> {
-        let captured = self
-            .session
-            .capture_state()
-            .map_err(GameRuntimeError::InvalidInput)?;
-        let target_id = captured.save_id.clone().ok_or_else(|| {
-            GameRuntimeError::InvalidInput("当前存档已不存在，无法保存".to_string())
-        })?;
-
+        let _operation = self.begin_archive_operation()?;
         let resolved_label = label
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
             .or_else(|| Some("手动保存".to_string()));
-
-        let captured_session_id = captured.session_id.clone();
-        let captured_state_rev = captured.state_rev;
-        let draft = captured.into_draft(SaveSnapshotKind::Manual, resolved_label);
-
-        let store = self.save_store.clone();
-        let saved = tokio::task::spawn_blocking(move || store.append_snapshot(&target_id, draft))
-            .await
-            .map_err(|err| GameRuntimeError::Storage(format!("落盘保存任务异常中断：{err}")))?
-            .map_err(GameRuntimeError::from)?;
-
-        let Some(commit) = self.session.mark_saved(
-            &captured_session_id,
-            captured_state_rev,
-            saved.loaded.slot.id.clone(),
-            saved.loaded.slot.name.clone(),
-            saved.loaded.snapshot.id.clone(),
-            saved.became_latest,
-        ) else {
-            return Err(GameRuntimeError::Conflict(
-                "保存落盘期间游戏会话已切换或关闭，请确认当前会话状态".to_string(),
-            ));
-        };
-
+        let (session_id, loaded) = self
+            .save_current_session(resolved_label.as_deref().unwrap_or("手动保存"))
+            .await?;
         Ok(SaveSessionOutcome {
-            session_id: captured_session_id,
-            slot: saved.loaded.slot,
-            snapshot: saved.loaded.snapshot,
-            became_latest: saved.became_latest,
-            state_rev: commit.state_rev,
-            saved_rev: commit.saved_rev,
-            dirty: commit.dirty,
+            session_id,
+            slot: loaded.slot,
+            snapshot: loaded.snapshot,
         })
     }
 
-    /// 重命名已有第一层存档槽位并同步刷新活跃会话展示名。
+    /// 调用方必须已经占用存档操作名额。捕获当前会话并追加快照；成功后不按版本号回写任何状态。
+    async fn save_current_session(
+        &self,
+        label: &str,
+    ) -> Result<(String, crate::saves::LoadedSnapshot), GameRuntimeError> {
+        let captured = self
+            .session
+            .capture_state()
+            .map_err(GameRuntimeError::InvalidInput)?;
+        let session_id = captured.session_id.clone();
+        let target_id = captured.save_id.clone().ok_or_else(|| {
+            GameRuntimeError::InvalidInput("当前存档已不存在，无法保存".to_string())
+        })?;
+        let draft = captured.into_draft(SaveSnapshotKind::Manual, Some(label.to_string()));
+        let store = self.save_store.clone();
+        let loaded = tokio::task::spawn_blocking(move || store.append_snapshot(&target_id, draft))
+            .await
+            .map_err(|err| GameRuntimeError::Storage(format!("落盘保存任务异常中断：{err}")))?
+            .map_err(GameRuntimeError::from)?;
+        Ok((session_id, loaded))
+    }
+
+    /// 重命名已有存档槽位并同步刷新活跃会话展示名。
     pub async fn rename_save(
         &self,
         save_id: String,
         new_name: String,
     ) -> Result<SaveSlotMeta, GameRuntimeError> {
+        let _operation = self.begin_archive_operation()?;
         let store = self.save_store.clone();
         let id_for_io = save_id.clone();
         let slot = tokio::task::spawn_blocking(move || store.rename(&id_for_io, &new_name))
@@ -366,9 +382,9 @@ impl GameRuntime {
         Ok(slot)
     }
 
-    /// 原子校验非活跃状态并删除整个第一层存档目录（与 `load_save` 共用生命周期锁，杜绝 TOCTOU）。
+    /// 删除非活跃的整个存档槽位。
     pub async fn delete_save(&self, save_id: String) -> Result<(), GameRuntimeError> {
-        let _guard = self.lifecycle_lock.lock().await;
+        let _operation = self.begin_archive_operation()?;
         if self.session.is_active_save(&save_id) {
             return Err(GameRuntimeError::InvalidInput(
                 "当前正在游玩该存档，请先退出当前会话后再删除".to_string(),
@@ -382,13 +398,13 @@ impl GameRuntime {
             .map_err(GameRuntimeError::from)
     }
 
-    /// 删除指定存档内的单条第二层快照（受生命周期锁保护）。
+    /// 删除指定存档内的任意一条快照；活跃存档也可以删，但至少保留一条。
     pub async fn delete_snapshot(
         &self,
         save_id: String,
         snapshot_id: String,
     ) -> Result<(), GameRuntimeError> {
-        let _guard = self.lifecycle_lock.lock().await;
+        let _operation = self.begin_archive_operation()?;
         let store = self.save_store.clone();
         tokio::task::spawn_blocking(move || store.delete_snapshot(&save_id, &snapshot_id))
             .await
@@ -396,9 +412,56 @@ impl GameRuntime {
             .map_err(GameRuntimeError::from)
     }
 
-    /// 关闭当前活跃游戏会话（受生命周期锁保护）。
-    pub async fn close_session(&self) {
-        let _guard = self.lifecycle_lock.lock().await;
+    /// 退出当前活跃会话：一定先保存成功，失败则留在会话里；没有活跃会话时是空操作。
+    pub async fn close_session(&self) -> Result<(), GameRuntimeError> {
+        let _operation = self.begin_archive_operation()?;
+        if self.session.has_active_session() {
+            self.save_current_session("退出前保存").await?;
+        }
         self.session.close();
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 一个存档操作占用名额时，其它会读写存档的入口立即拒绝；释放后恢复。
+    #[tokio::test]
+    async fn archive_operation_gate_rejects_overlapping_operations() {
+        let dir = std::env::temp_dir().join(format!(
+            "aic-game-gate-{}-{}",
+            std::process::id(),
+            crate::saves::current_unix_ms()
+        ));
+        std::fs::create_dir_all(&dir).expect("创建测试目录失败");
+        let runtime = GameRuntime::new(dir.join("saves"));
+
+        let operation = runtime
+            .session()
+            .try_begin_archive_operation()
+            .expect("应能占用唯一存档操作名额");
+        assert!(
+            matches!(
+                runtime.list_saves().await,
+                Err(GameRuntimeError::Conflict(_))
+            ),
+            "已有存档操作时另一个操作应立即被拒绝"
+        );
+        assert!(
+            matches!(
+                runtime.save_active_session(None).await,
+                Err(GameRuntimeError::Conflict(_))
+            ),
+            "已有存档操作时手动保存也应该被拒绝"
+        );
+
+        drop(operation);
+        assert!(
+            runtime.list_saves().await.is_ok(),
+            "释放名额后存档操作应恢复可用"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

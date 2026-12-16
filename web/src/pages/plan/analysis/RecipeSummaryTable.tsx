@@ -111,10 +111,14 @@ export function RecipeSummaryTable({
           <tbody>
         {recipes.map((rs) => {
           const primaryItemId = rs.primary_output ?? null;
+          const primaryItemIds = primaryItemId ? [primaryItemId] : [];
+          const primarySet = new Set(primaryItemIds);
           const primaryRate =
-            primaryItemId === null
+            primaryItemIds.length === 0
               ? null
-              : (rs.outputs.find(([id]) => id === primaryItemId)?.[1] ?? null);
+              : rs.outputs
+                  .filter(([id]) => primarySet.has(id))
+                  .reduce((sum, [, rate]) => sum + rate, 0);
           const matter = primaryItemId ? itemMatterOf(primaryItemId) : null;
           const logistics = formatLogisticsLines(primaryRate, matter);
           const bld = BUILDING_MAP.get(rs.building);
@@ -125,19 +129,22 @@ export function RecipeSummaryTable({
           const equipment =
             rs.workload.kind === 'equipment' ? rs.workload : null;
           const totalPower = unitPower * (equipment?.actual_machines ?? 0);
-          const isTarget = primaryItemId
-            ? targetItems.has(primaryItemId)
-            : false;
+          const isTarget = primaryItemIds.some((id) => targetItems.has(id));
           const isEnv =
             typeof rs.kind === 'object' && 'environment_maintenance' in rs.kind;
           const canToggleExternal =
-            Boolean(primaryItemId) &&
+            primaryItemIds.length > 0 &&
             !isTarget &&
             !isEnv &&
             rs.kind !== 'extraction';
-          const primaryName = primaryItemId
-            ? (ITEM_MAP.get(primaryItemId)?.name ?? primaryItemId)
+          const primaryName = primaryItemIds.length > 0
+            ? primaryItemIds
+                .map((id) => ITEM_MAP.get(id)?.name ?? id)
+                .join(' / ')
             : rs.recipe_name;
+          const secondaryCount = rs.outputs.filter(
+            ([id]) => !primarySet.has(id),
+          ).length;
 
           return (
             <tr
@@ -166,9 +173,9 @@ export function RecipeSummaryTable({
                     {rs.kind === 'extraction' && (
                       <Badge variant="success">采集</Badge>
                     )}
-                    {rs.outputs.length > 1 && (
+                    {secondaryCount > 0 && (
                       <Badge variant="secondary">
-                        +{rs.outputs.length - 1} 副产
+                        +{secondaryCount} 副产
                       </Badge>
                     )}
                   </div>

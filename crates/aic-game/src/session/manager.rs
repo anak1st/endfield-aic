@@ -4,10 +4,10 @@
 //! - 同一时刻至多存在一个活跃游戏会话与一条活跃连接（新连接自动接管并通知旧连接退出）；
 //! - 各地区的物理世界、共享总仓、电网、配额与三档生产历史完全独立，各区 `SimWorld` 保持自身物理拍号不被回写；
 //! - `unified_tick` 作为会话级统一时钟，由快照恢复并随每拍推进单调递增；
-//! - `state_rev` 每次状态演化单调递增，落盘事务按 `(session_id, state_rev)` 校验，仅当本次提交推进为最新快照时更新 `latest_snapshot_id` 与自动存档通知。
+//! - 同时只允许一个存档操作进入；操作期间暂停推进 tick。
 
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
@@ -32,6 +32,29 @@ static SESSION_SEQ: AtomicU64 = AtomicU64::new(0);
 /// 活跃连接接管递增代次。
 static WS_CONN_SEQ: AtomicU64 = AtomicU64::new(0);
 
+/// 一个存档操作占用期间的互斥守卫；释放时唤醒被暂停的 tick 驱动。
+pub(crate) struct ArchiveOperationGuard {
+    busy: Arc<AtomicBool>,
+    wakeup: Arc<Notify>,
+}
+
+impl ArchiveOperationGuard {
+    /// 尝试占用唯一的存档操作名额。
+    fn try_acquire(busy: Arc<AtomicBool>, wakeup: Arc<Notify>) -> Option<Self> {
+        busy.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .ok()?;
+        wakeup.notify_one();
+        Some(Self { busy, wakeup })
+    }
+}
+
+impl Drop for ArchiveOperationGuard {
+    fn drop(&mut self) {
+        self.busy.store(false, Ordering::Release);
+        self.wakeup.notify_one();
+    }
+}
+
 /// 允许的播放倍速档位。
 pub fn is_valid_speed(speed: u8) -> bool {
     matches!(speed, 1 | 2 | 4)
@@ -44,17 +67,6 @@ fn tick_interval_for_speed(speed: u8) -> Duration {
         4 => Duration::from_millis(125),
         _ => Duration::from_millis(500),
     }
-}
-
-/// 保存落盘提交回写活跃会话后的权威版本状态。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct SaveCommitInfo {
-    /// 当前活跃会话的最新状态修改版本号。
-    pub state_rev: u64,
-    /// 当前已落盘覆盖的权威状态版本号。
-    pub saved_rev: u64,
-    /// 当前会话是否仍存在未保存修改。
-    pub dirty: bool,
 }
 
 /// 单个地区在运行期会话中的独立运行态容器。
@@ -89,13 +101,11 @@ impl RegionRuntime {
     }
 }
 
-/// 在拍点快速捕获的完整整游状态副本（供后台线程无锁写入磁盘快照，携带会话标识与状态版本用于事务回写）。
+/// 在拍点快速捕获的完整整游状态副本。
 #[derive(Debug, Clone)]
 pub struct CapturedSessionState {
     /// 捕获时刻的会话实例标识。
     pub session_id: String,
-    /// 捕获时刻的权威状态修改版本号。
-    pub state_rev: u64,
     /// 关联的本地第一层存档标识。
     pub save_id: Option<String>,
     /// 关联存档的展示名称。
@@ -116,8 +126,6 @@ impl CapturedSessionState {
     /// 转换为持久化存储层使用的结构化写入草稿。
     pub fn into_draft(self, kind: SaveSnapshotKind, label: Option<String>) -> SnapshotDraft {
         SnapshotDraft {
-            session_id: Some(self.session_id),
-            state_rev: self.state_rev,
             kind,
             label,
             active_region: self.active_region,
@@ -137,12 +145,6 @@ struct ActiveSession {
     save_id: Option<String>,
     /// 存档展示名称。
     save_name: String,
-    /// 最近一次保存或加载的第二层快照标识。
-    latest_snapshot_id: Option<String>,
-    /// 权威状态修改版本号（每推进一拍或修改仓库/状态递增）。
-    state_rev: u64,
-    /// 最近一次成功落盘覆盖到的状态版本号。
-    saved_rev: u64,
     /// 静态布局版本号（加载或未来建拆编辑后递增）。
     layout_rev: u64,
     /// 当前是否暂停。
@@ -155,16 +157,9 @@ struct ActiveSession {
     last_region: RegionId,
     /// 全游戏各地区独立运行态表。
     regions: BTreeMap<RegionId, RegionRuntime>,
-    /// 距上次自动存档已累计的运行期名义毫秒数（仅非暂停期间累加）。
-    auto_save_elapsed_ms: u64,
 }
 
 impl ActiveSession {
-    /// 返回当前会话是否存在尚未落盘的修改。
-    fn is_dirty(&self) -> bool {
-        self.state_rev > self.saved_rev || self.save_id.is_none()
-    }
-
     /// 返回用于连接建立或存档恢复的默认视角订阅。
     fn default_view(&self) -> ViewSubscription {
         let rt = self
@@ -188,7 +183,6 @@ impl ActiveSession {
             runtime.world.step();
             runtime.history.on_tick(&runtime.world, self.unified_tick);
         }
-        self.state_rev += 1;
     }
 
     /// 按指定视角订阅投影 2Hz 动态帧（若订阅目标已失效则自动回退默认视角）。
@@ -214,9 +208,6 @@ impl ActiveSession {
                 session_id: &self.session_id,
                 unified_tick: self.unified_tick,
                 layout_rev: self.layout_rev,
-                state_rev: self.state_rev,
-                saved_rev: self.saved_rev,
-                dirty: self.is_dirty(),
                 paused: self.paused,
                 speed: self.speed,
                 active_zone: zone,
@@ -237,10 +228,6 @@ impl ActiveSession {
             session_id: self.session_id.clone(),
             save_id: self.save_id.clone(),
             save_name: self.save_name.clone(),
-            latest_snapshot_id: self.latest_snapshot_id.clone(),
-            dirty: self.is_dirty(),
-            state_rev: self.state_rev,
-            saved_rev: self.saved_rev,
             layout_rev: self.layout_rev,
             default_region: default.region,
             default_zone: default.zone,
@@ -267,7 +254,6 @@ impl ActiveSession {
 
         CapturedSessionState {
             session_id: self.session_id.clone(),
-            state_rev: self.state_rev,
             save_id: self.save_id.clone(),
             save_name: self.save_name.clone(),
             tick: self.unified_tick,
@@ -295,12 +281,14 @@ struct SessionHost {
 pub struct GameSessionManager {
     /// 受互斥锁保护的活跃会话宿主。
     host: Arc<Mutex<SessionHost>>,
-    /// 关联的本地三层多存档存储（用于后台 10 分钟定时自动存档）。
+    /// 关联的本地多存档存储（自动存档计时器落盘）。
     save_store: SaveStore,
     /// 轻量化内部事件信号广播发送端。
     signals: broadcast::Sender<SessionSignal>,
     /// 唤醒后台 2Hz 驱动循环的信号量。
     wakeup: Arc<Notify>,
+    /// 是否有存档操作正在占用（期间暂停推进 tick）。
+    archive_busy: Arc<AtomicBool>,
 }
 
 impl std::fmt::Debug for GameSessionManager {
@@ -323,7 +311,13 @@ impl GameSessionManager {
             save_store,
             signals,
             wakeup: Arc::new(Notify::new()),
+            archive_busy: Arc::new(AtomicBool::new(false)),
         }
+    }
+
+    /// 尝试占用唯一存档操作名额；已有操作时返回 `None`。
+    pub(crate) fn try_begin_archive_operation(&self) -> Option<ArchiveOperationGuard> {
+        ArchiveOperationGuard::try_acquire(Arc::clone(&self.archive_busy), Arc::clone(&self.wakeup))
     }
 
     /// 注册当前唯一的活跃实时连接，并通知上一条旧连接优雅退出（单人单连接模型）。
@@ -388,11 +382,88 @@ impl GameSessionManager {
         let weak_host = Arc::downgrade(&self.host);
         let signals = self.signals.clone();
         let wakeup = Arc::clone(&self.wakeup);
-        let store = self.save_store.clone();
-        handle.spawn(run_tick_driver(weak_host, store, signals, wakeup));
+        let archive_busy = Arc::clone(&self.archive_busy);
+        handle.spawn(run_tick_driver(weak_host, signals, wakeup, archive_busy));
     }
 
-    /// 从三层存档加载的快照包编译全部地区，沿用快照记录的统一会话时钟并激活实时游戏会话。
+    /// 为当前会话启动真实时间自动存档计时器：会话不关闭就一直计时，暂停和倍速不影响。
+    fn schedule_auto_save_timer(&self, session_id: String) {
+        let Ok(handle) = tokio::runtime::Handle::try_current() else {
+            return;
+        };
+        let weak_host = Arc::downgrade(&self.host);
+        let save_store = self.save_store.clone();
+        let signals = self.signals.clone();
+        let archive_busy = Arc::clone(&self.archive_busy);
+        let wakeup = Arc::clone(&self.wakeup);
+        handle.spawn(async move {
+            loop {
+                tokio::time::sleep(Duration::from_secs(AUTO_SAVE_INTERVAL_SECS)).await;
+                let Some(host) = weak_host.upgrade() else {
+                    break;
+                };
+                let same_session = {
+                    let guard = host.lock().unwrap_or_else(|e| e.into_inner());
+                    guard
+                        .active
+                        .as_ref()
+                        .is_some_and(|active| active.session_id == session_id)
+                };
+                if !same_session {
+                    break;
+                }
+                drop(host);
+
+                // 有其他存档操作正在进行时跳过本轮，不排队等待。
+                let Some(operation) = ArchiveOperationGuard::try_acquire(
+                    Arc::clone(&archive_busy),
+                    Arc::clone(&wakeup),
+                ) else {
+                    continue;
+                };
+                let Some(host) = weak_host.upgrade() else {
+                    break;
+                };
+                let captured = {
+                    let guard = host.lock().unwrap_or_else(|e| e.into_inner());
+                    guard
+                        .active
+                        .as_ref()
+                        .filter(|active| active.session_id == session_id)
+                        .map(ActiveSession::capture_state)
+                };
+                drop(host);
+                let Some(captured) = captured else {
+                    continue;
+                };
+                let Some(save_id) = captured.save_id.clone() else {
+                    continue;
+                };
+                let draft =
+                    captured.into_draft(SaveSnapshotKind::Auto, Some("自动存档".to_string()));
+                let store = save_store.clone();
+                let save_id_for_append = save_id.clone();
+                let result = tokio::task::spawn_blocking(move || {
+                    store.append_snapshot(&save_id_for_append, draft)
+                })
+                .await;
+                match result {
+                    Ok(Ok(loaded)) => {
+                        let _ = signals.send(SessionSignal::AutoSaved {
+                            save_id,
+                            snapshot_id: loaded.snapshot.id,
+                            tick: loaded.snapshot.tick,
+                        });
+                    }
+                    Ok(Err(err)) => tracing::warn!(save_id, "后台自动存档失败：{err:?}"),
+                    Err(err) => tracing::warn!(save_id, "后台自动存档任务异常中断：{err}"),
+                }
+                drop(operation);
+            }
+        });
+    }
+
+    /// 从存档包编译全部地区，沿用存档记录的统一会话时钟并激活实时游戏会话。
     ///
     /// 各地区 `SimWorld` 保持自身恢复后的物理拍号，仅会话级 `unified_tick` 取自 `loaded.snapshot.tick`。
     pub fn load_from_snapshot(
@@ -473,16 +544,12 @@ impl GameSessionManager {
             session_id: session_id.clone(),
             save_id: Some(loaded.slot.id),
             save_name: loaded.slot.name,
-            latest_snapshot_id: Some(loaded.snapshot.id),
-            state_rev: 0,
-            saved_rev: 0,
             layout_rev: 1,
             paused: start_paused,
             speed: 1,
             unified_tick,
             last_region,
             regions: compiled_regions,
-            auto_save_elapsed_ms: 0,
         };
         let snapshot = active.project_snapshot();
 
@@ -492,6 +559,7 @@ impl GameSessionManager {
         }
 
         self.ensure_driver_started();
+        self.schedule_auto_save_timer(session_id.clone());
         self.wakeup.notify_one();
         let _ = self.signals.send(SessionSignal::SnapshotChanged {
             session_id,
@@ -505,6 +573,12 @@ impl GameSessionManager {
     pub fn snapshot(&self) -> Option<SessionSnapshot> {
         let guard = self.host.lock().unwrap_or_else(|e| e.into_inner());
         guard.active.as_ref().map(ActiveSession::project_snapshot)
+    }
+
+    /// 当前是否有活跃游戏会话。
+    pub fn has_active_session(&self) -> bool {
+        let guard = self.host.lock().unwrap_or_else(|e| e.into_inner());
+        guard.active.is_some()
     }
 
     /// 获取当前活跃会话的默认视角订阅（供新连入的连接初始化视角）。
@@ -599,6 +673,9 @@ impl GameSessionManager {
                 "单次步进拍数必须在 1..={MAX_MANUAL_STEP_TICKS} 之间"
             ));
         }
+        let _operation = self
+            .try_begin_archive_operation()
+            .ok_or_else(|| "当前有存档操作正在进行，请稍后再试".to_string())?;
 
         let (layout_rev, tick) = {
             let mut guard = self.host.lock().unwrap_or_else(|e| e.into_inner());
@@ -627,6 +704,9 @@ impl GameSessionManager {
         if set.is_none() && delta.is_none() {
             return Err("请指定 set 或 delta 数量参数".to_string());
         }
+        let _operation = self
+            .try_begin_archive_operation()
+            .ok_or_else(|| "当前有存档操作正在进行，请稍后再试".to_string())?;
         let (layout_rev, tick) = {
             let mut guard = self.host.lock().unwrap_or_else(|e| e.into_inner());
             let active = guard
@@ -650,7 +730,6 @@ impl GameSessionManager {
                 }
             };
             rt.world.set_warehouse_count(item, next);
-            active.state_rev += 1;
             (active.layout_rev, active.unified_tick)
         };
 
@@ -676,51 +755,6 @@ impl GameSessionManager {
             .as_ref()
             .ok_or_else(|| "当前未加载游戏存档".to_string())?;
         Ok(active.capture_state())
-    }
-
-    /// 存档快照落盘成功后，按 `(session_id, save_id, saved_rev, became_latest)` 事务校验并推进活跃会话已保存版本。
-    ///
-    /// 若落盘期间已切换或关闭会话，则返回 `None` 且不污染当前会话；
-    /// 仅当 `became_latest && saved_rev >= active.saved_rev` 时推进 `saved_rev` 与 `latest_snapshot_id`。
-    pub fn mark_saved(
-        &self,
-        session_id: &str,
-        saved_rev: u64,
-        save_id: String,
-        save_name: String,
-        snapshot_id: String,
-        became_latest: bool,
-    ) -> Option<SaveCommitInfo> {
-        let updated = {
-            let mut guard = self.host.lock().unwrap_or_else(|e| e.into_inner());
-            let active = guard.active.as_mut()?;
-            if active.session_id != session_id
-                || active.save_id.as_deref() != Some(save_id.as_str())
-            {
-                return None;
-            }
-            if became_latest && saved_rev >= active.saved_rev {
-                active.saved_rev = saved_rev;
-                active.save_name = save_name;
-                active.latest_snapshot_id = Some(snapshot_id);
-                active.auto_save_elapsed_ms = 0;
-            }
-            Some((
-                active.unified_tick,
-                SaveCommitInfo {
-                    state_rev: active.state_rev,
-                    saved_rev: active.saved_rev,
-                    dirty: active.is_dirty(),
-                },
-            ))
-        };
-
-        if let Some((tick, commit)) = updated {
-            let _ = self.signals.send(SessionSignal::Tick { tick });
-            Some(commit)
-        } else {
-            None
-        }
     }
 
     /// 同步重命名后的存档展示名称。
@@ -754,15 +788,13 @@ impl Drop for GameSessionManager {
     }
 }
 
-/// 后台 2Hz 固定步长同步驱动协程：同步推进全部地区，广播轻量拍点信号，并每 10 分钟触发异步自动存档。
+/// 后台 2Hz 固定步长同步驱动协程：存档操作期间暂停推进，其余时间按暂停与倍速推进全部地区。
 async fn run_tick_driver(
     weak_host: Weak<Mutex<SessionHost>>,
-    save_store: SaveStore,
     signals: broadcast::Sender<SessionSignal>,
     wakeup: Arc<Notify>,
+    archive_busy: Arc<AtomicBool>,
 ) {
-    let auto_save_threshold_ms = AUTO_SAVE_INTERVAL_SECS * 1000;
-
     loop {
         let Some(host) = weak_host.upgrade() else {
             break;
@@ -774,7 +806,9 @@ async fn run_tick_driver(
                 break;
             }
             match &guard.active {
-                Some(active) if !active.paused => Some(tick_interval_for_speed(active.speed)),
+                Some(active) if !active.paused && !archive_busy.load(Ordering::Acquire) => {
+                    Some(tick_interval_for_speed(active.speed))
+                }
                 _ => None,
             }
         };
@@ -788,92 +822,32 @@ async fn run_tick_driver(
         drop(host);
         tokio::select! {
             _ = tokio::time::sleep(interval) => {}
-            _ = wakeup.notified() => {
-                continue;
-            }
+            _ = wakeup.notified() => continue,
         }
 
         let Some(host) = weak_host.upgrade() else {
             break;
         };
-        let (tick_opt, auto_save_capture) = {
+        let tick_opt = {
             let mut guard = host.lock().unwrap_or_else(|e| e.into_inner());
             if guard.shutdown {
                 break;
             }
-            match guard.active.as_mut() {
-                Some(active) if !active.paused => {
-                    active.step_all_regions_once();
-                    active.auto_save_elapsed_ms = active
-                        .auto_save_elapsed_ms
-                        .saturating_add(interval.as_millis() as u64);
-
-                    let capture = if active.auto_save_elapsed_ms >= auto_save_threshold_ms
-                        && active.save_id.is_some()
-                    {
-                        active.auto_save_elapsed_ms = 0;
-                        Some(active.capture_state())
-                    } else {
-                        None
-                    };
-                    (Some(active.unified_tick), capture)
+            if archive_busy.load(Ordering::Acquire) {
+                None
+            } else {
+                match guard.active.as_mut() {
+                    Some(active) if !active.paused => {
+                        active.step_all_regions_once();
+                        Some(active.unified_tick)
+                    }
+                    _ => None,
                 }
-                _ => (None, None),
             }
         };
 
         if let Some(tick) = tick_opt {
             let _ = signals.send(SessionSignal::Tick { tick });
-        }
-
-        if let Some(captured) = auto_save_capture
-            && let Some(save_id) = captured.save_id.clone()
-        {
-            let store_clone = save_store.clone();
-            let signals_clone = signals.clone();
-            let weak_for_mark = weak_host.clone();
-            let captured_session_id = captured.session_id.clone();
-            let captured_state_rev = captured.state_rev;
-            let draft = captured.into_draft(SaveSnapshotKind::Auto, Some("自动存档".to_string()));
-            tokio::task::spawn_blocking(move || {
-                match store_clone.append_snapshot(&save_id, draft) {
-                    Ok(saved) => {
-                        if !saved.became_latest {
-                            return;
-                        }
-                        let committed = if let Some(host_ref) = weak_for_mark.upgrade() {
-                            let mut guard = host_ref.lock().unwrap_or_else(|e| e.into_inner());
-                            if let Some(active) = guard.active.as_mut()
-                                && active.session_id == captured_session_id
-                                && active.save_id.as_deref() == Some(save_id.as_str())
-                            {
-                                if captured_state_rev >= active.saved_rev {
-                                    active.saved_rev = captured_state_rev;
-                                    active.latest_snapshot_id =
-                                        Some(saved.loaded.snapshot.id.clone());
-                                }
-                                Some((active.saved_rev, active.is_dirty()))
-                            } else {
-                                None
-                            }
-                        } else {
-                            None
-                        };
-                        if let Some((saved_rev, dirty)) = committed {
-                            let _ = signals_clone.send(SessionSignal::AutoSaved {
-                                save_id,
-                                snapshot_id: saved.loaded.snapshot.id,
-                                tick: saved.loaded.snapshot.tick,
-                                saved_rev,
-                                dirty,
-                            });
-                        }
-                    }
-                    Err(err) => {
-                        tracing::warn!(save_id, "后台自动存档失败：{err:?}");
-                    }
-                }
-            });
         }
     }
 }

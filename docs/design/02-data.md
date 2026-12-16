@@ -36,10 +36,10 @@
 - 物态决定可走的运输通道：传送带只走固态，管道只走液/气态。
 - 固定传送带满载 `BELT_CAPACITY_PER_MIN = 30.0`，管道 `PIPE_CAPACITY_PER_MIN = 120.0`（`web/src/generated/transport.json` 同源导出）。
 - **物品本身没有堆叠上限字段**。一个普通槽位能放多少件由设备/槽位决定：普通生产设备的槽位默认每格 `50` 件，固态、液态、气态同样适用；暗管端点、储液罐、储气罐则为 `500`。例如气体在暗管里可以到 500，不能把 50 当成气体或物品的固有属性。
-- **激活口不是槽位**：它没有堆叠、容量或可见的库存件数，界面只显示消耗速度 `6~30/min`，实际速度由上游供气量决定。
+- **激活槽位是特殊槽位类型**：它没有堆叠、普通槽位容量或可见的库存件数，界面只显示消耗速度 `6~30/min`，实际速度由上游供气量决定。`ACTIVATION_RATE_MIN_PER_MIN = 6`、`ACTIVATION_RATE_MAX_PER_MIN = 30`；仿真内部的“5 个待结算通道”只是按 `30 / 6` 推导出的离散实现，不是新的玩法常量。
 - 地区共享总仓不是“堆叠”：它按物品记录总量，单种固态物品上限四号谷地 `80000`、武陵 `90000`；气体不能进入总仓（总仓的存取口都是传送带，实际只承接固态物品）。
 
-当前 `crates/aic-data/src/items/schema.rs` 仍是旧的 `ItemForm::Solid { stack } / Liquid / Gas` + `ItemDef::stack()`；按已确认口径应删除物品级堆叠字段，容量统一归设备槽位（代码待同步）。
+物品定义只携带 `matter`、分类与燃料参数。
 
 全量 128 项物品参考表见 [../game/01-items.md](../game/01-items.md)。
 
@@ -94,13 +94,15 @@
 | `default_building`、`building_mode` | 默认执行建筑及运行模式 |
 | `buildings` | `RecipeBuildings { default, compatible }`；显式声明默认与兼容执行建筑 |
 | `duration_secs` | 单个加工周期（秒） |
-| `inputs` / `outputs` | 周期输入与产出数量（`ItemAmount`，可含小数，如阵列返料/转化率平均值） |
-| `activation_inputs` | 每台设备固定激活口的独立慢性消耗，单位为每分钟 |
+| `inputs` | 周期输入数量（`ItemAmount`） |
+| `outputs` | 产出结果列表 `RecipeOutcome { weight, outputs: &[RecipeOutput { item, amount, primary }] }`；固定配方只有一个权重为 1 的结果，随机配方有多个按权重互斥的结果 |
+| `activation_inputs` | 每台设备激活槽位的最低维持消耗，单位为每分钟；实际消耗在 6~30/min 之间由上游供气决定 |
 | `environment: Option<EnvironmentRequirement>` | 所需环境类别 `EnvironmentKind` 与每台占用单位数 `units` |
-| `primary_output`、`output_branches` | 多产物时声明主产物；随机产出分支按权重挂在本配方上 |
 
-- 所有配方至少有一个产物；存在随机产出时 `output_branches` 每个分支的 `weight` 必须为正整数，各分支按相对权重归一抽取，分支中的产物数量必须为正且为目录中的物品。
-- 阵列配方的 `outputs` 保存期望口径：主产物按转化率记录，返料原物只写入不转化部分；`output_branches` 为空。
+- 有产出的配方**整条只允许一个主要产物**：所有结果合计，`primary: true` 只能指向同一个物品；每个结果内部最多一条主产物。没有产出的发电/处理配方可以没有主产物。
+- 每个产出结果 `weight` 为正整数，结果内 `outputs` 至少一项；随机配置按权重归一抽取。同一条结果可以含多种物品，但只能有一个主产物。
+- 规划按 `Σ weight × amount / Σ weight` 取单周期期望，仿真按权重掷骰。
+- 阵列配方按每格独立概率记录：转化的那个结果是目标物品 ×1（权重=层数转化百分比），未转化的结果是原物 ×1（权重=余下百分比）。例：明阵列 1 层为 `20% 明状息壤 / 80% 息壤`。仿真每 10 秒对每个可转化传送带格独立掷骰，不按固定配额选格。
 - 环境只引用环境域类别；具体由哪台发射设备提供统一查环境域能力表，不在配方里硬编码。
 
 全量 207 条配方见 [../game/03-recipes.md](../game/03-recipes.md)。
@@ -152,7 +154,7 @@
 ## 六、快照与热路径的静态数据使用
 
 - `SimWorld` 在初始化时按 `ItemId::index()` 分配仓库、限额、燃料/发电读写；设备、节点、格槽按编译后的连续数组索引。
-- 单台设备/环境发射的设备相关参数（端口、槽位数、功率、覆盖、维持配方）都在编译期从目录读取，Tick 热路径不再查字符串键。
+- 单台设备/环境发射的设备相关参数（端口、槽位数、功率、覆盖、维持配方）都在编译期从目录读取，Tick 热路径不查字符串键。
 - `Dump` 输出/规划报表都以强类型 ID 序列化为 `snake_case` 字符串；前端通过 `web/src/generated/` 建立 ID → 名称/图标/端口/配方的映射。
 
 ---
@@ -165,7 +167,7 @@
 | :--- | :--- |
 | `items.json` | `ItemDef` 数组 |
 | `buildings.json` | `BuildingDef` 数组（含模式、功率、角色、端口、范围） |
-| `recipes.json` | `RecipeDef` 数组（含建筑兼容、周期、输入输出、激活消耗、环境、随机分支） |
+| `recipes.json` | `RecipeDef` 数组（含建筑兼容、周期、输入、加权产出结果、激活消耗、环境） |
 | `priorities.json` | 默认配方优先级数组（每项为物品与其候选配方顺序） |
 | `regions.json` | 地区定义数组（含基地与配额） |
 | `transport.json` | `{ belt_capacity_per_min, pipe_capacity_per_min }` |

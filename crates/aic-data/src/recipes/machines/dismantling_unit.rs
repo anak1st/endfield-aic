@@ -2,6 +2,7 @@ use crate::buildings::{BuildingId, BuildingMode};
 use crate::common::{GameVersion, ItemAmount};
 use crate::items::ItemId;
 use crate::recipes::{RecipeBuildings, RecipeDef, RecipeId, RecipeKind};
+use crate::recipes::{RecipeOutcome, RecipeOutput};
 
 /// 拆解机配方：拆解当前保留的 4 种溶液瓶，回收空瓶与溶液。
 pub const RECIPES: &[RecipeDef] = &[
@@ -17,18 +18,21 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::FerriumBottleJincao,
             amount: 1.0,
         }],
-        outputs: &[
-            ItemAmount {
-                item: ItemId::FerriumBottle,
-                amount: 1.0,
-            },
-            ItemAmount {
-                item: ItemId::JincaoSolution,
-                amount: 1.0,
-            },
-        ],
-        primary_output: Some(ItemId::FerriumBottle),
-        output_branches: &[],
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[
+                RecipeOutput {
+                    item: ItemId::FerriumBottle,
+                    amount: 1.0,
+                    primary: true,
+                },
+                RecipeOutput {
+                    item: ItemId::JincaoSolution,
+                    amount: 1.0,
+                    primary: false,
+                },
+            ],
+        }],
         activation_inputs: &[],
         environment: None,
     },
@@ -44,18 +48,21 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::FerriumBottleYazhen,
             amount: 1.0,
         }],
-        outputs: &[
-            ItemAmount {
-                item: ItemId::FerriumBottle,
-                amount: 1.0,
-            },
-            ItemAmount {
-                item: ItemId::YazhenSolution,
-                amount: 1.0,
-            },
-        ],
-        primary_output: Some(ItemId::FerriumBottle),
-        output_branches: &[],
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[
+                RecipeOutput {
+                    item: ItemId::FerriumBottle,
+                    amount: 1.0,
+                    primary: true,
+                },
+                RecipeOutput {
+                    item: ItemId::YazhenSolution,
+                    amount: 1.0,
+                    primary: false,
+                },
+            ],
+        }],
         activation_inputs: &[],
         environment: None,
     },
@@ -71,18 +78,21 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumBottleJincao,
             amount: 1.0,
         }],
-        outputs: &[
-            ItemAmount {
-                item: ItemId::CupriumBottle,
-                amount: 1.0,
-            },
-            ItemAmount {
-                item: ItemId::JincaoSolution,
-                amount: 1.0,
-            },
-        ],
-        primary_output: Some(ItemId::CupriumBottle),
-        output_branches: &[],
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[
+                RecipeOutput {
+                    item: ItemId::CupriumBottle,
+                    amount: 1.0,
+                    primary: true,
+                },
+                RecipeOutput {
+                    item: ItemId::JincaoSolution,
+                    amount: 1.0,
+                    primary: false,
+                },
+            ],
+        }],
         activation_inputs: &[],
         environment: None,
     },
@@ -98,18 +108,21 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CupriumBottleYazhen,
             amount: 1.0,
         }],
-        outputs: &[
-            ItemAmount {
-                item: ItemId::CupriumBottle,
-                amount: 1.0,
-            },
-            ItemAmount {
-                item: ItemId::YazhenSolution,
-                amount: 1.0,
-            },
-        ],
-        primary_output: Some(ItemId::CupriumBottle),
-        output_branches: &[],
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[
+                RecipeOutput {
+                    item: ItemId::CupriumBottle,
+                    amount: 1.0,
+                    primary: true,
+                },
+                RecipeOutput {
+                    item: ItemId::YazhenSolution,
+                    amount: 1.0,
+                    primary: false,
+                },
+            ],
+        }],
         activation_inputs: &[],
         environment: None,
     },

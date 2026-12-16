@@ -19,8 +19,6 @@ pub const RECIPES: &[RecipeDef] = &[RecipeDef {
         amount: 30.0,
     }],
     outputs: &[],
-    primary_output: None,
-    output_branches: &[],
     activation_inputs: &[],
     environment: None,
 }];

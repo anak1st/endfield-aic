@@ -9,8 +9,10 @@ import {
   cyclesPerMin,
   formationPhaseLabel,
   formationPhaseOf,
+  formatChance,
   recipeEnvironmentEmissionLabel,
   recipeKindLabel,
+  recipeOutputViews,
   recipePowerW,
 } from '@/domain/recipes';
 import type { BuildingDef, ItemDef, RecipeDef } from '@/domain/types';
@@ -99,6 +101,7 @@ export function RecipeCardGrid({
         const hasInputs =
           recipe.inputs.length > 0 || recipe.activation_inputs.length > 0;
         const cycles = formatPerMin(cyclesPerMin(recipe));
+        const outputs = recipeOutputViews(recipe);
 
         return (
           <button
@@ -169,13 +172,13 @@ export function RecipeCardGrid({
               <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
 
               <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-                {recipe.outputs.length > 0 ? (
-                  recipe.outputs.map((output) => (
+                {outputs.length > 0 ? (
+                  outputs.map((output, index) => (
                     <RecipeItemThumb
-                      key={`out-${output.item}`}
+                      key={`out-${output.item}-${index}`}
                       itemId={output.item}
                       item={itemMap.get(output.item)}
-                      badgeText={`×${formatAmount(output.amount)}`}
+                      badgeText={`×${formatAmount(output.amount)}${output.chance !== null ? ` · ${formatChance(output.chance)}` : ''}`}
                       tone="output"
                     />
                   ))

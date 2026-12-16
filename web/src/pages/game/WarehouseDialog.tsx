@@ -45,7 +45,7 @@ export function WarehouseDialog() {
   const filteredItems = useMemo(() => {
     const q = query.trim().toLowerCase();
     return ITEMS.filter((item) => {
-      if (typeof item.form === 'string') return false;
+      if (item.matter !== 'solid') return false;
       if (category !== 'all' && item.category !== category) return false;
       const count = warehouse[item.id] ?? 0;
       if (nonZeroOnly && count <= 0) return false;

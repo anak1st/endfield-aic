@@ -62,11 +62,11 @@ aic-data ──▶ aic-sim ──▶ aic-blueprint ──▶ aic-game ──▶ 
 
 ### `aic-game`（本地游戏运行时）
 
-- `saves`：三层存档的模型 `SaveSlotMeta`/`SnapshotMeta`/`SnapshotDraft`、原子读写器 `SaveStore`。
+- `saves`：存档槽与多文件存档的模型 `SaveSlotMeta`/`SnapshotMeta`/`SnapshotDraft`、读写器 `SaveStore`。
 - `history`：`RegionHistory` 三档生产历史与逐拍采样器 `HistoryTracker`。
 - `session`：`GameSessionManager`、后台 2Hz 驱动循环、`SimFrame`/`DeviceRuntimeDetail` 投影、WebSocket 消息与内部信号。
 - `library`：蓝图目录指纹缓存 `BlueprintCache`、单图隔离摘要、蓝图种子存档读取。
-- `runtime`：`GameRuntime` 生命周期门面，持有存储、会话、缓存与生命周期锁，负责保存/读档/重命名/删除/关闭等跨层事务。
+- `runtime`：`GameRuntime` 门面，持有存储、会话与缓存；通过唯一的存档操作名额串行化保存/读档/重命名/删除/关闭等操作。
 
 ### `aic-server`（传输壳）
 
@@ -157,22 +157,22 @@ HTTP POST /api/plan 或 CLI plan
 手动保存 POST /api/session/save
 → GameRuntime::save_active_session
 → capture_state 复制当前全部地区 RegionSave + 历史
-→ SaveStore::append_snapshot 写快照目录并更新槽位最新指针
-→ mark_saved 校验当前会话并推进 saved_rev
-→ 返回新快照元信息与会话版本
+→ SaveStore::append_snapshot 写快照目录与槽位元信息
+→ 返回 session_id、槽位与新存档元信息
 
 自动存档
-→ 后台驱动累计非暂停时长到 600s → 同样 append_snapshot → AutoSaved 广播
+→ 会话加载时启动的计时器每 600s 真实时间触发（暂停也计时）→ 尝试占用唯一存档操作名额 → 同样 append_snapshot → AutoSaved 广播
 
 读档 POST /api/session/load
+→ 先确定目标；有活跃会话时先保存「切换前保存」
 → SaveStore::load 读目标快照全部地区与历史
 → load_from_snapshot 重建各地区 SimWorld、恢复历史
-→ 新建 session_id，state_rev/saved_rev 归零
+→ 新建 session_id，启动新的自动存档计时器
 ```
 
 ### 5. 本地文件写入
 
-- 存档写入由 `SaveStore` 自己的进程内 `write_lock` 串行化。
+- 存档读取与修改由 `GameRuntime` 的唯一存档操作名额串行化；`SaveStore` 自己不加锁。
 - JSON 文件通过 `aic_sim::atomic_write_string` 写入：同目录隐藏临时文件 → `sync_all` → 原子重命名。
 - 蓝图用户文件同样经过 `atomic_write_string`；内置蓝图只读。
 
@@ -183,10 +183,8 @@ HTTP POST /api/plan 或 CLI plan
 | 状态/动作 | 保护方式 | 权威所在 |
 | :--- | :--- | :--- |
 | 活跃会话、视图、连接代次、驱动标志 | `std::sync::Mutex<SessionHost>` | `GameSessionManager` |
-| 会话实例身份、加载/删除/重命名等生命周期 | `tokio::sync::Mutex<lifecycle_lock>` | `GameRuntime` |
-| 存档目录、快照与槽位文件 | 进程内 `write_lock`；读操作不加锁；单文件原子替换 | `SaveStore` |
+| 存档生命周期操作（列表/详情/创建/读档/保存/改名/删除/关闭）与手动 step、改总仓 | 一把共享 `archive_busy` 忙门；占用期间暂停 tick；忙碌时手动请求被拒绝、自动存档跳过本轮 | `GameSessionManager` / `GameRuntime` |
 | 蓝图目录列表缓存 | `RwLock<HashMap<...>>` + 目录指纹 | `BlueprintCache` |
-| `state_rev`/`saved_rev`/`dirty` | 由服务端维护并随帧与保存回执下发 | `GameSessionManager` |
 | 布局展开、选中、相机、图层 | 前端内存 | `web/src/store/*` |
 
 软件定位是**单人单会话本地工具**：同一时刻至多一个活跃会话、一条活跃 WebSocket 连接；新的 WS 连接会接管旧连接并向旧连接发送 `4001 (superseded)`。多进程同时操作同一数据目录不在保护范围内。
@@ -200,7 +198,7 @@ HTTP POST /api/plan 或 CLI plan
 | 静态定义 | 物品、建筑、配方、地区、优先级、物流速率常量 | `crates/aic-data` 源码 | `aic-cli data export` 生成 `web/src/generated/*.json`，构建时打包 |
 | 用户蓝图 | 用户自建蓝图 JSON | `<data_dir>/blueprints/user/<id>.json` | 蓝图 HTTP 接口 |
 | 内置蓝图 | 随仓库携带的蓝图 | 仓库 `blueprints/builtin/`；桌面包随包资源；运行数据目录副本 | 蓝图 HTTP 接口 |
-| 游戏存档 | 三层保存点与历史 | `<data_dir>/saves/` | 存档 HTTP 接口与会话接口 |
+| 游戏存档 | 存档槽、历史与保存内容 | `<data_dir>/saves/` | 存档 HTTP 接口与会话接口 |
 | 计算结果 | 规划结果、校验报告、实时帧与单机详情 | `aic-planner`/`aic-sim`/`aic-game` 进程内存 | HTTP 响应或 WebSocket |
 | 界面状态 | 路由、选中的实体、弹窗栈、相机、图层、检查状态 | 浏览器/WebView 内存 | 不离开前端 |
 

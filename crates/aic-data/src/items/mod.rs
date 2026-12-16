@@ -17,8 +17,7 @@ pub(crate) use presets::{
     FUEL_BATTERY_WULING_LC, FUEL_BATTERY_WULING_SC, FUEL_ORIGINIUM_ORE,
 };
 pub use schema::{
-    BELT_CAPACITY_PER_MIN, FuelSpec, ItemCategory, ItemDef, ItemForm, ItemMatter,
-    PIPE_CAPACITY_PER_MIN,
+    BELT_CAPACITY_PER_MIN, FuelSpec, ItemCategory, ItemDef, ItemMatter, PIPE_CAPACITY_PER_MIN,
 };
 
 /// 按官方物品分类顺序汇总的全量物品分组表。

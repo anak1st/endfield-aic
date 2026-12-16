@@ -18,10 +18,6 @@ function makeSnapshot(): SessionSnapshot {
     session_id: 'sess-test',
     save_id: 'save-1',
     save_name: '测试存档',
-    latest_snapshot_id: 'snap-1',
-    dirty: false,
-    state_rev: 0,
-    saved_rev: 0,
     layout_rev: 1,
     default_region: 'valley_iv',
     default_zone: 'hub',
@@ -60,9 +56,6 @@ function makeFrame(overrides: Partial<SimFrame> = {}): SimFrame {
     tick: 24,
     world_secs: 12,
     layout_rev: 1,
-    state_rev: 14,
-    saved_rev: 0,
-    dirty: true,
     paused: false,
     speed: 2,
     region: 'valley_iv',
@@ -143,58 +136,9 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
     expect(simFrameBuffer.cellItems).toHaveLength(0);
   });
 
-  it('未保存状态严格遵循服务端权威 state_rev / saved_rev / dirty，不再由 tick 推算', () => {
+  it('结束游戏请求失败时不置 appExited 并保留会话', async () => {
     const store = useGameStore.getState();
     store.applyServerMessage({ type: 'snapshot', ...makeSnapshot() });
-
-    // 即便 tick 大于加载时的 session.tick，若服务端声明 dirty=false（已保存至当前版本），前端也保持未脏
-    store.applyServerMessage({
-      type: 'frame',
-      ...makeFrame({ tick: 50, state_rev: 5, saved_rev: 5, dirty: false }),
-    });
-    expect(useGameStore.getState().dirty).toBe(false);
-    expect(useGameStore.getState().stateRev).toBe(5);
-    expect(useGameStore.getState().savedRev).toBe(5);
-
-    // 暂停态修改仓库（tick 未变但 state_rev 递增）应正确反映 dirty=true
-    store.applyServerMessage({
-      type: 'frame',
-      ...makeFrame({ tick: 50, state_rev: 6, saved_rev: 5, dirty: true }),
-    });
-    expect(useGameStore.getState().dirty).toBe(true);
-
-    // 不匹配的 save_id 的 auto_saved 不得清除当前会话 dirty
-    store.applyServerMessage({
-      type: 'auto_saved',
-      save_id: 'other-save',
-      snapshot_id: 'snap-other',
-      tick: 50,
-      saved_rev: 6,
-      dirty: false,
-    });
-    expect(useGameStore.getState().dirty).toBe(true);
-
-    // 匹配 save_id 的 auto_saved 正确同步 saved_rev 与 dirty
-    store.applyServerMessage({
-      type: 'auto_saved',
-      save_id: 'save-1',
-      snapshot_id: 'snap-auto-2',
-      tick: 50,
-      saved_rev: 6,
-      dirty: false,
-    });
-    expect(useGameStore.getState().dirty).toBe(false);
-    expect(useGameStore.getState().savedRev).toBe(6);
-  });
-
-  it('保存并结束在保存失败时中止退出，保留会话且不置 appExited', async () => {
-    const store = useGameStore.getState();
-    store.applyServerMessage({ type: 'snapshot', ...makeSnapshot() });
-    store.applyServerMessage({
-      type: 'frame',
-      ...makeFrame({ state_rev: 3, saved_rev: 0, dirty: true }),
-    });
-
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
@@ -205,7 +149,7 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
       ),
     );
 
-    const exited = await useGameStore.getState().quitApp({ saveFirst: true });
+    const exited = await useGameStore.getState().quitApp();
     expect(exited).toBe(false);
     const state = useGameStore.getState();
     expect(state.appExited).toBe(false);
@@ -341,16 +285,12 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
     // 发起保存 A（尚未返回）
     const inflight = useGameStore.getState().saveCurrent({ label: '保存A' });
 
-    // 保存途中已切换到会话 B（save-2，且存在未保存修改）
+    // 保存途中已切换到会话 B（save-2）
     const snapB: SessionSnapshot = {
       ...makeSnapshot(),
       session_id: 'sess-b',
       save_id: 'save-2',
       save_name: '存档 B',
-      latest_snapshot_id: 'snap-b-1',
-      state_rev: 9,
-      saved_rev: 0,
-      dirty: true,
     };
     useGameStore.getState().applyServerMessage({ type: 'snapshot', ...snapB });
 
@@ -365,7 +305,6 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
             name: '测试存档',
             created_at_ms: 1,
             updated_at_ms: 2,
-            latest_snapshot_id: 'snap-a-2',
           },
           snapshot: {
             version: 2,
@@ -378,22 +317,16 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
             active_zones: { valley_iv: 'hub' },
             regions: {},
           },
-          became_latest: true,
-          state_rev: 3,
-          saved_rev: 3,
-          dirty: false,
         }),
         { status: 200, headers: { 'content-type': 'application/json' } },
       ),
     );
     await inflight;
 
-    // 当前活跃会话必须仍保持为 B，且 dirty 仍为 true
+    // 当前活跃会话必须仍保持为 B。
     const current = useGameStore.getState();
     expect(current.session?.session_id).toBe('sess-b');
     expect(current.session?.save_id).toBe('save-2');
     expect(current.session?.save_name).toBe('存档 B');
-    expect(current.session?.latest_snapshot_id).toBe('snap-b-1');
-    expect(current.dirty).toBe(true);
   });
 });

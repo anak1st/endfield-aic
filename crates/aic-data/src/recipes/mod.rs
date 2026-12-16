@@ -19,7 +19,7 @@ pub use id::RecipeId;
 pub use machines::RECIPE_GROUPS;
 pub use priorities::DEFAULT_PRIORITIES;
 pub use schema::{
-    EnvironmentEmission, EnvironmentKind, EnvironmentRequirement, FormationPhase,
-    FormationPhaseRule, GasKind, OutputBranch, PriorityRule, RecipeBuildings, RecipeDef,
-    RecipeKind,
+    ACTIVATION_RATE_MAX_PER_MIN, ACTIVATION_RATE_MIN_PER_MIN, EnvironmentEmission, EnvironmentKind,
+    EnvironmentRequirement, FormationPhase, FormationPhaseRule, GasKind, PriorityRule,
+    RecipeBuildings, RecipeDef, RecipeKind, RecipeOutcome, RecipeOutput,
 };

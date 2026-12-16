@@ -5,6 +5,7 @@ use crate::recipes::{
     EnvironmentRequirement, FormationPhase, RecipeBuildings, RecipeDef, RecipeId, RecipeKind,
     formation_rule,
 };
+use crate::recipes::{RecipeOutcome, RecipeOutput};
 
 /// 明/晦/衡阵列直穿转化配方。
 ///
@@ -26,17 +27,23 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         outputs: &[
-            ItemAmount {
-                item: ItemId::Luminarite,
-                amount: formation_rule(FormationPhase::Light).conversion_ratio(1),
+            RecipeOutcome {
+                weight: 20,
+                outputs: &[RecipeOutput {
+                    item: ItemId::Luminarite,
+                    amount: 1.0,
+                    primary: true,
+                }],
             },
-            ItemAmount {
-                item: ItemId::Xiranite,
-                amount: formation_rule(FormationPhase::Light).return_ratio(1),
+            RecipeOutcome {
+                weight: 80,
+                outputs: &[RecipeOutput {
+                    item: ItemId::Xiranite,
+                    amount: 1.0,
+                    primary: false,
+                }],
             },
         ],
-        primary_output: Some(ItemId::Luminarite),
-        output_branches: &[],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: FormationPhase::Light.environment_kind(),
@@ -58,17 +65,23 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         outputs: &[
-            ItemAmount {
-                item: ItemId::Luminarite,
-                amount: formation_rule(FormationPhase::Light).conversion_ratio(2),
+            RecipeOutcome {
+                weight: 40,
+                outputs: &[RecipeOutput {
+                    item: ItemId::Luminarite,
+                    amount: 1.0,
+                    primary: true,
+                }],
             },
-            ItemAmount {
-                item: ItemId::Xiranite,
-                amount: formation_rule(FormationPhase::Light).return_ratio(2),
+            RecipeOutcome {
+                weight: 60,
+                outputs: &[RecipeOutput {
+                    item: ItemId::Xiranite,
+                    amount: 1.0,
+                    primary: false,
+                }],
             },
         ],
-        primary_output: Some(ItemId::Luminarite),
-        output_branches: &[],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: FormationPhase::Light.environment_kind(),
@@ -90,17 +103,23 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         outputs: &[
-            ItemAmount {
-                item: ItemId::Luminarite,
-                amount: formation_rule(FormationPhase::Light).conversion_ratio(3),
+            RecipeOutcome {
+                weight: 60,
+                outputs: &[RecipeOutput {
+                    item: ItemId::Luminarite,
+                    amount: 1.0,
+                    primary: true,
+                }],
             },
-            ItemAmount {
-                item: ItemId::Xiranite,
-                amount: formation_rule(FormationPhase::Light).return_ratio(3),
+            RecipeOutcome {
+                weight: 40,
+                outputs: &[RecipeOutput {
+                    item: ItemId::Xiranite,
+                    amount: 1.0,
+                    primary: false,
+                }],
             },
         ],
-        primary_output: Some(ItemId::Luminarite),
-        output_branches: &[],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: FormationPhase::Light.environment_kind(),
@@ -121,12 +140,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Xiranite,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::Luminarite,
-            amount: formation_rule(FormationPhase::Light).conversion_ratio(4),
+        outputs: &[RecipeOutcome {
+            weight: 100,
+            outputs: &[RecipeOutput {
+                item: ItemId::Luminarite,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: Some(ItemId::Luminarite),
-        output_branches: &[],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: FormationPhase::Light.environment_kind(),
@@ -148,17 +169,23 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         outputs: &[
-            ItemAmount {
-                item: ItemId::Turbidarite,
-                amount: formation_rule(FormationPhase::Dark).conversion_ratio(1),
+            RecipeOutcome {
+                weight: 20,
+                outputs: &[RecipeOutput {
+                    item: ItemId::Turbidarite,
+                    amount: 1.0,
+                    primary: true,
+                }],
             },
-            ItemAmount {
-                item: ItemId::Xiranite,
-                amount: formation_rule(FormationPhase::Dark).return_ratio(1),
+            RecipeOutcome {
+                weight: 80,
+                outputs: &[RecipeOutput {
+                    item: ItemId::Xiranite,
+                    amount: 1.0,
+                    primary: false,
+                }],
             },
         ],
-        primary_output: Some(ItemId::Turbidarite),
-        output_branches: &[],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: FormationPhase::Dark.environment_kind(),
@@ -180,17 +207,23 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         outputs: &[
-            ItemAmount {
-                item: ItemId::Turbidarite,
-                amount: formation_rule(FormationPhase::Dark).conversion_ratio(2),
+            RecipeOutcome {
+                weight: 40,
+                outputs: &[RecipeOutput {
+                    item: ItemId::Turbidarite,
+                    amount: 1.0,
+                    primary: true,
+                }],
             },
-            ItemAmount {
-                item: ItemId::Xiranite,
-                amount: formation_rule(FormationPhase::Dark).return_ratio(2),
+            RecipeOutcome {
+                weight: 60,
+                outputs: &[RecipeOutput {
+                    item: ItemId::Xiranite,
+                    amount: 1.0,
+                    primary: false,
+                }],
             },
         ],
-        primary_output: Some(ItemId::Turbidarite),
-        output_branches: &[],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: FormationPhase::Dark.environment_kind(),
@@ -212,17 +245,23 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         outputs: &[
-            ItemAmount {
-                item: ItemId::Turbidarite,
-                amount: formation_rule(FormationPhase::Dark).conversion_ratio(3),
+            RecipeOutcome {
+                weight: 60,
+                outputs: &[RecipeOutput {
+                    item: ItemId::Turbidarite,
+                    amount: 1.0,
+                    primary: true,
+                }],
             },
-            ItemAmount {
-                item: ItemId::Xiranite,
-                amount: formation_rule(FormationPhase::Dark).return_ratio(3),
+            RecipeOutcome {
+                weight: 40,
+                outputs: &[RecipeOutput {
+                    item: ItemId::Xiranite,
+                    amount: 1.0,
+                    primary: false,
+                }],
             },
         ],
-        primary_output: Some(ItemId::Turbidarite),
-        output_branches: &[],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: FormationPhase::Dark.environment_kind(),
@@ -243,12 +282,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Xiranite,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::Turbidarite,
-            amount: formation_rule(FormationPhase::Dark).conversion_ratio(4),
+        outputs: &[RecipeOutcome {
+            weight: 100,
+            outputs: &[RecipeOutput {
+                item: ItemId::Turbidarite,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: Some(ItemId::Turbidarite),
-        output_branches: &[],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: FormationPhase::Dark.environment_kind(),
@@ -270,17 +311,23 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         outputs: &[
-            ItemAmount {
-                item: ItemId::Equiranite,
-                amount: formation_rule(FormationPhase::Equilibrium).conversion_ratio(1),
+            RecipeOutcome {
+                weight: 40,
+                outputs: &[RecipeOutput {
+                    item: ItemId::Equiranite,
+                    amount: 1.0,
+                    primary: true,
+                }],
             },
-            ItemAmount {
-                item: ItemId::Xiranite,
-                amount: formation_rule(FormationPhase::Equilibrium).return_ratio(1),
+            RecipeOutcome {
+                weight: 60,
+                outputs: &[RecipeOutput {
+                    item: ItemId::Xiranite,
+                    amount: 1.0,
+                    primary: false,
+                }],
             },
         ],
-        primary_output: Some(ItemId::Equiranite),
-        output_branches: &[],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: FormationPhase::Equilibrium.environment_kind(),
@@ -302,17 +349,23 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         outputs: &[
-            ItemAmount {
-                item: ItemId::Equiranite,
-                amount: formation_rule(FormationPhase::Equilibrium).conversion_ratio(2),
+            RecipeOutcome {
+                weight: 80,
+                outputs: &[RecipeOutput {
+                    item: ItemId::Equiranite,
+                    amount: 1.0,
+                    primary: true,
+                }],
             },
-            ItemAmount {
-                item: ItemId::Xiranite,
-                amount: formation_rule(FormationPhase::Equilibrium).return_ratio(2),
+            RecipeOutcome {
+                weight: 20,
+                outputs: &[RecipeOutput {
+                    item: ItemId::Xiranite,
+                    amount: 1.0,
+                    primary: false,
+                }],
             },
         ],
-        primary_output: Some(ItemId::Equiranite),
-        output_branches: &[],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: FormationPhase::Equilibrium.environment_kind(),
@@ -334,17 +387,23 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         outputs: &[
-            ItemAmount {
-                item: ItemId::CupriumLumin,
-                amount: formation_rule(FormationPhase::Light).conversion_ratio(1),
+            RecipeOutcome {
+                weight: 20,
+                outputs: &[RecipeOutput {
+                    item: ItemId::CupriumLumin,
+                    amount: 1.0,
+                    primary: true,
+                }],
             },
-            ItemAmount {
-                item: ItemId::Cuprium,
-                amount: formation_rule(FormationPhase::Light).return_ratio(1),
+            RecipeOutcome {
+                weight: 80,
+                outputs: &[RecipeOutput {
+                    item: ItemId::Cuprium,
+                    amount: 1.0,
+                    primary: false,
+                }],
             },
         ],
-        primary_output: Some(ItemId::CupriumLumin),
-        output_branches: &[],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: FormationPhase::Light.environment_kind(),
@@ -366,17 +425,23 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         outputs: &[
-            ItemAmount {
-                item: ItemId::CupriumLumin,
-                amount: formation_rule(FormationPhase::Light).conversion_ratio(2),
+            RecipeOutcome {
+                weight: 40,
+                outputs: &[RecipeOutput {
+                    item: ItemId::CupriumLumin,
+                    amount: 1.0,
+                    primary: true,
+                }],
             },
-            ItemAmount {
-                item: ItemId::Cuprium,
-                amount: formation_rule(FormationPhase::Light).return_ratio(2),
+            RecipeOutcome {
+                weight: 60,
+                outputs: &[RecipeOutput {
+                    item: ItemId::Cuprium,
+                    amount: 1.0,
+                    primary: false,
+                }],
             },
         ],
-        primary_output: Some(ItemId::CupriumLumin),
-        output_branches: &[],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: FormationPhase::Light.environment_kind(),
@@ -398,17 +463,23 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         outputs: &[
-            ItemAmount {
-                item: ItemId::CupriumLumin,
-                amount: formation_rule(FormationPhase::Light).conversion_ratio(3),
+            RecipeOutcome {
+                weight: 60,
+                outputs: &[RecipeOutput {
+                    item: ItemId::CupriumLumin,
+                    amount: 1.0,
+                    primary: true,
+                }],
             },
-            ItemAmount {
-                item: ItemId::Cuprium,
-                amount: formation_rule(FormationPhase::Light).return_ratio(3),
+            RecipeOutcome {
+                weight: 40,
+                outputs: &[RecipeOutput {
+                    item: ItemId::Cuprium,
+                    amount: 1.0,
+                    primary: false,
+                }],
             },
         ],
-        primary_output: Some(ItemId::CupriumLumin),
-        output_branches: &[],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: FormationPhase::Light.environment_kind(),
@@ -429,12 +500,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Cuprium,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::CupriumLumin,
-            amount: formation_rule(FormationPhase::Light).conversion_ratio(4),
+        outputs: &[RecipeOutcome {
+            weight: 100,
+            outputs: &[RecipeOutput {
+                item: ItemId::CupriumLumin,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: Some(ItemId::CupriumLumin),
-        output_branches: &[],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: FormationPhase::Light.environment_kind(),
@@ -456,17 +529,23 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         outputs: &[
-            ItemAmount {
-                item: ItemId::CupriumTurbid,
-                amount: formation_rule(FormationPhase::Dark).conversion_ratio(1),
+            RecipeOutcome {
+                weight: 20,
+                outputs: &[RecipeOutput {
+                    item: ItemId::CupriumTurbid,
+                    amount: 1.0,
+                    primary: true,
+                }],
             },
-            ItemAmount {
-                item: ItemId::Cuprium,
-                amount: formation_rule(FormationPhase::Dark).return_ratio(1),
+            RecipeOutcome {
+                weight: 80,
+                outputs: &[RecipeOutput {
+                    item: ItemId::Cuprium,
+                    amount: 1.0,
+                    primary: false,
+                }],
             },
         ],
-        primary_output: Some(ItemId::CupriumTurbid),
-        output_branches: &[],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: FormationPhase::Dark.environment_kind(),
@@ -488,17 +567,23 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         outputs: &[
-            ItemAmount {
-                item: ItemId::CupriumTurbid,
-                amount: formation_rule(FormationPhase::Dark).conversion_ratio(2),
+            RecipeOutcome {
+                weight: 40,
+                outputs: &[RecipeOutput {
+                    item: ItemId::CupriumTurbid,
+                    amount: 1.0,
+                    primary: true,
+                }],
             },
-            ItemAmount {
-                item: ItemId::Cuprium,
-                amount: formation_rule(FormationPhase::Dark).return_ratio(2),
+            RecipeOutcome {
+                weight: 60,
+                outputs: &[RecipeOutput {
+                    item: ItemId::Cuprium,
+                    amount: 1.0,
+                    primary: false,
+                }],
             },
         ],
-        primary_output: Some(ItemId::CupriumTurbid),
-        output_branches: &[],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: FormationPhase::Dark.environment_kind(),
@@ -520,17 +605,23 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         outputs: &[
-            ItemAmount {
-                item: ItemId::CupriumTurbid,
-                amount: formation_rule(FormationPhase::Dark).conversion_ratio(3),
+            RecipeOutcome {
+                weight: 60,
+                outputs: &[RecipeOutput {
+                    item: ItemId::CupriumTurbid,
+                    amount: 1.0,
+                    primary: true,
+                }],
             },
-            ItemAmount {
-                item: ItemId::Cuprium,
-                amount: formation_rule(FormationPhase::Dark).return_ratio(3),
+            RecipeOutcome {
+                weight: 40,
+                outputs: &[RecipeOutput {
+                    item: ItemId::Cuprium,
+                    amount: 1.0,
+                    primary: false,
+                }],
             },
         ],
-        primary_output: Some(ItemId::CupriumTurbid),
-        output_branches: &[],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: FormationPhase::Dark.environment_kind(),
@@ -551,12 +642,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Cuprium,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::CupriumTurbid,
-            amount: formation_rule(FormationPhase::Dark).conversion_ratio(4),
+        outputs: &[RecipeOutcome {
+            weight: 100,
+            outputs: &[RecipeOutput {
+                item: ItemId::CupriumTurbid,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: Some(ItemId::CupriumTurbid),
-        output_branches: &[],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: FormationPhase::Dark.environment_kind(),
@@ -578,17 +671,23 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         outputs: &[
-            ItemAmount {
-                item: ItemId::Equprium,
-                amount: formation_rule(FormationPhase::Equilibrium).conversion_ratio(1),
+            RecipeOutcome {
+                weight: 40,
+                outputs: &[RecipeOutput {
+                    item: ItemId::Equprium,
+                    amount: 1.0,
+                    primary: true,
+                }],
             },
-            ItemAmount {
-                item: ItemId::Cuprium,
-                amount: formation_rule(FormationPhase::Equilibrium).return_ratio(1),
+            RecipeOutcome {
+                weight: 60,
+                outputs: &[RecipeOutput {
+                    item: ItemId::Cuprium,
+                    amount: 1.0,
+                    primary: false,
+                }],
             },
         ],
-        primary_output: Some(ItemId::Equprium),
-        output_branches: &[],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: FormationPhase::Equilibrium.environment_kind(),
@@ -610,17 +709,23 @@ pub const RECIPES: &[RecipeDef] = &[
             amount: 1.0,
         }],
         outputs: &[
-            ItemAmount {
-                item: ItemId::Equprium,
-                amount: formation_rule(FormationPhase::Equilibrium).conversion_ratio(2),
+            RecipeOutcome {
+                weight: 80,
+                outputs: &[RecipeOutput {
+                    item: ItemId::Equprium,
+                    amount: 1.0,
+                    primary: true,
+                }],
             },
-            ItemAmount {
-                item: ItemId::Cuprium,
-                amount: formation_rule(FormationPhase::Equilibrium).return_ratio(2),
+            RecipeOutcome {
+                weight: 20,
+                outputs: &[RecipeOutput {
+                    item: ItemId::Cuprium,
+                    amount: 1.0,
+                    primary: false,
+                }],
             },
         ],
-        primary_output: Some(ItemId::Equprium),
-        output_branches: &[],
         activation_inputs: &[],
         environment: Some(EnvironmentRequirement {
             kind: FormationPhase::Equilibrium.environment_kind(),

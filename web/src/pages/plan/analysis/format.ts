@@ -32,9 +32,9 @@ export function formatLogisticsLines(
 }
 
 export function itemMatterOf(itemId: string): PlanItemMatter {
-  const form = ITEM_MAP.get(itemId)?.form;
-  if (form === 'liquid') return 'liquid';
-  if (form === 'gas') return 'gas';
+  const matter = ITEM_MAP.get(itemId)?.matter;
+  if (matter === 'liquid') return 'liquid';
+  if (matter === 'gas') return 'gas';
   return 'solid';
 }
 

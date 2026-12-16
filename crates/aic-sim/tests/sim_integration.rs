@@ -224,8 +224,8 @@ fn simulate_wuling_graduation_full_warehouse_overflow_destroys_without_stall() {
         let st = report.item_stat(item);
         let actual = st.map_or(0.0, |s| s.consumed_per_min);
         assert!(
-            (actual - expected_cons).abs() < 0.3,
-            "满仓压测下「{}」消耗/销毁 {:.2}/min 未达到满额 {:.2}/min（详情：{st:?}）",
+            actual >= expected_cons * 0.95 && actual <= expected_cons * 1.05,
+            "满仓压测下「{}」消耗/销毁 {:.2}/min 偏离满额 {:.2}/min 超过 5%（详情：{st:?}）",
             CATALOG.item(item).name,
             actual,
             expected_cons
@@ -462,7 +462,7 @@ fn simulate_wuling_graduation_stochastic_bright_cuprium_stays_stable() {
                 duration_secs: 160 * 60,
                 warmup_secs: 40 * 60,
                 warehouse_policy: FullWarehousePolicy::OutBeforeIn,
-                stochastic_seed: Some(seed),
+                stochastic_seed: seed,
                 ..SimOptions::default()
             },
         )

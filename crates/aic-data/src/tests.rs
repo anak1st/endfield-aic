@@ -208,7 +208,7 @@ fn formation_rules_cover_all_phases_and_valid_solids() {
         );
         for &(from, to) in rule.conversions {
             assert!(
-                CATALOG.item(from).form.is_solid() && CATALOG.item(to).form.is_solid(),
+                CATALOG.item(from).matter.is_solid() && CATALOG.item(to).matter.is_solid(),
                 "阵列转化 {:?} -> {:?} 必须均为固态物品",
                 from,
                 to
@@ -236,14 +236,29 @@ fn formation_rules_cover_all_phases_and_valid_solids() {
             / usize::from(rule.projection_units_per_layer);
         let source = recipe.inputs[0].item;
         let converted = recipe.primary_output().expect("阵列配方应有主产物");
-        let expected_outputs = if rule.return_ratio(tier) > 0.0 { 2 } else { 1 };
-        assert_eq!(recipe.outputs.len(), expected_outputs);
-        assert_eq!(recipe.outputs[0].item, converted);
-        assert!((recipe.outputs[0].amount - rule.conversion_ratio(tier)).abs() < 1e-9);
-        if expected_outputs == 2 {
-            assert_eq!(recipe.outputs[1].item, source);
-            assert!((recipe.outputs[1].amount - rule.return_ratio(tier)).abs() < 1e-9);
+        let ratio_pct = rule.ratio_pct_for_layers(tier);
+        let expected_outcomes = if ratio_pct < 100 { 2 } else { 1 };
+        assert_eq!(recipe.outputs.len(), expected_outcomes);
+        let converted_outcome = &recipe.outputs[0];
+        assert_eq!(converted_outcome.weight, u32::from(ratio_pct));
+        assert_eq!(converted_outcome.outputs.len(), 1);
+        assert_eq!(converted_outcome.outputs[0].item, converted);
+        assert_eq!(converted_outcome.outputs[0].amount, 1.0);
+        assert!(converted_outcome.outputs[0].primary);
+        if ratio_pct < 100 {
+            let returned_outcome = &recipe.outputs[1];
+            assert_eq!(returned_outcome.weight, 100 - u32::from(ratio_pct));
+            assert_eq!(returned_outcome.outputs.len(), 1);
+            assert_eq!(returned_outcome.outputs[0].item, source);
+            assert_eq!(returned_outcome.outputs[0].amount, 1.0);
+            assert!(!returned_outcome.outputs[0].primary);
         }
+        assert!(
+            (recipe.output_rate_per_min(converted)
+                - rule.conversion_ratio(tier) * recipe.cycles_per_min())
+            .abs()
+                < 1e-9
+        );
         assert!((recipe.duration_secs - f64::from(rule.period_secs)).abs() < 1e-9);
         assert_eq!(rule.convert(source), Some(converted));
     }
@@ -366,9 +381,38 @@ fn all_recipes_are_valid_and_unique() {
             assert!(i.amount > 0.0, "配方 {:?} 存在非正输入量", r.id);
             let _ = CATALOG.item(i.item);
         }
-        for o in r.outputs {
-            assert!(o.amount > 0.0, "配方 {:?} 存在非正输出量", r.id);
-            let _ = CATALOG.item(o.item);
+        let mut primary_items = HashSet::new();
+        for outcome in r.outputs {
+            assert!(
+                outcome.weight > 0,
+                "配方 {:?} 的产出结果权重必须大于 0",
+                r.id
+            );
+            assert!(
+                !outcome.outputs.is_empty(),
+                "配方 {:?} 的产出结果必须包含至少一种产物",
+                r.id
+            );
+            let mut outcome_primary_count = 0;
+            for o in outcome.outputs {
+                assert!(o.amount > 0.0, "配方 {:?} 存在非正输出量", r.id);
+                let _ = CATALOG.item(o.item);
+                if o.primary {
+                    outcome_primary_count += 1;
+                    primary_items.insert(o.item);
+                    assert!(
+                        r.has_primary_output(o.item),
+                        "配方 {:?} 的主产物 {:?} 不在产出列表中",
+                        r.id,
+                        o.item
+                    );
+                }
+            }
+            assert!(
+                outcome_primary_count <= 1,
+                "配方 {:?} 的同一产出结果只能有一条主产物",
+                r.id
+            );
         }
         for m in r.activation_inputs {
             assert!(m.per_min > 0.0, "配方 {:?} 存在非正激活消耗速率", r.id);
@@ -378,41 +422,12 @@ fn all_recipes_are_valid_and_unique() {
             assert!(env.units > 0, "配方 {:?} 环境需求单位数必须大于 0", r.id);
             let _ = environment_domain(env.kind);
         }
-        if let Some(primary) = r.primary_output {
-            assert!(
-                r.outputs.iter().any(|out| out.item == primary),
-                "配方 {:?} 的主产物 {:?} 不在产出列表中",
-                r.id,
-                primary
-            );
-        }
-        if r.outputs.len() > 1 {
-            assert!(
-                r.primary_output.is_some(),
-                "多产物配方 {:?} 必须显式声明主产物",
-                r.id
-            );
-        }
-        for branch in r.output_branches {
-            assert!(
-                branch.weight > 0,
-                "配方 {:?} 的随机分支权重必须大于 0",
-                r.id
-            );
-            assert!(
-                !branch.outputs.is_empty(),
-                "配方 {:?} 的随机分支必须包含至少一种产物",
-                r.id
-            );
-            for output in branch.outputs {
-                assert!(
-                    output.amount > 0.0,
-                    "配方 {:?} 的随机分支存在非正产出量",
-                    r.id
-                );
-                let _ = CATALOG.item(output.item);
-            }
-        }
+        assert_eq!(
+            primary_items.len(),
+            usize::from(!r.outputs.is_empty()),
+            "配方 {:?} 整条配方只允许一个主要产物（有产出时必须声明恰好一个）",
+            r.id
+        );
     }
 }
 
@@ -713,16 +728,16 @@ fn composite_recipes_are_valid_and_unique() {
 /// 校验物品形态、建筑开关/电力特性与阵列叠层查询辅助方法的边界语义。
 #[test]
 fn schema_helper_methods_enforce_domain_invariants() {
-    // 1. 固态物品携带堆叠上限，液/气态返回 None。
+    // 1. 物品只有物态，没有物品级堆叠上限；槽位容量属于设备或容器。
     let solid_def = CATALOG.item(ItemId::OriginiumOre);
     assert_eq!(solid_def.matter(), crate::ItemMatter::Solid);
-    assert_eq!(solid_def.stack(), Some(50));
+    assert!(solid_def.matter.is_solid());
     let liquid_def = CATALOG.item(ItemId::WaterClean);
     assert_eq!(liquid_def.matter(), crate::ItemMatter::Liquid);
-    assert_eq!(liquid_def.stack(), None);
+    assert!(!liquid_def.matter.is_solid());
     let gas_def = CATALOG.item(ItemId::Inergen);
     assert_eq!(gas_def.matter(), crate::ItemMatter::Gas);
-    assert_eq!(gas_def.stack(), None);
+    assert!(!gas_def.matter.is_solid());
 
     // 2. 建筑开关与供电特性：协议核心恒供 200W 且不可关闭；热能池与环境发射器可关闭但不耗电；物流与取存货口不可关闭。
     let core = CATALOG.building(BuildingId::ProtocolCore);
@@ -821,7 +836,7 @@ fn machine_slot_layouts_match_all_mode_recipes() {
                 let mut solid_inputs = HashSet::new();
                 let mut fluid_inputs = HashSet::new();
                 for input in recipe.inputs {
-                    if CATALOG.item(input.item).form.is_solid() {
+                    if CATALOG.item(input.item).matter.is_solid() {
                         solid_inputs.insert(input.item);
                     } else {
                         fluid_inputs.insert(input.item);
@@ -829,11 +844,11 @@ fn machine_slot_layouts_match_all_mode_recipes() {
                 }
                 let mut solid_outputs = HashSet::new();
                 let mut fluid_outputs = HashSet::new();
-                for output in recipe.outputs {
-                    if CATALOG.item(output.item).form.is_solid() {
-                        solid_outputs.insert(output.item);
+                for (output, _) in recipe.expected_outputs() {
+                    if CATALOG.item(output).matter.is_solid() {
+                        solid_outputs.insert(output);
                     } else {
-                        fluid_outputs.insert(output.item);
+                        fluid_outputs.insert(output);
                     }
                 }
                 let counts = [
@@ -944,13 +959,14 @@ fn machinery_compatibility_and_reduced_processing_scope() {
         assert_eq!(recipe.building_mode, Some(BuildingMode::Normal));
         assert_eq!(recipe.duration_secs, 2.0);
         assert_eq!(recipe.inputs.len(), 1);
-        assert_eq!(recipe.outputs.len(), 2);
+        let outputs = &recipe.outputs[0].outputs;
+        assert_eq!(outputs.len(), 2);
         assert!(matches!(
-            recipe.outputs[0].item,
+            outputs[0].item,
             ItemId::FerriumBottle | ItemId::CupriumBottle
         ));
         assert!(matches!(
-            recipe.outputs[1].item,
+            outputs[1].item,
             ItemId::JincaoSolution | ItemId::YazhenSolution
         ));
     }

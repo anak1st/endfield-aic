@@ -2,6 +2,7 @@ use crate::buildings::{BuildingId, BuildingMode};
 use crate::common::{GameVersion, ItemAmount};
 use crate::items::ItemId;
 use crate::recipes::{RecipeBuildings, RecipeDef, RecipeId, RecipeKind};
+use crate::recipes::{RecipeOutcome, RecipeOutput};
 
 /// 精炼炉配方（共 25 条，按先四号谷地、后武陵及版本 v1.0 → v1.7 顺序排列）。
 pub const RECIPES: &[RecipeDef] = &[
@@ -17,12 +18,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::OriginiumOre,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::Origocrust,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::Origocrust,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -38,12 +41,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::OrigocrustPowder,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::Origocrust,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::Origocrust,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -59,12 +64,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::OriginiumPowder,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::OrigocrustPowder,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::OrigocrustPowder,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -80,12 +87,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::OriginiumPowderDense,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::OrigocrustPowderDense,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::OrigocrustPowderDense,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -101,12 +110,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::OrigocrustPowderDense,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::OrigocrustPacked,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::OrigocrustPacked,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -122,12 +133,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::AmethystOre,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::AmethystFiber,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::AmethystFiber,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -143,12 +156,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::AmethystPowder,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::AmethystFiber,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::AmethystFiber,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -164,12 +179,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CrystonPowder,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::CrystonFiber,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CrystonFiber,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -185,12 +202,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::FerriumOre,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::Ferrium,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::Ferrium,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -206,12 +225,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::FerriumPowder,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::Ferrium,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::Ferrium,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -227,12 +248,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::FerriumPowderDense,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::Steel,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::Steel,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -248,12 +271,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Sandleaf,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::Carbon,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::Carbon,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -269,12 +294,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Buckflower,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::Carbon,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::Carbon,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -290,12 +317,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Citrome,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::Carbon,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::Carbon,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -311,12 +340,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Jincao,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::Carbon,
-            amount: 2.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::Carbon,
+                amount: 2.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -332,12 +363,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::Yazhen,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::Carbon,
-            amount: 2.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::Carbon,
+                amount: 2.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -353,12 +386,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::BuckflowerPowder,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::CarbonPowder,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CarbonPowder,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -374,12 +409,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CitromePowder,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::CarbonPowder,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CarbonPowder,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -395,12 +432,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::SandleafPowder,
             amount: 3.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::CarbonPowder,
-            amount: 2.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CarbonPowder,
+                amount: 2.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -416,12 +455,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::JincaoPowder,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::CarbonPowder,
-            amount: 2.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CarbonPowder,
+                amount: 2.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -437,12 +478,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::YazhenPowder,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::CarbonPowder,
-            amount: 2.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CarbonPowder,
+                amount: 2.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -458,12 +501,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::BuckflowerPowderGround,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::CarbonPowderDense,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CarbonPowderDense,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -479,12 +524,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CitromePowderGround,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::CarbonPowderDense,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CarbonPowderDense,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -500,12 +547,14 @@ pub const RECIPES: &[RecipeDef] = &[
             item: ItemId::CarbonPowderDense,
             amount: 1.0,
         }],
-        outputs: &[ItemAmount {
-            item: ItemId::CarbonStabilized,
-            amount: 1.0,
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[RecipeOutput {
+                item: ItemId::CarbonStabilized,
+                amount: 1.0,
+                primary: true,
+            }],
         }],
-        primary_output: None,
-        output_branches: &[],
         activation_inputs: &[],
         environment: None,
     },
@@ -527,18 +576,21 @@ pub const RECIPES: &[RecipeDef] = &[
                 amount: 1.0,
             },
         ],
-        outputs: &[
-            ItemAmount {
-                item: ItemId::Cuprium,
-                amount: 1.0,
-            },
-            ItemAmount {
-                item: ItemId::Sewage,
-                amount: 1.0,
-            },
-        ],
-        primary_output: Some(ItemId::Cuprium),
-        output_branches: &[],
+        outputs: &[RecipeOutcome {
+            weight: 1,
+            outputs: &[
+                RecipeOutput {
+                    item: ItemId::Cuprium,
+                    amount: 1.0,
+                    primary: true,
+                },
+                RecipeOutput {
+                    item: ItemId::Sewage,
+                    amount: 1.0,
+                    primary: false,
+                },
+            ],
+        }],
         activation_inputs: &[],
         environment: None,
     },

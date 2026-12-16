@@ -11,7 +11,7 @@ import {
   ITEM_CATEGORY_LABELS,
   buildingIconUrl,
   hasBuildingUiIcon,
-  itemFormZh,
+  itemMatterZh,
   itemIconUrl,
 } from '@/domain/catalog';
 import { candidateRecipesForItem } from '@/domain/itemTree';
@@ -172,7 +172,7 @@ export function AssetDetailDrawer({
   const itemSpecs: KVEntry[] = item
     ? [
         { label: '官方分类', value: ITEM_CATEGORY_LABELS[item.category] },
-        { label: '物态与堆叠', value: itemFormZh(item.form) },
+        { label: '物态', value: itemMatterZh(item.matter) },
       ]
     : [];
 

@@ -832,7 +832,7 @@ fn tank_and_conduit_save_roundtrip_preserves_matter_and_conduit_cap() {
         tick: 10,
         power_outage: false,
         consecutive_blackout_ticks: 0,
-        rng_state: None,
+        rng_state: 0,
         quotas: BTreeMap::new(),
         nodes: Vec::new(),
         devices: vec![
@@ -900,7 +900,6 @@ fn tank_and_conduit_save_roundtrip_preserves_matter_and_conduit_cap() {
                 port_cooldowns: Vec::new(),
             },
         ],
-        formations: Vec::new(),
     };
 
     let save = RegionSave {
@@ -1037,7 +1036,7 @@ fn blackout_termination_does_not_grant_resources_and_disabled_thermal_yields_zer
             tick: 0,
             power_outage: false,
             consecutive_blackout_ticks: 0,
-            rng_state: None,
+            rng_state: 0,
             quotas: BTreeMap::new(),
             nodes: Vec::new(),
             devices: vec![DeviceSnapshot {
@@ -1050,7 +1049,7 @@ fn blackout_termination_does_not_grant_resources_and_disabled_thermal_yields_zer
                 channels: vec![ActiveChannelSnapshot {
                     recipe: burning_recipe,
                     remaining_ticks: 20,
-                    output_branch: None,
+                    outcome_index: None,
                 }],
                 active_ticks: 0,
                 activation_channels: Vec::new(),
@@ -1058,7 +1057,6 @@ fn blackout_termination_does_not_grant_resources_and_disabled_thermal_yields_zer
                 out_cursor: 0,
                 port_cooldowns: Vec::new(),
             }],
-            formations: Vec::new(),
         }),
     };
     let (report2, _) = save2
@@ -1117,7 +1115,7 @@ fn conduit_transfer_does_not_drop_items_when_outlet_slots_full() {
             tick: 0,
             power_outage: false,
             consecutive_blackout_ticks: 0,
-            rng_state: None,
+            rng_state: 0,
             quotas: BTreeMap::new(),
             nodes: Vec::new(),
             devices: vec![
@@ -1156,7 +1154,6 @@ fn conduit_transfer_does_not_drop_items_when_outlet_slots_full() {
                     port_cooldowns: Vec::new(),
                 },
             ],
-            formations: Vec::new(),
         }),
     };
 
@@ -1322,13 +1319,13 @@ fn stochastic_bright_cuprium_gas_branches_and_checkpoint_determinism() {
         "随机分支 600s 内清/浊产出应存在真实统计波动而非恒定 1:1：清={clear:.2}, 浊={turbid:.2}"
     );
 
-    // 校验分段断点续跑与连续跑完全一致（rng_state 与 output_branch 无损保存）
+    // 校验分段断点续跑与连续跑完全一致（rng_state 与 outcome_index 无损保存）
     let (_, mid_save) = init
         .simulate(SimOptions {
             duration_secs: 250,
             warmup_secs: 0,
             power_mode: PowerMode::Infinite,
-            stochastic_seed: Some(42),
+            stochastic_seed: 42,
             ..SimOptions::default()
         })
         .expect("前半段随机仿真应成功");
@@ -1337,7 +1334,7 @@ fn stochastic_bright_cuprium_gas_branches_and_checkpoint_determinism() {
             duration_secs: 350,
             warmup_secs: 0,
             power_mode: PowerMode::Infinite,
-            stochastic_seed: Some(42),
+            stochastic_seed: 42,
             ..SimOptions::default()
         })
         .expect("后半段随机续跑应成功");

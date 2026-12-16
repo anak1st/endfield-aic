@@ -36,7 +36,7 @@ export function makeItem(id: string, overrides: Partial<ItemDef> = {}): ItemDef 
     id,
     name: id,
     category: 'industrial_product',
-    form: { solid: { stack: 50 } },
+    matter: 'solid',
     fuel: null,
     ...overrides,
   };
@@ -56,8 +56,6 @@ export function makeRecipe(
     duration_secs: 2,
     inputs: [],
     outputs: [],
-    primary_output: null,
-    output_branches: [],
     activation_inputs: [],
     environment: null,
     ...overrides,

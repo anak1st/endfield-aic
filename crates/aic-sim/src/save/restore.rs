@@ -11,8 +11,8 @@ use aic_data::{BuildingId, CATALOG, ItemId, ItemMatter, PortKind};
 
 use crate::compiler::{ChannelKind, CompiledDevice, DeviceBehavior, LogisticsNodeKind};
 use crate::save::schema::{
-    ActiveChannelSnapshot, CellSnapshot, DeviceSnapshot, FormationSnapshot, NodeSnapshot,
-    QuotaSnapshot, SlotSnapshot, WorldSnapshot,
+    ActiveChannelSnapshot, CellSnapshot, DeviceSnapshot, NodeSnapshot, QuotaSnapshot, SlotSnapshot,
+    WorldSnapshot,
 };
 use crate::world::{
     ACTIVATION_BUFFER_CAP, ACTIVATION_MAX_CHANNELS, ActiveChannel, CONDUIT_BUFFER_CAP, CellSlot,
@@ -75,7 +75,7 @@ pub fn capture_world_snapshot(world: &SimWorld) -> (BTreeMap<ItemId, u64>, World
                 .map(|c| ActiveChannelSnapshot {
                     recipe: c.recipe,
                     remaining_ticks: c.remaining_ticks,
-                    output_branch: c.output_branch,
+                    outcome_index: c.outcome_index,
                 })
                 .collect(),
             out_cursor: st.out_cursor,
@@ -127,19 +127,6 @@ pub fn capture_world_snapshot(world: &SimWorld) -> (BTreeMap<ItemId, u64>, World
         });
     }
 
-    let mut formations = Vec::new();
-    for (fid, fz) in world.compiled.formations.iter().enumerate() {
-        let accum = world.formation_accum[fid];
-        if accum > 0 {
-            let zone = world.compiled.bases[fz.base_idx].zone.clone();
-            formations.push(FormationSnapshot {
-                zone,
-                rect: fz.rect,
-                accum,
-            });
-        }
-    }
-
     let snapshot = WorldSnapshot {
         tick: world.tick,
         power_outage: world.power_outage,
@@ -148,7 +135,6 @@ pub fn capture_world_snapshot(world: &SimWorld) -> (BTreeMap<ItemId, u64>, World
         quotas,
         devices,
         nodes,
-        formations,
     };
     (warehouse, snapshot)
 }
@@ -159,14 +145,11 @@ pub fn capture_world_snapshot(world: &SimWorld) -> (BTreeMap<ItemId, u64>, World
 /// 1. 恢复世界时钟与电网断电状态（无限电力模式自动清除断电标记）；
 /// 2. 按物品标识恢复地区有限资源配额池，自动归并异常 `1/6` 余数并忽略非限额物品；
 /// 3. 按 `(zone, kind, pos)` 语义锚点恢复各设备缓存、配方通道、激活态与端口冷却，并逐项校验白名单与槽位容量；
-/// 4. 按 `(zone, channel, kind, start_pos, end_pos, cell_len)` 恢复各物流节点状态与在途格槽，剔除跨形态物品与溢出冷却；
-/// 5. 按 `(zone, rect)` 恢复明晦投影阵列余数累加器。
+/// 4. 按 `(zone, channel, kind, start_pos, end_pos, cell_len)` 恢复各物流节点状态与在途格槽，剔除跨形态物品与溢出冷却。
 pub fn restore_world_snapshot(world: &mut SimWorld, snap: &WorldSnapshot) {
     // 1. 世界时钟、随机状态与电网状态
     world.tick = snap.tick;
-    if let Some(rng) = snap.rng_state {
-        world.rng_state = Some(rng);
-    }
+    world.rng_state = snap.rng_state;
     if world.options.power_mode == PowerMode::Infinite {
         world.power_outage = false;
         world.consecutive_blackout_ticks = 0;
@@ -206,9 +189,6 @@ pub fn restore_world_snapshot(world: &mut SimWorld, snap: &WorldSnapshot) {
 
     // 4. 物流节点与稀疏在途格槽按语义锚点匹配与清洗恢复
     restore_nodes(world, &snap.nodes);
-
-    // 5. 阵列投影区余数累加器恢复
-    restore_formations(world, &snap.formations);
 }
 
 /// 按 `(zone, kind, pos)` 语义锚点恢复全部设备物理状态，并对非法物品、容量溢出与不兼容通道做安全清洗。
@@ -373,7 +353,7 @@ fn restore_single_device(
                         || accepted_pipe_inputs[item.index()]
                         || candidate_recipes
                             .iter()
-                            .any(|&rid| CATALOG.recipe(rid).outputs.iter().any(|o| o.item == item))
+                            .any(|&rid| CATALOG.recipe(rid).produces_item(item))
                 },
                 &dev_label,
                 "共享槽",
@@ -660,10 +640,24 @@ fn restore_channels(
         } else {
             ch.remaining_ticks
         };
+        let recipe = CATALOG.recipe(ch.recipe);
+        let outcome_index = match ch.outcome_index {
+            Some(index) if usize::from(index) < recipe.outputs.len() => Some(index),
+            Some(index) => {
+                warnings.push(format!(
+                    "存档恢复：{dev_label} 配方「{}」的产出结果下标 {} 超出当前结果数 {}，已清除",
+                    recipe.name,
+                    index,
+                    recipe.outputs.len()
+                ));
+                None
+            }
+            None => None,
+        };
         target.push(ActiveChannel {
             recipe: ch.recipe,
             remaining_ticks: remaining,
-            output_branch: ch.output_branch,
+            outcome_index,
         });
     }
 }
@@ -770,21 +764,6 @@ fn restore_nodes(world: &mut SimWorld, snapshots: &[NodeSnapshot]) {
     }
 }
 
-/// 按 `(zone, rect)` 恢复明晦投影阵列余数累加器。
-fn restore_formations(world: &mut SimWorld, snapshots: &[FormationSnapshot]) {
-    let mut index_by_anchor: HashMap<(&str, [u16; 4]), usize> = HashMap::new();
-    for (fid, fz) in world.compiled.formations.iter().enumerate() {
-        let zone = world.compiled.bases[fz.base_idx].zone.as_str();
-        index_by_anchor.insert((zone, fz.rect), fid);
-    }
-
-    for fs in snapshots {
-        if let Some(&fid) = index_by_anchor.get(&(fs.zone.as_str(), fs.rect)) {
-            world.formation_accum[fid] = fs.accum % 100;
-        }
-    }
-}
-
 /// 将 `ItemBuffer` 按原始槽位顺序转为 `SlotSnapshot` 列表。
 fn buffer_to_slots(buf: &ItemBuffer) -> Vec<SlotSnapshot> {
     buf.slots
@@ -842,7 +821,7 @@ mod tests {
             .map(|&recipe| ActiveChannelSnapshot {
                 recipe,
                 remaining_ticks: 4,
-                output_branch: None,
+                outcome_index: None,
             })
             .collect();
 
@@ -911,7 +890,7 @@ mod tests {
             tick: 100,
             power_outage: false,
             consecutive_blackout_ticks: 0,
-            rng_state: None,
+            rng_state: 0,
             quotas: BTreeMap::from([(
                 ItemId::OriginiumOre,
                 QuotaSnapshot {
@@ -945,7 +924,7 @@ mod tests {
                         // 水泵抽水配方不属于精炼炉，应被清理
                         recipe: RecipeId::PumpCleanWater,
                         remaining_ticks: 10,
-                        output_branch: None,
+                        outcome_index: None,
                     }],
                     out_cursor: 99,
                     port_cooldowns: vec![99],
@@ -999,7 +978,6 @@ mod tests {
                     },
                 ],
             }],
-            formations: Vec::new(),
         });
 
         let (report, next_save) = save

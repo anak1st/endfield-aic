@@ -244,11 +244,11 @@ pub(crate) fn build_report(
             })
             .collect();
         let outputs: Vec<(ItemId, f64)> = r
-            .outputs
-            .iter()
-            .filter_map(|o| {
-                let net = r.output_rate_per_min(o.item) - r.input_rate_per_min(o.item);
-                (net > EPS).then_some((o.item, machines * net))
+            .expected_outputs()
+            .into_iter()
+            .filter_map(|(item, _)| {
+                let net = r.output_rate_per_min(item) - r.input_rate_per_min(item);
+                (net > EPS).then_some((item, machines * net))
             })
             .collect();
         let activation_inputs = solved
@@ -292,11 +292,11 @@ pub(crate) fn build_report(
                 }
             }
         }
-        for output in r.outputs {
-            let gross_out = r.output_rate_per_min(output.item);
-            let same_in = r.input_rate_per_min(output.item);
+        for (item, _) in r.expected_outputs() {
+            let gross_out = r.output_rate_per_min(item);
+            let same_in = r.input_rate_per_min(item);
             if gross_out > same_in + EPS {
-                *item_prod.entry(output.item).or_insert(0.0) += machines * (gross_out - same_in);
+                *item_prod.entry(item).or_insert(0.0) += machines * (gross_out - same_in);
             }
         }
         if let Some(acts) = solved.auxiliary.activation_by_recipe.get(&rid) {

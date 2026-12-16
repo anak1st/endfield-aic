@@ -53,14 +53,6 @@ pub struct SaveSessionResponse {
     pub slot: SaveSlotMeta,
     /// 新落盘的第二层快照元信息。
     pub snapshot: SnapshotMeta,
-    /// 本次落盘是否推进为槽位最新快照。
-    pub became_latest: bool,
-    /// 保存提交后当前活跃会话的权威状态版本号。
-    pub state_rev: u64,
-    /// 保存提交后已落盘覆盖的状态版本号。
-    pub saved_rev: u64,
-    /// 保存提交后当前会话是否仍有未保存修改。
-    pub dirty: bool,
 }
 
 /// `POST /api/session/close` 响应体。
@@ -92,17 +84,15 @@ pub async fn save_session(
         session_id: outcome.session_id,
         slot: outcome.slot,
         snapshot: outcome.snapshot,
-        became_latest: outcome.became_latest,
-        state_rev: outcome.state_rev,
-        saved_rev: outcome.saved_rev,
-        dirty: outcome.dirty,
     }))
 }
 
-/// `POST /api/session/close`：关闭当前活跃的游戏会话，并通知活跃连接进入空闲态。
-pub async fn close_session(State(state): State<Arc<AppState>>) -> Json<CloseSessionResponse> {
-    state.game.close_session().await;
-    Json(CloseSessionResponse { closed: true })
+/// `POST /api/session/close`：先保存当前状态，成功后再关闭会话并通知连接进入空闲态。
+pub async fn close_session(
+    State(state): State<Arc<AppState>>,
+) -> Result<Json<CloseSessionResponse>, ApiError> {
+    state.game.close_session().await?;
+    Ok(Json(CloseSessionResponse { closed: true }))
 }
 
 /// `GET /api/session/ws`：升级为局内实时全双工 WebSocket 连接。
@@ -283,8 +273,6 @@ async fn handle_signal(
             save_id,
             snapshot_id,
             tick,
-            saved_rev,
-            dirty,
         } => {
             send_msg(
                 socket,
@@ -292,8 +280,6 @@ async fn handle_signal(
                     save_id,
                     snapshot_id,
                     tick,
-                    saved_rev,
-                    dirty,
                 },
             )
             .await

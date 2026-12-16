@@ -1,7 +1,7 @@
 //! `aic-server` 单人本地 HTTP 与 WebSocket 传输服务壳。
 //!
 //! 负责暴露蓝图、产线规划、多存档、实时游戏会话与随包数据恢复接口，并可选托管前端静态产物；
-//! 实时会话状态、三层多存档读写与历史桶聚合等游戏领域逻辑位于 `aic-game`。
+//! 实时会话状态、多存档读写与历史桶聚合等游戏领域逻辑位于 `aic-game`。
 
 pub mod error;
 pub mod routes;
@@ -30,7 +30,7 @@ pub struct AppState {
     pub data_dir: PathBuf,
     /// 可选的随包只读默认资源目录（打包桌面端等环境用于恢复覆盖本地默认数据）。
     pub bundled_dir: Option<PathBuf>,
-    /// 单人游戏运行时门面（统一持有三层多存档、实时会话、蓝图缓存与生命周期锁）。
+    /// 单人游戏运行时门面（统一持有多存档、实时会话与蓝图缓存）。
     pub game: GameRuntime,
     /// 可选的桌面宿主退出回调（桌面端用于响应前端「结束游戏」退出进程）。
     pub on_quit: Option<Arc<dyn Fn() + Send + Sync>>,

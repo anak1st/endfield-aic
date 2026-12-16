@@ -1,18 +1,20 @@
-//! 三层本地多存档的数据模型、写入草稿与错误分类。
+//! 本地多存档的数据模型、写入草稿与错误分类。
+//!
+//! 存档槽是归类，槽位下每个时间点目录才是一份完整存档（保存点）。
 
 use std::collections::BTreeMap;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use aic_data::RegionId;
 use aic_sim::RegionSave;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::history::RegionHistory;
 
 /// 存档槽位与快照元数据格式版本号。
-pub const GAME_SAVE_FORMAT_VERSION: u32 = 2;
-/// 自动存档触发周期（10 分钟 = 600 秒游玩时间）。
+pub const GAME_SAVE_FORMAT_VERSION: u32 = 3;
+/// 自动存档触发周期（真实时间 10 分钟）。
 pub const AUTO_SAVE_INTERVAL_SECS: u64 = 600;
 /// 单个游戏存档下自动存档的最大保留份数（超出自动清理最旧自动存档）。
 pub const AUTO_SAVE_MAX_COUNT: usize = 10;
@@ -41,15 +43,6 @@ fn default_format_version() -> u32 {
     GAME_SAVE_FORMAT_VERSION
 }
 
-/// 兼容历史空字符串哨兵，将空字符串反序列化为 `None`。
-fn deserialize_non_empty_opt<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
-where
-    D: Deserializer<'de>,
-{
-    let opt = Option::<String>::deserialize(deserializer)?;
-    Ok(opt.filter(|s| !s.is_empty()))
-}
-
 /// 第一层：游戏存档槽位持久化元信息（`<save_id>/save.json`）。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SaveSlotMeta {
@@ -64,19 +57,6 @@ pub struct SaveSlotMeta {
     pub created_at_ms: u64,
     /// 最近一次保存或重命名时间戳（Unix 毫秒）。
     pub updated_at_ms: u64,
-    /// 最新一次有效提交对应的第二层快照标识。
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "deserialize_non_empty_opt"
-    )]
-    pub latest_snapshot_id: Option<String>,
-    /// 写入 `latest_snapshot_id` 时的来源会话标识（用于同会话乱序落盘防回退）。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub latest_session_id: Option<String>,
-    /// 写入 `latest_snapshot_id` 时的权威状态修改版本号。
-    #[serde(default)]
-    pub latest_state_rev: u64,
 }
 
 /// 单个地区在快照元数据中的轻量概况。
@@ -111,12 +91,6 @@ pub struct SnapshotMeta {
     pub tick: u64,
     /// 统一世界累计运行秒数。
     pub world_secs: u64,
-    /// 捕获时刻的权威状态修改版本号（同会话提交顺序判据）。
-    #[serde(default)]
-    pub state_rev: u64,
-    /// 捕获来源的会话标识（用于区分同会话乱序提交与新会话新分支）。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub session_id: Option<String>,
     /// 保存时玩家正在查看的地区。
     pub active_region: RegionId,
     /// 各地区各自上次查看的基地 `zone`。
@@ -128,10 +102,6 @@ pub struct SnapshotMeta {
 /// 写入单条第二层快照所需的完整结构化草稿。
 #[derive(Debug, Clone)]
 pub struct SnapshotDraft {
-    /// 捕获来源的会话标识（新建空档时为 `None`）。
-    pub session_id: Option<String>,
-    /// 捕获时刻的权威状态版本号。
-    pub state_rev: u64,
     /// 保存来源类型（手动保存或自动存档）。
     pub kind: SaveSnapshotKind,
     /// 可选保存备注。
@@ -148,7 +118,7 @@ pub struct SnapshotDraft {
     pub tick: u64,
 }
 
-/// 第三层：从磁盘加载的完整保存点数据包（包含各地区独立 `RegionSave` 与 `RegionHistory`）。
+/// 从磁盘加载的完整存档数据包（包含各地区独立 `RegionSave` 与 `RegionHistory`）。
 #[derive(Debug, Clone)]
 pub struct LoadedSnapshot {
     /// 所属第一层存档槽位元信息。
@@ -159,15 +129,6 @@ pub struct LoadedSnapshot {
     pub regions: BTreeMap<RegionId, RegionSave>,
     /// 各地区独立多级生产历史统计。
     pub histories: BTreeMap<RegionId, RegionHistory>,
-}
-
-/// 一次快照落盘提交的结果（显式区分本次写入是否成为该槽位的最新快照）。
-#[derive(Debug, Clone)]
-pub struct SavedSnapshot {
-    /// 落盘后的完整快照数据包。
-    pub loaded: LoadedSnapshot,
-    /// 本次写入是否推进了槽位的 `latest_snapshot_id`（同会话迟到的旧版本写入为 `false`）。
-    pub became_latest: bool,
 }
 
 /// 存档列表条目摘要（单个损坏存档整体标记 `valid = false`，不影响列表展示其他独立存档）。
