@@ -125,6 +125,7 @@
 ## 六、错误、忙碌与并发现状
 
 - `gameStore.actionBusy` 是存档/会话动作的单一布尔：任何保存、删除、加载、退出期间会禁用这些按钮；不同动作共享它，不能区分是哪一个在忙。`actionError` 也是同一文字区。
+- 并发由服务端处理：列表/详情读取可直接并行发起，会改变会话或存档的操作在生命周期事务上排队，写盘期间读取等待 `SaveStore` 读写锁；前端不设置额外的存档请求队列或 409 重试。
 - 请求没有全局取消；HTTP `fetchJson` 在非 2xx 时读取 `{error}` 并抛出 `Error`，store 捕获后写 `actionError`。
 - 画布 `simFrameBuffer` 与 store 的逐拍标量分开更新；任何写操作后如需立即看到最新状态，由 store 显式调用 `refreshSaves/loadSaveDetail` 或等待 WS 消息。
 - 路由页面懒加载，主舞台与外壳不懒加载以缩短首次进入游戏时间。

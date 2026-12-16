@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, RwLock, RwLockReadGuard, RwLockWriteGuard};
 use std::time::UNIX_EPOCH;
 
 use aic_data::CATALOG;
@@ -24,22 +25,38 @@ static ID_SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// 面向 `<data_dir>/saves/` 的本地多存档读写器。
 ///
-/// 串行化由单人游戏运行时的一把存档操作门负责；存储层不额外加锁。
+/// 内部以读写锁保护文件访问：列表、详情与读档可并行，写盘独占；
+/// 克隆共享同一把锁，调用方无需再额外串行化磁盘读写。
 #[derive(Debug, Clone)]
 pub struct SaveStore {
     /// 存档根目录路径。
     dir: PathBuf,
+    /// 文件访问读写锁：多读并发或单写独占。
+    io_lock: Arc<RwLock<()>>,
 }
 
 impl SaveStore {
     /// 绑定指定存档根目录。
     pub fn new(dir: PathBuf) -> Self {
-        Self { dir }
+        Self {
+            dir,
+            io_lock: Arc::new(RwLock::new(())),
+        }
     }
 
     /// 返回存档根目录路径。
     pub fn dir(&self) -> &Path {
         &self.dir
+    }
+
+    /// 取得共享读锁，允许其它读取并行，但等待进行中的写盘结束。
+    fn read_guard(&self) -> RwLockReadGuard<'_, ()> {
+        self.io_lock.read().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// 取得独占写锁，等待所有读取与其它写入结束。
+    fn write_guard(&self) -> RwLockWriteGuard<'_, ()> {
+        self.io_lock.write().unwrap_or_else(|e| e.into_inner())
     }
 
     /// 校验存档或快照目录标识是否安全（仅允许 `1..=64` 位 ASCII 小写字母、数字、`-` 与 `_`）。
@@ -88,6 +105,7 @@ impl SaveStore {
 
     /// 扫描第一层全部游戏存档槽位（按最后更新时间倒序；单个存档损坏时整体标记 `valid = false`，不影响其余存档）。
     pub fn list(&self) -> Result<Vec<GameSaveSummary>, SaveStoreError> {
+        let _read = self.read_guard();
         if !self.dir.exists() {
             return Ok(Vec::new());
         }
@@ -143,6 +161,7 @@ impl SaveStore {
 
     /// 读取单个游戏存档槽位元信息及其全部第二层时间线快照列表（整档 fail-closed：任一快照损坏则整档报错）。
     pub fn get_detail(&self, save_id: &str) -> Result<GameSaveDetail, SaveStoreError> {
+        let _read = self.read_guard();
         let dir = self.save_dir(save_id)?;
         if !dir.is_dir() {
             return Err(SaveStoreError::NotFound(format!("未找到存档：{save_id}")));
@@ -161,10 +180,15 @@ impl SaveStore {
         save_id: &str,
         snapshot_id: Option<&str>,
     ) -> Result<LoadedSnapshot, SaveStoreError> {
-        let detail = self.get_detail(save_id)?;
+        let _read = self.read_guard();
+        let dir = self.save_dir(save_id)?;
+        if !dir.is_dir() {
+            return Err(SaveStoreError::NotFound(format!("未找到存档：{save_id}")));
+        }
+        let (slot, snapshots) = self.read_verified_slot(save_id, &dir)?;
         let target_id = snapshot_id
             .map(str::to_string)
-            .or_else(|| detail.snapshots.first().map(|snapshot| snapshot.id.clone()))
+            .or_else(|| snapshots.first().map(|snapshot| snapshot.id.clone()))
             .ok_or_else(|| SaveStoreError::Storage("存档不包含任何快照".to_string()))?;
 
         let snap_dir = self.snapshot_dir(save_id, &target_id)?;
@@ -226,7 +250,7 @@ impl SaveStore {
         }
 
         Ok(LoadedSnapshot {
-            slot: detail.slot,
+            slot,
             snapshot,
             regions,
             histories,
@@ -239,6 +263,7 @@ impl SaveStore {
         name: String,
         draft: SnapshotDraft,
     ) -> Result<LoadedSnapshot, SaveStoreError> {
+        let _write = self.write_guard();
         let trimmed = name.trim().to_string();
         if trimmed.is_empty() {
             return Err(SaveStoreError::InvalidInput("存档名称不能为空".to_string()));
@@ -270,6 +295,7 @@ impl SaveStore {
         save_id: &str,
         draft: SnapshotDraft,
     ) -> Result<LoadedSnapshot, SaveStoreError> {
+        let _write = self.write_guard();
         let dir = self.save_dir(save_id)?;
         let meta_path = dir.join("save.json");
         if !meta_path.is_file() {
@@ -286,6 +312,7 @@ impl SaveStore {
 
     /// 重命名第一层游戏存档槽位。
     pub fn rename(&self, save_id: &str, new_name: &str) -> Result<SaveSlotMeta, SaveStoreError> {
+        let _write = self.write_guard();
         let trimmed = new_name.trim();
         if trimmed.is_empty() {
             return Err(SaveStoreError::InvalidInput("存档名称不能为空".to_string()));
@@ -306,6 +333,7 @@ impl SaveStore {
 
     /// 删除整个第一层存档目录（含全部历史快照，允许清理已损坏存档）。
     pub fn delete_save(&self, save_id: &str) -> Result<(), SaveStoreError> {
+        let _write = self.write_guard();
         let dir = self.save_dir(save_id)?;
         if !dir.is_dir() {
             return Err(SaveStoreError::NotFound(format!("未找到存档：{save_id}")));
@@ -316,6 +344,7 @@ impl SaveStore {
 
     /// 删除指定存档内的单条第二层快照（禁止删除唯一保留的快照）。最新快照读取时按时间戳推导。
     pub fn delete_snapshot(&self, save_id: &str, snapshot_id: &str) -> Result<(), SaveStoreError> {
+        let _write = self.write_guard();
         let save_dir = self.save_dir(save_id)?;
         let snap_dir = self.snapshot_dir(save_id, snapshot_id)?;
         if !snap_dir.is_dir() {

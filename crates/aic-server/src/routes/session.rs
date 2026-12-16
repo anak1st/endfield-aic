@@ -74,7 +74,7 @@ pub async fn load_session(
     Ok(Json(snapshot))
 }
 
-/// `POST /api/session/save`：在当前运行中的存档下追加一条新手动快照；若落盘期间已切换会话则返回 409。
+/// `POST /api/session/save`：在当前运行中的存档下追加一条新手动快照。
 pub async fn save_session(
     State(state): State<Arc<AppState>>,
     Json(req): Json<SaveSessionRequest>,
@@ -364,10 +364,7 @@ async fn handle_client_text(
             speed,
         } => send_command_ack(socket, req_id, state.session().set_playback(paused, speed)).await,
         ClientMessage::Step { req_id, ticks } => {
-            let state_bg = Arc::clone(state);
-            let res = tokio::task::spawn_blocking(move || state_bg.session().step_ticks(ticks))
-                .await
-                .unwrap_or_else(|err| Err(format!("步进任务异常中断：{err}")));
+            let res = state.session().step_ticks(ticks).await;
             send_command_ack(socket, req_id, res).await
         }
         ClientMessage::AdjustWarehouse {
@@ -381,7 +378,12 @@ async fn handle_client_text(
                 .or_else(|| view.as_ref().map(|v| v.region))
                 .or_else(|| state.session().default_view().map(|v| v.region));
             let res = match target_region {
-                Some(rid) => state.session().adjust_warehouse(rid, item, set, delta),
+                Some(rid) => {
+                    state
+                        .session()
+                        .adjust_warehouse(rid, item, set, delta)
+                        .await
+                }
                 None => Err("当前未加载游戏存档".to_string()),
             };
             send_command_ack(socket, req_id, res).await

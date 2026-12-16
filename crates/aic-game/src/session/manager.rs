@@ -4,7 +4,7 @@
 //! - 同一时刻至多存在一个活跃游戏会话与一条活跃连接（新连接自动接管并通知旧连接退出）；
 //! - 各地区的物理世界、共享总仓、电网、配额与三档生产历史完全独立，各区 `SimWorld` 保持自身物理拍号不被回写；
 //! - `unified_tick` 作为会话级统一时钟，由快照恢复并随每拍推进单调递增；
-//! - 同时只允许一个存档操作进入；操作期间暂停推进 tick。
+//! - 会改变会话或存档的操作在可等待的生命周期事务上串行执行，事务期间暂停推进 tick；只读列表/详情由 `SaveStore` 读写锁支持并发。
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use aic_data::{CATALOG, ItemId, RegionId};
 use aic_sim::{BaseFactory, RegionSave, SimOptions, SimWorld, TICKS_PER_SEC, ValidationReport};
-use tokio::sync::{Notify, broadcast, oneshot};
+use tokio::sync::{Mutex as AsyncMutex, Notify, OwnedMutexGuard, broadcast, oneshot};
 
 use crate::history::{HistoryTracker, RegionHistory};
 use crate::saves::{
@@ -32,25 +32,45 @@ static SESSION_SEQ: AtomicU64 = AtomicU64::new(0);
 /// 活跃连接接管递增代次。
 static WS_CONN_SEQ: AtomicU64 = AtomicU64::new(0);
 
-/// 一个存档操作占用期间的互斥守卫；释放时唤醒被暂停的 tick 驱动。
-pub(crate) struct ArchiveOperationGuard {
-    busy: Arc<AtomicBool>,
+/// 一次存档生命周期事务的独占守卫。
+///
+/// 并发的保存、读档、切档、关闭等请求在异步互斥锁上排队等待；
+/// 持有期间暂停 tick 驱动推进，释放时唤醒；自动存档仅尝试占用而不排队。
+pub(crate) struct ArchiveTransactionGuard {
+    /// 生命周期互斥锁守卫；保证同一时刻只有一个事务。
+    _lifecycle: OwnedMutexGuard<()>,
+    /// 事务期间为真的 tick 暂停标记。
+    tick_paused: Arc<AtomicBool>,
+    /// 唤醒 tick 驱动的通知句柄。
     wakeup: Arc<Notify>,
 }
 
-impl ArchiveOperationGuard {
-    /// 尝试占用唯一的存档操作名额。
-    fn try_acquire(busy: Arc<AtomicBool>, wakeup: Arc<Notify>) -> Option<Self> {
-        busy.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-            .ok()?;
+impl ArchiveTransactionGuard {
+    /// 由已取得的生命周期互斥守卫构造事务守卫，并暂停 tick 驱动。
+    fn new(lock: OwnedMutexGuard<()>, tick_paused: Arc<AtomicBool>, wakeup: Arc<Notify>) -> Self {
+        tick_paused.store(true, Ordering::Release);
         wakeup.notify_one();
-        Some(Self { busy, wakeup })
+        Self {
+            _lifecycle: lock,
+            tick_paused,
+            wakeup,
+        }
+    }
+
+    /// 立即尝试取得生命周期事务；已有事务进行时返回 `None`。
+    fn try_acquire(
+        lock: &Arc<AsyncMutex<()>>,
+        tick_paused: Arc<AtomicBool>,
+        wakeup: Arc<Notify>,
+    ) -> Option<Self> {
+        let guard = Arc::clone(lock).try_lock_owned().ok()?;
+        Some(Self::new(guard, tick_paused, wakeup))
     }
 }
 
-impl Drop for ArchiveOperationGuard {
+impl Drop for ArchiveTransactionGuard {
     fn drop(&mut self) {
-        self.busy.store(false, Ordering::Release);
+        self.tick_paused.store(false, Ordering::Release);
         self.wakeup.notify_one();
     }
 }
@@ -285,10 +305,12 @@ pub struct GameSessionManager {
     save_store: SaveStore,
     /// 轻量化内部事件信号广播发送端。
     signals: broadcast::Sender<SessionSignal>,
-    /// 唤醒后台 2Hz 驱动循环的信号量。
+    /// 唤醒后台 2Hz 驱动循环的通知句柄。
     wakeup: Arc<Notify>,
-    /// 是否有存档操作正在占用（期间暂停推进 tick）。
-    archive_busy: Arc<AtomicBool>,
+    /// 串行化存档生命周期事务的异步互斥锁；并发请求排队等待而不是被拒绝。
+    lifecycle_lock: Arc<AsyncMutex<()>>,
+    /// 生命周期事务进行期间暂停 tick 驱动推进。
+    tick_paused: Arc<AtomicBool>,
 }
 
 impl std::fmt::Debug for GameSessionManager {
@@ -311,13 +333,19 @@ impl GameSessionManager {
             save_store,
             signals,
             wakeup: Arc::new(Notify::new()),
-            archive_busy: Arc::new(AtomicBool::new(false)),
+            lifecycle_lock: Arc::new(AsyncMutex::new(())),
+            tick_paused: Arc::new(AtomicBool::new(false)),
         }
     }
 
-    /// 尝试占用唯一存档操作名额；已有操作时返回 `None`。
-    pub(crate) fn try_begin_archive_operation(&self) -> Option<ArchiveOperationGuard> {
-        ArchiveOperationGuard::try_acquire(Arc::clone(&self.archive_busy), Arc::clone(&self.wakeup))
+    /// 取得存档生命周期事务守卫；已有事务时异步等待而不是立即失败。
+    pub(crate) async fn begin_archive_transaction(&self) -> ArchiveTransactionGuard {
+        let guard = Arc::clone(&self.lifecycle_lock).lock_owned().await;
+        ArchiveTransactionGuard::new(
+            guard,
+            Arc::clone(&self.tick_paused),
+            Arc::clone(&self.wakeup),
+        )
     }
 
     /// 注册当前唯一的活跃实时连接，并通知上一条旧连接优雅退出（单人单连接模型）。
@@ -382,8 +410,8 @@ impl GameSessionManager {
         let weak_host = Arc::downgrade(&self.host);
         let signals = self.signals.clone();
         let wakeup = Arc::clone(&self.wakeup);
-        let archive_busy = Arc::clone(&self.archive_busy);
-        handle.spawn(run_tick_driver(weak_host, signals, wakeup, archive_busy));
+        let tick_paused = Arc::clone(&self.tick_paused);
+        handle.spawn(run_tick_driver(weak_host, signals, wakeup, tick_paused));
     }
 
     /// 为当前会话启动真实时间自动存档计时器：会话不关闭就一直计时，暂停和倍速不影响。
@@ -394,7 +422,8 @@ impl GameSessionManager {
         let weak_host = Arc::downgrade(&self.host);
         let save_store = self.save_store.clone();
         let signals = self.signals.clone();
-        let archive_busy = Arc::clone(&self.archive_busy);
+        let lifecycle_lock = Arc::clone(&self.lifecycle_lock);
+        let tick_paused = Arc::clone(&self.tick_paused);
         let wakeup = Arc::clone(&self.wakeup);
         handle.spawn(async move {
             loop {
@@ -414,9 +443,10 @@ impl GameSessionManager {
                 }
                 drop(host);
 
-                // 有其他存档操作正在进行时跳过本轮，不排队等待。
-                let Some(operation) = ArchiveOperationGuard::try_acquire(
-                    Arc::clone(&archive_busy),
+                // 有生命周期事务正在进行时跳过本轮，不排队等待。
+                let Some(_transaction) = ArchiveTransactionGuard::try_acquire(
+                    &lifecycle_lock,
+                    Arc::clone(&tick_paused),
                     Arc::clone(&wakeup),
                 ) else {
                     continue;
@@ -458,7 +488,6 @@ impl GameSessionManager {
                     Ok(Err(err)) => tracing::warn!(save_id, "后台自动存档失败：{err:?}"),
                     Err(err) => tracing::warn!(save_id, "后台自动存档任务异常中断：{err}"),
                 }
-                drop(operation);
             }
         });
     }
@@ -667,15 +696,13 @@ impl GameSessionManager {
     }
 
     /// 手动同步推进全游戏全部地区指定拍数，并广播最新拍点信号。
-    pub fn step_ticks(&self, ticks: u32) -> Result<u64, String> {
+    pub async fn step_ticks(&self, ticks: u32) -> Result<u64, String> {
         if ticks == 0 || ticks > MAX_MANUAL_STEP_TICKS {
             return Err(format!(
                 "单次步进拍数必须在 1..={MAX_MANUAL_STEP_TICKS} 之间"
             ));
         }
-        let _operation = self
-            .try_begin_archive_operation()
-            .ok_or_else(|| "当前有存档操作正在进行，请稍后再试".to_string())?;
+        let _transaction = self.begin_archive_transaction().await;
 
         let (layout_rev, tick) = {
             let mut guard = self.host.lock().unwrap_or_else(|e| e.into_inner());
@@ -694,7 +721,7 @@ impl GameSessionManager {
     }
 
     /// 手动向指定地区共享总仓放入、扣减或设置任意启动材料数量，并广播刷新信号。
-    pub fn adjust_warehouse(
+    pub async fn adjust_warehouse(
         &self,
         region: RegionId,
         item: ItemId,
@@ -704,9 +731,7 @@ impl GameSessionManager {
         if set.is_none() && delta.is_none() {
             return Err("请指定 set 或 delta 数量参数".to_string());
         }
-        let _operation = self
-            .try_begin_archive_operation()
-            .ok_or_else(|| "当前有存档操作正在进行，请稍后再试".to_string())?;
+        let _transaction = self.begin_archive_transaction().await;
         let (layout_rev, tick) = {
             let mut guard = self.host.lock().unwrap_or_else(|e| e.into_inner());
             let active = guard
@@ -788,12 +813,12 @@ impl Drop for GameSessionManager {
     }
 }
 
-/// 后台 2Hz 固定步长同步驱动协程：存档操作期间暂停推进，其余时间按暂停与倍速推进全部地区。
+/// 后台 2Hz 固定步长同步驱动协程：生命周期事务期间暂停推进，其余时间按暂停与倍速推进全部地区。
 async fn run_tick_driver(
     weak_host: Weak<Mutex<SessionHost>>,
     signals: broadcast::Sender<SessionSignal>,
     wakeup: Arc<Notify>,
-    archive_busy: Arc<AtomicBool>,
+    tick_paused: Arc<AtomicBool>,
 ) {
     loop {
         let Some(host) = weak_host.upgrade() else {
@@ -805,11 +830,13 @@ async fn run_tick_driver(
             if guard.shutdown {
                 break;
             }
-            match &guard.active {
-                Some(active) if !active.paused && !archive_busy.load(Ordering::Acquire) => {
-                    Some(tick_interval_for_speed(active.speed))
+            if tick_paused.load(Ordering::Acquire) {
+                None
+            } else {
+                match &guard.active {
+                    Some(active) if !active.paused => Some(tick_interval_for_speed(active.speed)),
+                    _ => None,
                 }
-                _ => None,
             }
         };
 
@@ -833,7 +860,7 @@ async fn run_tick_driver(
             if guard.shutdown {
                 break;
             }
-            if archive_busy.load(Ordering::Acquire) {
+            if tick_paused.load(Ordering::Acquire) {
                 None
             } else {
                 match guard.active.as_mut() {

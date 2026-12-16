@@ -297,6 +297,76 @@ async fn http_saves_and_session_lifecycle_roundtrip() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+/// 并发读取存档列表/详情，以及与手动保存同时读取，均应排队或并发完成而不是返回冲突错误。
+#[tokio::test]
+async fn concurrent_save_reads_and_manual_save_succeed_without_conflict() {
+    let dir = make_temp_data_dir("concurrent-saves");
+    let app = build_router(AppState::new(dir.clone()));
+
+    let (status, created) = send_json(
+        &app,
+        Method::POST,
+        "/api/saves",
+        Some(json!({
+            "name": "并发读取测试档",
+            "active_region": "valley_iv",
+            "seed": "blank",
+            "load": true,
+            "paused": true
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "并发测试建档应成功");
+    let save_id = created["slot"]["id"].as_str().unwrap().to_string();
+    let detail_uri = format!("/api/saves/{save_id}");
+
+    for round in 0..5 {
+        let (list_result, detail_result) = tokio::join!(
+            send_json(&app, Method::GET, "/api/saves", None),
+            send_json(&app, Method::GET, &detail_uri, None),
+        );
+        assert_eq!(
+            list_result.0,
+            StatusCode::OK,
+            "第 {round} 轮并发列表读取应成功"
+        );
+        assert_eq!(
+            detail_result.0,
+            StatusCode::OK,
+            "第 {round} 轮并发详情读取应成功"
+        );
+    }
+
+    for round in 0..3 {
+        let label = format!("并发保存-{round}");
+        let (save_result, detail_result) = tokio::join!(
+            send_json(
+                &app,
+                Method::POST,
+                "/api/session/save",
+                Some(json!({ "label": label })),
+            ),
+            send_json(&app, Method::GET, &detail_uri, None),
+        );
+        assert_eq!(save_result.0, StatusCode::OK, "第 {round} 轮手动保存应成功");
+        assert_eq!(
+            detail_result.0,
+            StatusCode::OK,
+            "第 {round} 轮与保存并发的详情读取应成功"
+        );
+    }
+
+    let (status, detail) = send_json(&app, Method::GET, &detail_uri, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        detail["snapshots"].as_array().map(Vec::len),
+        Some(4),
+        "初始快照加三次并发保存都应落盘"
+    );
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
 /// 真实 TCP WebSocket 端到端测试：
 /// - 校验外部 Origin 握手被拒绝（403）；
 /// - 连接 A 建立后收到 snapshot + frame，并可执行局内命令收到 ack；

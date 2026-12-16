@@ -16,15 +16,15 @@
 | `save_store: SaveStore` | 自动存档计时器落盘使用 |
 | `signals: broadcast::Sender<SessionSignal>` | 轻量事件广播，容量 128 |
 | `wakeup: Arc<Notify>` | 唤醒/打断 tick 驱动与写入后恢复推进 |
-| `archive_busy: Arc<AtomicBool>` | 唯一的“存档操作中”标记 |
+| `lifecycle_lock: Arc<tokio::sync::Mutex<()>>` | 串行化存档生命周期事务的异步互斥锁，后来者排队等待 |
+| `tick_paused: Arc<AtomicBool>` | 生命周期事务进行期间暂停 tick 驱动推进 |
 
-所有会读取或修改存档的入口先尝试占用同一个存档操作名额（`try_begin_archive_operation`）：
+并发控制分为三层：
 
-- 手动保存、读档、创建、删除、重命名、删除快照、列列表/详情、关闭会话：占用失败立即返回 `Conflict`（“当前有存档操作正在进行，请稍后再试”）；
-- 自动存档：占用失败直接跳过本轮，不排队；
-- 手动 `step` 与调节总仓也使用同一名额，避免它们在快照捕获期间继续改世界；
-- 占用期间 tick 驱动不推进，释放时 `wakeup.notify_one()` 恢复；
-- 这个忙标记就是存档并发控制的全部依据。
+- 生命周期互斥：手动保存、读档、创建、删除、重命名、删除快照、关闭会话，以及手动 `step` 与调节总仓，通过可等待的 `lifecycle_lock` 串行执行；后来者等待前一个事务完成，不返回冲突错误。
+- tick 暂停：持有生命周期事务期间 `tick_paused` 为真，tick 驱动暂停推进；释放时清零并 `wakeup.notify_one()` 恢复。
+- 磁盘读写锁：`SaveStore` 内部以 `RwLock<()>` 允许列表、详情等只读任务并行，写盘独占；读取方在写盘进行时等待锁而不失败。列表与详情不进入生命周期事务。
+- 自动存档：只尝试立即占用生命周期事务，已有事务时跳过本轮，不排队。
 
 `SessionHost`：`active: Option<ActiveSession>`、`driver_started: bool`、`shutdown: bool`、`active_ws: Option<(u64, oneshot::Sender<()>)>`。连接代次由 `WS_CONN_SEQ` 递增；新连接注册时替换旧连接并触发旧连接的关闭信号。
 
@@ -38,7 +38,7 @@
 
 ### `CapturedSessionState`
 
-`capture_state()` 在会话短锁内复制一份完整且不可变的副本：`session_id`、`save_id`、`save_name`、`tick`、`active_region`、`active_zones`、各地区 `RegionSave`（`world.capture_save(bases)`）与 `RegionHistory`。`into_draft(kind, label)` 把它转为 `SnapshotDraft`。调用方离线写盘时释放会话锁，只持有存档操作名额。
+`capture_state()` 在会话短锁内复制一份完整且不可变的副本：`session_id`、`save_id`、`save_name`、`tick`、`active_region`、`active_zones`、各地区 `RegionSave`（`world.capture_save(bases)`）与 `RegionHistory`。`into_draft(kind, label)` 把它转为 `SnapshotDraft`。调用方离线写盘时已释放会话锁，仅持有生命周期事务；此时列表/详情读取仍可并行。
 
 ---
 
@@ -46,9 +46,9 @@
 
 `GameRuntime::load_save(save_id, snapshot_id?, paused)`：
 
-1. 占用唯一存档操作名额。
+1. 进入存档生命周期事务（已有事务时排队等待）。
 2. 先确定目标（`snapshot_id` 为空时取该槽位按时间最新的那一份）；这样随后产生的“切换前保存”不会把本次目标改掉。
-3. 如果当前有活跃会话，先在同一个名额内保存一份 `label = "切换前保存"` 的快照；保存失败则留在原会话，不加载。
+3. 如果当前有活跃会话，先在同一个生命周期事务内保存一份 `label = "切换前保存"` 的快照；保存失败则留在原会话，不加载。
 4. `SaveStore::load` 读取目标快照，`GameSessionManager::load_from_snapshot` 在阻塞线程池中编译恢复：
    - 补齐当前目录中所有地区（缺失地区用 `RegionSave::new_blank_region(region)` 和空历史）；
    - 对每个地区 `validate()`；有校验错误时整个加载失败；
@@ -58,20 +58,20 @@
    - 生成新的 `session_id`，替换 `host.active`，确保 tick 驱动已启动，启动本会话的真实时间自动存档计时器并广播 `SnapshotChanged`。
 5. 返回 `SessionSnapshot`（静态骨架）。
 
-`create_save` 在占用操作名额后生成全部地区的初始空白/蓝图蓝图数据与 `SnapshotDraft` → `store.create_save`；若 `load=true` 且已有活跃会话，会先保存当前会话，再加载新存档。初始快照：`kind = manual`、`label = "初始建档"`、`active_region` 取请求值、`active_zones` 取各地区默认基地、`tick = 0`、`histories` 默认空。`Blank` 种子由 `RegionSave::new_blank_region` 生成；`Blueprint` 种子通过 `BlueprintCache::load_region_seed`（见 [04-blueprint.md](./04-blueprint.md)）。
+`create_save` 在进入生命周期事务后生成全部地区的初始空白/蓝图蓝图数据与 `SnapshotDraft` → `store.create_save`；若 `load=true` 且已有活跃会话，会先保存当前会话，再加载新存档。初始快照：`kind = manual`、`label = "初始建档"`、`active_region` 取请求值、`active_zones` 取各地区默认基地、`tick = 0`、`histories` 默认空。`Blank` 种子由 `RegionSave::new_blank_region` 生成；`Blueprint` 种子通过 `BlueprintCache::load_region_seed`（见 [04-blueprint.md](./04-blueprint.md)）。
 
-退出与切档共用“保存优先”的顺序：`close_session` 也先占用名额、保存一份 `label = "退出前保存"` 的快照，成功后才清空活跃会话；保存失败就留在会话内。没有活跃会话时关闭是空操作。
+退出与切档共用“保存优先”的顺序：`close_session` 也先进入生命周期事务、保存一份 `label = "退出前保存"` 的快照，成功后才清空活跃会话；保存失败就留在会话内。没有活跃会话时关闭是空操作。
 
 ---
 
 ## 三、时钟、驱动与推进
 
 - 每拍 0.5 秒（2Hz）。驱动循环由 `ensure_driver_started` 懒启动，在 `tokio::spawn` 中周期运行：
-  - 无活跃会话、已暂停或 `archive_busy` 为真：等待 `wakeup.notified()`；
+  - 无活跃会话、已暂停或 `tick_paused` 为真：等待 `wakeup.notified()`；
   - 未暂停：等待 `tick_interval_for_speed(speed)`（1×=500ms，2×=250ms，4×=125ms），被 `wakeup` 打断则重算；
   - 到点后持 `host` 锁，对每个地区调用 `world.step()`；会话统一拍号 `unified_tick += 1`；每个地区独立 `history.on_tick(&world, unified_tick)`；
   - 释放锁后广播 `SessionSignal::Tick { tick }`。
-- `step_ticks(ticks)`：校验 `1..=1200`，占用存档名额后持锁对全部地区循环 `step_all_regions_once`，广播 `Tick`。手动步进不受暂停状态限制。
+- `step_ticks(ticks)`：校验 `1..=1200`，进入生命周期事务后对全部地区循环 `step_all_regions_once`，广播 `Tick`。手动步进不受暂停状态限制。
 - `set_playback(paused?, speed?)`：校验倍速仅 `1/2/4`；更新后唤醒驱动并广播 `Tick`。
 - 暂停时若需要推进，只能用 `step_ticks`；恢复后驱动继续。
 - 各地区 `SimWorld.tick` 保持自身恢复后的物理拍号，并随 `step()` 独立递增；`unified_tick` 只由会话统一维护并写入快照，用作历史桶 `end_tick` 和前端世界时钟。它与存档的 Unix 时间戳不是同一个概念。
@@ -113,7 +113,7 @@
 | :--- | :--- | :--- |
 | `subscribe` | `req_id?`、`region`、`zone?`、`inspect?` | 校验地区/基地并设置提交给该连接的视角；回 `ack`，随后发一帧对应视角 |
 | `playback` | `req_id?`、`paused?`、`speed?` | 设置全局暂停与倍率；回 `ack`（`layout_rev`） |
-| `step` | `req_id?`、`ticks?`（默认 1，`1..=1200`） | 占用存档名额后同步步进；回 `ack` |
+| `step` | `req_id?`、`ticks?`（默认 1，`1..=1200`） | 进入生命周期事务后同步步进；回 `ack` |
 | `adjust_warehouse` | `req_id?`、`region?`、`item`、`set?`、`delta?` | `set` 与 `delta` 二选一；按地区上限夹取后修改共享总仓；回 `ack` |
 | `ping` | — | 回 `pong` |
 
@@ -132,9 +132,9 @@
 
 1. `load_from_snapshot` 为新会话 `spawn` 一个计时任务；它只做 `tokio::time::sleep(600s)`，是真实时间。
 2. 到点后检查当前活跃会话仍是同一个 `session_id`；不是就退出该旧计时器。
-3. 尝试占用唯一存档操作名额；占用失败（手动保存/读档等正在进行）就跳过本轮，不排队。
-4. 占用成功后在 `host` 锁内 `capture_state()`，用 `kind=auto`、`label="自动存档"` 调用同一个 `SaveStore::append_snapshot`。整体过程期间 tick 被忙门暂停，快照与当前内存状态一致。
-5. 成功后广播 `SessionSignal::AutoSaved { save_id, snapshot_id, tick }`，让前端刷新存档列表与日志提示；随后释放名额并继续下一次 600 秒计时。失败只 `tracing::warn!`，不影响会话继续。
+3. 尝试立即占用生命周期事务；已有事务（手动保存/读档等正在进行）就跳过本轮，不排队。
+4. 占用成功后暂停 tick 驱动；在 `host` 锁内 `capture_state()`，用 `kind=auto`、`label="自动存档"` 调用同一个 `SaveStore::append_snapshot`。快照在捕获瞬间与内存一致；写盘持 `SaveStore` 写锁，期间到达的列表/详情读取等待写完成后继续。
+5. 成功后广播 `SessionSignal::AutoSaved { save_id, snapshot_id, tick }`，让前端刷新存档列表与日志提示；随后释放事务并继续下一次 600 秒计时。失败只 `tracing::warn!`，不影响会话继续。
 6. 手动保存、退出前保存和切档前保存不重置这个计时器；切换/重新加载会话会启动新计时器，旧计时器按 `session_id` 自行退出。暂停时仍计时；加速、减速不影响计时。
 7. 自动存档同样最多保留 10 份，超出后删除最旧自动快照，不删手动快照和当前最新那一份。
 
@@ -151,5 +151,6 @@
 ## 七、授权与并发
 
 - HTTP `POST /api/session/save` 只提交 `label`，会话身份由服务器当前活跃会话决定；前端回写时核对响应 `session_id` 是否仍为当前会话，避免迟到响应污染切档后的页面。
-- 同一时刻只有一个存档操作名额；`GameSessionManager.host` 的短锁只保护内存状态，不跨磁盘 IO。快照捕获后释放 `host` 锁再写盘，但存档操作名额一直持有到磁盘写入结束，因此 tick 驱动和外层操作在整个写盘期间都暂停/拒绝。
-- 存档操作忙碌时手动请求返回 409；自动存档跳过本轮；没有版本比较或“写完才发现会话变了”的回写路径。
+- 同一时刻只有一个存档生命周期事务；并发的手动请求在异步互斥锁上排队等待，而不是被拒绝。`GameSessionManager.host` 的短锁只保护内存状态与其上的 tick/手动 step/仓库调节，不跨磁盘 IO。
+- 生命周期事务期间 tick 驱动暂停推进；快照捕获后释放 `host` 锁再写盘，写盘由 `SaveStore` 写锁独占。列表与详情是纯读取，只取 `SaveStore` 读锁，可彼此并行，并在写盘时等待写锁释放。
+- 自动存档遇到生命周期事务忙碌时跳过本轮；没有版本比较或“写完才发现会话变了”的回写路径。

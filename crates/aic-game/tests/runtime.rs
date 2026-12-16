@@ -1,6 +1,6 @@
 //! `aic-game` 领域集成测试：
 //! 覆盖多存档原子提交、最新按时间取、整档 fail-closed、
-//! 单一时钟所有权、119+1 拍历史相位跨档边界、存档操作忙门与自动存档计时。
+//! 单一时钟所有权、119+1 拍历史相位跨档边界、生命周期事务等待与只读并发、自动存档计时。
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -279,7 +279,11 @@ async fn single_clock_ownership_and_119_plus_1_history_phase_boundary() {
     );
 
     // 推进 1 拍后捕获，核对各地区自身物理时钟保持独立递增而未被重置
-    runtime.session().step_ticks(1).expect("推进 1 拍失败");
+    runtime
+        .session()
+        .step_ticks(1)
+        .await
+        .expect("推进 1 拍失败");
     let captured = runtime.session().capture_state().expect("捕获状态失败");
     assert_eq!(captured.tick, 101);
     assert_eq!(
@@ -313,7 +317,11 @@ async fn single_clock_ownership_and_119_plus_1_history_phase_boundary() {
         .await
         .expect("建档并加载失败");
 
-    runtime.session().step_ticks(119).expect("推进 119 拍失败");
+    runtime
+        .session()
+        .step_ticks(119)
+        .await
+        .expect("推进 119 拍失败");
     assert_eq!(
         runtime
             .session()
@@ -335,7 +343,11 @@ async fn single_clock_ownership_and_119_plus_1_history_phase_boundary() {
         .load_save(created2.slot.id, None, true)
         .await
         .expect("重加载 119 拍节点失败");
-    runtime.session().step_ticks(1).expect("推进第 120 拍失败");
+    runtime
+        .session()
+        .step_ticks(1)
+        .await
+        .expect("推进第 120 拍失败");
 
     let hist = runtime
         .session()
@@ -401,6 +413,7 @@ async fn lifecycle_guards_block_active_delete_and_switch_saves_first() {
     runtime
         .session()
         .adjust_warehouse(RegionId::ValleyIv, ItemId::OriginiumOre, Some(500), None)
+        .await
         .expect("调整 A 仓库失败");
     assert_eq!(
         runtime
@@ -482,6 +495,7 @@ async fn lifecycle_guards_block_active_delete_and_switch_saves_first() {
     runtime
         .session()
         .adjust_warehouse(RegionId::Wuling, ItemId::OriginiumOre, Some(123), None)
+        .await
         .expect("调整 B 仓库失败");
     runtime
         .close_session()

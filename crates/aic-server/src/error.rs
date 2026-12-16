@@ -22,8 +22,6 @@ pub enum ApiError {
     Forbidden(String),
     /// 目标资源不存在（HTTP 404）。
     NotFound(String),
-    /// 会话或资源版本冲突（HTTP 409）。
-    Conflict(String),
     /// 内部读取或校验失败（HTTP 500）。
     Internal(String),
 }
@@ -33,7 +31,6 @@ impl From<GameRuntimeError> for ApiError {
         match err {
             GameRuntimeError::InvalidInput(msg) => Self::BadRequest(msg),
             GameRuntimeError::NotFound(msg) => Self::NotFound(msg),
-            GameRuntimeError::Conflict(msg) => Self::Conflict(msg),
             GameRuntimeError::Storage(msg) => Self::Internal(msg),
         }
     }
@@ -45,7 +42,6 @@ impl IntoResponse for ApiError {
             Self::BadRequest(msg) => (StatusCode::BAD_REQUEST, msg),
             Self::Forbidden(msg) => (StatusCode::FORBIDDEN, msg),
             Self::NotFound(msg) => (StatusCode::NOT_FOUND, msg),
-            Self::Conflict(msg) => (StatusCode::CONFLICT, msg),
             Self::Internal(msg) => (StatusCode::INTERNAL_SERVER_ERROR, msg),
         };
         (status, Json(ErrorBody { error: message })).into_response()

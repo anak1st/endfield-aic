@@ -12,7 +12,7 @@
 | :--- | :--- |
 | `data_dir: PathBuf` | 可读写数据根目录 |
 | `bundled_dir: Option<PathBuf>` | 可选的随包只读默认资源目录 |
-| `game: GameRuntime` | 多存档、会话与蓝图缓存；同一时刻只允许一个存档操作 |
+| `game: GameRuntime` | 多存档、会话与蓝图缓存；生命周期事务串行化写操作，`SaveStore` 读写锁支持只读并发 |
 | `on_quit: Option<Arc<dyn Fn() + Send + Sync>>` | 桌面宿主的退出回调 |
 
 构造函数：
@@ -58,7 +58,7 @@
 - `RenameSaveRequest`：`name`。
 - `LoadSessionRequest`：`save_id`、`snapshot_id?`、`paused?`（默认 `false`）。
 - `SaveSessionRequest`：`label?`。请求不携带 `session_id`；`GameRuntime::save_active_session` 保存服务器当前的活跃会话，前端在收到响应后核对 `session_id` 是否匹配。响应为 `{ session_id, slot, snapshot }`。
-- 同一时间只允许一个存档操作；忙碌时手动请求返回 `409 Conflict`（“当前有存档操作正在进行，请稍后再试”），自动存档跳过本轮。
+- 会改变活跃会话或存档的请求在 `aic-game` 的生命周期事务上排队等待，不再返回 `409 Conflict`；列表与详情等只读请求走 `SaveStore` 读写锁，可彼此并行并在写盘时等待写锁。自动存档遇到生命周期事务忙碌时跳过本轮。
 - 蓝图详情来源字符串仅接受 `builtin` / `user`；非法 ID 返回 400。
 - 数据恢复作用域当前只有 `blueprints`；未知作用域 400；请求 `scopes` 为空则恢复所有可用作用域。
 
@@ -71,7 +71,6 @@
 | `GameRuntimeError::InvalidInput` | 400 |
 | `Forbidden` | 403 |
 | `NotFound` | 404 |
-| `Conflict` | 409 |
 | `Storage` / `Internal` | 500 |
 
 错误体统一为 `{ "error": "中文说明" }`。领域错误的中文消息由 `aic-game` / `aic-blueprint` / `aic-planner` / `aic-sim` 提供，CLI 与网页共用。

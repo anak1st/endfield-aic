@@ -1,7 +1,7 @@
 //! 串联存档存储与单人实时会话的运行时门面。
 //!
-//! 同一时刻只允许一个会读取/修改存档的操作：用共享的 `ArchiveOperationGuard`
-//! 拒绝并发的保存、读档、关闭、删除与重命名，并在操作期间暂停推进 tick。
+//! 会改变活跃会话的保存、读档、创建、关闭、删除与重命名通过可等待的生命周期事务串行执行；
+//! 列表与详情等纯读取由 `SaveStore` 的读写锁支持并发，不与写盘互斥成请求失败。
 //! 保存、切档前保存与退出前保存都使用同一套流程，不存在落盘后按版本号回写的分支。
 
 use std::collections::BTreeMap;
@@ -19,7 +19,6 @@ use crate::saves::{
     GameSaveDetail, GameSaveSummary, SaveSlotMeta, SaveSnapshotKind, SaveStore, SaveStoreError,
     SnapshotDraft, SnapshotMeta,
 };
-use crate::session::manager::ArchiveOperationGuard;
 use crate::session::{GameSessionManager, SessionSnapshot};
 
 /// 新建存档时单个地区的初始化来源。
@@ -83,9 +82,6 @@ pub enum GameRuntimeError {
     /// 目标资源不存在（存档、快照或内置蓝图目录缺失）。
     #[error("{0}")]
     NotFound(String),
-    /// 已有存档操作正在进行或会话状态不允许本次操作。
-    #[error("{0}")]
-    Conflict(String),
     /// 磁盘存储、反序列化或后台任务执行失败。
     #[error("{0}")]
     Storage(String),
@@ -146,16 +142,8 @@ impl GameRuntime {
         &self.blueprint_cache
     }
 
-    /// 占用唯一的存档操作名额；已有操作时立即拒绝。
-    fn begin_archive_operation(&self) -> Result<ArchiveOperationGuard, GameRuntimeError> {
-        self.session.try_begin_archive_operation().ok_or_else(|| {
-            GameRuntimeError::Conflict("当前有存档操作正在进行，请稍后再试".to_string())
-        })
-    }
-
     /// 列出全部本地游戏存档摘要（按最后保存时间倒序）。
     pub async fn list_saves(&self) -> Result<Vec<GameSaveSummary>, GameRuntimeError> {
-        let _operation = self.begin_archive_operation()?;
         let store = self.save_store.clone();
         tokio::task::spawn_blocking(move || store.list())
             .await
@@ -168,7 +156,6 @@ impl GameRuntime {
         &self,
         save_id: String,
     ) -> Result<GameSaveDetail, GameRuntimeError> {
-        let _operation = self.begin_archive_operation()?;
         let store = self.save_store.clone();
         tokio::task::spawn_blocking(move || store.get_detail(&save_id))
             .await
@@ -178,12 +165,12 @@ impl GameRuntime {
 
     /// 创建包含全部地区的新本地存档，并可选立即加载进入活跃会话。
     ///
-    /// 如果当前已有会话且要求立即加载，会先在同一个操作名额内保存当前会话，再切到新存档。
+    /// 如果当前已有会话且要求立即加载，会先在同一个生命周期事务内保存当前会话，再切到新存档。
     pub async fn create_save(
         &self,
         params: CreateSaveParams,
     ) -> Result<CreateSaveOutcome, GameRuntimeError> {
-        let _operation = self.begin_archive_operation()?;
+        let _transaction = self.session.begin_archive_transaction().await;
         let CreateSaveParams {
             name,
             active_region,
@@ -281,7 +268,7 @@ impl GameRuntime {
         snapshot_id: Option<String>,
         paused: bool,
     ) -> Result<SessionSnapshot, GameRuntimeError> {
-        let _operation = self.begin_archive_operation()?;
+        let _transaction = self.session.begin_archive_transaction().await;
 
         // 在切档前保存之前先确定目标，避免“切换前保存”恰好成为同一存档的新最新一份。
         let target_id = match snapshot_id {
@@ -327,7 +314,7 @@ impl GameRuntime {
         &self,
         label: Option<String>,
     ) -> Result<SaveSessionOutcome, GameRuntimeError> {
-        let _operation = self.begin_archive_operation()?;
+        let _transaction = self.session.begin_archive_transaction().await;
         let resolved_label = label
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
@@ -342,7 +329,7 @@ impl GameRuntime {
         })
     }
 
-    /// 调用方必须已经占用存档操作名额。捕获当前会话并追加快照；成功后不按版本号回写任何状态。
+    /// 调用方必须已经持有生命周期事务。捕获当前会话并追加快照；成功后不按版本号回写任何状态。
     async fn save_current_session(
         &self,
         label: &str,
@@ -370,7 +357,7 @@ impl GameRuntime {
         save_id: String,
         new_name: String,
     ) -> Result<SaveSlotMeta, GameRuntimeError> {
-        let _operation = self.begin_archive_operation()?;
+        let _transaction = self.session.begin_archive_transaction().await;
         let store = self.save_store.clone();
         let id_for_io = save_id.clone();
         let slot = tokio::task::spawn_blocking(move || store.rename(&id_for_io, &new_name))
@@ -384,7 +371,7 @@ impl GameRuntime {
 
     /// 删除非活跃的整个存档槽位。
     pub async fn delete_save(&self, save_id: String) -> Result<(), GameRuntimeError> {
-        let _operation = self.begin_archive_operation()?;
+        let _transaction = self.session.begin_archive_transaction().await;
         if self.session.is_active_save(&save_id) {
             return Err(GameRuntimeError::InvalidInput(
                 "当前正在游玩该存档，请先退出当前会话后再删除".to_string(),
@@ -404,7 +391,7 @@ impl GameRuntime {
         save_id: String,
         snapshot_id: String,
     ) -> Result<(), GameRuntimeError> {
-        let _operation = self.begin_archive_operation()?;
+        let _transaction = self.session.begin_archive_transaction().await;
         let store = self.save_store.clone();
         tokio::task::spawn_blocking(move || store.delete_snapshot(&save_id, &snapshot_id))
             .await
@@ -414,7 +401,7 @@ impl GameRuntime {
 
     /// 退出当前活跃会话：一定先保存成功，失败则留在会话里；没有活跃会话时是空操作。
     pub async fn close_session(&self) -> Result<(), GameRuntimeError> {
-        let _operation = self.begin_archive_operation()?;
+        let _transaction = self.session.begin_archive_transaction().await;
         if self.session.has_active_session() {
             self.save_current_session("退出前保存").await?;
         }
@@ -426,42 +413,69 @@ impl GameRuntime {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Duration;
 
-    /// 一个存档操作占用名额时，其它会读写存档的入口立即拒绝；释放后恢复。
+    /// 生命周期事务进行期间：列表与详情仍可读取，保存请求排队等待而不是立即失败。
     #[tokio::test]
-    async fn archive_operation_gate_rejects_overlapping_operations() {
+    async fn archive_reads_run_during_transaction_and_lifecycle_waits() {
         let dir = std::env::temp_dir().join(format!(
-            "aic-game-gate-{}-{}",
+            "aic-game-transaction-{}-{}",
             std::process::id(),
             crate::saves::current_unix_ms()
         ));
         std::fs::create_dir_all(&dir).expect("创建测试目录失败");
         let runtime = GameRuntime::new(dir.join("saves"));
 
-        let operation = runtime
-            .session()
-            .try_begin_archive_operation()
-            .expect("应能占用唯一存档操作名额");
+        let created = runtime
+            .create_save(CreateSaveParams {
+                name: "并发测试档".to_string(),
+                active_region: RegionId::ValleyIv,
+                default_seed: SaveSeedMode::Blank,
+                per_region_seed: BTreeMap::new(),
+                builtin_blueprints_dir: dir.join("blueprints/builtin"),
+                load: true,
+                paused: true,
+            })
+            .await
+            .expect("创建并加载测试存档失败");
+        let save_id = created.slot.id;
+
+        // 模拟一个正在进行中的生命周期事务（如读档或保存的落盘阶段）。
+        let transaction = runtime.session().begin_archive_transaction().await;
+
+        let listed = tokio::time::timeout(Duration::from_millis(500), runtime.list_saves())
+            .await
+            .expect("列表读取不应等待生命周期事务结束")
+            .expect("生命周期事务期间列表读取应成功");
+        assert_eq!(listed.len(), 1, "应能读取到已创建的存档");
+
+        let detail = tokio::time::timeout(
+            Duration::from_millis(500),
+            runtime.get_save_detail(save_id.clone()),
+        )
+        .await
+        .expect("详情读取不应等待生命周期事务结束")
+        .expect("生命周期事务期间详情读取应成功");
+        assert_eq!(detail.snapshots.len(), 1, "应能读取到初始快照");
+
+        // 写事务在互斥锁上排队等待，而不是收到冲突错误。
         assert!(
-            matches!(
-                runtime.list_saves().await,
-                Err(GameRuntimeError::Conflict(_))
-            ),
-            "已有存档操作时另一个操作应立即被拒绝"
-        );
-        assert!(
-            matches!(
-                runtime.save_active_session(None).await,
-                Err(GameRuntimeError::Conflict(_))
-            ),
-            "已有存档操作时手动保存也应该被拒绝"
+            tokio::time::timeout(
+                Duration::from_millis(80),
+                runtime.save_active_session(Some("排队保存".to_string())),
+            )
+            .await
+            .is_err(),
+            "生命周期事务进行中，保存请求应处于等待状态"
         );
 
-        drop(operation);
-        assert!(
-            runtime.list_saves().await.is_ok(),
-            "释放名额后存档操作应恢复可用"
-        );
+        drop(transaction);
+        let saved = runtime
+            .save_active_session(Some("排队保存".to_string()))
+            .await
+            .expect("释放事务后排队语义下的保存应成功");
+        assert_eq!(saved.slot.id, save_id);
+        runtime.close_session().await.expect("关闭会话失败");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

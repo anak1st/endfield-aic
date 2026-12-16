@@ -66,7 +66,7 @@ aic-data ──▶ aic-sim ──▶ aic-blueprint ──▶ aic-game ──▶ 
 - `history`：`RegionHistory` 三档生产历史与逐拍采样器 `HistoryTracker`。
 - `session`：`GameSessionManager`、后台 2Hz 驱动循环、`SimFrame`/`DeviceRuntimeDetail` 投影、WebSocket 消息与内部信号。
 - `library`：蓝图目录指纹缓存 `BlueprintCache`、单图隔离摘要、蓝图种子存档读取。
-- `runtime`：`GameRuntime` 门面，持有存储、会话与缓存；通过唯一的存档操作名额串行化保存/读档/重命名/删除/关闭等操作。
+- `runtime`：`GameRuntime` 门面，持有存储、会话与缓存；通过可等待的生命周期事务串行化保存/读档/创建/重命名/删除/关闭等会改变会话或存档的操作，列表与详情由 `SaveStore` 读写锁支持并发。
 
 ### `aic-server`（传输壳）
 
@@ -93,14 +93,15 @@ aic-server::AppState
 ├── data_dir / bundled_dir
 ├── on_quit 回调（可选）
 ├── game: GameRuntime
-│   ├── save_store: SaveStore ────────────── <data_dir>/saves
+│   ├── save_store: SaveStore（内部 RwLock<()> 多读单写）── <data_dir>/saves
 │   ├── session: Arc<GameSessionManager>
 │   │   ├── host: Mutex<SessionHost>（active、driver_started、shutdown、active_ws）
 │   │   ├── signals: broadcast::Sender<SessionSignal>
 │   │   ├── wakeup: Notify
-│   │   └── save_store（后台自动存档使用）
-│   ├── blueprint_cache: Arc<BlueprintCache>
-│   └── lifecycle_lock: tokio::sync::Mutex<()>
+│   │   ├── lifecycle_lock: Arc<tokio::sync::Mutex<()>>
+│   │   ├── tick_paused: Arc<AtomicBool>
+│   │   └── save_store（后台自动存档使用，共享同一读写锁）
+│   └── blueprint_cache: Arc<BlueprintCache>
 └── blueprint_cache()/session()/save_store() 访问器
 ```
 
@@ -156,12 +157,13 @@ HTTP POST /api/plan 或 CLI plan
 ```text
 手动保存 POST /api/session/save
 → GameRuntime::save_active_session
+→ 进入生命周期事务（并发请求在此排队）
 → capture_state 复制当前全部地区 RegionSave + 历史
 → SaveStore::append_snapshot 写快照目录与槽位元信息
 → 返回 session_id、槽位与新存档元信息
 
 自动存档
-→ 会话加载时启动的计时器每 600s 真实时间触发（暂停也计时）→ 尝试占用唯一存档操作名额 → 同样 append_snapshot → AutoSaved 广播
+→ 会话加载时启动的计时器每 600s 真实时间触发（暂停也计时）→ 尝试立即进入生命周期事务，已有事务则跳过本轮 → 同样 append_snapshot → AutoSaved 广播
 
 读档 POST /api/session/load
 → 先确定目标；有活跃会话时先保存「切换前保存」
@@ -172,7 +174,7 @@ HTTP POST /api/plan 或 CLI plan
 
 ### 5. 本地文件写入
 
-- 存档读取与修改由 `GameRuntime` 的唯一存档操作名额串行化；`SaveStore` 自己不加锁。
+- `SaveStore` 自身以 `RwLock<()>` 保护文件访问：列表、详情与读档取共享读锁可并行，写盘取独占写锁；`GameRuntime` 另以可等待的生命周期事务串行化会改变会话或存档的操作。
 - JSON 文件通过 `aic_sim::atomic_write_string` 写入：同目录隐藏临时文件 → `sync_all` → 原子重命名。
 - 蓝图用户文件同样经过 `atomic_write_string`；内置蓝图只读。
 
@@ -182,8 +184,9 @@ HTTP POST /api/plan 或 CLI plan
 
 | 状态/动作 | 保护方式 | 权威所在 |
 | :--- | :--- | :--- |
-| 活跃会话、视图、连接代次、驱动标志 | `std::sync::Mutex<SessionHost>` | `GameSessionManager` |
-| 存档生命周期操作（列表/详情/创建/读档/保存/改名/删除/关闭）与手动 step、改总仓 | 一把共享 `archive_busy` 忙门；占用期间暂停 tick；忙碌时手动请求被拒绝、自动存档跳过本轮 | `GameSessionManager` / `GameRuntime` |
+| 活跃会话、视图、连接代次、驱动标志、快照捕获 | `std::sync::Mutex<SessionHost>` | `GameSessionManager` |
+| 生命周期事务（创建/读档/保存/改名/删除/删除快照/关闭）与手动 step、改总仓 | 可等待的异步互斥锁 `lifecycle_lock`：并发请求排队等待；持有期间 `tick_paused` 暂停 tick；自动存档尝试立即占用，忙碌则跳过本轮 | `GameSessionManager` / `GameRuntime` |
+| 存档文件读写（列表、详情、读档、写入、删除） | `SaveStore` 内部 `Arc<RwLock<()>>`：多读并行、单写独占，写盘期间读取等待锁 | `SaveStore` |
 | 蓝图目录列表缓存 | `RwLock<HashMap<...>>` + 目录指纹 | `BlueprintCache` |
 | 布局展开、选中、相机、图层 | 前端内存 | `web/src/store/*` |
 

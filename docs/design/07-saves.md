@@ -76,7 +76,7 @@
 
 ## 三、SaveStore 的操作
 
-`SaveStore` 只是 `(dir: PathBuf)`，**没有自己的锁**。互斥由 `GameRuntime` 的唯一存档操作名额负责（见 [06-session.md](./06-session.md#一会话状态结构)）；直接调用 `SaveStore` 的测试顺序执行。
+`SaveStore` 持有 `(dir: PathBuf, io_lock: Arc<RwLock<()>>)`，克隆共享同一把读写锁：`list`、`get_detail`、`load` 取共享读锁，可彼此并行；`create_save`、`append_snapshot`、`rename`、`delete_save`、`delete_snapshot` 取独占写锁。公开方法各自在入口加锁，内部只调用不加锁的私有辅助函数，避免重入。磁盘锁与 [06-session.md](./06-session.md#一会话状态结构) 的生命周期事务配合：读取不进入生命周期事务，写盘期间读取等待锁而不是返回错误。
 
 ### 1. `create_save(name, draft) -> LoadedSnapshot`
 
@@ -95,7 +95,7 @@
 4. 若 `kind=auto`，扫描全部快照，按时间倒序；自动存档超过 `AUTO_SAVE_MAX_COUNT = 10` 时删除最旧的自动存档，跳过最新一份与所有手动存档。删除失败被忽略。
 5. 返回 `LoadedSnapshot { slot, snapshot, regions, histories }`。
 
-写盘发生在 `GameRuntime` 的存档操作名额内，tick 暂停；不存在“写完了才发现会话变了”的回写路径。
+写盘发生在 `GameRuntime` 的生命周期事务内（tick 暂停），`SaveStore::append_snapshot` 取独占写锁；并发的列表/详情读取等待写锁而不失败。不存在“写完了才发现会话变了”的回写路径。
 
 ### 3. `rename(save_id, new_name) -> SaveSlotMeta`
 
@@ -132,19 +132,21 @@
 
 ## 四、与会话的衔接
 
-`GameRuntime` 发出的存档相关操作都进入同一个存档操作名额（`ArchiveOperationGuard`）。忙碌时手动请求返回 `Conflict`（HTTP 409）；自动存档跳过本轮。
+`GameRuntime` 中会改变活跃会话或存档的操作都先取得同一个可等待的生命周期事务（`ArchiveTransactionGuard`），按取得顺序串行执行；列表与详情是纯读取，只走 `SaveStore` 读锁，不等待生命周期事务。自动存档只尝试立即取得事务，已有事务时跳过本轮。
 
 | 操作 | 流程 |
 | :--- | :--- |
-| `create_save(load=false)` | 占用名额 → 生成地区初始数据 → `SaveStore::create_save`，不激活会话 |
-| `create_save(load=true)` | 若当前有活跃会话先保存一份“切换前保存”；建档 → `load_from_snapshot` → 返回 `SessionSnapshot` |
-| `load_save` | 先确定目标（无 `snapshot_id` 时取当时最新）→ 若有活跃会话先保存“切换前保存” → `SaveStore::load` → `load_from_snapshot` |
-| `save_active_session(label)` | 占用名额 → `capture_state` → `append_snapshot(kind=manual)` → 返回 `session_id/slot/snapshot` |
-| `rename_save` | 占用名额 → `store.rename` → 活跃会话同步 `save_name` |
-| `delete_save` | 占用名额 → 若为活跃存档返回 `InvalidInput`，否则删除整个槽位 |
-| `delete_snapshot` | 占用名额 → `store.delete_snapshot`；不改会话 |
-| `close_session` | 占用名额 → 若有活跃会话先保存“退出前保存”，成功后关闭；失败留在会话 |
-| 自动存档 | 计时器到点尝试占用名额，失败跳过；见 [06-session.md](./06-session.md#五自动存档) |
+| `create_save(load=false)` | 进入生命周期事务 → 生成地区初始数据 → `SaveStore::create_save`，不激活会话 |
+| `create_save(load=true)` | 进入生命周期事务；若当前有活跃会话先保存一份“切换前保存”；建档 → `load_from_snapshot` → 返回 `SessionSnapshot` |
+| `load_save` | 进入生命周期事务 → 先确定目标（无 `snapshot_id` 时取当时最新）→ 若有活跃会话先保存“切换前保存” → `SaveStore::load` → `load_from_snapshot` |
+| `save_active_session(label)` | 进入生命周期事务 → `capture_state` → `append_snapshot(kind=manual)` → 返回 `session_id/slot/snapshot` |
+| `rename_save` | 进入生命周期事务 → `store.rename` → 活跃会话同步 `save_name` |
+| `delete_save` | 进入生命周期事务 → 若为活跃存档返回 `InvalidInput`，否则删除整个槽位 |
+| `delete_snapshot` | 进入生命周期事务 → `store.delete_snapshot`；不改会话 |
+| `close_session` | 进入生命周期事务 → 若有活跃会话先保存“退出前保存”，成功后关闭；失败留在会话 |
+| 自动存档 | 计时器到点尝试立即进入生命周期事务，事务忙碌则跳过；见 [06-session.md](./06-session.md#五自动存档) |
+
+`list_saves`、`get_save_detail` 不进入生命周期事务，直接调用 `SaveStore::list` / `get_detail` 的共享读锁，因此可以彼此并发，也可以在生命周期事务进行时读取；若恰逢写盘，则在读锁上等待写完。
 
 `SessionSnapshot` / `SimFrame` / `SaveSessionResponse` 只携带会话身份、当前状态与新存档元信息。保存来源默认值：
 
