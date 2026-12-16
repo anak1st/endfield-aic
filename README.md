@@ -16,7 +16,7 @@
 
 ## 快速上手
 
-日常任务通过仓库根目录的 `justfile` 运行（`just` 可按流程分组查看全部命令）：
+日常任务通过仓库根目录的 `justfile` 运行（`just` 按 Rust / Web / Desktop 目录顺序分组查看全部命令）：
 
 ```bash
 # 首次准备：安装前端与桌面依赖，并下载字体
@@ -88,6 +88,7 @@ endfield-aic/
 ```bash
 just fmt    # 格式化 Rust 代码与 justfile
 just check  # 格式检查 + Clippy + Rust 测试 + 桌面壳检查 + 前端检查与构建
+just clean  # 清理编译产物（保留依赖、下载字体与用户数据）
 ```
 
 详细文档索引见 [docs/README.md](./docs/README.md)。

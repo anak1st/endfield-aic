@@ -25,7 +25,7 @@ just setup
 
 ## 二、测试运行与构建安装包
 
-### 1. 本地桌面壳试运行（由根 `justfile` 统一编排：构建 `web/dist` + 编译并搬运 `aic-cli` / `aic-server` + 启动 `tauri dev`）
+### 1. 本地桌面壳试运行（由根 `justfile` 统一编排：构建 `web/dist` + Release 编译搬运 `aic-cli` / `aic-server` + 启动 `tauri dev --release`）
 
 ```bash
 just desktop-dev
@@ -37,7 +37,7 @@ just desktop-dev
 just desktop-build
 ```
 
-> 说明：`desktop/package.json` 仅负责调用 `tauri dev` / `tauri build`，`desktop/scripts/stage-bin.mjs` 仅负责跨平台搬运已编译好的二进制至 `desktop/bin/`，完整跨子包构建顺序统一由仓库根目录 `justfile` 编排。
+> 说明：`desktop/package.json` 仅负责调用 `tauri dev` / `tauri build`，`desktop/scripts/stage-bin.mjs` 仅负责跨平台搬运已编译好的 Release 二进制至 `desktop/bin/`，完整跨子包构建顺序统一由仓库根目录 `justfile` 编排。`desktop-dev` 与 `desktop-build` 均复用 `rust-build` 的 Release 可执行文件和 `web-build` 的生产产物，不会混用 debug 与 release。
 
 ### 3. 各平台产物位置与安装方法
 

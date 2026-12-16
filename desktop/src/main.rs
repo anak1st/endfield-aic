@@ -21,9 +21,10 @@ use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
 
 /// 定位前端静态构建产物目录（开发态直读仓库 `web/dist`，安装态优先随包 `web_dist`）。
+/// 开发态按 Tauri 的 dev 模式判断，`tauri dev --release` 同样使用仓库资源。
 fn resolve_web_dir(resource_dir: Option<&Path>) -> PathBuf {
     let repo_web_dist = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../web/dist");
-    if cfg!(debug_assertions) {
+    if tauri::is_dev() {
         return repo_web_dist;
     }
     if let Some(res) = resource_dir {
@@ -44,7 +45,7 @@ fn resolve_data_dir(resource_dir: Option<&Path>, app_data_dir: Option<&Path>) ->
         .filter(|v| !v.trim().is_empty())
     {
         PathBuf::from(override_dir)
-    } else if cfg!(debug_assertions) {
+    } else if tauri::is_dev() {
         repo_root
     } else if let Some(dir) = app_data_dir {
         dir.to_path_buf()
@@ -59,7 +60,7 @@ fn resolve_data_dir(resource_dir: Option<&Path>, app_data_dir: Option<&Path>) ->
         );
     }
 
-    if !cfg!(debug_assertions)
+    if !tauri::is_dev()
         && let Some(res_dir) = resource_dir
         && let Err(err) = sync_bundled_to_data_dir(res_dir, &data_dir)
     {
@@ -87,7 +88,7 @@ fn main() {
             let app_data_dir = app.path().app_data_dir().ok();
             let data_dir = resolve_data_dir(resource_dir.as_deref(), app_data_dir.as_deref());
             let web_dir = resolve_web_dir(resource_dir.as_deref());
-            let bundled_dir = if !cfg!(debug_assertions) {
+            let bundled_dir = if !tauri::is_dev() {
                 resource_dir.clone()
             } else {
                 None
@@ -131,6 +132,8 @@ fn main() {
                 .title("ENDFIELD AIC // 集成工业检视终端")
                 .inner_size(1440.0, 900.0)
                 .min_inner_size(1280.0, 720.0)
+                // 小屏上默认尺寸可能超过工作区，先收缩到可用范围内再居中。
+                .prevent_overflow()
                 .center()
                 .build()?;
 

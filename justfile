@@ -8,121 +8,144 @@ python := if os_family() == "windows" { "python" } else { "python3" }
 default:
     @just --list --unsorted
 
-# ==================== 环境准备 ====================
-
-# 首次准备：安装 web/ 与 desktop/ 的前端依赖并下载字体
-[group('环境准备')]
-setup: install fonts
-
-# 安装 web/ 与 desktop/ 的前端依赖
-[group('环境准备')]
-install: install-web install-desktop
-
-# 从 aic-data 生成前端静态游戏目录（web/src/generated）
-[group('环境准备')]
-catalog:
-    cargo run -q -p aic-cli -- data export --out web/src/generated
-
-# 下载或刷新自托管字体（MiSans + JetBrains Mono，已存在时跳过；--force 强制刷新）
-[group('环境准备')]
-fonts *args:
-    {{ python }} scripts/fetch_fonts.py {{ args }}
-
-# ==================== 开发运行 ====================
-
-# 启动本地 HTTP 接口服务（默认 127.0.0.1:3001）
-[group('开发运行')]
-server *args:
-    cargo run -p aic-server -- {{ args }}
-
-# 启动前端开发服务器（另开终端运行 just server）
-[group('开发运行')]
-web: fonts catalog
-    cd web && pnpm dev
-
-# 启动桌面端开发窗口（前端构建 + 二进制搬运 + Tauri Dev）
-[group('开发运行')]
-desktop-dev: web-build desktop-stage
-    cd desktop && pnpm dev
+# ==================== Rust（crates/） ====================
 
 # 运行 aic-cli（例：just cli data items 电池、just cli bp check "blueprints/builtin/wuling_*.json"）
-[group('开发运行')]
+[group('Rust')]
 cli *args:
     cargo run -p aic-cli -- {{ args }}
 
 # 以 Release 运行 aic-cli（长时仿真与批量校验更快）
-[group('开发运行')]
+[group('Rust')]
 cli-release *args:
     cargo run --release -p aic-cli -- {{ args }}
 
-# ==================== 检查与格式化 ====================
+# 启动本地 HTTP 接口服务（默认 127.0.0.1:3001）
+[group('Rust')]
+server *args:
+    cargo run -p aic-server -- {{ args }}
+
+# Release 构建上游可执行文件（aic-cli + aic-server），供 web 与 desktop 复用
+[group('Rust')]
+rust-build:
+    cargo build --release -p aic-cli -p aic-server
+
+# 从 aic-data 生成前端静态游戏目录（web/src/generated，复用 Release 构建产物）
+[group('Rust')]
+catalog: rust-build
+    cargo run --release -q -p aic-cli -- data export --out web/src/generated
+
+# 校验前端静态目录是否与游戏数据一致（不写入文件）
+[group('Rust')]
+catalog-check: rust-build
+    cargo run --release -q -p aic-cli -- data export --out web/src/generated --check
+
+# Rust 工作区 Clippy 静态检查（零告警）
+[group('Rust')]
+clippy:
+    cargo clippy --workspace --all-targets -- -D warnings
+
+# 运行工作区全部单元与集成测试
+[group('Rust')]
+test:
+    cargo test --workspace
+
+# ==================== Web（web/） ====================
+
+# 安装 web/ 前端依赖
+[group('Web')]
+install-web:
+    cd web && pnpm install
+
+# 启动前端开发服务器（另开终端运行 just server）
+[group('Web')]
+web: fonts catalog
+    cd web && pnpm dev
+
+# 前端类型检查、ESLint 与单元测试
+[group('Web')]
+web-check: catalog
+    cd web && pnpm typecheck && pnpm lint && pnpm test
+
+# 构建前端生产产物（web/dist，Vite production 模式）
+[group('Web')]
+web-build: fonts catalog
+    cd web && pnpm build
+
+# ==================== Desktop（desktop/） ====================
+
+# 安装 desktop/ 桌面壳依赖
+[group('Desktop')]
+install-desktop:
+    cd desktop && pnpm install
+
+# 启动桌面端开发窗口（web 生产构建 + Rust Release 产物 + Tauri Dev Release）
+[group('Desktop')]
+desktop-dev: web-build desktop-stage
+    cd desktop && pnpm tauri dev --release
+
+# 正式打包桌面安装包（web 生产构建 + Rust Release 产物 + Tauri Build）
+[group('Desktop')]
+desktop-build: web-build desktop-stage
+    cd desktop && pnpm build
+
+# 桌面壳 Clippy 检查（独立工作区）
+[group('Desktop')]
+desktop-check: desktop-stage
+    cargo clippy --manifest-path desktop/Cargo.toml --all-targets -- -D warnings
+
+# ==================== Repository ====================
+
+# 首次准备：安装 web/ 与 desktop/ 前端依赖并下载字体
+[group('Repository')]
+setup: install fonts
+
+# 安装 web/ 与 desktop/ 前端依赖
+[group('Repository')]
+install: install-web install-desktop
+
+# 下载或刷新自托管字体（MiSans + JetBrains Mono，已存在时跳过；--force 强制刷新）
+[group('Repository')]
+fonts *args:
+    {{ python }} scripts/fetch_fonts.py {{ args }}
 
 # 统一格式化 Rust 代码（工作区 + 桌面壳）与 justfile
-[group('检查与格式化')]
+[group('Repository')]
 fmt:
     cargo fmt --all
     cargo fmt --manifest-path desktop/Cargo.toml
     just --fmt
 
-# 提交前检查：格式、Clippy、测试、桌面壳与前端检查及构建
-[group('检查与格式化')]
-check: fmt-check clippy test desktop-check web-check web-build
+# 提交前检查：格式、Clippy、测试、前端检查与构建、桌面壳检查
+[group('Repository')]
+check: fmt-check clippy test web-check web-build desktop-check
 
-# Rust 工作区 Clippy 静态检查（零告警）
-[group('检查与格式化')]
-clippy:
-    cargo clippy --workspace --all-targets -- -D warnings
+# 清理编译产物（Rust target、web/dist、desktop/bin；保留依赖与下载资源）
+[group('Repository')]
+[unix]
+clean:
+    cargo clean
+    cargo clean --manifest-path desktop/Cargo.toml
+    rm -rf web/dist
+    rm -rf desktop/bin
 
-# 运行工作区全部单元与集成测试
-[group('检查与格式化')]
-test:
-    cargo test --workspace
+# 清理编译产物（Rust target、web/dist、desktop/bin；保留依赖与下载资源）
+[group('Repository')]
+[windows]
+clean:
+    cargo clean
+    cargo clean --manifest-path desktop/Cargo.toml
+    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue web/dist
+    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue desktop/bin
 
-# 前端类型检查、ESLint 与单元测试
-[group('检查与格式化')]
-web-check: catalog
-    cd web && pnpm typecheck && pnpm lint && pnpm test
-
-# 桌面壳 Clippy 检查（独立工作区）
-[group('检查与格式化')]
-desktop-check:
-    cargo clippy --manifest-path desktop/Cargo.toml --all-targets -- -D warnings
-
-# 校验前端静态目录是否与游戏数据一致（不写入文件）
-[group('检查与格式化')]
-catalog-check:
-    cargo run -q -p aic-cli -- data export --out web/src/generated --check
-
-# ==================== 构建产物 ====================
-
-# 构建前端静态产物（web/dist）
-[group('构建产物')]
-web-build: fonts catalog
-    cd web && pnpm build
-
-# 正式打包三端安装包（前端构建 + Release 二进制搬运 + Tauri Build）
-[group('构建产物')]
-desktop-build: web-build desktop-stage-release
-    cd desktop && pnpm build
-
-# ==================== 维护 ====================
+# ==================== Maintenance ====================
 
 # 下载或更新 refs/ 外部参考仓库（不入 Git；--update 更新，--only <名> 只处理其一）
-[group('维护')]
+[group('Maintenance')]
 fetch-refs *args:
     {{ python }} scripts/fetch_refs.py {{ args }}
 
 # ==================== 内部步骤（不在 just --list 中显示） ====================
-
-# 安装 web/ 前端依赖
-[private]
-install-web:
-    cd web && pnpm install
-
-# 安装 desktop/ 桌面壳依赖
-[private]
-install-desktop:
-    cd desktop && pnpm install
 
 # 格式检查（check 使用，只报差异不修改）
 [private]
@@ -131,22 +154,7 @@ fmt-check:
     cargo fmt --manifest-path desktop/Cargo.toml -- --check
     just --fmt --check
 
-# Debug 编译随附可执行文件（aic-cli + aic-server）
-[private]
-build-bins:
-    cargo build -p aic-cli -p aic-server
-
-# Release 编译随附可执行文件（aic-cli + aic-server）
-[private]
-build-bins-release:
-    cargo build --release -p aic-cli -p aic-server
-
-# 搬运 Debug 版可执行文件至 desktop/bin/（供 Tauri externalBin 使用）
-[private]
-desktop-stage: build-bins
-    node desktop/scripts/stage-bin.mjs --debug
-
 # 搬运 Release 版可执行文件至 desktop/bin/（供 Tauri externalBin 使用）
 [private]
-desktop-stage-release: build-bins-release
+desktop-stage: rust-build
     node desktop/scripts/stage-bin.mjs --release
