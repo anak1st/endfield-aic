@@ -1,7 +1,9 @@
 //! `aic-server` 命令行启动入口。
 
+use std::fs;
+use std::io::IsTerminal;
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -10,7 +12,10 @@ use aic_server::{AppState, build_router_with_web};
 use clap::Parser;
 use tokio::net::TcpListener;
 use tokio::sync::Notify;
+use tracing_appender::non_blocking::WorkerGuard;
 use tracing_subscriber::EnvFilter;
+use tracing_subscriber::layer::SubscriberExt;
+use tracing_subscriber::util::SubscriberInitExt;
 
 /// 终末地集成工业（AIC）薄 HTTP 服务参数。
 #[derive(Debug, Parser)]
@@ -38,14 +43,8 @@ struct Args {
 
 #[tokio::main]
 async fn main() {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| EnvFilter::new("aic_server=info,tower_http=info")),
-        )
-        .init();
-
     let args = Args::parse();
+    let _log_guard = init_logging(&args.data_dir.join("logs"));
     let addr: SocketAddr = match format!("{}:{}", args.host, args.port).parse() {
         Ok(addr) => addr,
         Err(err) => {
@@ -93,6 +92,58 @@ async fn main() {
         .with_graceful_shutdown(shutdown_signal(args.exit_on_quit, quit_signal))
         .await
         .expect("HTTP 服务运行异常");
+}
+
+/// 初始化服务日志：终端 + `<data_dir>/logs/server.log.<日期>`，按天轮转并保留最近 7 个文件。
+fn init_logging(log_dir: &Path) -> Option<WorkerGuard> {
+    let filter = EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| EnvFilter::new("aic_server=info,tower_http=info"));
+    if let Err(err) = fs::create_dir_all(log_dir) {
+        eprintln!(
+            "创建日志目录失败（{}）：{err}，仅输出到终端",
+            log_dir.display()
+        );
+        tracing_subscriber::fmt()
+            .with_env_filter(filter)
+            .with_ansi(std::io::stdout().is_terminal())
+            .init();
+        return None;
+    }
+    let appender = tracing_appender::rolling::Builder::new()
+        .rotation(tracing_appender::rolling::Rotation::DAILY)
+        .filename_prefix("server.log")
+        .max_log_files(7)
+        .build(log_dir);
+    match appender {
+        Ok(appender) => {
+            let (file_writer, guard) = tracing_appender::non_blocking(appender);
+            tracing_subscriber::registry()
+                .with(filter)
+                .with(
+                    tracing_subscriber::fmt::layer()
+                        .with_writer(std::io::stdout)
+                        .with_ansi(std::io::stdout().is_terminal()),
+                )
+                .with(
+                    tracing_subscriber::fmt::layer()
+                        .with_writer(file_writer)
+                        .with_ansi(false),
+                )
+                .init();
+            Some(guard)
+        }
+        Err(err) => {
+            eprintln!(
+                "初始化文件日志失败（{}）：{err}，仅输出到终端",
+                log_dir.display()
+            );
+            tracing_subscriber::fmt()
+                .with_env_filter(filter)
+                .with_ansi(std::io::stdout().is_terminal())
+                .init();
+            None
+        }
+    }
 }
 
 /// 监听 Ctrl+C 与可选宿主退出信号以实现优雅停机；宿主退出时附带强制收尾兜底。

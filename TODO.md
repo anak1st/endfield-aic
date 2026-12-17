@@ -34,6 +34,7 @@
 - [ ] **农业环境条件建模**：把水蒸气提供的湿润环境与息壤气提供的息壤环境接入农田生长规则；当前只完成了气体散布与环境定义
 - [ ] **前端状态与交互打磨**
   - 为桌面端 `desktop/tauri.conf.json` 配置显式 CSP 策略
+  - 桌面 sidecar 跨平台验证与异常退出加固：实测 Windows/Linux 的启动、退出与孤儿进程回收（Windows 可评估 Job Object）
   - `gameStore` 按需进一步拆分存档 CRUD 与会话状态并消除单一 `actionBusy` 串扰
   - 四张分析表列定义收口为 `Column[]` 配置
   - 页面返回来源改用 React Router `location.state` 替代全局 `entryOrigin`；补齐 Radix `Select` / `Tabs` 完整键盘与无障碍语义；按需拆分偏大的 `SavesPage` / `BlueprintLibraryPage` 并统一 `AssetDetailDrawer` 命名

@@ -10,7 +10,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::io;
+use std::io::{self, IsTerminal};
 use std::net::{SocketAddr, TcpListener as StdTcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -21,7 +21,17 @@ use std::time::{Duration, Instant};
 use std::{env, fs};
 
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+use tracing_appender::non_blocking::WorkerGuard;
 use tracing_subscriber::EnvFilter;
+use tracing_subscriber::layer::SubscriberExt;
+use tracing_subscriber::util::SubscriberInitExt;
+
+/// 持有桌面端非阻塞文件日志的后台线程守卫，应用退出时释放以刷新日志。
+struct LogGuard {
+    /// 必须在整个应用生命周期内保持存活。
+    _guard: Mutex<Option<WorkerGuard>>,
+}
 
 /// 桌面宿主持有的 `aic-server` 子进程句柄。
 struct ServerProcess {
@@ -213,63 +223,134 @@ fn watch_server(child: Arc<Mutex<Child>>, stopping: Arc<AtomicBool>, app_handle:
     }
 }
 
-fn main() {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| EnvFilter::new("endfield_aic_desktop=info,aic_server=info")),
-        )
-        .init();
+/// 执行桌面启动步骤：解析目录、拉起 `aic-server`、等待就绪并创建主窗口。
+fn setup_desktop(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let resource_dir = app.path().resource_dir().ok();
+    let app_data_dir = app.path().app_data_dir().ok();
+    let data_dir = resolve_data_dir(app_data_dir.as_deref());
+    let log_guard = init_logging(&data_dir.join("logs"));
+    app.manage(LogGuard {
+        _guard: Mutex::new(log_guard),
+    });
+    let web_dir = resolve_web_dir(resource_dir.as_deref());
+    let bundled_dir = if tauri::is_dev() {
+        None
+    } else {
+        resource_dir.clone()
+    };
 
-    let app = tauri::Builder::default()
-        .setup(|app| {
-            let resource_dir = app.path().resource_dir().ok();
-            let app_data_dir = app.path().app_data_dir().ok();
-            let data_dir = resolve_data_dir(app_data_dir.as_deref());
-            let web_dir = resolve_web_dir(resource_dir.as_deref());
-            let bundled_dir = if tauri::is_dev() {
-                None
-            } else {
-                resource_dir.clone()
-            };
+    let port = reserve_local_port()?;
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    let program = sidecar_path()?;
+    let mut child = spawn_server(&program, &data_dir, &web_dir, bundled_dir.as_deref(), port)?;
+    if let Err(err) = wait_for_server(&mut child, addr, Duration::from_secs(15)) {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(err.into());
+    }
+    tracing::info!(
+        "桌面端服务已就绪：http://{addr}（数据目录：{}，前端：{}）",
+        data_dir.display(),
+        web_dir.display()
+    );
 
-            let port = reserve_local_port()?;
-            let addr = SocketAddr::from(([127, 0, 0, 1], port));
-            let program = sidecar_path()?;
-            let mut child =
-                spawn_server(&program, &data_dir, &web_dir, bundled_dir.as_deref(), port)?;
-            if let Err(err) = wait_for_server(&mut child, addr, Duration::from_secs(15)) {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(err.into());
-            }
-            tracing::info!(
-                "桌面端服务已就绪：http://{addr}（数据目录：{}，前端：{}）",
-                data_dir.display(),
-                web_dir.display()
+    let url = format!("http://{addr}/")
+        .parse()
+        .expect("本地回环 URL 必为合法地址");
+    if let Err(err) = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
+        .title("ENDFIELD AIC // 集成工业检视终端")
+        .inner_size(1440.0, 900.0)
+        .min_inner_size(1024.0, 640.0)
+        // 小屏上默认尺寸可能超过工作区，先收缩到可用范围内再居中。
+        .prevent_overflow()
+        .center()
+        .build()
+    {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(err.into());
+    }
+
+    let child = Arc::new(Mutex::new(child));
+    let stopping = Arc::new(AtomicBool::new(false));
+    app.manage(ServerProcess {
+        child: Arc::clone(&child),
+        stopping: Arc::clone(&stopping),
+    });
+    let app_handle = app.handle().clone();
+    thread::spawn(move || watch_server(child, stopping, app_handle));
+    Ok(())
+}
+
+/// 初始化桌面日志：终端 + `<data_dir>/logs/desktop.log.<日期>`，按天轮转并保留最近 7 个文件。
+fn init_logging(log_dir: &Path) -> Option<WorkerGuard> {
+    let filter = EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| EnvFilter::new("endfield_aic_desktop=info"));
+    if let Err(err) = fs::create_dir_all(log_dir) {
+        eprintln!(
+            "创建日志目录失败（{}）：{err}，仅输出到终端",
+            log_dir.display()
+        );
+        tracing_subscriber::fmt()
+            .with_env_filter(filter)
+            .with_ansi(std::io::stdout().is_terminal())
+            .init();
+        return None;
+    }
+    let appender = tracing_appender::rolling::Builder::new()
+        .rotation(tracing_appender::rolling::Rotation::DAILY)
+        .filename_prefix("desktop.log")
+        .max_log_files(7)
+        .build(log_dir);
+    match appender {
+        Ok(appender) => {
+            let (file_writer, guard) = tracing_appender::non_blocking(appender);
+            tracing_subscriber::registry()
+                .with(filter)
+                .with(
+                    tracing_subscriber::fmt::layer()
+                        .with_writer(std::io::stdout)
+                        .with_ansi(std::io::stdout().is_terminal()),
+                )
+                .with(
+                    tracing_subscriber::fmt::layer()
+                        .with_writer(file_writer)
+                        .with_ansi(false),
+                )
+                .init();
+            Some(guard)
+        }
+        Err(err) => {
+            eprintln!(
+                "初始化文件日志失败（{}）：{err}，仅输出到终端",
+                log_dir.display()
             );
+            tracing_subscriber::fmt()
+                .with_env_filter(filter)
+                .with_ansi(std::io::stdout().is_terminal())
+                .init();
+            None
+        }
+    }
+}
 
-            let child = Arc::new(Mutex::new(child));
-            let stopping = Arc::new(AtomicBool::new(false));
-            app.manage(ServerProcess {
-                child: Arc::clone(&child),
-                stopping: Arc::clone(&stopping),
-            });
-            let app_handle = app.handle().clone();
-            thread::spawn(move || watch_server(child, stopping, app_handle));
-
-            let url = format!("http://{addr}/")
-                .parse()
-                .expect("本地回环 URL 必为合法地址");
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
-                .title("ENDFIELD AIC // 集成工业检视终端")
-                .inner_size(1440.0, 900.0)
-                .min_inner_size(1024.0, 640.0)
-                // 小屏上默认尺寸可能超过工作区，先收缩到可用范围内再居中。
-                .prevent_overflow()
-                .center()
-                .build()?;
-
+fn main() {
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            if let Err(err) = setup_desktop(app) {
+                tracing::error!("桌面端启动失败：{err}");
+                let app_handle = app.handle().clone();
+                app.dialog()
+                    .message(format!(
+                        "Endfield AIC 启动失败：\n\n{err}\n\n请确认安装包完整后重试。"
+                    ))
+                    .title("Endfield AIC 启动错误")
+                    .kind(MessageDialogKind::Error)
+                    .show(move |_| {
+                        app_handle.exit(1);
+                    });
+            }
             Ok(())
         })
         .build(tauri::generate_context!())

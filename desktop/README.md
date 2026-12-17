@@ -31,6 +31,8 @@ just setup
 just desktop-dev
 ```
 
+> 开发期热更新只指 `just web` 的 Vite HMR。桌面端不做 Rust 热更新：`aic-server` 是启动前构建并搬运到 `desktop/bin/` 的 sidecar；修改 Rust（包括 `crates/aic-server`）或前端代码后，请结束并重新执行 `just desktop-dev`。桌面窗口加载的是 `web/dist` 生产构建，不连 Vite dev server。
+
 ### 2. 构建正式安装包（由根 `justfile` 统一编排：构建 `web/dist` + Release 编译搬运 + 执行 `tauri build`）
 
 ```bash
@@ -75,6 +77,7 @@ just desktop-build
 | **Linux** | `$XDG_DATA_HOME/io.endfield.aic/`（默认 `~/.local/share/io.endfield.aic/`） |
 
 - `just server` 与 `just desktop-dev` 共用仓库根，因此共享 `<repo>/saves` 与 `<repo>/blueprints/user`；打包产物与安装态使用系统应用数据目录，不共享仓库根数据。
+- 桌面端与服务端日志都在 `<data_dir>/logs/`：`desktop.log.<日期>` 与 `server.log.<日期>`，按天轮转并各自保留最近 7 个文件（同时输出到终端）。
 - 打包态每次启动都把随安装包携带的默认数据覆盖写入 `blueprints/builtin/`（不做差异比对）；用户自建蓝图放在 `blueprints/user/`、存档在 `saves/`，不随覆盖清理。运行期间如需重新同步随包数据，可在「设置 → 本地数据与内置资源」中点击「恢复随包默认数据」。
 - 桌面端各模式都支持通过环境变量 `AIC_DATA_DIR` 覆盖 `data_dir`；打包态覆盖后，启动同步仍写入自定义目录的 `blueprints/builtin/`。`just server` 不读取该环境变量，用 `--data-dir` 指定。
 

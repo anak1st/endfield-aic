@@ -15,12 +15,18 @@
 5. 绑定 `127.0.0.1:0` 取得一个空闲端口后立即释放，把端口号传给子进程；随后用 TCP 连接轮询等待就绪（15 秒超时，子进程提前退出则启动失败）。
 6. 定位同目录的随包 `aic-server`（`current_exe()` 所在目录下的 `aic-server` / `aic-server.exe`），用 `std::process::Command` 以子进程启动，传入 `--host 127.0.0.1 --port <端口> --data-dir <data_dir> --web-dir <web_dir> --exit-on-quit`，非开发态再加 `--bundled-dir <bundled_dir>`。子进程继承 stdout/stderr；Windows 加 `CREATE_NO_WINDOW`。
 7. 打开指向 `http://127.0.0.1:<port>` 的窗口（`tauri.conf.json` 配置 `frontendDist=../web/dist`；窗口由 Rust 代码创建）。
-8. 生命周期：`ServerProcess` 状态持有 `Child`，监控线程每 100ms `try_wait` 一次；`aic-server` 正常退出时宿主 `app.exit(0)`，异常退出时 `app.exit(1)`。宿主收到 `RunEvent::Exit` 或状态 `Drop` 时 kill 并回收子进程；宿主主动停止后监控线程不再报告异常。
-9. 日志：`tracing_subscriber`，默认过滤器 `endfield_aic_desktop=info,aic_server=info`。
+8. 生命周期：`ServerProcess` 状态持有 `Child`，监控线程每 100ms `try_wait` 一次；`aic-server` 正常退出时宿主 `app.exit(0)`，异常退出时 `app.exit(1)`。宿主收到 `RunEvent::Exit` 或状态 `Drop` 时 kill 并回收子进程；宿主主动停止后监控线程不再报告异常；窗口创建失败也会先回收子进程。
+9. 日志：desktop 与 `aic-server` 都使用 `tracing` + `tracing_subscriber`，同时输出到终端与 `<data_dir>/logs/`：desktop 写 `desktop.log.<日期>`，`aic-server` 写 `server.log.<日期>`；两者按天轮转并各自保留最近 7 个文件。文件日志关闭 ANSI，终端日志按是否 TTY 决定 ANSI；`RUST_LOG` 可统一覆盖两者级别（默认 desktop 为 `endfield_aic_desktop=info`，server 为 `aic_server=info,tower_http=info`）。文件日志初始化失败时回退为仅终端输出。
 
 桌面端不再直接依赖 `aic-server` crate（`desktop/Cargo.toml` 不含 `aic-server` path 依赖），窗口与 API 均由随包子进程提供；这也消除了 `aic-server` 在根工作区与 `desktop` 工作区各编译一次的问题。
 
 退出流程：`aic-server --exit-on-quit` 在进程内绑定退出信号，`GET /api/app/capabilities` 返回 `{ can_quit: true }`。前端 `POST /api/app/quit` 后服务端先 `close_session`（保存成功才继续），延迟 60ms `notify_one` 触发优雅停机（3 秒兜底强制退出），桌面父进程监控到子进程退出后调用 `app.exit(0)`。纯前端浏览器模式不传 `--exit-on-quit`，`can_quit` 为 `false`：按钮置灰禁用，直接请求退出接口也会得到 403。
+
+启动失败（sidecar 不存在、就绪超时、子进程提前退出或主窗口创建失败）时，桌面壳记录错误并通过 `tauri-plugin-dialog` 弹出原生错误对话框；用户确认后以退出码 1 退出。
+
+### 开发期更新边界
+
+只有浏览器前端开发（`just web`，Vite dev server）提供热更新/HMR。桌面端不做 Rust 热更新，也不提供 sidecar 的自动重编译或自动替换：`aic-server` 是由根工作区预编译、经 `desktop-stage` 搬到 `desktop/bin/` 后随包按同目录启动的独立可执行文件。修改任何 Rust 代码（含 `crates/aic-server`）或前端代码后，都需要结束并重新执行 `just desktop-dev`；它会重新跑 `rust-build`、`catalog`、`web-build` 与 `desktop-stage`。桌面窗口加载的是 `web/dist` 生产构建，不连 Vite dev server。
 
 ### Tauri 打包配置（`desktop/tauri.conf.json`）
 
@@ -30,12 +36,13 @@
 - `app.windows = []`：窗口在 Rust 中创建；CSP 当前为 `null`（TODO 中有明确 CSP 待办）。
 - 图标在 `desktop/icons/`；`capabilities/default.json` 为 Tauri 权限配置。
 - 安装包构建通过 `desktop/package.json` 的 `tauri build`（`pnpm build`）。
+- 桌面壳依赖 `tauri-plugin-dialog`，仅用于启动失败时的原生错误对话框；前端未使用其命令接口。
 
 ---
 
 ## 二、数据目录与可执行文件的分工
 
-`data_dir` 是服务唯一的可读写数据根：蓝图在 `<data_dir>/blueprints/{builtin,user}`，存档在 `<data_dir>/saves`。各入口的解析结果如下，其中桌面端各模式都优先采用环境变量 `AIC_DATA_DIR`：
+`data_dir` 是服务唯一的可读写数据根：蓝图在 `<data_dir>/blueprints/{builtin,user}`，存档在 `<data_dir>/saves`，桌面端与服务端日志在 `<data_dir>/logs/`。各入口的解析结果如下，其中桌面端各模式都优先采用环境变量 `AIC_DATA_DIR`：
 
 | 入口 | `data_dir` | 随包内置数据启动覆盖 |
 | :--- | :--- | :--- |
@@ -55,6 +62,7 @@
 说明：
 
 - `just server` 与 `just desktop-dev` 指向同一个仓库根，因此两者共享 `<repo>/saves`、`<repo>/blueprints/user`，开发时切哪个入口都看到同一份数据。
+- 日志也随 `data_dir` 走：`just server` 与 `just desktop-dev` 写仓库根下的 `logs/`（已被 `.gitignore` 忽略），打包产物与安装态写系统应用数据目录下的 `logs/`；日志文件不会进入用户数据迁移或清理流程。
 - 打包产物无论“直接运行”还是“安装后运行”，`data_dir` 都是系统应用数据目录，二者不共享仓库根的数据。区别只在随包资源目录：从 cargo 产物目录直接运行可执行文件时 `resource_dir` 落到 `desktop/target/release`（构建时由 Tauri 复制了 `blueprints/builtin` 与 `web_dist`）；运行 `.app` 或安装后则是包内的 `Contents/Resources`（其他平台为对应的资源目录）。`data_dir` 不因此改变。
 - 桌面端各模式都支持 `AIC_DATA_DIR` 覆盖 `data_dir`；打包态覆盖后，随包内置蓝图的启动同步仍会写入这个自定义目录的 `blueprints/builtin`。
 - **安装态桌面**每次启动时随包内置蓝图覆盖到 `<data_dir>/blueprints/builtin`，用户数据在 `<data_dir>/blueprints/user` 和 `<data_dir>/saves`，不会被内置数据同步清理。
