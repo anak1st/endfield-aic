@@ -134,10 +134,10 @@
 
 `crates/aic-data/src/regions/` 维护：
 
-- `RegionDef`：`id`、`name`、`warehouse_cap_per_item`、`supports_pipes`、`resource_limits`、`building_limits`、按任务顺序排列的 `bases`。
+- `RegionDef`：`id`、`name`、`warehouse_cap_per_item`、`supports_pipes`、`supports_gas_environment`、`supports_luminance_projection`、`resource_limits`、`building_limits`、按任务顺序排列的 `bases`。
 - `BaseAreaDef`：地区、`zone`、`zone_name`、建设点 `name`、`BaseKind`（主基地/副基地仅作层级标记）、`introduced_in`、`width`、`height`、`outer_ring`、`warehouse_bus: WarehouseBusSpec`、`building_limits`。
 
-四号谷地 `supports_pipes = false`、单种物品总仓上限 `80000`；武陵 `supports_pipes = true`、上限 `90000`、全区 `forge_of_the_sky ≤ 16`。基地尺寸、资源产速与基地清单见 [../game/04-regions.md](../game/04-regions.md)。
+四号谷地 `supports_pipes = false`、`supports_gas_environment = false`、`supports_luminance_projection = false`、单种物品总仓上限 `80000`；武陵三者均为 `true`、上限 `90000`、全区 `forge_of_the_sky ≤ 16`。基地尺寸、资源产速与基地清单见 [../game/04-regions.md](../game/04-regions.md)。
 
 ### 4. 默认配方优先级（`priorities`）
 

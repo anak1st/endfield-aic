@@ -34,6 +34,8 @@ const ITEM_SIZE = 10;
 const ITEM_ICON_SIZE = 8;
 const ITEM_BORDER_WIDTH = 0.8;
 const ITEM_CORNER_CUT = 1.8;
+/** 管道专注时传送带物品的透明度。 */
+const BELT_ITEM_FOCUS_ALPHA = 0.14;
 
 /** 近景底色与描边的混合比例：各 50% 白 / 黑 + 50% 基础色。 */
 const ITEM_SURFACE_WHITE_RATIO = 0.5;
@@ -173,6 +175,7 @@ function drawItemTile(
   cy: number,
   fillColor: number,
   borderColor: number,
+  alpha = 1,
 ): void {
   const half = ITEM_SIZE / 2 - ITEM_BORDER_WIDTH / 2;
   const inner = half - ITEM_CORNER_CUT;
@@ -186,11 +189,11 @@ function drawItemTile(
     cx - half, cy + inner,
     cx - half, cy - inner,
   ])
-    .fill({ color: fillColor, alpha: 1 })
+    .fill({ color: fillColor, alpha })
     .stroke({
       width: ITEM_BORDER_WIDTH,
       color: borderColor,
-      alpha: 1,
+      alpha,
       join: 'miter',
     });
 }
@@ -228,6 +231,7 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
   let lastUseIcons = false;
   let lastGround = true;
   let lastPipe = true;
+  let lastPipeFocus = false;
   let lastRegion = '';
   let lastZone = '';
   let lastRotatorRad = 0;
@@ -292,6 +296,7 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
       lastUseIcons === useIcons &&
       lastGround === layers.ground &&
       lastPipe === layers.pipe &&
+      lastPipeFocus === layers.pipeFocus &&
       lastRegion === region &&
       lastZone === zone;
 
@@ -313,6 +318,7 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
     lastUseIcons = useIcons;
     lastGround = layers.ground;
     lastPipe = layers.pipe;
+    lastPipeFocus = layers.pipeFocus;
     lastRegion = region;
     lastZone = zone;
     lastRotatorRad = rotatorRad;
@@ -345,23 +351,32 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
       }
 
       const tile = itemTileColors(item.item_id);
+      const beltAlpha = layers.pipeFocus ? BELT_ITEM_FOCUS_ALPHA : 1;
       if (useIcons) {
         const texture = acquireItemTexture(item.item_id);
         if (texture) {
           // 近景：白 + 基础色各半的八边形底托上叠加官方物品图标
-          drawItemTile(baseGraphics, cx, cy, tile.nearFill, tile.border);
+          drawItemTile(
+            baseGraphics,
+            cx,
+            cy,
+            tile.nearFill,
+            tile.border,
+            beltAlpha,
+          );
           const sp = obtainSprite();
           sp.texture = texture;
           sp.position.set(cx, cy);
           sp.width = ITEM_ICON_SIZE;
           sp.height = ITEM_ICON_SIZE;
           sp.rotation = -rotatorRad;
+          sp.alpha = beltAlpha;
           continue;
         }
       }
 
       // 远景（或图标尚未加载）：只显示基础色八边形底托
-      drawItemTile(baseGraphics, cx, cy, tile.farFill, tile.border);
+      drawItemTile(baseGraphics, cx, cy, tile.farFill, tile.border, beltAlpha);
     }
 
     // 2. 绘制设备异常状态微灯（仅对断电 / 阻塞 / 停机叠加提示点，保持正常运行态画布整洁）

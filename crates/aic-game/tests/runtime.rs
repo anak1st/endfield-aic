@@ -1,6 +1,6 @@
 //! `aic-game` 领域集成测试：
-//! 覆盖多存档原子提交、最新按时间取、整档 fail-closed、
-//! 单一时钟所有权、119+1 拍历史相位跨档边界、生命周期事务等待与只读并发、自动存档计时。
+//! 覆盖单文件快照原子提交、最新按时间取、整档 fail-closed、单一时钟所有权、
+//! 119+1 拍历史相位跨档边界、同档加载最新幂等、连接身份校验、自动存档计时。
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -13,6 +13,7 @@ use aic_game::{
     RegionHistory, SaveSeedMode, SaveSnapshotKind, SaveStore, SaveStoreError, SnapshotDraft,
 };
 use aic_sim::RegionSave;
+use tokio::sync::{mpsc, oneshot};
 
 static TEST_DIR_SEQ: AtomicU64 = AtomicU64::new(0);
 
@@ -122,10 +123,10 @@ fn latest_snapshot_is_derived_from_timestamp_and_auto_pruning_keeps_newest() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// P1-1：整档 fail-closed 完整性边界——缺失整个 history 目录、单条历史快照损坏或空地区清单，
-/// 均使整个存档槽位标为损坏并拒绝加载，但同目录下的其他独立健康存档不受影响。
+/// 整档 fail-closed：单文件快照缺少任一地区、JSON 损坏或地区清单为空，
+/// 都会使整个存档槽位标为损坏并拒绝加载，其他独立健康存档不受影响。
 #[test]
-fn whole_save_fail_closed_rejects_missing_history_dir_and_any_corrupt_snapshot() {
+fn whole_save_fail_closed_rejects_corrupt_snapshot_or_missing_region() {
     let dir = temp_dir("fail-closed");
     let store = SaveStore::new(dir.join("saves"));
 
@@ -150,24 +151,31 @@ fn whole_save_fail_closed_rejects_missing_history_dir_and_any_corrupt_snapshot()
         .append_snapshot(&save_id, blank_draft(SaveSnapshotKind::Manual, 20))
         .expect("追加第二份快照失败");
 
-    // 删除较旧快照的整个 history/ 目录（即便最新是较新快照，也应整档 fail-closed）
-    let old_hist_dir = dir
+    // 从较旧快照中删掉武陵历史（快照文件内缺少声明地区，仍应整档 fail-closed）
+    let old_snapshot_path = dir
         .join("saves")
         .join(&save_id)
         .join("snapshots")
-        .join(&old_snap_id)
-        .join("history");
-    fs::remove_dir_all(&old_hist_dir).expect("删除旧快照 history 目录失败");
+        .join(format!("{old_snap_id}.json"));
+    let mut old_snapshot: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&old_snapshot_path).expect("读取旧快照失败"))
+            .expect("解析旧快照失败");
+    old_snapshot["histories"]
+        .as_object_mut()
+        .expect("histories 应为对象")
+        .remove("wuling");
+    fs::write(
+        &old_snapshot_path,
+        serde_json::to_string_pretty(&old_snapshot).unwrap(),
+    )
+    .expect("写回损坏的旧快照失败");
 
     let list = store.list().expect("扫描存档列表失败");
     let target_summary = list
         .iter()
         .find(|s| s.id == save_id)
         .expect("应列出受损存档");
-    assert!(
-        !target_summary.valid,
-        "任一历史快照缺失 history/ 目录时应整档判损坏"
-    );
+    assert!(!target_summary.valid, "任一地区历史缺失时应整档判损坏");
     assert!(target_summary.error.is_some());
 
     let healthy_summary = list
@@ -199,8 +207,7 @@ fn whole_save_fail_closed_rejects_missing_history_dir_and_any_corrupt_snapshot()
         .join("saves")
         .join(&target2.slot.id)
         .join("snapshots")
-        .join(&target2.snapshot.id)
-        .join("history/wuling.json");
+        .join(format!("{}.json", target2.snapshot.id));
     fs::write(&hist_file, "{ broken json").expect("写入损坏历史文件失败");
     assert!(
         matches!(
@@ -221,11 +228,10 @@ fn whole_save_fail_closed_rejects_missing_history_dir_and_any_corrupt_snapshot()
         .join("saves")
         .join(&target3.slot.id)
         .join("snapshots")
-        .join(&target3.snapshot.id)
-        .join("snapshot.json");
+        .join(format!("{}.json", target3.snapshot.id));
     let mut snap_val: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&snap_json_path).unwrap()).unwrap();
-    snap_val["regions"] = serde_json::json!({});
+    snap_val["meta"]["regions"] = serde_json::json!({});
     fs::write(
         &snap_json_path,
         serde_json::to_string_pretty(&snap_val).unwrap(),
@@ -239,12 +245,43 @@ fn whole_save_fail_closed_rejects_missing_history_dir_and_any_corrupt_snapshot()
         "regions 清单为空的快照必须拒绝"
     );
 
+    // 5. 版本字段缺失不得由反序列化默认值补齐，必须按损坏拒绝
+    let target4 = store
+        .create_save(
+            "缺失版本档".to_string(),
+            blank_draft(SaveSnapshotKind::Manual, 0),
+        )
+        .expect("创建目标存档 4 失败");
+    let version_path = dir
+        .join("saves")
+        .join(&target4.slot.id)
+        .join("snapshots")
+        .join(format!("{}.json", target4.snapshot.id));
+    let mut version_value: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&version_path).unwrap()).unwrap();
+    version_value["meta"]
+        .as_object_mut()
+        .expect("meta 应为对象")
+        .remove("version");
+    fs::write(
+        &version_path,
+        serde_json::to_string_pretty(&version_value).unwrap(),
+    )
+    .unwrap();
+    assert!(
+        matches!(
+            store.load(&target4.slot.id, None),
+            Err(SaveStoreError::Storage(_))
+        ),
+        "快照缺失 version 时必须拒绝"
+    );
+
     // 健康对照档始终可正常加载
     assert!(store.load(&healthy.slot.id, None).is_ok());
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// P1-2：单一时钟所有权与 119+1 拍历史边界——各地区 SimWorld 保持自身物理拍号不被回写，
+/// 单一时钟所有权与 119+1 拍历史边界——各地区 SimWorld 保持自身物理拍号不被回写，
 /// 会话统一时钟取自快照 `tick`；跨存读档在 119+1 拍边界准确结算首条 1 分钟历史桶。
 #[tokio::test]
 async fn single_clock_ownership_and_119_plus_1_history_phase_boundary() {
@@ -264,8 +301,8 @@ async fn single_clock_ownership_and_119_plus_1_history_phase_boundary() {
         .regions
         .insert(RegionId::ValleyIv, valley_world.capture_save(valley_bases));
 
-    let created = runtime
-        .save_store()
+    let store = SaveStore::new(dir.join("saves"));
+    let created = store
         .create_save("时钟测试档".to_string(), draft)
         .expect("创建测试档失败");
 
@@ -279,12 +316,8 @@ async fn single_clock_ownership_and_119_plus_1_history_phase_boundary() {
     );
 
     // 推进 1 拍后捕获，核对各地区自身物理时钟保持独立递增而未被重置
-    runtime
-        .session()
-        .step_ticks(1)
-        .await
-        .expect("推进 1 拍失败");
-    let captured = runtime.session().capture_state().expect("捕获状态失败");
+    runtime.step_ticks(1).await.expect("推进 1 拍失败");
+    let captured = runtime.capture_state().await.expect("捕获状态失败");
     assert_eq!(captured.tick, 101);
     assert_eq!(
         captured.regions[&RegionId::ValleyIv]
@@ -317,15 +350,11 @@ async fn single_clock_ownership_and_119_plus_1_history_phase_boundary() {
         .await
         .expect("建档并加载失败");
 
-    runtime
-        .session()
-        .step_ticks(119)
-        .await
-        .expect("推进 119 拍失败");
+    runtime.step_ticks(119).await.expect("推进 119 拍失败");
     assert_eq!(
         runtime
-            .session()
             .region_history(RegionId::ValleyIv)
+            .await
             .expect("应存在历史")
             .buckets_1m
             .len(),
@@ -343,15 +372,11 @@ async fn single_clock_ownership_and_119_plus_1_history_phase_boundary() {
         .load_save(created2.slot.id, None, true)
         .await
         .expect("重加载 119 拍节点失败");
-    runtime
-        .session()
-        .step_ticks(1)
-        .await
-        .expect("推进第 120 拍失败");
+    runtime.step_ticks(1).await.expect("推进第 120 拍失败");
 
     let hist = runtime
-        .session()
         .region_history(RegionId::ValleyIv)
+        .await
         .expect("应存在历史");
     assert_eq!(
         hist.buckets_1m.len(),
@@ -411,7 +436,6 @@ async fn lifecycle_guards_block_active_delete_and_switch_saves_first() {
 
     // 修改 A 后切到 B：切档本身应先在 A 写入一份“切换前保存”。
     runtime
-        .session()
         .adjust_warehouse(RegionId::ValleyIv, ItemId::OriginiumOre, Some(500), None)
         .await
         .expect("调整 A 仓库失败");
@@ -438,8 +462,8 @@ async fn lifecycle_guards_block_active_delete_and_switch_saves_first() {
         Some("切换前保存"),
         "切档前保存应有一份新存档"
     );
-    let a_saved = runtime
-        .save_store()
+    let store = SaveStore::new(dir.join("saves"));
+    let a_saved = store
         .load(&save_a.slot.id, Some(&a_detail.snapshots[0].id))
         .expect("读取切档前存档失败");
     assert_eq!(
@@ -448,7 +472,7 @@ async fn lifecycle_guards_block_active_delete_and_switch_saves_first() {
         "切档前保存应包含刚修改的仓库库存"
     );
 
-    let current = runtime.session().snapshot().expect("应存在活跃会话 B");
+    let current = runtime.snapshot().await.expect("应存在活跃会话 B");
     assert_eq!(current.save_id.as_deref(), Some(save_b.slot.id.as_str()));
     assert_ne!(
         save_a.session.as_ref().unwrap().session_id,
@@ -470,10 +494,7 @@ async fn lifecycle_guards_block_active_delete_and_switch_saves_first() {
         .delete_snapshot(save_b.slot.id.clone(), removable_id)
         .await
         .expect("活跃存档应允许删除其中一份快照");
-    assert!(
-        runtime.session().snapshot().is_some(),
-        "删快照不应关闭活跃会话"
-    );
+    assert!(runtime.snapshot().await.is_some(), "删快照不应关闭活跃会话");
     assert_eq!(
         runtime
             .get_save_detail(save_b.slot.id.clone())
@@ -493,7 +514,6 @@ async fn lifecycle_guards_block_active_delete_and_switch_saves_first() {
         .snapshots
         .len();
     runtime
-        .session()
         .adjust_warehouse(RegionId::Wuling, ItemId::OriginiumOre, Some(123), None)
         .await
         .expect("调整 B 仓库失败");
@@ -501,7 +521,7 @@ async fn lifecycle_guards_block_active_delete_and_switch_saves_first() {
         .close_session()
         .await
         .expect("退出会话应先保存当前状态");
-    assert!(runtime.session().snapshot().is_none());
+    assert!(runtime.snapshot().await.is_none());
     let b_after = runtime
         .get_save_detail(save_b.slot.id.clone())
         .await
@@ -523,9 +543,7 @@ async fn lifecycle_guards_block_active_delete_and_switch_saves_first() {
         .await
         .expect("关闭会话后应允许删除 A");
     assert!(matches!(
-        runtime
-            .save_store()
-            .append_snapshot(&save_a.slot.id, blank_draft(SaveSnapshotKind::Auto, 9)),
+        store.append_snapshot(&save_a.slot.id, blank_draft(SaveSnapshotKind::Auto, 9)),
         Err(SaveStoreError::NotFound(_))
     ));
 
@@ -575,10 +593,7 @@ async fn auto_save_timer_uses_wall_time_while_paused() {
         .expect("读取自动存档详情失败");
     assert_eq!(detail.snapshots[0].kind, SaveSnapshotKind::Auto);
     assert_eq!(detail.snapshots[0].label.as_deref(), Some("自动存档"));
-    assert!(
-        runtime.session().snapshot().is_some(),
-        "自动存档不应关闭会话"
-    );
+    assert!(runtime.snapshot().await.is_some(), "自动存档不应关闭会话");
 
     runtime.close_session().await.expect("关闭会话失败");
     let _ = fs::remove_dir_all(&dir);
@@ -640,6 +655,169 @@ async fn blueprint_seed_contains_every_base_with_one_protocol_core() {
             "蓝图开局全部基地应通过静态校验"
         );
     }
+
+    runtime.close_session().await.expect("关闭会话失败");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// 同存档的“加载最新”是幂等操作，不会先把当前进度存成新快照再在旧快照间往返；
+/// 显式指定历史快照才是回档式切档，仍会先保存当前进度。
+#[tokio::test]
+async fn load_latest_of_active_save_is_idempotent_but_explicit_snapshot_rolls_back() {
+    let dir = temp_dir("reload-latest");
+    let runtime = GameRuntime::new(dir.join("saves"));
+    let created = runtime
+        .create_save(CreateSaveParams {
+            name: "同档重载测试".to_string(),
+            active_region: RegionId::ValleyIv,
+            default_seed: SaveSeedMode::Blank,
+            per_region_seed: BTreeMap::new(),
+            builtin_blueprints_dir: dir.join("blueprints/builtin"),
+            load: true,
+            paused: true,
+        })
+        .await
+        .expect("创建并加载存档失败");
+    let save_id = created.slot.id.clone();
+    let initial_snapshot = created.snapshot.id.clone();
+    let before = runtime.snapshot().await.expect("应存在活跃会话");
+
+    runtime.step_ticks(3).await.expect("推进 3 拍失败");
+    let advanced = runtime.snapshot().await.expect("应存在活跃会话");
+    let reloaded = runtime
+        .load_save(save_id.clone(), None, false)
+        .await
+        .expect("同档加载最新失败");
+    assert_eq!(
+        reloaded.session_id, advanced.session_id,
+        "同档加载最新不应新建会话"
+    );
+    assert_eq!(reloaded.tick, advanced.tick, "同档加载最新不应回退当前进度");
+    assert_eq!(reloaded.tick, before.tick + 3);
+    let detail = runtime
+        .get_save_detail(save_id.clone())
+        .await
+        .expect("读取存档详情失败");
+    assert_eq!(
+        detail.snapshots.len(),
+        1,
+        "同档加载最新不应偷偷追加“切换前保存”"
+    );
+
+    let rolled_back = runtime
+        .load_save(save_id.clone(), Some(initial_snapshot), true)
+        .await
+        .expect("显式加载历史快照失败");
+    assert_eq!(rolled_back.tick, 0, "显式指定历史快照应实际回档");
+    assert_ne!(rolled_back.session_id, advanced.session_id);
+    let detail = runtime
+        .get_save_detail(save_id)
+        .await
+        .expect("读取回档后详情失败");
+    assert_eq!(detail.snapshots.len(), 2, "显式回档切档前仍要保存当前进度");
+    assert_eq!(detail.snapshots[0].label.as_deref(), Some("切换前保存"));
+
+    runtime.close_session().await.expect("关闭会话失败");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// WebSocket 连接身份只在状态所有者内判定：被接管旧连接迟到的步进命令不得修改新连接会话。
+#[tokio::test]
+async fn superseded_ws_connection_commands_are_rejected() {
+    let dir = temp_dir("ws-owner");
+    let runtime = GameRuntime::new(dir.join("saves"));
+    runtime
+        .create_save(CreateSaveParams {
+            name: "连接身份测试".to_string(),
+            active_region: RegionId::ValleyIv,
+            default_seed: SaveSeedMode::Blank,
+            per_region_seed: BTreeMap::new(),
+            builtin_blueprints_dir: dir.join("blueprints/builtin"),
+            load: true,
+            paused: true,
+        })
+        .await
+        .expect("创建并加载存档失败");
+    let initial_tick = runtime.snapshot().await.expect("应存在活跃会话").tick;
+
+    let (out_a, mut rx_a) = mpsc::unbounded_channel();
+    let (kick_a, kicked_a) = oneshot::channel();
+    let conn_a = runtime
+        .connect_ws(out_a, kick_a)
+        .await
+        .expect("连接 A 注册失败");
+    let (out_b, _rx_b) = mpsc::unbounded_channel();
+    let (kick_b, _kicked_b) = oneshot::channel();
+    let conn_b = runtime
+        .connect_ws(out_b, kick_b)
+        .await
+        .expect("连接 B 注册失败");
+    assert!(kicked_a.await.is_ok(), "旧连接应收到接管通知");
+    assert_ne!(conn_a, conn_b);
+    while rx_a.try_recv().is_ok() {}
+
+    runtime.receive_ws_text(
+        conn_a,
+        serde_json::json!({
+            "type": "step",
+            "req_id": "stale-step",
+            "ticks": 5,
+        })
+        .to_string(),
+    );
+    let after_stale = runtime.snapshot().await.expect("应存在活跃会话");
+    assert_eq!(after_stale.tick, initial_tick, "已接管连接的命令不得生效");
+
+    runtime.receive_ws_text(
+        conn_b,
+        serde_json::json!({
+            "type": "step",
+            "req_id": "current-step",
+            "ticks": 2,
+        })
+        .to_string(),
+    );
+    let after_current = runtime.snapshot().await.expect("应存在活跃会话");
+    assert_eq!(after_current.tick, initial_tick + 2, "当前连接的命令应生效");
+
+    runtime.close_session().await.expect("关闭会话失败");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// `set` 与 `delta` 同时提供时直接拒绝，不能静默忽略其中一个。
+#[tokio::test]
+async fn ambiguous_warehouse_edit_is_rejected_without_mutation() {
+    let dir = temp_dir("warehouse-edit");
+    let runtime = GameRuntime::new(dir.join("saves"));
+    runtime
+        .create_save(CreateSaveParams {
+            name: "总仓参数校验".to_string(),
+            active_region: RegionId::ValleyIv,
+            default_seed: SaveSeedMode::Blank,
+            per_region_seed: BTreeMap::new(),
+            builtin_blueprints_dir: dir.join("blueprints/builtin"),
+            load: true,
+            paused: true,
+        })
+        .await
+        .expect("创建并加载存档失败");
+    let item = ItemId::OriginiumOre;
+    let before = runtime.capture_state().await.expect("捕获状态失败").regions[&RegionId::ValleyIv]
+        .warehouse
+        .get(&item)
+        .copied()
+        .unwrap_or(0);
+
+    let result = runtime
+        .adjust_warehouse(RegionId::ValleyIv, item, Some(500), Some(1))
+        .await;
+    assert!(matches!(result, Err(GameRuntimeError::InvalidInput(_))));
+    let after = runtime.capture_state().await.expect("捕获状态失败").regions[&RegionId::ValleyIv]
+        .warehouse
+        .get(&item)
+        .copied()
+        .unwrap_or(0);
+    assert_eq!(after, before, "被拒绝的二义编辑不能改变总仓");
 
     runtime.close_session().await.expect("关闭会话失败");
     let _ = fs::remove_dir_all(&dir);

@@ -5,6 +5,8 @@
 import { create } from 'zustand';
 import {
   DEFAULT_LAYERS,
+  defaultLayersFor,
+  type LayerCapabilities,
   normalizeLayers,
   toggleLayerVisibility,
 } from '@/domain/layers';
@@ -33,7 +35,7 @@ interface BlueprintViewState {
   requestFit: () => void;
   focusCell: (x: number, y: number) => void;
   /** 切换地区或基地后重置选中、旋转、管道图层并重新适配视野。 */
-  resetForBaseChange: (supportsPipes: boolean) => void;
+  resetForBaseChange: (capabilities: LayerCapabilities) => void;
 }
 
 let cmdSeq = 1;
@@ -64,11 +66,11 @@ export const useBlueprintViewStore = create<BlueprintViewState>((set) => ({
   focusCell: (x, y) =>
     set({ cameraCommand: { id: cmdSeq++, kind: 'focus_cell', x, y } }),
 
-  resetForBaseChange: (supportsPipes) =>
+  resetForBaseChange: (capabilities) =>
     set({
       selection: null,
       viewRotation: 0,
-      layers: { ...DEFAULT_LAYERS, pipe: supportsPipes, pipeFocus: false },
+      layers: defaultLayersFor(capabilities),
       cameraCommand: { id: cmdSeq++, kind: 'fit' },
     }),
 }));

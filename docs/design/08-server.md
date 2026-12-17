@@ -12,7 +12,7 @@
 | :--- | :--- |
 | `data_dir: PathBuf` | 可读写数据根目录 |
 | `bundled_dir: Option<PathBuf>` | 可选的随包只读默认资源目录 |
-| `game: GameRuntime` | 多存档、会话与蓝图缓存；生命周期事务串行化写操作，`SaveStore` 读写锁支持只读并发 |
+| `game: GameRuntime` | 多存档、会话与蓝图缓存的命令句柄；操作进入单一状态所有者的队列，所有会话/存档状态由它独占 |
 | `quit_signal: Option<Arc<tokio::sync::Notify>>` | 可选的宿主退出信号；存在时才允许结束宿主应用 |
 
 构造函数：
@@ -62,7 +62,7 @@
 - `RenameSaveRequest`：`name`。
 - `LoadSessionRequest`：`save_id`、`snapshot_id?`、`paused?`（默认 `false`）。
 - `SaveSessionRequest`：`label?`。请求不携带 `session_id`；`GameRuntime::save_active_session` 保存服务器当前的活跃会话，前端在收到响应后核对 `session_id` 是否匹配。响应为 `{ session_id, slot, snapshot }`。
-- 会改变活跃会话或存档的请求在 `aic-game` 的生命周期事务上排队等待，不再返回 `409 Conflict`；列表与详情等只读请求走 `SaveStore` 读写锁，可彼此并行并在写盘时等待写锁。自动存档遇到生命周期事务忙碌时跳过本轮。
+- 所有会话与存档请求（包括列表、详情）都进入 `aic-game` 的同一命令队列，按到达顺序完成；不再返回 `409 Conflict`。磁盘写完后才处理下一条命令。自动存档由同一所有者用截止时间触发，不与前台请求抢锁或跳过。
 - 蓝图详情来源字符串仅接受 `builtin` / `user`；非法 ID 返回 400。
 - 数据恢复作用域当前只有 `blueprints`；未知作用域 400；请求 `scopes` 为空则恢复所有可用作用域。
 

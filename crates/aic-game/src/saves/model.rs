@@ -12,8 +12,8 @@ use thiserror::Error;
 
 use crate::history::RegionHistory;
 
-/// 存档槽位与快照元数据格式版本号。
-pub const GAME_SAVE_FORMAT_VERSION: u32 = 3;
+/// 存档槽与单文件快照的格式版本号。
+pub const GAME_SAVE_FORMAT_VERSION: u32 = 4;
 /// 自动存档触发周期（真实时间 10 分钟）。
 pub const AUTO_SAVE_INTERVAL_SECS: u64 = 600;
 /// 单个游戏存档下自动存档的最大保留份数（超出自动清理最旧自动存档）。
@@ -39,15 +39,10 @@ impl SaveSnapshotKind {
     }
 }
 
-fn default_format_version() -> u32 {
-    GAME_SAVE_FORMAT_VERSION
-}
-
 /// 第一层：游戏存档槽位持久化元信息（`<save_id>/save.json`）。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SaveSlotMeta {
     /// 存档格式版本号。
-    #[serde(default = "default_format_version")]
     pub version: u32,
     /// 存档唯一目录标识。
     pub id: String,
@@ -72,11 +67,10 @@ pub struct SnapshotRegionSummary {
     pub warehouse_item_kinds: usize,
 }
 
-/// 第二层：单次时间线保存点的元信息（`snapshots/<snapshot_id>/snapshot.json`）。
+/// 单次保存点的元信息（内嵌于单文件快照 `snapshots/<snapshot_id>.json`）。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SnapshotMeta {
     /// 快照格式版本号。
-    #[serde(default = "default_format_version")]
     pub version: u32,
     /// 快照唯一标识（同时作为目录名）。
     pub id: String,

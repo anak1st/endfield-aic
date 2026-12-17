@@ -3,18 +3,35 @@ import {
   DEFAULT_LAYERS,
   normalizeLayers,
   powerFocusLayers,
+  defaultLayersFor,
   toggleLayerVisibility,
 } from '../src/domain/layers';
 
-describe('管道模式与图层联动', () => {
-  it('默认开启明晦投影，只看供电时关闭投影', () => {
-    expect(DEFAULT_LAYERS.environment).toBe(true);
+describe('管道专注与图层联动', () => {
+  it('默认开启管道、环境气体与明晦投影，只看供电时全部关闭', () => {
+    expect(DEFAULT_LAYERS.pipe).toBe(true);
+    expect(DEFAULT_LAYERS.gas).toBe(true);
+    expect(DEFAULT_LAYERS.projection).toBe(true);
     expect(powerFocusLayers().power).toBe(true);
     expect(powerFocusLayers().pipe).toBe(false);
-    expect(powerFocusLayers().environment).toBe(false);
+    expect(powerFocusLayers().gas).toBe(false);
+    expect(powerFocusLayers().projection).toBe(false);
   });
 
-  it('开启管道模式会同时打开管道层', () => {
+  it('四号谷地的默认模式关闭管道、环境气体与明晦投影', () => {
+    const layers = defaultLayersFor({
+      pipes: false,
+      gas: false,
+      projection: false,
+    });
+    expect(layers.ground).toBe(true);
+    expect(layers.pipe).toBe(false);
+    expect(layers.gas).toBe(false);
+    expect(layers.projection).toBe(false);
+    expect(layers.pipeFocus).toBe(false);
+  });
+
+  it('开启管道专注会同时打开管道层', () => {
     const next = toggleLayerVisibility(
       { ...DEFAULT_LAYERS, pipe: false, pipeFocus: false },
       'pipeFocus',
@@ -23,7 +40,7 @@ describe('管道模式与图层联动', () => {
     expect(next.pipeFocus).toBe(true);
   });
 
-  it('关闭管道层会退出管道模式', () => {
+  it('关闭管道层会退出管道专注', () => {
     const next = toggleLayerVisibility(
       { ...DEFAULT_LAYERS, pipe: true, pipeFocus: true },
       'pipe',
@@ -32,7 +49,7 @@ describe('管道模式与图层联动', () => {
     expect(next.pipeFocus).toBe(false);
   });
 
-  it('写入无管道图层状态时清除管道模式', () => {
+  it('写入无管道图层状态时清除管道专注', () => {
     const next = normalizeLayers({
       ...DEFAULT_LAYERS,
       pipe: false,

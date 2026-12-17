@@ -38,6 +38,8 @@ import {
 import { type ResolvedBaseLayout, resolveBaseLayout } from '@/domain/geometry';
 import {
   DEFAULT_LAYERS,
+  defaultLayersFor,
+  type LayerCapabilities,
   normalizeLayers,
   toggleLayerVisibility,
 } from '@/domain/layers';
@@ -53,6 +55,16 @@ import type {
 } from '@/domain/types';
 
 export type { WsConnectionStatus };
+
+/** 读取地区能力；未知地区按支持处理，避免错误地隐藏可选图层。 */
+function layerCapabilitiesFor(regionId: string): LayerCapabilities {
+  const region = REGION_MAP.get(regionId);
+  return {
+    pipes: region?.supports_pipes ?? true,
+    gas: region?.supports_gas_environment ?? true,
+    projection: region?.supports_luminance_projection ?? true,
+  };
+}
 
 /** 按指定地区与基地从 `SessionSnapshot` 展开 2D 几何、拓扑与静态校验报告。 */
 function resolveViewData(
@@ -187,6 +199,8 @@ export const useGameStore = create<GameState>((set, get) => {
     syncViewOnMismatch: boolean,
   ) => {
     const prev = get();
+    // 整帧快照是新的权威状态：旧会话或旧布局的缓存的动态帧不能再参与渲染。
+    clearSimFrameBuffer();
     const keepView =
       prev.session?.session_id === snapshot.session_id &&
       prev.viewRegion !== null &&
@@ -205,8 +219,10 @@ export const useGameStore = create<GameState>((set, get) => {
       nextRegion,
       nextZone,
     );
-    const supportsPipes = REGION_MAP.get(nextRegion)?.supports_pipes ?? true;
-
+    const capabilities = layerCapabilitiesFor(nextRegion);
+    const resetLayers =
+      prev.session?.session_id !== snapshot.session_id ||
+      prev.viewRegion !== nextRegion;
     set((s) => ({
       session: snapshot,
       viewRegion: nextRegion,
@@ -218,9 +234,14 @@ export const useGameStore = create<GameState>((set, get) => {
       worldSecs: snapshot.world_secs,
       paused: snapshot.paused,
       speed: snapshot.speed,
-      layers: supportsPipes
-        ? s.layers
-        : { ...s.layers, pipe: false, pipeFocus: false },
+      layers: resetLayers
+        ? defaultLayersFor(capabilities)
+        : normalizeLayers({
+            ...s.layers,
+            pipe: capabilities.pipes && s.layers.pipe,
+            gas: capabilities.gas && s.layers.gas,
+            projection: capabilities.projection && s.layers.projection,
+          }),
       cameraCommand: keepView
         ? s.cameraCommand
         : { id: ++cameraSeq, kind: 'fit' },
@@ -543,7 +564,8 @@ export const useGameStore = create<GameState>((set, get) => {
         region,
         nextZone,
       );
-      const supportsPipes = REGION_MAP.get(region)?.supports_pipes ?? true;
+      const capabilities = layerCapabilitiesFor(region);
+      const regionChanged = get().viewRegion !== region;
 
       set((s) => ({
         viewRegion: region,
@@ -551,9 +573,14 @@ export const useGameStore = create<GameState>((set, get) => {
         layout,
         topology,
         validation,
-        layers: supportsPipes
-          ? s.layers
-          : { ...s.layers, pipe: false, pipeFocus: false },
+        layers: regionChanged
+          ? defaultLayersFor(capabilities)
+          : normalizeLayers({
+              ...s.layers,
+              pipe: capabilities.pipes && s.layers.pipe,
+              gas: capabilities.gas && s.layers.gas,
+              projection: capabilities.projection && s.layers.projection,
+            }),
         cameraCommand: { id: ++cameraSeq, kind: 'fit' },
       }));
 
@@ -641,6 +668,14 @@ export const useGameStore = create<GameState>((set, get) => {
           const { type: droppedType, ...frame } = msg;
           void droppedType;
           const simFrame: SimFrame = frame;
+          const current = get().session;
+          if (
+            !current ||
+            current.session_id !== simFrame.session_id ||
+            current.layout_rev !== simFrame.layout_rev
+          ) {
+            return;
+          }
           writeSimFrameBuffer(simFrame);
           set({
             tick: simFrame.tick,

@@ -10,6 +10,7 @@
 import { Crosshair, WifiOff } from 'lucide-react';
 import { REGION_MAP } from '@/domain/catalogData';
 import type { WsConnectionStatus } from '@/domain/gameTransport';
+import type { LayerCapabilities } from '@/domain/layers';
 import type { HoverInfo } from '@/domain/types';
 import { hoveredBuilding } from '@/engine/interaction';
 import { HoveredBuildingBadge } from '@/features/canvas/HoveredBuildingBadge';
@@ -49,6 +50,12 @@ export function GameBottomHud({
   const supportsPipes = viewRegion
     ? (REGION_MAP.get(viewRegion)?.supports_pipes ?? true)
     : true;
+  const region = viewRegion ? REGION_MAP.get(viewRegion) : undefined;
+  const capabilities: LayerCapabilities = {
+    pipes: supportsPipes,
+    gas: region?.supports_gas_environment ?? true,
+    projection: region?.supports_luminance_projection ?? true,
+  };
 
   const hovered = layout ? hoveredBuilding(layout, layers, hover) : null;
 
@@ -61,7 +68,7 @@ export function GameBottomHud({
         <ControlGroup className="pointer-events-auto">
           <LayerVisibilityPopover
             layers={layers}
-            supportsPipes={supportsPipes}
+            capabilities={capabilities}
             onToggleLayer={toggleLayer}
             onSetLayers={setLayers}
             traceEnabled={traceEnabled}

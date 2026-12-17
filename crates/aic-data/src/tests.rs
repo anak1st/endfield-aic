@@ -646,7 +646,7 @@ fn buildings_and_recipes_follow_version_order() {
     }
 }
 
-/// 校验所有地区预设存在、包含工业基地、基地按解锁版本排序，且管道与边界存取线约束一致。
+/// 校验所有地区预设存在、包含工业基地、基地按解锁版本排序，且地区能力与边界存取线约束一致。
 #[test]
 fn all_regions_exist_and_have_bases() {
     assert_eq!(CATALOG.regions().len(), RegionId::COUNT);
@@ -705,6 +705,14 @@ fn all_regions_exist_and_have_bases() {
             }
         }
     }
+    let valley = CATALOG.region(RegionId::ValleyIv);
+    assert!(!valley.supports_pipes);
+    assert!(!valley.supports_gas_environment);
+    assert!(!valley.supports_luminance_projection);
+    let wuling = CATALOG.region(RegionId::Wuling);
+    assert!(wuling.supports_pipes);
+    assert!(wuling.supports_gas_environment);
+    assert!(wuling.supports_luminance_projection);
 }
 
 /// 校验内置组合配方标识唯一、不与原子配方冲突，且对其主产出物品净产出严格为正。

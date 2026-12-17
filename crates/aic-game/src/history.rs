@@ -64,7 +64,6 @@ pub struct PendingRollup {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RegionHistory {
     /// 历史格式版本号。
-    #[serde(default = "default_history_version")]
     pub version: u32,
     /// 最近 60 分钟（每 1 分钟 1 点，最多 60 点）。
     #[serde(default)]
@@ -90,10 +89,6 @@ pub struct RegionHistory {
     /// 当前未满 1 分钟桶内已累计的消耗增量。
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub pending_1m_consumed: BTreeMap<ItemId, u64>,
-}
-
-fn default_history_version() -> u32 {
-    HISTORY_FORMAT_VERSION
 }
 
 impl Default for RegionHistory {

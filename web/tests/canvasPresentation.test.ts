@@ -50,7 +50,8 @@ describe('同格多对象命中测试', () => {
       pipe: true,
       ports: false,
       power: false,
-      environment: true,
+      gas: true,
+      projection: true,
       pipeFocus: false,
     }, 0, 0);
     expect(hit).toEqual([
@@ -70,7 +71,8 @@ describe('同格多对象命中测试', () => {
       pipe: false,
       ports: false,
       power: false,
-      environment: true,
+      gas: true,
+      projection: true,
       pipeFocus: false,
     };
     expect(hitTestCandidates(layout, layers, 0, 0)).toEqual([

@@ -2,10 +2,10 @@
 //!
 //! 本库承接所有与传输协议（HTTP / WebSocket）无关的单人游戏领域逻辑：
 //! - `history`：地区三档产耗历史时间桶（60 分钟 / 24 小时 / 7 天）与相位持久化采样器；
-//! - `saves`：存档槽与多文件存档读写；最新按时间戳取，不存指针，整档 fail-closed 完整性校验；
-//! - `session`：单人单会话多地区 2Hz 同步推演、唯一连接接管、真实时间自动存档计时与实时帧投影；
+//! - `saves`：存档槽与单文件快照读写；追加快照不修改槽位元信息，整档 fail-closed 解析校验；
+//! - `session`：会话协议、视角订阅与实时帧投影的纯数据结构；
 //! - `library`：扁平蓝图目录指纹缓存、单图隔离摘要与蓝图开局装配；
-//! - `runtime`：串联存档与会话生命周期的门面；会改变会话或存档的操作经可等待的生命周期事务串行执行，只读列表/详情由 `SaveStore` 读写锁支持并发。
+//! - `runtime`：单一所有者任务独占会话、存档与连接状态，HTTP 与 WebSocket 均只通过命令句柄访问。
 
 pub mod history;
 pub mod library;
@@ -19,8 +19,8 @@ pub use history::{
 };
 pub use library::{BlueprintCache, BlueprintSource, BlueprintSummary, validate_against_intended};
 pub use runtime::{
-    CreateSaveOutcome, CreateSaveParams, GameRuntime, GameRuntimeError, SaveSeedMode,
-    SaveSessionOutcome,
+    CapturedSessionState, CreateSaveOutcome, CreateSaveParams, GameRuntime, GameRuntimeError,
+    MAX_MANUAL_STEP_TICKS, SaveSeedMode, SaveSessionOutcome, is_valid_speed,
 };
 pub use saves::{
     AUTO_SAVE_INTERVAL_SECS, AUTO_SAVE_MAX_COUNT, GAME_SAVE_FORMAT_VERSION, GameSaveDetail,
@@ -28,8 +28,7 @@ pub use saves::{
     SnapshotDraft, SnapshotMeta, SnapshotRegionSummary, current_unix_ms,
 };
 pub use session::{
-    CapturedSessionState, CellItemFrame, ChannelProgressFrame, ClientMessage, DeviceRunStatus,
-    DeviceRuntimeDetail, DeviceStatusFrame, GameSessionManager, MAX_MANUAL_STEP_TICKS,
-    ServerMessage, SessionRegionSnapshot, SessionSignal, SessionSnapshot, SimFrame, SlotItemFrame,
-    ViewSubscription, is_valid_speed,
+    CellItemFrame, ChannelProgressFrame, ClientMessage, DeviceRunStatus, DeviceRuntimeDetail,
+    DeviceStatusFrame, ServerMessage, SessionRegionSnapshot, SessionSnapshot, SimFrame,
+    SlotItemFrame, ViewSubscription,
 };

@@ -75,6 +75,10 @@ pub struct RegionDef {
     pub warehouse_cap_per_item: u32,
     /// 该地区是否支持管道物流与流体/气体工业设备（四号谷地为 `false`，武陵为 `true`）。
     pub supports_pipes: bool,
+    /// 该地区是否支持环境气体覆盖（四号谷地为 `false`，武陵为 `true`）。
+    pub supports_gas_environment: bool,
+    /// 该地区是否支持明晦投影（四号谷地为 `false`，武陵为 `true`）。
+    pub supports_luminance_projection: bool,
     /// 地区原始资源每分钟供应上限（按当前最新版本最高配额录入）。
     pub resource_limits: &'static [RateAmount],
     /// 地区内特定设备的全区建造数量上限（如天有洪炉上限）。

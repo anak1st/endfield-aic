@@ -15,11 +15,12 @@ export function buildBeltsLayer(
 ): Container {
   const container = new Container();
   const g = new Graphics();
-  const alpha = pipeFocus ? 0.14 : 0.96;
   for (const seg of layout.belts) {
-    drawPathSegment(g, seg, 'belt', alpha);
+    drawPathSegment(g, seg, 'belt', 0.96);
   }
   container.addChildAt(g, 0);
+  // 专注时统一降低整个带面的透明度；逐条描边乘 alpha 会让弯道重叠处出现亮斑。
+  container.alpha = pipeFocus ? 0.14 : 1;
   return container;
 }
 

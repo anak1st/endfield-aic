@@ -28,7 +28,7 @@
       │                │
       ├───────── aic-sim ──────── 工厂编译、2Hz 仿真、地区存档
       │                │
-      └───────── aic-game ────── 多存档、历史桶、实时会话、读写锁与生命周期事务
+      └───────── aic-game ────── 多存档、历史桶、实时会话、单所有者运行时
                        │
                    aic-data ───── 物品 / 建筑 / 配方 / 地区静态目录
 ```
@@ -39,7 +39,7 @@
 | `aic-sim` | 单地区存档数据结构、基地静态校验、拓扑编译、`SimWorld` 离散推演、运行态拍摄/恢复、稳态报告 | `aic-data` |
 | `aic-blueprint` | 蓝图三段式文档模型、旋转/平移/结构化校验、落位与提取、按 `requirements.intended` 装配地区场景 | `aic-data`、`aic-sim` |
 | `aic-planner` | 按目标与优先级求解稳态流量，输出依赖图、依赖树、设备/阵列用量、环境与资源核算 | `aic-data` |
-| `aic-game` | 多存档、三档历史桶、单人实时会话、2Hz 驱动、投影协议、蓝图目录缓存、存档读写锁与生命周期事务 | `aic-blueprint`、`aic-data`、`aic-sim` |
+| `aic-game` | 单文件多存档、三档历史桶、单人实时会话、单一所有者命令循环与 2Hz 截止时间、投影协议、蓝图目录缓存 | `aic-blueprint`、`aic-data`、`aic-sim` |
 | `aic-server` | 薄 HTTP + WebSocket 服务壳、源站校验、压缩、静态前端托管与 SPA 回退 | `aic-game`、`aic-planner`、`aic-sim`、`aic-blueprint` |
 | `aic-cli` | 薄 CLI：`data` / `plan` / `blueprint` / `sim` | `aic-data`、`aic-planner`、`aic-sim`、`aic-blueprint` |
 | `web` | React + Zustand + PixiJS + React Flow 前端：实时主舞台、存档、蓝图、图鉴、配方分析、设置 | 只通过 HTTP / WS 调后端 |
@@ -56,10 +56,10 @@
 游戏状态固定保存为三份事实：
 
 - **存档槽**只是归类与展示名的容器；真正的一份份**存档**按保存时间排在槽位下。
-- **一份存档**包含当时全部地区的布局、仓库、当前运行态，统计与历史；它不是单个 JSON，也不是每地区各存一份。
+- **一份存档（快照）** 是一个单文件 JSON，包含当时全部地区的布局、仓库、当前运行态、统计与历史。
 - **存档元信息**写明这是手动保存还是自动存档、当时游戏拍号（`tick`）与查看视角，供时间线展示与回档。
 
-游戏没有“是否已保存”状态：会话存活期间按真实时间每 10 分钟自动保存一次，手动保存/切档前/退出前都会新增一份存档。会改变活跃会话或存档的操作通过生命周期事务串行执行，列表与详情可并行读取。
+游戏没有“是否已保存”状态：会话存活期间按真实时间每 10 分钟自动保存一次，手动保存/切档前/退出前都会新增一份存档。`GameRuntime` 只有一个状态所有者任务，会话、存档、连接、视角、推进与自动存档共用一条命令队列，保存时不存在其他任务同时改动内存状态。
 
 ---
 
@@ -87,8 +87,8 @@
 | [03-planner.md](./design/03-planner.md) | 规划请求、工艺展开、优先级/副产/闭环、环境与激活核算、输出结构 |
 | [04-blueprint.md](./design/04-blueprint.md) | 蓝图文档、校验、旋转落位、提取、按地区装配种子 |
 | [05-simulation.md](./design/05-simulation.md) | `RegionSave`、编译产物、`SimWorld`、三阶段 Tick、拍摄/恢复、报告 |
-| [06-session.md](./design/06-session.md) | 实时会话、驱动循环、版本与脏标记、投影帧、WebSocket 与命令 |
-| [07-saves.md](./design/07-saves.md) | 多存档格式、保存/自动存档/读档/删档/删快照流程、历史桶、存档读写锁与生命周期事务 |
+| [06-session.md](./design/06-session.md) | 单一所有者、统一命令队列与截止时间、投影帧、WebSocket 连接身份与命令 |
+| [07-saves.md](./design/07-saves.md) | 单文件快照格式、原子提交、自动保存/读档/删档/删快照流程与历史桶 |
 | [08-server.md](./design/08-server.md) | HTTP 接口、错误映射、源站限制、静态托管、随包数据恢复、桌面退出 |
 | [09-frontend.md](./design/09-frontend.md) | 路由、状态仓库、传输客户端、数据展开、主要页面与本地交互流程 |
 | [10-visual-and-canvas.md](./design/10-visual-and-canvas.md) | 画布渲染、图层与视觉语言、覆盖层层级、`Esc` 规则与实体导航 |

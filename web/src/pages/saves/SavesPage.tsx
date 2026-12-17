@@ -347,11 +347,18 @@ export function SavesPage() {
                     <Button
                       size="default"
                       variant="default"
-                      disabled={actionBusy}
+                      disabled={actionBusy || session?.save_id === selectedSlot.id}
+                      title={
+                        session?.save_id === selectedSlot.id
+                          ? '正在游玩该存档；如需回档请在下方选择具体快照'
+                          : undefined
+                      }
                       onClick={() => void handleLoad(selectedSlot.id)}
                     >
                       <Play className="h-3.5 w-3.5" />
-                      <span>加载最新</span>
+                      <span>
+                        {session?.save_id === selectedSlot.id ? '正在游玩' : '加载最新'}
+                      </span>
                     </Button>
                   )}
                   <Button

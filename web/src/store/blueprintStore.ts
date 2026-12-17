@@ -28,13 +28,20 @@ export function blueprintKey(source: BlueprintSource, id: string): string {
 function resolvePreviewBaseDef(detail: BlueprintDetailResponse): {
   baseDef: BaseAreaDef;
   supportsPipes: boolean;
+  supportsGas: boolean;
+  supportsProjection: boolean;
 } {
   const intended = detail.blueprint.requirements?.intended;
   if (intended) {
     const regDef = REGION_MAP.get(intended.region);
     const base = regDef?.bases.find((b) => b.zone === intended.zone);
     if (regDef && base) {
-      return { baseDef: base, supportsPipes: regDef.supports_pipes };
+      return {
+        baseDef: base,
+        supportsPipes: regDef.supports_pipes,
+        supportsGas: regDef.supports_gas_environment,
+        supportsProjection: regDef.supports_luminance_projection,
+      };
     }
   }
 
@@ -49,8 +56,8 @@ function resolvePreviewBaseDef(detail: BlueprintDetailResponse): {
   const hasPipes =
     (detail.preview_factory.pipes?.length ?? 0) > 0 ||
     (detail.preview_factory.conduits?.length ?? 0) > 0;
-  const intendedSupportsPipes = intended
-    ? REGION_MAP.get(intended.region)?.supports_pipes
+  const intendedRegion = intended
+    ? REGION_MAP.get(intended.region)
     : undefined;
   return {
     baseDef: {
@@ -66,7 +73,9 @@ function resolvePreviewBaseDef(detail: BlueprintDetailResponse): {
       warehouse_bus: 'BuildableComponents',
       building_limits: [],
     },
-    supportsPipes: hasPipes || (intendedSupportsPipes ?? true),
+    supportsPipes: hasPipes || (intendedRegion?.supports_pipes ?? true),
+    supportsGas: intendedRegion?.supports_gas_environment ?? true,
+    supportsProjection: intendedRegion?.supports_luminance_projection ?? true,
   };
 }
 
@@ -86,6 +95,10 @@ interface BlueprintState {
   activeDetail: BlueprintDetailResponse | null;
   /** 当前蓝图预览环境是否支持管道图层。 */
   supportsPipes: boolean;
+  /** 当前蓝图预览环境是否支持环境气体图层。 */
+  supportsGas: boolean;
+  /** 当前蓝图预览环境是否支持明晦投影图层。 */
+  supportsProjection: boolean;
   /** 当前蓝图展开后的几何布局。 */
   layout: ResolvedBaseLayout | null;
   /** 由布局推导的静态连通关系。 */
@@ -118,6 +131,8 @@ export const useBlueprintStore = create<BlueprintState>((set, get) => ({
   activeId: null,
   activeDetail: null,
   supportsPipes: true,
+  supportsGas: true,
+  supportsProjection: true,
   layout: null,
   topology: null,
   detailLoading: false,
@@ -204,7 +219,8 @@ export const useBlueprintStore = create<BlueprintState>((set, get) => ({
         set({ detailCache: { ...get().detailCache, [key]: detail } });
       }
 
-      const { baseDef, supportsPipes } = resolvePreviewBaseDef(detail);
+      const { baseDef, supportsPipes, supportsGas, supportsProjection } =
+        resolvePreviewBaseDef(detail);
       const layout = resolveBaseLayout(
         baseDef,
         detail.preview_factory,
@@ -220,10 +236,16 @@ export const useBlueprintStore = create<BlueprintState>((set, get) => ({
         activeId: id,
         activeDetail: detail,
         supportsPipes,
+        supportsGas,
+        supportsProjection,
         layout,
         topology,
       });
-      useBlueprintViewStore.getState().resetForBaseChange(supportsPipes);
+      useBlueprintViewStore.getState().resetForBaseChange({
+        pipes: supportsPipes,
+        gas: supportsGas,
+        projection: supportsProjection,
+      });
     } catch (err) {
       if (sequence !== loadSequence) return;
       set({

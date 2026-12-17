@@ -11,7 +11,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use aic_game::{BlueprintCache, GameRuntime, GameSessionManager, SaveStore};
+use aic_game::{BlueprintCache, GameRuntime};
 use axum::Router;
 use axum::extract::Request;
 use axum::http::{HeaderValue, Method, header};
@@ -99,16 +99,6 @@ impl AppState {
     /// 返回本地多存档目录路径（`<data_dir>/saves`）。
     pub fn saves_dir(&self) -> PathBuf {
         self.data_dir.join("saves")
-    }
-
-    /// 返回共享的本地多存档读写器句柄。
-    pub fn save_store(&self) -> SaveStore {
-        self.game.save_store()
-    }
-
-    /// 返回实时游戏会话管理器引用。
-    pub fn session(&self) -> &GameSessionManager {
-        self.game.session()
     }
 
     /// 返回蓝图目录缓存引用。

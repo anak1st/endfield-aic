@@ -190,36 +190,6 @@ pub struct SessionSnapshot {
     pub regions: BTreeMap<RegionId, SessionRegionSnapshot>,
 }
 
-/// 服务端内部广播的轻量事件信号（由当前活跃连接按 `ViewSubscription` 投影下发）。
-#[derive(Debug, Clone)]
-pub enum SessionSignal {
-    /// 世界推进了 1 拍或运行态（播放控制/仓库库存）发生变化。
-    Tick {
-        /// 当前统一会话拍号。
-        tick: u64,
-    },
-    /// 切换了存档或重编译了布局，通知活跃连接刷新 `SessionSnapshot` 并补发首帧。
-    SnapshotChanged {
-        /// 新会话标识。
-        session_id: String,
-        /// 新布局版本号。
-        layout_rev: u64,
-        /// 是否切换到了全新会话（需要重置当前默认视角）。
-        session_replaced: bool,
-    },
-    /// 后台 10 分钟定时自动存档落盘完成且推进为最新快照。
-    AutoSaved {
-        /// 所属存档标识。
-        save_id: String,
-        /// 新生成的自动存档快照标识。
-        snapshot_id: String,
-        /// 存档时刻的统一会话拍号。
-        tick: u64,
-    },
-    /// 当前活跃会话已关闭。
-    Closed,
-}
-
 /// 服务端经 WebSocket 下行发送给客户端的有序消息。
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]

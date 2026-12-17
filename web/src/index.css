@@ -107,6 +107,18 @@
     -webkit-font-smoothing: antialiased;
     user-select: none;
   }
+
+  /* 数字输入沿用工程边框样式，不显示各平台系统微调按钮。 */
+  input[type="number"] {
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    margin: 0;
+    -webkit-appearance: none;
+  }
 }
 
 .font-mono {

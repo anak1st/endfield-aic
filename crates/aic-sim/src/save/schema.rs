@@ -53,8 +53,7 @@ fn is_false(v: &bool) -> bool {
 /// 整区工业游戏存档：贯穿「蓝图落位 → 存档 → 仿真推演 → 新存档」的核心领域对象。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RegionSave {
-    /// 存档格式版本号（默认为 `SAVE_FORMAT_VERSION`）。
-    #[serde(default = "default_save_version")]
+    /// 存档格式版本号；缺失或不是当前版本即拒绝。
     pub version: u32,
     /// 所属地区标识。
     pub region: RegionId,
@@ -66,10 +65,6 @@ pub struct RegionSave {
     /// 可选：离散运行态快照（初始存档为 `None`，仿真推进后写入最新状态）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub runtime: Option<WorldSnapshot>,
-}
-
-fn default_save_version() -> u32 {
-    SAVE_FORMAT_VERSION
 }
 
 impl RegionSave {

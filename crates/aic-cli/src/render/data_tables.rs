@@ -139,15 +139,22 @@ pub fn render_recipes(query: Option<&str>) -> String {
 pub fn render_regions() -> String {
     let mut out = String::new();
     for region in CATALOG.regions() {
-        let pipe_flag = if region.supports_pipes {
-            "支持管道"
-        } else {
-            "不支持管道"
+        let capability = |supported: bool, name: &str| {
+            if supported {
+                format!("支持{name}")
+            } else {
+                format!("不支持{name}")
+            }
         };
         let _ = writeln!(
             out,
-            "== {} ({}) · 单项仓库上限 {} · {} ==",
-            region.name, region.id, region.warehouse_cap_per_item, pipe_flag
+            "== {} ({}) · 单项仓库上限 {} · {} · {} · {} ==",
+            region.name,
+            region.id,
+            region.warehouse_cap_per_item,
+            capability(region.supports_pipes, "管道"),
+            capability(region.supports_gas_environment, "环境气体"),
+            capability(region.supports_luminance_projection, "明晦投影"),
         );
         let mut res_table = ColumnTable::new(&["资源", "上限"], &[Align::Left, Align::Right]);
         for lim in region.resource_limits {

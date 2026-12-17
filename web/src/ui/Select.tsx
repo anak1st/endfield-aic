@@ -25,6 +25,8 @@ interface SelectProps {
   /** 下拉面板相对触发按钮的对齐方式，默认左对齐；设为 `end` 时向左下方展开。 */
   align?: 'start' | 'center' | 'end';
   className?: string;
+  /** 下拉面板的层级类；位于 Dialog 内时传入高于对话框的层阶。 */
+  panelClassName?: string;
 }
 
 export function Select({
@@ -35,6 +37,7 @@ export function Select({
   side = 'bottom',
   align = 'start',
   className,
+  panelClassName,
 }: SelectProps) {
   const [open, setOpen] = useState(false);
   const selected = options.find((opt) => opt.value === value) ?? null;
@@ -79,6 +82,7 @@ export function Select({
           }}
           className={cn(
             Z_LAYER.POPOVER,
+            panelClassName,
             'aic-popover-in max-h-72 min-w-[152px] overflow-y-auto rounded-[2px] border border-border bg-popover p-1 shadow-[0_8px_24px_rgba(15,23,42,0.12)] focus-visible:outline-none',
           )}
         >

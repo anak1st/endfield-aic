@@ -33,7 +33,11 @@ import { buildBeltsLayer, buildPipesLayer } from './layers/logisticsLayer';
 import { buildOverlayLayer, drawHoverCell } from './layers/overlayLayer';
 import { CELL_SIZE } from './layers/primitives';
 import { createSimItemsLayer } from './layers/simItemsLayer';
-import { buildEnvironmentLayer, buildPowerLayer } from './layers/zoneLayer';
+import {
+  buildGasLayer,
+  buildPowerLayer,
+  buildProjectionLayer,
+} from './layers/zoneLayer';
 import { createTween, easeOutCubic } from './tween';
 
 /* eslint-disable react-hooks/exhaustive-deps -- 命令式 Pixi 渲染器：相机与补间通过 ref 读写，effect 只应由显式指令触发，不能随渲染重建 */
@@ -78,8 +82,11 @@ function populateStaticLayers(
   if (layers.power) {
     staticRoot.addChild(buildPowerLayer(layout));
   }
-  if (layers.environment) {
-    staticRoot.addChild(buildEnvironmentLayer(layout));
+  if (layers.gas) {
+    staticRoot.addChild(buildGasLayer(layout));
+  }
+  if (layers.projection) {
+    staticRoot.addChild(buildProjectionLayer(layout));
   }
   if (layers.ground) {
     staticRoot.addChild(buildBeltsLayer(layout, layers.pipeFocus));

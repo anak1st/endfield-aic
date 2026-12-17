@@ -179,6 +179,8 @@ export interface RegionDef {
   name: string;
   warehouse_cap_per_item: number;
   supports_pipes: boolean;
+  supports_gas_environment: boolean;
+  supports_luminance_projection: boolean;
   resource_limits: RateAmount[];
   building_limits: [string, number][];
   bases: BaseAreaDef[];
@@ -477,7 +479,8 @@ export interface LayerVisibility {
   pipe: boolean;
   ports: boolean;
   power: boolean;
-  environment: boolean;
+  gas: boolean;
+  projection: boolean;
   pipeFocus: boolean;
 }
 

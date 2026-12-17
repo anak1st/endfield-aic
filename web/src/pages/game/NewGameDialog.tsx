@@ -7,11 +7,12 @@
  */
 
 import { Dialog } from 'radix-ui';
-import { ChevronDown, FolderPlus, Play, X } from 'lucide-react';
+import { FolderPlus, Play, X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import type { SaveSeedMode } from '@/domain/gameTypes';
 import { Button } from '@/ui/Button';
 import { Z_LAYER } from '@/ui/layers';
+import { Select, type SelectOption } from '@/ui/Select';
 
 /** 开始新游戏弹窗收集的开局配置。 */
 export interface NewGameDraft {
@@ -34,7 +35,7 @@ interface NewGameDialogProps {
   onCreate: (draft: NewGameDraft) => void;
 }
 
-const SEED_OPTIONS: { value: SaveSeedMode; label: string }[] = [
+const SEED_OPTIONS: SelectOption[] = [
   { value: 'blueprint', label: '内置蓝图开局' },
   { value: 'blank', label: '空白基地开局' },
 ];
@@ -46,7 +47,7 @@ export function NewGameDialog({
   onCreate,
 }: NewGameDialogProps) {
   const [name, setName] = useState('');
-  const [valleySeed, setValleySeed] = useState<SaveSeedMode>('blueprint');
+  const [valleySeed, setValleySeed] = useState<SaveSeedMode>('blank');
   const [wulingSeed, setWulingSeed] = useState<SaveSeedMode>('blank');
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -178,29 +179,20 @@ interface SeedSelectProps {
   onValueChange: (value: SaveSeedMode) => void;
 }
 
-/** 弹窗内的原生下拉选择，沿用工程机能描边风格并避免嵌套弹层。 */
+/** 弹窗内的工程风格下拉选择；使用项目统一的 Popover 列表框，不展开原生 select 菜单。 */
 function SeedSelect({ label, value, onValueChange }: SeedSelectProps) {
   return (
     <label className="block space-y-1.5">
       <span className="block text-2xs font-medium text-muted-foreground">
         {label}
       </span>
-      <span className="relative block">
-        <select
-          value={value}
-          onChange={(event) =>
-            onValueChange(event.target.value as SaveSeedMode)
-          }
-          className="h-8 w-full cursor-pointer appearance-none rounded-[2px] border border-border bg-background px-2.5 pr-7 text-xs font-medium text-foreground transition-colors hover:border-foreground/35 focus-visible:border-foreground/50 focus-visible:outline-none"
-        >
-          {SEED_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-      </span>
+      <Select
+        value={value}
+        options={SEED_OPTIONS}
+        onValueChange={(next) => onValueChange(next as SaveSeedMode)}
+        className="h-8 w-full bg-background px-2.5 hover:border-foreground/35"
+        panelClassName={Z_LAYER.DIALOG_POPOVER}
+      />
     </label>
   );
 }

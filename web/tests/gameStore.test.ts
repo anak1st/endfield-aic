@@ -11,6 +11,7 @@ import {
   simFrameBuffer,
   subscribeSimFrameBuffer,
 } from '@/domain/simBuffer';
+import { DEFAULT_LAYERS } from '@/domain/layers';
 import { formatWorldClock, useGameStore } from '@/store/gameStore';
 
 function makeSnapshot(): SessionSnapshot {
@@ -367,5 +368,64 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
     expect(current.session?.session_id).toBe('sess-b');
     expect(current.session?.save_id).toBe('save-2');
     expect(current.session?.save_name).toBe('存档 B');
+  });
+
+  it('丢弃不匹配当前会话或布局的迟到帧，并在新快照到达时清空旧帧缓存', () => {
+    const store = useGameStore.getState();
+    store.applyServerMessage({ type: 'snapshot', ...makeSnapshot() });
+    store.applyServerMessage({ type: 'frame', ...makeFrame() });
+    expect(simFrameBuffer.active).toBe(true);
+    expect(useGameStore.getState().tick).toBe(24);
+    const version = getSimFrameBufferVersion();
+
+    store.applyServerMessage({
+      type: 'frame',
+      ...makeFrame({ session_id: 'sess-old', tick: 99 }),
+    });
+    store.applyServerMessage({
+      type: 'frame',
+      ...makeFrame({ layout_rev: 2, tick: 100 }),
+    });
+    expect(useGameStore.getState().tick).toBe(24);
+    expect(getSimFrameBufferVersion()).toBe(version);
+
+    store.applyServerMessage({
+      type: 'snapshot',
+      ...makeSnapshot(),
+      session_id: 'sess-next',
+    });
+    expect(useGameStore.getState().session?.session_id).toBe('sess-next');
+    expect(simFrameBuffer.active).toBe(false);
+  });
+
+  it('切换地区会重置为当地默认模式：四号谷地关闭管道，武陵默认开启管道', () => {
+    const store = useGameStore.getState();
+    store.setLayers({ ...DEFAULT_LAYERS });
+    store.applyServerMessage({ type: 'snapshot', ...makeSnapshot() });
+
+    let state = useGameStore.getState();
+    expect(state.viewRegion).toBe('valley_iv');
+    expect(state.layers.pipe).toBe(false);
+    expect(state.layers.gas).toBe(false);
+    expect(state.layers.projection).toBe(false);
+    expect(state.layers.pipeFocus).toBe(false);
+
+    store.setLayers({ ...DEFAULT_LAYERS, power: true });
+    store.selectView('wuling', 'city');
+    state = useGameStore.getState();
+    expect(state.viewRegion).toBe('wuling');
+    expect(state.layers.pipe).toBe(true);
+    expect(state.layers.gas).toBe(true);
+    expect(state.layers.projection).toBe(true);
+    expect(state.layers.pipeFocus).toBe(false);
+    expect(state.layers.power).toBe(false);
+
+    store.toggleLayer('pipeFocus');
+    expect(useGameStore.getState().layers.pipeFocus).toBe(true);
+    store.selectView('valley_iv', 'hub');
+    state = useGameStore.getState();
+    expect(state.viewRegion).toBe('valley_iv');
+    expect(state.layers.pipe).toBe(false);
+    expect(state.layers.pipeFocus).toBe(false);
   });
 });

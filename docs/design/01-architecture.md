@@ -62,11 +62,11 @@ aic-data ──▶ aic-sim ──▶ aic-blueprint ──▶ aic-game ──▶ 
 
 ### `aic-game`（本地游戏运行时）
 
-- `saves`：存档槽与多文件存档的模型 `SaveSlotMeta`/`SnapshotMeta`/`SnapshotDraft`、读写器 `SaveStore`。
+- `saves`：存档槽与单文件快照的模型 `SaveSlotMeta`/`SnapshotMeta`/`SnapshotDraft`、无内部锁的读写器 `SaveStore`。
 - `history`：`RegionHistory` 三档生产历史与逐拍采样器 `HistoryTracker`。
-- `session`：`GameSessionManager`、后台 2Hz 驱动循环、`SimFrame`/`DeviceRuntimeDetail` 投影、WebSocket 消息与内部信号。
+- `session`：`SimFrame`/`DeviceRuntimeDetail` 投影与 WebSocket 消息结构；不持有运行态。
 - `library`：蓝图目录指纹缓存 `BlueprintCache`、单图隔离摘要、蓝图种子存档读取。
-- `runtime`：`GameRuntime` 门面，持有存储、会话与缓存；通过可等待的生命周期事务串行化保存/读档/创建/重命名/删除/关闭等会改变会话或存档的操作，列表与详情由 `SaveStore` 读写锁支持并发。
+- `runtime`：`GameRuntime` 命令句柄与 `GameActor` 状态所有者；一个任务独占活跃会话、存档、当前连接、视角与计时，HTTP/WS/2Hz/自动存档全部走同一条命令队列。
 
 ### `aic-server`（传输壳）
 
@@ -92,22 +92,16 @@ aic-data ──▶ aic-sim ──▶ aic-blueprint ──▶ aic-game ──▶ 
 aic-server::AppState
 ├── data_dir / bundled_dir
 ├── quit_signal 宿主退出信号（可选）
-├── game: GameRuntime
-│   ├── save_store: SaveStore（内部 RwLock<()> 多读单写）── <data_dir>/saves
-│   ├── session: Arc<GameSessionManager>
-│   │   ├── host: Mutex<SessionHost>（active、driver_started、shutdown、active_ws）
-│   │   ├── signals: broadcast::Sender<SessionSignal>
-│   │   ├── wakeup: Notify
-│   │   ├── lifecycle_lock: Arc<tokio::sync::Mutex<()>>
-│   │   ├── tick_paused: Arc<AtomicBool>
-│   │   └── save_store（后台自动存档使用，共享同一读写锁）
+├── game: GameRuntime（只暴露命令句柄与蓝图缓存）
+│   ├── commands: mpsc::UnboundedSender<Command>
 │   └── blueprint_cache: Arc<BlueprintCache>
-└── blueprint_cache()/session()/save_store() 访问器
+└── GameActor 任务：独占 <data_dir>/saves 与 active/view/connection/deadlines
 ```
 
-- `GameRuntime::new` 只构造对象，不启动后台任务。
-- 第一次 `load_from_snapshot`（在建档并加载或单独读档时）通过 `ensure_driver_started` 懒启动 2Hz 驱动循环，整个管理器生命周期只有一条驱动任务。
-- `close_session` 清空活跃会话并广播 `Closed`；驱动循环继续存在，停在 `Notify` 上等待下一次加载唤醒，直到运行时销毁时 `shutdown` 置位。
+- `GameRuntime::new` 启动唯一的状态所有者任务；此后没有独立的驱动器、广播订阅或计时任务。
+- 所有者每轮等待命令、2Hz 推进截止时间与自动存档截止时间。处理保存/读档时不会推进其他工作；完成后再继续。
+- `close_session` 保存成功后清空活跃会话并发送 `idle`；所有者继续等待下一次建档或读档。
+- 服务端没有 `save_store()` 与 `session()` 访问器，不能绕过命令句柄取得内部状态。
 
 ---
 
@@ -143,10 +137,10 @@ HTTP POST /api/plan 或 CLI plan
 
 ```text
 浏览器/桌面
-→ GET /api/session/ws 升级 → register_ws_connection
-→ 推送 idle 或 snapshot + frame
-→ 服务端 2Hz driver 每拍对全部地区 step_all_regions_once
-→ SessionSignal::Tick → 当前连接按订阅视角 project_frame
+→ GET /api/session/ws 升级 → GameRuntime::connect_ws 登记当前连接（旧连接收到接管信号）
+→ 所有者推送 idle 或 snapshot + frame
+→ 所有者自己的 2Hz 截止时间到点：对全部地区 step_all_regions_once
+→ 按 owner.view 投影 → 向当前连接发送 frame
 → WebSocket 下行 frame（传送带在途、设备状态、总仓、功率等）
 ```
 
@@ -157,24 +151,25 @@ HTTP POST /api/plan 或 CLI plan
 ```text
 手动保存 POST /api/session/save
 → GameRuntime::save_active_session
-→ 进入生命周期事务（并发请求在此排队）
+→ 命令进入同一队列，由 GameActor 串行处理
 → capture_state 复制当前全部地区 RegionSave + 历史
-→ SaveStore::append_snapshot 写快照目录与槽位元信息
+→ SaveStore::append_snapshot 原子写入一份单文件快照（不改 save.json）
 → 返回 session_id、槽位与新存档元信息
 
 自动存档
-→ 会话加载时启动的计时器每 600s 真实时间触发（暂停也计时）→ 尝试立即进入生命周期事务，已有事务则跳过本轮 → 同样 append_snapshot → AutoSaved 广播
+→ GameActor 的 auto_save_deadline 每 600s 真实时间到点（暂停也计时）
+→ 直接在同一任务里 capture → append_snapshot → 向当前连接发送 auto_saved
 
 读档 POST /api/session/load
-→ 先确定目标；有活跃会话时先保存「切换前保存」
-→ SaveStore::load 读目标快照全部地区与历史
-→ load_from_snapshot 重建各地区 SimWorld、恢复历史
-→ 新建 session_id，启动新的自动存档计时器
+→ 同存档加载最新直接返回当前会话；其它情况先保存「切换前保存」
+→ SaveStore::load 读取目标单文件快照的全部地区与历史
+→ 在阻塞线程池重建各地区 SimWorld、恢复历史，要求全部地区与视角基地有效
+→ 新 session_id，重设推进与自动存档截止时间
 ```
 
 ### 5. 本地文件写入
 
-- `SaveStore` 自身以 `RwLock<()>` 保护文件访问：列表、详情与读档取共享读锁可并行，写盘取独占写锁；`GameRuntime` 另以可等待的生命周期事务串行化会改变会话或存档的操作。
+- `SaveStore` 不持有锁；只有 `GameActor` 单任务会调用它。快照由临时文件 `sync_all` 后原子重命名提交，不修改槽位元信息；删除槽位先原子移入隐藏回收目录。
 - JSON 文件通过 `aic_sim::atomic_write_string` 写入：同目录隐藏临时文件 → `sync_all` → 原子重命名。
 - 蓝图用户文件同样经过 `atomic_write_string`；内置蓝图只读。
 
@@ -184,9 +179,9 @@ HTTP POST /api/plan 或 CLI plan
 
 | 状态/动作 | 保护方式 | 权威所在 |
 | :--- | :--- | :--- |
-| 活跃会话、视图、连接代次、驱动标志、快照捕获 | `std::sync::Mutex<SessionHost>` | `GameSessionManager` |
-| 生命周期事务（创建/读档/保存/改名/删除/删除快照/关闭）与手动 step、改总仓 | 可等待的异步互斥锁 `lifecycle_lock`：并发请求排队等待；持有期间 `tick_paused` 暂停 tick；自动存档尝试立即占用，忙碌则跳过本轮 | `GameSessionManager` / `GameRuntime` |
-| 存档文件读写（列表、详情、读档、写入、删除） | `SaveStore` 内部 `Arc<RwLock<()>>`：多读并行、单写独占，写盘期间读取等待锁 | `SaveStore` |
+| 活跃会话、当前视角、连接身份、tick/自动存档截止时间、快照捕获 | 全部只在一个 `GameActor` 任务内修改；无锁、无跨任务共享可变状态 | `aic-game::runtime` |
+| 创建/读档/保存/改名/删除/删快照/关闭/推进/改仓/WS 命令 | 同一个串行命令循环；磁盘操作在阻塞线程池完成后才继续下一个事件 | `GameActor` |
+| 存档文件读写（列表、详情、读档、写入、删除） | `SaveStore` 只是文件读写器，无锁；仅由状态所有者调用 | `SaveStore` |
 | 蓝图目录列表缓存 | `RwLock<HashMap<...>>` + 目录指纹 | `BlueprintCache` |
 | 布局展开、选中、相机、图层 | 前端内存 | `web/src/store/*` |
 

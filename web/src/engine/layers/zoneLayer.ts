@@ -1,5 +1,5 @@
 /**
- * 供电覆盖范围层与气体扩散 / 明晦投影环境覆盖层。
+ * 供电覆盖范围、环境气体扩散与明晦投影覆盖层。
  */
 
 import { Container, Graphics } from 'pixi.js';
@@ -63,35 +63,48 @@ function projectionColors(phase: ProjectionPhaseKey): {
       };
 }
 
-/** 绘制气体扩散与明/晦/衡投影范围层（裁切到基地可建边界内）。 */
-export function buildEnvironmentLayer(layout: ResolvedBaseLayout): Container {
+/** 绘制环境气体扩散范围层（裁切到基地可建边界内）。 */
+export function buildGasLayer(layout: ResolvedBaseLayout): Container {
   const container = new Container();
-  const gasGraphics = new Graphics();
-
-  // 明=1、晦=2；同一格的投影叠层决定明 / 晦 / 衡三态。
-  const projectionCells = new Map<string, number>();
+  const gas = new Graphics();
   for (const r of layout.environmentRanges) {
+    if (r.kind !== 'gas') continue;
     const x0 = Math.max(0, r.rect.x);
     const y0 = Math.max(0, r.rect.y);
     const x1 = Math.min(layout.width, r.rect.x + r.rect.width);
     const y1 = Math.min(layout.height, r.rect.y + r.rect.height);
     if (x1 <= x0 || y1 <= y0) continue;
-    const x = x0 * CELL_SIZE;
-    const y = y0 * CELL_SIZE;
-    const w = (x1 - x0) * CELL_SIZE;
-    const h = (y1 - y0) * CELL_SIZE;
-    if (r.kind === 'gas') {
-      gasGraphics
-        .rect(x, y, w, h)
-        .fill({ color: CANVAS_PALETTE.gasFill, alpha: 0.12 })
-        .stroke({ width: 1.2, color: CANVAS_PALETTE.gasBorder, alpha: 0.55 });
-    } else if (r.kind === 'projection') {
-      const bit = r.projectionPhase === 'dark' ? 2 : 1;
-      for (let cy = y0; cy < y1; cy += 1) {
-        for (let cx = x0; cx < x1; cx += 1) {
-          const key = `${cx},${cy}`;
-          projectionCells.set(key, (projectionCells.get(key) ?? 0) | bit);
-        }
+    gas
+      .rect(
+        x0 * CELL_SIZE,
+        y0 * CELL_SIZE,
+        (x1 - x0) * CELL_SIZE,
+        (y1 - y0) * CELL_SIZE,
+      )
+      .fill({ color: CANVAS_PALETTE.gasFill, alpha: 0.12 })
+      .stroke({ width: 1.2, color: CANVAS_PALETTE.gasBorder, alpha: 0.55 });
+  }
+  container.addChild(gas);
+  return container;
+}
+
+/** 绘制明/晦/衡投影范围层（裁切到基地可建边界内）。 */
+export function buildProjectionLayer(layout: ResolvedBaseLayout): Container {
+  const container = new Container();
+  // 明=1、晦=2；同一格的投影叠层决定明 / 晦 / 衡三态。
+  const projectionCells = new Map<string, number>();
+  for (const r of layout.environmentRanges) {
+    if (r.kind !== 'projection') continue;
+    const x0 = Math.max(0, r.rect.x);
+    const y0 = Math.max(0, r.rect.y);
+    const x1 = Math.min(layout.width, r.rect.x + r.rect.width);
+    const y1 = Math.min(layout.height, r.rect.y + r.rect.height);
+    if (x1 <= x0 || y1 <= y0) continue;
+    const bit = r.projectionPhase === 'dark' ? 2 : 1;
+    for (let cy = y0; cy < y1; cy += 1) {
+      for (let cx = x0; cx < x1; cx += 1) {
+        const key = `${cx},${cy}`;
+        projectionCells.set(key, (projectionCells.get(key) ?? 0) | bit);
       }
     }
   }
@@ -179,7 +192,6 @@ export function buildEnvironmentLayer(layout: ResolvedBaseLayout): Container {
     }
   }
 
-  container.addChild(gasGraphics);
   for (const phase of phases) {
     container.addChild(fills[phase]);
   }
