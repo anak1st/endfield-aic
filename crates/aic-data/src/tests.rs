@@ -342,6 +342,38 @@ fn environment_domains_cover_all_kinds_and_consistent_emitters() {
     }
 }
 
+/// 校验投影环境按明、晦、衡三类分别登记发射能力。
+#[test]
+fn projection_emitters_are_counted_per_phase() {
+    for kind in [
+        EnvironmentKind::LightProjection,
+        EnvironmentKind::DarkProjection,
+    ] {
+        let domain = environment_domain(kind);
+        assert_eq!(
+            domain.emitters[0].building,
+            BuildingId::ForgeOfLuminanceBipolar
+        );
+        assert_eq!(
+            domain.emitters[0].capacity, 2,
+            "{kind:?} 的分影明晦炉应有明、南两片投影"
+        );
+        assert_eq!(domain.emitters[1].building, BuildingId::ForgeOfLuminance);
+        assert_eq!(
+            domain.emitters[1].capacity, 1,
+            "{kind:?} 的单侧明晦炉只有一片投影"
+        );
+    }
+
+    let dual = environment_domain(EnvironmentKind::DualProjection);
+    assert_eq!(dual.emitters.len(), 1, "衡投影只允许由分影明晦炉成对提供");
+    assert_eq!(
+        dual.emitters[0].building,
+        BuildingId::ForgeOfLuminanceBipolar
+    );
+    assert_eq!(dual.emitters[0].capacity, 2, "分影明晦炉有明、南两片投影");
+}
+
 /// 校验所有配方均唯一注册，周期为正，且设备、模式、输入输出引用有效。
 #[test]
 fn all_recipes_are_valid_and_unique() {

@@ -228,10 +228,8 @@ pub(crate) fn build_report(
         let b = if r.kind.is_environment_maintenance() {
             solved
                 .auxiliary
-                .environment_allocations
-                .iter()
-                .find(|allocation| allocation.maintenance_recipe == rid)
-                .map_or_else(|| r.default_building(), |allocation| allocation.emitter)
+                .maintenance_emitter(rid)
+                .unwrap_or_else(|| r.default_building())
         } else {
             r.default_building()
         };

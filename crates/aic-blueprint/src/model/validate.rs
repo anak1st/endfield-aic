@@ -27,13 +27,12 @@ impl Blueprint {
                     core.kind
                 )));
             }
-            if !matches!(core.rot, 0 | 90 | 180 | 270) {
-                return Err(BlueprintError::InvalidRotation(core.rot));
-            }
+            validate_rotation(core.rot)?;
         }
 
         let mut seen = BTreeSet::new();
         for building in &self.placement.buildings {
+            validate_rotation(building.placement.rot)?;
             if building.id.is_empty() {
                 return Err(BlueprintError::EmptyBuildingId);
             }
@@ -65,5 +64,14 @@ impl Blueprint {
             require(&boundary.building)?;
         }
         Ok(())
+    }
+}
+
+/// 校验所有摆放建筑与协议核心的旋转角都在支持集合内。
+fn validate_rotation(rot: u16) -> Result<(), BlueprintError> {
+    if matches!(rot, 0 | 90 | 180 | 270) {
+        Ok(())
+    } else {
+        Err(BlueprintError::InvalidRotation(rot))
     }
 }

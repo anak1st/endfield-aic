@@ -132,7 +132,8 @@ fn wuling_equiranite_self_return_and_bipolar_forge() {
         "扣除 60% 自返料后天有洪炉应恰好为 1.0 台",
     );
 
-    // 1阶阵列·衡 1 个投影区需要 1 明 + 1 晦 = 2 片投影 = 1 座分影明晦炉（6/min 息壤气）；且阵列不混入实体设备清单。
+    // 1阶阵列·衡 1 个投影区需要 1 明 + 1 晦；单台分影明晦炉的两片投影无法落在同一区，
+    // 因此需要 2 台（共消耗 12/min 息壤气）。阵列本身不混入实体设备清单。
     assert!(
         res.bom
             .iter()
@@ -155,16 +156,16 @@ fn wuling_equiranite_self_return_and_bipolar_forge() {
         .iter()
         .find(|b| b.building == BuildingId::ForgeOfLuminanceBipolar)
         .expect("应配置分影明晦炉");
-    assert_eq!(bipolar.actual_count, 1);
+    assert_eq!(bipolar.actual_count, 2);
 
     let xiragen = res
         .resources
         .iter()
         .find(|r| r.item == ItemId::Xiragen)
         .expect("分影明晦炉应消耗息壤气");
-    assert_close(xiragen.rate_per_min, 6.0, "息壤气维持消耗");
+    assert_close(xiragen.rate_per_min, 12.0, "息壤气维持消耗");
 
-    // 校验分影明晦炉两片投影任选公式：仅需 4 片明投影（1 片 5×5）时只需 ceil(4/2) = 2 座分影明晦炉。
+    // 单个 4 阶明阵列区有 4 层投影，无法跨区复用，需 4 座分影明晦炉。
     let light_only = plan(&PlanRequest::new(
         RegionId::Wuling,
         vec![PlanTarget {
@@ -178,7 +179,7 @@ fn wuling_equiranite_self_return_and_bipolar_forge() {
         .iter()
         .find(|b| b.building == BuildingId::ForgeOfLuminanceBipolar)
         .expect("应配置分影明晦炉");
-    assert_eq!(light_bipolar.actual_count, 2);
+    assert_eq!(light_bipolar.actual_count, 4);
 }
 
 #[test]
@@ -428,16 +429,11 @@ fn wuling_graduation_steady_state_item_flows_conserve() {
                 item: ItemId::CupriumScorchedComponent,
                 rate_per_min: 6.0,
             },
-            PlanTarget {
-                item: ItemId::CupriumScorchedPart,
-                rate_per_min: 12.0,
-            },
-            PlanTarget {
-                item: ItemId::XiraniteHeavy,
-                rate_per_min: 48.0,
-            },
         ],
     );
+    req.production_targets
+        .insert(ItemId::CupriumScorchedPart, 18.0);
+    req.production_targets.insert(ItemId::XiraniteHeavy, 60.0);
     req.recipe_overrides.insert(
         ItemId::CupriumBright,
         vec![RecipeId::BrightCupriumFromGas.into()],
@@ -452,6 +448,17 @@ fn wuling_graduation_steady_state_item_flows_conserve() {
             .collect::<Vec<_>>()
     );
 
+    let emitter_count = |label: &str| {
+        res.environment
+            .iter()
+            .find(|allocation| allocation.label == label)
+            .unwrap_or_else(|| panic!("缺少 {label} 环境分配"))
+            .emitter_count
+    };
+    assert_eq!(emitter_count("明投影"), 8, "3 个明区串链应计 8 台");
+    assert_eq!(emitter_count("晦投影"), 8, "3 个晦区串链应计 8 台");
+    assert_eq!(emitter_count("明/晦投影"), 4, "3 个衡区串链应计 4 台");
+
     // 校验关键中间产物与最终产物的稳态产出/消耗/自返料守恒。
     let find_flow = |id: ItemId| {
         res.items
@@ -461,10 +468,10 @@ fn wuling_graduation_steady_state_item_flows_conserve() {
     };
 
     let xiranite = find_flow(ItemId::Xiranite);
-    assert_close(xiranite.production_per_min, 549.0, "息壤稳态总产出");
+    assert_close(xiranite.production_per_min, 489.0, "息壤稳态总产出");
     assert_close(
         xiranite.internal_consumption_per_min,
-        549.0,
+        489.0,
         "息壤稳态内部消耗",
     );
     assert_close(xiranite.net_output_per_min, 0.0, "息壤净产应为 0");
@@ -480,9 +487,9 @@ fn wuling_graduation_steady_state_item_flows_conserve() {
     assert_close(cuprium.self_return_per_min, 90.0, "赤铜块 1阶衡阵列自返料");
 
     let heavy_x = find_flow(ItemId::XiraniteHeavy);
-    assert_close(heavy_x.production_per_min, 72.0, "重息壤总产出");
+    assert_close(heavy_x.production_per_min, 60.0, "重息壤总产出");
     assert_close(heavy_x.internal_consumption_per_min, 24.0, "重息壤内部消耗");
-    assert_close(heavy_x.net_output_per_min, 48.0, "重息壤稳态净产");
+    assert_close(heavy_x.net_output_per_min, 36.0, "重息壤稳态净产");
 
     let scorched_part = find_flow(ItemId::CupriumScorchedPart);
     assert_close(scorched_part.production_per_min, 18.0, "灼铜零件总产出");
@@ -875,5 +882,102 @@ fn reports_warning_when_environment_emitter_exceeds_region_limit() {
         }),
         "环境发射设备受地区上限截断时必须输出 Warn 级别缺口告警，实际告警：{:?}",
         res.warnings
+    );
+}
+
+#[test]
+fn projection_emitters_are_counted_per_phase() {
+    // 1 个满带明区与 1 个满带晦区各需 4 台投影设备；不能按“分影炉 2 片容量”合并成 4 台。
+    let mut req = PlanRequest::new(
+        RegionId::Wuling,
+        vec![
+            PlanTarget {
+                item: ItemId::Luminarite,
+                rate_per_min: 150.0,
+            },
+            PlanTarget {
+                item: ItemId::Turbidarite,
+                rate_per_min: 150.0,
+            },
+        ],
+    );
+    req.external_inputs.insert(ItemId::Xiranite);
+    let res = plan(&req).expect("明、晦各一区规划应当成功");
+
+    let light: Vec<_> = res
+        .environment
+        .iter()
+        .filter(|allocation| allocation.label == "明投影")
+        .collect();
+    let dark: Vec<_> = res
+        .environment
+        .iter()
+        .filter(|allocation| allocation.label == "晦投影")
+        .collect();
+    assert_eq!(light.len(), 1, "明投影应独立形成一条分配记录");
+    assert_eq!(dark.len(), 1, "晦投影应独立形成一条分配记录");
+    assert_eq!(light[0].emitter_count, 4, "4 阶明区应计 4 台单投影设备");
+    assert_eq!(dark[0].emitter_count, 4, "4 阶晦区应计 4 台单投影设备");
+    assert_eq!(
+        light[0].emitter_count + dark[0].emitter_count,
+        8,
+        "明、晦不能共享分区容量：合计应为 8 台"
+    );
+}
+
+#[test]
+fn equilibrium_projection_zone_needs_both_sides() {
+    let mut req = PlanRequest::new(
+        RegionId::Wuling,
+        vec![PlanTarget {
+            item: ItemId::Equiranite,
+            rate_per_min: 30.0,
+        }],
+    );
+    req.external_inputs.insert(ItemId::Xiranite);
+    let res = plan(&req).expect("1 个 1 阶衡区规划应当成功");
+
+    let equilibrium: Vec<_> = res
+        .environment
+        .iter()
+        .filter(|allocation| allocation.label == "明/晦投影")
+        .collect();
+    assert_eq!(equilibrium.len(), 1, "衡投影应独立形成一条分配记录");
+    assert_eq!(
+        equilibrium[0].emitter_count, 2,
+        "1 个 1 阶衡区需要 1 明 + 1 晦，单台分影炉无法独自提供同一区的两侧"
+    );
+}
+
+#[test]
+fn environment_graph_node_uses_actual_fallback_emitter() {
+    let mut req = PlanRequest::new(
+        RegionId::Wuling,
+        vec![PlanTarget {
+            item: ItemId::Luminarite,
+            rate_per_min: 150.0,
+        }],
+    );
+    req.external_inputs.insert(ItemId::Xiranite);
+    req.building_limit_overrides
+        .insert(BuildingId::ForgeOfLuminanceBipolar, Some(0));
+    let res = plan(&req).expect("禁用分影明晦炉后应回退到单侧明晦炉");
+
+    let allocation = res
+        .environment
+        .iter()
+        .find(|allocation| allocation.maintenance_recipe == RecipeId::RunForgeOfLuminance)
+        .expect("应存在投影维持设备分配");
+    assert_eq!(allocation.emitter, BuildingId::ForgeOfLuminance);
+    let node = res
+        .graph
+        .nodes
+        .iter()
+        .find(|node| node.recipe == Some(RecipeId::RunForgeOfLuminance))
+        .expect("依赖图应包含环境维持节点");
+    assert_eq!(
+        node.building,
+        Some(BuildingId::ForgeOfLuminance),
+        "依赖图节点应使用实际回退后的发射设备"
     );
 }

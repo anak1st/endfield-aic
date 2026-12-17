@@ -1771,3 +1771,69 @@ fn machine_mode_slot_limits_and_thermal_bank_single_fuel_slot() {
         "液态单槽上限同样为 50"
     );
 }
+
+/// 投影区只能完全重合或完全分离；高架管道允许穿过投影区且不产生投影冲突。
+#[test]
+fn validate_projection_areas_require_exact_overlap_and_allow_overhead_pipes() {
+    let base = CATALOG.base(RegionId::Wuling, "yinglongguan").unwrap();
+
+    let mut first = place(BuildingId::ForgeOfLuminanceBipolar, [10, 10]);
+    let mut second = place(BuildingId::ForgeOfLuminanceBipolar, [10, 24]);
+    second.rot = 180;
+    first.rot = 0;
+    let partial = factory_validate(
+        base,
+        &BaseFactory {
+            buildings: vec![first.clone(), second],
+            ..BaseFactory::default()
+        },
+    )
+    .unwrap();
+    assert!(
+        partial
+            .errors()
+            .iter()
+            .any(|message| message.contains("投影区部分重叠")),
+        "相交但不重合的投影区应报错：{:?}",
+        partial.errors()
+    );
+
+    let mut first = place(BuildingId::ForgeOfLuminanceBipolar, [9, 17]);
+    first.rot = 0;
+    let mut second = place(BuildingId::ForgeOfLuminanceBipolar, [18, 26]);
+    second.rot = 180;
+    let exact = factory_validate(
+        base,
+        &BaseFactory {
+            buildings: vec![first, second],
+            ..BaseFactory::default()
+        },
+    )
+    .unwrap();
+    assert!(
+        exact
+            .errors()
+            .iter()
+            .all(|message| !message.contains("投影区")),
+        "完全重合的投影区应按叠层处理，不应报投影错误：{:?}",
+        exact.errors()
+    );
+
+    let pipe_through = factory_validate(
+        base,
+        &BaseFactory {
+            buildings: vec![place(BuildingId::ForgeOfLuminanceBipolar, [10, 10])],
+            pipes: vec![path(Direction::West, Direction::East, vec![[20, 12]])],
+            ..BaseFactory::default()
+        },
+    )
+    .unwrap();
+    assert!(
+        pipe_through
+            .errors()
+            .iter()
+            .all(|message| !message.contains("投影区")),
+        "高架管道穿过投影区不应产生投影错误：{:?}",
+        pipe_through.errors()
+    );
+}

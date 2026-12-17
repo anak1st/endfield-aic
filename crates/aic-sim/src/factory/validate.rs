@@ -10,8 +10,8 @@ use aic_data::{
 
 use crate::error::SimError;
 use crate::factory::geometry::{
-    collect_power_ranges, expand_path, is_building_powered, is_building_unpowered,
-    resolve_building_mode, rotate_footprint, rotate_point,
+    WorldRect, collect_power_ranges, expand_path, is_building_powered, is_building_unpowered,
+    range_world_rect, resolve_building_mode, rotate_footprint, rotate_point,
 };
 use crate::factory::schema::{
     BaseFactory, BuildingPlacement, IssueCode, IssueSeverity, ValidationIssue, ValidationReport,
@@ -55,7 +55,8 @@ impl IssueSink {
 /// 2. 逐建筑校验旋转角、运行模式、字段与原型匹配度、供电覆盖、越界、同层占地碰撞与端口登记；
 /// 3. 逐条校验地面传送带与高架管道路径的越界、碰撞及首尾端口对接（支持连续路径段首尾互认）；
 /// 4. 校验高架管道层与地面建筑之间的跨越许可冲突；
-/// 5. 校验暗管配对端点、地区管道许可、管道物流上限及仓库存取线约束。
+/// 5. 校验投影区之间必须完全重合或完全分离，且投影区内不得有非传送带地面占用（高架管道不影响投影）；
+/// 6. 校验暗管配对端点、地区管道许可、管道物流上限及仓库存取线约束。
 pub fn factory_validate(
     base: &BaseAreaDef,
     factory: &BaseFactory,
@@ -72,6 +73,7 @@ pub fn factory_validate(
     let mut conduits_by_pos: HashMap<[u16; 2], ConduitFlow> = HashMap::new();
     let mut belt_ports: HashMap<(i32, i32, Direction), (bool, bool)> = HashMap::new();
     let mut pipe_ports: HashMap<(i32, i32, Direction), (bool, bool)> = HashMap::new();
+    let mut projection_areas: Vec<(BuildingId, WorldRect)> = Vec::new();
 
     // 1. 收集本基地所有已启用供电设施的空间覆盖范围。
     let power_ranges = collect_power_ranges(factory);
@@ -90,6 +92,14 @@ pub fn factory_validate(
         let mode = resolve_building_mode(base.zone, b)?;
         let def = CATALOG.building(b.kind);
         *building_counts.entry(b.kind).or_insert(0) += 1;
+        for range in def.ranges {
+            if matches!(range.effect, RangeEffect::LuminanceProjection { .. }) {
+                projection_areas.push((
+                    b.kind,
+                    range_world_rect(b.pos, def.width, def.height, b.rot, range.rect),
+                ));
+            }
+        }
 
         if !region_def.supports_pipes
             && (def.is_pipe_layer() || matches!(def.role, BuildingRole::Conduit { .. }))
@@ -266,7 +276,10 @@ pub fn factory_validate(
         }
     }
 
-    // 5. 校验暗管配对端点、管道物流件上限及基地仓库存取线规则。
+    // 5. 校验投影区之间完全重合或分离，且投影区只能覆盖传送带格。
+    validate_projection_areas(&projection_areas, &ground_grid, bw, bh, &mut issues);
+
+    // 6. 校验暗管配对端点、管道物流件上限及基地仓库存取线规则。
     for &[from_pos, to_pos] in &factory.conduits {
         if conduits_by_pos.get(&from_pos) != Some(&ConduitFlow::Inlet) {
             issues.error(
@@ -777,6 +790,72 @@ fn validate_buildable_bus(factory: &BaseFactory, issues: &mut IssueSink) {
             );
         }
     }
+}
+
+/// 校验投影区：任意两个投影区必须完全重合或完全分离，且投影区内不得有传送带以外的地面占用。
+/// 高架管道可以穿过投影区，不影响投影。
+fn validate_projection_areas(
+    areas: &[(BuildingId, WorldRect)],
+    ground_grid: &HashMap<(u16, u16), (BuildingId, [u16; 2])>,
+    bw: u16,
+    bh: u16,
+    issues: &mut IssueSink,
+) {
+    for (index, &(kind, rect)) in areas.iter().enumerate() {
+        for &(other_kind, other_rect) in &areas[index + 1..] {
+            if projections_overlap(rect, other_rect) && rect != other_rect {
+                issues.error(
+                    IssueCode::Overlap,
+                    &[],
+                    format!(
+                        "{} 与 {} 的投影区部分重叠：投影区必须完全重合或完全分离",
+                        CATALOG.building(kind).name,
+                        CATALOG.building(other_kind).name
+                    ),
+                );
+            }
+        }
+    }
+
+    let mut reported: HashSet<(u16, u16)> = HashSet::new();
+    for &(_, rect) in areas {
+        let (rx, ry, rw, rh) = rect;
+        for y in ry..ry + rh {
+            if y < 0 || y >= i32::from(bh) {
+                continue;
+            }
+            for x in rx..rx + rw {
+                if x < 0 || x >= i32::from(bw) {
+                    continue;
+                }
+                let cell = (x as u16, y as u16);
+                if !reported.insert(cell) {
+                    continue;
+                }
+                if let Some((kind, _)) = ground_grid.get(&cell)
+                    && *kind != BuildingId::Belt
+                {
+                    issues.error(
+                        IssueCode::Overlap,
+                        &[[cell.0, cell.1]],
+                        format!(
+                            "投影区格 ({},{}) 被 {} 侵占：投影区只允许覆盖传送带格",
+                            cell.0,
+                            cell.1,
+                            CATALOG.building(*kind).name
+                        ),
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// 判断两个轴对齐矩形是否有面积交集。
+fn projections_overlap(a: WorldRect, b: WorldRect) -> bool {
+    let (ax, ay, aw, ah) = a;
+    let (bx, by, bw, bh) = b;
+    ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah
 }
 
 /// 判定物品物理形态是否匹配端口通道类型（传送带仅固态，管道仅液/气态）。

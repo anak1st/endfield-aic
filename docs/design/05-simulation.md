@@ -45,6 +45,8 @@
 4. `into_world(SimOptions) -> SimWorld`：编译 + 注入库存 + 恢复运行态。
 5. `simulate(options)` / `simulate_with_progress`：从当前存档推进指定时长，返回 `SimReport` 与推演后的新 `RegionSave`。
 
+`factory_validate` 对投影区另做几何校验：任意两个投影区必须完全重合或完全分离；投影区内不得有传送带以外的地面占用。高架管道允许穿过投影区，不参与该检查。
+
 ### 载入顺序（`into_world`）
 
 1. `Arc::new(self.compile()?)`。

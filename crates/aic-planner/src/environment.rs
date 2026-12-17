@@ -16,6 +16,11 @@ use crate::formation::{FormationLaneSummary, build_formation_lanes};
 use crate::request::EffectiveRules;
 use crate::workload::{CEIL_EPS, safe_ceil};
 
+/// 同相位阵列区沿对角线串接时，单条链最多包含的 5×5 区域数。
+const MAX_PROJECTION_CHAIN_ZONES: u32 = 3;
+/// 一对斜向相邻的 5×5 区域最多能同时连接的分影明晦炉数量。
+const MAX_BIPOLAR_PER_ZONE_PAIR: u32 = 2;
+
 /// 单类环境发射设备的规划分配明细。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EnvironmentAllocation {
@@ -23,7 +28,7 @@ pub struct EnvironmentAllocation {
     pub emitter: BuildingId,
     /// 环境发射设备中文名称。
     pub emitter_name: String,
-    /// 提供的环境域类别（或聚合说明）。
+    /// 提供的环境域类别中文名。
     pub label: String,
     /// 该环境设备执行的周期性维持配方标识。
     pub maintenance_recipe: RecipeId,
@@ -40,7 +45,7 @@ pub struct EnvironmentAllocation {
 pub(crate) struct EnvironmentShortfall {
     /// 受限的环境发射设备标识。
     pub emitter: BuildingId,
-    /// 环境域类别或投影说明。
+    /// 环境域类别中文名。
     pub label: String,
     /// 满足工艺需求理论所需发射设备台数。
     pub required_count: u32,
@@ -65,6 +70,16 @@ pub(crate) struct AuxiliarySummary {
     pub maintenance_recipe_machines: BTreeMap<RecipeId, f64>,
     /// 需要回灌到上游需求链的全部附加原料需求（激活消耗 + 环境维持消耗）。
     pub extra_demands: BTreeMap<ItemId, f64>,
+}
+
+impl AuxiliarySummary {
+    /// 返回环境维持配方实际使用的发射设备建筑；没有分配记录时返回 `None`。
+    pub fn maintenance_emitter(&self, recipe: RecipeId) -> Option<BuildingId> {
+        self.environment_allocations
+            .iter()
+            .find(|allocation| allocation.maintenance_recipe == recipe)
+            .map(|allocation| allocation.emitter)
+    }
 }
 
 /// 根据当前各生产配方的运行台数，核算固定激活消耗与环境发射设备需求（遵循禁用配方与建筑上限）。
@@ -93,10 +108,24 @@ pub(crate) fn compute_auxiliary_demands(
         summary.activation_by_recipe.insert(rid, items);
     }
 
-    // 2. 先核算阵列的整带、阵列区与投影，再与常规设备的覆盖需求合并。
-    let mut machine_env_units: BTreeMap<(BuildingId, EnvironmentKind), u32> = BTreeMap::new();
+    // 2. 汇总阵列直穿与常规设备的覆盖需求，并按环境域类别分别折算发射设备台数。
     let formation_lanes = build_formation_lanes(recipe_machines);
+    let emitter_demands = collect_environment_emitters(recipe_machines, &formation_lanes, rules);
+    summary.formation_lanes = formation_lanes;
 
+    // 3. 每个环境域类别独立核算发射设备；明、晦、衡不共享投影台数。
+    allocate_environment_demands(&emitter_demands, rules, &mut summary);
+
+    summary
+}
+
+/// 按环境域类别汇总所需的发射设备台数：`类别 -> 发射设备 -> 台数`。
+fn collect_environment_emitters(
+    recipe_machines: &BTreeMap<RecipeId, f64>,
+    formation_lanes: &[FormationLaneSummary],
+    rules: &EffectiveRules,
+) -> BTreeMap<EnvironmentKind, BTreeMap<BuildingId, u32>> {
+    let mut units_by_kind: BTreeMap<EnvironmentKind, BTreeMap<BuildingId, u32>> = BTreeMap::new();
     for (&rid, &machines) in recipe_machines {
         if machines <= CEIL_EPS {
             continue;
@@ -112,123 +141,147 @@ pub(crate) fn compute_auxiliary_demands(
             continue;
         };
         let units = safe_ceil(machines) * u32::from(env.units);
-        *machine_env_units.entry((emitter, env.kind)).or_insert(0) += units;
+        *units_by_kind
+            .entry(env.kind)
+            .or_default()
+            .entry(emitter)
+            .or_insert(0) += units;
     }
 
-    for lane in &formation_lanes {
+    let mut required_by_kind = BTreeMap::new();
+    for (kind, emitters) in units_by_kind {
+        for (emitter, units) in emitters {
+            let capacity = environment_domain(kind)
+                .emitter(emitter)
+                .map_or(1, |def| u32::from(def.capacity).max(1));
+            *required_by_kind
+                .entry(kind)
+                .or_insert_with(BTreeMap::new)
+                .entry(emitter)
+                .or_insert(0) += units.div_ceil(capacity);
+        }
+    }
+
+    for lane in formation_lanes {
         let Some(emitter) = rules.environment_emitter(lane.environment_kind) else {
             continue;
         };
-        *machine_env_units
-            .entry((emitter, lane.environment_kind))
-            .or_insert(0) += lane.projections;
+        let capacity = environment_domain(lane.environment_kind)
+            .emitter(emitter)
+            .map_or(1, |def| u32::from(def.capacity).max(1));
+        let required = formation_emitter_count(lane, capacity);
+        *required_by_kind
+            .entry(lane.environment_kind)
+            .or_default()
+            .entry(emitter)
+            .or_insert(0) += required;
     }
-    summary.formation_lanes = formation_lanes;
+    required_by_kind
+}
 
-    // 按发射设备聚合，分别处理单类气体散布类与双侧投影配对类（明/晦/双侧）。
-    let mut by_emitter: BTreeMap<BuildingId, Vec<(EnvironmentKind, u32)>> = BTreeMap::new();
-    for ((emitter, kind), units) in machine_env_units {
-        if units > 0 {
-            by_emitter.entry(emitter).or_default().push((kind, units));
+/// 按单条斜向阵列链的几何约束，折算一种相位的发射设备台数。
+///
+/// 一对斜向相邻的 5×5 区域最多允许两台分影明晦炉同时连接（每台各贡献一片投影）；
+/// 链内最多允许 [`MAX_PROJECTION_CHAIN_ZONES`] 个区域，超出后分组计算。长链可以拆成
+/// 多条短链；这里取拆法中的最小台数。单侧明晦炉只有一片投影，不参与跨区复用。
+fn projection_phase_emitters(zones: u32, layers_per_zone: u32, capacity: u32) -> u32 {
+    if zones == 0 || layers_per_zone == 0 {
+        return 0;
+    }
+    if capacity <= 1 {
+        return zones.saturating_mul(layers_per_zone);
+    }
+    if capacity != 2 {
+        return zones.saturating_mul(layers_per_zone).div_ceil(capacity);
+    }
+
+    let mut best = vec![u32::MAX; zones as usize + 1];
+    best[0] = 0;
+    for zone_count in 1..=zones as usize {
+        for chain_len in 1..=MAX_PROJECTION_CHAIN_ZONES.min(zone_count as u32) {
+            let previous = best[zone_count - chain_len as usize];
+            let candidate = previous.saturating_add(chain_emitters(chain_len, layers_per_zone));
+            best[zone_count] = best[zone_count].min(candidate);
         }
     }
+    best[zones as usize]
+}
 
-    for (emitter, reqs) in by_emitter {
-        // 检查是否包含明/晦/双侧投影（双侧发射设备可一炉同时覆盖 1 侧明 + 1 侧晦）。
-        let mut light_sides = 0u32;
-        let mut dark_sides = 0u32;
-        let mut dual_units = 0u32;
-        let mut gas_reqs = Vec::new();
+/// 单条不超过三区的链，在两端最多各接两台双投影设备时的最少设备数。
+fn chain_emitters(zones: u32, layers_per_zone: u32) -> u32 {
+    match zones {
+        0 => 0,
+        1 => layers_per_zone,
+        2 if layers_per_zone <= 1 => layers_per_zone,
+        2 => MAX_BIPOLAR_PER_ZONE_PAIR + 2 * (layers_per_zone - MAX_BIPOLAR_PER_ZONE_PAIR),
+        3 if layers_per_zone == 0 => 0,
+        3 if layers_per_zone == 1 => 2,
+        // 两端各有两片来自相邻区的投影，各缺 `layers-2` 片；中区最多得到四片。
+        3 => {
+            2 * MAX_BIPOLAR_PER_ZONE_PAIR
+                + 2 * (layers_per_zone - MAX_BIPOLAR_PER_ZONE_PAIR)
+                + layers_per_zone.saturating_sub(2 * MAX_BIPOLAR_PER_ZONE_PAIR)
+        }
+        _ => unreachable!("单条投影链最多三区"),
+    }
+}
 
-        for (kind, units) in reqs {
-            match kind {
-                EnvironmentKind::LightProjection => light_sides += units,
-                EnvironmentKind::DarkProjection => dark_sides += units,
-                EnvironmentKind::DualProjection => dual_units += units,
-                EnvironmentKind::InertGas
-                | EnvironmentKind::AcidGas
-                | EnvironmentKind::WaterVapor
-                | EnvironmentKind::Xiragen => {
-                    gas_reqs.push((kind, units));
-                }
+/// 按阵列相位折算一组阵列区所需的发射设备台数。
+fn formation_emitter_count(lane: &FormationLaneSummary, capacity: u32) -> u32 {
+    match lane.environment_kind {
+        EnvironmentKind::LightProjection | EnvironmentKind::DarkProjection => {
+            projection_phase_emitters(lane.min_zones, lane.projection_units_per_zone, capacity)
+        }
+        EnvironmentKind::DualProjection => {
+            let layers_per_zone = lane.projection_units_per_zone / 2;
+            2 * projection_phase_emitters(lane.min_zones, layers_per_zone, capacity)
+        }
+        _ => lane.projections.div_ceil(capacity.max(1)),
+    }
+}
+
+/// 按环境域类别应用发射设备台数与地区建造上限。
+fn allocate_environment_demands(
+    required_by_kind: &BTreeMap<EnvironmentKind, BTreeMap<BuildingId, u32>>,
+    rules: &EffectiveRules,
+    summary: &mut AuxiliarySummary,
+) {
+    let mut remaining_limits = rules.building_limits.clone();
+    for (&kind, emitters) in required_by_kind {
+        for (&emitter, &required) in emitters {
+            if required == 0 {
+                continue;
             }
-        }
-
-        let emitter_limit = rules.building_limits.get(&emitter).copied();
-        let mut remaining_emitter_cap = emitter_limit;
-
-        // 气体散布类按气种独立配置设备台数（不同气种不能由同一台散布机同时散布）。
-        for (kind, units) in gas_reqs {
             let Some(emitter_def) = environment_domain(kind).emitter(emitter) else {
                 continue;
             };
-            let capacity = u32::from(emitter_def.capacity).max(1);
-            let required = units.div_ceil(capacity);
-            let mut count = required;
-            if let Some(rem) = remaining_emitter_cap.as_mut() {
-                count = count.min(*rem);
-                *rem = rem.saturating_sub(count);
+            let mut allocated = required;
+            if let Some(remaining) = remaining_limits.get_mut(&emitter) {
+                allocated = allocated.min(*remaining);
+                *remaining = remaining.saturating_sub(allocated);
             }
-            if count < required
-                && let Some(limit) = emitter_limit
+            if allocated < required
+                && let Some(&limit) = rules.building_limits.get(&emitter)
             {
                 summary.environment_shortfalls.push(EnvironmentShortfall {
                     emitter,
                     label: env_kind_label(kind).to_string(),
                     required_count: required,
-                    allocated_count: count,
+                    allocated_count: allocated,
                     limit,
                 });
             }
             if let Some(maint_recipe) = maintenance_recipe_for(emitter, emitter_def, kind, rules) {
                 push_env_allocation(
-                    &mut summary,
+                    summary,
                     emitter,
                     env_kind_label(kind).to_string(),
                     maint_recipe,
-                    count,
+                    allocated,
                 );
             }
         }
-
-        // 投影类：每座双侧炉投射 2 片且两侧可任选明/晦，总台数为 ceil((明片 + 晦片) / 2)。
-        let total_light = light_sides + dual_units.div_ceil(2);
-        let total_dark = dark_sides + dual_units.div_ceil(2);
-        let total_projections = total_light + total_dark;
-        if total_projections > 0 {
-            let Some(emitter_def) =
-                environment_domain(EnvironmentKind::DualProjection).emitter(emitter)
-            else {
-                continue;
-            };
-            let capacity = u32::from(emitter_def.capacity).max(1);
-            let required = total_projections.div_ceil(capacity);
-            let mut count = required;
-            if let Some(rem) = remaining_emitter_cap.as_mut() {
-                count = count.min(*rem);
-                *rem = rem.saturating_sub(count);
-            }
-            let label = format!("明{total_light}/晦{total_dark}");
-            if count < required
-                && let Some(limit) = emitter_limit
-            {
-                summary.environment_shortfalls.push(EnvironmentShortfall {
-                    emitter,
-                    label: label.clone(),
-                    required_count: required,
-                    allocated_count: count,
-                    limit,
-                });
-            }
-            if let Some(maint_recipe) =
-                maintenance_recipe_for(emitter, emitter_def, EnvironmentKind::DualProjection, rules)
-            {
-                push_env_allocation(&mut summary, emitter, label, maint_recipe, count);
-            }
-        }
     }
-
-    summary
 }
 
 /// 从环境域能力表登记的顺序中，选择当前规则允许且发射类别匹配的维持配方。
@@ -297,5 +350,26 @@ fn env_kind_label(kind: EnvironmentKind) -> &'static str {
         EnvironmentKind::LightProjection => "明投影",
         EnvironmentKind::DarkProjection => "晦投影",
         EnvironmentKind::DualProjection => "明/晦投影",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::projection_phase_emitters;
+
+    /// 三区四层明/晦串链需 8 台；单个四层区需 4 台。
+    #[test]
+    fn projection_chain_counts_follow_three_zone_limit() {
+        assert_eq!(projection_phase_emitters(1, 4, 2), 4);
+        assert_eq!(projection_phase_emitters(2, 4, 2), 6);
+        assert_eq!(projection_phase_emitters(3, 4, 2), 8);
+        assert_eq!(projection_phase_emitters(3, 1, 2), 2);
+        assert_eq!(projection_phase_emitters(6, 4, 2), 16);
+    }
+
+    /// 单侧明晦炉只有一片投影，不参与相邻区串链复用。
+    #[test]
+    fn single_projection_emitter_cannot_share_a_chain() {
+        assert_eq!(projection_phase_emitters(3, 4, 1), 12);
     }
 }

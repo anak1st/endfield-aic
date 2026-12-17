@@ -273,31 +273,16 @@ fn settle_stash(world: &mut SimWorld, meter: Meter) {
 /// 按 `aic-data` 的 `FORMATION_RULES` 周期结算所有 5×5 投影区的原地传送带转化。
 ///
 /// 结算步骤：
-/// 1. 统计当前激活中贡献者的明/晦叠层数，确定生效相位（纯明、纯晦或明晦平衡）及转化比例；
-/// 2. 投影区内每个可转化传送带格独立按叠层比例抽签；
-/// 3. 抽中该格时，就地把它上面的物品替换为转化产物。
+/// 1. 统计投影区内当前激活贡献者的明/晦叠层数（同一投影区的来源必须完全重合）；
+/// 2. 按明晦是否同时存在确定生效相位（纯明、纯晦或明晦平衡，平衡取较低层数）；
+/// 3. 投影区内每个可转化传送带格独立按叠层比例抽签；
+/// 4. 抽中该格时，就地把它上面的物品替换为转化产物。
 fn settle_formation(world: &mut SimWorld, meter: Meter) {
     let compiled = world.compiled.clone();
     for zone in &compiled.formations {
-        let mut light_layers = 0usize;
-        let mut dark_layers = 0usize;
-        for &(forge_idx, proj) in &zone.contributors {
-            if world.device_can_operate(forge_idx) && world.devices[forge_idx].is_activated() {
-                match proj {
-                    ProjectionKind::Light => light_layers += 1,
-                    ProjectionKind::Dark => dark_layers += 1,
-                }
-            }
-        }
-        if light_layers == 0 && dark_layers == 0 {
+        let (light_layers, dark_layers) = active_projection_layers(world, &zone.contributors);
+        let Some((phase, layers)) = formation_phase_and_layers(light_layers, dark_layers) else {
             continue;
-        }
-        let (phase, layers) = if light_layers > 0 && dark_layers > 0 {
-            (FormationPhase::Equilibrium, light_layers.min(dark_layers))
-        } else if light_layers > 0 {
-            (FormationPhase::Light, light_layers)
-        } else {
-            (FormationPhase::Dark, dark_layers)
         };
         let rule = formation_rule(phase);
         let period_ticks = u64::from(rule.period_secs) * TICKS_PER_SEC;
@@ -308,13 +293,7 @@ fn settle_formation(world: &mut SimWorld, meter: Meter) {
         if ratio_pct == 0 {
             continue;
         }
-
-        let belt_cells = &zone.belt_cells;
-        if belt_cells.is_empty() {
-            continue;
-        }
-
-        for &cell_idx in belt_cells {
+        for &cell_idx in &zone.belt_cells {
             let Some(old) = world.cells[cell_idx].item else {
                 continue;
             };
@@ -343,15 +322,48 @@ fn settle_formation(world: &mut SimWorld, meter: Meter) {
     }
 }
 
+/// 统计一个投影区当前处于激活状态的明、晦层数。
+fn active_projection_layers(
+    world: &SimWorld,
+    contributors: &[(usize, ProjectionKind)],
+) -> (usize, usize) {
+    let mut light_layers = 0usize;
+    let mut dark_layers = 0usize;
+    for &(forge_idx, proj) in contributors {
+        if world.device_can_operate(forge_idx) && world.devices[forge_idx].is_activated() {
+            match proj {
+                ProjectionKind::Light => light_layers += 1,
+                ProjectionKind::Dark => dark_layers += 1,
+            }
+        }
+    }
+    (light_layers, dark_layers)
+}
+
+/// 按明晦层数确定生效相位与有效叠层数；明晦并存时取两者较小值作为衡相位层数。
+fn formation_phase_and_layers(
+    light_layers: usize,
+    dark_layers: usize,
+) -> Option<(FormationPhase, usize)> {
+    match (light_layers > 0, dark_layers > 0) {
+        (false, false) => None,
+        (true, true) => Some((FormationPhase::Equilibrium, light_layers.min(dark_layers))),
+        (true, false) => Some((FormationPhase::Light, light_layers)),
+        (false, true) => Some((FormationPhase::Dark, dark_layers)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
     use std::sync::Arc;
 
     use aic_data::{
-        BuildingId, CATALOG, Direction, EnvironmentEmission, ItemId, ProjectionKind, RegionId,
+        BuildingId, CATALOG, Direction, EnvironmentEmission, FormationPhase, ItemId,
+        ProjectionKind, RegionId,
     };
 
+    use super::formation_phase_and_layers;
     use crate::factory::BuildingPlacement;
     use crate::{BaseFactory, PathSegment, PowerMode, SimOptions, SimWorld, region_compile};
 
@@ -456,5 +468,19 @@ mod tests {
             1,
             "空格不消耗抽签机会，默认种子下剩余 6 格中仍有 1 格转化为明状息壤"
         );
+    }
+
+    #[test]
+    fn formation_phase_pairs_min_layers_as_equilibrium() {
+        assert_eq!(
+            formation_phase_and_layers(1, 2),
+            Some((FormationPhase::Equilibrium, 1)),
+            "1 层明 + 2 层晦应按衡 1 层结算"
+        );
+        assert_eq!(
+            formation_phase_and_layers(0, 3),
+            Some((FormationPhase::Dark, 3))
+        );
+        assert_eq!(formation_phase_and_layers(0, 0), None);
     }
 }

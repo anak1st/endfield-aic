@@ -192,7 +192,14 @@ pub(crate) fn build_graph(solved: &SolvedFlows) -> DependencyGraph {
             continue;
         }
         let recipe = CATALOG.recipe(rid);
-        let building = recipe.default_building();
+        let building = if recipe.kind.is_environment_maintenance() {
+            solved
+                .auxiliary
+                .maintenance_emitter(rid)
+                .unwrap_or_else(|| recipe.default_building())
+        } else {
+            recipe.default_building()
+        };
         let kind = match recipe.kind {
             RecipeKind::Extraction => GraphNodeKind::Extraction,
             RecipeKind::EnvironmentMaintenance { .. } => GraphNodeKind::EnvironmentMaintenance,

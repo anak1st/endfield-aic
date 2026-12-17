@@ -159,7 +159,7 @@ fn split_requirements(
                 building: id.clone(),
                 flow: BoundaryFlow::Input,
                 item: Some(item),
-                per_min: placement.rate.map(f64::from),
+                per_min: placement.rate.take(),
             });
         }
         if placement.sink {

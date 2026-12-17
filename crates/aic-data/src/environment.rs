@@ -65,8 +65,8 @@ const EMITTERS_XIRAGEN: &[EnvironmentEmitterDef] = &[EnvironmentEmitterDef {
     preferred: true,
 }];
 
-/// 明晦投影可由单侧炉或分影明晦炉提供；双侧单位拆算规则不变。
-const EMITTERS_LUMINANCE: &[EnvironmentEmitterDef] = &[
+/// 明投影发射能力：分影明晦炉有两片投影，单侧明晦炉有一片投影。
+const EMITTERS_LIGHT: &[EnvironmentEmitterDef] = &[
     EnvironmentEmitterDef {
         building: BuildingId::ForgeOfLuminanceBipolar,
         capacity: 2,
@@ -80,6 +80,33 @@ const EMITTERS_LUMINANCE: &[EnvironmentEmitterDef] = &[
         preferred: false,
     },
 ];
+
+/// 晦投影发射能力：与明投影相同，分影明晦炉有两片投影，单侧明晦炉有一片投影。
+const EMITTERS_DARK: &[EnvironmentEmitterDef] = &[
+    EnvironmentEmitterDef {
+        building: BuildingId::ForgeOfLuminanceBipolar,
+        capacity: 2,
+        maintenance_recipes: &[RecipeId::RunForgeOfLuminance],
+        preferred: true,
+    },
+    EnvironmentEmitterDef {
+        building: BuildingId::ForgeOfLuminance,
+        capacity: 1,
+        maintenance_recipes: &[RecipeId::RunForgeOfLuminance],
+        preferred: false,
+    },
+];
+
+/// 衡投影发射能力：只有分影明晦炉能同时提供明、晦两侧。
+///
+/// 同一台设备的两片投影区互不相交，不能独自给同一块 5×5 区域凑出一层衡投影；
+/// 衡阵列的层数与台数由规划器结合相邻区串接规则核算。
+const EMITTERS_DUAL: &[EnvironmentEmitterDef] = &[EnvironmentEmitterDef {
+    building: BuildingId::ForgeOfLuminanceBipolar,
+    capacity: 2,
+    maintenance_recipes: &[RecipeId::RunForgeOfLuminance],
+    preferred: true,
+}];
 
 /// 全量环境域与发射设备能力表。
 pub const ENVIRONMENT_DOMAINS: &[EnvironmentDomainDef] = &[
@@ -101,15 +128,15 @@ pub const ENVIRONMENT_DOMAINS: &[EnvironmentDomainDef] = &[
     },
     EnvironmentDomainDef {
         kind: EnvironmentKind::LightProjection,
-        emitters: EMITTERS_LUMINANCE,
+        emitters: EMITTERS_LIGHT,
     },
     EnvironmentDomainDef {
         kind: EnvironmentKind::DarkProjection,
-        emitters: EMITTERS_LUMINANCE,
+        emitters: EMITTERS_DARK,
     },
     EnvironmentDomainDef {
         kind: EnvironmentKind::DualProjection,
-        emitters: EMITTERS_LUMINANCE,
+        emitters: EMITTERS_DUAL,
     },
 ];
 

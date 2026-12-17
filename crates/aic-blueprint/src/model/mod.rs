@@ -222,7 +222,7 @@ pub struct BoundaryRequirement {
     /// 物料（接走方向可省略）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub item: Option<ItemId>,
-    /// 期望速率（个/分钟）。
+    /// 期望速率（个/分钟，整数；应用时写入建筑的 `rate`）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub per_min: Option<f64>,
+    pub per_min: Option<u32>,
 }

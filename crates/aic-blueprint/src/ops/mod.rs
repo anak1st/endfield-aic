@@ -118,7 +118,12 @@ impl Blueprint {
                     .get(boundary.building.as_str())
                     .ok_or_else(|| BlueprintError::DanglingReference(boundary.building.clone()))?;
                 match boundary.flow {
-                    BoundaryFlow::Input => new_buildings[local_idx].source = boundary.item,
+                    BoundaryFlow::Input => {
+                        new_buildings[local_idx].source = boundary.item;
+                        if let Some(per_min) = boundary.per_min {
+                            new_buildings[local_idx].rate = Some(per_min);
+                        }
+                    }
                     BoundaryFlow::Output => new_buildings[local_idx].sink = true,
                 }
             }
