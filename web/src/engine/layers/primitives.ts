@@ -8,6 +8,7 @@
 
 import { type Graphics } from 'pixi.js';
 import { type ResolvedPath, directionDelta } from '@/domain/geometry';
+import { mixColorWithWhite } from '@/domain/itemColor';
 import { CANVAS_PALETTE } from '@/domain/palette';
 import type { Direction, PortKind } from '@/domain/types';
 
@@ -15,6 +16,9 @@ import type { Direction, PortKind } from '@/domain/types';
 export const CELL_SIZE = 32;
 
 const HALF = CELL_SIZE / 2;
+/** 管道专注时的带面与箭头：直接混成不透明的浅色，避免多层半透明叠加。 */
+const BELT_FOCUS_SURFACE = mixColorWithWhite(CANVAS_PALETTE.beltBase, 0.86);
+const BELT_FOCUS_ARROW = mixColorWithWhite(CANVAS_PALETTE.beltArrow, 0.86);
 
 /** 计算单元格沿指定方向外推 `half` 后的边中点坐标。 */
 export function dirEdgeCenter(
@@ -170,6 +174,7 @@ export function drawPathSegment(
   seg: ResolvedPath,
   channel: PortKind,
   alpha: number,
+  beltFocus = false,
 ): void {
   if (seg.cells.length === 0) return;
 
@@ -211,6 +216,16 @@ export function drawPathSegment(
       width: 1.25,
       color: CANVAS_PALETTE.pipeHighlight,
       alpha: alpha * 0.78,
+      join: 'round',
+      cap: 'butt',
+    });
+  } else if (beltFocus) {
+    // 管道专注只描一条不透明压暗的带面，不叠阴影、边缘、底色的多层描边。
+    traceSmoothPolyline(g, pts, cornerRadius);
+    g.stroke({
+      width: 16,
+      color: BELT_FOCUS_SURFACE,
+      alpha: 1,
       join: 'round',
       cap: 'butt',
     });
@@ -294,6 +309,9 @@ export function drawPathSegment(
         alpha * 0.8,
       );
     } else {
+      const arrowColor = beltFocus
+        ? BELT_FOCUS_ARROW
+        : CANVAS_PALETTE.beltArrow;
       drawArrowByVector(
         g,
         cx,
@@ -301,8 +319,8 @@ export function drawPathSegment(
         vx,
         vy,
         isCorner ? 2.9 : 3.3,
-        CANVAS_PALETTE.beltArrow,
-        alpha * 0.88,
+        arrowColor,
+        beltFocus ? 1 : alpha * 0.88,
       );
     }
   }
