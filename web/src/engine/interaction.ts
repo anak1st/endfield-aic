@@ -43,6 +43,42 @@ export function hitTestCell(
   return null;
 }
 
+/**
+ * 按当前可见图层列出该格的全部可选对象（用于同格多设备时的选择弹窗）。
+ * 顺序从上到下：高架管道层（物流件 → 管道段）→ 地面层（建筑 → 传送带段），去重后返回。
+ */
+export function hitTestCandidates(
+  layout: ResolvedBaseLayout,
+  layers: LayerVisibility,
+  gx: number,
+  gy: number,
+): SelectionRef[] {
+  if (gx < 0 || gy < 0 || gx >= layout.width || gy >= layout.height) return [];
+  const flat = gy * layout.width + gx;
+  const result: SelectionRef[] = [];
+  const seen = new Set<string>();
+  const add = (ref: SelectionRef): void => {
+    const key = `${ref.type}:${ref.index}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    result.push(ref);
+  };
+
+  if (layers.pipe) {
+    const pipeFit = layout.pipeFittingAt[flat];
+    if (pipeFit !== -1) add({ type: 'building', index: pipeFit });
+    const pipeSeg = layout.pipeSegmentAt[flat];
+    if (pipeSeg !== -1) add({ type: 'pipe', index: pipeSeg });
+  }
+  if (layers.ground) {
+    const groundB = layout.groundBuildingAt[flat];
+    if (groundB !== -1) add({ type: 'building', index: groundB });
+    const beltSeg = layout.groundBeltAt[flat];
+    if (beltSeg !== -1) add({ type: 'belt', index: beltSeg });
+  }
+  return result;
+}
+
 /** 从指定格坐标构造画布悬停格命中摘要。 */
 export function buildHoverInfo(
   layout: ResolvedBaseLayout,

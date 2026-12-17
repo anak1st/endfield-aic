@@ -2,9 +2,10 @@
  * 蓝图检视工作区装配：承载可替换视口渲染器、悬浮 HUD、右侧常驻检视面板及错误/加载态。
  */
 
-import { useState } from 'react';
-import type { HoverInfo } from '@/domain/types';
+import { useEffect, useState } from 'react';
+import type { HoverInfo, SelectionRef } from '@/domain/types';
 import { TopDownViewport } from '@/engine/TopDownViewport';
+import { SelectionPickerDialog } from '@/features/canvas/SelectionPickerDialog';
 import { ViewportHud } from '@/pages/blueprint/ViewportHud';
 import { InspectorPanel } from '@/pages/blueprint/inspector/InspectorPanel';
 import { useBlueprintStore } from '@/store/blueprintStore';
@@ -31,6 +32,11 @@ export function BlueprintPage({ onRetry }: BlueprintPageProps) {
   const setSelection = useBlueprintViewStore((s) => s.setSelection);
 
   const [hover, setHover] = useState<HoverInfo | null>(null);
+  const [picker, setPicker] = useState<SelectionRef[] | null>(null);
+
+  useEffect(() => {
+    setPicker(null);
+  }, [layout]);
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
@@ -68,10 +74,25 @@ export function BlueprintPage({ onRetry }: BlueprintPageProps) {
               traceEnabled={traceEnabled}
               viewRotation={viewRotation}
               cameraCommand={cameraCommand}
-              onSelect={setSelection}
+              onSelect={(next) => {
+                setPicker(null);
+                setSelection(next);
+              }}
+              onSelectCandidates={setPicker}
               onHover={setHover}
             />
             <ViewportHud hover={hover} />
+            <SelectionPickerDialog
+              layout={layout}
+              candidates={picker}
+              onOpenChange={(open) => {
+                if (!open) setPicker(null);
+              }}
+              onSelect={(next) => {
+                setPicker(null);
+                setSelection(next);
+              }}
+            />
           </>
         ) : (
           <div className="flex h-full items-center justify-center font-mono text-xs text-muted-foreground">

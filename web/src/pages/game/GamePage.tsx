@@ -3,14 +3,17 @@
  *
  * - 未加载存档时：呈现全屏游戏开始界面；
  * - 已加载存档时：挂载实时 2Hz 基地俯视画布、顶部 HUD、底部遥测与左侧快捷入口（仓库 / 存档 / 蓝图）；
- * - 单击画布设备展开右侧设备侧栏占位，画布与舞台 HUD 让出侧栏宽度。
+ * - 单击画布任意对象（建筑 / 传送带段 / 高架管道段）展开右侧悬浮侧栏占位；
+ *   同格存在多个可见对象时先弹出选择列表。
  */
 
 import { Archive, Layers, Package, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
+import type { ResolvedBaseLayout } from '@/domain/geometry';
 import type { HoverInfo, SelectionRef } from '@/domain/types';
 import { TopDownViewport } from '@/engine/TopDownViewport';
+import { SelectionPickerDialog } from '@/features/canvas/SelectionPickerDialog';
 import { GameBottomHud } from '@/pages/game/GameBottomHud';
 import { GameDeviceSidebar } from '@/pages/game/GameDeviceSidebar';
 import { GameStartScreen } from '@/pages/game/GameStartScreen';
@@ -21,6 +24,19 @@ import { useGameStore } from '@/store/gameStore';
 import { useOverlayStore } from '@/store/overlayStore';
 import { cn } from '@/ui/cn';
 import { Z_LAYER } from '@/ui/layers';
+
+/** 判断当前选中引用是否仍对应当前布局中的对象。 */
+function selectionExists(
+  layout: ResolvedBaseLayout,
+  selection: SelectionRef | null,
+): selection is SelectionRef {
+  if (!selection) return false;
+  if (selection.type === 'building') {
+    return Boolean(layout.buildings[selection.index]);
+  }
+  if (selection.type === 'belt') return Boolean(layout.belts[selection.index]);
+  return Boolean(layout.pipes[selection.index]);
+}
 
 export function GamePage() {
   const navigate = useNavigate();
@@ -42,8 +58,10 @@ export function GamePage() {
   const clearActionError = useGameStore((s) => s.clearActionError);
 
   const [hover, setHover] = useState<HoverInfo | null>(null);
-  /** 当前单击选中的画布对象；仅 building 会展开设备侧栏占位。 */
+  /** 当前单击选中的画布对象（建筑、传送带段或高架管道段）。 */
   const [inspected, setInspected] = useState<SelectionRef | null>(null);
+  /** 同格多对象时的候选列表；非空时展示选择弹窗。 */
+  const [picker, setPicker] = useState<SelectionRef[] | null>(null);
   /** 是否在画布上同时高亮当前选中设备的上下游链路（默认开启）。 */
   const [traceEnabled, setTraceEnabled] = useState(true);
 
@@ -56,14 +74,13 @@ export function GamePage() {
   // 切换存档、地区或基地后，旧的选中对象不再代表当前画布
   useEffect(() => {
     setInspected(null);
+    setPicker(null);
   }, [session?.session_id, viewRegion, viewZone]);
 
   const inGame = Boolean(session && layout && topology);
-  const inspectedBuilding =
-    inspected?.type === 'building' && layout
-      ? (layout.buildings[inspected.index] ?? null)
-      : null;
-  const sidebarOpen = inGame && inspectedBuilding !== null;
+  const selectedRef =
+    inGame && layout && selectionExists(layout, inspected) ? inspected : null;
+  const sidebarOpen = selectedRef !== null;
 
   return (
     <div className="relative flex h-full w-full flex-1 overflow-hidden bg-background">
@@ -81,10 +98,10 @@ export function GamePage() {
                 liveSim
                 cameraCommand={cameraCommand}
                 onSelect={(selection) => {
-                  setInspected(
-                    selection?.type === 'building' ? selection : null,
-                  );
+                  setPicker(null);
+                  setInspected(selection);
                 }}
+                onSelectCandidates={setPicker}
                 onHover={setHover}
               />
               <GameTopHud sidebarOpen={sidebarOpen} />
@@ -163,10 +180,24 @@ export function GamePage() {
                 </button>
               </div>
 
-              {sidebarOpen && inspectedBuilding && (
+              {sidebarOpen && selectedRef && layout && (
                 <GameDeviceSidebar
-                  building={inspectedBuilding}
+                  selection={selectedRef}
+                  layout={layout}
                   onClose={() => setInspected(null)}
+                />
+              )}
+              {layout && (
+                <SelectionPickerDialog
+                  layout={layout}
+                  candidates={picker}
+                  onOpenChange={(open) => {
+                    if (!open) setPicker(null);
+                  }}
+                  onSelect={(next) => {
+                    setPicker(null);
+                    setInspected(next);
+                  }}
                 />
               )}
             </div>

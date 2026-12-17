@@ -26,6 +26,8 @@ export interface BaseViewportProps {
   liveSim?: boolean;
   cameraCommand: CameraCommand | null;
   onSelect: (ref: SelectionRef | null) => void;
+  /** 单击命中多个可见对象时回调候选列表与所在格；未提供则回退旧优先级单选。 */
+  onSelectCandidates?: (candidates: SelectionRef[], cell: [number, number]) => void;
   onHover?: (info: HoverInfo | null) => void;
   onZoomChange?: (percent: number) => void;
 }

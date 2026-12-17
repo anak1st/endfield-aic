@@ -26,7 +26,7 @@ import {
   worldPosition,
   zoomCameraAt,
 } from './camera';
-import { buildHoverInfo, hitTestCell } from './interaction';
+import { buildHoverInfo, hitTestCandidates, hitTestCell } from './interaction';
 import { buildGroundBuildingsLayer, buildPortsLayer } from './layers/buildingLayer';
 import { buildGridLayer, type GridLayerHandle } from './layers/gridLayer';
 import { buildBeltsLayer, buildPipesLayer } from './layers/logisticsLayer';
@@ -54,13 +54,22 @@ function prefersReducedMotion(): boolean {
   );
 }
 
-/** 按当前 props 重建静态底图、区域覆盖、建筑与双层物流图层，并返回动态网格控制句柄。 */
+/**
+ * 按当前 props 重建底图、地面建筑、物品之后的高架管道与端口诊断层，并返回动态网格控制句柄。
+ *
+ * 挂载顺序固定为：地面/传送带（staticRoot）→ 在途物品（simItemsLayer）→ 高架管道（pipeRoot）
+ * → 端口诊断（portsRoot）→ 选中与悬停覆盖层，因此物品夹在传送带与管道之间。
+ */
 function populateStaticLayers(
   staticRoot: Container,
+  pipeRoot: Container,
+  portsRoot: Container,
   props: BaseViewportProps,
   currentScale: number,
 ): GridLayerHandle {
-  staticRoot.removeChildren().forEach((c) => c.destroy({ children: true }));
+  for (const root of [staticRoot, pipeRoot, portsRoot]) {
+    root.removeChildren().forEach((c) => c.destroy({ children: true }));
+  }
   const { layout, topology, layers } = props;
 
   const gridHandle = buildGridLayer(layout);
@@ -79,10 +88,10 @@ function populateStaticLayers(
     );
   }
   if (layers.pipe) {
-    staticRoot.addChild(buildPipesLayer(layout, layers.pipeFocus));
+    pipeRoot.addChild(buildPipesLayer(layout, layers.pipeFocus));
   }
   if (layers.ports) {
-    staticRoot.addChild(buildPortsLayer(layout, topology, layers));
+    portsRoot.addChild(buildPortsLayer(layout, topology, layers));
   }
   return gridHandle;
 }
@@ -117,6 +126,8 @@ export function TopDownViewport(props: BaseViewportProps) {
   const worldRef = useRef<Container | null>(null);
   const rotatorRef = useRef<Container | null>(null);
   const staticRootRef = useRef<Container | null>(null);
+  const pipeRootRef = useRef<Container | null>(null);
+  const portsRootRef = useRef<Container | null>(null);
   const gridHandleRef = useRef<GridLayerHandle | null>(null);
   const overlayRootRef = useRef<Container | null>(null);
   const hoverGraphicsRef = useRef<Graphics | null>(null);
@@ -352,6 +363,18 @@ export function TopDownViewport(props: BaseViewportProps) {
         readCamera(),
         propsRef.current.layout,
       );
+      if (cell) {
+        const candidates = hitTestCandidates(
+          propsRef.current.layout,
+          propsRef.current.layers,
+          cell[0],
+          cell[1],
+        );
+        if (candidates.length > 1 && propsRef.current.onSelectCandidates) {
+          propsRef.current.onSelectCandidates(candidates, cell);
+          return;
+        }
+      }
       propsRef.current.onSelect(
         cell
           ? hitTestCell(
@@ -455,12 +478,16 @@ export function TopDownViewport(props: BaseViewportProps) {
       const world = new Container();
       const rotator = new Container();
       const staticRoot = new Container();
+      const pipeRoot = new Container();
+      const portsRoot = new Container();
       const overlayRoot = new Container();
       const hoverGraphics = new Graphics();
 
       rotator.addChild(
         staticRoot,
         simItemsLayer.container,
+        pipeRoot,
+        portsRoot,
         overlayRoot,
         hoverGraphics,
       );
@@ -470,6 +497,8 @@ export function TopDownViewport(props: BaseViewportProps) {
       worldRef.current = world;
       rotatorRef.current = rotator;
       staticRootRef.current = staticRoot;
+      pipeRootRef.current = pipeRoot;
+      portsRootRef.current = portsRoot;
       overlayRootRef.current = overlayRoot;
       hoverGraphicsRef.current = hoverGraphics;
 
@@ -498,6 +527,8 @@ export function TopDownViewport(props: BaseViewportProps) {
 
       gridHandleRef.current = populateStaticLayers(
         staticRoot,
+        pipeRoot,
+        portsRoot,
         propsRef.current,
         world.scale.x,
       );
@@ -547,6 +578,8 @@ export function TopDownViewport(props: BaseViewportProps) {
       worldRef.current = null;
       rotatorRef.current = null;
       staticRootRef.current = null;
+      pipeRootRef.current = null;
+      portsRootRef.current = null;
       gridHandleRef.current = null;
       overlayRootRef.current = null;
       hoverGraphicsRef.current = null;
@@ -555,13 +588,17 @@ export function TopDownViewport(props: BaseViewportProps) {
     };
   }, []);
 
-  // 2. 场景或图层开关变更时重绘静态图层
+  // 2. 场景或图层开关变更时重绘静态图层与管道 / 端口层
   useEffect(() => {
     const staticRoot = staticRootRef.current;
+    const pipeRoot = pipeRootRef.current;
+    const portsRoot = portsRootRef.current;
     const world = worldRef.current;
-    if (!staticRoot || !world) return;
+    if (!staticRoot || !pipeRoot || !portsRoot || !world) return;
     gridHandleRef.current = populateStaticLayers(
       staticRoot,
+      pipeRoot,
+      portsRoot,
       propsRef.current,
       world.scale.x,
     );

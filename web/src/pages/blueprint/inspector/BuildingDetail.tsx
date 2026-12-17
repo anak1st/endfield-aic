@@ -144,7 +144,7 @@ export function BuildingDetail({
                 </h2>
               </div>
               <p className="font-mono truncate text-3xs text-muted-foreground select-text">
-                {b.def.id} · #{b.index}
+                {b.def.id}
               </p>
             </div>
           </button>

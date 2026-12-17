@@ -1,29 +1,33 @@
 /**
- * 2Hz 实时仿真动态渲染层（传送带/管道在途物品 LOD 自适应 + 设备异常状态微灯）。
+ * 2Hz 实时仿真动态渲染层（传送带 / 管道在途物品与设备异常状态微灯）。
  *
- * LOD 策略：
- * - 近景（缩放 >= 80%）：传送带在途物品使用官方物品图标 Sprite 对象池（带微缩白底托，加载前色块兜底）；
- * - 远景（缩放 < 80%）：自动降级为单次 Graphics 批绘制的分类色块圆点，俯瞰全基地清晰且低开销；
- * - 管道流体/气体：统一按介质主色绘制管内柔和液点；
- * - 设备状态微灯：仅对断电 / 输出阻塞 / 手动停机设备叠加右上角轻量状态灯。
+ * 传送带物品按缩放 LOD 显示：
+ * - 近景（缩放 >= 80%）：直接显示官方物品图标（无白色托底方块）；
+ * - 远景（缩放 < 80%）：显示按图标采样主色的正方形色块；
+ * - 分流 / 汇流 / 桥接 / 准入四组 1×1 物流组件（传送带与管道两通道）均视为独立设备，
+ *   其格内不绘制任何在途物品，也不保留占位。
+ * 管道在途物仍以介质色圆形流点表示，并位于高架管道层之下。
  */
 
 import { Assets, Container, Graphics, Sprite, type Texture } from 'pixi.js';
 import { itemIconUrl } from '@/domain/catalog';
 import { ITEM_MAP } from '@/domain/catalogData';
 import type { ResolvedBaseLayout } from '@/domain/geometry';
+import { averageSampledColor } from '@/domain/itemColor';
+import { itemExcludedCells } from '@/domain/itemDisplay';
 import { CANVAS_PALETTE } from '@/domain/palette';
 import { simFrameBuffer } from '@/domain/simBuffer';
 import type { ItemCategory, LayerVisibility } from '@/domain/types';
 import { CELL_SIZE } from '@/engine/layers/primitives';
 
-/** 切换到物品真实图标显示的最小相机缩放比例。 */
+/** 切换到官方物品图标显示的最小相机缩放比例。 */
 export const ICON_LOD_MIN_SCALE = 0.8;
 
-/** 图标 Sprite 逻辑边长（单格 24px，留出暖橙光轨边框）。 */
-const ICON_DISPLAY_SIZE = 16;
+/** 近景官方图标边长与远景颜色正方形边长（逻辑像素，单格 32px）。 */
+const ITEM_ICON_SIZE = 14;
+const ITEM_COLOR_SIZE = 8;
 
-/** 流体与气体官方介质色板（供管道流点与图标加载兜底使用）。 */
+/** 管道介质色板（供管道流点与采样未就绪时的兜底使用）。 */
 const FLUID_ITEM_COLORS: Record<string, number> = {
   water_clean: 0x38bdf8,
   water_polluted: 0x64748b,
@@ -43,7 +47,7 @@ const FLUID_ITEM_COLORS: Record<string, number> = {
   cuprium_bright_gas_turbid: 0xca8a04,
 };
 
-/** 固态物品按官方 4 大分类映射的远景色块颜色。 */
+/** 固态物品按官方 4 大分类映射的兜底色。 */
 const CATEGORY_DOT_COLORS: Record<ItemCategory, number> = {
   natural_resource: 0xd97706,
   industrial_product: 0x3b82f6,
@@ -51,7 +55,7 @@ const CATEGORY_DOT_COLORS: Record<ItemCategory, number> = {
   functional_item: 0xeab308,
 };
 
-/** 推导任意物品的远景色块 / 管道流点颜色。 */
+/** 推导任意物品的兜底色（流体按介质色，固体按官方分类色）。 */
 export function resolveItemDotColor(itemId: string): number {
   const fluid = FLUID_ITEM_COLORS[itemId];
   if (fluid !== undefined) return fluid;
@@ -82,10 +86,64 @@ function acquireItemTexture(itemId: string): Texture | null {
   return null;
 }
 
+const sampledItemColors = new Map<string, number>();
+const sampledItemFailed = new Set<string>();
+const samplingItem = new Set<string>();
+let sampleRevision = 0;
+
+/** 将已加载的物品图标压到 32×32 后采样 alpha 加权平均色。 */
+function beginItemColorSample(itemId: string): void {
+  if (
+    sampledItemColors.has(itemId) ||
+    sampledItemFailed.has(itemId) ||
+    samplingItem.has(itemId) ||
+    typeof Image === 'undefined'
+  ) {
+    return;
+  }
+  samplingItem.add(itemId);
+  const image = new Image();
+  image.decoding = 'async';
+  image.onload = () => {
+    try {
+      const size = 32;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) throw new Error('无法创建采样画布');
+      ctx.drawImage(image, 0, 0, size, size);
+      const pixels = ctx.getImageData(0, 0, size, size).data;
+      const color = averageSampledColor(pixels);
+      if (color === null) sampledItemFailed.add(itemId);
+      else sampledItemColors.set(itemId, color);
+    } catch {
+      sampledItemFailed.add(itemId);
+    } finally {
+      samplingItem.delete(itemId);
+      sampleRevision += 1;
+    }
+  };
+  image.onerror = () => {
+    samplingItem.delete(itemId);
+    sampledItemFailed.add(itemId);
+    sampleRevision += 1;
+  };
+  image.src = itemIconUrl(itemId);
+}
+
+/** 取物品图标采样色；尚未完成采样时先回退兜底色并异步启动采样。 */
+function itemSampleColor(itemId: string): number {
+  const sampled = sampledItemColors.get(itemId);
+  if (sampled !== undefined) return sampled;
+  beginItemColorSample(itemId);
+  return resolveItemDotColor(itemId);
+}
+
 export interface SimItemsLayerHandle {
   /** 挂载到画布 `rotator` 的动态渲染容器。 */
   container: Container;
-  /** 每渲染帧调用，内部按版本号与 LOD 阈值增量重绘，空闲时零开销返回。 */
+  /** 每渲染帧调用；按帧版本、采样 / 纹理版本、缩放和图层可见性增量重绘。 */
   sync: (
     enabled: boolean,
     layout: ResolvedBaseLayout,
@@ -111,6 +169,7 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
   let lastEnabled = false;
   let lastVersion = -1;
   let lastTexRev = -1;
+  let lastSampleRev = -1;
   let lastUseIcons = false;
   let lastGround = true;
   let lastPipe = true;
@@ -119,7 +178,7 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
   let lastRotatorRad = 0;
 
   const hideAllSprites = () => {
-    for (let i = 0; i < activeSprites; i++) {
+    for (let i = 0; i < activeSprites; i += 1) {
       spritePool[i].visible = false;
     }
     activeSprites = 0;
@@ -127,14 +186,15 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
 
   const obtainSprite = (): Sprite => {
     if (activeSprites < spritePool.length) {
-      const sp = spritePool[activeSprites++];
+      const sp = spritePool[activeSprites];
+      activeSprites += 1;
       sp.visible = true;
       return sp;
     }
     const sp = new Sprite();
     sp.anchor.set(0.5);
-    sp.width = ICON_DISPLAY_SIZE;
-    sp.height = ICON_DISPLAY_SIZE;
+    sp.width = ITEM_ICON_SIZE;
+    sp.height = ITEM_ICON_SIZE;
     spritePool.push(sp);
     spriteContainer.addChild(sp);
     activeSprites += 1;
@@ -173,6 +233,7 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
       lastEnabled &&
       lastVersion === version &&
       lastTexRev === textureRevision &&
+      lastSampleRev === sampleRevision &&
       lastUseIcons === useIcons &&
       lastGround === layers.ground &&
       lastPipe === layers.pipe &&
@@ -182,7 +243,7 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
     if (unchanged) {
       // 视图旋转期间保持已有图标正立
       if (useIcons && Math.abs(lastRotatorRad - rotatorRad) > 1e-4) {
-        for (let i = 0; i < activeSprites; i++) {
+        for (let i = 0; i < activeSprites; i += 1) {
           spritePool[i].rotation = -rotatorRad;
         }
         lastRotatorRad = rotatorRad;
@@ -193,6 +254,7 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
     lastEnabled = true;
     lastVersion = version;
     lastTexRev = textureRevision;
+    lastSampleRev = sampleRevision;
     lastUseIcons = useIcons;
     lastGround = layers.ground;
     lastPipe = layers.pipe;
@@ -204,47 +266,46 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
     statusGraphics.clear();
     hideAllSprites();
 
+    const excludedItemCells = itemExcludedCells(layout);
+
     // 1. 绘制传送带与管道在途物品
     for (const item of simFrameBuffer.cellItems) {
       const isPipe = item.channel === 'pipe';
       if (isPipe && !layers.pipe) continue;
       if (!isPipe && !layers.ground) continue;
 
+      const cellKey = `${item.x},${item.y}`;
+      if (excludedItemCells.has(cellKey)) continue;
+
       const cx = (item.x + 0.5) * CELL_SIZE;
       const cy = (item.y + 0.5) * CELL_SIZE;
-      const dotColor = resolveItemDotColor(item.item_id);
 
       if (isPipe) {
+        const dotColor = resolveItemDotColor(item.item_id);
         baseGraphics
-          .circle(cx, cy, useIcons ? 4.2 : 3.2)
+          .circle(cx, cy, 3.4)
           .fill({ color: dotColor, alpha: 0.9 })
           .stroke({ width: 0.9, color: 0xffffff, alpha: 0.9 });
         continue;
       }
 
       if (useIcons) {
-        const tex = acquireItemTexture(item.item_id);
-        if (tex) {
-          const tray = ICON_DISPLAY_SIZE + 2;
-          baseGraphics
-            .roundRect(cx - tray / 2, cy - tray / 2, tray, tray, 2.5)
-            .fill({ color: 0xffffff, alpha: 0.94 })
-            .stroke({ width: 0.85, color: 0x334155, alpha: 0.55 });
+        const texture = acquireItemTexture(item.item_id);
+        if (texture) {
           const sp = obtainSprite();
-          sp.texture = tex;
+          sp.texture = texture;
           sp.position.set(cx, cy);
-          sp.width = ICON_DISPLAY_SIZE;
-          sp.height = ICON_DISPLAY_SIZE;
+          sp.width = ITEM_ICON_SIZE;
+          sp.height = ITEM_ICON_SIZE;
           sp.rotation = -rotatorRad;
           continue;
         }
       }
 
-      // 远景色块或纹理加载兜底
+      const color = itemSampleColor(item.item_id);
       baseGraphics
-        .circle(cx, cy, useIcons ? 5.2 : 4.2)
-        .fill({ color: dotColor })
-        .stroke({ width: 1, color: CANVAS_PALETTE.signalStroke, alpha: 0.8 });
+        .rect(cx - ITEM_COLOR_SIZE / 2, cy - ITEM_COLOR_SIZE / 2, ITEM_COLOR_SIZE, ITEM_COLOR_SIZE)
+        .fill({ color, alpha: 1 });
     }
 
     // 2. 绘制设备异常状态微灯（仅对断电 / 阻塞 / 停机叠加提示点，保持正常运行态画布整洁）
