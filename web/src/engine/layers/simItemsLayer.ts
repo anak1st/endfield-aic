@@ -2,8 +2,10 @@
  * 2Hz 实时仿真动态渲染层（传送带 / 管道在途物品与设备异常状态微灯）。
  *
  * 传送带物品按缩放 LOD 显示：
- * - 近景（缩放 >= 80%）：直接显示官方物品图标（无白色托底方块）；
- * - 远景（缩放 < 80%）：显示按图标采样主色的正方形色块；
+ * - 物品底托是切掉四角的小八边形，外沿为黑色与物品基础色叠加的描边；
+ * - 近景（缩放 >= 80%）：官方物品图标叠在八边形底托上；
+ * - 远景（缩放 < 80%）：只显示同一八边形底托，填充为物品基础色；
+ * - 近景底色为 50% 白 + 50% 基础色，描边统一为 50% 黑 + 50% 基础色；
  * - 分流 / 汇流 / 桥接 / 准入四组 1×1 物流组件（传送带与管道两通道）均视为独立设备，
  *   其格内不绘制任何在途物品，也不保留占位。
  * 管道在途物仍以介质色圆形流点表示，并位于高架管道层之下。
@@ -13,7 +15,11 @@ import { Assets, Container, Graphics, Sprite, type Texture } from 'pixi.js';
 import { itemIconUrl } from '@/domain/catalog';
 import { ITEM_MAP } from '@/domain/catalogData';
 import type { ResolvedBaseLayout } from '@/domain/geometry';
-import { averageSampledColor } from '@/domain/itemColor';
+import {
+  averageSampledColor,
+  mixColorWithBlack,
+  mixColorWithWhite,
+} from '@/domain/itemColor';
 import { itemExcludedCells } from '@/domain/itemDisplay';
 import { CANVAS_PALETTE } from '@/domain/palette';
 import { simFrameBuffer } from '@/domain/simBuffer';
@@ -23,9 +29,15 @@ import { CELL_SIZE } from '@/engine/layers/primitives';
 /** 切换到官方物品图标显示的最小相机缩放比例。 */
 export const ICON_LOD_MIN_SCALE = 0.8;
 
-/** 近景官方图标边长与远景颜色正方形边长（逻辑像素，单格 32px）。 */
-const ITEM_ICON_SIZE = 14;
-const ITEM_COLOR_SIZE = 8;
+/** 物品显示尺寸近远景一致：八边形外框 10px，小于传送带内带宽 10.6px；图标内嵌 8px。 */
+const ITEM_SIZE = 10;
+const ITEM_ICON_SIZE = 8;
+const ITEM_BORDER_WIDTH = 0.8;
+const ITEM_CORNER_CUT = 1.8;
+
+/** 近景底色与描边的混合比例：各 50% 白 / 黑 + 50% 基础色。 */
+const ITEM_SURFACE_WHITE_RATIO = 0.5;
+const ITEM_BORDER_BLACK_RATIO = 0.5;
 
 /** 管道介质色板（供管道流点与采样未就绪时的兜底使用）。 */
 const FLUID_ITEM_COLORS: Record<string, number> = {
@@ -138,6 +150,49 @@ function itemSampleColor(itemId: string): number {
   if (sampled !== undefined) return sampled;
   beginItemColorSample(itemId);
   return resolveItemDotColor(itemId);
+}
+
+/** 取物品八边形底托的远景 / 近景填充色与统一描边色。 */
+function itemTileColors(itemId: string): {
+  farFill: number;
+  nearFill: number;
+  border: number;
+} {
+  const base = itemSampleColor(itemId);
+  return {
+    farFill: base,
+    nearFill: mixColorWithWhite(base, ITEM_SURFACE_WHITE_RATIO),
+    border: mixColorWithBlack(base, ITEM_BORDER_BLACK_RATIO),
+  };
+}
+
+/** 绘制切去四角的小八边形底托（外框尺寸在描边后仍严格等于 ITEM_SIZE）。 */
+function drawItemTile(
+  g: Graphics,
+  cx: number,
+  cy: number,
+  fillColor: number,
+  borderColor: number,
+): void {
+  const half = ITEM_SIZE / 2 - ITEM_BORDER_WIDTH / 2;
+  const inner = half - ITEM_CORNER_CUT;
+  g.poly([
+    cx - inner, cy - half,
+    cx + inner, cy - half,
+    cx + half, cy - inner,
+    cx + half, cy + inner,
+    cx + inner, cy + half,
+    cx - inner, cy + half,
+    cx - half, cy + inner,
+    cx - half, cy - inner,
+  ])
+    .fill({ color: fillColor, alpha: 1 })
+    .stroke({
+      width: ITEM_BORDER_WIDTH,
+      color: borderColor,
+      alpha: 1,
+      join: 'miter',
+    });
 }
 
 export interface SimItemsLayerHandle {
@@ -289,9 +344,12 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
         continue;
       }
 
+      const tile = itemTileColors(item.item_id);
       if (useIcons) {
         const texture = acquireItemTexture(item.item_id);
         if (texture) {
+          // 近景：白 + 基础色各半的八边形底托上叠加官方物品图标
+          drawItemTile(baseGraphics, cx, cy, tile.nearFill, tile.border);
           const sp = obtainSprite();
           sp.texture = texture;
           sp.position.set(cx, cy);
@@ -302,10 +360,8 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
         }
       }
 
-      const color = itemSampleColor(item.item_id);
-      baseGraphics
-        .rect(cx - ITEM_COLOR_SIZE / 2, cy - ITEM_COLOR_SIZE / 2, ITEM_COLOR_SIZE, ITEM_COLOR_SIZE)
-        .fill({ color, alpha: 1 });
+      // 远景（或图标尚未加载）：只显示基础色八边形底托
+      drawItemTile(baseGraphics, cx, cy, tile.farFill, tile.border);
     }
 
     // 2. 绘制设备异常状态微灯（仅对断电 / 阻塞 / 停机叠加提示点，保持正常运行态画布整洁）

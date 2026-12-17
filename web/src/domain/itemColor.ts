@@ -28,3 +28,28 @@ export function averageSampledColor(pixels: ArrayLike<number>): number | null {
     Math.max(0, Math.min(255, Math.round(value / weight)));
   return (channel(r) << 16) | (channel(g) << 8) | channel(b);
 }
+
+/** 物品近景底色：将基础色与白色等量混合（默认 50% 白 / 50% 基础色）。 */
+export function mixColorWithWhite(color: number, whiteRatio = 0.5): number {
+  const ratio = Math.max(0, Math.min(1, whiteRatio));
+  const mix = (channel: number) =>
+    Math.round(channel * (1 - ratio) + 255 * ratio);
+  return (
+    (mix((color >> 16) & 0xff) << 16) |
+    (mix((color >> 8) & 0xff) << 8) |
+    mix(color & 0xff)
+  );
+}
+
+
+/** 物品描边色：将黑色与基础色等量叠加（默认 50% 黑 / 50% 基础色）。 */
+export function mixColorWithBlack(color: number, blackRatio = 0.5): number {
+  const ratio = Math.max(0, Math.min(1, blackRatio));
+  const keep = 1 - ratio;
+  const mix = (channel: number) => Math.round(channel * keep);
+  return (
+    (mix((color >> 16) & 0xff) << 16) |
+    (mix((color >> 8) & 0xff) << 8) |
+    mix(color & 0xff)
+  );
+}

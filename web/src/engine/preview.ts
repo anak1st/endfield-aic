@@ -13,12 +13,11 @@ import {
   isPipeLayerBuilding,
 } from '@/domain/geometry';
 import type { BuildingDef } from '@/domain/types';
+import { CELL_SIZE, drawPathSegment } from './layers/primitives';
 import {
-  CELL_SIZE,
+  createBuildingSprite,
   createLogisticsFittingSprite,
-  drawPathSegment,
-} from './layers/primitives';
-import { createBuildingSprite } from './sprites';
+} from './sprites';
 
 const PREVIEW_SIZE = 256;
 const PREVIEW_PADDING = 18;

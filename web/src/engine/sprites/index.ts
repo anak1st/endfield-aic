@@ -1,9 +1,11 @@
 /**
- * 2D 俯视纯矢量建筑渲染统一注册表与 `GraphicsContext` 共享缓存。
+ * 2D 俯视纯矢量建筑与 1×1 物流功能件渲染统一注册表及 `GraphicsContext` 共享缓存。
  *
- * 按游戏内官方建筑大类解耦组织，完整覆盖全部 53 座地面/固定建筑
- * （其余 10 项 1×1 物流通道与功能件由 `layers/primitives.ts` 渲染，合计 63/63 全量覆盖）。
+ * 按游戏内官方建筑大类解耦组织，完整覆盖全部 53 座地面/固定建筑与 8 项 1×1 物流功能件
+ * （其余 2 项连续通道传送带与管道由 `layers/primitives.ts` 渲染，合计 63/63 全量覆盖）。
  */
+
+export { createLogisticsFittingSprite } from './logistics';
 
 import { Graphics, GraphicsContext } from 'pixi.js';
 import type { ResolvedBuilding } from '@/domain/geometry';

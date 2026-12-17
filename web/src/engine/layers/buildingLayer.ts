@@ -12,13 +12,10 @@ import type { StaticTopology } from '@/domain/topology';
 import type { LayerVisibility } from '@/domain/types';
 import {
   createBuildingSprite,
+  createLogisticsFittingSprite,
   hasCustomBuildingSprite,
 } from '../sprites';
-import {
-  CELL_SIZE,
-  createLogisticsFittingSprite,
-  dirEdgeCenter,
-} from './primitives';
+import { CELL_SIZE, dirEdgeCenter } from './primitives';
 
 /** 绘制地面层全部建筑与 1×1 地面物流件。 */
 export function buildGroundBuildingsLayer(

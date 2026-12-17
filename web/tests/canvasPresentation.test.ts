@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { ResolvedBaseLayout } from '../src/domain/geometry';
-import { averageSampledColor } from '../src/domain/itemColor';
+import {
+  averageSampledColor,
+  mixColorWithBlack,
+  mixColorWithWhite,
+} from '../src/domain/itemColor';
 import {
   beltFlowDirections,
   itemExcludedCells,
@@ -134,5 +138,16 @@ describe('物品图标采样色', () => {
 
   it('没有不透明像素时返回 null', () => {
     expect(averageSampledColor([10, 20, 30, 0, 255, 255, 255, 40])).toBeNull();
+  });
+
+  it('基础色与白色等量混合后保留色相', () => {
+    expect(mixColorWithWhite(0x000000, 0.5)).toBe(0x808080);
+    expect(mixColorWithWhite(0xff0000, 0.5)).toBe(0xff8080);
+    expect(mixColorWithWhite(0x0000ff, 0.5)).toBe(0x8080ff);
+  });
+
+  it('描边色为黑色与基础色等量叠加，保留暗色相', () => {
+    expect(mixColorWithBlack(0xffffff, 0.5)).toBe(0x808080);
+    expect(mixColorWithBlack(0xff0000, 0.5)).toBe(0x800000);
   });
 });

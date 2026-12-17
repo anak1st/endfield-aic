@@ -5,11 +5,8 @@
 import { Container, Graphics } from 'pixi.js';
 import type { ResolvedBaseLayout } from '@/domain/geometry';
 import { CANVAS_PALETTE } from '@/domain/palette';
-import {
-  CELL_SIZE,
-  createLogisticsFittingSprite,
-  drawPathSegment,
-} from './primitives';
+import { createLogisticsFittingSprite } from '../sprites';
+import { CELL_SIZE, drawPathSegment } from './primitives';
 
 /** 绘制地面传送带层。 */
 export function buildBeltsLayer(
