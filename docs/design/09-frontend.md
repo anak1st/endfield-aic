@@ -27,7 +27,7 @@
 
 ## 二、静态数据与几何
 
-- `web/src/generated/{items,buildings,recipes,priorities,regions,transport}.json` 由 `just catalog` 从 `aic-data` 生成并提交；`domain/catalog.ts` 的 `CATALOG`/`catalogData.ts` 的 `BUILDING_MAP`、`REGION_MAP` 等构建查询索引。
+- `web/src/generated/{items,buildings,recipes,priorities,regions,transport}.json` 由 `just catalog` 从 `aic-data` 生成，供 `domain/catalog.ts` 的 `CATALOG`、`catalogData.ts` 的 `BUILDING_MAP`/`REGION_MAP` 等构建查询索引；生成目录不入库，前端检查和构建前由 just 任务重新生成。
 - `domain/geometry.ts` 的 `resolveBaseLayout(baseDef, factory)` 把 `BaseFactory` 的实体坐标、旋转、路径段、端口、暗管展开为 2D 画布用的 `ResolvedBaseLayout`。
 - `domain/topology.ts` 的 `buildStaticTopology(layout)` 推导端口/路径的静态连通，用于画布悬停链路高亮与点击；合法性仍以服务端 `ValidationReport` 为准。
 - `domain/gameTypes.ts`、`domain/planTypes.ts`、`domain/types.ts` 是接口与页面类型；`domain/api.ts` 封装全部 HTTP 调用，`domain/gameTransport.ts` 封装 WS。

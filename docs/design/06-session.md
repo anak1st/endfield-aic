@@ -73,7 +73,7 @@
 - `step_ticks(ticks)`：校验 `1..=1200`；无论暂停与否都同步推进指定拍数，不重置普通推进的下一次截止时间。
 - `set_playback(paused?, speed?)`：倍速仅允许 `1/2/4`；暂停时清掉推进截止时间，继续或变倍速时从现在重新计算；随后按当前视角补发一帧。
 - `adjust_warehouse`：`set` 与 `delta` 必须二选一；超过地区上限时夹取；随后补发一帧。
-- 各地区 `SimWorld.tick` 保持自身恢复后的物理拍号，并随 `step()` 独立递增；`unified_tick` 由会话统一维护，用作历史桶 `end_tick` 与前端世界时钟，和存档 Unix 时间戳无关。
+- 各地区 `SimWorld.tick` 保持自身恢复后的物理拍号，并随 `step()` 独立递增；`unified_tick` 由会话统一维护，用作历史桶 `end_tick`，和存档 Unix 时间戳无关。`world_secs` 随帧下发，当前没有 HUD 展示世界时钟。
 - 没有 `CloseSession` 时所有者的会话取消后会回到空闲；状态所有者任务随命令发送端全部释放而退出。
 
 ---

@@ -76,6 +76,7 @@ export function GameTopHud({ sidebarOpen = false }: GameTopHudProps) {
                 <button
                   key={reg.id}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => selectView(reg.id)}
                   className={cn(
                     'h-5 rounded-[2px] px-2 text-2xs font-medium transition-colors cursor-pointer',

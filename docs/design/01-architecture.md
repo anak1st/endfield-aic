@@ -18,8 +18,8 @@ aic-data ──▶ aic-sim ──▶ aic-blueprint ──▶ aic-game ──▶ 
 - `aic-data` 只依赖 `serde`。
 - `aic-sim` 运行期只依赖 `aic-data`、`serde`、`serde_json`、`thiserror`；`aic-blueprint` 只出现在它的测试依赖中，用来复用内置蓝图。
 - `aic-blueprint` 依赖 `aic-data` 与 `aic-sim`，把蓝图落成 `BaseFactory` 并用工厂校验器检查。
-- `aic-planner` 只依赖 `aic-data` 和 `serde`，不依赖仿真或运行时。
-- `aic-game` 依赖 `aic-blueprint`、`aic-data`、`aic-sim`，再加 `serde`/`serde_json`/`tokio`/`tracing`。
+- `aic-planner` 只依赖 `aic-data`、`serde` 和 `thiserror`，不依赖仿真或运行时。
+- `aic-game` 依赖 `aic-blueprint`、`aic-data`、`aic-sim`，再加 `serde`/`serde_json`/`thiserror`/`tokio`/`tracing`。
 - `aic-server` 汇聚 `aic-game`、`aic-planner`、`aic-sim`、`aic-blueprint`、`aic-data`，使用 Axum、Tokio、Tower HTTP 提供传输壳。
 - `aic-cli` 汇聚 `aic-data`、`aic-planner`、`aic-sim`、`aic-blueprint`，使用 Clap 提供命令行壳。
 

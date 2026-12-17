@@ -91,7 +91,7 @@
 | :--- | :--- |
 | `id`、`name`、`introduced_in` | 标识、名称、版本记录 |
 | `kind: RecipeKind` | `Extraction` / `Crafting` / `Formation { phase }` / `PowerGeneration { power_w }` / `EnvironmentMaintenance { emits }` / `Disposal` |
-| `default_building`、`building_mode` | 默认执行建筑及运行模式 |
+| `building_mode` | 运行模式；默认执行建筑从 `buildings.default` 读取（`RecipeDef::default_building()`） |
 | `buildings` | `RecipeBuildings { default, compatible }`；显式声明默认与兼容执行建筑 |
 | `duration_secs` | 单个加工周期（秒） |
 | `inputs` | 周期输入数量（`ItemAmount`） |

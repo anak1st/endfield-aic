@@ -30,6 +30,7 @@ export function ItemCardGrid({
           <button
             key={item.id}
             type="button"
+            aria-pressed={active}
             onClick={() => onSelect(item)}
             className={`flex flex-col rounded-[2px] border bg-card p-2 text-left transition-colors cursor-pointer ${GALLERY_CARD_HEIGHT_CLASS} ${
               active

@@ -133,10 +133,18 @@ export interface GameState {
 
   // —— 局内仓库弹窗与存档列表 ——
   warehouseOpen: boolean;
+  /** 最近一次仓库调节的错误；在仓库弹窗内展示，不受遮罩影响。 */
+  warehouseError: string | null;
+  /** 是否有一条仓库调节命令正在等待服务端回执。 */
+  warehouseBusy: boolean;
   saves: GameSaveSummary[];
   savesLoading: boolean;
   savesError: string | null;
   saveDetails: Record<string, GameSaveDetail>;
+  /** 各存档详情请求的加载状态，用于区分“读取中”和“读取失败”。 */
+  saveDetailLoading: Record<string, boolean>;
+  /** 各存档详情最近一次失败原因；重新请求或成功时清除。 */
+  saveDetailErrors: Record<string, string>;
   actionBusy: boolean;
   actionError: string | null;
   appExited: boolean;
@@ -185,6 +193,10 @@ export interface GameState {
 }
 
 export const useGameStore = create<GameState>((set, get) => {
+  /** 存档列表请求代次；只让最后一次请求更新列表。 */
+  let savesRequestSeq = 0;
+  /** 每个存档详情请求代次；只让最后一次请求更新对应详情与错误态。 */
+  const saveDetailRequestSeq = new Map<string, number>();
   const transport = new GameSessionTransport({
     onStatusChange: (wsStatus) => set({ wsStatus }),
     onMessage: (msg) => get().applyServerMessage(msg),
@@ -291,10 +303,14 @@ export const useGameStore = create<GameState>((set, get) => {
     cameraCommand: null,
 
     warehouseOpen: false,
+    warehouseError: null,
+    warehouseBusy: false,
     saves: [],
     savesLoading: false,
     savesError: null,
     saveDetails: {},
+    saveDetailLoading: {},
+    saveDetailErrors: {},
     actionBusy: false,
     actionError: null,
     appExited: false,
@@ -322,15 +338,26 @@ export const useGameStore = create<GameState>((set, get) => {
       }
     },
 
-    setWarehouseOpen: (open) => set({ warehouseOpen: open }),
-    toggleWarehouse: () => set((s) => ({ warehouseOpen: !s.warehouseOpen })),
+    setWarehouseOpen: (open) =>
+      set((s) => ({
+        warehouseOpen: open,
+        warehouseError: open ? null : s.warehouseError,
+      })),
+    toggleWarehouse: () =>
+      set((s) => {
+        const open = !s.warehouseOpen;
+        return { warehouseOpen: open, warehouseError: open ? null : s.warehouseError };
+      }),
 
     refreshSaves: async () => {
+      const seq = ++savesRequestSeq;
       set({ savesLoading: true, savesError: null });
       try {
         const saves = await fetchGameSaves();
+        if (seq !== savesRequestSeq) return;
         set({ saves, savesLoading: false });
       } catch (err) {
+        if (seq !== savesRequestSeq) return;
         set({
           savesLoading: false,
           savesError:
@@ -340,16 +367,37 @@ export const useGameStore = create<GameState>((set, get) => {
     },
 
     loadSaveDetail: async (saveId) => {
+      const seq = (saveDetailRequestSeq.get(saveId) ?? 0) + 1;
+      saveDetailRequestSeq.set(saveId, seq);
+      set((s) => {
+        const saveDetailErrors = { ...s.saveDetailErrors };
+        delete saveDetailErrors[saveId];
+        return {
+          saveDetailLoading: { ...s.saveDetailLoading, [saveId]: true },
+          saveDetailErrors,
+        };
+      });
       try {
         const detail = await fetchGameSaveDetail(saveId);
+        if (saveDetailRequestSeq.get(saveId) !== seq) return null;
         set((s) => ({
           saveDetails: { ...s.saveDetails, [saveId]: detail },
+          saveDetailLoading: { ...s.saveDetailLoading, [saveId]: false },
+          saveDetailErrors: Object.fromEntries(
+            Object.entries(s.saveDetailErrors).filter(([id]) => id !== saveId),
+          ),
         }));
         return detail;
       } catch (err) {
-        set({
-          actionError:
-            err instanceof Error ? err.message : '读取存档时间线失败',
+        if (saveDetailRequestSeq.get(saveId) !== seq) return null;
+        set((s) => {
+          const saveDetailErrors = { ...s.saveDetailErrors };
+          saveDetailErrors[saveId] =
+            err instanceof Error ? err.message : '读取存档时间线失败';
+          return {
+            saveDetailLoading: { ...s.saveDetailLoading, [saveId]: false },
+            saveDetailErrors,
+          };
         });
         return null;
       }
@@ -619,6 +667,7 @@ export const useGameStore = create<GameState>((set, get) => {
     },
 
     adjustWarehouse: async (item, payload) => {
+      set({ warehouseBusy: true, warehouseError: null });
       try {
         await transport.send({
           type: 'adjust_warehouse',
@@ -627,10 +676,11 @@ export const useGameStore = create<GameState>((set, get) => {
           set: payload.set,
           delta: payload.delta,
         });
+        set({ warehouseBusy: false });
       } catch (err) {
-        set({
-          actionError: err instanceof Error ? err.message : '调节仓库库存失败',
-        });
+        const message =
+          err instanceof Error ? err.message : '调节仓库库存失败';
+        set({ warehouseBusy: false, warehouseError: message, actionError: message });
       }
     },
 

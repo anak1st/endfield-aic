@@ -104,6 +104,7 @@ export function TargetPicker({ existingItemIds, onAdd }: TargetPickerProps) {
           <div className="flex flex-wrap items-center gap-1 border-b border-border bg-secondary/25 px-2 py-1.5">
             <button
               type="button"
+              aria-pressed={category === 'all'}
               onClick={() => setCategory('all')}
               className={`inline-flex h-5 items-center rounded-[2px] border px-1.5 text-3xs transition-colors cursor-pointer ${
                 category === 'all'
@@ -117,6 +118,7 @@ export function TargetPicker({ existingItemIds, onAdd }: TargetPickerProps) {
               <button
                 key={cat}
                 type="button"
+                aria-pressed={category === cat}
                 onClick={() => setCategory(cat)}
                 className={`inline-flex h-5 items-center rounded-[2px] border px-1.5 text-3xs transition-colors cursor-pointer ${
                   category === cat

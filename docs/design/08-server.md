@@ -14,6 +14,7 @@
 | `bundled_dir: Option<PathBuf>` | 可选的随包只读默认资源目录 |
 | `game: GameRuntime` | 多存档、会话与蓝图缓存的命令句柄；操作进入单一状态所有者的队列，所有会话/存档状态由它独占 |
 | `quit_signal: Option<Arc<tokio::sync::Notify>>` | 可选的宿主退出信号；存在时才允许结束宿主应用 |
+| `builtin_data_lock: tokio::sync::RwLock<()>` | 随包内置数据恢复写锁；蓝图列表/详情、数据状态与蓝图开局读取时取读锁，避免扫描到写入中的集合 |
 
 构造函数：
 
@@ -111,7 +112,7 @@
 `BUNDLED_SCOPES` 当前只有 `blueprints` → `blueprints/builtin`。
 
 - `sync_bundled_to_data_dir(bundled, data)`：若两目录是同一个真实路径直接跳过；对每个作用域，将随包目录递归复制覆盖到 `data_dir` 对应目录。**不做差异比较**；同名文件直接覆盖；目标目录中额外存在的文件不删除。
-- `POST /api/data/restore`：请求 `scopes` 为空 → 所有可用作用域；指定未知作用域 400；指定不含该目录的作用域 404。复制在阻塞线程池进行；完成后 `blueprint_cache.clear()`。
+- `POST /api/data/restore`：请求 `scopes` 为空 → 所有可用作用域；指定未知作用域 400；指定不含该目录的作用域 404。持有 `builtin_data_lock` 写锁期间在阻塞线程池逐文件原子替换；列表/详情/数据状态/蓝图开局读取都先取读锁，恢复完成后 `blueprint_cache.clear()`。
 - 若没有独立 `bundled_dir` 或指向同目录：只清蓝图缓存，`direct_source: true`，不复制。
 - 打包桌面端的 `aic-server` 子进程启动时若传入 `--bundled-dir`，也直接调用 `sync_bundled_to_data_dir` 覆盖同步内置蓝图（只影响内置目录，不动用户目录）。开发态不传该参数，不会覆盖仓库里的蓝图。
 - 随包复制失败写日志；不清理用户目录。

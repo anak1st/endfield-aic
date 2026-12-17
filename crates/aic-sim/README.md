@@ -45,6 +45,7 @@ src/
 ├── error.rs          # 强类型中文错误定义
 ├── world.rs          # 扁平数组纯物理运行态世界、观测统计窗口、电力模式与 1/6 余数资源配额池
 ├── metrics.rs        # 稳态窗口流量汇总、设备利用率与断电/爆仓/恢复诊断报告
+├── ledger.rs         # 单拍观测记账：采样开关与计量事件
 ├── save/             # 地区工业存档与鲁棒恢复引擎
 │   ├── mod.rs        # RegionSave 统一流水线入口（validate / inspect / compile / simulate*）
 │   ├── schema.rs     # RegionSave、WorldSnapshot、SaveSummary 与 JSON 序列化读写

@@ -17,7 +17,9 @@ src/
 ├── resolver.rs     # 两层不动点收敛求解器
 ├── cycle.rs        # 循环依赖检测与路径诊断
 ├── environment.rs  # 固定激活与环境发射设备维持消耗核算
+├── formation.rs    # 阵列直穿带与明晦衡投影的统一核算
 ├── graph.rs        # 依赖图构建与统一多树抽取
+├── workload.rs     # 配方用量的统一表示、取整与可建造数量
 ├── report.rs       # 规划结果与各类汇总结构
 └── error.rs        # 强类型中文规划错误
 tests/              # 规划器集成测试

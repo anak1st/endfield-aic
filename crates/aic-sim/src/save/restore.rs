@@ -203,12 +203,8 @@ fn restore_devices(world: &mut SimWorld, snapshots: &[DeviceSnapshot]) {
             .push_back(dev_idx);
     }
 
-    // 记录被快照覆盖的设备，其余快照中未出现的老设备（当存档已有运行态时）应清空默认初装料，
-    // 但若是快照里显式无记录、且原本是冷启动空设备则本来就是空的；若用户新粘贴了带 initial_items 的设备，
-    // 只有快照中未匹配到的新设备才保留冷启动预装料。
-    // 为保证未编辑存档下「空设备不写入快照」时的 100% 精确还原，需要清空已存在于存档基地但初装料在运行中已消耗完的设备：
-    // 具体做法：只有 `snap.tick > 0` 时，先把现有全部设备清零再回填快照（若新增了未出现在原存档的带 initial_items 设备，
-    // 只要它被新放在空位上，由于我们无法区分“旧设备消耗完了”和“新设备刚放下”，按统一规则：带运行态的存档以快照为设备实时权威状态）。
+    // 存档已有运行态（拍号非零或带设备快照）时，实时缓存以快照为准：
+    // 先清零全部设备的运行态，再按语义锚点回填；未匹配到的设备保持零状态并计入告警。
     if snap_has_progressed(world.tick, snapshots) {
         for (dev_idx, dev) in world.compiled.devices.iter().enumerate() {
             world.devices[dev_idx] = crate::world::DeviceState {

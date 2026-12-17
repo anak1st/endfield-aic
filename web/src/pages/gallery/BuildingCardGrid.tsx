@@ -34,6 +34,7 @@ export function BuildingCardGrid({
           <button
             key={b.id}
             type="button"
+            aria-pressed={active}
             onClick={() => onSelect(b)}
             className={`flex flex-col rounded-[2px] border bg-card p-2 text-left transition-colors cursor-pointer ${GALLERY_CARD_HEIGHT_CLASS} ${
               active

@@ -120,6 +120,7 @@ export function RecipeCardGrid({
           <button
             key={recipe.id}
             type="button"
+            aria-pressed={active}
             onClick={() => onSelect(recipe)}
             className={`flex flex-col rounded-[2px] border bg-card p-2.5 text-left transition-colors cursor-pointer ${GALLERY_CARD_HEIGHT_CLASS} ${
               active

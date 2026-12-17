@@ -58,6 +58,7 @@ export function GamePlaybackControls({
             <button
               key={opt}
               type="button"
+              aria-pressed={!paused && speed === opt}
               onClick={() => void setPlayback(false, opt)}
               className={cn(
                 'h-5 rounded-[2px] px-1.5 font-mono text-3xs font-semibold transition-colors cursor-pointer',

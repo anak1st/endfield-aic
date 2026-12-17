@@ -118,6 +118,7 @@ pub async fn create_save(
         trimmed_name
     };
 
+    let _read_guard = state.builtin_data_lock.read().await;
     let outcome = state
         .game
         .create_save(CreateSaveParams {

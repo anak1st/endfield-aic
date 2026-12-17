@@ -8,11 +8,11 @@
 
 蓝图是一份不绑定目录或基地 JSON：
 
-| 段 | 字段 | 是否参与落位/校验 |
+| 段 | 字段 | 是否参与落位/工厂静态校验 |
 | :--- | :--- | :--- |
 | `placement: Placement` | `buildings: Vec<BlueprintBuilding>`、`belts: Vec<PathSegment>`、`pipes: Vec<PathSegment>`、`conduits: Vec<[String;2]>` | 是 |
-| `info: BlueprintInfo` | `name`、`icon`、`description`、`author`、`tags` | 否，仅展示与检索 |
-| `requirements: BlueprintRequirements` | `intended`、`core`、`summary`、`initial_stock`、`stash`、`boundary`、`notes` | 否；只有显式选择应用时才写入种子/测试工厂 |
+| `info: BlueprintInfo` | `name`、`icon`、`description`、`author`、`tags` | 否；用于展示与检索，其中 `icon` 引用参与蓝图结构校验 |
+| `requirements: BlueprintRequirements` | `intended`、`core`、`summary`、`initial_stock`、`stash`、`boundary`、`notes` | 否；只有显式选择应用时才写入种子/测试工厂，其中核心配置与建筑引用参与蓝图结构校验 |
 
 ### `placement` 里的实体
 
@@ -41,7 +41,7 @@
 4. 暗管两端、`requirements.stash[].building`、`requirements.boundary[].building` 都必须引用本蓝图存在的建筑 `id`。
 5. 通过后，`bounds()` 以全部建筑占地、路径段格与暗管端点计算最小包围盒；空蓝图为 0 尺寸。
 
-结构校验失败的类型来自 `BlueprintError`（JSON、缺 `intended`、未知地区/基地、非法旋转、重复/悬空 ID、多核心等），由 CLI/HTTP 映射为中文错误。
+结构校验失败返回 `BlueprintError` 中的图标、核心配置、非法旋转、重复/悬空建筑 ID 等错误；JSON 解析失败、目录装载时缺少 `intended`、未知地区/基地与重复蓝图分别由解析或目录加载返回 `BlueprintError`，CLI/HTTP 统一映射为中文错误。
 
 ---
 
@@ -131,7 +131,7 @@ HTTP（`aic-server/src/routes/blueprints.rs`）：
 | :--- | :--- |
 | `GET /api/blueprints` | 合并 `user` + `builtin` 的平铺摘要列表 |
 | `GET /api/blueprints/{source}/{id}` | 读完整 `Blueprint`、包围盒、`to_test_factory` 预览工厂、可选参考校验 |
-| `POST /api/blueprints/user` | 请求 `{ id?: String, blueprint: Blueprint }`；结构校验通过后用 `atomic_write_string` 写入 `blueprints/user/<id>.json`；无 id 时用 `bp-<毫秒>`；清空缓存并返回摘要 |
+| `POST /api/blueprints/user` | 请求 `{ id?: String, blueprint: Blueprint }`；结构校验通过后用 `atomic_write_string` 写入 `blueprints/user/<id>.json`；无 id 时用 `bp_<毫秒>`（同毫秒冲突时追加 `_<序号>`）；清空缓存并返回摘要 |
 | `DELETE /api/blueprints/user/{id}` | 删除用户蓝图并清缓存；内置不可删 |
 
 用户蓝图保存前不会按基地规格做完整校验（允许保存未适配某基地的通用模块）；完整校验在蓝图详情/校验入口按需要执行。

@@ -237,6 +237,8 @@ export function LayerVisibilityPopover({
                 <button
                   key={row.key}
                   type="button"
+                  role="switch"
+                  aria-checked={active}
                   onClick={() => onToggleLayer(row.key)}
                   className={cn(
                     'flex w-full items-center justify-between gap-2 rounded-[2px] px-2 py-2 text-left text-xs transition-colors cursor-pointer',

@@ -179,7 +179,7 @@ interface SeedSelectProps {
   onValueChange: (value: SaveSeedMode) => void;
 }
 
-/** 弹窗内的工程风格下拉选择；使用项目统一的 Popover 列表框，不展开原生 select 菜单。 */
+/** 弹窗内的工程风格下拉选择；复用项目统一的 Radix Select 控件。 */
 function SeedSelect({ label, value, onValueChange }: SeedSelectProps) {
   return (
     <label className="block space-y-1.5">

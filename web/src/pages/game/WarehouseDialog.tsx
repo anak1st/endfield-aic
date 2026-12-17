@@ -8,7 +8,7 @@
  */
 
 import { Dialog } from 'radix-ui';
-import { Package, Plus, RotateCcw, Search, X } from 'lucide-react';
+import { AlertTriangle, Package, Plus, RotateCcw, Search, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   ITEM_CATEGORY_LABELS,
@@ -29,6 +29,8 @@ export function WarehouseDialog() {
   const viewRegion = useGameStore((s) => s.viewRegion);
   const warehouse = useGameStore((s) => s.warehouse);
   const warehouseCap = useGameStore((s) => s.warehouseCap);
+  const warehouseError = useGameStore((s) => s.warehouseError);
+  const warehouseBusy = useGameStore((s) => s.warehouseBusy);
   const adjustWarehouse = useGameStore((s) => s.adjustWarehouse);
   const setWarehouseOpen = useGameStore((s) => s.setWarehouseOpen);
   const entityOpen = useEntityNavStore((s) => s.stack.length > 0);
@@ -58,6 +60,7 @@ export function WarehouseDialog() {
   }, [category, nonZeroOnly, query, warehouse]);
 
   const commitDraft = (itemId: string) => {
+    if (warehouseBusy) return;
     const parsed = Number.parseInt(draftValue.trim(), 10);
     setEditingItem(null);
     if (!Number.isFinite(parsed) || parsed < 0) return;
@@ -104,6 +107,11 @@ export function WarehouseDialog() {
             </div>
 
             <div className="flex shrink-0 items-center gap-3">
+              {warehouseBusy && (
+                <span className="font-mono text-2xs text-muted-foreground" role="status">
+                  正在提交库存…
+                </span>
+              )}
               <span className="font-mono text-2xs text-muted-foreground">
                 单项上限 {warehouseCap.toLocaleString('zh-CN')}
               </span>
@@ -118,11 +126,22 @@ export function WarehouseDialog() {
             </div>
           </header>
 
+          {warehouseError && (
+            <div
+              role="alert"
+              className="flex shrink-0 items-center gap-2 border-b border-destructive/30 bg-destructive/10 px-5 py-2 text-xs text-destructive"
+            >
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              <span className="min-w-0 break-words">库存调整失败：{warehouseError}</span>
+            </div>
+          )}
+
           {/* 筛选与搜索栏 */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-background/50 px-5 py-2.5">
             <div className="flex flex-wrap items-center gap-1">
               <button
                 type="button"
+                aria-pressed={category === 'all'}
                 onClick={() => setCategory('all')}
                 className={cn(
                   'h-7 rounded-[2px] px-2.5 text-xs font-medium transition-colors cursor-pointer',
@@ -137,6 +156,7 @@ export function WarehouseDialog() {
                 <button
                   key={cat}
                   type="button"
+                  aria-pressed={category === cat}
                   onClick={() => setCategory(cat)}
                   className={cn(
                     'h-7 rounded-[2px] px-2.5 text-xs font-medium transition-colors cursor-pointer',
@@ -163,6 +183,7 @@ export function WarehouseDialog() {
               </div>
               <button
                 type="button"
+                aria-pressed={nonZeroOnly}
                 onClick={() => setNonZeroOnly((v) => !v)}
                 className={cn(
                   'h-7 shrink-0 rounded-[2px] border px-2.5 text-xs font-medium transition-colors cursor-pointer',
@@ -245,9 +266,11 @@ export function WarehouseDialog() {
                               setEditingItem(item.id);
                               setDraftValue(String(count));
                             }}
+                            disabled={warehouseBusy}
                             title="点击输入精确数量"
                             className={cn(
                               'flex h-7 w-24 items-center justify-end rounded-[2px] border border-transparent px-2 text-right font-mono text-sm transition-colors hover:border-border hover:bg-muted/70 cursor-pointer',
+                              'disabled:cursor-not-allowed disabled:opacity-50',
                               count > 0
                                 ? 'font-semibold text-foreground'
                                 : 'text-muted-foreground',
@@ -263,8 +286,9 @@ export function WarehouseDialog() {
                             onClick={() =>
                               void adjustWarehouse(item.id, { delta: 50 })
                             }
+                            disabled={warehouseBusy}
                             title="放入 +50"
-                            className="flex h-6 items-center rounded-[2px] border border-border bg-background px-1.5 font-mono text-3xs text-muted-foreground hover:border-foreground/50 hover:text-foreground cursor-pointer"
+                            className="flex h-6 items-center rounded-[2px] border border-border bg-background px-1.5 font-mono text-3xs text-muted-foreground hover:border-foreground/50 hover:text-foreground cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             <Plus className="h-2.5 w-2.5" />
                             50
@@ -274,8 +298,9 @@ export function WarehouseDialog() {
                             onClick={() =>
                               void adjustWarehouse(item.id, { delta: 500 })
                             }
+                            disabled={warehouseBusy}
                             title="放入 +500"
-                            className="flex h-6 items-center rounded-[2px] border border-border bg-background px-1.5 font-mono text-3xs text-muted-foreground hover:border-foreground/50 hover:text-foreground cursor-pointer"
+                            className="flex h-6 items-center rounded-[2px] border border-border bg-background px-1.5 font-mono text-3xs text-muted-foreground hover:border-foreground/50 hover:text-foreground cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             +500
                           </button>
@@ -285,8 +310,9 @@ export function WarehouseDialog() {
                               onClick={() =>
                                 void adjustWarehouse(item.id, { set: 0 })
                               }
+                              disabled={warehouseBusy}
                               title="清空该项库存"
-                              className="flex h-6 w-6 items-center justify-center rounded-[2px] border border-border bg-background text-muted-foreground hover:border-destructive/60 hover:text-destructive cursor-pointer"
+                              className="flex h-6 w-6 items-center justify-center rounded-[2px] border border-border bg-background text-muted-foreground hover:border-destructive/60 hover:text-destructive cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                             >
                               <RotateCcw className="h-3 w-3" />
                             </button>

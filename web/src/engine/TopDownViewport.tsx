@@ -402,6 +402,14 @@ export function TopDownViewport(props: BaseViewportProps) {
       }
     };
 
+    // 指针捕获可能被系统中断而不产生 pointerup；中断时清理拖动状态与悬停高亮。
+    const interruptDrag = () => {
+      if (!dragging) return;
+      dragging = false;
+      dragStartCamera = null;
+      onPointerLeave();
+    };
+
     const onWheel = (e: WheelEvent) => {
       if (locked()) return;
       e.preventDefault();
@@ -529,6 +537,8 @@ export function TopDownViewport(props: BaseViewportProps) {
       host.addEventListener('pointermove', onPointerMove);
       host.addEventListener('pointerup', onPointerUp);
       host.addEventListener('pointerleave', onPointerLeave);
+      host.addEventListener('pointercancel', interruptDrag);
+      host.addEventListener('lostpointercapture', interruptDrag);
       host.addEventListener('wheel', onWheel, { passive: false });
       resizeObserver.observe(host);
 
@@ -577,6 +587,8 @@ export function TopDownViewport(props: BaseViewportProps) {
       host.removeEventListener('pointermove', onPointerMove);
       host.removeEventListener('pointerup', onPointerUp);
       host.removeEventListener('pointerleave', onPointerLeave);
+      host.removeEventListener('pointercancel', interruptDrag);
+      host.removeEventListener('lostpointercapture', interruptDrag);
       host.removeEventListener('wheel', onWheel);
       if (appRef.current) {
         appRef.current.destroy(true, { children: true });
@@ -611,6 +623,15 @@ export function TopDownViewport(props: BaseViewportProps) {
     );
     refreshUprightTexts();
   }, [layout, topology, layers]);
+
+  // 布局被替换后旧格坐标不再有效，清掉悬停描边并通知父级清空设备摘要。
+  useEffect(() => {
+    if (hoverCellRef.current !== null) {
+      hoverCellRef.current = null;
+      updateHoverOverlay();
+      propsRef.current.onHover?.(null);
+    }
+  }, [layout]);
 
   // 3. 选中态或链路追踪变更时重绘覆盖层
   useEffect(() => {

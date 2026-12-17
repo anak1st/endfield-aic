@@ -3,7 +3,12 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SessionSnapshot, SimFrame } from '@/domain/gameTypes';
+import type {
+  GameSaveDetail,
+  GameSaveSummary,
+  SessionSnapshot,
+  SimFrame,
+} from '@/domain/gameTypes';
 import {
   clearSimFrameBuffer,
   findCellItemsAt,
@@ -74,6 +79,30 @@ function makeFrame(overrides: Partial<SimFrame> = {}): SimFrame {
   };
 }
 
+function makeSaveDetail(id: string, name: string): GameSaveDetail {
+  return {
+    slot: {
+      version: 4,
+      id,
+      name,
+      created_at_ms: 1,
+      updated_at_ms: 2,
+    },
+    snapshots: [],
+  };
+}
+
+function makeSaveSummary(id: string, name: string): GameSaveSummary {
+  return {
+    id,
+    name,
+    created_at_ms: 1,
+    updated_at_ms: 2,
+    snapshot_count: 0,
+    valid: true,
+  };
+}
+
 describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
   beforeEach(() => {
     clearSimFrameBuffer();
@@ -83,6 +112,15 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
       appExited: false,
       actionError: null,
       canQuitApp: null,
+      saves: [],
+      savesError: null,
+      savesLoading: false,
+      saveDetails: {},
+      saveDetailLoading: {},
+      saveDetailErrors: {},
+      warehouseOpen: false,
+      warehouseError: null,
+      warehouseBusy: false,
     });
   });
 
@@ -427,5 +465,176 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
     expect(state.viewRegion).toBe('valley_iv');
     expect(state.layers.pipe).toBe(false);
     expect(state.layers.pipeFocus).toBe(false);
+  });
+
+  it('存档详情读取失败后记录错误，重试成功会清除错误并回填详情', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ error: '时间线文件损坏' }), {
+            status: 500,
+            headers: { 'content-type': 'application/json' },
+          }),
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify(makeSaveDetail('save-1', '恢复后的存档')),
+            {
+              status: 200,
+              headers: { 'content-type': 'application/json' },
+            },
+          ),
+        ),
+    );
+
+    expect(
+      await useGameStore.getState().loadSaveDetail('save-1'),
+    ).toBeNull();
+    let state = useGameStore.getState();
+    expect(state.saveDetailErrors['save-1']).toContain('时间线文件损坏');
+    expect(state.saveDetailLoading['save-1']).toBe(false);
+
+    const detail = await useGameStore
+      .getState()
+      .loadSaveDetail('save-1');
+    expect(detail?.slot.name).toBe('恢复后的存档');
+    state = useGameStore.getState();
+    expect(state.saveDetailErrors['save-1']).toBeUndefined();
+    expect(state.saveDetailLoading['save-1']).toBe(false);
+    expect(state.saveDetails['save-1']?.slot.name).toBe('恢复后的存档');
+  });
+
+  it('同一存档后发放的详情响应先到，较早响应迟到也不覆盖', async () => {
+    const resolvers: Array<(response: Response) => void> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolvers.push(resolve);
+          }),
+      ),
+    );
+
+    const earlier = useGameStore.getState().loadSaveDetail('save-1');
+    const later = useGameStore.getState().loadSaveDetail('save-1');
+    expect(resolvers).toHaveLength(2);
+
+    resolvers[1](
+      new Response(JSON.stringify(makeSaveDetail('save-1', '后发结果')), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+    await later;
+    expect(useGameStore.getState().saveDetails['save-1']?.slot.name).toBe(
+      '后发结果',
+    );
+
+    resolvers[0](
+      new Response(JSON.stringify(makeSaveDetail('save-1', '迟到结果')), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+    await earlier;
+    expect(useGameStore.getState().saveDetails['save-1']?.slot.name).toBe(
+      '后发结果',
+    );
+  });
+
+  it('刷新存档列表时较早响应迟到，不覆盖后发请求的列表', async () => {
+    const resolvers: Array<(response: Response) => void> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolvers.push(resolve);
+          }),
+      ),
+    );
+
+    const earlier = useGameStore.getState().refreshSaves();
+    const later = useGameStore.getState().refreshSaves();
+    resolvers[1](
+      new Response(JSON.stringify([makeSaveSummary('save-2', '后发列表')]), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+    await later;
+    resolvers[0](
+      new Response(JSON.stringify([makeSaveSummary('save-1', '迟到列表')]), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+    await earlier;
+
+    const state = useGameStore.getState();
+    expect(state.saves.map((save) => save.name)).toEqual(['后发列表']);
+    expect(state.savesLoading).toBe(false);
+  });
+
+  it('仓库调节失败进入弹窗内错误态，打开弹窗时清空；回执前保持 busy', async () => {
+    const sent: Array<Record<string, unknown>> = [];
+    const sockets: FakeSocket[] = [];
+    class FakeSocket {
+      static CONNECTING = 0;
+      static OPEN = 1;
+      static CLOSING = 2;
+      static CLOSED = 3;
+      readyState = FakeSocket.CONNECTING;
+      onopen: (() => void) | null = null;
+      onmessage: ((ev: { data: string }) => void) | null = null;
+      onclose: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor() {
+        sockets.push(this);
+      }
+      send(data: string) {
+        sent.push(JSON.parse(data) as Record<string, unknown>);
+      }
+      close() {
+        this.readyState = FakeSocket.CLOSED;
+      }
+    }
+    vi.stubGlobal('window', {
+      location: { protocol: 'http:', host: '127.0.0.1:3001' },
+      close: vi.fn(),
+    });
+    vi.stubGlobal('WebSocket', FakeSocket);
+
+    useGameStore.getState().connect();
+    expect(sockets).toHaveLength(1);
+    sockets[0].readyState = FakeSocket.OPEN;
+    sockets[0].onopen?.();
+
+    const pending = useGameStore
+      .getState()
+      .adjustWarehouse('originium_ore', { delta: 1 });
+    expect(sent).toHaveLength(1);
+    expect(useGameStore.getState().warehouseBusy).toBe(true);
+
+    useGameStore.getState().applyServerMessage({
+      type: 'ack',
+      req_id: sent[0].req_id as string,
+      ok: false,
+      error: '单格超出上限',
+    });
+    await pending;
+
+    let state = useGameStore.getState();
+    expect(state.warehouseBusy).toBe(false);
+    expect(state.warehouseError).toBe('单格超出上限');
+    expect(state.actionError).toBe('单格超出上限');
+
+    state.setWarehouseOpen(true);
+    state = useGameStore.getState();
+    expect(state.warehouseOpen).toBe(true);
+    expect(state.warehouseError).toBeNull();
   });
 });

@@ -20,12 +20,14 @@ use std::thread;
 use std::time::{Duration, Instant};
 use std::{env, fs};
 
-use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use tracing_appender::non_blocking::WorkerGuard;
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
+
+mod host_http;
 
 /// 持有桌面端非阻塞文件日志的后台线程守卫，应用退出时释放以刷新日志。
 struct LogGuard {
@@ -39,6 +41,14 @@ struct ServerProcess {
     child: Arc<Mutex<Child>>,
     /// 宿主是否已主动停止子进程，避免监控线程把正常回收报告为异常退出。
     stopping: Arc<AtomicBool>,
+}
+
+/// 原生关窗时向前端服务提交保存关闭请求所需的宿主状态。
+struct DesktopHost {
+    /// 当前 `aic-server` 的本地监听地址。
+    addr: SocketAddr,
+    /// 是否已有一次关窗保存流程在等待服务响应。
+    quit_in_flight: AtomicBool,
 }
 
 impl ServerProcess {
@@ -64,18 +74,28 @@ impl Drop for ServerProcess {
 
 /// 定位前端静态构建产物目录（开发态直读仓库 `web/dist`，安装态优先随包 `web_dist`）。
 /// 开发态按 Tauri 的 dev 模式判断，`tauri dev --release` 同样使用仓库资源。
-fn resolve_web_dir(resource_dir: Option<&Path>) -> PathBuf {
+fn resolve_web_dir(resource_dir: Option<&Path>) -> io::Result<PathBuf> {
     let repo_web_dist = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../web/dist");
     if tauri::is_dev() {
-        return repo_web_dist;
+        return Ok(repo_web_dist);
     }
-    if let Some(res) = resource_dir {
-        let bundled = res.join("web_dist");
-        if bundled.is_dir() {
-            return bundled;
-        }
+    let Some(resource_dir) = resource_dir else {
+        return Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            "无法定位随包前端资源目录".to_string(),
+        ));
+    };
+    let bundled = resource_dir.join("web_dist");
+    if bundled.join("index.html").is_file() {
+        return Ok(bundled);
     }
-    repo_web_dist
+    Err(io::Error::new(
+        io::ErrorKind::NotFound,
+        format!(
+            "未找到随包前端入口：{}（请确认安装包完整）",
+            bundled.join("index.html").display()
+        ),
+    ))
 }
 
 /// 解析数据根目录 `data_dir`；随包内置数据的启动覆盖由 `aic-server` 子进程完成。
@@ -232,7 +252,7 @@ fn setup_desktop(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>>
     app.manage(LogGuard {
         _guard: Mutex::new(log_guard),
     });
-    let web_dir = resolve_web_dir(resource_dir.as_deref());
+    let web_dir = resolve_web_dir(resource_dir.as_deref())?;
     let bundled_dir = if tauri::is_dev() {
         None
     } else {
@@ -253,6 +273,10 @@ fn setup_desktop(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>>
         data_dir.display(),
         web_dir.display()
     );
+    app.manage(DesktopHost {
+        addr,
+        quit_in_flight: AtomicBool::new(false),
+    });
 
     let url = format!("http://{addr}/")
         .parse()
@@ -352,6 +376,42 @@ fn main() {
                     });
             }
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            let WindowEvent::CloseRequested { api, .. } = event else {
+                return;
+            };
+            let Some(host) = window.try_state::<DesktopHost>() else {
+                return;
+            };
+
+            // 原生关窗与页面内「结束游戏」走同一条保存流程：服务确认保存成功后
+            // 自行退出，宿主监控线程再结束应用；保存失败则保持窗口并提示原因。
+            api.prevent_close();
+            if host.quit_in_flight.swap(true, Ordering::SeqCst) {
+                return;
+            }
+            let addr = host.addr;
+            let app_handle = window.app_handle().clone();
+            thread::spawn(move || {
+                if let Err(err) = host_http::request_quit(addr) {
+                    tracing::error!("关窗保存失败：{err}");
+                    let dialog_handle = app_handle.clone();
+                    let _ = app_handle.run_on_main_thread(move || {
+                        if let Some(host) = dialog_handle.try_state::<DesktopHost>() {
+                            host.quit_in_flight.store(false, Ordering::SeqCst);
+                        }
+                        dialog_handle
+                            .dialog()
+                            .message(format!(
+                                "保存当前会话失败：\n\n{err}\n\n窗口仍保持打开，请处理后再试。"
+                            ))
+                            .title("Endfield AIC 无法退出")
+                            .kind(MessageDialogKind::Error)
+                            .show(|_| {});
+                    });
+                }
+            });
         })
         .build(tauri::generate_context!())
         .expect("构建 Endfield AIC 桌面端失败");

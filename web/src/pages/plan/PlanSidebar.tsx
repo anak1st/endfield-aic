@@ -73,6 +73,7 @@ export function PlanSidebar({ plan, onRegionChanged }: PlanSidebarProps) {
                     <button
                       key={rt.id}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => {
                         onRegionChanged();
                         setRegion(rt.id);

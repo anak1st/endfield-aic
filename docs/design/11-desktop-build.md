@@ -10,7 +10,7 @@
 
 1. 解析 `data_dir`：优先生效环境变量 `AIC_DATA_DIR`；`tauri::is_dev()` 为真时用仓库根目录；否则用系统 `app.path().app_data_dir()`；都没有时回退仓库根。
 2. 创建 `data_dir/blueprints/user`（失败只告警）。
-3. 解析静态前端目录 `web_dir`：开发态用 `repo/web/dist`；非开发态优先 `resource_dir/web_dist`，其次 `repo/web/dist`。
+3. 解析静态前端目录 `web_dir`：开发态用 `repo/web/dist`；非开发态只接受包含 `index.html` 的 `resource_dir/web_dist`，缺失时启动失败并提示，不再回退构建机仓库路径。
 4. 解析 `bundled_dir`：开发态为 `None`；非开发态取 Tauri `resource_dir`。随包内置蓝图的启动覆盖由 `aic-server` 在收到 `--bundled-dir` 时执行，把 `blueprints/builtin` 覆盖写入 `data_dir` 的对应目录（不改 `blueprints/user`）。开发态不传该参数，因此不会覆盖仓库里的蓝图。
 5. 绑定 `127.0.0.1:0` 取得一个空闲端口后立即释放，把端口号传给子进程；随后用 TCP 连接轮询等待就绪（15 秒超时，子进程提前退出则启动失败）。
 6. 定位同目录的随包 `aic-server`（`current_exe()` 所在目录下的 `aic-server` / `aic-server.exe`），用 `std::process::Command` 以子进程启动，传入 `--host 127.0.0.1 --port <端口> --data-dir <data_dir> --web-dir <web_dir> --exit-on-quit`，非开发态再加 `--bundled-dir <bundled_dir>`。子进程继承 stdout/stderr；Windows 加 `CREATE_NO_WINDOW`。
@@ -22,7 +22,9 @@
 
 退出流程：`aic-server --exit-on-quit` 在进程内绑定退出信号，`GET /api/app/capabilities` 返回 `{ can_quit: true }`。前端 `POST /api/app/quit` 后服务端先 `close_session`（保存成功才继续），延迟 60ms `notify_one` 触发优雅停机（3 秒兜底强制退出），桌面父进程监控到子进程退出后调用 `app.exit(0)`。纯前端浏览器模式不传 `--exit-on-quit`，`can_quit` 为 `false`：按钮置灰禁用，直接请求退出接口也会得到 403。
 
-启动失败（sidecar 不存在、就绪超时、子进程提前退出或主窗口创建失败）时，桌面壳记录错误并通过 `tauri-plugin-dialog` 弹出原生错误对话框；用户确认后以退出码 1 退出。
+原生关窗也走同一条保存流程：Tauri 的 `CloseRequested` 先阻止关闭，宿主用 `reqwest::blocking` 调用 `POST /api/app/quit`；服务端保存并关闭会话成功后才退出，保存失败则用原生错误对话框显示原因并保持窗口。直接点窗口关闭按钮不再绕过页面内的保存确认。
+
+启动失败（sidecar 不存在、就绪超时、子进程提前退出、随包前端入口缺失或主窗口创建失败）时，桌面壳记录错误并通过 `tauri-plugin-dialog` 弹出原生错误对话框；用户确认后以退出码 1 退出。
 
 ### 开发期更新边界
 
@@ -107,7 +109,7 @@
 
 ## 五、提交前检查与环境
 
-- Rust 工具链由 `rust-toolchain.toml` 固定；`just check` 使用 Debug 构建跑 clippy/test，web 用 pnpm，desktop clippy 独立工作区。
+- 仓库当前不固定 Rust 工具链版本，使用本机已安装的 toolchain；`just check` 使用 Debug 构建跑 clippy/test，web 用 pnpm，desktop clippy 独立工作区。
 - 提交格式按 `AGENTS.md`：Conventional Commits + 中文标题 + 空行说明；新增/修改逻辑须通过严格 Clippy 与相关测试。
 - 前端没有单独的单元测试入口之外的后端模拟；涉及前端或桌面壳改动必须跑 `just check`，而不是只跑 `cargo test`。
 - 桌面打包需要已安装 Tauri 依赖（`desktop/node_modules`、Rust Tauri 工具链）；`just setup` 不下载字体，也不自动执行打包发布。

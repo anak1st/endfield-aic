@@ -3,7 +3,7 @@
 //! 蓝图本身不绑定任何地区或基地目录，列表统一平铺返回 `source`、`id`、`bounds` 与 `info.tags`；
 //! 地区仅作为展示标签与可选 `requirements.intended` 建议信息存在。
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use aic_blueprint::Blueprint;
 use aic_game::{
@@ -16,6 +16,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::AppState;
 use crate::error::ApiError;
+
+/// 串行化用户蓝图写入与自动命名的进程内锁，避免同毫秒保存互相覆盖。
+static BLUEPRINT_WRITE_LOCK: Mutex<()> = Mutex::new(());
 
 /// 蓝图包围盒序列化结构。
 #[derive(Debug, Clone, Copy, Serialize)]
@@ -69,7 +72,10 @@ pub struct DeleteBlueprintResponse {
 pub async fn list_blueprints(
     State(state): State<Arc<AppState>>,
 ) -> Result<Json<Vec<BlueprintSummary>>, ApiError> {
+    let _read_guard = state.builtin_data_lock.read().await;
+    let task_state = Arc::clone(&state);
     let list = tokio::task::spawn_blocking(move || -> Result<Vec<BlueprintSummary>, ApiError> {
+        let state = task_state;
         let builtin = state
             .blueprint_cache()
             .list_source(BlueprintSource::Builtin, &state.builtin_blueprints_dir())
@@ -101,8 +107,15 @@ pub async fn get_blueprint_detail(
         return Err(ApiError::BadRequest(format!("非法的蓝图标识：{id}")));
     }
 
+    let _read_guard = if source == BlueprintSource::Builtin {
+        Some(state.builtin_data_lock.read().await)
+    } else {
+        None
+    };
+    let task_state = Arc::clone(&state);
     let detail =
         tokio::task::spawn_blocking(move || -> Result<BlueprintDetailResponse, ApiError> {
+            let state = task_state;
             let dir = match source {
                 BlueprintSource::Builtin => state.builtin_blueprints_dir(),
                 BlueprintSource::User => state.user_blueprints_dir(),
@@ -152,40 +165,44 @@ pub async fn save_user_blueprint(
         .validate_structure()
         .map_err(|err| ApiError::BadRequest(format!("蓝图结构不合法：{err}")))?;
 
-    let id = match req.id {
+    let requested_id = match req.id {
         Some(raw) => {
             if !BlueprintCache::is_valid_id(&raw) {
                 return Err(ApiError::BadRequest(format!("非法的蓝图标识：{raw}")));
             }
-            raw
+            Some(raw)
         }
-        None => format!("bp-{}", current_unix_ms()),
+        None => None,
     };
+    let blueprint = req.blueprint;
 
     let summary = tokio::task::spawn_blocking(move || -> Result<BlueprintSummary, ApiError> {
+        let _guard = BLUEPRINT_WRITE_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let dir = state.user_blueprints_dir();
+        let id = requested_id.unwrap_or_else(|| unique_automatic_id(&dir, current_unix_ms()));
         let path = dir.join(format!("{id}.json"));
-        let content = req
-            .blueprint
+        let content = blueprint
             .to_json_pretty(&path)
             .map_err(|err| ApiError::Internal(format!("序列化蓝图失败：{err}")))?;
         atomic_write_string(&path, &content)
             .map_err(|err| ApiError::Internal(format!("写入用户蓝图失败：{err}")))?;
         state.blueprint_cache().clear();
 
-        let bounds = req.blueprint.bounds();
+        let bounds = blueprint.bounds();
         Ok(BlueprintSummary {
             source: BlueprintSource::User,
             id,
             width: bounds.width,
             height: bounds.height,
-            building_count: req.blueprint.placement.buildings.len(),
-            belt_segments: req.blueprint.placement.belts.len(),
-            pipe_segments: req.blueprint.placement.pipes.len(),
+            building_count: blueprint.placement.buildings.len(),
+            belt_segments: blueprint.placement.belts.len(),
+            pipe_segments: blueprint.placement.pipes.len(),
             valid: true,
-            info: req.blueprint.info,
-            intended: req.blueprint.requirements.intended,
-            has_core_suggestion: req.blueprint.requirements.core.is_some(),
+            info: blueprint.info,
+            intended: blueprint.requirements.intended,
+            has_core_suggestion: blueprint.requirements.core.is_some(),
             error: None,
         })
     })
@@ -193,6 +210,23 @@ pub async fn save_user_blueprint(
     .map_err(|err| ApiError::Internal(format!("保存用户蓝图任务异常中断：{err}")))??;
 
     Ok(Json(summary))
+}
+
+/// 为未指定 ID 的用户蓝图生成不与现有文件碰撞的名称。
+///
+/// 调用方必须持有 [`BLUEPRINT_WRITE_LOCK`]，保证从检查到写入之间没有同进程的并发保存。
+fn unique_automatic_id(dir: &std::path::Path, now_ms: u64) -> String {
+    for suffix in 0u64.. {
+        let id = if suffix == 0 {
+            format!("bp_{now_ms}")
+        } else {
+            format!("bp_{now_ms}_{suffix}")
+        };
+        if !dir.join(format!("{id}.json")).exists() {
+            return id;
+        }
+    }
+    unreachable!("u64 序号范围内必然能找到未占用的蓝图 ID")
 }
 
 /// `DELETE /api/blueprints/user/{id}`：删除一张用户自建蓝图（内置蓝图只读不可删除）。
@@ -218,4 +252,34 @@ pub async fn delete_user_blueprint(
     .map_err(|err| ApiError::Internal(format!("删除用户蓝图任务异常中断：{err}")))??;
 
     Ok(Json(DeleteBlueprintResponse { deleted_id: id }))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    use super::unique_automatic_id;
+
+    #[test]
+    fn automatic_blueprint_id_skips_existing_same_millisecond_files() {
+        let dir = std::env::temp_dir().join(format!(
+            "aic-blueprint-id-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_or(0, |duration| duration.as_nanos())
+        ));
+        fs::create_dir_all(&dir).expect("创建临时蓝图目录失败");
+
+        let first = unique_automatic_id(&dir, 1_800_000_000_000);
+        assert_eq!(first, "bp_1800000000000");
+        fs::write(dir.join(format!("{first}.json")), "{}").expect("写入占位蓝图失败");
+
+        let second = unique_automatic_id(&dir, 1_800_000_000_000);
+        assert_eq!(second, "bp_1800000000000_1");
+        assert_ne!(first, second);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

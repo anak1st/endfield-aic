@@ -8,6 +8,7 @@ use std::io;
 use std::path::Path;
 use std::sync::Arc;
 
+use aic_sim::atomic_write_string;
 use axum::Json;
 use axum::extract::State;
 use serde::{Deserialize, Serialize};
@@ -94,7 +95,10 @@ pub fn sync_bundled_to_data_dir(bundled_dir: &Path, data_dir: &Path) -> io::Resu
 pub async fn get_data_status(
     State(state): State<Arc<AppState>>,
 ) -> Result<Json<BundledDataStatus>, ApiError> {
+    let _read_guard = state.builtin_data_lock.read().await;
+    let task_state = Arc::clone(&state);
     let status = tokio::task::spawn_blocking(move || {
+        let state = task_state;
         let bundled_root = state.distinct_bundled_dir();
         let has_bundled_source = bundled_root.is_some();
         let scopes = BUNDLED_SCOPES
@@ -137,7 +141,10 @@ pub async fn restore_bundled_data(
 ) -> Result<Json<RestoreDataResponse>, ApiError> {
     let requested_scopes = payload.map(|p| p.0.scopes).unwrap_or_default();
 
+    let _write_guard = state.builtin_data_lock.write().await;
+    let task_state = Arc::clone(&state);
     let response = tokio::task::spawn_blocking(move || {
+        let state = task_state;
         for id in &requested_scopes {
             if !BUNDLED_SCOPES.iter().any(|d| d.id == id) {
                 return Err(ApiError::BadRequest(format!("未知的数据作用域：{id}")));
@@ -227,7 +234,7 @@ fn count_files_recursive(dir: &Path) -> io::Result<usize> {
     Ok(total)
 }
 
-/// 递归复制目录并直接覆盖同名文件，保留目标目录中用户额外新增的文件。
+/// 递归复制目录并原子覆盖同名文件，保留目标目录中用户额外新增的文件。
 fn copy_dir_overwrite(src: &Path, dst: &Path) -> io::Result<usize> {
     fs::create_dir_all(dst)?;
     let mut written = 0usize;
@@ -238,7 +245,11 @@ fn copy_dir_overwrite(src: &Path, dst: &Path) -> io::Result<usize> {
         if src_path.is_dir() {
             written += copy_dir_overwrite(&src_path, &dst_path)?;
         } else if src_path.is_file() {
-            fs::copy(&src_path, &dst_path)?;
+            // 内置蓝图均为 JSON 文本；复用持久层的同目录临时文件 + 原子替换。
+            let content = fs::read_to_string(&src_path)?;
+            atomic_write_string(&dst_path, &content).map_err(|err| {
+                io::Error::other(format!("原子写入 {} 失败：{err}", dst_path.display()))
+            })?;
             written += 1;
         }
     }

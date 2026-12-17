@@ -37,7 +37,7 @@
 
 ## 二、统一流水线
 
-`RegionSave` 提供四个入口：
+`RegionSave` 提供以下常用入口：
 
 1. `validate() -> Vec<ValidationReport>`：按地区内置基地顺序对每座基地运行 `factory_validate`。
 2. `inspect() -> Vec<(BaseGrid, ValidationReport)>`：二维占用网格与报告。

@@ -58,6 +58,7 @@ export function SavesPage() {
   const savesLoading = useGameStore((s) => s.savesLoading);
   const savesError = useGameStore((s) => s.savesError);
   const saveDetails = useGameStore((s) => s.saveDetails);
+  const saveDetailErrors = useGameStore((s) => s.saveDetailErrors);
   const actionBusy = useGameStore((s) => s.actionBusy);
   const actionError = useGameStore((s) => s.actionError);
 
@@ -392,9 +393,28 @@ export function SavesPage() {
                     <span>存档文件已损坏，无法读取。</span>
                   </div>
                 ) : !selectedDetail ? (
-                  <div className="p-6 text-xs text-muted-foreground">
-                    读取保存记录中…
-                  </div>
+                  saveDetailErrors[selectedSlot.id] ? (
+                    <div
+                      role="alert"
+                      className="flex items-center justify-between gap-3 p-6 text-xs text-destructive"
+                    >
+                      <span className="min-w-0 break-words">
+                        读取保存记录失败：{saveDetailErrors[selectedSlot.id]}
+                      </span>
+                      <Button
+                        size="default"
+                        variant="outline"
+                        className="shrink-0"
+                        onClick={() => void loadSaveDetail(selectedSlot.id)}
+                      >
+                        重试
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="p-6 text-xs text-muted-foreground">
+                      读取保存记录中…
+                    </div>
+                  )
                 ) : selectedDetail.snapshots.length === 0 ? (
                   <div className="p-6 text-xs text-muted-foreground">
                     暂无保存记录。

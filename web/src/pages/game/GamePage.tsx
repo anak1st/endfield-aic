@@ -73,6 +73,7 @@ export function GamePage() {
 
   // 切换存档、地区或基地后，旧的选中对象不再代表当前画布
   useEffect(() => {
+    setHover(null);
     setInspected(null);
     setPicker(null);
   }, [session?.session_id, viewRegion, viewZone]);

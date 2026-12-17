@@ -17,7 +17,7 @@ use axum::extract::Request;
 use axum::http::{HeaderValue, Method, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use tokio::sync::Notify;
+use tokio::sync::{Notify, RwLock};
 use tower_http::compression::CompressionLayer;
 use tower_http::cors::{AllowHeaders, AllowOrigin, CorsLayer};
 use tower_http::services::{ServeDir, ServeFile};
@@ -35,6 +35,8 @@ pub struct AppState {
     pub game: GameRuntime,
     /// 可选的宿主退出信号：存在时允许通过接口结束宿主应用，并在保存会话后唤醒。
     quit_signal: Option<Arc<Notify>>,
+    /// 协调随包内置数据的覆盖恢复与读取，避免扫描蓝图时读到写入中的集合。
+    pub builtin_data_lock: RwLock<()>,
 }
 
 impl fmt::Debug for AppState {
@@ -62,6 +64,7 @@ impl AppState {
             bundled_dir,
             game,
             quit_signal: None,
+            builtin_data_lock: RwLock::new(()),
         }
     }
 

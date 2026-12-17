@@ -368,6 +368,42 @@ mod tests {
         );
     }
 
+    /// 等深时不能承诺 Push 必先于 Pull：同层仍按 `(是否路径段起步, 放置顺序)` 决胜。
+    #[test]
+    fn schedule_breaks_equal_depth_by_same_layer_order() {
+        let nodes = vec![
+            // 非汇流设备出口直接接这段传送带，Push 的决胜键是 (路径段起步=true, 20)。
+            make_node(
+                LogisticsNodeKind::BeltSegment,
+                20,
+                vec![Endpoint::DevicePort { device: 0, port: 0 }],
+                vec![],
+            ),
+            // 汇流器注册在 depth=1，按自身放置顺序 0 参与同层排序。
+            make_node(
+                LogisticsNodeKind::Converger,
+                0,
+                vec![Endpoint::DevicePort { device: 0, port: 1 }],
+                vec![],
+            ),
+        ];
+        let devices = vec![make_device(vec![Endpoint::Node(0), Endpoint::Node(1)])];
+
+        let (schedule, _) = build_transfer_schedule(&nodes, &devices);
+        let pull = schedule
+            .iter()
+            .position(|&action| action == TransferAction::ConvergerPull(1))
+            .expect("应包含汇流器 Pull");
+        let push = schedule
+            .iter()
+            .position(|&action| action == TransferAction::DevicePush(0))
+            .expect("应包含设备 Push");
+        assert!(
+            pull < push,
+            "等深时汇流器按放置顺序先于以路径段起步的设备 Push"
+        );
+    }
+
     /// 校验纯物流闭环能够确定性破环并生成回边补偿动作。
     #[test]
     fn schedule_breaks_pure_logistics_cycle_and_emits_followup() {
