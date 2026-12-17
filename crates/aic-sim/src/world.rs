@@ -172,6 +172,37 @@ impl SlotLimit {
             }),
         }
     }
+
+    /// 判断当前缓存能否为一批尚未入槽的物品各新增一个槽位。
+    ///
+    /// `new_items` 必须都是当前缓存中不存在的物品，且已按种类去重。
+    fn has_room_for_new(self, buffer: &ItemBuffer, new_items: &[ItemId]) -> bool {
+        match self {
+            Self::Shared(max_slots) => buffer.slots.len() + new_items.len() <= max_slots,
+            Self::Separate(_) => {
+                let new_solid = new_items
+                    .iter()
+                    .filter(|&&item| CATALOG.item(item).matter.is_solid())
+                    .count();
+                let new_fluid = new_items.len() - new_solid;
+                if let Some(&probe) = new_items
+                    .iter()
+                    .find(|&&item| CATALOG.item(item).matter.is_solid())
+                    && self.used_by(buffer, probe) + new_solid > self.limit_for(probe)
+                {
+                    return false;
+                }
+                if let Some(&probe) = new_items
+                    .iter()
+                    .find(|&&item| !CATALOG.item(item).matter.is_solid())
+                    && self.used_by(buffer, probe) + new_fluid > self.limit_for(probe)
+                {
+                    return false;
+                }
+                true
+            }
+        }
+    }
 }
 
 /// 紧凑多槽物品存储（零哈希查找热路径操作）。
@@ -200,7 +231,7 @@ impl ItemBuffer {
         if let Some(&(_, c)) = self.slots.iter().find(|(id, _)| *id == item) {
             c.saturating_add(amount) <= cap_per_item
         } else {
-            limit.used_by(self, item) < limit.limit_for(item) && amount <= cap_per_item
+            amount <= cap_per_item && limit.has_room_for_new(self, &[item])
         }
     }
 
@@ -232,28 +263,7 @@ impl ItemBuffer {
                 new_items.push(*item);
             }
         }
-        match limit {
-            SlotLimit::Shared(max_distinct) => self.slots.len() + new_items.len() <= max_distinct,
-            SlotLimit::Separate(counts) => {
-                let mut new_solid = 0usize;
-                let mut new_fluid = 0usize;
-                for item in new_items {
-                    if CATALOG.item(item).matter.is_solid() {
-                        new_solid += 1;
-                    } else {
-                        new_fluid += 1;
-                    }
-                }
-                let used_solid = self
-                    .slots
-                    .iter()
-                    .filter(|(id, _)| CATALOG.item(*id).matter.is_solid())
-                    .count();
-                let used_fluid = self.slots.len() - used_solid;
-                used_solid + new_solid <= usize::from(counts.solid)
-                    && used_fluid + new_fluid <= usize::from(counts.fluid)
-            }
-        }
+        limit.has_room_for_new(self, &new_items)
     }
 
     /// 按“每格最多堆叠 `cap_per_item`、槽位约束由 `limit` 给出、每种物品独占 1 格”尝试存入。

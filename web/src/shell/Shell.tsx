@@ -73,14 +73,14 @@ export function Shell() {
     };
   }, [connectGame, disconnectGame, refreshSaves, refreshCapabilities]);
 
-  // 退出游戏局后若 ESC 菜单仍开启，自动收口回到干净的开始界面
+  // 退出游戏局后若 ESC 菜单仍开启，关闭主菜单并回到开始界面
   useEffect(() => {
     if (!gameSession && menuOpen) {
       closeMenu();
     }
   }, [gameSession, menuOpen, closeMenu]);
 
-  // 路由变化时收口弹窗；离开主舞台时关闭主菜单（回到主舞台时保留由返回逻辑设定的菜单态）
+  // 路由变化时关闭弹窗；离开主舞台时关闭主菜单（回到主舞台时保留由返回逻辑设定的菜单态）
   useEffect(() => {
     closeEntity();
     if (location.pathname !== GAME_PATH) {

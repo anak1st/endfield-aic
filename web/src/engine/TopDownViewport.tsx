@@ -40,8 +40,6 @@ import {
 } from './layers/zoneLayer';
 import { createTween, easeOutCubic } from './tween';
 
-/* eslint-disable react-hooks/exhaustive-deps -- 命令式 Pixi 渲染器：相机与补间通过 ref 读写，effect 只应由显式指令触发，不能随渲染重建 */
-
 const DEG = Math.PI / 180;
 
 /** 视图旋转过渡时长（毫秒）。 */
@@ -296,6 +294,9 @@ export function TopDownViewport(props: BaseViewportProps) {
     let disposed = false;
     const app = new Application();
     const simItemsLayer = createSimItemsLayer();
+    // 补间实例由 ref 持有且不在生命周期内替换；初始化 effect 捕获一次供回调与清理共用。
+    const tween = tweenRef.current;
+    const cameraTween = cameraTweenRef.current;
 
     let dragging = false;
     let moved = false;
@@ -328,7 +329,7 @@ export function TopDownViewport(props: BaseViewportProps) {
           userMovedCameraRef.current = true;
         }
         if (dragStartCamera) {
-          cameraTweenRef.current.cancel();
+          cameraTween.cancel();
           applyCamera(panCamera(dragStartCamera, dx, dy), false);
         }
         return;
@@ -428,7 +429,7 @@ export function TopDownViewport(props: BaseViewportProps) {
       );
       if (Math.abs(nextScale - current.scale) < 1e-5) return;
 
-      cameraTweenRef.current.cancel();
+      cameraTween.cancel();
       applyCamera(
         zoomCameraAt(
           current,
@@ -520,8 +521,8 @@ export function TopDownViewport(props: BaseViewportProps) {
       // 单帧循环统一推进补间与 2Hz 仿真动态层，空闲时内部零开销提前返回
       app.ticker.add(() => {
         const now = performance.now();
-        tweenRef.current.update(now);
-        cameraTweenRef.current.update(now);
+        tween.update(now);
+        cameraTween.update(now);
 
         const p = propsRef.current;
         simItemsLayer.sync(
@@ -576,8 +577,8 @@ export function TopDownViewport(props: BaseViewportProps) {
 
     return () => {
       disposed = true;
-      tweenRef.current.cancel();
-      cameraTweenRef.current.cancel();
+      tween.cancel();
+      cameraTween.cancel();
       resizeObserver.disconnect();
       if (resizeFitTimerRef.current !== null) {
         window.clearTimeout(resizeFitTimerRef.current);
@@ -605,6 +606,8 @@ export function TopDownViewport(props: BaseViewportProps) {
       uprightTextsRef.current = [];
       cameraRef.current = null;
     };
+    // 相机操作函数每次渲染重建；初始化 effect 只运行一次，并通过 ref 读取最新状态。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // 2. 场景或图层开关变更时重绘静态图层与管道 / 端口层
@@ -655,6 +658,8 @@ export function TopDownViewport(props: BaseViewportProps) {
       return;
     }
     applyCameraCommand(cameraCommand);
+    // 相机操作函数每次渲染重建；此 effect 只响应外部指令变化。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cameraCommand]);
 
   // 5. 视图旋转：绕当前视图中心做 90° 步进过渡，结束后吸附到精确角度
@@ -703,6 +708,8 @@ export function TopDownViewport(props: BaseViewportProps) {
         }
       },
     });
+    // 相机操作函数每次渲染重建；此 effect 只响应视图旋转角度变化。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewRotation]);
 
   if (initError) {

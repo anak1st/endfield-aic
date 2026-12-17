@@ -14,6 +14,8 @@ use aic_data::{CATALOG, RegionId};
 use aic_sim::{RegionSave, ValidationReport};
 use serde::{Deserialize, Serialize};
 
+use crate::file_id::is_valid_file_id;
+
 /// 蓝图来源分类：严格区分只读内置蓝图与用户自建蓝图。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -89,15 +91,6 @@ pub struct BlueprintCache {
 }
 
 impl BlueprintCache {
-    /// 校验蓝图文件 ID 是否安全（仅允许 `1..=64` 位 ASCII 小写字母、数字、`-` 与 `_`）。
-    pub fn is_valid_id(id: &str) -> bool {
-        !id.is_empty()
-            && id.len() <= 64
-            && id
-                .bytes()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
-    }
-
     /// 扫描指定来源的扁平蓝图目录并返回列表摘要（单文件损坏隔离，按目录指纹缓存）。
     pub fn list_source(
         &self,
@@ -128,7 +121,7 @@ impl BlueprintCache {
             let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
                 continue;
             };
-            if !Self::is_valid_id(stem) {
+            if !is_valid_file_id(stem) {
                 continue;
             }
             match Blueprint::from_file(&path) {

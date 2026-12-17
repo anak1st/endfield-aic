@@ -5,7 +5,7 @@
 import { RotateCcw, X } from 'lucide-react';
 import { useMemo } from 'react';
 import { itemIconUrl } from '@/domain/catalog';
-import { ITEM_MAP, RECIPE_INDEX } from '@/domain/catalogData';
+import { ITEM_MAP, RECIPE_INDEX, REGIONS } from '@/domain/catalogData';
 import type { PlanResult } from '@/domain/planTypes';
 import { openEntity } from '@/store/entityNavStore';
 import { usePlanStore } from '@/store/planStore';
@@ -14,11 +14,6 @@ import { Button } from '@/ui/Button';
 import { ScrollArea } from '@/ui/ScrollArea';
 import { formatQuantity } from './analysis/format';
 import { TargetPicker } from './TargetPicker';
-
-const REGION_TABS = [
-  { id: 'wuling', label: '武陵' },
-  { id: 'valley_iv', label: '四号谷地' },
-] as const;
 
 interface PlanSidebarProps {
   plan: PlanResult | null;
@@ -67,16 +62,16 @@ export function PlanSidebar({ plan, onRegionChanged }: PlanSidebarProps) {
           <section className="p-3.5">
             <div className="flex items-center gap-2">
               <div className="grid h-7 flex-1 grid-cols-2 rounded-[2px] border border-border bg-muted p-0.5">
-                {REGION_TABS.map((rt) => {
-                  const active = region === rt.id;
+                {REGIONS.map((regionDef) => {
+                  const active = region === regionDef.id;
                   return (
                     <button
-                      key={rt.id}
+                      key={regionDef.id}
                       type="button"
                       aria-pressed={active}
                       onClick={() => {
                         onRegionChanged();
-                        setRegion(rt.id);
+                        setRegion(regionDef.id);
                       }}
                       className={`inline-flex h-full items-center justify-center rounded-[2px] text-xs font-medium transition-colors cursor-pointer ${
                         active
@@ -84,7 +79,7 @@ export function PlanSidebar({ plan, onRegionChanged }: PlanSidebarProps) {
                           : 'text-muted-foreground hover:text-foreground'
                       }`}
                     >
-                      {rt.label}
+                      {regionDef.name}
                     </button>
                   );
                 })}

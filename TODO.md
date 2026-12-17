@@ -70,10 +70,7 @@
 ### 命名、参数与可维护性
 
 - [ ] **中｜`CreateSaveParams` 把文件路径与流程开关混入领域参数**：`crates/aic-game/src/runtime.rs` 的 `builtin_blueprints_dir: PathBuf`、`load`、`paused` 分别属于存储适配、用例编排与会话启动选项，建议拆成种子来源对象与打开选项，避免非法组合 `paused=true,load=false`。
-- [ ] **低｜`SaveStore::is_valid_id` 与 `BlueprintCache::is_valid_id` 重复**：`crates/aic-game/src/saves/store.rs` 与 `library.rs` 规则相同；可提成共享文件 ID 校验。
-- [ ] **低｜多个高参数/魔法兜底函数难维护**：`crates/aic-sim/src/factory/validate.rs`（9 参）、`crates/aic-sim/src/compiler/devices.rs`（8 参并 `allow(too_many_arguments)`）、`crates/aic-sim/src/save/restore.rs`（7 参）应收上下文结构；`crates/aic-planner/src/formation.rs` 的缺输入回退到硬编码 `Xiranite` 应改为数据校验失败；`crates/aic-planner/src/resolver.rs` 的 600/32/0.5/1e12 常量缺用途说明。
-- [ ] **低｜容量判定与旋转公式重复**：`crates/aic-sim/src/world.rs` 手工重算槽位逻辑，已有 `SlotLimit::used_by`/`limit_for`；`crates/aic-blueprint/src/model/geometry.rs` 两段旋转公式并行，且与 `aic-sim` 的 `rotate_rect` 邻近重复。应各留一个来源。
-- [ ] **低｜前端遗留测试专用/过时 API 与注释**：`web/src/domain/simBuffer.ts` 的订阅/版本/格内查询在 `src` 中无消费者，注释仍称“供 React `useSyncExternalStore`/悬停遥测消费”；`web/src/domain/itemDisplay.ts` 仍描述已被八边形底托替换的“沿流向矩形朝向”；应删未用 API 或真正接入并更新注释。
-- [ ] **低｜前端仍有硬编码游戏静态数据**：`web/src/engine/layers/simItemsLayer.ts` 的流体颜色/分类色、`web/src/pages/plan/PlanSidebar.tsx` 的 `REGION_TABS` 不在 `aic-data` 单一来源内；建议导出展示元数据或复用地区列表，否则新增地区/物品会静默漏掉。
-- [ ] **低｜前端代码风格小项**：`web/src/engine/TopDownViewport.tsx` 的文件级 `eslint-disable react-hooks/exhaustive-deps` 范围过大；`web/src/store/gameStore.ts` 用解构加 `void` 去标签的写法累赘；`web/tests/canvasPresentation.test.ts` 的 `filled` helper 四个参数共用同一格，命名与参数语义仍可收口。
+- [ ] **低｜多个函数靠 `allow(clippy::too_many_arguments)` 压告警**：`aic-sim` 的 `compile_device` / `compile_device_behavior` / `base_compile` / `compile_logistics_fitting` / `push_single_cell_node` / `validate_path_layer` / `fill_checked_buffer` 等 7 处，以及 `aic-planner/src/graph.rs` 的 3 个递归构建函数；应优先为共享上下文（编译、树构建、恢复缓冲区）建模。另有 `formation.rs` 的缺输入回退到硬编码 `Xiranite` 应改为数据校验失败，`resolver.rs` 的 600/32/0.5/1e12 常量缺用途说明。
+- [ ] **低｜前端仍有硬编码的物品展示色**：`web/src/engine/layers/simItemsLayer.ts` 的 `FLUID_ITEM_COLORS` / `CATEGORY_DOT_COLORS` 不在 `aic-data` 单一来源内；建议导出展示元数据，否则新增物品不会自动获得约定颜色。
+- [ ] **低｜注释详略与语气尚未统一**：同目录中仍并存冗长步骤说明与极简组件；本轮已去掉部分“不再 / 收口 / 口径”等过程措辞与旧实现对比，但后续改到相关文件时应按“模块头说明职责、公共项说明不变量、函数内只注非显然步骤”补齐，不强行统一点数。
 - [ ] **低｜测试存在时序假设与组件覆盖缺口**：`aic-game` 的部分运行时测试用真实 `sleep`/超时断言“仍在等待”；前端 Vitest 运行在 `node` 环境，没有组件交互测试，Select 键盘行为与原生关窗保存仍未自动化覆盖。另见第三节的失败路径与并发测试缺口。

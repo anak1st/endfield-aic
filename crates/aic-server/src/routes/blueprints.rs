@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use aic_blueprint::Blueprint;
 use aic_game::{
-    BlueprintCache, BlueprintSource, BlueprintSummary, current_unix_ms, validate_against_intended,
+    BlueprintSource, BlueprintSummary, current_unix_ms, is_valid_file_id, validate_against_intended,
 };
 use aic_sim::{BaseFactory, ValidationReport, atomic_write_string};
 use axum::Json;
@@ -103,7 +103,7 @@ pub async fn get_blueprint_detail(
 ) -> Result<Json<BlueprintDetailResponse>, ApiError> {
     let source = BlueprintSource::from_slug(&source_slug)
         .ok_or_else(|| ApiError::BadRequest(format!("未知蓝图来源：{source_slug}")))?;
-    if !BlueprintCache::is_valid_id(&id) {
+    if !is_valid_file_id(&id) {
         return Err(ApiError::BadRequest(format!("非法的蓝图标识：{id}")));
     }
 
@@ -167,7 +167,7 @@ pub async fn save_user_blueprint(
 
     let requested_id = match req.id {
         Some(raw) => {
-            if !BlueprintCache::is_valid_id(&raw) {
+            if !is_valid_file_id(&raw) {
                 return Err(ApiError::BadRequest(format!("非法的蓝图标识：{raw}")));
             }
             Some(raw)
@@ -234,7 +234,7 @@ pub async fn delete_user_blueprint(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
 ) -> Result<Json<DeleteBlueprintResponse>, ApiError> {
-    if !BlueprintCache::is_valid_id(&id) {
+    if !is_valid_file_id(&id) {
         return Err(ApiError::BadRequest(format!("非法的蓝图标识：{id}")));
     }
     let id_bg = id.clone();

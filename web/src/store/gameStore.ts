@@ -709,15 +709,11 @@ export const useGameStore = create<GameState>((set, get) => {
           return;
         }
         case 'snapshot': {
-          const { type: droppedType, ...snapshot } = msg;
-          void droppedType;
-          applySnapshot(snapshot, true);
+          applySnapshot(msg, true);
           return;
         }
         case 'frame': {
-          const { type: droppedType, ...frame } = msg;
-          void droppedType;
-          const simFrame: SimFrame = frame;
+          const simFrame: SimFrame = msg;
           const current = get().session;
           if (
             !current ||

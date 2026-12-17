@@ -5,7 +5,7 @@
 use crate::items::ItemId;
 use crate::recipes::{PriorityRule, RecipeId};
 
-/// 内置默认配方优先级链（顺序由高到低；默认图严格无无效倒车环，由单元测试强制守卫）。
+/// 内置默认配方优先级链（顺序由高到低；默认图不允许无效的逆向循环，由单元测试校验）。
 pub const DEFAULT_PRIORITIES: &[PriorityRule] = &[
     // ==================== 源头流体/气体：仅直采，不自动走逆向相态倒车 ====================
     PriorityRule {

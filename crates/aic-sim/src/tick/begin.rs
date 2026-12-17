@@ -361,7 +361,7 @@ fn advance_and_settle_devices(world: &mut SimWorld, meter: Meter) {
 
 /// 反应池通用复数配方阻塞自动清槽机制（输出阻塞通道数达阈值时清空共享缓冲槽）。
 ///
-/// 清槽统计口径：
+/// 清槽统计规则：
 /// - 配方自身产物在产出时已被记为 `produced`，清槽不重复扣为原料消耗；
 /// - 通过传送带送入共享槽的非配方固态物品被清槽后计入 `consumed`，准确反映净消耗。
 fn apply_reactor_blockage_auto_clear(world: &mut SimWorld, meter: Meter) {

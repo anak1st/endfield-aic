@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use aic_data::{BuildingId, CATALOG};
-use aic_sim::factory::{PathSegment, rotate_footprint, rotate_point};
+use aic_sim::factory::{PathSegment, rotate_footprint, rotate_point, rotate_rect};
 
 use super::{Blueprint, BlueprintBounds, BlueprintBuilding, Placement};
 use crate::error::BlueprintError;
@@ -133,14 +133,7 @@ impl Blueprint {
                     u16::from(def.height),
                     item.placement.rot,
                 );
-                let [x, y] = item.placement.pos;
-                let (nx, ny) = match rot {
-                    0 => (x, y),
-                    90 => (bh - (y + fh), x),
-                    180 => (bw - (x + fw), bh - (y + fh)),
-                    270 => (y, bw - (x + fw)),
-                    _ => unreachable!("rot 已提前校验"),
-                };
+                let [nx, ny] = rotate_anchor(item.placement.pos, fw, fh, bw, bh, rot);
                 placed.placement.pos = [nx, ny];
                 placed.placement.rot = (item.placement.rot + rot) % 360;
                 placed
@@ -164,14 +157,7 @@ impl Blueprint {
         if let Some(core) = &mut requirements.core {
             let def = CATALOG.building(core.kind);
             let (fw, fh) = rotate_footprint(u16::from(def.width), u16::from(def.height), core.rot);
-            let [x, y] = core.pos;
-            let (nx, ny) = match rot {
-                0 => (x, y),
-                90 => (bh - (y + fh), x),
-                180 => (bw - (x + fw), bh - (y + fh)),
-                270 => (y, bw - (x + fw)),
-                _ => unreachable!("rot 已提前校验"),
-            };
+            let [nx, ny] = rotate_anchor(core.pos, fw, fh, bw, bh, rot);
             core.pos = [nx, ny];
             core.rot = (core.rot + rot) % 360;
         }
@@ -196,6 +182,23 @@ impl Blueprint {
         }
         counts
     }
+}
+
+/// 将建筑左上角按蓝图包围盒尺寸旋转，返回旋转后的左上角。
+fn rotate_anchor(pos: [u16; 2], fw: u16, fh: u16, bw: u16, bh: u16, rot: u16) -> [u16; 2] {
+    let (x, y, _, _) = rotate_rect(
+        i32::from(pos[0]),
+        i32::from(pos[1]),
+        i32::from(fw),
+        i32::from(fh),
+        i32::from(bw),
+        i32::from(bh),
+        rot,
+    );
+    [
+        u16::try_from(x).expect("旋转后的蓝图横坐标必须在 u16 范围内"),
+        u16::try_from(y).expect("旋转后的蓝图纵坐标必须在 u16 范围内"),
+    ]
 }
 
 /// 将路径段拐点坐标统一减去 `(dx, dy)` 偏移。

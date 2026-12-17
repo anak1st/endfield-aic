@@ -7,12 +7,14 @@
 //! - `library`：扁平蓝图目录指纹缓存、单图隔离摘要与蓝图开局装配；
 //! - `runtime`：单一所有者任务独占会话、存档与连接状态，HTTP 与 WebSocket 均只通过命令句柄访问。
 
+mod file_id;
 pub mod history;
 pub mod library;
 pub mod runtime;
 pub mod saves;
 pub mod session;
 
+pub use file_id::is_valid_file_id;
 pub use history::{
     BUCKETS_1H_CAP, BUCKETS_1M_CAP, BUCKETS_12H_CAP, HISTORY_FORMAT_VERSION, HistoryBucket,
     HistoryTracker, PendingRollup, RegionHistory,

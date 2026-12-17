@@ -11,10 +11,7 @@ import type {
 } from '@/domain/gameTypes';
 import {
   clearSimFrameBuffer,
-  findCellItemsAt,
-  getSimFrameBufferVersion,
   simFrameBuffer,
-  subscribeSimFrameBuffer,
 } from '@/domain/simBuffer';
 import { DEFAULT_LAYERS } from '@/domain/layers';
 import { formatWorldClock, useGameStore } from '@/store/gameStore';
@@ -137,9 +134,7 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
 
   it('收到 snapshot 与 frame 后正确展开画布布局并写入高频帧缓冲', () => {
     const store = useGameStore.getState();
-    const onBufferChange = vi.fn();
-    const unsubscribe = subscribeSimFrameBuffer(onBufferChange);
-    const v0 = getSimFrameBufferVersion();
+    const v0 = simFrameBuffer.version;
     store.applyServerMessage({ type: 'snapshot', ...makeSnapshot() });
 
     let state = useGameStore.getState();
@@ -149,9 +144,7 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
     expect(state.topology).not.toBeNull();
 
     store.applyServerMessage({ type: 'frame', ...makeFrame() });
-    expect(onBufferChange).toHaveBeenCalledTimes(1);
-    expect(getSimFrameBufferVersion()).toBe(v0 + 1);
-    unsubscribe();
+    expect(simFrameBuffer.version).toBe(v0 + 1);
     state = useGameStore.getState();
     expect(state.tick).toBe(24);
     expect(state.speed).toBe(2);
@@ -160,10 +153,13 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
     expect(state.inTransitCount).toBe(1);
 
     expect(simFrameBuffer.active).toBe(true);
-    const hits = findCellItemsAt('valley_iv', 'hub', 5, 6);
+    expect(simFrameBuffer.region).toBe('valley_iv');
+    expect(simFrameBuffer.zone).toBe('hub');
+    const hits = simFrameBuffer.cellItems.filter(
+      (item) => item.x === 5 && item.y === 6,
+    );
     expect(hits).toHaveLength(1);
     expect(hits[0].item_id).toBe('originium_ore');
-    expect(findCellItemsAt('wuling', 'city', 5, 6)).toHaveLength(0);
   });
 
   it('收到 idle 时清空会话与高频帧缓冲', () => {
@@ -414,7 +410,7 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
     store.applyServerMessage({ type: 'frame', ...makeFrame() });
     expect(simFrameBuffer.active).toBe(true);
     expect(useGameStore.getState().tick).toBe(24);
-    const version = getSimFrameBufferVersion();
+    const version = simFrameBuffer.version;
 
     store.applyServerMessage({
       type: 'frame',
@@ -425,7 +421,7 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
       ...makeFrame({ layout_rev: 2, tick: 100 }),
     });
     expect(useGameStore.getState().tick).toBe(24);
-    expect(getSimFrameBufferVersion()).toBe(version);
+    expect(simFrameBuffer.version).toBe(version);
 
     store.applyServerMessage({
       type: 'snapshot',

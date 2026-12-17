@@ -17,6 +17,7 @@ use aic_data::{CATALOG, RegionId};
 use aic_sim::{RegionSave, SAVE_FORMAT_VERSION, TICKS_PER_SEC, atomic_write_string};
 use serde::{Deserialize, Serialize};
 
+use crate::file_id::is_valid_file_id;
 use crate::history::{HISTORY_FORMAT_VERSION, RegionHistory};
 use crate::saves::model::{
     AUTO_SAVE_MAX_COUNT, GAME_SAVE_FORMAT_VERSION, GameSaveDetail, GameSaveSummary, LoadedSnapshot,
@@ -58,15 +59,6 @@ impl SaveStore {
         &self.dir
     }
 
-    /// 校验存档或快照标识是否安全（仅允许 `1..=64` 位 ASCII 小写字母、数字、`-` 与 `_`）。
-    pub fn is_valid_id(id: &str) -> bool {
-        !id.is_empty()
-            && id.len() <= 64
-            && id
-                .bytes()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
-    }
-
     /// 生成唯一的游戏存档槽标识。
     fn generate_save_id(&self) -> String {
         let ts = current_unix_ms();
@@ -83,7 +75,7 @@ impl SaveStore {
 
     /// 返回第一层存档目录路径。
     fn save_dir(&self, save_id: &str) -> Result<PathBuf, SaveStoreError> {
-        if !Self::is_valid_id(save_id) {
+        if !is_valid_file_id(save_id) {
             return Err(SaveStoreError::InvalidInput(format!(
                 "非法的存档标识：{save_id}"
             )));
@@ -94,7 +86,7 @@ impl SaveStore {
     /// 返回快照文件路径。
     fn snapshot_path(&self, save_id: &str, snapshot_id: &str) -> Result<PathBuf, SaveStoreError> {
         let root = self.save_dir(save_id)?;
-        if !Self::is_valid_id(snapshot_id) {
+        if !is_valid_file_id(snapshot_id) {
             return Err(SaveStoreError::InvalidInput(format!(
                 "非法的快照标识：{snapshot_id}"
             )));
@@ -122,7 +114,7 @@ impl SaveStore {
             let Some(name) = path.file_name().and_then(|s| s.to_str()) else {
                 continue;
             };
-            if name.starts_with('.') || !Self::is_valid_id(name) {
+            if name.starts_with('.') || !is_valid_file_id(name) {
                 continue;
             }
 
@@ -407,7 +399,7 @@ impl SaveStore {
                     "不支持的快照文件：{name}（当前格式要求 snapshots/<id>.json）"
                 )));
             };
-            if !path.is_file() || !Self::is_valid_id(stem) {
+            if !path.is_file() || !is_valid_file_id(stem) {
                 return Err(SaveStoreError::Storage(format!(
                     "快照文件命名不合法：{name}"
                 )));

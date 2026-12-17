@@ -2,7 +2,7 @@
 //!
 //! 目录结构：
 //! - 存档槽（归类）：`<save_id>/save.json`；
-//! - 一份实际存档：`<save_id>/snapshots/<snapshot_id>/`，下含 `snapshot.json`、`regions/<region>.json` 与 `history/<region>.json`；
+//! - 一份实际存档：`<save_id>/snapshots/<snapshot_id>.json`，内含元信息、全部地区存档与历史；
 //! - 最新一份按保存时间取。
 //!
 //! 完整性边界采用整档 fail-closed：任一快照元数据、地区清单或所声明的地区/历史文件缺失或损坏，均将整个存档判为损坏拒绝加载。

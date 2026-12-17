@@ -5,20 +5,11 @@ import {
   mixColorWithBlack,
   mixColorWithWhite,
 } from '../src/domain/itemColor';
-import {
-  beltFlowDirections,
-  itemExcludedCells,
-} from '../src/domain/itemDisplay';
+import { itemExcludedCells } from '../src/domain/itemDisplay';
 import { hitTestCandidates } from '../src/engine/interaction';
 
-function filled(values: Partial<Record<'ground' | 'belt' | 'pipeFit' | 'pipeSeg', number>>): Int32Array {
-  const arr = new Int32Array(1);
-  arr.fill(-1);
-  if (values.ground !== undefined) arr[0] = values.ground;
-  if (values.belt !== undefined) arr[0] = values.belt;
-  if (values.pipeFit !== undefined) arr[0] = values.pipeFit;
-  if (values.pipeSeg !== undefined) arr[0] = values.pipeSeg;
-  return arr;
+function cellLayer(index: number): Int32Array {
+  return Int32Array.of(index);
 }
 
 function candidateLayout(overrides: {
@@ -27,23 +18,23 @@ function candidateLayout(overrides: {
   pipeFit?: Int32Array;
   pipeSeg?: Int32Array;
 }): ResolvedBaseLayout {
-  const empty = filled({});
+  const empty = () => Int32Array.of(-1);
   return {
     width: 1,
     height: 1,
-    groundBuildingAt: overrides.ground ?? empty,
-    groundBeltAt: overrides.belt ?? empty,
-    pipeFittingAt: overrides.pipeFit ?? empty,
-    pipeSegmentAt: overrides.pipeSeg ?? empty,
+    groundBuildingAt: overrides.ground ?? empty(),
+    groundBeltAt: overrides.belt ?? empty(),
+    pipeFittingAt: overrides.pipeFit ?? empty(),
+    pipeSegmentAt: overrides.pipeSeg ?? empty(),
   } as unknown as ResolvedBaseLayout;
 }
 
 describe('同格多对象命中测试', () => {
   it('同时列出高架层与地面层的可见对象', () => {
     const layout = candidateLayout({
-      ground: filled({ ground: 2 }),
-      belt: filled({ belt: 4 }),
-      pipeSeg: filled({ pipeSeg: 3 }),
+      ground: cellLayer(2),
+      belt: cellLayer(4),
+      pipeSeg: cellLayer(3),
     });
     const hit = hitTestCandidates(layout, {
       ground: true,
@@ -63,8 +54,8 @@ describe('同格多对象命中测试', () => {
 
   it('只返回当前可见图层的对象并排除重复格越界', () => {
     const layout = candidateLayout({
-      ground: filled({ ground: 2 }),
-      pipeSeg: filled({ pipeSeg: 3 }),
+      ground: cellLayer(2),
+      pipeSeg: cellLayer(3),
     });
     const layers = {
       ground: true,
@@ -104,28 +95,6 @@ describe('传送带物品显示辅助', () => {
     ]);
   });
 
-  it('按传送带出料方向建立格映射且首段优先', () => {
-    const layout = {
-      belts: [
-        {
-          cells: [
-            { x: 0, y: 0, dirOut: 'east' },
-            { x: 1, y: 0, dirOut: 'east' },
-          ],
-        },
-        {
-          cells: [
-            { x: 1, y: 0, dirOut: 'south' },
-            { x: 1, y: 1, dirOut: 'south' },
-          ],
-        },
-      ],
-    } as unknown as ResolvedBaseLayout;
-    const directions = beltFlowDirections(layout);
-    expect(directions.get('0,0')).toBe('east');
-    expect(directions.get('1,0')).toBe('east');
-    expect(directions.get('1,1')).toBe('south');
-  });
 });
 
 describe('物品图标采样色', () => {
