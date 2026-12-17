@@ -74,7 +74,7 @@
 ### 1. 应用进入与游戏开始
 
 1. `Shell` 挂载 → `useGameStore.connect()` + `refreshSaves()`（GET `/api/saves`）。
-2. 无活跃会话时 `GamePage` 渲染 `GameStartScreen`：有最近存档可「继续游戏」；「开始新游戏」打开 `NewGameDialog`。
+2. 无活跃会话时 `GamePage` 渲染 `GameStartScreen`：「继续游戏」始终占位，有最近有效存档时可点击，读取中或没有存档时置灰禁用并显示原因；「开始新游戏」打开 `NewGameDialog`。
 3. `NewGameDialog` 收集存档名以及两个地区各自的开局方式（`blueprint` / `blank`），提交 `createAndOpenSave`：
    - POST `/api/saves`（`load: true`，同时带 `region_seeds`、`paused:false`）。
    - 后端建初始快照、加载会话并返回 `SessionSnapshot`。

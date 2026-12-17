@@ -57,6 +57,7 @@ export function GameStartScreen() {
   const enterFromGame = useOverlayStore((s) => s.enterFromGame);
 
   const saves = useGameStore((s) => s.saves);
+  const savesLoading = useGameStore((s) => s.savesLoading);
   const actionBusy = useGameStore((s) => s.actionBusy);
   const actionError = useGameStore((s) => s.actionError);
 
@@ -124,39 +125,79 @@ export function GameStartScreen() {
 
           {/* 左侧主菜单按钮列：所有条目之间严格统一 gap-2.5 */}
           <div className="flex w-full max-w-[460px] flex-col gap-2.5">
-            {latestSave && (
-              <button
-                type="button"
-                disabled={actionBusy}
-                onClick={() => void openSave(latestSave.id)}
-                className="group relative flex w-full items-center justify-between gap-4 border border-foreground bg-foreground px-5 py-4 text-left text-background transition-colors hover:bg-foreground/92 disabled:opacity-55 cursor-pointer"
-              >
-                <span className="absolute inset-y-0 left-0 w-1 bg-signal" />
-                <div className="flex min-w-0 items-center gap-3.5">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center bg-signal text-foreground">
-                    <Play className="h-4.5 w-4.5 fill-current" />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold tracking-wide">
-                      继续游戏
-                    </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 font-mono text-2xs text-background/75">
-                      <span className="truncate">{latestSave.name}</span>
-                      {latestSave.updated_at_ms > 0 && (
-                        <>
-                          <span>·</span>
-                          <span>{formatSavedTime(latestSave.updated_at_ms)}</span>
-                        </>
-                      )}
-                    </div>
+            <button
+              type="button"
+              disabled={!latestSave || actionBusy}
+              onClick={() => {
+                if (latestSave) void openSave(latestSave.id);
+              }}
+              className={cn(
+                'group relative flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors',
+                latestSave
+                  ? 'border border-foreground bg-foreground text-background hover:border-signal hover:bg-foreground/88 disabled:cursor-not-allowed disabled:opacity-55 cursor-pointer'
+                  : 'border border-border bg-card text-muted-foreground cursor-not-allowed',
+              )}
+            >
+              <span
+                className={cn(
+                  'absolute inset-y-0 left-0 w-1',
+                  latestSave ? 'bg-signal' : 'bg-transparent',
+                )}
+              />
+              <div className="flex min-w-0 items-center gap-3.5">
+                <span
+                  className={cn(
+                    'flex h-10 w-10 shrink-0 items-center justify-center',
+                    latestSave
+                      ? 'bg-signal text-foreground'
+                      : 'border border-border bg-background text-muted-foreground',
+                  )}
+                >
+                  <Play className="h-4.5 w-4.5 fill-current" />
+                </span>
+                <div className="min-w-0">
+                  <div
+                    className={cn(
+                      'text-sm font-semibold tracking-wide',
+                      !latestSave && 'text-muted-foreground',
+                    )}
+                  >
+                    继续游戏
+                  </div>
+                  <div
+                    className={cn(
+                      'mt-0.5 flex flex-wrap items-center gap-x-2 font-mono text-2xs',
+                      latestSave ? 'text-background/75' : 'text-muted-foreground/70',
+                    )}
+                  >
+                    {latestSave ? (
+                      <>
+                        <span className="truncate">{latestSave.name}</span>
+                        {latestSave.updated_at_ms > 0 && (
+                          <>
+                            <span>·</span>
+                            <span>{formatSavedTime(latestSave.updated_at_ms)}</span>
+                          </>
+                        )}
+                      </>
+                    ) : (
+                      <span>{savesLoading ? '正在读取存档…' : '暂无可用存档'}</span>
+                    )}
                   </div>
                 </div>
-                <span className="font-mono inline-flex shrink-0 items-center gap-1 text-3xs tracking-[0.16em] text-background/70 transition-colors group-hover:text-signal">
-                  <span>CONTINUE</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" />
-                </span>
-              </button>
-            )}
+              </div>
+              <span
+                className={cn(
+                  'font-mono inline-flex shrink-0 items-center gap-1 text-3xs tracking-[0.16em] transition-colors',
+                  latestSave
+                    ? 'text-background/70 group-hover:text-signal'
+                    : 'text-muted-foreground/60',
+                )}
+              >
+                <span>CONTINUE</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </span>
+            </button>
 
             {/* 开始新游戏 */}
             <button
