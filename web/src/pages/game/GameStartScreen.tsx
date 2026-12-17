@@ -63,10 +63,12 @@ export function GameStartScreen() {
   const openSave = useGameStore((s) => s.openSave);
   const createAndOpenSave = useGameStore((s) => s.createAndOpenSave);
   const quitApp = useGameStore((s) => s.quitApp);
+  const canQuitApp = useGameStore((s) => s.canQuitApp);
   const clearActionError = useGameStore((s) => s.clearActionError);
 
   const [newGameOpen, setNewGameOpen] = useState(false);
 
+  const quitAvailable = canQuitApp === true && !actionBusy;
   const healthySaves = saves.filter((s) => s.valid);
   const latestSave = healthySaves[0] ?? null;
 
@@ -262,20 +264,48 @@ export function GameStartScreen() {
             {/* 结束游戏 */}
             <button
               type="button"
-              disabled={actionBusy}
+              disabled={!quitAvailable}
               onClick={() => void quitApp()}
-              className="group relative flex w-full items-center justify-between gap-4 border border-border bg-card px-5 py-3.5 text-left transition-colors hover:border-destructive/70 disabled:opacity-55 cursor-pointer"
+              className={cn(
+                'group relative flex w-full items-center justify-between gap-4 border border-border bg-card px-5 py-3.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45',
+                quitAvailable && 'cursor-pointer hover:border-destructive/70',
+              )}
             >
-              <span className="absolute inset-y-0 left-0 w-[3px] bg-transparent transition-colors group-hover:bg-destructive" />
+              <span
+                className={cn(
+                  'absolute inset-y-0 left-0 w-[3px] bg-transparent transition-colors',
+                  quitAvailable && 'group-hover:bg-destructive',
+                )}
+              />
               <div className="flex items-center gap-3.5">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-border bg-background text-muted-foreground transition-colors group-hover:border-destructive/40 group-hover:text-destructive">
+                <span
+                  className={cn(
+                    'flex h-9 w-9 shrink-0 items-center justify-center border border-border bg-background text-muted-foreground transition-colors',
+                    quitAvailable &&
+                      'group-hover:border-destructive/40 group-hover:text-destructive',
+                  )}
+                >
                   <Power className="h-4 w-4" />
                 </span>
-                <span className="text-sm font-semibold text-foreground transition-colors group-hover:text-destructive">
+                <span
+                  className={cn(
+                    'text-sm font-semibold transition-colors',
+                    quitAvailable
+                      ? 'text-foreground group-hover:text-destructive'
+                      : 'text-muted-foreground',
+                  )}
+                >
                   结束游戏
                 </span>
               </div>
-              <span className="font-mono shrink-0 text-3xs tracking-[0.16em] text-muted-foreground/70 transition-colors group-hover:text-destructive">
+              <span
+                className={cn(
+                  'font-mono shrink-0 text-3xs tracking-[0.16em] transition-colors',
+                  quitAvailable
+                    ? 'text-muted-foreground/70 group-hover:text-destructive'
+                    : 'text-muted-foreground/45',
+                )}
+              >
                 QUIT
               </span>
             </button>

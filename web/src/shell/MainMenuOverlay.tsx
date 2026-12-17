@@ -43,6 +43,7 @@ import { useGameStore } from '@/store/gameStore';
 import { useOverlayStore } from '@/store/overlayStore';
 import { PageHeader } from '@/ui/PageHeader';
 import { Button } from '@/ui/Button';
+import { cn } from '@/ui/cn';
 import { Z_LAYER } from '@/ui/layers';
 
 /** 图鉴磁贴中段展示的代表性设备与物品图标。 */
@@ -68,6 +69,9 @@ export function MainMenuOverlay() {
   const clearActionError = useGameStore((s) => s.clearActionError);
   const exitSession = useGameStore((s) => s.exitSession);
   const quitApp = useGameStore((s) => s.quitApp);
+  const canQuitApp = useGameStore((s) => s.canQuitApp);
+
+  const quitAvailable = canQuitApp === true && !actionBusy;
 
   const loading = useBlueprintStore((s) => s.listLoading);
   const listError = useBlueprintStore((s) => s.listError);
@@ -397,21 +401,50 @@ export function MainMenuOverlay() {
 
                 <button
                   type="button"
-                  disabled={actionBusy}
+                  disabled={!quitAvailable}
                   onClick={() => openConfirm('quit_app')}
                   style={tileDelay(185)}
-                  className="aic-tile-in group relative col-span-12 flex items-center justify-between gap-3 border border-border bg-card px-5 py-3.5 text-left transition-colors hover:border-destructive/70 focus-visible:outline-none focus-visible:border-destructive disabled:opacity-55 md:col-span-4 cursor-pointer"
+                  className={cn(
+                    'aic-tile-in group relative col-span-12 flex items-center justify-between gap-3 border border-border bg-card px-5 py-3.5 text-left transition-colors focus-visible:border-destructive focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 md:col-span-4',
+                    quitAvailable &&
+                      'cursor-pointer hover:border-destructive/70',
+                  )}
                 >
-                  <span className="absolute inset-y-0 left-0 w-[3px] bg-transparent transition-colors group-hover:bg-destructive" />
+                  <span
+                    className={cn(
+                      'absolute inset-y-0 left-0 w-[3px] bg-transparent transition-colors',
+                      quitAvailable && 'group-hover:bg-destructive',
+                    )}
+                  />
                   <div className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-border bg-background text-muted-foreground transition-colors group-hover:border-destructive/40 group-hover:text-destructive">
+                    <span
+                      className={cn(
+                        'flex h-9 w-9 shrink-0 items-center justify-center border border-border bg-background text-muted-foreground transition-colors',
+                        quitAvailable &&
+                          'group-hover:border-destructive/40 group-hover:text-destructive',
+                      )}
+                    >
                       <Power className="h-4 w-4" />
                     </span>
-                    <span className="truncate text-xs font-semibold text-foreground transition-colors group-hover:text-destructive">
+                    <span
+                      className={cn(
+                        'truncate text-xs font-semibold transition-colors',
+                        quitAvailable
+                          ? 'text-foreground group-hover:text-destructive'
+                          : 'text-muted-foreground',
+                      )}
+                    >
                       结束游戏
                     </span>
                   </div>
-                  <span className="font-mono shrink-0 text-3xs tracking-[0.16em] text-muted-foreground/70 transition-colors group-hover:text-destructive">
+                  <span
+                    className={cn(
+                      'font-mono shrink-0 text-3xs tracking-[0.16em] transition-colors',
+                      quitAvailable
+                        ? 'text-muted-foreground/70 group-hover:text-destructive'
+                        : 'text-muted-foreground/45',
+                    )}
+                  >
                     QUIT
                   </span>
                 </button>

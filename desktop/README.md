@@ -1,9 +1,9 @@
 # Endfield AIC Desktop（独立交付壳）
 
-`desktop/` 是独立于主 Rust 工作区的最终桌面交付壳（基于 Tauri 2），将 **进程内 `aic-server` + `web/dist` 前端 + 随附 `aic-cli` / `aic-server` 独立可执行文件** 封装为单安装包产品。
+`desktop/` 是独立于主 Rust 工作区的最终桌面交付壳（基于 Tauri 2），将 **随包 `aic-server` 子进程 + `web/dist` 前端 + `aic-cli` / `aic-server` 可执行文件** 封装为单安装包产品。
 
 - **隔离边界**：根目录 `Cargo.toml` 已通过 `exclude = ["desktop"]` 隔离，主仓库 `cargo test --workspace` 与 `cargo clippy --workspace` 不受平台系统库依赖影响；日常前端开发与测试仍在浏览器中进行（`just server` + `just web`）。
-- **零双轨前端**：启动时在进程内绑定 `127.0.0.1:0` 随机空闲端口运行 `aic-server` 并托管静态前端，窗口直接加载该回环地址，与浏览器版共用 100% 同一套 `/api/*` HTTP 与 `/api/session/ws` WebSocket 接口。
+- **零双轨前端**：启动时以子进程方式拉起同目录随包的 `aic-server`（随机空闲端口）并托管静态前端，窗口直接加载该回环地址，与浏览器版共用 100% 同一套 `/api/*` HTTP 与 `/api/session/ws` WebSocket 接口。
 
 ---
 
@@ -37,7 +37,7 @@ just desktop-dev
 just desktop-build
 ```
 
-> 说明：`desktop/package.json` 仅负责调用 `tauri dev` / `tauri build`，`desktop/scripts/stage-bin.mjs` 仅负责跨平台搬运已编译好的 Release 二进制至 `desktop/bin/`，完整跨子包构建顺序统一由仓库根目录 `justfile` 编排。`desktop-dev` 与 `desktop-build` 均复用 `rust-build` 的 Release 可执行文件和 `web-build` 的生产产物，不会混用 debug 与 release。
+> 说明：`desktop/package.json` 仅负责调用 `tauri dev` / `tauri build`，`desktop/scripts/stage-bin.mjs` 仅负责跨平台搬运已编译好的 Release 二进制至 `desktop/bin/`，完整跨子包构建顺序统一由仓库根目录 `justfile` 编排。`desktop-dev` 与 `desktop-build` 均复用 `rust-build` 的 Release 可执行文件和 `web-build` 的生产产物，不会混用 debug 与 release。桌面壳不链接 `aic-server` 库，运行时通过 `current_exe()` 同目录找到随包 `aic-server` 并管理其生命周期；纯前端浏览器模式禁止结束应用，只有桌面宿主模式（服务启动带 `--exit-on-quit`）才启用“结束游戏”。
 
 ### 3. 各平台产物位置与安装方法
 
@@ -57,15 +57,26 @@ just desktop-build
 
 ### 1. 可读写数据目录 `data_dir`（所有蓝图与后续持久化数据统一读写此处）
 
-- **打包安装运行**：默认使用各平台标准应用数据目录；每次启动时直接将随安装包携带的默认数据覆盖写入对应目录（例如 `blueprints/builtin/`，不做差异比对）。内置蓝图保持只读，用户自建蓝图放在 `blueprints/user/`（不随覆盖变动）；运行期间如需重新同步随包数据，可在「设置 → 本地数据与内置资源」中点击「恢复随包默认数据」；
-- **开发源码运行**（`just desktop-dev`）：默认直接使用仓库根目录；
-- **自定义覆写**：支持通过环境变量 `AIC_DATA_DIR` 指定任意可读写目录。
+`just server` 与桌面端各入口的 `data_dir` 实际结果如下：
 
-| 平台 | 默认 `data_dir` 位置（安装态） |
+| 入口 | `data_dir` | 随包内置蓝图启动覆盖 |
+| :--- | :--- | :--- |
+| `just server`（配 `just web` 浏览器） | 仓库根目录（`--data-dir` 默认 `.`；可用 `--data-dir` 显式改） | 不传 `--bundled-dir`，不覆盖 |
+| `just desktop-dev` | 仓库根目录（`tauri::is_dev()` 为真） | 不传 `--bundled-dir`，不覆盖 |
+| `just desktop-build` 产物直接运行（`desktop/target/release/endfield-aic-desktop`，或直接打开 bundle 内 `.app`） | 系统应用数据目录 | 传 `resource_dir`，启动时覆盖 `blueprints/builtin` |
+| `just desktop-build` 安装后运行 | 系统应用数据目录（与上一行相同） | 传安装包内 `resource_dir`，启动时覆盖 `blueprints/builtin` |
+
+- **系统应用数据目录**（安装态与打包产物直接运行共用，按标识符 `io.endfield.aic` 解析）：
+
+| 平台 | 默认 `data_dir` 位置 |
 | :--- | :--- |
 | **macOS** | `~/Library/Application Support/io.endfield.aic/` |
 | **Windows** | `%APPDATA%\io.endfield.aic\`（即 `C:\Users\<用户名>\AppData\Roaming\io.endfield.aic\`） |
 | **Linux** | `$XDG_DATA_HOME/io.endfield.aic/`（默认 `~/.local/share/io.endfield.aic/`） |
+
+- `just server` 与 `just desktop-dev` 共用仓库根，因此共享 `<repo>/saves` 与 `<repo>/blueprints/user`；打包产物与安装态使用系统应用数据目录，不共享仓库根数据。
+- 打包态每次启动都把随安装包携带的默认数据覆盖写入 `blueprints/builtin/`（不做差异比对）；用户自建蓝图放在 `blueprints/user/`、存档在 `saves/`，不随覆盖清理。运行期间如需重新同步随包数据，可在「设置 → 本地数据与内置资源」中点击「恢复随包默认数据」。
+- 桌面端各模式都支持通过环境变量 `AIC_DATA_DIR` 覆盖 `data_dir`；打包态覆盖后，启动同步仍写入自定义目录的 `blueprints/builtin/`。`just server` 不读取该环境变量，用 `--data-dir` 指定。
 
 ### 2. 随附 `aic-cli` 与 `aic-server` 路径
 

@@ -51,6 +51,7 @@ export function Shell() {
   const connectGame = useGameStore((s) => s.connect);
   const disconnectGame = useGameStore((s) => s.disconnect);
   const refreshSaves = useGameStore((s) => s.refreshSaves);
+  const refreshCapabilities = useGameStore((s) => s.refreshCapabilities);
   const relaunchApp = useGameStore((s) => s.relaunchApp);
 
   const overlayDepth = useEntityNavStore((s) => s.stack.length);
@@ -66,10 +67,11 @@ export function Shell() {
   useEffect(() => {
     connectGame();
     void refreshSaves();
+    void refreshCapabilities();
     return () => {
       disconnectGame();
     };
-  }, [connectGame, disconnectGame, refreshSaves]);
+  }, [connectGame, disconnectGame, refreshSaves, refreshCapabilities]);
 
   // 退出游戏局后若 ESC 菜单仍开启，自动收口回到干净的开始界面
   useEffect(() => {

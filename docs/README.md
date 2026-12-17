@@ -43,7 +43,7 @@
 | `aic-server` | 薄 HTTP + WebSocket 服务壳、源站校验、压缩、静态前端托管与 SPA 回退 | `aic-game`、`aic-planner`、`aic-sim`、`aic-blueprint` |
 | `aic-cli` | 薄 CLI：`data` / `plan` / `blueprint` / `sim` | `aic-data`、`aic-planner`、`aic-sim`、`aic-blueprint` |
 | `web` | React + Zustand + PixiJS + React Flow 前端：实时主舞台、存档、蓝图、图鉴、配方分析、设置 | 只通过 HTTP / WS 调后端 |
-| `desktop` | Tauri 2 独立交付壳：进程内启动 `aic-server`，绑定随机本机端口，随包带入内置蓝图与静态前端 | `aic-server` |
+| `desktop` | Tauri 2 独立交付壳：以子进程拉起随包 `aic-server`，绑定随机本机端口，随包带入内置蓝图与静态前端 | `aic-server` |
 
 ---
 

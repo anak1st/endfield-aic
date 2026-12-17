@@ -29,39 +29,47 @@ async fn health() -> Json<HealthResponse> {
     Json(HealthResponse { status: "ok" })
 }
 
+/// 宿主能力声明响应。
+#[derive(Debug, Serialize)]
+struct HostCapabilitiesResponse {
+    /// 当前服务是否允许结束宿主应用进程。
+    can_quit: bool,
+}
+
+/// `GET /api/app/capabilities`：声明前端能否在页面内结束整个应用。
+async fn app_capabilities(State(state): State<Arc<AppState>>) -> Json<HostCapabilitiesResponse> {
+    Json(HostCapabilitiesResponse {
+        can_quit: state.can_quit_app(),
+    })
+}
+
 /// 应用退出请求响应。
 #[derive(Debug, Serialize)]
 struct QuitAppResponse {
-    /// 是否由桌面宿主接管退出进程。
+    /// 宿主已接受退出请求（保存成功后才会返回）。
     closing: bool,
-    /// 运行模式标识（`desktop` 或 `web`）。
-    mode: &'static str,
 }
 
-/// `POST /api/app/quit`：优雅关闭活跃游戏会话，桌面端延迟触发进程退出。
+/// `POST /api/app/quit`：仅在宿主模式可用；先保存并关闭会话，再通知宿主优雅停机。
 async fn quit_app(State(state): State<Arc<AppState>>) -> Result<Json<QuitAppResponse>, ApiError> {
+    let Some(signal) = state.quit_signal() else {
+        return Err(ApiError::Forbidden(
+            "当前为纯前端浏览器模式，不能在页面内结束应用；请直接关闭页面".to_string(),
+        ));
+    };
     state.game.close_session().await?;
-    if let Some(handler) = state.on_quit.clone() {
-        tokio::spawn(async move {
-            tokio::time::sleep(Duration::from_millis(60)).await;
-            handler();
-        });
-        Ok(Json(QuitAppResponse {
-            closing: true,
-            mode: "desktop",
-        }))
-    } else {
-        Ok(Json(QuitAppResponse {
-            closing: false,
-            mode: "web",
-        }))
-    }
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(60)).await;
+        signal.notify_one();
+    });
+    Ok(Json(QuitAppResponse { closing: true }))
 }
 
 /// 组装全部 `/api/*` 路由表。
 pub fn api_router() -> Router<Arc<AppState>> {
     Router::new()
         .route("/health", get(health))
+        .route("/app/capabilities", get(app_capabilities))
         .route("/app/quit", post(quit_app))
         .route("/blueprints", get(blueprints::list_blueprints))
         .route("/blueprints/user", post(blueprints::save_user_blueprint))

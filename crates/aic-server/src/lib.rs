@@ -17,6 +17,7 @@ use axum::extract::Request;
 use axum::http::{HeaderValue, Method, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
+use tokio::sync::Notify;
 use tower_http::compression::CompressionLayer;
 use tower_http::cors::{AllowHeaders, AllowOrigin, CorsLayer};
 use tower_http::services::{ServeDir, ServeFile};
@@ -32,8 +33,8 @@ pub struct AppState {
     pub bundled_dir: Option<PathBuf>,
     /// 单人游戏运行时门面（统一持有多存档、实时会话与蓝图缓存）。
     pub game: GameRuntime,
-    /// 可选的桌面宿主退出回调（桌面端用于响应前端「结束游戏」退出进程）。
-    pub on_quit: Option<Arc<dyn Fn() + Send + Sync>>,
+    /// 可选的宿主退出信号：存在时允许通过接口结束宿主应用，并在保存会话后唤醒。
+    quit_signal: Option<Arc<Notify>>,
 }
 
 impl fmt::Debug for AppState {
@@ -42,7 +43,7 @@ impl fmt::Debug for AppState {
             .field("data_dir", &self.data_dir)
             .field("bundled_dir", &self.bundled_dir)
             .field("game", &self.game)
-            .field("has_quit_handler", &self.on_quit.is_some())
+            .field("can_quit_app", &self.can_quit_app())
             .finish()
     }
 }
@@ -60,14 +61,24 @@ impl AppState {
             data_dir,
             bundled_dir,
             game,
-            on_quit: None,
+            quit_signal: None,
         }
     }
 
-    /// 绑定宿主退出回调（如 Tauri 桌面端调用 `app_handle.exit(0)`）。
-    pub fn with_quit_handler(mut self, handler: impl Fn() + Send + Sync + 'static) -> Self {
-        self.on_quit = Some(Arc::new(handler));
+    /// 绑定宿主退出信号；绑定后本进程才允许响应「结束游戏」请求。
+    pub fn with_quit_signal(mut self, signal: Arc<Notify>) -> Self {
+        self.quit_signal = Some(signal);
         self
+    }
+
+    /// 当前服务是否允许结束宿主应用（纯前端浏览器模式为 `false`）。
+    pub fn can_quit_app(&self) -> bool {
+        self.quit_signal.is_some()
+    }
+
+    /// 获取宿主退出信号；仅在允许结束应用的模式下存在。
+    pub fn quit_signal(&self) -> Option<Arc<Notify>> {
+        self.quit_signal.clone()
     }
 
     /// 返回数据目录下的蓝图总目录路径。
@@ -198,10 +209,13 @@ pub fn build_router_with_web(state: AppState, web_dir: Option<PathBuf>) -> Route
 mod tests {
     use std::fs;
     use std::path::PathBuf;
+    use std::sync::Arc;
+    use std::time::Duration;
 
     use axum::body::{Body, to_bytes};
     use axum::http::{Request, StatusCode};
     use serde_json::Value;
+    use tokio::sync::Notify;
     use tower::ServiceExt;
 
     use super::{AppState, build_router, build_router_with_web};
@@ -217,6 +231,25 @@ mod tests {
         let resp = app
             .oneshot(
                 Request::builder()
+                    .uri(uri)
+                    .body(Body::empty())
+                    .expect("构造测试请求失败"),
+            )
+            .await
+            .expect("路由调度失败");
+        let status = resp.status();
+        let bytes = to_bytes(resp.into_body(), 16 * 1024 * 1024)
+            .await
+            .expect("读取响应体失败");
+        let json: Value = serde_json::from_slice(&bytes).expect("响应体应为合法 JSON");
+        (status, json)
+    }
+
+    async fn request_json(app: axum::Router, method: &str, uri: &str) -> (StatusCode, Value) {
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .method(method)
                     .uri(uri)
                     .body(Body::empty())
                     .expect("构造测试请求失败"),
@@ -289,6 +322,49 @@ mod tests {
                 .is_some_and(|msg| msg.contains("接口")),
             "未知接口应返回中文 JSON 错误体"
         );
+    }
+
+    #[tokio::test]
+    async fn pure_web_mode_declares_quit_unavailable_and_rejects_it() {
+        let app = build_router(AppState::new(workspace_root()));
+        let (status, capabilities) =
+            request_json(app.clone(), "GET", "/api/app/capabilities").await;
+        assert_eq!(status, StatusCode::OK, "能力接口应返回 200");
+        assert_eq!(
+            capabilities["can_quit"], false,
+            "纯前端模式应声明不能结束应用"
+        );
+
+        let (status, body) = request_json(app, "POST", "/api/app/quit").await;
+        assert_eq!(
+            status,
+            StatusCode::FORBIDDEN,
+            "纯前端模式直接请求退出接口应返回 403"
+        );
+        assert!(
+            body["error"]
+                .as_str()
+                .is_some_and(|msg| msg.contains("浏览器模式")),
+            "拒绝退出应给出纯前端模式的中文原因"
+        );
+    }
+
+    #[tokio::test]
+    async fn host_mode_declares_quit_available_and_notifies_after_response() {
+        let quit_signal = Arc::new(Notify::new());
+        let app =
+            build_router(AppState::new(workspace_root()).with_quit_signal(quit_signal.clone()));
+        let (status, capabilities) =
+            request_json(app.clone(), "GET", "/api/app/capabilities").await;
+        assert_eq!(status, StatusCode::OK, "能力接口应返回 200");
+        assert_eq!(capabilities["can_quit"], true, "宿主模式应声明允许退出");
+
+        let (status, body) = request_json(app, "POST", "/api/app/quit").await;
+        assert_eq!(status, StatusCode::OK, "宿主模式退出请求应返回 200");
+        assert_eq!(body["closing"], true, "应确认宿主已接管退出");
+        tokio::time::timeout(Duration::from_millis(500), quit_signal.notified())
+            .await
+            .expect("保存关闭会话后应唤醒宿主退出信号");
     }
 
     #[tokio::test]

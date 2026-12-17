@@ -82,7 +82,7 @@ aic-data ──▶ aic-sim ──▶ aic-blueprint ──▶ aic-game ──▶ 
 ### `web` 与 `desktop`
 
 - `web/` 只通过本机 HTTP 与 WebSocket 和 `aic-server` 通信。
-- `desktop/` 是 Tauri 2 壳：启动时在进程内绑定随机本机端口运行 `aic-server`，打开指向该地址的窗口，并随包携带静态前端和 Release 版 CLI/Server。
+- `desktop/` 是 Tauri 2 壳：启动时以子进程方式拉起随包的 `aic-server`（同目录可执行文件，随机本机端口），打开指向该地址的窗口，并随包携带静态前端和 Release 版 CLI/Server。
 
 ---
 
@@ -91,7 +91,7 @@ aic-data ──▶ aic-sim ──▶ aic-blueprint ──▶ aic-game ──▶ 
 ```text
 aic-server::AppState
 ├── data_dir / bundled_dir
-├── on_quit 回调（可选）
+├── quit_signal 宿主退出信号（可选）
 ├── game: GameRuntime
 │   ├── save_store: SaveStore（内部 RwLock<()> 多读单写）── <data_dir>/saves
 │   ├── session: Arc<GameSessionManager>

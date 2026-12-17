@@ -20,7 +20,7 @@ cli *args:
 cli-release *args:
     cargo run --release -p aic-cli -- {{ args }}
 
-# 启动本地 HTTP 接口服务（默认 127.0.0.1:3001）
+# 启动本地 HTTP 接口服务（默认 127.0.0.1:3001；data_dir 默认仓库根，纯前端模式不可结束应用）
 [group('Rust')]
 server *args:
     cargo run -p aic-server -- {{ args }}
@@ -79,12 +79,12 @@ web-build: catalog
 install-desktop:
     cd desktop && pnpm install
 
-# 启动桌面端开发窗口（web 生产构建 + Rust Release 产物 + Tauri Dev Release）
+# 启动桌面端开发窗口（web 生产构建 + Rust Release 产物 + Tauri Dev Release；data_dir 默认仓库根）
 [group('Desktop')]
 desktop-dev: web-build desktop-stage
     cd desktop && pnpm tauri dev --release
 
-# 正式打包桌面安装包（web 生产构建 + Rust Release 产物 + Tauri Build）
+# 正式打包桌面安装包（web 生产构建 + Rust Release 产物 + Tauri Build；运行后 data_dir 为系统应用数据目录）
 [group('Desktop')]
 desktop-build: web-build desktop-stage
     cd desktop && pnpm build

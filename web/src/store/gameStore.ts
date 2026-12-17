@@ -13,6 +13,7 @@ import {
   createGameSave,
   deleteGameSave,
   deleteGameSnapshot,
+  fetchAppCapabilities,
   fetchGameSaveDetail,
   fetchGameSaves,
   loadGameSession,
@@ -127,6 +128,8 @@ export interface GameState {
   actionBusy: boolean;
   actionError: string | null;
   appExited: boolean;
+  /** 是否允许结束宿主应用；`null` 表示能力尚未加载完成，按不可用处理。 */
+  canQuitApp: boolean | null;
 
   // —— 连接与生命周期动作 ——
   connect: () => void;
@@ -149,6 +152,7 @@ export interface GameState {
   exitSession: () => Promise<boolean>;
   quitApp: () => Promise<boolean>;
   relaunchApp: () => void;
+  refreshCapabilities: () => Promise<void>;
 
   // —— 局内实时控制（WS） ——
   selectView: (region: string, zone?: string) => void;
@@ -273,6 +277,7 @@ export const useGameStore = create<GameState>((set, get) => {
     actionBusy: false,
     actionError: null,
     appExited: false,
+    canQuitApp: null,
 
     connect: () => {
       transport.connect();
@@ -286,6 +291,15 @@ export const useGameStore = create<GameState>((set, get) => {
     clearNotice: () => set({ notice: null }),
     clearActionError: () => set({ actionError: null }),
     clearSavesError: () => set({ savesError: null }),
+
+    refreshCapabilities: async () => {
+      try {
+        const capabilities = await fetchAppCapabilities();
+        set({ canQuitApp: capabilities.can_quit });
+      } catch {
+        set({ canQuitApp: false });
+      }
+    },
 
     setWarehouseOpen: (open) => set({ warehouseOpen: open }),
     toggleWarehouse: () => set((s) => ({ warehouseOpen: !s.warehouseOpen })),
@@ -483,6 +497,7 @@ export const useGameStore = create<GameState>((set, get) => {
     },
 
     quitApp: async () => {
+      if (get().canQuitApp !== true) return false;
       set({ actionBusy: true, actionError: null });
       try {
         await quitGameApp();
@@ -498,9 +513,6 @@ export const useGameStore = create<GameState>((set, get) => {
           validation: null,
           appExited: true,
         });
-        if (typeof window !== 'undefined') {
-          window.close();
-        }
         return true;
       } catch (err) {
         set({

@@ -3,22 +3,54 @@
 //! 运行机制：
 //! 1. 解析统一的可读写数据目录 `data_dir`：
 //!    - 若设置环境变量 `AIC_DATA_DIR` 则优先使用；
-//!    - 打包安装态使用当前操作系统的标准应用数据目录，并在每次启动时将随包默认数据直接覆盖写入；
+//!    - 打包安装态使用当前操作系统的标准应用数据目录；
 //!    - 源码开发态直接回退使用仓库根目录；
-//! 2. 在进程内绑定 `127.0.0.1:0` 随机空闲端口并启动 `aic-server`（同时提供 `/api/*` 与静态前端）；
-//! 3. 打开指向该本地服务地址的原生窗口，应用关闭时进程内服务随主进程一并干净退出。
+//! 2. 以子进程方式启动同目录的随包 `aic-server`，由它提供 `/api/*`、WebSocket 与静态前端；
+//! 3. 打开指向该本地服务地址的原生窗口；宿主退出时回收子进程，子进程退出时宿主随之退出。
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::net::TcpListener as StdTcpListener;
+use std::io;
+use std::net::{SocketAddr, TcpListener as StdTcpListener, TcpStream};
 use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
 use std::{env, fs};
 
-use aic_server::routes::data::sync_bundled_to_data_dir;
-use aic_server::{AppState, build_router_with_web};
-use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
-use tokio::net::TcpListener;
+use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 use tracing_subscriber::EnvFilter;
+
+/// 桌面宿主持有的 `aic-server` 子进程句柄。
+struct ServerProcess {
+    /// 子进程句柄；宿主退出时用于终止与回收。
+    child: Arc<Mutex<Child>>,
+    /// 宿主是否已主动停止子进程，避免监控线程把正常回收报告为异常退出。
+    stopping: Arc<AtomicBool>,
+}
+
+impl ServerProcess {
+    /// 终止并回收子进程；重复调用是空操作。
+    fn stop(&self) {
+        if self.stopping.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let mut child = self
+            .child
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+}
+
+impl Drop for ServerProcess {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
 
 /// 定位前端静态构建产物目录（开发态直读仓库 `web/dist`，安装态优先随包 `web_dist`）。
 /// 开发态按 Tauri 的 dev 模式判断，`tauri dev --release` 同样使用仓库资源。
@@ -36,8 +68,8 @@ fn resolve_web_dir(resource_dir: Option<&Path>) -> PathBuf {
     repo_web_dist
 }
 
-/// 解析数据根目录 `data_dir`，并在安装态每次启动时直接将随包内置数据覆盖写入。
-fn resolve_data_dir(resource_dir: Option<&Path>, app_data_dir: Option<&Path>) -> PathBuf {
+/// 解析数据根目录 `data_dir`；随包内置数据的启动覆盖由 `aic-server` 子进程完成。
+fn resolve_data_dir(app_data_dir: Option<&Path>) -> PathBuf {
     let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
 
     let data_dir = if let Some(override_dir) = env::var("AIC_DATA_DIR")
@@ -60,18 +92,125 @@ fn resolve_data_dir(resource_dir: Option<&Path>, app_data_dir: Option<&Path>) ->
         );
     }
 
-    if !tauri::is_dev()
-        && let Some(res_dir) = resource_dir
-        && let Err(err) = sync_bundled_to_data_dir(res_dir, &data_dir)
-    {
-        tracing::warn!(
-            "覆盖同步随包默认数据至数据目录失败（{} -> {}）：{err}",
-            res_dir.display(),
-            data_dir.display()
-        );
-    }
-
     data_dir
+}
+
+/// 返回与桌面端可执行文件同目录的随包 `aic-server` 路径。
+fn sidecar_path() -> io::Result<PathBuf> {
+    let exe = env::current_exe()?;
+    let dir = exe.parent().ok_or_else(|| {
+        io::Error::new(io::ErrorKind::NotFound, "无法定位桌面端可执行文件所在目录")
+    })?;
+    let name = if cfg!(windows) {
+        "aic-server.exe"
+    } else {
+        "aic-server"
+    };
+    Ok(dir.join(name))
+}
+
+/// 预先占用并释放一个本机随机空闲端口，供随包服务启动时监听。
+fn reserve_local_port() -> io::Result<u16> {
+    let listener = StdTcpListener::bind(("127.0.0.1", 0))?;
+    Ok(listener.local_addr()?.port())
+}
+
+/// 以子进程方式启动随包 `aic-server`，由其提供 HTTP/WS 与静态前端。
+fn spawn_server(
+    program: &Path,
+    data_dir: &Path,
+    web_dir: &Path,
+    bundled_dir: Option<&Path>,
+    port: u16,
+) -> io::Result<Child> {
+    if !program.is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            format!("未找到随包服务可执行文件：{}", program.display()),
+        ));
+    }
+    let mut command = Command::new(program);
+    command
+        .arg("--host")
+        .arg("127.0.0.1")
+        .arg("--port")
+        .arg(port.to_string())
+        .arg("--data-dir")
+        .arg(data_dir)
+        .arg("--web-dir")
+        .arg(web_dir)
+        .arg("--exit-on-quit")
+        .stdin(Stdio::null())
+        .stdout(Stdio::inherit())
+        .stderr(Stdio::inherit());
+    if let Some(bundled_dir) = bundled_dir {
+        command.arg("--bundled-dir").arg(bundled_dir);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    let child = command.spawn()?;
+    tracing::info!(
+        "已启动随包 aic-server 子进程（pid={}，端口={port}）",
+        child.id()
+    );
+    Ok(child)
+}
+
+/// 等待 `aic-server` 在指定端口可用；子进程提前退出或超时则报错。
+fn wait_for_server(child: &mut Child, addr: SocketAddr, timeout: Duration) -> io::Result<()> {
+    let deadline = Instant::now() + timeout;
+    loop {
+        if let Some(status) = child.try_wait()? {
+            return Err(io::Error::other(format!(
+                "aic-server 启动失败并提前退出（{status}）"
+            )));
+        }
+        if TcpStream::connect_timeout(&addr, Duration::from_millis(200)).is_ok() {
+            return Ok(());
+        }
+        if Instant::now() >= deadline {
+            return Err(io::Error::new(
+                io::ErrorKind::TimedOut,
+                format!("等待 aic-server 在 {addr} 就绪超时"),
+            ));
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// 监控 `aic-server` 子进程；非宿主主动停止的退出会让桌面端随之退出。
+fn watch_server(child: Arc<Mutex<Child>>, stopping: Arc<AtomicBool>, app_handle: AppHandle) {
+    loop {
+        thread::sleep(Duration::from_millis(100));
+        let status = {
+            let mut guard = child
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            match guard.try_wait() {
+                Ok(status) => status,
+                Err(err) => {
+                    tracing::error!("轮询 aic-server 子进程状态失败：{err}");
+                    return;
+                }
+            }
+        };
+        let Some(status) = status else { continue };
+        if stopping.load(Ordering::SeqCst) {
+            return;
+        }
+        if status.success() {
+            tracing::info!("aic-server 已正常退出，桌面端随之退出");
+            app_handle.exit(0);
+        } else {
+            tracing::error!("aic-server 异常退出（{status}），桌面端随之退出");
+            app_handle.exit(1);
+        }
+        return;
+    }
 }
 
 fn main() {
@@ -82,48 +221,42 @@ fn main() {
         )
         .init();
 
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .setup(|app| {
             let resource_dir = app.path().resource_dir().ok();
             let app_data_dir = app.path().app_data_dir().ok();
-            let data_dir = resolve_data_dir(resource_dir.as_deref(), app_data_dir.as_deref());
+            let data_dir = resolve_data_dir(app_data_dir.as_deref());
             let web_dir = resolve_web_dir(resource_dir.as_deref());
-            let bundled_dir = if !tauri::is_dev() {
-                resource_dir.clone()
-            } else {
+            let bundled_dir = if tauri::is_dev() {
                 None
+            } else {
+                resource_dir.clone()
             };
 
-            // 同步绑定本机随机空闲端口，消除端口冲突与异步启动竞态。
-            let std_listener = StdTcpListener::bind("127.0.0.1:0")?;
-            std_listener.set_nonblocking(true)?;
-            let addr = std_listener.local_addr()?;
-
+            let port = reserve_local_port()?;
+            let addr = SocketAddr::from(([127, 0, 0, 1], port));
+            let program = sidecar_path()?;
+            let mut child =
+                spawn_server(&program, &data_dir, &web_dir, bundled_dir.as_deref(), port)?;
+            if let Err(err) = wait_for_server(&mut child, addr, Duration::from_secs(15)) {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(err.into());
+            }
             tracing::info!(
-                "桌面端进程内服务已就绪：http://{addr}（数据目录：{}，前端：{}）",
+                "桌面端服务已就绪：http://{addr}（数据目录：{}，前端：{}）",
                 data_dir.display(),
                 web_dir.display()
             );
 
-            let app_handle = app.handle().clone();
-            let router = build_router_with_web(
-                AppState::with_bundled_dir(data_dir, bundled_dir).with_quit_handler(move || {
-                    app_handle.exit(0);
-                }),
-                Some(web_dir),
-            );
-            tauri::async_runtime::spawn(async move {
-                match TcpListener::from_std(std_listener) {
-                    Ok(listener) => {
-                        if let Err(err) = axum::serve(listener, router).await {
-                            tracing::error!("进程内 aic-server 异常退出：{err}");
-                        }
-                    }
-                    Err(err) => {
-                        tracing::error!("转换异步 TCP 监听器失败：{err}");
-                    }
-                }
+            let child = Arc::new(Mutex::new(child));
+            let stopping = Arc::new(AtomicBool::new(false));
+            app.manage(ServerProcess {
+                child: Arc::clone(&child),
+                stopping: Arc::clone(&stopping),
             });
+            let app_handle = app.handle().clone();
+            thread::spawn(move || watch_server(child, stopping, app_handle));
 
             let url = format!("http://{addr}/")
                 .parse()
@@ -139,6 +272,14 @@ fn main() {
 
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("启动 Endfield AIC 桌面端失败");
+        .build(tauri::generate_context!())
+        .expect("构建 Endfield AIC 桌面端失败");
+
+    app.run(|app_handle, event| {
+        if matches!(event, RunEvent::Exit)
+            && let Some(server) = app_handle.try_state::<ServerProcess>()
+        {
+            server.stop();
+        }
+    });
 }

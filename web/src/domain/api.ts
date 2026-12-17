@@ -182,15 +182,20 @@ export function closeGameSession(): Promise<{ closed: boolean }> {
   });
 }
 
-/** 结束游戏：关闭活跃会话，桌面端由宿主退出整个应用进程。 */
-export function quitGameApp(): Promise<{
-  closing: boolean;
-  mode: 'desktop' | 'web';
-}> {
-  return fetchJson<{ closing: boolean; mode: 'desktop' | 'web' }>(
-    '/api/app/quit',
-    {
-      method: 'POST',
-    },
-  );
+/** 当前服务进程声明的宿主能力。 */
+export interface AppCapabilities {
+  /** 是否允许在页面内结束宿主应用（纯前端浏览器模式为 `false`）。 */
+  can_quit: boolean;
+}
+
+/** 读取当前服务进程的宿主能力；纯前端模式不允许结束应用。 */
+export function fetchAppCapabilities(): Promise<AppCapabilities> {
+  return fetchJson<AppCapabilities>('/api/app/capabilities');
+}
+
+/** 结束游戏：仅宿主模式可用；先保存并关闭会话，再由宿主退出应用进程。 */
+export function quitGameApp(): Promise<{ closing: boolean }> {
+  return fetchJson<{ closing: boolean }>('/api/app/quit', {
+    method: 'POST',
+  });
 }

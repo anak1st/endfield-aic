@@ -13,16 +13,17 @@
 | `data_dir: PathBuf` | 可读写数据根目录 |
 | `bundled_dir: Option<PathBuf>` | 可选的随包只读默认资源目录 |
 | `game: GameRuntime` | 多存档、会话与蓝图缓存；生命周期事务串行化写操作，`SaveStore` 读写锁支持只读并发 |
-| `on_quit: Option<Arc<dyn Fn() + Send + Sync>>` | 桌面宿主的退出回调 |
+| `quit_signal: Option<Arc<tokio::sync::Notify>>` | 可选的宿主退出信号；存在时才允许结束宿主应用 |
 
 构造函数：
 
 - `AppState::new(data_dir)` → `with_bundled_dir(data_dir, None)`
 - `AppState::with_bundled_dir(data_dir, bundled_dir)` → `GameRuntime::new(data_dir.join("saves"))`
+- `AppState::with_quit_signal(Arc<Notify>)` → 绑定宿主退出信号；`can_quit_app()` 声明是否允许结束宿主应用
 
 路径约定：`blueprints/builtin`、`blueprints/user`、`saves` 都位于 `data_dir` 下。`distinct_bundled_dir()` 仅在 `bundled_dir` 存在且确实不是同一个 `data_dir` 时返回 `Some`，避免开发态把资源覆盖到自己。
 
-服务入口 `aic-server` 参数：`--host`（默认 `127.0.0.1`）、`--port`（默认 `3001`）、`--data-dir`（默认 `.`）、`--bundled-dir`、`--web-dir`。`--web-dir` 传入时同时托管静态前端。收到 Ctrl+C 后优雅停机。
+服务入口 `aic-server` 参数：`--host`（默认 `127.0.0.1`）、`--port`（默认 `3001`）、`--data-dir`（默认 `.`）、`--bundled-dir`、`--web-dir`、`--exit-on-quit`。`--web-dir` 传入时同时托管静态前端；`--bundled-dir` 传入时启动即把随包 `blueprints/builtin` 覆盖同步进数据目录。`--exit-on-quit` 使本次进程作为桌面宿主服务运行：绑定退出信号、声明 `can_quit=true`，保存关闭会话后优雅停机。没有该参数（例如 `just server`）即纯前端浏览器模式。收到 Ctrl+C 后同样优雅停机。
 
 ---
 
@@ -31,7 +32,8 @@
 | 方法 | 路径 | 作用 | 请求/响应要点 |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/health` | 存活检查 | `{ "status": "ok" }` |
-| `POST` | `/api/app/quit` | 先保存当前会话，成功后再关闭；有桌面回调时延迟 60ms 退出进程 | `{ closing, mode: "desktop"|"web" }`；保存失败返回错误，不触发退出 |
+| `GET` | `/api/app/capabilities` | 声明宿主能力 | `{ "can_quit": boolean }`；纯前端浏览器模式为 `false` |
+| `POST` | `/api/app/quit` | 仅宿主模式可用；先保存当前会话，成功后再关闭并由宿主退出进程 | 成功 `{ "closing": true }`；纯前端模式 403；保存失败返回错误，不触发退出 |
 | `GET` | `/api/blueprints` | 合并用户 + 内置蓝图摘要 | `Vec<BlueprintSummary>` |
 | `POST` | `/api/blueprints/user` | 保存用户蓝图 | `{ id?, blueprint }` → 摘要；结构校验、原子写、清缓存 |
 | `DELETE` | `/api/blueprints/user/{id}` | 删除用户蓝图 | `{ deleted_id }` |
@@ -109,14 +111,17 @@
 - `sync_bundled_to_data_dir(bundled, data)`：若两目录是同一个真实路径直接跳过；对每个作用域，将随包目录递归复制覆盖到 `data_dir` 对应目录。**不做差异比较**；同名文件直接覆盖；目标目录中额外存在的文件不删除。
 - `POST /api/data/restore`：请求 `scopes` 为空 → 所有可用作用域；指定未知作用域 400；指定不含该目录的作用域 404。复制在阻塞线程池进行；完成后 `blueprint_cache.clear()`。
 - 若没有独立 `bundled_dir` 或指向同目录：只清蓝图缓存，`direct_source: true`，不复制。
-- 桌面安装态每次启动在 `desktop/src/main.rs` 里也直接调用 `sync_bundled_to_data_dir` 覆盖同步内置蓝图（只影响内置目录，不动用户目录）。
+- 打包桌面端的 `aic-server` 子进程启动时若传入 `--bundled-dir`，也直接调用 `sync_bundled_to_data_dir` 覆盖同步内置蓝图（只影响内置目录，不动用户目录）。开发态不传该参数，不会覆盖仓库里的蓝图。
 - 随包复制失败写日志；不清理用户目录。
 
 ---
 
 ## 六、应用退出
 
-`POST /api/app/quit`：调用 `state.game.close_session().await`（先保存，成功后关闭）；若保存失败则返回错误，不调用桌面退出回调。成功且存在 `on_quit`（仅桌面端）时，`tokio::spawn` 等待 60ms 后调用宿主回调（`app_handle.exit(0)`），响应 `{ closing: true, mode: "desktop" }`；否则响应 `{ closing: false, mode: "web" }`。前端 `quitApp` 随后主动断开 WS 并把 `appExited=true`、尝试 `window.close()`。
+- 能力接口 `GET /api/app/capabilities` 返回 `{ can_quit }`：只有绑定宿主退出信号（`--exit-on-quit`）的服务进程为 `true`。纯前端浏览器模式（`just server` + `just web`）启动时不绑定，故为 `false`。
+- `POST /api/app/quit`：纯前端模式直接返回 403（不再用 200 + `closing:false` 假装退出成功）。宿主模式先 `state.game.close_session().await`（先保存，成功后关闭；失败返回错误且不触发退出），响应 `{ closing: true }`，再 `tokio::spawn` 等待 60ms 调用 `signal.notify_one()` 通知宿主优雅停机。
+- `aic-server --exit-on-quit` 的 `main` 在停机信号中等待 `Notify`（并附带 3 秒优雅停机超时兜底）；桌面父进程通过监控 `aic-server` 子进程退出调用 `app.exit(code)`。
+- 前端启动时读取能力并存入 `canQuitApp`（未加载完视为不可用）。`can_quit=false` 时“结束游戏”按钮置灰禁用、不弹确认框，`quitApp` 动作本身也直接拒绝且不发请求；成功后只设置 `appExited=true` 并断开 WS，不再依赖浏览器 `window.close()`。
 
 ---
 

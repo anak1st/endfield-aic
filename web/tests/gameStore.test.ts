@@ -78,7 +78,11 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
     clearSimFrameBuffer();
     useGameStore.getState().disconnect();
     useGameStore.getState().applyServerMessage({ type: 'idle' });
-    useGameStore.setState({ appExited: false, actionError: null });
+    useGameStore.setState({
+      appExited: false,
+      actionError: null,
+      canQuitApp: null,
+    });
   });
 
   afterEach(() => {
@@ -138,6 +142,7 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
 
   it('结束游戏请求失败时不置 appExited 并保留会话', async () => {
     const store = useGameStore.getState();
+    useGameStore.setState({ canQuitApp: true });
     store.applyServerMessage({ type: 'snapshot', ...makeSnapshot() });
     vi.stubGlobal(
       'fetch',
@@ -155,6 +160,40 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
     expect(state.appExited).toBe(false);
     expect(state.session).not.toBeNull();
     expect(state.actionError).toContain('磁盘空间不足');
+  });
+
+  it('纯前端模式不允许结束应用：动作直接拒绝且不发起退出请求', async () => {
+    const store = useGameStore.getState();
+    useGameStore.setState({ canQuitApp: false });
+    store.applyServerMessage({ type: 'snapshot', ...makeSnapshot() });
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const exited = await useGameStore.getState().quitApp();
+
+    expect(exited).toBe(false);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    const state = useGameStore.getState();
+    expect(state.appExited).toBe(false);
+    expect(state.session).not.toBeNull();
+  });
+
+  it('能力刷新读取服务端宿主声明，失败时回落为不可结束应用', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ can_quit: true }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      ),
+    );
+    await useGameStore.getState().refreshCapabilities();
+    expect(useGameStore.getState().canQuitApp).toBe(true);
+
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('网络不可用')));
+    await useGameStore.getState().refreshCapabilities();
+    expect(useGameStore.getState().canQuitApp).toBe(false);
   });
 
   it('旧 WebSocket 的延迟 onclose 不会污染新连接的已连接状态', () => {

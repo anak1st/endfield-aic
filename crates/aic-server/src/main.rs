@@ -2,10 +2,14 @@
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
 
+use aic_server::routes::data::sync_bundled_to_data_dir;
 use aic_server::{AppState, build_router_with_web};
 use clap::Parser;
 use tokio::net::TcpListener;
+use tokio::sync::Notify;
 use tracing_subscriber::EnvFilter;
 
 /// 终末地集成工业（AIC）薄 HTTP 服务参数。
@@ -27,6 +31,9 @@ struct Args {
     /// 可选：前端构建产物目录（传入后由本服务同时托管静态页面，如 `web/dist`）。
     #[arg(long)]
     web_dir: Option<PathBuf>,
+    /// 启用桌面宿主模式：允许 `/api/app/quit` 在保存并关闭会话后优雅停机。
+    #[arg(long)]
+    exit_on_quit: bool,
 }
 
 #[tokio::main]
@@ -47,10 +54,25 @@ async fn main() {
         }
     };
 
-    let app = build_router_with_web(
-        AppState::with_bundled_dir(args.data_dir.clone(), args.bundled_dir.clone()),
-        args.web_dir.clone(),
-    );
+    if let Some(bundled_dir) = args.bundled_dir.as_deref() {
+        match sync_bundled_to_data_dir(bundled_dir, &args.data_dir) {
+            Ok(written) => tracing::info!("已同步随包默认数据至数据目录：{written} 个文件"),
+            Err(err) => tracing::warn!(
+                "覆盖同步随包默认数据至数据目录失败（{} -> {}）：{err}",
+                bundled_dir.display(),
+                args.data_dir.display()
+            ),
+        }
+    }
+
+    let quit_signal = Arc::new(Notify::new());
+    let app_state = AppState::with_bundled_dir(args.data_dir.clone(), args.bundled_dir.clone());
+    let app_state = if args.exit_on_quit {
+        app_state.with_quit_signal(Arc::clone(&quit_signal))
+    } else {
+        app_state
+    };
+    let app = build_router_with_web(app_state, args.web_dir.clone());
 
     let listener = match TcpListener::bind(addr).await {
         Ok(listener) => listener,
@@ -68,13 +90,36 @@ async fn main() {
     );
 
     axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown_signal())
+        .with_graceful_shutdown(shutdown_signal(args.exit_on_quit, quit_signal))
         .await
         .expect("HTTP 服务运行异常");
 }
 
-/// 监听 Ctrl+C 退出信号以实现优雅停机。
-async fn shutdown_signal() {
-    let _ = tokio::signal::ctrl_c().await;
-    tracing::info!("收到中断信号，正在停止 aic-server...");
+/// 监听 Ctrl+C 与可选宿主退出信号以实现优雅停机；宿主退出时附带强制收尾兜底。
+async fn shutdown_signal(exit_on_quit: bool, quit_signal: Arc<Notify>) {
+    let mut quit_requested = false;
+    if exit_on_quit {
+        tokio::select! {
+            result = tokio::signal::ctrl_c() => {
+                if let Err(err) = result {
+                    tracing::warn!("监听中断信号失败：{err}");
+                }
+                tracing::info!("收到中断信号，正在停止 aic-server...");
+            }
+            _ = quit_signal.notified() => {
+                quit_requested = true;
+                tracing::info!("收到宿主退出信号，正在优雅停止 aic-server...");
+            }
+        }
+    } else {
+        let _ = tokio::signal::ctrl_c().await;
+        tracing::info!("收到中断信号，正在停止 aic-server...");
+    }
+    if quit_requested {
+        tokio::spawn(async {
+            tokio::time::sleep(Duration::from_secs(3)).await;
+            tracing::warn!("优雅停机超时，强制结束 aic-server 进程");
+            std::process::exit(0);
+        });
+    }
 }

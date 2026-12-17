@@ -100,7 +100,8 @@
   - 删除整个存档（确认弹窗；活跃存档服务端拒绝）；删除一条快照（确认弹窗；至少保留一条）。
   - 删除后刷新列表与详情；当前没有本地乐观改写时间线。
 - `exitSession` 调用 `/api/session/close`；服务端先保存当前状态，成功后才清空会话、缓冲与存档相关状态，前端随后刷新列表。
-- `quitApp()`：POST `/api/app/quit`，服务端同样先保存再关闭会话；成功后断开 WS、置 `appExited`、尝试关闭窗口（仅桌面生效）。失败时留在会话并显示错误。主菜单的退出确认只有“保存并返回 / 保存并结束”一条路径，没有“丢弃并退出”。
+- 退出能力：`Shell` 挂载时调用 `refreshCapabilities()` → GET `/api/app/capabilities`，把 `can_quit` 存入 `gameStore.canQuitApp`（加载中为 `null`，按不可用处理；请求失败回落 `false`）。纯前端浏览器模式下两处“结束游戏”按钮置灰禁用、不带悬停红色，文案保持 `QUIT` 不变，`quitApp()` 动作本身也直接拒绝且不发请求。只有桌面宿主（`aic-server --exit-on-quit`）才返回 `can_quit: true`。
+- `quitApp()`：`canQuitApp === true` 时 POST `/api/app/quit`，服务端先保存再关闭会话并触发宿主停机；成功后断开 WS、置 `appExited`，不再调用 `window.close()`。失败时留在会话并显示错误。主菜单的退出确认只有“保存并返回 / 保存并结束”一条路径，没有“丢弃并退出”。
 
 ### 4. 蓝图库与预览
 
