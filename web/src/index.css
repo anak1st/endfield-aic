@@ -62,7 +62,7 @@
   --motion-slow: 280ms;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   /* 右侧检视面板宽度：四档离散取值，均为 10 的整数倍 */
-  --layout-inspector: 280px;
+  --layout-inspector: 300px;
   /* 实体与合成树共享弹窗外框尺寸 */
   --overlay-width: min(92vw, 1180px);
   --overlay-height: min(86vh, 780px);
@@ -70,19 +70,19 @@
 
 @media (min-width: 1440px) {
   :root {
-    --layout-inspector: 300px;
+    --layout-inspector: 320px;
   }
 }
 
 @media (min-width: 1680px) {
   :root {
-    --layout-inspector: 340px;
+    --layout-inspector: 360px;
   }
 }
 
 @media (min-width: 1920px) {
   :root {
-    --layout-inspector: 380px;
+    --layout-inspector: 400px;
   }
 }
 

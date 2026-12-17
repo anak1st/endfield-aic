@@ -27,6 +27,8 @@ export function ViewportHud({ hover }: ViewportHudProps) {
   const layout = useBlueprintStore((s) => s.layout);
   const layers = useBlueprintViewStore((s) => s.layers);
   const toggleLayer = useBlueprintViewStore((s) => s.toggleLayer);
+  const traceEnabled = useBlueprintViewStore((s) => s.traceEnabled);
+  const toggleTrace = useBlueprintViewStore((s) => s.toggleTrace);
   const rotateView = useBlueprintViewStore((s) => s.rotateView);
   const setLayers = useBlueprintViewStore((s) => s.setLayers);
   const requestFit = useBlueprintViewStore((s) => s.requestFit);
@@ -44,6 +46,8 @@ export function ViewportHud({ hover }: ViewportHudProps) {
           supportsPipes={supportsPipes}
           onToggleLayer={toggleLayer}
           onSetLayers={setLayers}
+          traceEnabled={traceEnabled}
+          onToggleTrace={toggleTrace}
         />
 
         <Tooltip>

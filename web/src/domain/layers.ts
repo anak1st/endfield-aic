@@ -6,22 +6,23 @@
 
 import type { LayerVisibility } from './types';
 
-/** 进入基地时的默认图层：地面与高架可见，其余按需打开。 */
+/** 进入基地时的默认图层：地面、高架与明晦投影可见，其余按需打开。 */
 export const DEFAULT_LAYERS: LayerVisibility = {
   ground: true,
   pipe: true,
   ports: false,
   power: false,
-  environment: false,
+  environment: true,
   pipeFocus: false,
 };
 
-/** 只看供电：关闭管道层以减少遮挡。 */
+/** 只看供电：关闭管道层与明晦投影，减少遮挡。 */
 export function powerFocusLayers(): LayerVisibility {
   return {
     ...DEFAULT_LAYERS,
     pipe: false,
     power: true,
+    environment: false,
   };
 }
 

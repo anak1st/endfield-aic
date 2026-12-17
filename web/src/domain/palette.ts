@@ -77,11 +77,13 @@ export const CANVAS_PALETTE = {
   gasFill: 0x14b8a6,
   gasBorder: 0x0f766e,
 
-  /** 明 / 晦 投影覆盖范围。 */
+  /** 明 / 晦 / 衡 投影覆盖范围：明为黄、晦为近黑暖灰棕、衡为深蓝绿。 */
   projectionLightFill: 0xfacc15,
   projectionLightBorder: 0xca8a04,
-  projectionDarkFill: 0x6366f1,
-  projectionDarkBorder: 0x4338ca,
+  projectionDarkFill: 0x332b24,
+  projectionDarkBorder: 0x171310,
+  projectionEquilibriumFill: 0x0f766e,
+  projectionEquilibriumBorder: 0x0b4f4a,
 
   /** 物理端口色彩语义。 */
   portInput: 0x16a34a,

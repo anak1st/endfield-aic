@@ -268,7 +268,15 @@ export function BaseOverview({
               <LegendSwatch color={CANVAS_PALETTE.gasBorder} label="气体扩散" />
               <LegendSwatch
                 color={CANVAS_PALETTE.projectionLightBorder}
-                label="明晦投影"
+                label="明投影"
+              />
+              <LegendSwatch
+                color={CANVAS_PALETTE.projectionDarkBorder}
+                label="晦投影"
+              />
+              <LegendSwatch
+                color={CANVAS_PALETTE.projectionEquilibriumBorder}
+                label="衡投影"
               />
             </div>
           </CollapsibleSection>

@@ -2,15 +2,17 @@
  * 游戏主舞台（`/`）：
  *
  * - 未加载存档时：呈现全屏游戏开始界面；
- * - 已加载存档时：挂载实时 2Hz 基地俯视画布、顶部弹性 HUD、底部遥测与右侧快捷入口（仓库 / 存档 / 蓝图）。
+ * - 已加载存档时：挂载实时 2Hz 基地俯视画布、顶部 HUD、底部遥测与左侧快捷入口（仓库 / 存档 / 蓝图）；
+ * - 单击画布设备展开右侧设备侧栏占位，画布与舞台 HUD 让出侧栏宽度。
  */
 
 import { Archive, Layers, Package, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import type { HoverInfo } from '@/domain/types';
+import type { HoverInfo, SelectionRef } from '@/domain/types';
 import { TopDownViewport } from '@/engine/TopDownViewport';
 import { GameBottomHud } from '@/pages/game/GameBottomHud';
+import { GameDeviceSidebar } from '@/pages/game/GameDeviceSidebar';
 import { GameStartScreen } from '@/pages/game/GameStartScreen';
 import { GameTopHud } from '@/pages/game/GameTopHud';
 import { WarehouseDialog } from '@/pages/game/WarehouseDialog';
@@ -32,12 +34,18 @@ export function GamePage() {
   const warehouseOpen = useGameStore((s) => s.warehouseOpen);
   const notice = useGameStore((s) => s.notice);
   const actionError = useGameStore((s) => s.actionError);
+  const viewRegion = useGameStore((s) => s.viewRegion);
+  const viewZone = useGameStore((s) => s.viewZone);
 
   const toggleWarehouse = useGameStore((s) => s.toggleWarehouse);
   const clearNotice = useGameStore((s) => s.clearNotice);
   const clearActionError = useGameStore((s) => s.clearActionError);
 
   const [hover, setHover] = useState<HoverInfo | null>(null);
+  /** 当前单击选中的画布对象；仅 building 会展开设备侧栏占位。 */
+  const [inspected, setInspected] = useState<SelectionRef | null>(null);
+  /** 是否在画布上同时高亮当前选中设备的上下游链路（默认开启）。 */
+  const [traceEnabled, setTraceEnabled] = useState(true);
 
   useEffect(() => {
     if (!notice) return;
@@ -45,97 +53,123 @@ export function GamePage() {
     return () => window.clearTimeout(timer);
   }, [notice, clearNotice]);
 
+  // 切换存档、地区或基地后，旧的选中对象不再代表当前画布
+  useEffect(() => {
+    setInspected(null);
+  }, [session?.session_id, viewRegion, viewZone]);
+
   const inGame = Boolean(session && layout && topology);
+  const inspectedBuilding =
+    inspected?.type === 'building' && layout
+      ? (layout.buildings[inspected.index] ?? null)
+      : null;
+  const sidebarOpen = inGame && inspectedBuilding !== null;
 
   return (
     <div className="relative flex h-full w-full flex-1 overflow-hidden bg-background">
       {inGame && layout && topology ? (
         <>
-          <div className="relative h-full w-full flex-1">
-            <TopDownViewport
-              layout={layout}
-              topology={topology}
-              layers={layers}
-              selection={null}
-              traceEnabled={false}
-              viewRotation={0}
-              liveSim
-              cameraCommand={cameraCommand}
-              onSelect={() => {
-                // Phase 2 在此接入单击已有设备直接弹出实时设备详情（普通模式无选中态）
-              }}
-              onHover={setHover}
-            />
-            <GameTopHud />
-            <GameBottomHud hover={hover} />
-          </div>
-
-          {/* 局内右侧居中竖排快捷入口：仓库 / 存档 / 蓝图 */}
-          <div
-            className={`fixed right-4 top-1/2 -translate-y-1/2 ${Z_LAYER.HUD} flex flex-col gap-2`}
-          >
-            <button
-              type="button"
-              onClick={() => toggleWarehouse()}
-              title="打开当前地区仓库"
-              className={cn(
-                'group relative flex w-14 flex-col items-center gap-1.5 border bg-card/95 py-2.5 text-xs font-medium text-foreground shadow-sm backdrop-blur-xs transition-colors cursor-pointer',
-                warehouseOpen
-                  ? 'border-foreground'
-                  : 'border-border hover:border-foreground/60 hover:bg-card',
-              )}
-            >
-              <span
-                className={cn(
-                  'absolute inset-y-0 left-0 w-[2px] transition-colors',
-                  warehouseOpen
-                    ? 'bg-signal'
-                    : 'bg-transparent group-hover:bg-signal',
-                )}
+          <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+            <div className="relative min-w-0 flex-1">
+              <TopDownViewport
+                layout={layout}
+                topology={topology}
+                layers={layers}
+                selection={inspected}
+                traceEnabled={traceEnabled}
+                viewRotation={0}
+                liveSim
+                cameraCommand={cameraCommand}
+                onSelect={(selection) => {
+                  setInspected(
+                    selection?.type === 'building' ? selection : null,
+                  );
+                }}
+                onHover={setHover}
               />
-              <span className="flex h-7 w-7 items-center justify-center border border-border bg-background transition-colors group-hover:border-foreground/50">
-                <Package className="h-4 w-4 text-foreground" />
-              </span>
-              <span className="text-2xs font-semibold leading-none tracking-wide">
-                仓库
-              </span>
-            </button>
+              <GameTopHud sidebarOpen={sidebarOpen} />
+              <GameBottomHud
+                hover={hover}
+                sidebarOpen={sidebarOpen}
+                traceEnabled={traceEnabled}
+                onToggleTrace={() => setTraceEnabled((value) => !value)}
+              />
 
-            <button
-              type="button"
-              onClick={() => {
-                enterFromGame();
-                navigate(SAVES_PATH);
-              }}
-              title="打开存档管理"
-              className="group relative flex w-14 flex-col items-center gap-1.5 border border-border bg-card/95 py-2.5 text-xs font-medium text-foreground shadow-sm backdrop-blur-xs transition-colors hover:border-foreground/60 hover:bg-card cursor-pointer"
-            >
-              <span className="absolute inset-y-0 left-0 w-[2px] bg-transparent transition-colors group-hover:bg-signal" />
-              <span className="flex h-7 w-7 items-center justify-center border border-border bg-background transition-colors group-hover:border-foreground/50">
-                <Archive className="h-4 w-4 text-foreground" />
-              </span>
-              <span className="text-2xs font-semibold leading-none tracking-wide">
-                存档
-              </span>
-            </button>
+              {/* 局内左侧居中竖排快捷入口：仓库 / 存档 / 蓝图 */}
+              <div
+                className={`absolute left-4 top-1/2 -translate-y-1/2 ${Z_LAYER.HUD} flex flex-col gap-2`}
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleWarehouse()}
+                  title="打开当前地区仓库"
+                  className={cn(
+                    'group relative flex w-14 flex-col items-center gap-1.5 border bg-card/95 py-2.5 text-xs font-medium text-foreground shadow-sm backdrop-blur-xs transition-colors cursor-pointer',
+                    warehouseOpen
+                      ? 'border-foreground'
+                      : 'border-border hover:border-foreground/60 hover:bg-card',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'absolute inset-y-0 left-0 w-[2px] transition-colors',
+                      warehouseOpen
+                        ? 'bg-signal'
+                        : 'bg-transparent group-hover:bg-signal',
+                    )}
+                  />
+                  <span className="flex h-7 w-7 items-center justify-center border border-border bg-background transition-colors group-hover:border-foreground/50">
+                    <Package className="h-4 w-4 text-foreground" />
+                  </span>
+                  <span className="text-2xs font-semibold leading-none tracking-wide">
+                    仓库
+                  </span>
+                </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                enterFromGame();
-                navigate(BLUEPRINTS_PATH);
-              }}
-              title="打开蓝图库"
-              className="group relative flex w-14 flex-col items-center gap-1.5 border border-border bg-card/95 py-2.5 text-xs font-medium text-foreground shadow-sm backdrop-blur-xs transition-colors hover:border-foreground/60 hover:bg-card cursor-pointer"
-            >
-              <span className="absolute inset-y-0 left-0 w-[2px] bg-transparent transition-colors group-hover:bg-signal" />
-              <span className="flex h-7 w-7 items-center justify-center border border-border bg-background transition-colors group-hover:border-foreground/50">
-                <Layers className="h-4 w-4 text-foreground" />
-              </span>
-              <span className="text-2xs font-semibold leading-none tracking-wide">
-                蓝图
-              </span>
-            </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    enterFromGame();
+                    navigate(SAVES_PATH);
+                  }}
+                  title="打开存档管理"
+                  className="group relative flex w-14 flex-col items-center gap-1.5 border border-border bg-card/95 py-2.5 text-xs font-medium text-foreground shadow-sm backdrop-blur-xs transition-colors hover:border-foreground/60 hover:bg-card cursor-pointer"
+                >
+                  <span className="absolute inset-y-0 left-0 w-[2px] bg-transparent transition-colors group-hover:bg-signal" />
+                  <span className="flex h-7 w-7 items-center justify-center border border-border bg-background transition-colors group-hover:border-foreground/50">
+                    <Archive className="h-4 w-4 text-foreground" />
+                  </span>
+                  <span className="text-2xs font-semibold leading-none tracking-wide">
+                    存档
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    enterFromGame();
+                    navigate(BLUEPRINTS_PATH);
+                  }}
+                  title="打开蓝图库"
+                  className="group relative flex w-14 flex-col items-center gap-1.5 border border-border bg-card/95 py-2.5 text-xs font-medium text-foreground shadow-sm backdrop-blur-xs transition-colors hover:border-foreground/60 hover:bg-card cursor-pointer"
+                >
+                  <span className="absolute inset-y-0 left-0 w-[2px] bg-transparent transition-colors group-hover:bg-signal" />
+                  <span className="flex h-7 w-7 items-center justify-center border border-border bg-background transition-colors group-hover:border-foreground/50">
+                    <Layers className="h-4 w-4 text-foreground" />
+                  </span>
+                  <span className="text-2xs font-semibold leading-none tracking-wide">
+                    蓝图
+                  </span>
+                </button>
+              </div>
+
+              {sidebarOpen && inspectedBuilding && (
+                <GameDeviceSidebar
+                  building={inspectedBuilding}
+                  onClose={() => setInspected(null)}
+                />
+              )}
+            </div>
           </div>
 
           <WarehouseDialog />

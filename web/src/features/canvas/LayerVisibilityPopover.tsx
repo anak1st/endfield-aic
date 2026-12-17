@@ -6,7 +6,7 @@
  */
 
 import { Popover } from 'radix-ui';
-import { Check, Eye, Layers, Plug, Sparkles, Zap } from 'lucide-react';
+import { Check, Eye, GitBranch, Layers, Plug, Sparkles, Zap } from 'lucide-react';
 import { useState } from 'react';
 import {
   DEFAULT_LAYERS,
@@ -42,6 +42,10 @@ interface LayerVisibilityPopoverProps {
   onToggleLayer: (key: keyof LayerVisibility) => void;
   /** 应用整套图层预设。 */
   onSetLayers: (layers: LayerVisibility) => void;
+  /** 是否开启选中对象的上下游链路高亮（未传回调时不显示该开关）。 */
+  traceEnabled?: boolean;
+  /** 切换上下游链路高亮。 */
+  onToggleTrace?: () => void;
 }
 
 export function LayerVisibilityPopover({
@@ -49,6 +53,8 @@ export function LayerVisibilityPopover({
   supportsPipes,
   onToggleLayer,
   onSetLayers,
+  traceEnabled = false,
+  onToggleTrace,
 }: LayerVisibilityPopoverProps) {
   const [open, setOpen] = useState(false);
   const pipeFocus = supportsPipes && layers.pipeFocus;
@@ -104,6 +110,48 @@ export function LayerVisibilityPopover({
               已开 {activeLayerCount} 层
             </span>
           </div>
+
+          {onToggleTrace && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={traceEnabled}
+              title={traceEnabled ? '关闭链路高亮' : '开启链路高亮'}
+              onClick={onToggleTrace}
+              className={cn(
+                'mb-2 flex w-full items-center justify-between gap-2.5 rounded-[2px] border px-2.5 py-2 text-left transition-colors cursor-pointer',
+                traceEnabled
+                  ? 'border-amber-500/55 bg-amber-50/80 text-foreground'
+                  : 'border-border bg-background/40 text-foreground hover:bg-accent/60',
+              )}
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <GitBranch
+                  className={cn(
+                    'h-3.5 w-3.5 shrink-0',
+                    traceEnabled ? 'text-amber-700' : 'text-muted-foreground',
+                  )}
+                />
+                <span className="text-xs font-semibold">链路高亮</span>
+              </span>
+              <span
+                aria-hidden
+                className={cn(
+                  'flex h-4 w-7 shrink-0 items-center rounded-[2px] border px-0.5 transition-colors',
+                  traceEnabled
+                    ? 'justify-end border-amber-700/50 bg-amber-500'
+                    : 'justify-start border-border bg-muted',
+                )}
+              >
+                <span
+                  className={cn(
+                    'h-2.5 w-2.5 rounded-[1px]',
+                    traceEnabled ? 'bg-white' : 'bg-card',
+                  )}
+                />
+              </span>
+            </button>
+          )}
 
           {supportsPipes && (
             <button

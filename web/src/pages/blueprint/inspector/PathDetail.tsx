@@ -2,7 +2,7 @@
  * 选中地面传送带段或高架管道段时的右侧详情子视图。
  */
 
-import { ArrowDownLeft, ArrowUpRight, GitBranch, X } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, X } from 'lucide-react';
 import {
   BELT_CAPACITY_PER_MIN,
   PIPE_CAPACITY_PER_MIN,
@@ -21,9 +21,7 @@ interface PathDetailProps {
   segment: ResolvedPath;
   link: PathConnectionInfo | undefined;
   layout: ResolvedBaseLayout;
-  traceEnabled: boolean;
   onClose: () => void;
-  onToggleTrace: () => void;
   onJumpTo: (ref: SelectionRef) => void;
 }
 
@@ -32,9 +30,7 @@ export function PathDetail({
   segment: seg,
   link,
   layout,
-  traceEnabled,
   onClose,
-  onToggleTrace,
   onJumpTo,
 }: PathDetailProps) {
   const first = seg.cells[0];
@@ -102,19 +98,9 @@ export function PathDetail({
 
       <ScrollArea className="flex-1">
         <div className="space-y-4 p-3">
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
-              PATH // 路径几何与对接
-            </span>
-            <Button
-              size="sm"
-              variant={traceEnabled ? 'signal' : 'outline'}
-              onClick={onToggleTrace}
-            >
-              <GitBranch className="h-3 w-3" />
-              <span>{traceEnabled ? '链路高亮中' : '链路高亮'}</span>
-            </Button>
-          </div>
+          <span className="font-mono block text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
+            PATH // 路径几何与对接
+          </span>
 
           <KVGrid entries={entries} />
 

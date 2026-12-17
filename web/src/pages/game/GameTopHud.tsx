@@ -2,46 +2,33 @@
  * 游戏主舞台顶部悬浮控制条：
  *
  * - 左侧：ESC 菜单按钮 + 地区切换 + 基地自定义下拉；
- * - 右侧：实时电网功率置左（数字位数变化时仅向左伸缩，不导致右侧播放控制抖动）+ 暂停/倍速/单步控制。
+ * - 中间：实时电网功率；
+ * - 右侧：播放控制；设备侧栏展开时移入侧栏顶栏。
  */
 
-import {
-  AlertTriangle,
-  Menu,
-  Pause,
-  Play,
-  SkipForward,
-  WifiOff,
-  Zap,
-} from 'lucide-react';
+import { AlertTriangle, Menu, Zap } from 'lucide-react';
 import { REGIONS } from '@/domain/catalogData';
 import { useGameStore } from '@/store/gameStore';
 import { useOverlayStore } from '@/store/overlayStore';
-import { Button } from '@/ui/Button';
 import { ControlGroup } from '@/ui/ControlGroup';
 import { Select, type SelectOption } from '@/ui/Select';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/Tooltip';
 import { cn } from '@/ui/cn';
 import { Z_LAYER } from '@/ui/layers';
+import { GamePlaybackControls } from './GamePlaybackControls';
 
-const SPEED_OPTIONS: readonly (1 | 2 | 4)[] = [1, 2, 4];
+interface GameTopHudProps {
+  /** 设备侧栏是否已展开（展开时播放控制嵌入侧栏顶栏）。 */
+  sidebarOpen?: boolean;
+}
 
-export function GameTopHud() {
+export function GameTopHud({ sidebarOpen = false }: GameTopHudProps) {
   const openMenu = useOverlayStore((s) => s.openMenu);
 
-  const wsStatus = useGameStore((s) => s.wsStatus);
   const session = useGameStore((s) => s.session);
   const viewRegion = useGameStore((s) => s.viewRegion);
   const viewZone = useGameStore((s) => s.viewZone);
-  const paused = useGameStore((s) => s.paused);
-  const speed = useGameStore((s) => s.speed);
-  const powerGenW = useGameStore((s) => s.powerGenW);
-  const powerDemandW = useGameStore((s) => s.powerDemandW);
-  const powerOutage = useGameStore((s) => s.powerOutage);
 
   const selectView = useGameStore((s) => s.selectView);
-  const setPlayback = useGameStore((s) => s.setPlayback);
-  const stepTicks = useGameStore((s) => s.stepTicks);
 
   if (!session || !viewRegion || !viewZone) return null;
 
@@ -59,10 +46,10 @@ export function GameTopHud() {
 
   return (
     <div
-      className={`pointer-events-none fixed inset-x-4 top-2.5 ${Z_LAYER.HUD} flex flex-wrap items-center justify-between gap-2`}
+      className={`pointer-events-none absolute inset-x-4 top-2.5 ${Z_LAYER.HUD} grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-2`}
     >
       {/* 左侧组合：ESC 菜单按钮 + 地区与基地切换 */}
-      <div className="pointer-events-auto flex items-center gap-2">
+      <div className="pointer-events-auto flex min-w-0 items-center gap-2">
         <button
           type="button"
           onClick={openMenu}
@@ -114,96 +101,41 @@ export function GameTopHud() {
         </ControlGroup>
       </div>
 
-      {/* 右侧组合：断线提示 + 实时电网功率与播放控制（共用一条接缝） */}
-      <div className="pointer-events-auto flex items-center gap-2">
-        {wsStatus !== 'connected' && (
-          <span className="flex items-center gap-1 font-mono text-3xs text-amber-700">
-            <WifiOff className="h-3 w-3" />
-            {wsStatus === 'superseded'
-              ? '已被接管'
-              : wsStatus === 'reconnecting'
-                ? '重连中'
-                : '连接中'}
-          </span>
-        )}
-
-        <ControlGroup className="h-7 rounded-[2px] shadow-sm backdrop-blur-xs">
-          {/* 电网功率读数：位于最左，数字位数变化仅向左伸展，锚定右侧播放按钮不位移 */}
-          <div
-            className={cn(
-              'flex h-7 min-w-[104px] items-center justify-end gap-1 border border-border bg-card/95 px-2 font-mono text-2xs',
-              powerOutage ? 'font-semibold text-destructive' : 'text-foreground',
-            )}
-            title={powerOutage ? '当前地区功率不足' : '功率：发电 / 耗电'}
-          >
-            {powerOutage ? (
-              <AlertTriangle className="h-3 w-3 shrink-0" />
-            ) : (
-              <Zap className="h-3 w-3 shrink-0 text-amber-600" />
-            )}
-            <span>
-              功率 {powerGenW} / {powerDemandW}
-            </span>
-          </div>
-
-          <div className="flex h-7 items-center gap-1.5 border border-border bg-card/95 px-2">
-            {/* 暂停 / 继续 */}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  size="icon-xs"
-                  variant={paused ? 'default' : 'ghost'}
-                  aria-label={paused ? '继续' : '暂停'}
-                  onClick={() => void setPlayback(!paused)}
-                >
-                  {paused ? (
-                    <Play className="h-3 w-3" />
-                  ) : (
-                    <Pause className="h-3 w-3" />
-                  )}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                {paused ? '继续 (Space)' : '暂停 (Space)'}
-              </TooltipContent>
-            </Tooltip>
-
-            {/* 1x / 2x / 4x 倍速 */}
-            <div className="flex items-center gap-0.5">
-              {SPEED_OPTIONS.map((opt) => (
-                <button
-                  key={opt}
-                  type="button"
-                  onClick={() => void setPlayback(false, opt)}
-                  className={cn(
-                    'h-5 rounded-[2px] px-1.5 font-mono text-3xs font-semibold transition-colors cursor-pointer',
-                    !paused && speed === opt
-                      ? 'bg-signal text-foreground ring-1 ring-foreground/20'
-                      : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                  )}
-                >
-                  {opt}x
-                </button>
-              ))}
-            </div>
-
-            {/* 单步 +1 拍 */}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  size="icon-xs"
-                  variant="ghost"
-                  aria-label="单步推进"
-                  onClick={() => void stepTicks(1)}
-                >
-                  <SkipForward className="h-3 w-3" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>单步推进 0.5 秒</TooltipContent>
-            </Tooltip>
-          </div>
-        </ControlGroup>
+      {/* 中间：实时电网功率独立居中，数字位数变化不再影响右侧播放控制的位置 */}
+      <div className="pointer-events-auto justify-self-center">
+        <PowerReadout />
       </div>
+
+      {/* 右侧：播放控制在侧栏展开时移入侧栏顶栏 */}
+      <div className="pointer-events-auto flex items-center justify-end justify-self-end gap-2">
+        {!sidebarOpen && <GamePlaybackControls />}
+      </div>
+    </div>
+  );
+}
+
+/** 实时电网功率读数：始终在顶部控制条中间居中显示。 */
+function PowerReadout() {
+  const powerGenW = useGameStore((s) => s.powerGenW);
+  const powerDemandW = useGameStore((s) => s.powerDemandW);
+  const powerOutage = useGameStore((s) => s.powerOutage);
+
+  return (
+    <div
+      className={cn(
+        'flex h-7 min-w-[104px] items-center justify-end gap-1 rounded-[2px] border border-border bg-card/95 px-2 font-mono text-2xs shadow-sm backdrop-blur-xs',
+        powerOutage ? 'font-semibold text-destructive' : 'text-foreground',
+      )}
+      title={powerOutage ? '当前地区功率不足' : '功率：发电 / 耗电'}
+    >
+      {powerOutage ? (
+        <AlertTriangle className="h-3 w-3 shrink-0" />
+      ) : (
+        <Zap className="h-3 w-3 shrink-0 text-amber-600" />
+      )}
+      <span>
+        功率 {powerGenW} / {powerDemandW}
+      </span>
     </div>
   );
 }

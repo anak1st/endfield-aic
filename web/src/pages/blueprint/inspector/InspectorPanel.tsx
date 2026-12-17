@@ -23,9 +23,7 @@ export function InspectorPanel() {
   const detailError = useBlueprintStore((s) => s.detailError);
 
   const selection = useBlueprintViewStore((s) => s.selection);
-  const traceEnabled = useBlueprintViewStore((s) => s.traceEnabled);
   const setSelection = useBlueprintViewStore((s) => s.setSelection);
-  const toggleTrace = useBlueprintViewStore((s) => s.toggleTrace);
   const focusCell = useBlueprintViewStore((s) => s.focusCell);
 
   if (!layout || !topology) {
@@ -76,9 +74,7 @@ export function InspectorPanel() {
           buildingMap={BUILDING_MAP}
           recipeIndex={RECIPE_INDEX}
           selection={selection}
-          traceEnabled={traceEnabled}
           onClose={() => setSelection(null)}
-          onToggleTrace={toggleTrace}
           onJumpTo={jumpToRef}
           onPickItem={(itemId) => openEntity({ kind: 'item', id: itemId })}
           onOpenRecipe={(recipeId) =>
@@ -110,9 +106,7 @@ export function InspectorPanel() {
           segment={segment}
           link={link}
           layout={layout}
-          traceEnabled={traceEnabled}
           onClose={() => setSelection(null)}
-          onToggleTrace={toggleTrace}
           onJumpTo={jumpToRef}
         />
       );

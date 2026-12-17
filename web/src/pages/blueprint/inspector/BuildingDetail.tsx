@@ -4,7 +4,7 @@
  * 面板尺寸原则：图片只做识别（40px），长列表一律折叠；完整配方与全局链路不在侧栏展开。
  */
 
-import { ArrowDownLeft, ArrowUpRight, GitBranch, X } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, X } from 'lucide-react';
 import { useMemo } from 'react';
 import { itemIconUrl } from '@/domain/catalog';
 import type { ResolvedBaseLayout, ResolvedBuilding } from '@/domain/geometry';
@@ -33,9 +33,7 @@ interface BuildingDetailProps {
   buildingMap: Map<string, BuildingDef>;
   recipeIndex: RecipeIndex;
   selection: SelectionRef;
-  traceEnabled: boolean;
   onClose: () => void;
-  onToggleTrace: () => void;
   onJumpTo: (ref: SelectionRef) => void;
   onPickItem: (itemId: string) => void;
   onOpenRecipe: (recipeId: string) => void;
@@ -51,9 +49,7 @@ export function BuildingDetail({
   buildingMap,
   recipeIndex,
   selection,
-  traceEnabled,
   onClose,
-  onToggleTrace,
   onJumpTo,
   onPickItem,
   onOpenRecipe,
@@ -153,15 +149,6 @@ export function BuildingDetail({
             </div>
           </button>
           <div className="flex shrink-0 items-center gap-0.5">
-            <Button
-              size="icon-sm"
-              variant={traceEnabled ? 'signal' : 'ghost'}
-              title={traceEnabled ? '关闭链路高亮' : '开启链路高亮'}
-              aria-label={traceEnabled ? '关闭链路高亮' : '开启链路高亮'}
-              onClick={onToggleTrace}
-            >
-              <GitBranch className="h-3.5 w-3.5" />
-            </Button>
             <Button
               size="icon-sm"
               variant="ghost"
