@@ -4,7 +4,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use aic_data::{
     BaseAreaDef, BuildingDef, BuildingId, BuildingMode, BuildingRole, CATALOG, ConduitFlow,
-    Direction, LogisticsKind, PortFlow, PortKind, RangeEffect, WarehouseBusSpec, WarehouseRole,
+    Direction, HeightRange, LogisticsKind, PortFlow, PortKind, RangeEffect, WarehouseBusSpec,
+    WarehouseRole,
 };
 
 use crate::error::SimError;
@@ -15,6 +16,9 @@ use crate::factory::geometry::{
 use crate::factory::schema::{
     BaseFactory, BuildingPlacement, IssueCode, IssueSeverity, ValidationIssue, ValidationReport,
 };
+
+/// 按网格坐标索引的统一高度占位表（同格允许高度区间不相交的多个实体共存）。
+type CellOccupancyGrid = HashMap<(u16, u16), Vec<(BuildingId, [u16; 2])>>;
 
 /// 校验过程中收集结构化问题。
 #[derive(Default)]
@@ -51,11 +55,10 @@ impl IssueSink {
 ///
 /// 校验步骤：
 /// 1. 收集本基地所有有效供电覆盖范围；
-/// 2. 逐建筑校验旋转角、运行模式、字段与原型匹配度、供电覆盖、越界、同层占地碰撞与端口登记；
-/// 3. 逐条校验地面传送带与高架管道路径的越界、碰撞及首尾端口对接（支持连续路径段首尾互认）；
-/// 4. 校验高架管道层与地面建筑之间的跨越许可冲突；
-/// 5. 校验投影区之间必须完全重合或完全分离，且投影区内不得有非传送带地面占用（高架管道不影响投影）；
-/// 6. 校验暗管配对端点、地区管道许可、管道物流上限及仓库存取线约束。
+/// 2. 逐建筑校验旋转角、运行模式、字段与原型匹配度、供电覆盖、越界、按高度区间统一碰撞与端口登记；
+/// 3. 逐条校验地面传送带与高架管道路径的越界、高度区间碰撞及首尾端口对接（支持连续路径段首尾互认）；
+/// 4. 校验阵列区之间必须完全重合或完全分离，且阵列区内不得有非传送带地面占用（悬空管道不影响阵列）；
+/// 5. 校验暗管配对端点、地区管道许可、管道物流上限及仓库存取线约束。
 pub fn factory_validate(
     base: &BaseAreaDef,
     factory: &BaseFactory,
@@ -67,12 +70,11 @@ pub fn factory_validate(
     let mut building_counts: BTreeMap<BuildingId, u32> = BTreeMap::new();
     let mut power_demand: u32 = 0;
 
-    let mut ground_grid: HashMap<(u16, u16), (BuildingId, [u16; 2])> = HashMap::new();
-    let mut pipe_grid: HashMap<(u16, u16), (BuildingId, [u16; 2])> = HashMap::new();
+    let mut cell_grid: CellOccupancyGrid = HashMap::new();
     let mut conduits_by_pos: HashMap<[u16; 2], ConduitFlow> = HashMap::new();
     let mut belt_ports: HashMap<(i32, i32, Direction), (bool, bool)> = HashMap::new();
     let mut pipe_ports: HashMap<(i32, i32, Direction), (bool, bool)> = HashMap::new();
-    let mut projection_areas: Vec<(BuildingId, WorldRect)> = Vec::new();
+    let mut formation_zones: Vec<(BuildingId, WorldRect)> = Vec::new();
 
     // 1. 收集本基地所有已启用供电设施的空间覆盖范围。
     let power_ranges = collect_power_ranges(factory);
@@ -104,7 +106,7 @@ pub fn factory_validate(
         *building_counts.entry(b.kind).or_insert(0) += 1;
         for range in def.ranges {
             if matches!(range.effect, RangeEffect::FormationZone { .. }) {
-                projection_areas.push((
+                formation_zones.push((
                     b.kind,
                     range_world_rect(b.pos, def.width, def.height, b.rot, range.rect),
                 ));
@@ -160,36 +162,20 @@ pub fn factory_validate(
             );
         }
 
-        let target_grid = if def.is_pipe_layer() {
-            &mut pipe_grid
-        } else {
-            &mut ground_grid
-        };
+        let subject = format!("{}({x0},{y0})", def.name);
         for dx in 0..fw {
             for dy in 0..fh {
                 let (Some(cx), Some(cy)) = (x0.checked_add(dx), y0.checked_add(dy)) else {
                     continue;
                 };
-                let cell = (cx, cy);
-                if let Some((prev_kind, prev_pos)) = target_grid.get(&cell) {
-                    issues.error(
-                        IssueCode::Overlap,
-                        &[[cell.0, cell.1]],
-                        format!(
-                            "网格 ({},{}) 存在重叠：{}({},{}) 与 {}({},{})",
-                            cell.0,
-                            cell.1,
-                            CATALOG.building(*prev_kind).name,
-                            prev_pos[0],
-                            prev_pos[1],
-                            def.name,
-                            x0,
-                            y0
-                        ),
-                    );
-                } else {
-                    target_grid.insert(cell, (b.kind, b.pos));
-                }
+                try_place_cell(
+                    &mut cell_grid,
+                    (cx, cy),
+                    b.kind,
+                    b.pos,
+                    &subject,
+                    &mut issues,
+                );
             }
         }
 
@@ -248,7 +234,7 @@ pub fn factory_validate(
         bw,
         bh,
         &factory.belts,
-        &mut ground_grid,
+        &mut cell_grid,
         &mut belt_ports,
         &mut issues,
     )?;
@@ -260,44 +246,15 @@ pub fn factory_validate(
         bw,
         bh,
         &factory.pipes,
-        &mut pipe_grid,
+        &mut cell_grid,
         &mut pipe_ports,
         &mut issues,
     )?;
 
-    // 4. 校验高架管道层与地面占用的高度范围：同格高度范围有交集即碰撞。
-    for (&cell, &(pkind, _)) in &pipe_grid {
-        let Some(&(gkind, gpos)) = ground_grid.get(&cell) else {
-            continue;
-        };
-        let pipe_def = CATALOG.building(pkind);
-        let ground_def = CATALOG.building(gkind);
-        if !pipe_def.collides_with(ground_def) {
-            continue;
-        }
-        issues.error(
-            IssueCode::Overlap,
-            &[[cell.0, cell.1]],
-            format!(
-                "({},{}) 的 {} 与 {}({},{}) 高度范围重叠（{}~{} / {}~{}）",
-                cell.0,
-                cell.1,
-                pipe_def.name,
-                ground_def.name,
-                gpos[0],
-                gpos[1],
-                pipe_def.height_range.min,
-                pipe_def.height_range.max,
-                ground_def.height_range.min,
-                ground_def.height_range.max
-            ),
-        );
-    }
+    // 4. 校验阵列区之间完全重合或分离，且阵列区内不得有传送带以外的地面占用。
+    validate_formation_zones(&formation_zones, &cell_grid, bw, bh, &mut issues);
 
-    // 5. 校验投影区之间完全重合或分离，且投影区只能覆盖传送带格。
-    validate_projection_areas(&projection_areas, &ground_grid, bw, bh, &mut issues);
-
-    // 6. 校验暗管配对端点、管道物流件上限及基地仓库存取线规则。
+    // 5. 校验暗管配对端点、管道物流件上限及基地仓库存取线规则。
     for &[from_pos, to_pos] in &factory.conduits {
         if conduits_by_pos.get(&from_pos) != Some(&ConduitFlow::Inlet) {
             issues.error(
@@ -323,6 +280,18 @@ pub fn factory_validate(
 
     validate_base_specs(base, factory, &building_counts, &mut issues);
 
+    let ground_occupied_cells = cell_grid
+        .values()
+        .filter(|occupants| {
+            occupants.iter().any(|&(kind, _)| {
+                CATALOG
+                    .building(kind)
+                    .height_range
+                    .overlaps(HeightRange::GROUND)
+            })
+        })
+        .count();
+
     Ok(ValidationReport {
         region: base.region.to_string(),
         zone: base.zone.to_string(),
@@ -330,7 +299,7 @@ pub fn factory_validate(
         base_name: base.name.to_string(),
         width: bw,
         height: bh,
-        ground_occupied_cells: ground_grid.len(),
+        ground_occupied_cells,
         total_cells: (bw as usize) * (bh as usize),
         belt_cells,
         pipe_cells,
@@ -810,11 +779,51 @@ fn validate_buildable_bus(factory: &BaseFactory, issues: &mut IssueSink) {
     }
 }
 
+/// 将建筑或路径格写入统一高度占位表；若同格已有高度区间重叠的实体，则记录碰撞错误。
+fn try_place_cell(
+    grid: &mut CellOccupancyGrid,
+    cell: (u16, u16),
+    kind: BuildingId,
+    pos: [u16; 2],
+    subject: &str,
+    issues: &mut IssueSink,
+) {
+    let def = CATALOG.building(kind);
+    let occupants = grid.entry(cell).or_default();
+    if let Some(&(prev_kind, prev_pos)) = occupants
+        .iter()
+        .find(|&&(prev_kind, _)| def.collides_with(CATALOG.building(prev_kind)))
+    {
+        let prev_def = CATALOG.building(prev_kind);
+        let detail = if prev_def.height_range != def.height_range {
+            format!(
+                "（高度 {}~{} / {}~{}）",
+                prev_def.height_range.min,
+                prev_def.height_range.max,
+                def.height_range.min,
+                def.height_range.max
+            )
+        } else {
+            String::new()
+        };
+        issues.error(
+            IssueCode::Overlap,
+            &[[cell.0, cell.1]],
+            format!(
+                "网格 ({},{}) 存在重叠：{}({},{}) 与 {}{detail}",
+                cell.0, cell.1, prev_def.name, prev_pos[0], prev_pos[1], subject
+            ),
+        );
+    } else {
+        occupants.push((kind, pos));
+    }
+}
+
 /// 校验阵列区：任意两个阵列区必须完全重合或完全分离，且阵列区内不得有传送带以外的地面占用。
-/// 高架管道可以穿过阵列区，不影响阵列。
-fn validate_projection_areas(
+/// 悬空管道不占据地面高度，可以穿过阵列区且不影响阵列。
+fn validate_formation_zones(
     areas: &[(BuildingId, WorldRect)],
-    ground_grid: &HashMap<(u16, u16), (BuildingId, [u16; 2])>,
+    cell_grid: &CellOccupancyGrid,
     bw: u16,
     bh: u16,
     issues: &mut IssueSink,
@@ -850,8 +859,14 @@ fn validate_projection_areas(
                 if !reported.insert(cell) {
                     continue;
                 }
-                if let Some((kind, _)) = ground_grid.get(&cell)
-                    && *kind != BuildingId::Belt
+                if let Some(occupants) = cell_grid.get(&cell)
+                    && let Some(&(kind, _)) = occupants.iter().find(|&&(kind, _)| {
+                        kind != BuildingId::Belt
+                            && CATALOG
+                                .building(kind)
+                                .height_range
+                                .overlaps(HeightRange::GROUND)
+                    })
                 {
                     issues.error(
                         IssueCode::Overlap,
@@ -860,7 +875,7 @@ fn validate_projection_areas(
                             "阵列区格 ({},{}) 被 {} 侵占：阵列区只允许覆盖传送带格",
                             cell.0,
                             cell.1,
-                            CATALOG.building(*kind).name
+                            CATALOG.building(kind).name
                         ),
                     );
                 }
@@ -876,7 +891,7 @@ fn rects_overlap(a: WorldRect, b: WorldRect) -> bool {
     ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah
 }
 
-/// 统一校验传送带或高架管道路径段的越界、碰撞与端点对接情况（支持路径段之间首尾直连）。
+/// 统一校验传送带或高架管道路径段的越界、高度区间碰撞与端点对接情况（支持路径段之间首尾直连）。
 #[allow(clippy::too_many_arguments)]
 fn validate_path_layer(
     zone: &str,
@@ -885,17 +900,18 @@ fn validate_path_layer(
     bw: u16,
     bh: u16,
     segments: &[crate::factory::schema::PathSegment],
-    grid: &mut HashMap<(u16, u16), (BuildingId, [u16; 2])>,
+    grid: &mut CellOccupancyGrid,
     ports: &mut HashMap<(i32, i32, Direction), (bool, bool)>,
     issues: &mut IssueSink,
 ) -> Result<usize, SimError> {
     let mut total_cells = 0usize;
     let mut expanded_segments = Vec::with_capacity(segments.len());
 
-    // 1. 展开全部折线、检查越界与碰撞，并登记各路径段首尾端点以支持路径段首尾互认。
+    // 1. 展开全部折线、检查越界与高度区间碰撞，并登记各路径段首尾端点以支持路径段首尾互认。
     for (idx, seg) in segments.iter().enumerate() {
         let cells = expand_path(zone, label, idx, &seg.pts)?;
         total_cells += cells.len();
+        let subject = format!("第 {idx} 条{label}");
         for &[cx, cy] in &cells {
             if cx >= bw || cy >= bh {
                 issues.error(
@@ -905,20 +921,7 @@ fn validate_path_layer(
                 );
                 continue;
             }
-            if let Some((prev_kind, prev_pos)) = grid.get(&(cx, cy)) {
-                issues.error(
-                    IssueCode::Overlap,
-                    &[[cx, cy]],
-                    format!(
-                        "第 {idx} 条{label}格 ({cx},{cy}) 与 {}({},{}) 冲突",
-                        CATALOG.building(*prev_kind).name,
-                        prev_pos[0],
-                        prev_pos[1]
-                    ),
-                );
-            } else {
-                grid.insert((cx, cy), (tile_kind, [cx, cy]));
-            }
+            try_place_cell(grid, (cx, cy), tile_kind, [cx, cy], &subject, issues);
         }
         let [sx, sy] = cells[0];
         let [ex, ey] = *cells.last().unwrap();

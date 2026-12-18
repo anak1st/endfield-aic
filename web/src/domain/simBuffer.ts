@@ -7,6 +7,7 @@
 
 import type {
   CellItemFrame,
+  DepartedItemFrame,
   DeviceStatusFrame,
   FormationFrame,
   SimFrame,
@@ -36,6 +37,8 @@ export interface SimFrameBuffer {
   visualAtMs: number;
   /** 当前基地非空物流格槽在途物品列表。 */
   cellItems: CellItemFrame[];
+  /** 当前基地本拍刚离开连续路径段尾格的物品事件列表。 */
+  departedItems: DepartedItemFrame[];
   /** 当前基地状态设备运行状态摘要。 */
   deviceStatuses: DeviceStatusFrame[];
   /** 当前基地的 5×5 阵列虚拟设备状态。 */
@@ -54,6 +57,7 @@ export const simFrameBuffer: SimFrameBuffer = {
   visualTick: 0,
   visualAtMs: 0,
   cellItems: [],
+  departedItems: [],
   deviceStatuses: [],
   formations: [],
 };
@@ -86,6 +90,7 @@ export function writeSimFrameBuffer(frame: SimFrame, nowMs = clockNow()): void {
   simFrameBuffer.visualTick = frame.tick + carriedTicks;
   simFrameBuffer.visualAtMs = nowMs;
   simFrameBuffer.cellItems = frame.cell_items;
+  simFrameBuffer.departedItems = frame.departed_items ?? [];
   simFrameBuffer.deviceStatuses = frame.device_statuses;
   simFrameBuffer.formations = frame.formations;
 }
@@ -117,6 +122,7 @@ export function clearSimFrameBuffer(): void {
   simFrameBuffer.visualTick = 0;
   simFrameBuffer.visualAtMs = 0;
   simFrameBuffer.cellItems = [];
+  simFrameBuffer.departedItems = [];
   simFrameBuffer.deviceStatuses = [];
   simFrameBuffer.formations = [];
 }

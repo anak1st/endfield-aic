@@ -348,13 +348,10 @@ pub struct DeviceSnapshot {
     /// 激活口专用缓存（按槽位顺序记录）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub activation: Vec<SlotSnapshot>,
-    /// 当前激活状态最大剩余 tick（与 `activation_channels` 同步维护，便于兼容旧存档）。
+    /// 激活口当前剩余能量（单槽漏桶，`0` 表示未激活）。
     #[serde(default, skip_serializing_if = "is_zero_u32")]
-    pub active_ticks: u32,
-    /// 激活口各待结算消耗的剩余 tick 列表。
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub activation_channels: Vec<u32>,
-    /// 气体环境发射器当前生效的气体环境类别。
+    pub activation_energy: u32,
+    /// 气体环境发射器当前生效的环境类别。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_environment: Option<EnvironmentKind>,
     /// 正在运行或阻塞中的配方通道列表。

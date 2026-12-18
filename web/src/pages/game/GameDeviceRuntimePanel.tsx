@@ -743,26 +743,26 @@ function BufferSection({
   );
 }
 
-/** 设备可受环境影响的类别与当前是否满足，作为运行页顶部独立状态卡片。 */
-function EnvironmentStatusCard({
+/** 设备可受环境影响的类别与当前是否满足，通栏内嵌在运行通道上方，直观表明环境影响配方执行。 */
+function EnvironmentStatusRow({
   environments,
 }: {
   environments: DeviceEnvironmentFrame[];
 }) {
   return (
-    <Section title="ENVIRONMENT // 环境状态">
-      <div className="flex flex-wrap gap-1.5 border border-border bg-background/60 p-2">
-        {environments.map((environment) => (
-          <Badge
-            key={environment.kind}
-            variant={environment.active ? 'environment' : 'outline'}
-            title={environment.active ? '当前满足' : '当前未满足'}
-            className={`gap-1.5 px-2 py-0 text-3xs ${
-              environment.active
-                ? ''
-                : 'border-dashed text-muted-foreground'
-            }`}
-          >
+    <div className="flex w-full gap-1.5">
+      {environments.map((environment) => (
+        <Badge
+          key={environment.kind}
+          variant={environment.active ? 'environment' : 'outline'}
+          title={environment.active ? '当前满足该环境条件' : '当前未满足该环境条件'}
+          className={`min-w-0 flex-1 justify-between gap-1.5 px-2 text-3xs ${
+            environment.active
+              ? ''
+              : 'border-dashed text-muted-foreground'
+          }`}
+        >
+          <span className="flex min-w-0 items-center gap-1.5">
             <span
               className={`h-1.5 w-1.5 shrink-0 rounded-full ${
                 environment.active
@@ -770,14 +770,16 @@ function EnvironmentStatusCard({
                   : 'bg-muted-foreground/35'
               }`}
             />
-            <span>{environmentKindLabel(environment.kind)}</span>
-            <span className="font-normal opacity-70">
-              {environment.active ? '满足' : '未满足'}
+            <span className="truncate">
+              {environmentKindLabel(environment.kind)}
             </span>
-          </Badge>
-        ))}
-      </div>
-    </Section>
+          </span>
+          <span className="shrink-0 font-normal opacity-75">
+            {environment.active ? '满足' : '未满足'}
+          </span>
+        </Badge>
+      ))}
+    </div>
   );
 }
 
@@ -841,10 +843,6 @@ export function GameDeviceRuntimePanel({
   return (
     <ScrollArea className="min-h-0 flex-1">
       <div className="space-y-4 p-3">
-        {detail.environments.length > 0 && (
-          <EnvironmentStatusCard environments={detail.environments} />
-        )}
-
         {canToggle && (
           <section className="flex items-center justify-between gap-2 border border-border bg-background/60 px-2.5 py-1.5">
             <span className="text-xs font-medium text-foreground">
@@ -869,21 +867,24 @@ export function GameDeviceRuntimePanel({
 
         {channelRole && (
           <Section title="CHANNEL // 运行通道">
-            {detail.channels.length === 0 ? (
-              <p className="text-2xs text-muted-foreground">
-                当前没有正在运行的配方。
-              </p>
-            ) : (
-              <div className="space-y-1.5">
-                {detail.channels.map((channel, index) => (
+            <div className="space-y-1.5">
+              {detail.environments.length > 0 && (
+                <EnvironmentStatusRow environments={detail.environments} />
+              )}
+              {detail.channels.length === 0 ? (
+                <p className="text-2xs text-muted-foreground">
+                  当前没有正在运行的配方。
+                </p>
+              ) : (
+                detail.channels.map((channel, index) => (
                   <ChannelProgressRow
                     key={`${channel.recipe}-${index}`}
                     channel={channel}
                     interpolate={detail.status === 'working'}
                   />
-                ))}
-              </div>
-            )}
+                ))
+              )}
+            </div>
           </Section>
         )}
 

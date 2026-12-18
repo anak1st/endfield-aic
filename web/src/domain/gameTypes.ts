@@ -109,6 +109,14 @@ export interface CellItemFrame {
   cooldown: number;
 }
 
+/** 刚离开连续路径段尾格进入下游设备或功能件的物品事件。 */
+export interface DepartedItemFrame {
+  channel: 'belt' | 'pipe';
+  x: number;
+  y: number;
+  item_id: string;
+}
+
 /** 当前订阅基地内单台设备的简明状态摘要。 */
 export interface DeviceStatusFrame {
   pos: [number, number];
@@ -188,6 +196,7 @@ export interface SimFrame {
   power_demand_w: number;
   power_outage: boolean;
   cell_items: CellItemFrame[];
+  departed_items?: DepartedItemFrame[];
   device_statuses: DeviceStatusFrame[];
   formations: FormationFrame[];
   warehouse: Record<string, number>;

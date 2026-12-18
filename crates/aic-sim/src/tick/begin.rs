@@ -1,4 +1,4 @@
-//! Phase A：周期资源补给、实时电网校验、暗管传输、冷却刷新、到期配方结算与反应池阻塞清槽。
+//! Phase A：实时电网校验、周期资源补给、暗管传输、冷却刷新与配方推进结算。
 
 use std::sync::Arc;
 
@@ -8,10 +8,10 @@ use crate::compiler::DeviceBehavior;
 use crate::ledger::{LedgerEvent, Meter};
 use crate::world::{
     CONDUIT_BUFFER_CAP, MAX_COLD_START_BLACKOUT_TICKS, PERIOD_10S_TICKS, PowerMode, SimWorld,
-    SlotLimit,
+    SlotLimit, activation_drain_per_tick,
 };
 
-/// 执行前置结算：电网校验、资源补给、暗管传输、物流冷却刷新、配方到期结算与反应池阻塞清槽。
+/// 执行前置结算：电网校验、资源补给、暗管传输、物流冷却刷新与配方到期结算。
 ///
 /// 必须先校验电网再发放周期资源，确保断电终止拍不会在 `tick` 未推进时提前修改仓库与配额。
 pub(super) fn tick_begin(world: &mut SimWorld, meter: Meter) {
@@ -23,7 +23,6 @@ pub(super) fn tick_begin(world: &mut SimWorld, meter: Meter) {
     transfer_conduits(world, meter);
     refresh_logistics_nodes(world, meter);
     advance_and_settle_devices(world, meter);
-    apply_reactor_blockage_auto_clear(world, meter);
 }
 
 /// 每 10 秒按精确 `1/6` 整数余数补给地区有限矿/气。
@@ -221,12 +220,10 @@ fn advance_and_settle_devices(world: &mut SimWorld, meter: Meter) {
         for cd in &mut st.port_cooldowns {
             *cd = cd.saturating_sub(1);
         }
-        if !st.activation_channels.is_empty() {
-            for rem in &mut st.activation_channels {
-                *rem = rem.saturating_sub(1);
-            }
-            st.activation_channels.retain(|&rem| rem > 0);
-            if st.activation_channels.is_empty() {
+        if st.activation_energy > 0 {
+            let drain = activation_drain_per_tick(st.activation_energy);
+            st.activation_energy = st.activation_energy.saturating_sub(drain);
+            if st.activation_energy == 0 {
                 st.active_environment = None;
             }
         }
@@ -257,103 +254,111 @@ fn advance_and_settle_devices(world: &mut SimWorld, meter: Meter) {
             );
         }
 
-        let dev = &world.compiled.devices[dev_idx];
-        let mut i = 0;
-        while i < st.channels.len() {
-            if st.channels[i].remaining_ticks > 0 {
-                i += 1;
-                continue;
-            }
-            let recipe = CATALOG.recipe(st.channels[i].recipe);
-            let resolved_outputs = st.channels[i]
-                .outcome_index
-                .and_then(|idx| recipe.outputs.get(idx as usize))
-                .or_else(|| recipe.outputs.first())
-                .map_or(&[][..], |outcome| outcome.outputs);
-            match &dev.behavior {
-                DeviceBehavior::Machine {
-                    slot_cap,
-                    output_slots,
-                    ..
-                } => {
-                    let outputs: Vec<(ItemId, u32)> = resolved_outputs
-                        .iter()
-                        .map(|o| (o.item, o.amount.round() as u32))
-                        .collect();
-                    let can_fit = st.outputs.can_add_all(&outputs, *slot_cap, *output_slots);
-                    if can_fit {
-                        for &(item, amt) in &outputs {
-                            if amt == 0 {
-                                continue;
-                            }
-                            let added = st.outputs.try_add(item, amt, *slot_cap, *output_slots);
-                            debug_assert!(added, "机器产物已预检槽位却写入失败");
-                            if added {
-                                meter.record(
-                                    &mut world.metrics,
-                                    LedgerEvent::Produced {
-                                        item,
-                                        count: u64::from(amt),
-                                    },
-                                );
-                            }
+        settle_ready_channels(world, dev_idx, meter);
+    }
+}
+
+/// 结算指定设备上全部已完成（`remaining_ticks == 0`）的配方通道。
+///
+/// 输出槽空间足够时写入产物并释放通道；若输出槽暂满则保留通道等待物流腾出空间。
+pub(super) fn settle_ready_channels(world: &mut SimWorld, dev_idx: usize, meter: Meter) {
+    let dev = &world.compiled.devices[dev_idx];
+    let st = &mut world.devices[dev_idx];
+    let mut i = 0;
+    while i < st.channels.len() {
+        if st.channels[i].remaining_ticks > 0 {
+            i += 1;
+            continue;
+        }
+        let recipe = CATALOG.recipe(st.channels[i].recipe);
+        let resolved_outputs = st.channels[i]
+            .outcome_index
+            .and_then(|idx| recipe.outputs.get(idx as usize))
+            .or_else(|| recipe.outputs.first())
+            .map_or(&[][..], |outcome| outcome.outputs);
+        match &dev.behavior {
+            DeviceBehavior::Machine {
+                slot_cap,
+                output_slots,
+                ..
+            } => {
+                let outputs: Vec<(ItemId, u32)> = resolved_outputs
+                    .iter()
+                    .map(|o| (o.item, o.amount.round() as u32))
+                    .collect();
+                let can_fit = st.outputs.can_add_all(&outputs, *slot_cap, *output_slots);
+                if can_fit {
+                    for &(item, amt) in &outputs {
+                        if amt == 0 {
+                            continue;
                         }
-                        st.channels.remove(i);
-                        meter.record(
-                            &mut world.metrics,
-                            LedgerEvent::DeviceCycleCompleted { device: dev_idx },
-                        );
-                    } else {
-                        i += 1;
-                    }
-                }
-                DeviceBehavior::Reactor {
-                    slot_cap,
-                    shared_slots,
-                    ..
-                } => {
-                    let outputs: Vec<(ItemId, u32)> = resolved_outputs
-                        .iter()
-                        .map(|o| (o.item, o.amount.round() as u32))
-                        .collect();
-                    let limit = SlotLimit::Shared(*shared_slots);
-                    let can_fit = st.inputs.can_add_all(&outputs, *slot_cap, limit);
-                    if can_fit {
-                        for &(item, amt) in &outputs {
-                            if amt == 0 {
-                                continue;
-                            }
-                            let added = st.inputs.try_add(item, amt, *slot_cap, limit);
-                            debug_assert!(added, "反应釜产物已预检槽位却写入失败");
-                            if added {
-                                meter.record(
-                                    &mut world.metrics,
-                                    LedgerEvent::Produced {
-                                        item,
-                                        count: u64::from(amt),
-                                    },
-                                );
-                            }
+                        let added = st.outputs.try_add(item, amt, *slot_cap, *output_slots);
+                        debug_assert!(added, "机器产物已预检槽位却写入失败");
+                        if added {
+                            meter.record(
+                                &mut world.metrics,
+                                LedgerEvent::Produced {
+                                    item,
+                                    count: u64::from(amt),
+                                },
+                            );
                         }
-                        st.channels.remove(i);
-                        meter.record(
-                            &mut world.metrics,
-                            LedgerEvent::DeviceCycleCompleted { device: dev_idx },
-                        );
-                    } else {
-                        i += 1;
                     }
-                }
-                DeviceBehavior::ThermalGenerator { .. } => {
                     st.channels.remove(i);
                     meter.record(
                         &mut world.metrics,
                         LedgerEvent::DeviceCycleCompleted { device: dev_idx },
                     );
+                } else {
+                    i += 1;
                 }
-                _ => {
+            }
+            DeviceBehavior::Reactor {
+                slot_cap,
+                shared_slots,
+                ..
+            } => {
+                let outputs: Vec<(ItemId, u32)> = resolved_outputs
+                    .iter()
+                    .map(|o| (o.item, o.amount.round() as u32))
+                    .collect();
+                let limit = SlotLimit::Shared(*shared_slots);
+                let can_fit = st.inputs.can_add_all(&outputs, *slot_cap, limit);
+                if can_fit {
+                    for &(item, amt) in &outputs {
+                        if amt == 0 {
+                            continue;
+                        }
+                        let added = st.inputs.try_add(item, amt, *slot_cap, limit);
+                        debug_assert!(added, "反应釜产物已预检槽位却写入失败");
+                        if added {
+                            meter.record(
+                                &mut world.metrics,
+                                LedgerEvent::Produced {
+                                    item,
+                                    count: u64::from(amt),
+                                },
+                            );
+                        }
+                    }
                     st.channels.remove(i);
+                    meter.record(
+                        &mut world.metrics,
+                        LedgerEvent::DeviceCycleCompleted { device: dev_idx },
+                    );
+                } else {
+                    i += 1;
                 }
+            }
+            DeviceBehavior::ThermalGenerator { .. } => {
+                st.channels.remove(i);
+                meter.record(
+                    &mut world.metrics,
+                    LedgerEvent::DeviceCycleCompleted { device: dev_idx },
+                );
+            }
+            _ => {
+                st.channels.remove(i);
             }
         }
     }
@@ -364,7 +369,7 @@ fn advance_and_settle_devices(world: &mut SimWorld, meter: Meter) {
 /// 清槽统计规则：
 /// - 配方自身产物在产出时已被记为 `produced`，清槽不重复扣为原料消耗；
 /// - 通过传送带送入共享槽的非配方固态物品被清槽后计入 `consumed`，准确反映净消耗。
-fn apply_reactor_blockage_auto_clear(world: &mut SimWorld, meter: Meter) {
+pub(super) fn apply_reactor_blockage_auto_clear(world: &mut SimWorld, meter: Meter) {
     for dev_idx in 0..world.compiled.devices.len() {
         let DeviceBehavior::Reactor {
             candidate_recipes,

@@ -235,15 +235,27 @@ describe('实时帧缓冲的视觉拍时钟', () => {
     expect(sampleSimElapsedTicks(1950)).toBeCloseTo(0.5);
   });
 
-  it('切换基地或清空缓冲时重置视觉拍', () => {
-    writeSimFrameBuffer(makeFrame({ tick: 10, zone: 'hub' }), 1000);
+  it('切换基地或清空缓冲时重置视觉拍与离队事件', () => {
+    writeSimFrameBuffer(
+      makeFrame({
+        tick: 10,
+        zone: 'hub',
+        departed_items: [
+          { channel: 'belt', x: 5, y: 6, item_id: 'originium_ore' },
+        ],
+      }),
+      1000,
+    );
+    expect(simFrameBuffer.departedItems).toHaveLength(1);
     expect(sampleSimElapsedTicks(1250)).toBeCloseTo(0.5);
 
     writeSimFrameBuffer(makeFrame({ tick: 10, zone: 'other' }), 1250);
+    expect(simFrameBuffer.departedItems).toHaveLength(0);
     expect(sampleSimElapsedTicks(1250)).toBe(0);
 
     clearSimFrameBuffer();
     expect(simFrameBuffer.active).toBe(false);
+    expect(simFrameBuffer.departedItems).toHaveLength(0);
     expect(sampleSimElapsedTicks(2000)).toBe(0);
   });
 });

@@ -44,7 +44,6 @@ import {
   type ItemCellTrack,
 } from '@/domain/simMotion';
 import type { ItemCategory, LayerVisibility } from '@/domain/types';
-import type { CellItemFrame } from '@/domain/gameTypes';
 import {
   BELT_CORNER_RADIUS,
   CELL_SIZE,
@@ -244,12 +243,6 @@ interface RenderItem extends ItemAppearance {
   track: ItemCellTrack | null;
   /** 上一格中心线轨迹；显示延后一拍时走它的后半段。 */
   previousTrack: ItemCellTrack | null;
-  /** 离开路径末格后的虚拟下一格轨迹；仅路径末格有值。 */
-  nextTrack: ItemCellTrack | null;
-  /** 是否位于路径末格（离开后需要一段离场尾段）。 */
-  atPathEnd: boolean;
-  /** `通道:x,y` 键，用于判断下一帧是否仍停在同一格。 */
-  cellKey: string;
   /** 单格移动周期（拍）。 */
   periodTicks: number;
 }
@@ -385,7 +378,6 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
         `${cellItem.channel}:${cellItem.x},${cellItem.y}`,
       );
       const channel = cellItem.channel;
-      const cellKey = `${channel}:${cellItem.x},${cellItem.y}`;
       const periodTicks = channelMovePeriodTicks(channel);
       if (!flow) {
         items.push({
@@ -397,9 +389,6 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
           centerY: (cellItem.y + 0.5) * CELL_SIZE,
           track: null,
           previousTrack: null,
-          nextTrack: null,
-          atPathEnd: false,
-          cellKey,
           periodTicks,
         });
         continue;
@@ -415,7 +404,6 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
         radius,
       );
       const [inX, inY] = directionDelta(flow.dirIn);
-      const [outX, outY] = directionDelta(flow.dirOut);
       const previousFlow = flows.get(
         `${channel}:${cellItem.x + inX},${cellItem.y + inY}`,
       );
@@ -437,20 +425,6 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
             CELL_SIZE,
             radius,
           );
-      const hasOutgoingPath = flows.has(
-        `${channel}:${cellItem.x + outX},${cellItem.y + outY}`,
-      );
-      // 末格之后补一个朝出料方向的虚拟直行格，供离场尾段滑入下游设备
-      const nextTrack = hasOutgoingPath
-        ? null
-        : buildItemCellTrack(
-            cellItem.x + outX,
-            cellItem.y + outY,
-            oppositeDirection(flow.dirOut),
-            flow.dirOut,
-            CELL_SIZE,
-            radius,
-          );
       items.push({
         itemId: cellItem.item_id,
         channel,
@@ -460,9 +434,6 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
         centerY: (cellItem.y + 0.5) * CELL_SIZE,
         track,
         previousTrack,
-        nextTrack,
-        atPathEnd: !hasOutgoingPath,
-        cellKey,
         periodTicks,
       });
     }
@@ -506,34 +477,49 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
     }
   };
 
-  /** 找出刚刚离开路径末格的物品，为延后一拍的显示保留一段离场尾段。 */
-  const spawnDepartingItems = (tickDelta: number): void => {
-    if (tickDelta !== 1) return;
-    const currentByCell = new Map<string, CellItemFrame>();
-    for (const cellItem of simFrameBuffer.cellItems) {
-      currentByCell.set(
-        `${cellItem.channel}:${cellItem.x},${cellItem.y}`,
-        cellItem,
-      );
-    }
-    for (const previous of renderItems) {
-      if (!previous.atPathEnd || !previous.track || !previous.nextTrack) {
+  /** 按服务端明确下发的离队事件，为刚离开路径末格的物品生成离场尾段。 */
+  const spawnDepartingItems = (
+    layout: ResolvedBaseLayout,
+    layers: LayerVisibility,
+    tickDelta: number,
+  ): void => {
+    if (tickDelta !== 1 || simFrameBuffer.departedItems.length === 0) return;
+    const flows = itemCellFlows(layout);
+    const alpha = layers.pipeFocus ? BELT_ITEM_FOCUS_ALPHA : 1;
+    for (const dep of simFrameBuffer.departedItems) {
+      const isPipe = dep.channel === 'pipe';
+      if (isPipe && !layers.pipe) continue;
+      if (!isPipe && !layers.ground) continue;
+      const flow = flows.get(`${dep.channel}:${dep.x},${dep.y}`);
+      if (!flow) continue;
+      const [outX, outY] = directionDelta(flow.dirOut);
+      if (flows.has(`${dep.channel}:${dep.x + outX},${dep.y + outY}`)) {
         continue;
       }
-      const current = currentByCell.get(previous.cellKey);
-      // 冷却照常递减说明同一件物品仍停在末格（例如阻塞）；否则它已离开
-      const stayed =
-        current !== undefined &&
-        current.item_id === previous.itemId &&
-        current.cooldown === Math.max(0, previous.cooldown - 1);
-      if (stayed) continue;
+      const radius = isPipe ? PIPE_CORNER_RADIUS : BELT_CORNER_RADIUS;
+      const track = buildItemCellTrack(
+        dep.x,
+        dep.y,
+        flow.dirIn,
+        flow.dirOut,
+        CELL_SIZE,
+        radius,
+      );
+      const nextTrack = buildItemCellTrack(
+        dep.x + outX,
+        dep.y + outY,
+        oppositeDirection(flow.dirOut),
+        flow.dirOut,
+        CELL_SIZE,
+        radius,
+      );
       departingItems.push({
-        itemId: previous.itemId,
-        channel: previous.channel,
-        alpha: previous.alpha,
-        track: previous.track,
-        nextTrack: previous.nextTrack,
-        periodTicks: previous.periodTicks,
+        itemId: dep.item_id,
+        channel: dep.channel,
+        alpha,
+        track,
+        nextTrack,
+        periodTicks: channelMovePeriodTicks(dep.channel),
         startTick: simFrameBuffer.tick,
       });
     }
@@ -598,7 +584,7 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
 
     if (dataChanged || visibilityChanged || focusChanged) {
       if (versionChanged) {
-        spawnDepartingItems(simFrameBuffer.tick - lastTick);
+        spawnDepartingItems(layout, layers, simFrameBuffer.tick - lastTick);
       }
       if (viewChanged || visibilityChanged || focusChanged) {
         departingItems = [];

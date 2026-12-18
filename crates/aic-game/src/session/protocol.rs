@@ -51,6 +51,19 @@ pub struct CellItemFrame {
     pub cooldown: u8,
 }
 
+/// 刚离开连续路径段尾格进入下游设备或功能件的物品事件（供前端播放离场尾段）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DepartedItemFrame {
+    /// 物流通道类型（传送带或管道）。
+    pub channel: ChannelKind,
+    /// 路径尾格 X 坐标。
+    pub x: u16,
+    /// 路径尾格 Y 坐标。
+    pub y: u16,
+    /// 离队物品内部标识。
+    pub item_id: ItemId,
+}
+
 /// 当前查看基地内单台设备的简明状态摘要。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeviceStatusFrame {
@@ -172,6 +185,9 @@ pub struct SimFrame {
     pub power_outage: bool,
     /// 当前订阅基地内全部非空物流格槽的在途物品列表。
     pub cell_items: Vec<CellItemFrame>,
+    /// 当前订阅基地内本拍刚离开连续路径段尾格进入下游非路径端点的物品事件列表。
+    #[serde(default)]
+    pub departed_items: Vec<DepartedItemFrame>,
     /// 当前订阅基地内全部状态设备的运行状态摘要。
     pub device_statuses: Vec<DeviceStatusFrame>,
     /// 当前订阅基地的 5×5 阵列虚拟设备列表。

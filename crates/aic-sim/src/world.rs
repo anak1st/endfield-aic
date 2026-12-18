@@ -11,19 +11,42 @@ use aic_data::{
     ItemId, RecipeId, SlotCounts,
 };
 
-use crate::compiler::{CompiledRegion, DeviceBehavior};
+use crate::compiler::{ChannelKind, CompiledRegion, DeviceBehavior};
 use crate::factory::BaseFactory;
 use crate::save::restore::capture_world_snapshot;
 use crate::save::{RegionSave, SAVE_FORMAT_VERSION};
 
 /// 暗管端点的流体/气体缓冲容量（对齐实机规则：单槽缓存 500）。
 pub const CONDUIT_BUFFER_CAP: u32 = 500;
-/// 激活槽位的离散实现：从最低维持速度到最高速度之间有 5 个最低速率单位。
-/// 这个 5 由 `30/min ÷ 6/min` 推算，不是另外的玩法常量。
-pub const ACTIVATION_MAX_CHANNELS: usize =
-    (ACTIVATION_RATE_MAX_PER_MIN / ACTIVATION_RATE_MIN_PER_MIN) as usize;
-/// 激活槽位内部缓冲容量，与待结算通道数采用同一个换算结果。
-pub const ACTIVATION_BUFFER_CAP: u32 = ACTIVATION_MAX_CHANNELS as u32;
+/// 激活槽位从最低维持速度到最高速度之间的离散档位数（`30/min ÷ 6/min = 5`）。
+pub const ACTIVATION_MAX_STEPS: u32 = ACTIVATION_RATE_MAX_PER_MIN / ACTIVATION_RATE_MIN_PER_MIN;
+/// 激活槽位内部物品缓存容量，与最大速率档位数一致。
+pub const ACTIVATION_BUFFER_CAP: u32 = ACTIVATION_MAX_STEPS;
+/// 单件激活物料注入的能量单位（对应 10 秒 = 20 ticks）。
+pub const ACTIVATION_UNIT_ENERGY: u32 = PERIOD_10S_TICKS as u32;
+/// 最低档（6/min）吸收上游物流到达抖动的正向能量容差（2 ticks）。
+pub const ACTIVATION_SLACK: u32 = 2;
+/// 激活漏桶能量上限（`5 × 20 = 100`）。
+pub const ACTIVATION_MAX_ENERGY: u32 = ACTIVATION_UNIT_ENERGY * ACTIVATION_MAX_STEPS;
+
+/// 按当前激活能量返回单拍消耗量（单槽漏桶模型，带 `ACTIVATION_SLACK` 抖动容差）。
+///
+/// 最低档（`1..=22`）保持每拍消耗 1 点能量以吸收 `6/min` 上游物流的抖动；
+/// 更高能量按每 20 点升一档，最高每拍消耗 5 点（对应 `30/min` 满速消耗）。
+pub const fn activation_drain_per_tick(energy: u32) -> u32 {
+    if energy == 0 {
+        0
+    } else if energy <= ACTIVATION_UNIT_ENERGY + ACTIVATION_SLACK {
+        1
+    } else {
+        let step = energy.div_ceil(ACTIVATION_UNIT_ENERGY);
+        if step > ACTIVATION_MAX_STEPS {
+            ACTIVATION_MAX_STEPS
+        } else {
+            step
+        }
+    }
+}
 /// 2Hz 固定步长下的每秒 tick 数。
 pub const TICKS_PER_SEC: u64 = 2;
 /// 周期性结算边界（10 秒 = 20 ticks）。
@@ -343,11 +366,11 @@ pub struct DeviceState {
     pub outputs: ItemBuffer,
     /// 激活口专用缓存（单槽上限 `ACTIVATION_BUFFER_CAP`）。
     pub activation: ItemBuffer,
-    /// 激活口待结算的离散消耗计时列表（每项对应一次 `10s` 消耗，非空即处于激活态）。
-    pub activation_channels: Vec<u32>,
-    /// 气体环境发射器当前生效的气体环境类别（由维持配方数据驱动）。
+    /// 激活口当前剩余能量（单槽漏桶，非零即处于激活态，上限 `ACTIVATION_MAX_ENERGY`）。
+    pub activation_energy: u32,
+    /// 气体环境发射器当前生效的环境类别（由维持配方数据驱动）。
     pub active_environment: Option<EnvironmentKind>,
-    /// 激活槽位累计实际消耗件数（非存档运行计数，供会话按 10s 窗口统计速度）。
+    /// 激活槽位累计实际消耗件数（非存档运行计数，供会话按窗口统计速度）。
     pub activation_consumed_total: u64,
     /// 正在运行或输出阻塞中的配方通道。
     pub channels: Vec<ActiveChannel>,
@@ -358,15 +381,25 @@ pub struct DeviceState {
 }
 
 impl DeviceState {
-    /// 判断设备激活口当前是否处于生效状态（至少有一次待结算消耗未到期）。
+    /// 判断设备激活口当前是否处于生效状态（能量非零）。
     pub fn is_activated(&self) -> bool {
-        !self.activation_channels.is_empty()
+        self.activation_energy > 0
     }
+}
 
-    /// 返回所有激活并行通道中的最大剩余 tick（用于兼容摘要与快照视图）。
-    pub fn max_active_ticks(&self) -> u32 {
-        self.activation_channels.iter().copied().max().unwrap_or(0)
-    }
+/// 本拍从连续路径段尾格移出至下游非路径端点的物品事件（仅保留最近一拍，不写入存档）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DepartedCellItem {
+    /// 所属基地索引。
+    pub base_idx: usize,
+    /// 物流通道类型（传送带或管道）。
+    pub channel: ChannelKind,
+    /// 路径尾格 X 坐标。
+    pub x: u16,
+    /// 路径尾格 Y 坐标。
+    pub y: u16,
+    /// 离队物品标识。
+    pub item_id: ItemId,
 }
 
 /// 单个设备在观测窗口内的统计计数（仅用于生成稳态报告，不影响物理演化也不写入存档）。
@@ -503,6 +536,10 @@ pub struct SimWorld {
     pub(crate) cells: Vec<CellSlot>,
     /// 所有物流节点的控制态。
     pub(crate) nodes: Vec<NodeState>,
+    /// 各物流节点从世界创建以来累计向下游放行的件数（不写入存档，供会话窗口计算速率）。
+    pub(crate) node_passed_total: Vec<u64>,
+    /// 最近一拍离开连续路径段尾格进入下游非路径端点的物品事件（每拍开始清空，不写入存档）。
+    pub(crate) departed_items: Vec<DepartedCellItem>,
     /// 所有状态设备的物理运行态。
     pub(crate) devices: Vec<DeviceState>,
     /// 稳态统计窗口数据（与物理运行态解耦）。
@@ -549,7 +586,9 @@ impl SimWorld {
         }
 
         let cells = vec![CellSlot::default(); compiled.total_cells];
-        let nodes = vec![NodeState::default(); compiled.nodes.len()];
+        let node_count = compiled.nodes.len();
+        let nodes = vec![NodeState::default(); node_count];
+        let node_passed_total = vec![0u64; node_count];
         let devices: Vec<DeviceState> = compiled
             .devices
             .iter()
@@ -644,6 +683,8 @@ impl SimWorld {
             quotas,
             cells,
             nodes,
+            node_passed_total,
+            departed_items: Vec::new(),
             devices,
             metrics: WindowMetrics::new(device_count),
             restore_warnings: Vec::new(),
@@ -658,6 +699,16 @@ impl SimWorld {
     /// 单台设备从世界创建以来累计实际消耗的激活物料件数。
     pub fn device_activation_consumed_total(&self, dev_idx: usize) -> u64 {
         self.devices[dev_idx].activation_consumed_total
+    }
+
+    /// 单个物流节点从世界创建以来累计向下游放行的物品件数。
+    pub fn node_passed_total(&self, node_idx: usize) -> u64 {
+        self.node_passed_total[node_idx]
+    }
+
+    /// 最近一拍从连续路径段尾格离队进入下游非路径端点的物品事件列表。
+    pub fn departed_items(&self) -> &[DepartedCellItem] {
+        &self.departed_items
     }
 
     /// 当前世界累计离散拍号。

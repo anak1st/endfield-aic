@@ -5,7 +5,8 @@ use aic_data::{CATALOG, ItemId, PortFlow, PortKind};
 use crate::compiler::{ChannelKind, DeviceBehavior, Endpoint, TransferAction};
 use crate::ledger::{LedgerEvent, Meter};
 use crate::world::{
-    ACTIVATION_BUFFER_CAP, CONDUIT_BUFFER_CAP, FullWarehousePolicy, SimWorld, SlotLimit,
+    ACTIVATION_BUFFER_CAP, CONDUIT_BUFFER_CAP, DepartedCellItem, FullWarehousePolicy, SimWorld,
+    SlotLimit,
 };
 
 /// 按预编译的逆拓扑推拉分层调度表执行单拍全网物流搬运。
@@ -86,6 +87,7 @@ fn transfer_step_node(world: &mut SimWorld, nid: usize, meter: Meter) -> bool {
                 if deliver_endpoint(world, target, item, meter) {
                     world.cells[tail].item = None;
                     world.nodes[nid].out_cursor = (idx + 1) % out_len;
+                    record_node_departure(world, nid, target, item);
                     moved = true;
                     break;
                 }
@@ -157,6 +159,7 @@ fn transfer_pull_endpoint(
             }
             world.cells[src_tail].item = None;
             node_accept(world, dst_nid, item, dst_period);
+            record_node_departure(world, src_nid, Endpoint::Node(dst_nid), item);
             true
         }
         Endpoint::DevicePort { device, port } => {
@@ -502,6 +505,28 @@ fn deliver_device(
         world.devices[dev_idx].port_cooldowns[port_idx] = cd;
     }
     accepted
+}
+
+/// 记录物流节点的放行计数；若源节点是连续路径段且下游为非路径端点，则登记一条离队事件。
+fn record_node_departure(world: &mut SimWorld, src_nid: usize, target: Endpoint, item_id: ItemId) {
+    world.node_passed_total[src_nid] += 1;
+    let src_node = &world.compiled.nodes[src_nid];
+    if !src_node.kind.is_segment() {
+        return;
+    }
+    let enters_segment = matches!(
+        target,
+        Endpoint::Node(dst_nid) if world.compiled.nodes[dst_nid].kind.is_segment()
+    );
+    if !enters_segment {
+        world.departed_items.push(DepartedCellItem {
+            base_idx: src_node.base_idx,
+            channel: src_node.channel,
+            x: src_node.end_pos[0],
+            y: src_node.end_pos[1],
+            item_id,
+        });
+    }
 }
 
 /// 返回指定物理端口类型的单件收发冷却周期（tick 数）。

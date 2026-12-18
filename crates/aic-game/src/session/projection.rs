@@ -10,9 +10,9 @@ use aic_sim::{SimWorld, TICKS_PER_SEC};
 
 use crate::session::channel_memory::{RECENT_CHANNEL_TTL_TICKS, RecentChannels};
 use crate::session::protocol::{
-    CellItemFrame, ChannelProgressFrame, DeviceEnvironmentFrame, DeviceRunStatus,
-    DeviceRuntimeDetail, DeviceStatusFrame, FormationFrame, FormationStateFrame, SimFrame,
-    SlotItemFrame,
+    CellItemFrame, ChannelProgressFrame, DepartedItemFrame, DeviceEnvironmentFrame,
+    DeviceRunStatus, DeviceRuntimeDetail, DeviceStatusFrame, FormationFrame, FormationStateFrame,
+    SimFrame, SlotItemFrame,
 };
 use crate::session::recent_activation::RecentActivations;
 
@@ -94,6 +94,7 @@ pub fn project_sim_frame(
         .position(|b| b.zone == header.active_zone);
 
     let mut cell_items = Vec::new();
+    let mut departed_items = Vec::new();
     let mut device_statuses = Vec::new();
     let mut formations = Vec::new();
 
@@ -114,6 +115,18 @@ pub fn project_sim_frame(
                     });
                 }
             }
+        }
+
+        for dep in world.departed_items() {
+            if dep.base_idx != base_idx {
+                continue;
+            }
+            departed_items.push(DepartedItemFrame {
+                channel: dep.channel,
+                x: dep.x,
+                y: dep.y,
+                item_id: dep.item_id,
+            });
         }
 
         for (dev_idx, dev) in world.compiled().devices.iter().enumerate() {
@@ -168,6 +181,7 @@ pub fn project_sim_frame(
         power_demand_w: world.total_power_demand(),
         power_outage: world.power_outage(),
         cell_items,
+        departed_items,
         device_statuses,
         formations,
         warehouse,
@@ -283,17 +297,18 @@ fn project_emitter_channels(dev: &CompiledDevice, st: &DeviceState) -> Vec<Chann
     let Some(recipe) = recipe else {
         return Vec::new();
     };
+    if st.activation_energy == 0 {
+        return Vec::new();
+    }
     let total_ticks = recipe_total_ticks(recipe);
-    st.activation_channels
-        .iter()
-        .map(|&remaining_ticks| ChannelProgressFrame {
-            recipe,
-            remaining_ticks,
-            total_ticks,
-            blocked: false,
-            stale: false,
-        })
-        .collect()
+    let remaining_ticks = ((st.activation_energy - 1) % total_ticks) + 1;
+    vec![ChannelProgressFrame {
+        recipe,
+        remaining_ticks,
+        total_ticks,
+        blocked: false,
+        stale: false,
+    }]
 }
 
 /// 候选配方需要的环境，以及当前覆盖发射器是否满足该环境。

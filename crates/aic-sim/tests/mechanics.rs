@@ -883,8 +883,7 @@ fn tank_and_conduit_save_roundtrip_preserves_matter_and_conduit_cap() {
                 outputs: Vec::new(),
                 activation: Vec::new(),
                 channels: Vec::new(),
-                active_ticks: 0,
-                activation_channels: Vec::new(),
+                activation_energy: 0,
                 active_environment: None,
                 out_cursor: 0,
                 port_cooldowns: Vec::new(),
@@ -900,8 +899,7 @@ fn tank_and_conduit_save_roundtrip_preserves_matter_and_conduit_cap() {
                 outputs: Vec::new(),
                 activation: Vec::new(),
                 channels: Vec::new(),
-                active_ticks: 0,
-                activation_channels: Vec::new(),
+                activation_energy: 0,
                 active_environment: None,
                 out_cursor: 0,
                 port_cooldowns: Vec::new(),
@@ -923,8 +921,7 @@ fn tank_and_conduit_save_roundtrip_preserves_matter_and_conduit_cap() {
                 outputs: Vec::new(),
                 activation: Vec::new(),
                 channels: Vec::new(),
-                active_ticks: 0,
-                activation_channels: Vec::new(),
+                activation_energy: 0,
                 active_environment: None,
                 out_cursor: 0,
                 port_cooldowns: Vec::new(),
@@ -1081,8 +1078,7 @@ fn blackout_termination_does_not_grant_resources_and_disabled_thermal_yields_zer
                     remaining_ticks: 20,
                     outcome_index: None,
                 }],
-                active_ticks: 0,
-                activation_channels: Vec::new(),
+                activation_energy: 0,
                 active_environment: None,
                 out_cursor: 0,
                 port_cooldowns: Vec::new(),
@@ -1160,8 +1156,7 @@ fn conduit_transfer_does_not_drop_items_when_outlet_slots_full() {
                     outputs: Vec::new(),
                     activation: Vec::new(),
                     channels: Vec::new(),
-                    active_ticks: 0,
-                    activation_channels: Vec::new(),
+                    activation_energy: 0,
                     active_environment: None,
                     out_cursor: 0,
                     port_cooldowns: Vec::new(),
@@ -1177,8 +1172,7 @@ fn conduit_transfer_does_not_drop_items_when_outlet_slots_full() {
                     outputs: Vec::new(),
                     activation: Vec::new(),
                     channels: Vec::new(),
-                    active_ticks: 0,
-                    activation_channels: Vec::new(),
+                    activation_energy: 0,
                     active_environment: None,
                     out_cursor: 0,
                     port_cooldowns: Vec::new(),
@@ -1798,7 +1792,7 @@ fn machine_mode_slot_limits_and_thermal_bank_single_fuel_slot() {
 
 /// 投影区只能完全重合或完全分离；高架管道允许穿过投影区且不产生投影冲突。
 #[test]
-fn validate_projection_areas_require_exact_overlap_and_allow_overhead_pipes() {
+fn validate_formation_zones_require_exact_overlap_and_allow_overhead_pipes() {
     let base = CATALOG.base(RegionId::Wuling, "yinglongguan").unwrap();
 
     let mut first = place(BuildingId::ForgeOfLuminanceBipolar, [10, 10]);
@@ -1859,5 +1853,303 @@ fn validate_projection_areas_require_exact_overlap_and_allow_overhead_pipes() {
             .all(|message| !message.contains("阵列区")),
         "高架管道穿过阵列区不应产生阵列区错误：{:?}",
         pipe_through.errors()
+    );
+
+    let grounded_pipe_fitting = factory_validate(
+        base,
+        &BaseFactory {
+            buildings: vec![
+                place(BuildingId::ForgeOfLuminanceBipolar, [10, 10]),
+                place(BuildingId::PipeSplitter, [20, 12]),
+            ],
+            ..BaseFactory::default()
+        },
+    )
+    .unwrap();
+    assert!(
+        grounded_pipe_fitting
+            .errors()
+            .iter()
+            .any(|message| message.contains("阵列区格")),
+        "占据地面高度的管道分流器落入阵列区时应报错：{:?}",
+        grounded_pipe_fitting.errors()
+    );
+}
+
+/// 回归测试：单槽漏桶激活模型在 6/min 存在 19/21 拍到达抖动时零熄灭，且 18/min 限流速率精确。
+#[test]
+fn activation_leaky_bucket_absorbs_6_per_min_jitter_and_scales_to_18_per_min() {
+    use aic_sim::world::activation_drain_per_tick;
+
+    assert_eq!(activation_drain_per_tick(0), 0);
+    assert_eq!(activation_drain_per_tick(1), 1);
+    assert_eq!(activation_drain_per_tick(22), 1);
+    assert_eq!(activation_drain_per_tick(23), 2);
+    assert_eq!(activation_drain_per_tick(40), 2);
+    assert_eq!(activation_drain_per_tick(41), 3);
+    assert_eq!(activation_drain_per_tick(60), 3);
+    assert_eq!(activation_drain_per_tick(61), 4);
+    assert_eq!(activation_drain_per_tick(80), 4);
+    assert_eq!(activation_drain_per_tick(81), 5);
+    assert_eq!(activation_drain_per_tick(100), 5);
+
+    // 场景 A：6/min 周期上人为施加 19/21 拍交替抖动（均值仍为 20 拍），验证零断活、零环境闪烁
+    let base = CATALOG.base(RegionId::Wuling, "yinglongguan").unwrap();
+    let disperser = place(BuildingId::GasDispersingUnit, [4, 0]);
+    let factory_jitter = BaseFactory {
+        buildings: vec![disperser.clone()],
+        ..BaseFactory::default()
+    };
+    let compiled =
+        aic_sim::region_compile(RegionId::Wuling, &[(base, &factory_jitter)]).expect("编译应成功");
+    let mut world = aic_sim::SimWorld::new(
+        std::sync::Arc::new(compiled),
+        SimOptions {
+            power_mode: PowerMode::Infinite,
+            stop_on_blackout: false,
+            ..SimOptions::default()
+        },
+    );
+    let disperser_idx = world
+        .compiled()
+        .devices
+        .iter()
+        .position(|d| d.kind == BuildingId::GasDispersingUnit)
+        .expect("应存在气体散布机");
+    let arrival_ticks: [u64; 6] = [0, 19, 40, 59, 80, 99];
+    for tick in 0..115u64 {
+        if arrival_ticks.contains(&tick) {
+            let mut save = world.capture_save(BTreeMap::from([(
+                "yinglongguan".to_string(),
+                factory_jitter.clone(),
+            )]));
+            let runtime = save.runtime.as_mut().expect("应存在运行态快照");
+            if let Some(dev_snap) = runtime
+                .devices
+                .iter_mut()
+                .find(|d| d.kind == BuildingId::GasDispersingUnit)
+            {
+                if let Some(slot) = dev_snap
+                    .activation
+                    .iter_mut()
+                    .find(|s| s.item == ItemId::Inergen)
+                {
+                    slot.count += 1;
+                } else {
+                    dev_snap.activation.push(aic_sim::save::SlotSnapshot {
+                        item: ItemId::Inergen,
+                        count: 1,
+                    });
+                }
+            } else {
+                runtime.devices.push(aic_sim::save::DeviceSnapshot {
+                    zone: "yinglongguan".to_string(),
+                    kind: BuildingId::GasDispersingUnit,
+                    pos: [4, 0],
+                    inputs: Vec::new(),
+                    outputs: Vec::new(),
+                    activation: vec![aic_sim::save::SlotSnapshot {
+                        item: ItemId::Inergen,
+                        count: 1,
+                    }],
+                    activation_energy: 0,
+                    active_environment: None,
+                    channels: Vec::new(),
+                    out_cursor: 0,
+                    port_cooldowns: Vec::new(),
+                });
+            }
+            let compiled_again =
+                aic_sim::region_compile(RegionId::Wuling, &[(base, &factory_jitter)])
+                    .expect("重编译应成功");
+            world = aic_sim::SimWorld::new(
+                std::sync::Arc::new(compiled_again),
+                SimOptions {
+                    power_mode: PowerMode::Infinite,
+                    stop_on_blackout: false,
+                    ..SimOptions::default()
+                },
+            );
+            aic_sim::save::restore::restore_world_snapshot(
+                &mut world,
+                save.runtime.as_ref().expect("运行态快照应存在"),
+            );
+        }
+        assert!(world.step());
+        let st = &world.device_states()[disperser_idx];
+        assert!(
+            st.is_activated(),
+            "第 {tick} 拍 19/21 拍抖动供气下激活态不应熄灭（energy={}）",
+            st.activation_energy
+        );
+        assert_eq!(
+            st.active_environment,
+            Some(aic_data::EnvironmentKind::InertGas),
+            "第 {tick} 拍 19/21 拍抖动供气下环境状态不应闪烁"
+        );
+    }
+
+    // 场景 B：接入 18/min 管道准入口，稳态消耗应精确为 18/min
+    let mut outlet = place(BuildingId::ConduitOutlet, [0, 0]);
+    outlet.source = Some(ItemId::Acridgen);
+    let mut limiter = place(BuildingId::PipeAdmission, [3, 1]);
+    limiter.rot = 270;
+    limiter.item = Some(ItemId::Acridgen);
+    limiter.rate = Some(18);
+    let factory_18 = BaseFactory {
+        buildings: vec![outlet, limiter, disperser],
+        ..BaseFactory::default()
+    };
+    let report_18 = region_simulate(
+        RegionId::Wuling,
+        &[(base, &factory_18)],
+        SimOptions {
+            duration_secs: 600,
+            warmup_secs: 120,
+            power_mode: PowerMode::Infinite,
+            ..SimOptions::default()
+        },
+    )
+    .expect("18/min 限流激活口仿真应成功");
+    let cons_18 = report_18
+        .item_stat(ItemId::Acridgen)
+        .map_or(0.0, |s| s.consumed_per_min);
+    assert!(
+        (cons_18 - 18.0).abs() < 0.2,
+        "18/min 管道准入口下激活口应精确消耗 18/min，实测 {cons_18:.2}/min"
+    );
+}
+
+/// 回归测试：满输出槽（50/50）且产销等速（30/min）时，Phase C 物流后补结算应消除 1 拍假阻塞与掉速。
+#[test]
+fn full_output_buffer_exact_ratio_machine_has_zero_false_blockage() {
+    use aic_sim::save::{
+        DeviceSnapshot, RegionSave, SAVE_FORMAT_VERSION, SlotSnapshot, WorldSnapshot,
+    };
+
+    let mut u = place(BuildingId::WarehouseUnloader, [5, 0]);
+    u.item = Some(ItemId::OriginiumOre); // (6, 0) S
+    let r = place(BuildingId::RefiningUnit, [5, 2]); // (6, 2) N 入, (6, 4) S 出
+    let l = place(BuildingId::WarehouseLoader, [5, 6]); // (6, 6) N 入
+    let factory = BaseFactory {
+        buildings: vec![u, r, l],
+        belts: vec![
+            path(Direction::North, Direction::South, vec![[6, 1]]),
+            path(Direction::North, Direction::South, vec![[6, 5]]),
+        ],
+        ..BaseFactory::default()
+    };
+
+    let save = RegionSave {
+        version: SAVE_FORMAT_VERSION,
+        region: RegionId::Wuling,
+        warehouse: BTreeMap::from([(ItemId::OriginiumOre, 5000)]),
+        bases: BTreeMap::from([("yinglongguan".to_string(), factory)]),
+        runtime: Some(WorldSnapshot {
+            tick: 0,
+            power_outage: false,
+            consecutive_blackout_ticks: 0,
+            rng_state: 0,
+            quotas: BTreeMap::new(),
+            nodes: Vec::new(),
+            devices: vec![DeviceSnapshot {
+                zone: "yinglongguan".to_string(),
+                kind: BuildingId::RefiningUnit,
+                pos: [5, 2],
+                inputs: vec![SlotSnapshot {
+                    item: ItemId::OriginiumOre,
+                    count: 50,
+                }],
+                outputs: vec![SlotSnapshot {
+                    item: ItemId::Origocrust,
+                    count: 50,
+                }],
+                activation: Vec::new(),
+                activation_energy: 0,
+                active_environment: None,
+                channels: Vec::new(),
+                out_cursor: 0,
+                port_cooldowns: Vec::new(),
+            }],
+        }),
+    };
+
+    let (report, _) = save
+        .simulate(SimOptions {
+            duration_secs: 300,
+            warmup_secs: 60,
+            power_mode: PowerMode::Infinite,
+            ..SimOptions::default()
+        })
+        .expect("满输出槽等速仿真应成功");
+    let stat = report
+        .machine_stats
+        .iter()
+        .find(|m| m.building == BuildingId::RefiningUnit)
+        .expect("应存在精炼炉统计");
+    assert_eq!(
+        stat.avg_blocked_pct, 0.0,
+        "等速满槽稳态下精炼炉不应出现任何假输出阻塞"
+    );
+    let prod = report
+        .item_stat(ItemId::Origocrust)
+        .map_or(0.0, |s| s.produced_per_min);
+    assert!(
+        (prod - 30.0).abs() < 0.2,
+        "满输出槽等速精炼炉应保持精确 30/min 产出，实测 {prod:.2}/min"
+    );
+}
+
+/// 回归测试：路径尾格进入下游设备时产出明确 `departed_items` 与 `node_passed_total`，阵列原地转化不产生离队事件。
+#[test]
+fn departed_items_tracks_path_end_delivery_and_ignores_in_place_conversion() {
+    let base = CATALOG.base(RegionId::Wuling, "city").unwrap();
+    let mut unloader = place(BuildingId::WarehouseUnloader, [1, 1]);
+    unloader.item = Some(ItemId::OriginiumOre); // (2, 1) S
+    let loader = place(BuildingId::WarehouseLoader, [1, 4]); // (2, 4) N 入
+    let factory = BaseFactory {
+        buildings: vec![unloader, loader],
+        belts: vec![path(
+            Direction::North,
+            Direction::South,
+            vec![[2, 2], [2, 3]],
+        )],
+        initial_warehouse: BTreeMap::from([(ItemId::OriginiumOre, 10)]),
+        ..BaseFactory::default()
+    };
+    let compiled =
+        aic_sim::region_compile(RegionId::Wuling, &[(base, &factory)]).expect("编译应成功");
+    let seg_nid = compiled
+        .nodes
+        .iter()
+        .position(|n| n.kind == aic_sim::compiler::LogisticsNodeKind::BeltSegment)
+        .expect("应存在传送带段节点");
+    let mut world = aic_sim::SimWorld::new(
+        std::sync::Arc::new(compiled),
+        SimOptions {
+            power_mode: PowerMode::Infinite,
+            stop_on_blackout: false,
+            ..SimOptions::default()
+        },
+    );
+
+    let mut observed_departures = 0usize;
+    for _ in 0..20 {
+        assert!(world.step());
+        for dep in world.departed_items() {
+            assert_eq!(dep.channel, aic_sim::compiler::ChannelKind::Belt);
+            assert_eq!([dep.x, dep.y], [2, 3]);
+            assert_eq!(dep.item_id, ItemId::OriginiumOre);
+            observed_departures += 1;
+        }
+    }
+    assert!(
+        observed_departures >= 2,
+        "尾格进入存货口时应产出明确离队事件"
+    );
+    assert_eq!(
+        world.node_passed_total(seg_nid),
+        observed_departures as u64,
+        "路径段累计放行计数应与离队事件数一致"
     );
 }

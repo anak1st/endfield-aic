@@ -15,7 +15,7 @@ use crate::save::schema::{
     WorldSnapshot,
 };
 use crate::world::{
-    ACTIVATION_BUFFER_CAP, ACTIVATION_MAX_CHANNELS, ActiveChannel, CONDUIT_BUFFER_CAP, CellSlot,
+    ACTIVATION_BUFFER_CAP, ACTIVATION_MAX_ENERGY, ActiveChannel, CONDUIT_BUFFER_CAP, CellSlot,
     ItemBuffer, PowerMode, SimWorld, SlotLimit,
 };
 
@@ -50,7 +50,7 @@ pub fn capture_world_snapshot(world: &SimWorld) -> (BTreeMap<ItemId, u64>, World
         if st.inputs.slots.is_empty()
             && st.outputs.slots.is_empty()
             && st.activation.slots.is_empty()
-            && st.activation_channels.is_empty()
+            && st.activation_energy == 0
             && st.active_environment.is_none()
             && st.channels.is_empty()
             && st.out_cursor == 0
@@ -66,8 +66,7 @@ pub fn capture_world_snapshot(world: &SimWorld) -> (BTreeMap<ItemId, u64>, World
             inputs: buffer_to_slots(&st.inputs),
             outputs: buffer_to_slots(&st.outputs),
             activation: buffer_to_slots(&st.activation),
-            active_ticks: st.max_active_ticks(),
-            activation_channels: st.activation_channels.clone(),
+            activation_energy: st.activation_energy,
             active_environment: st.active_environment,
             channels: st
                 .channels
@@ -260,7 +259,7 @@ fn restore_single_device(
     st.inputs.slots.clear();
     st.outputs.slots.clear();
     st.activation.slots.clear();
-    st.activation_channels.clear();
+    st.activation_energy = 0;
     st.active_environment = None;
     st.channels.clear();
     st.out_cursor = 0;
@@ -308,17 +307,13 @@ fn restore_single_device(
                     "激活槽",
                     warnings,
                 );
-                restore_activation_channels(
-                    &mut st.activation_channels,
-                    &ds.activation_channels,
-                    ds.active_ticks,
+                restore_activation_energy(
+                    &mut st.activation_energy,
+                    ds.activation_energy,
                     &dev_label,
                     warnings,
                 );
-            } else if !ds.activation.is_empty()
-                || !ds.activation_channels.is_empty()
-                || ds.active_ticks > 0
-            {
+            } else if !ds.activation.is_empty() || ds.activation_energy > 0 {
                 warnings.push(format!(
                     "存档恢复：{dev_label} 不具备激活口，已清理多余激活态"
                 ));
@@ -405,10 +400,9 @@ fn restore_single_device(
                 "供气槽",
                 warnings,
             );
-            restore_activation_channels(
-                &mut st.activation_channels,
-                &ds.activation_channels,
-                ds.active_ticks,
+            restore_activation_energy(
+                &mut st.activation_energy,
+                ds.activation_energy,
                 &dev_label,
                 warnings,
             );
@@ -574,29 +568,20 @@ fn fill_checked_buffer<F>(
     }
 }
 
-/// 校验并恢复激活口的待结算消耗计时列表（兼容仅带 `active_ticks` 的旧版快照）。
-fn restore_activation_channels(
-    target: &mut Vec<u32>,
-    channels: &[u32],
-    legacy_active_ticks: u32,
+/// 校验并恢复激活口能量，超出漏桶上限时裁剪并记告警。
+fn restore_activation_energy(
+    target: &mut u32,
+    energy: u32,
     dev_label: &str,
     warnings: &mut Vec<String>,
 ) {
-    if !channels.is_empty() {
-        for &ticks in channels {
-            if ticks == 0 {
-                continue;
-            }
-            if target.len() >= ACTIVATION_MAX_CHANNELS {
-                warnings.push(format!(
-                    "存档恢复：{dev_label} 激活消耗次数超出上限 {ACTIVATION_MAX_CHANNELS}，已丢弃多余计时"
-                ));
-                break;
-            }
-            target.push(ticks);
-        }
-    } else if legacy_active_ticks > 0 {
-        target.push(legacy_active_ticks);
+    if energy > ACTIVATION_MAX_ENERGY {
+        warnings.push(format!(
+            "存档恢复：{dev_label} 激活能量 {energy} 超出上限 {ACTIVATION_MAX_ENERGY}，已裁剪"
+        ));
+        *target = ACTIVATION_MAX_ENERGY;
+    } else {
+        *target = energy;
     }
 }
 
@@ -909,8 +894,7 @@ mod tests {
                     ],
                     outputs: Vec::new(),
                     activation: Vec::new(),
-                    active_ticks: 20,
-                    activation_channels: Vec::new(),
+                    activation_energy: 20,
                     active_environment: None,
                     channels: vec![ActiveChannelSnapshot {
                         // 水泵抽水配方不属于精炼炉，应被清理
@@ -929,8 +913,7 @@ mod tests {
                     inputs: Vec::new(),
                     outputs: Vec::new(),
                     activation: Vec::new(),
-                    active_ticks: 0,
-                    activation_channels: Vec::new(),
+                    activation_energy: 0,
                     active_environment: None,
                     channels: Vec::new(),
                     out_cursor: 0,

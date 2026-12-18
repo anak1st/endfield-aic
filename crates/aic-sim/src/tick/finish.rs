@@ -1,4 +1,4 @@
-//! Phase C：激活消耗续期、空转设备锁料开机、10s 协议储存箱积压上传与 5×5 阵列原地转化。
+//! Phase C：物流后补结算、反应池阻塞清槽、激活续期、空转设备锁料开机、10s 储存箱上传与 5×5 阵列原地转化。
 
 use std::sync::Arc;
 
@@ -6,17 +6,35 @@ use aic_data::{CATALOG, RecipeDef, RecipeId, formation_rule};
 
 use crate::compiler::DeviceBehavior;
 use crate::ledger::{LedgerEvent, Meter};
-use crate::world::{ACTIVATION_MAX_CHANNELS, ActiveChannel, ItemBuffer, SimWorld, TICKS_PER_SEC};
+use crate::world::{ACTIVATION_MAX_ENERGY, ActiveChannel, ItemBuffer, SimWorld, TICKS_PER_SEC};
 
-/// 执行后置结算：激活消耗续期、空转设备锁料开机、协议储存箱周期上传与阵列原地转化。
+/// 执行后置结算：物流后补结算、反应池阻塞清槽、激活续期、空转开机、储存箱周期上传与阵列原地转化。
 pub(super) fn tick_finish(world: &mut SimWorld, meter: Meter) {
+    settle_post_transfer_devices(world, meter);
+    super::begin::apply_reactor_blockage_auto_clear(world, meter);
     renew_activations(world, meter);
     start_idle_devices(world, meter);
     settle_stash(world, meter);
     settle_formation(world, meter);
 }
 
-/// 环境发射器与设备激活口独立续期：按 10s 离散计量，最多保留 `ACTIVATION_MAX_CHANNELS` 次待结算消耗。
+/// 物流阶段从输出槽拉走货物后，立即补结算等待输出空间的到期配方通道，消除满槽边界的 1 拍假阻塞。
+fn settle_post_transfer_devices(world: &mut SimWorld, meter: Meter) {
+    for dev_idx in 0..world.compiled.devices.len() {
+        if !world.device_can_operate(dev_idx) {
+            continue;
+        }
+        if world.devices[dev_idx]
+            .channels
+            .iter()
+            .any(|ch| ch.remaining_ticks == 0)
+        {
+            super::begin::settle_ready_channels(world, dev_idx, meter);
+        }
+    }
+}
+
+/// 环境发射器与设备激活口独立续期：单槽漏桶累加能量，直至不足以再装入单件激活能量。
 fn renew_activations(world: &mut SimWorld, meter: Meter) {
     for dev_idx in 0..world.compiled.devices.len() {
         if !world.device_can_operate(dev_idx) {
@@ -41,12 +59,14 @@ fn renew_activations(world: &mut SimWorld, meter: Meter) {
                 activation: Some((act_item, ticks)),
                 ..
             } => {
-                let (act_item, ticks) = (*act_item, *ticks);
-                while world.devices[dev_idx].activation_channels.len() < ACTIVATION_MAX_CHANNELS {
+                let (act_item, unit_energy) = (*act_item, (*ticks).max(1));
+                while world.devices[dev_idx].activation_energy + unit_energy
+                    <= ACTIVATION_MAX_ENERGY
+                {
                     if !world.devices[dev_idx].activation.remove(act_item, 1) {
                         break;
                     }
-                    world.devices[dev_idx].activation_channels.push(ticks);
+                    world.devices[dev_idx].activation_energy += unit_energy;
                     world.devices[dev_idx].activation_consumed_total += 1;
                     meter.record(
                         &mut world.metrics,
@@ -70,13 +90,19 @@ fn renew_emitter_activation(
     tracks_environment: bool,
     meter: Meter,
 ) {
-    while world.devices[dev_idx].activation_channels.len() < ACTIVATION_MAX_CHANNELS {
+    loop {
         let current_env = world.devices[dev_idx].active_environment;
+        let current_energy = world.devices[dev_idx].activation_energy;
         let chosen = maintenance_recipes.iter().copied().find(|&rid| {
             let recipe = CATALOG.recipe(rid);
+            let unit_energy = (recipe.duration_secs * TICKS_PER_SEC as f64)
+                .round()
+                .max(1.0) as u32;
             let env_ok = !tracks_environment
                 || current_env.is_none_or(|env| recipe.kind.emitted_environment() == Some(env));
-            env_ok && has_all_inputs(&world.devices[dev_idx].activation, recipe)
+            current_energy + unit_energy <= ACTIVATION_MAX_ENERGY
+                && env_ok
+                && has_all_inputs(&world.devices[dev_idx].activation, recipe)
         });
         let Some(rid) = chosen else {
             break;
@@ -94,10 +120,10 @@ fn renew_emitter_activation(
                 },
             );
         }
-        let ticks = (recipe.duration_secs * TICKS_PER_SEC as f64)
+        let unit_energy = (recipe.duration_secs * TICKS_PER_SEC as f64)
             .round()
             .max(1.0) as u32;
-        world.devices[dev_idx].activation_channels.push(ticks);
+        world.devices[dev_idx].activation_energy += unit_energy;
         if tracks_environment {
             world.devices[dev_idx].active_environment = recipe.kind.emitted_environment();
         }
@@ -291,12 +317,12 @@ fn settle_stash(world: &mut SimWorld, meter: Meter) {
     }
 }
 
-/// 按 `aic-data` 的 `FORMATION_RULES` 周期结算所有 5×5 投影区的原地传送带转化。
+/// 按 `aic-data` 的 `FORMATION_RULES` 周期结算所有 5×5 阵列区的原地传送带转化。
 ///
 /// 结算步骤：
-/// 1. 统计投影区内当前激活贡献者的明/晦叠层数（同一投影区的来源必须完全重合）；
-/// 2. 按明晦是否同时存在确定生效相位（纯明、纯晦或明晦平衡，平衡取较低层数）；
-/// 3. 投影区内每个可转化传送带格独立按叠层比例抽签；
+/// 1. 统计阵列区内当前激活贡献者的明/晦阶数（同一阵列区的来源必须完全重合）；
+/// 2. 按明晦是否同时存在确定生效阵列类型（明阵、晦阵或衡阵，衡阵取较低阶数）；
+/// 3. 阵列区内每个可转化传送带格独立按该阶数比例抽签；
 /// 4. 抽中该格时，就地把它上面的物品替换为转化产物。
 fn settle_formation(world: &mut SimWorld, meter: Meter) {
     let compiled = world.compiled.clone();
@@ -412,7 +438,7 @@ mod tests {
             .iter()
             .position(|device| device.kind == BuildingId::ForgeOfLuminance)
             .expect("应存在单侧明晦炉");
-        world.devices[forge].activation_channels = vec![20];
+        world.devices[forge].activation_energy = 20;
         world
     }
 
@@ -432,6 +458,10 @@ mod tests {
         }
         let before = world.metrics().produced[ItemId::Luminarite.index()];
         assert!(world.step());
+        assert!(
+            world.departed_items().is_empty(),
+            "阵列原地转化不应产出路径离队事件"
+        );
         let converted = world.metrics().produced[ItemId::Luminarite.index()] - before;
         assert_eq!(
             converted, 1,
@@ -520,7 +550,7 @@ mod tests {
             .iter()
             .position(|device| device.kind == BuildingId::ForgeOfLuminance)
             .expect("应存在明晦炉设备");
-        enabled_world.devices[forge_idx].activation_channels = vec![20];
+        enabled_world.devices[forge_idx].activation_energy = 20;
         assert_eq!(
             crate::formation::active_layers(&enabled_world, &enabled_zone),
             crate::formation::FormationLayers { light: 1, dark: 0 },
