@@ -37,10 +37,10 @@
   - 影响：最坏情况下用户只看到错误卡片，维护者拿不到错误栈、组件栈、路由、当前会话/存档和版本号，无法复盘这类偶发问题；按“尝试恢复”可能无效。
   - 修复与验收：增加前端持久化日志通道（经受限服务/桌面日志文件落盘），记录 message、stack、componentStack、时间、版本、路由与 session/save 标识并限频；按路由页、弹窗、画布增加边界，优先保留壳层与用户上下文；重试改为重挂子树（重置 key）或整页重载，并根据实际会话状态显示兜底文案。补“日志实际落盘、持续错误不会无限无效重试、无会话错误文案正确”的测试。
 
-- [ ] **R2-P0-03 点击设备偶发 `removeChild` 导致整页进入全局兜底（目前只知症状，尚未定位）**
-  - 背景与原因：用户现场为实时主界面单击设备后页面报 `Failed to execute 'removeChild' on 'Node': The node to be removed is not a child of this node.` 并显示兜底页。隔离环境用无头浏览器测过 32 类建筑、Tooltip、图层弹层、暂停、设备切换，未复现；因没有持久化堆栈尚未定位。点击设备时确实会同时发生：右侧栏挂载、顶栏播放控制卸载并在侧栏重新挂载、底部悬停徽章隐藏、Radix Tooltip/Select/ScrollArea 参与、首帧详情到达时加载 `div` 被 `ScrollArea` 子树替换。候选面是这些组件/Portal 在卸载或替换时的 DOM 所有权竞争；另 `TopDownViewport` 直接 `host.innerHTML=''` 操作 React 宿主，是独立的危险写法，但不在点击设备路径上，不能混为已证实原因。
-  - 影响：低概率但整页不可用；若根因仍在，补日志后的下一次现场会继续触发。
-  - 修复与验收：先完成 R2-P0-01 取得真实 `error.stack` 与 `componentStack`；按组件栈隔离侧栏/弹窗，必要时先降级为局部兜底。不要在 `removeChild` 上吞异常。定位后补能重复触发的回归测试，并同时清理不安全的 DOM 所有权操作（见 R2-P1-36）。
+- [ ] **R2-P0-03 `ChannelProgressRow` rAF 直写 `textContent` 导致 `removeChild` 崩溃（代码已修复，DOM 回归测试排期在后）**
+  - 背景与原因：现场持久化堆栈已定位到 `<Text>` 及其父级 `ChannelProgressRow`。该组件在 rAF 中把 React 渲染的百分比/剩余时间 span 直接赋 `textContent`，浏览器会移除 React fiber 持有的原文字节点并换成新节点；随后切换设备卸载、停滞分支切换或任意 React 文字更新再按旧 fiber 执行 `removeChild` 时必抛 `NotFoundError`。这是 React DOM 子节点所有权冲突，不是 Radix、Tooltip、侧栏挂载或 `TopDownViewport` 的 `innerHTML`。阵列面板复用同一组件，也受同一根因影响。
+  - 影响：运行中/激活维持通道插值后，切换选中对象、通道停滞或面板卸载会导致整页进入全局 `ErrorBoundary`；触发取决于 rAF 与下一次 React 提交的时序，表现为偶发。
+  - 当前处理与剩余验收：已将百分比/剩余时间改为 React 只渲染空宿主 span，文本节点由 layout effect 独占创建，rAF 只改该文字节点 `data`，进度条继续只改样式宽度；不再直接改写 React 拥有的子节点。按用户要求 DOM 回归测试排在后面：后续具备 DOM 测试环境后，渲染 `ChannelProgressRow` 与阵列复用场景，推进 rAF 后触发重渲染、停滞切换、设备切换和卸载，断言不抛 `NotFoundError`。`TopDownViewport` 的 `innerHTML` 风险仍按 R2-P1-36 独立处理，不并入本项。
 
 ### 仿真与规划正确性
 

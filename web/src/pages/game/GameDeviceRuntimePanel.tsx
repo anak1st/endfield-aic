@@ -6,7 +6,7 @@
  */
 
 import { Boxes, CircleSlash, TriangleAlert } from 'lucide-react';
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { ITEM_MAP, RECIPE_INDEX } from '@/domain/catalogData';
 import { outputSlotLabel } from '@/domain/deviceConfig';
 import type { ResolvedBuilding } from '@/domain/geometry';
@@ -595,11 +595,29 @@ export function ChannelProgressRow({
       : Math.min(1, Math.max(0, (total - initialRemaining) / total));
   const percent = Math.round(initialProgress * 100);
   const barRef = useRef<HTMLDivElement>(null);
-  const percentRef = useRef<HTMLSpanElement>(null);
-  const remainingRef = useRef<HTMLSpanElement>(null);
+  const percentHostRef = useRef<HTMLSpanElement>(null);
+  const remainingHostRef = useRef<HTMLSpanElement>(null);
 
-  useEffect(() => {
-    if (!live) return;
+  // 百分比与剩余时间由 rAF 高频更新：React 只拥有空的 span 宿主，
+  // 文本节点完全由本 effect 创建和改写，避免 textContent 替换 React 子节点后
+  // React 删除旧节点时触发 `removeChild` NotFoundError。
+  useLayoutEffect(() => {
+    const percentHost = percentHostRef.current;
+    const remainingHost = remainingHostRef.current;
+    if (!percentHost || !remainingHost) return;
+    const percentNode = document.createTextNode(`${percent}%`);
+    const remainingNode = document.createTextNode(
+      haltMeta ? haltMeta.detail : `剩余 ${formatTicks(initialRemaining)}`,
+    );
+    percentHost.replaceChildren(percentNode);
+    remainingHost.replaceChildren(remainingNode);
+    if (!live) {
+      return () => {
+        percentNode.remove();
+        remainingNode.remove();
+      };
+    }
+
     let frame = 0;
     const update = () => {
       const elapsed = sampleSimElapsedTicks(performance.now());
@@ -608,17 +626,17 @@ export function ChannelProgressRow({
       if (barRef.current) {
         barRef.current.style.width = `${progress * 100}%`;
       }
-      if (percentRef.current) {
-        percentRef.current.textContent = `${Math.round(progress * 100)}%`;
-      }
-      if (remainingRef.current) {
-        remainingRef.current.textContent = `剩余 ${formatTicks(remaining)}`;
-      }
+      percentNode.data = `${Math.round(progress * 100)}%`;
+      remainingNode.data = `剩余 ${formatTicks(remaining)}`;
       frame = requestAnimationFrame(update);
     };
     frame = requestAnimationFrame(update);
-    return () => cancelAnimationFrame(frame);
-  }, [channel, live, total]);
+    return () => {
+      cancelAnimationFrame(frame);
+      percentNode.remove();
+      remainingNode.remove();
+    };
+  }, [channel, haltMeta, initialRemaining, live, percent, total]);
 
   return (
     <div className="border border-border bg-background/60 px-2 py-2">
@@ -640,20 +658,14 @@ export function ChannelProgressRow({
             {channel.recipe}
           </span>
         )}
-        {haltMeta ? (
-          <span
-            className={`shrink-0 text-3xs font-medium leading-none ${haltMeta.textClass}`}
-          >
-            {haltMeta.label}
-          </span>
-        ) : (
-          <span
-            ref={percentRef}
-            className="font-mono shrink-0 text-3xs leading-none text-muted-foreground"
-          >
-            {percent}%
-          </span>
-        )}
+        <span
+          ref={percentHostRef}
+          className={
+            haltMeta
+              ? `shrink-0 text-3xs font-medium leading-none ${haltMeta.textClass}`
+              : 'font-mono shrink-0 text-3xs leading-none text-muted-foreground'
+          }
+        />
       </div>
       {recipe && (
         <div className="mt-1.5 space-y-1 border-t border-border/60 pt-1.5">
@@ -751,9 +763,7 @@ export function ChannelProgressRow({
         />
       </div>
       <div className="mt-1 flex items-center justify-between gap-2 font-mono text-3xs text-muted-foreground">
-        <span ref={haltMeta ? undefined : remainingRef}>
-          {haltMeta ? haltMeta.detail : `剩余 ${formatTicks(initialRemaining)}`}
-        </span>
+        <span ref={remainingHostRef} />
         <span>总时长 {formatTicks(channel.total_ticks)}</span>
       </div>
     </div>
