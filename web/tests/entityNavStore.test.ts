@@ -1,3 +1,7 @@
+/**
+ * 关联实体导航栈测试：覆盖压栈回退与不同树层独立保存配方覆写。
+ */
+
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   openEntity,

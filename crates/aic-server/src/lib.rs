@@ -266,6 +266,7 @@ mod tests {
         (status, json)
     }
 
+    /// 校验蓝图接口可列出扁平条目并读取完整详情。
     #[tokio::test]
     async fn blueprints_endpoints_list_flat_entries_and_load_detail() {
         let (status, list) = get_json("/api/blueprints").await;
@@ -314,6 +315,7 @@ mod tests {
         );
     }
 
+    /// 校验未知 API 路径返回 JSON 错误而非页面 HTML。
     #[tokio::test]
     async fn unknown_api_endpoint_returns_json_error() {
         let (status, body) = get_json("/api/unknown").await;
@@ -326,6 +328,7 @@ mod tests {
         );
     }
 
+    /// 校验纯 Web 模式声明不可退出并拒绝退出请求。
     #[tokio::test]
     async fn pure_web_mode_declares_quit_unavailable_and_rejects_it() {
         let app = build_router(AppState::new(workspace_root().join("data")));
@@ -351,6 +354,7 @@ mod tests {
         );
     }
 
+    /// 校验宿主模式声明可退出，并在响应后通知关闭。
     #[tokio::test]
     async fn host_mode_declares_quit_available_and_notifies_after_response() {
         let quit_signal = Arc::new(Notify::new());
@@ -370,6 +374,7 @@ mod tests {
             .expect("保存关闭会话后应唤醒宿主退出信号");
     }
 
+    /// 校验前端静态回退只服务页面路由，不吞掉 API 错误。
     #[tokio::test]
     async fn static_fallback_serves_index_without_swallowing_api_errors() {
         let dir = std::env::temp_dir().join(format!(
@@ -425,6 +430,7 @@ mod tests {
         fs::remove_dir_all(&dir).ok();
     }
 
+    /// 校验损坏的用户蓝图被隔离，其余用户蓝图增删改查正常。
     #[tokio::test]
     async fn corrupt_blueprint_file_is_isolated_and_user_crud_works() {
         let dir = std::env::temp_dir().join(format!(
@@ -519,6 +525,7 @@ mod tests {
         fs::remove_dir_all(&dir).ok();
     }
 
+    /// 校验规划接口返回图树并拒绝空目标。
     #[tokio::test]
     async fn plan_endpoint_returns_graph_trees_and_rejects_empty_targets() {
         let app = build_router(AppState::new(workspace_root().join("data")));
@@ -578,6 +585,7 @@ mod tests {
         );
     }
 
+    /// 校验内置数据状态查询与覆盖恢复不改动用户文件。
     #[tokio::test]
     async fn bundled_data_status_and_restore_overwrite_builtin_without_touching_user_files() {
         let base = std::env::temp_dir().join(format!(
@@ -699,6 +707,7 @@ mod tests {
         fs::remove_dir_all(&base).ok();
     }
 
+    /// 校验配置接口返回默认值并持久化到配置文件。
     #[tokio::test]
     async fn config_endpoint_defaults_and_persists_to_config_json() {
         let dir = std::env::temp_dir().join(format!(

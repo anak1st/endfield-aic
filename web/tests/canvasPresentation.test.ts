@@ -1,3 +1,7 @@
+/**
+ * 画布可见对象枚举与颜色混合测试：覆盖图层筛选、覆盖格排除及透明度合成。
+ */
+
 import { describe, expect, it } from 'vitest';
 import type { ResolvedBaseLayout } from '../src/domain/geometry';
 import {

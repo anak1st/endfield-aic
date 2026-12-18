@@ -135,6 +135,7 @@ fn export_catalog(out_dir: &Path, check: bool) -> Result<()> {
 mod tests {
     use super::render_catalog_files;
 
+    /// 校验静态目录导出按节拆分，且重复导出内容稳定。
     #[test]
     fn catalog_export_is_stable_and_split_by_section() {
         let first = render_catalog_files().expect("序列化静态目录失败");

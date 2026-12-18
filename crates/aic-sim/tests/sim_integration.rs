@@ -29,6 +29,7 @@ fn load_factory(region: &str, zone: &str) -> BaseFactory {
         .unwrap_or_else(|err| panic!("装配 {} 失败：{err}", path.display()))
 }
 
+/// 校验武陵三座毕业基地蓝图通过静态校验且无告警。
 #[test]
 fn validate_all_three_wuling_graduation_bases() {
     for zone in ["city", "yinglongguan", "old_dam"] {
@@ -52,6 +53,7 @@ fn validate_all_three_wuling_graduation_bases() {
     }
 }
 
+/// 校验武陵三基地毕业产线在真实随机运行下达到产量与资源目标。
 #[test]
 fn simulate_wuling_graduation_meets_stochastic_achievement_target() {
     let zones = ["city", "yinglongguan", "old_dam"];
@@ -165,6 +167,7 @@ fn simulate_wuling_graduation_meets_stochastic_achievement_target() {
     }
 }
 
+/// 校验武陵毕业线满仓时由溢流销毁接管，主线不死锁降产。
 #[test]
 fn simulate_wuling_graduation_full_warehouse_overflow_destroys_without_stall() {
     let zones = ["city", "yinglongguan", "old_dam"];
@@ -239,6 +242,7 @@ fn simulate_wuling_graduation_full_warehouse_overflow_destroys_without_stall() {
     );
 }
 
+/// 校验四号谷地四座基地蓝图通过静态校验且无告警。
 #[test]
 fn validate_all_four_valley_iv_bases() {
     for zone in ["hub", "pass", "originium_park", "power_plateau"] {
@@ -262,6 +266,7 @@ fn validate_all_four_valley_iv_bases() {
     }
 }
 
+/// 校验四号谷地四基地联合仿真在稳态窗口达成目标产出。
 #[test]
 fn simulate_valley_iv_four_bases_hits_steady_targets() {
     let zones = ["hub", "pass", "originium_park", "power_plateau"];
@@ -339,6 +344,7 @@ fn simulate_valley_iv_four_bases_hits_steady_targets() {
     );
 }
 
+/// 校验保存检查点后恢复运行，结果与连续推演逐项一致。
 #[test]
 fn save_checkpoint_resume_matches_continuous_run_exactly() {
     let zones = ["city", "yinglongguan", "old_dam"];
@@ -404,6 +410,7 @@ fn save_checkpoint_resume_matches_continuous_run_exactly() {
     );
 }
 
+/// 校验预热只影响统计窗口，不改变世界运行状态。
 #[test]
 fn warmup_only_affects_report_window_not_world_state() {
     let zones = ["hub", "pass", "originium_park", "power_plateau"];
@@ -440,6 +447,7 @@ fn warmup_only_affects_report_window_not_world_state() {
     assert_eq!(save_no_warmup.runtime, save_with_warmup.runtime);
 }
 
+/// 校验武陵毕业线含随机清型辉铜气分支时长期运行稳定。
 #[test]
 fn simulate_wuling_graduation_stochastic_bright_cuprium_stays_stable() {
     let zones = ["city", "yinglongguan", "old_dam"];

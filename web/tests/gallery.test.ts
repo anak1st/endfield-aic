@@ -1,3 +1,7 @@
+/**
+ * 图鉴与配方浏览筛选测试：覆盖分类、关键词、组合条件及选中项收敛。
+ */
+
 import { describe, expect, it } from 'vitest';
 import {
   filterBuildings,

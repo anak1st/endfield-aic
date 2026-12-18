@@ -261,6 +261,7 @@ mod tests {
 
     use super::unique_automatic_id;
 
+    /// 校验自动蓝图 ID 遇到同毫秒已有文件时继续递增避让。
     #[test]
     fn automatic_blueprint_id_skips_existing_same_millisecond_files() {
         let dir = std::env::temp_dir().join(format!(

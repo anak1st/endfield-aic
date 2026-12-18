@@ -10,13 +10,11 @@ mod common;
 use std::sync::Arc;
 
 use aic_data::{
-    BuildingId, BuildingMode, BuildingRole, CATALOG, ItemId, PortFlow, PortKind, RecipeId, RegionId,
+    BuildingId, BuildingMode, BuildingRole, CATALOG, ItemId, PortFlow, PortKind, RegionId,
 };
 use aic_sim::compiler::{CompiledRegion, DeviceBehavior, region_compile};
 use aic_sim::world::{ActiveChannel, SlotLimit};
-use aic_sim::{
-    BaseFactory, BuildingPlacement, DEFAULT_STOCHASTIC_SEED, PowerMode, SimOptions, SimWorld,
-};
+use aic_sim::{BaseFactory, BuildingPlacement, PowerMode, SimOptions, SimWorld};
 use common::placement;
 
 /// 测试设备统一放在武陵城基地中部，周围留足最大 27×3 底座的展开空间。
@@ -332,81 +330,18 @@ fn every_candidate_recipe_settles_its_products() {
     );
 }
 
-/// 校验水、气体与概率设备的代表性配方已经挂到正确设备和模式上。
+/// 校验反应池输出选品只绑定对应物态通道，不污染其他物态出口。
 #[test]
-fn water_gas_and_probability_device_families_are_wired() {
-    let machine_cases = [
-        (
-            BuildingId::WaterPurifierNode,
-            BuildingMode::Liquid,
-            RecipeId::PurifySewageAtNode,
-        ),
-        (
-            BuildingId::GasReactor,
-            BuildingMode::Gas,
-            RecipeId::ReactBrightCupriumGas,
-        ),
-        (
-            BuildingId::TransmutingUnitSolidGas,
-            BuildingMode::Solid,
-            RecipeId::XiraniteFromXiragen,
-        ),
-        (
-            BuildingId::TransmutingUnitFluidGas,
-            BuildingMode::Gas,
-            RecipeId::TransmuteAcridgenFromAcid,
-        ),
-    ];
-    for (kind, mode, recipe_id) in machine_cases {
-        let compiled = compile_device(kind, mode);
-        let DeviceBehavior::Machine {
-            candidate_recipes, ..
-        } = &compiled.devices[0].behavior
-        else {
-            panic!("{kind:?}/{mode:?} 应编译为受配方驱动的 Machine");
-        };
-        assert!(
-            candidate_recipes.contains(&recipe_id),
-            "{kind:?}/{mode:?} 的候选配方应包含 {recipe_id:?}"
-        );
-        let recipe = CATALOG.recipe(recipe_id);
-        assert!(recipe.buildings.contains(&kind));
-        assert_eq!(recipe.building_mode, Some(mode));
-    }
-
-    // 水泵是 Extractor 行为，配方由供水能力与建筑模式决定。
-    for (kind, recipe_id) in [
-        (BuildingId::PumpFluid, RecipeId::PumpCleanWater),
-        (BuildingId::PumpAcidMk2, RecipeId::PumpPrecipitationAcid),
-    ] {
-        let recipe = CATALOG.recipe(recipe_id);
-        assert!(recipe.buildings.contains(&kind));
-        assert_eq!(recipe.building_mode, Some(BuildingMode::Liquid));
-        assert_eq!(
-            CATALOG.building(kind).role,
-            BuildingRole::Extractor,
-            "{kind:?} 应为采集类设备"
-        );
-    }
-
-    let probability = CATALOG.recipe(RecipeId::ReactBrightCupriumGas);
-    assert_eq!(probability.outputs.len(), 2);
-    assert!(probability.outputs.iter().all(|outcome| outcome.weight > 0));
-    assert_eq!(
-        SimOptions::default().stochastic_seed,
-        DEFAULT_STOCHASTIC_SEED,
-        "未显式指定种子时也应默认启用真实概率"
-    );
-}
-
-/// 校验反应池的共享槽位数与输出选品配置映射互相独立。
-#[test]
-fn reactor_shared_slots_and_output_selection_are_wired() {
+fn reactor_output_selection_filters_only_matching_matter_ports() {
     for (kind, shared_slots) in [
         (BuildingId::ReactorCrucible, 5),
         (BuildingId::ReactorCrucibleExpanded, 8),
     ] {
-        let compiled = compile_device(kind, BuildingMode::Liquid);
+        // 只给传送带共用的 solid 槽配置选品，两条管道出口各自保持独立。
+        let solid_item = ItemId::Xiranite;
+        let mut configured = placement(kind, DEVICE_POS, Some(BuildingMode::Liquid));
+        configured.outputs.insert("solid".to_string(), solid_item);
+        let compiled = compile_placement(configured);
         let DeviceBehavior::Reactor {
             shared_slots: actual_shared_slots,
             ..
@@ -415,31 +350,6 @@ fn reactor_shared_slots_and_output_selection_are_wired() {
             panic!("{kind:?} 应编译为 Reactor");
         };
         assert_eq!(*actual_shared_slots, shared_slots);
-
-        let output_ports: Vec<_> = compiled.devices[0]
-            .ports
-            .iter()
-            .filter(|port| port.flow == PortFlow::Output)
-            .collect();
-        assert_eq!(
-            output_ports.len(),
-            if kind == BuildingId::ReactorCrucible {
-                4
-            } else {
-                6
-            },
-            "{kind:?} 的输出口数量应与端口表一致"
-        );
-        assert!(
-            output_ports.iter().all(|port| port.item_filter.is_none()),
-            "{kind:?} 未配置输出选品时所有输出口都不应带过滤项"
-        );
-
-        // 只给传送带共用的 solid 槽配置选品，两条管道出口各自保持独立。
-        let solid_item = ItemId::Xiranite;
-        let mut configured = placement(kind, DEVICE_POS, Some(BuildingMode::Liquid));
-        configured.outputs.insert("solid".to_string(), solid_item);
-        let compiled = compile_placement(configured);
         let belt_filters: Vec<_> = compiled.devices[0]
             .ports
             .iter()

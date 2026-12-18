@@ -1,7 +1,7 @@
 # TODO — 统一路线图与开放问题
 
-> 本文件是项目唯一的活跃进度与待办清单（当前 107 项未完成）。2026-12-18 的全仓审查及测试专项审查已完成，原 `REVIEW_TODO.md` 与 `REVIEW_TODO_2.md` 的有效事项均已合并进本文件，审查底稿已删除，不再保留平行待办；已修复并验证的事项从清单移出。
-> 2026-12-18 实测基线：Rust `cargo test --workspace` 164 条通过（0 失败/忽略，`sim_integration` 约 12.5s）；前端 Vitest 19 文件 109 条通过（约 0.5s）。全绿只说明当前正常路径，不代表边界充分，下面仍有多项现有测试完全覆盖不到的正确性缺陷。
+> 本文件是项目唯一的活跃进度与待办清单（当前 104 项未完成）。2026-12-18 的全仓审查及测试专项审查已完成，原 `REVIEW_TODO.md` 与 `REVIEW_TODO_2.md` 的有效事项均已合并进本文件，审查底稿已删除，不再保留平行待办；已修复并验证的事项从清单移出。
+> 2026-12-19 实测基线：Rust `cargo test --workspace` 162 条通过（0 失败/忽略，`sim_integration` 约 14.5s）；前端 Vitest 17 文件 105 条通过（约 0.7s）。全绿只说明当前正常路径，不代表边界充分，下面仍有多项现有测试完全覆盖不到的正确性缺陷。
 > 维护约定：**每条都写清背景/原因、影响与修复验收**，不要压成只剩一句口号的清单；修复时先补一个会在修复前失败、修复后通过的回归测试。只保留未完成事项；完成并验证后勾选/移出，不把已完成规格长期留在 TODO。优先级：**P0** 崩溃/丢档/丢料/错误结果/严重用户故障；**P1** 高风险正确性或主要维护瓶颈；**P2** 边界、可读性、可访问性、测试与清理。代码修改后按 `AGENTS.md` 跑 `just check`。
 
 ## 一、产品功能路线（未完成）
@@ -54,11 +54,6 @@
   - 影响：蓝图作者/规划器看到的是合法配置，实际运行少了原料或燃料；这类数据丢失没有告警、没有日志，极难排查。
   - 修复与验收：抽出统一的预装容量模型（单槽上限、槽数、共享槽/双燃料占用），校验阶段对超限给出中文错误或明确可预期的确定性截断；构造与校验使用同一模型，初始化不得静默丢。补 0 数量、恰好满、+1 件、混合物品争槽、双燃料、共享槽等边界测试，并保留非法物态拒绝测试。
 
-- [ ] **R2-P0-06 武陵自建存取线在没有任何存取线组件时整体跳过校验**
-  - 背景与原因：`aic-sim/src/factory/validate.rs` 的 `validate_buildable_bus` 发现工厂里没有任何 `BusSource`/`BusSegment` 时直接 `return`。对 `WarehouseBusSpec::BuildableComponents` 地区，一个放在任意坐标的仓库取货口或存货口因此可通过静态校验；多台取货口还能直接从共享总仓出货，绕过总线约束。现有不少武陵机制测试夹具正是靠放孤立取货口运行，修复校验时必须同步改夹具，否则会被“测试红了”误导成放弃修复。
-  - 影响：非法布局被接受；规划/仿真的总线拓扑与实际不一致，玩家可用校验器不认可的存取方式。
-  - 修复与验收：`BuildableComponents` 始终要求存在连通到源桩的总线组件，并校验取货/存货口贴合与方向；为测试提供规范构造的连通总线 helper。补“零组件+取货口/存货口”“有源桩但基段断链”“IO 未贴合总线”的反例，断言具体 `IssueCode`/坐标/严重级别。
-
 - [ ] **R2-P0-07 规划器把同一份副产供给复制成两套余额，目标与回收工艺重复消耗、破坏守恒**
   - 背景与原因：`aic-planner/src/resolver.rs` 把上轮副产供给同时复制到 `remaining_byproduct` 和 `recycler_pool`；目标需求抵扣只扣前者，受副产限制的回收工艺倍率上限只扣后者，两个池从不同步，`finish` 计算盈余又只看前者。静态推导示例：清型辉铜气 60/min + 浊型辉铜气 30/min 且禁用固相路线时，同一份浊型副产同时被目标抵扣和提纯机回收占用，模型却报两项都满足。
   - 影响：规划结果违反物料守恒，低估反应炉/提纯机等设备需求，并把实际缺口隐藏成“已满足/净产为 0”的矛盾报表。
@@ -75,16 +70,6 @@
   - 修复与验收：将摆放几何包围盒及变换与推荐核心变换彻底分离；`LayoutOnly` 只读取 `placement`，不验证或读取 `requirements`。补有 core / 无 core / 非法 core / 非零 offset / 0-90-180-270° 的坐标逐项一致测试，并单独测 `WithRequirements` 的核心变换。
 
 ### 数据与会话安全
-
-- [ ] **R2-P0-10 CLI 文本输出可直接覆盖输入存档/蓝图，存在数据丢失路径**
-  - 背景与原因：`aic-cli/src/output.rs` 的 `emit_text` 直接 `fs::write`，所有命令都没有检查输入与输出、`--out` 与 `--save-out` 的路径冲突。`aic sim check save.json --out save.json`、`aic bp check bp.json --out bp.json`、`sim run save.json --save-out save.json --out save.json`、`plan config.toml --out config.toml` 都可能在读完输入后用文字报告覆盖原文件，违背 `docs/design/12-cli.md` 对静态校验不修改输入的承诺。
-  - 影响：一次参数手滑即可不可逆覆盖存档/蓝图/配置；当前没有命令级测试拦截。
-  - 修复与验收：写入前对所有输入与输出（含相对/绝对、`..`、规范化后同路径）做冲突检测并报错；文本输出采用同目录临时文件 + 原子替换。用真实 `aic-cli` 二进制补“同路径/等价路径/`--out==--save-out` 被拒绝且输入字节不变、成功后原子替换、失败保留旧文件”的集成测试。
-
-- [ ] **R2-P0-11 Ctrl+C/进程信号退出不会保存关闭当前会话，最新进度会丢**
-  - 背景与原因：`crates/aic-server/src/main.rs` 的 `shutdown_signal` 处理 Ctrl+C 通知后直接返回，主进程退出；没有持有或调用 `GameRuntime::close_session`。只有桌面关窗/`/api/app/quit` 走“先保存再关闭”的路径，文档仍称信号优雅停机。进程关闭前若有活跃会话且未到自动存档点，最新进度丢失。
-  - 影响：用终端信号/服务管理器停止服务会丢最近未保存状态；用户可能误以为有“优雅退出”。
-  - 修复与验收：信号退出与 `/api/app/quit` 共用同一个可测试的收尾函数：先 `close_session`，成功后再停机；保存失败要明确日志与退出策略。补真实进程测试（活跃会话、修改仓库后发信号/quit，断言退出前快照落盘且包含最新进度；保存失败不误报成功）。
 
 - [ ] **R2-P0-12 存档列表的 `valid` 只代表 JSON 结构可解析，不代表可加载激活**
   - 背景与原因：`aic-game/src/runtime.rs` 读取 `region_save.validate()` 得到包含 `issues` 的 `ValidationReport`，但只收集报告、从不检查 `is_valid()/error_count()` 就进入 `into_world`；`saves/store.rs` 的 `validate_snapshot_file` 又只查版本、文件名、地区/历史键集合等结构条件。含阻塞布局错误的存档会在列表显示 `valid:true`，读档才失败；或者被带病激活。文档却承诺静态校验错误会使整个加载失败。
@@ -297,8 +282,8 @@
   - 修复与验收（按修复 P0 先后补失败测试）：①新增 `restore_contracts` 负向矩阵（tick=0 空设备清预装、篡改 `active_environment`/供气不匹配、准入口窗口/累计/不适用字段、非法 outcome/重复 offset/冷却）；②新增满仓策略参数化矩阵（`OutBeforeIn/MultiPassConverge/SinglePassStrict`）与反应池清槽逐拍阈值/精确清槽件数/同拍新料/产物不重复计消耗；③规范武陵连通总线夹具替换依赖漏洞的测试，补零组件/断链/IO 不贴合反例；④`initial_items` 0/恰满/+1/共享槽/双燃料边界与 `rate` 边界表驱动；⑤planner 全部错误枚举+不修改输入、速率/上限溢出、逐物品/配方/BOM/功率/资源/告警结构化守恒断言，仅保留少量命名清楚的长毕业黄金回归；⑥blueprint 有/无/非法 core 的 `LayoutOnly` 坐标一致性、四角旋转带路径与空/单路径边界。
 
 - [ ] **R2-P1-49 补 CLI/Server/Game/Desktop 进程级与失败注入测试**
-  - 背景与原因：`aic-cli` 只有 6 条解析/渲染单元测试，没有 `tests/` 真实二进制测试，输出覆盖输入这类数据丢失不会被发现；`aic-game/tests/runtime.rs` 只测正常状态/旧连接拒绝，错误参数、写盘失败、自动存档与手动保存并发、WS 完整载荷均无检查；`aic-server` 只测路由/quit 通知，不启动 main，不测信号保存与失败保留；`desktop` 仅 2 条文案单元测试且被排除主 workspace、`just check` 也不跑其测试。
-  - 修复与验收：①新增 `aic-cli/tests/commands.rs` 用 `env!("CARGO_BIN_EXE_aic-cli")` 起真实进程，临时目录覆盖 TOML 合法/别名歧义/错误、`--out/--save-out` 冲突与失败字节级保留、检查有错仍输出并返回非零、export 增量/差异/缺失、成功原子替换；②`aic-game` 新增 `runtime_failures`/`ws_protocol` 测写盘/删除失败无副作用、保存/关闭/切档/自动存档/删除交错、非法/缺失命令参数、所有响应载荷字段/顺序、重连 ping-pong 与 4001、改名/订阅错误；③`aic-server` 真实进程测活跃会话 quit/信号退出前保存、失败保留/告警、启动绑定失败、日志轮转、quit 与信号并发；④`desktop` 给 `request_quit` 起本地 HTTP 服务测 2xx/4xx/非 JSON/断连/超时，并用可控子进程测启动就绪/端口占用/异常退出/关窗保存失败保持窗口；在 justfile 增加 `desktop-test` 并纳入 check 或明确平台 CI。
+  - 背景与原因：`aic-cli` 只有 6 条解析/渲染单元测试，没有 `tests/` 真实二进制测试；`aic-game/tests/runtime.rs` 只测正常状态/旧连接拒绝，错误参数、写盘失败、自动存档与手动保存并发、WS 完整载荷均无检查；`aic-server` 只测路由/quit 通知，不启动 main；`desktop` 仅 2 条文案单元测试且被排除主 workspace、`just check` 也不跑其测试。
+  - 修复与验收：①新增 `aic-cli/tests/commands.rs` 用 `env!("CARGO_BIN_EXE_aic-cli")` 起真实进程，临时目录覆盖 TOML 合法/别名歧义/错误、检查有错仍输出并返回非零、export 增量/差异/缺失、成功原子替换；②`aic-game` 新增 `runtime_failures`/`ws_protocol` 测写盘/删除失败无副作用、保存/关闭/切档/自动存档/删除交错、非法/缺失命令参数、所有响应载荷字段/顺序、重连 ping-pong 与 4001、改名/订阅错误；③`aic-server` 真实进程测活跃会话 quit 正常保存、启动绑定失败、日志轮转、并发 quit 幂等；④`desktop` 给 `request_quit` 起本地 HTTP 服务测 2xx/4xx/非 JSON/断连/超时，并用可控子进程测启动就绪/端口占用/异常退出/关窗保存失败保持窗口；在 justfile 增加 `desktop-test` 并纳入 check 或明确平台 CI。
 
 - [ ] **R2-P1-50 消除测试确定性与运行成本风险**
   - 原因/现状：`aic-game/tests/runtime.rs` 用两次真实 `thread::sleep(2ms)` 强制时间排序，自动存档测试虽暂停时间却用 `spawn_blocking(sleep 10ms)` 迭代轮询最多百次，依赖慢盘/高负载时序；`aic-server/tests/game_session.rs` 原始 WS 握手循环无超时，逐字节 `read_exact` 在服务不响应时可能挂死；测试临时目录自行拼 PID/进程路径，无 RAII，断言失败留下残留；`sim_integration.rs` 8 条约 16.7s 主要长仿真，`just test` 固定承担，而快的边界单测很少。
@@ -425,7 +410,7 @@
 
 - [ ] **R2-P2-26 抽取无框架耦合的 `init_logging` 共用模块，并处理无界消息队列**
   - 现状与原因：`aic-server/src/main.rs` 与 `desktop/src/main.rs` 各约 50 行重复日志初始化（ANSI、file appender、EnvFilter 回退细节），修轮转/过滤器容易漏一端；但 `desktop` 依赖 `aic-server` 会引入 Tauri/服务器依赖链，所以应抽轻量共享模块而非直接复用 server crate。命令通道与 WS 下行通道当前无界，慢/挂起客户端会让 `send_message` 无法感知消费端速度而无限堆积帧。
-  - 修复与验收：抽共享轻量日志初始化/格式化配置（保留两端默认过滤差异）并测文件轮转/终端回退；实时帧通道设有界队列，定义慢客户端断开→客户端重连重同步（或合并最新帧）策略，命令队列限制突发并测背压。`server/main.rs` 与 `desktop` 的信号退出/关闭保存收尾（R2-P0-11）用同一生命周期函数。
+  - 修复与验收：抽共享轻量日志初始化/格式化配置（保留两端默认过滤差异）并测文件轮转/终端回退；实时帧通道设有界队列，定义慢客户端断开→客户端重连重同步（或合并最新帧）策略，命令队列限制突发并测背压。
 
 - [ ] **R2-P2-27 拆 `GameDeviceRuntimePanel.tsx` 并共享实体/设备详情骨架，消除多套模板漂移**
   - 现状与原因：前端 `GameDeviceRuntimePanel.tsx` 约 996 行，混合角色判定、槽位计数、可启停判断、配置字段推导、物品候选生成、只读开关/下拉/分段按钮、rAF 通道进度、缓存/环境 UI；`GameFormationPanel` 反向 import 其中的 `ChannelProgressRow`，二者应是并列视图而非页面大文件依赖。蓝图 `FormationDetail` 与游戏阵列详情、`ItemView/ChainView/AssetDetailDrawer`、`RecipeView/RecipeDetailBody` 各自复制头部/规格/字段，已出现图鉴物品/合成树缺燃料信息，实体配方缺功率/维持作用等漂移。

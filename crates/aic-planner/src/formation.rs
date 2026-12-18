@@ -236,19 +236,16 @@ pub(crate) fn formation_emitter_count(lane: &FormationLaneSummary, capacity: u32
 #[cfg(test)]
 mod tests {
     use super::{build_formation_lanes, formation_phase_emitters};
-    use aic_data::{
-        CATALOG, FORMATION_BELTS_PER_ZONE, FORMATION_CELLS_PER_ZONE, FormationKind, RecipeId,
-    };
+    use aic_data::{CATALOG, FormationKind, RecipeId};
     use std::collections::BTreeMap;
 
     fn lanes(entries: &[(RecipeId, f64)]) -> Vec<super::FormationLaneSummary> {
         build_formation_lanes(&entries.iter().copied().collect::<BTreeMap<_, _>>())
     }
 
+    /// 校验单个阵列区的直穿格数、连续带数与实际可建造整带数换算。
     #[test]
     fn one_array_zone_is_five_full_belts_and_twenty_five_cells() {
-        assert_eq!(FORMATION_CELLS_PER_ZONE, 25);
-        assert_eq!(FORMATION_BELTS_PER_ZONE, 5);
         let result = lanes(&[(RecipeId::FormLuminariteT1, 25.0)]);
         assert_eq!(result.len(), 1);
         let lane = &result[0];
@@ -260,6 +257,7 @@ mod tests {
         assert_eq!(lane.formation_units, 1);
     }
 
+    /// 校验直穿格数不足整区时只调整带数与区数，不改变原始格数。
     #[test]
     fn array_rounding_only_changes_belt_and_zone_counts() {
         let one_cell = &lanes(&[(RecipeId::FormLuminariteT1, 1.0)])[0];
@@ -274,6 +272,7 @@ mod tests {
         assert_eq!(partial.min_zones, 1);
     }
 
+    /// 校验不同阵列配方在整带取整前不能共享容量，需按区扩容。
     #[test]
     fn different_recipes_cannot_share_a_belt_before_zone_rounding() {
         let result = lanes(&[
@@ -287,6 +286,7 @@ mod tests {
         assert_eq!(lane.min_zones, 2);
     }
 
+    /// 校验衡阵列区按成对投影折算层数。
     #[test]
     fn equilibrium_zone_requires_both_projection_sides() {
         let result = lanes(&[(RecipeId::FormEquiraniteT2, 25.0)]);
@@ -306,11 +306,7 @@ mod tests {
         assert_eq!(formation_phase_emitters(3, 4, 2), 8);
         assert_eq!(formation_phase_emitters(3, 1, 2), 2);
         assert_eq!(formation_phase_emitters(6, 4, 2), 16);
-    }
-
-    /// 单侧明晦炉只有一片阵列区，不参与相邻区串链复用。
-    #[test]
-    fn single_formation_emitter_cannot_share_a_chain() {
+        // 容量为 1 的单侧明晦炉没有相邻区复用空间。
         assert_eq!(formation_phase_emitters(3, 4, 1), 12);
     }
 }

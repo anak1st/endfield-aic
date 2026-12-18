@@ -62,6 +62,7 @@ impl<T: PartialEq> StableState<T> {
 mod tests {
     use super::*;
 
+    /// 校验瞬时降级会被去抖，只有持续变化才提交。
     #[test]
     fn debounces_transient_downgrade_and_commits_sustained_change() {
         let mut state = StableState::new(true, 3);
@@ -84,6 +85,7 @@ mod tests {
         assert!(*state.value(), "立即态应零延迟生效");
     }
 
+    /// 校验切换候选值会重新开始持续计数。
     #[test]
     fn switching_candidate_restarts_hold_counter() {
         let mut state = StableState::new("running", 3);

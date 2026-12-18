@@ -1,3 +1,7 @@
+/**
+ * 配方分析结果展示格式测试：覆盖数值精度、满载带管折算与无效输入。
+ */
+
 import { describe, expect, it } from 'vitest';
 import {
   formatLogisticsLines,

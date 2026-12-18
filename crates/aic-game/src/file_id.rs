@@ -15,6 +15,7 @@ pub fn is_valid_file_id(id: &str) -> bool {
 mod tests {
     use super::is_valid_file_id;
 
+    /// 校验档案标识只接受安全字符，并拒绝路径样式输入。
     #[test]
     fn accepts_safe_identifiers_and_rejects_path_like_values() {
         assert!(is_valid_file_id("save_123"));

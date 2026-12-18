@@ -1,3 +1,7 @@
+/**
+ * 物品合成树布局与默认配方展开测试：覆盖环路截断、折叠、视口锚定与配方覆写。
+ */
+
 import { describe, expect, it } from 'vitest';
 import {
   TREE_NODE_HEIGHT,

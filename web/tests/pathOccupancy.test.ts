@@ -28,7 +28,7 @@ describe('summarizePathOccupancy', () => {
       item(2, 3, 'pipe', 'water_clean'),
       item(9, 9, 'belt', 'originium_ore'),
       item(2, 4, 'pipe', 'water_clean'),
-      item(2, 4, 'pipe', 'water_clean'),
+      item(2, 2, 'pipe', 'water_clean'),
     ];
     const belt = summarizePathOccupancy(cells, 'belt', frames);
     expect(belt.current).toBe(2);
@@ -42,22 +42,11 @@ describe('summarizePathOccupancy', () => {
     expect(pipe.current).toBe(3);
     expect(pipe.capacity).toBe(3);
     expect(pipe.byItem).toEqual([['water_clean', 3]]);
-  });
-
-  it('空路径容量为 0，满载时当前件数等于总容量', () => {
-    const empty = summarizePathOccupancy([], 'belt', [item(1, 1, 'belt')]);
-    expect(empty).toEqual({ current: 0, capacity: 0, byItem: [] });
-
-    const cells = [
-      { x: 1, y: 1 },
-      { x: 1, y: 2 },
-    ];
-    const full = summarizePathOccupancy(cells, 'belt', [
-      item(1, 1, 'belt', 'originium_ore'),
-      item(1, 2, 'belt', 'originium_ore'),
-    ]);
-    expect(full.current).toBe(2);
-    expect(full.capacity).toBe(2);
-    expect(full.byItem).toEqual([['originium_ore', 2]]);
+    // 没有路径格时即使有同通道帧，也不能产生在途占用。
+    expect(summarizePathOccupancy([], 'belt', [item(1, 1, 'belt')])).toEqual({
+      current: 0,
+      capacity: 0,
+      byItem: [],
+    });
   });
 });

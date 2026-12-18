@@ -418,9 +418,9 @@ mod tests {
     #[test]
     fn fitting_details_report_current_item_and_admission_counters() {
         let base = CATALOG.base(RegionId::Wuling, "city").unwrap();
-        let mut unloader = place(BuildingId::WarehouseUnloader, [1, 1]);
+        let mut unloader = place(BuildingId::WarehouseUnloader, [1, 5]);
         unloader.item = Some(ItemId::OriginiumOre);
-        let loader = place(BuildingId::WarehouseLoader, [1, 4]);
+        let loader = place(BuildingId::WarehouseLoader, [1, 8]);
         let mut admission = place(BuildingId::BeltAdmission, [12, 2]);
         admission.rate = Some(12);
         let mut limited = place(BuildingId::BeltAdmission, [15, 2]);
@@ -428,15 +428,17 @@ mod tests {
         let factory = BaseFactory {
             buildings: vec![
                 unloader,
-                place(BuildingId::BeltSplitter, [2, 2]),
+                place(BuildingId::BeltSplitter, [2, 6]),
                 loader,
                 admission,
                 limited,
+                place(BuildingId::WarehouseBusSource, [1, 1]),
+                place(BuildingId::WarehouseBusSource, [1, 9]),
             ],
             belts: vec![PathSegment {
                 dir_in: Direction::North,
                 dir_out: Direction::South,
-                pts: vec![[2, 3]],
+                pts: vec![[2, 7]],
             }],
             initial_warehouse: BTreeMap::from([(ItemId::OriginiumOre, 100)]),
             ..BaseFactory::default()
@@ -451,7 +453,7 @@ mod tests {
             assert!(world.step());
             telemetry.observe(&world);
             let detail =
-                project_logistics_detail(&world, RegionId::Wuling, "city", [2, 2]).unwrap();
+                project_logistics_detail(&world, RegionId::Wuling, "city", [2, 6]).unwrap();
             let DeviceRuntimeState::Logistics { channels, .. } = &detail.state else {
                 panic!("分流器应投影为 DeviceRuntimeDetail 的物流通道态");
             };

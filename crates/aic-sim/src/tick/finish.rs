@@ -449,6 +449,7 @@ mod tests {
         world
     }
 
+    /// 校验任意连续转弯传送带格都能完整解析与运行。
     #[test]
     fn arbitrary_bent_belt_cells_are_supported() {
         // 东侧投影片内的 U 形传送带与普通直线传送带没有行为区别，7 个带格都应各自独立抽签。
@@ -476,6 +477,7 @@ mod tests {
         );
     }
 
+    /// 校验空格传送带不消耗阵列转化机会。
     #[test]
     fn empty_belt_cells_do_not_consume_conversion_chances() {
         let world =
@@ -515,6 +517,7 @@ mod tests {
         )
     }
 
+    /// 校验阵列形态始终存在，理论层数不受明晦炉开关影响。
     #[test]
     fn formation_shape_always_exists_and_theory_ignores_forge_switch() {
         let mut disabled = forge_at([2, 2]);
@@ -565,6 +568,7 @@ mod tests {
         );
     }
 
+    /// 校验配对成衡的阵列区按最低层数确定衡阵列形态。
     #[test]
     fn formation_kind_pairs_min_layers_as_equilibrium() {
         assert_eq!(

@@ -10,6 +10,7 @@ fn assert_close(actual: f64, expected: f64, msg: &str) {
     );
 }
 
+/// 校验武陵天有洪炉触顶后回退固气转化，并汇总激活与环境维持消耗。
 #[test]
 fn wuling_forge_cap_fallback_and_activation() {
     let req = PlanRequest::new(
@@ -61,6 +62,7 @@ fn wuling_forge_cap_fallback_and_activation() {
     assert_eq!(disperser.actual_count, 4);
 }
 
+/// 校验中容武陵电池的壤晶废液经提纯回收并闭合产出账本。
 #[test]
 fn wuling_xircon_effluent_byproduct_recycle_loop() {
     let req = PlanRequest::new(
@@ -97,6 +99,7 @@ fn wuling_xircon_effluent_byproduct_recycle_loop() {
     );
 }
 
+/// 校验衡息壤自返料与分影明晦炉阵列成对配置的规划结果。
 #[test]
 fn wuling_equiranite_self_return_and_bipolar_forge() {
     let req = PlanRequest::new(
@@ -182,6 +185,7 @@ fn wuling_equiranite_self_return_and_bipolar_forge() {
     assert_eq!(light_bipolar.actual_count, 4);
 }
 
+/// 校验双极炉不可用时规划器回退单侧明晦炉提供对应投影。
 #[test]
 fn wuling_single_side_forge_serves_projection_when_bipolar_is_unavailable() {
     let mut req = PlanRequest::new(
@@ -219,6 +223,7 @@ fn wuling_single_side_forge_serves_projection_when_bipolar_is_unavailable() {
     );
 }
 
+/// 校验禁用固气路线后清浊辉铜气经反应与提纯闭环回收。
 #[test]
 fn wuling_bright_cuprium_turbid_gas_recycle() {
     let mut req = PlanRequest::new(
@@ -256,6 +261,7 @@ fn wuling_bright_cuprium_turbid_gas_recycle() {
     );
 }
 
+/// 校验四号谷地不支持管道与息壤时规划器拒绝并用砂叶碳路线替代。
 #[test]
 fn valley_iv_blocks_pipes_and_falls_back_carbon_to_sandleaf() {
     // 1. 四号谷地不支持管道与息壤系，请求高容武陵电池应报错。
@@ -302,6 +308,7 @@ fn valley_iv_blocks_pipes_and_falls_back_carbon_to_sandleaf() {
     assert_close(seed.workload.exact(), 2.0, "60/min 净砂叶需 2 台采种机");
 }
 
+/// 校验四号谷地毕业蓝图资源消耗全部处于地区上限内。
 #[test]
 fn valley_iv_graduation_blueprint_fits_all_resource_caps() {
     let req = PlanRequest::new(
@@ -347,6 +354,7 @@ fn valley_iv_graduation_blueprint_fits_all_resource_caps() {
     assert_close(amet.rate_per_min, 240.0, "紫晶矿消耗");
 }
 
+/// 校验合法配方覆写生效，并拦截无解的自循环配方图。
 #[test]
 fn custom_recipe_override_and_cycle_divergence_detection() {
     // 1. 合法覆写：禁用碳块+惰气路线，强制息壤走稳定碳块。
@@ -400,6 +408,7 @@ fn custom_recipe_override_and_cycle_divergence_detection() {
     ));
 }
 
+/// 校验武陵毕业规划各关键物品稳态产出、内部消耗与净产出守恒。
 #[test]
 fn wuling_graduation_steady_state_item_flows_conserve() {
     let mut req = PlanRequest::new(
@@ -501,6 +510,7 @@ fn wuling_graduation_steady_state_item_flows_conserve() {
     assert_close(scorched_part.net_output_per_min, 12.0, "灼铜零件稳态净产");
 }
 
+/// 校验控产中间产物在盈余、缺口和独立目标三种情形下的行为。
 #[test]
 fn controlled_intermediate_production_handles_surplus_shortfall_and_standalone() {
     use aic_planner::ItemFlowRole;
@@ -615,6 +625,7 @@ fn controlled_intermediate_production_handles_surplus_shortfall_and_standalone()
     assert_close(h.net_output_per_min, 60.0, "独立控产净产出");
 }
 
+/// 校验共享中间产物在合成树中提取，机器总量与全局 BOM 一致。
 #[test]
 fn shared_subtrees_are_extracted_and_tree_machines_match_global_bom() {
     use std::collections::BTreeMap;
@@ -756,6 +767,7 @@ fn shared_subtrees_are_extracted_and_tree_machines_match_global_bom() {
     }
 }
 
+/// 校验自定义组合配方折叠为单节点后稳态与原子规划一致。
 #[test]
 fn custom_composite_recipe_matches_atomic_bom_and_steady_state_items() {
     // 对照组：纯原子配方计算 90/min 灼铜块。
@@ -819,6 +831,7 @@ fn custom_composite_recipe_matches_atomic_bom_and_steady_state_items() {
     }
 }
 
+/// 校验极小目标速率被拒，禁用环境维持后依赖配方被剪枝。
 #[test]
 fn rejects_tiny_target_rates_and_respects_disabled_environment_maintenance() {
     // 1. 极小正目标速率不应被静默吞成空报告，应明确返回 InvalidTargetRate。
@@ -859,6 +872,7 @@ fn rejects_tiny_target_rates_and_respects_disabled_environment_maintenance() {
     );
 }
 
+/// 校验环境发射机触达地区上限时规划器明确告警。
 #[test]
 fn reports_warning_when_environment_emitter_exceeds_region_limit() {
     // 通过建筑上限覆写限制气体散布机最多 1 台，需求 300/min 气态灼铜（需 10 台气体反应炉 → 3 台散布机），
@@ -885,6 +899,7 @@ fn reports_warning_when_environment_emitter_exceeds_region_limit() {
     );
 }
 
+/// 校验明晦衡投影来源按相位分别计入规划需求。
 #[test]
 fn projection_emitters_are_counted_per_phase() {
     // 1 个满带明区与 1 个满带晦区各需 4 台阵列设备；不能按“分影炉 2 片容量”合并成 4 台。
@@ -925,6 +940,7 @@ fn projection_emitters_are_counted_per_phase() {
     );
 }
 
+/// 校验衡投影区必须由成对的两侧来源供给。
 #[test]
 fn equilibrium_projection_zone_needs_both_sides() {
     let mut req = PlanRequest::new(
@@ -949,6 +965,7 @@ fn equilibrium_projection_zone_needs_both_sides() {
     );
 }
 
+/// 校验配方图节点显示实际启用的回退环境发射机。
 #[test]
 fn environment_graph_node_uses_actual_fallback_emitter() {
     let mut req = PlanRequest::new(

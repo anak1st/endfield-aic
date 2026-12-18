@@ -66,6 +66,7 @@ fn median3([a, b, c]: [u32; 3]) -> u32 {
 mod tests {
     use super::*;
 
+    /// 校验三拍中值过滤抑制 6/min 采样窗口的相位尖峰。
     #[test]
     fn median3_suppresses_6_per_min_phase_jitter_spikes() {
         let mut window = RateWindow::new(0, 5);
@@ -87,6 +88,7 @@ mod tests {
         }
     }
 
+    /// 校验速率上限钳位到通道物理容量，停滞时干净降速。
     #[test]
     fn clamps_to_physical_cap_and_drops_cleanly_on_halt() {
         let mut window = RateWindow::new(0, 5);
@@ -105,6 +107,7 @@ mod tests {
         assert_eq!(window.rate_per_min(), 0, "停流滑出窗口后应干脆归零");
     }
 
+    /// 校验真实 21/min 流量在 18 与 24/min 显示间交替而非被平滑掉。
     #[test]
     fn preserves_genuine_21_per_min_alternation() {
         let mut window = RateWindow::new(0, 5);

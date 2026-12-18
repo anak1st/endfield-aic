@@ -1,3 +1,7 @@
+/**
+ * 前端几何展开测试：覆盖旋转、碰撞高度、路径展开、网格反查与阵列区域生成。
+ */
+
 import { describe, expect, it } from 'vitest';
 import {
   expandPathCells,

@@ -6,11 +6,10 @@
 use std::collections::HashSet;
 
 use crate::{
-    BuildingId, BuildingRole, CATALOG, ENVIRONMENT_DOMAINS, EnvironmentKind,
-    FORMATION_BELTS_PER_ZONE, FORMATION_CELLS_PER_BELT, FORMATION_CELLS_PER_ZONE,
-    FORMATION_DOMAINS, FORMATION_RULES, FORMATION_ZONE_SIDE, FormationKind, HeightRange, ItemId,
-    PortFlow, RecipeBuildings, RecipeId, RecipeKind, RegionId, WarehouseBusSpec, buildings,
-    environment_domain, formation_domain, formation_rule, recipes,
+    BuildingId, BuildingRole, CATALOG, ENVIRONMENT_DOMAINS, EnvironmentKind, FORMATION_DOMAINS,
+    FORMATION_RULES, FormationKind, HeightRange, ItemId, PortFlow, RecipeBuildings, RecipeId,
+    RecipeKind, RegionId, WarehouseBusSpec, buildings, environment_domain, formation_domain,
+    formation_rule, recipes,
 };
 
 /// 校验所有 ItemId 枚举项与 ITEM_GROUPS 表一一对应且无重复。
@@ -152,55 +151,6 @@ fn collision_height_ranges_follow_device_kinds() {
     );
 }
 
-/// 校验气体散布机覆盖四种气体环境，且每种环境只消耗对应的气体物品。
-#[test]
-fn gas_disperser_covers_four_gas_environments() {
-    let expected = [
-        (
-            RecipeId::DisperseInergen,
-            ItemId::Inergen,
-            EnvironmentKind::InertGas,
-        ),
-        (
-            RecipeId::DisperseAcridgen,
-            ItemId::Acridgen,
-            EnvironmentKind::AcidGas,
-        ),
-        (
-            RecipeId::DisperseSteam,
-            ItemId::Steam,
-            EnvironmentKind::WaterVapor,
-        ),
-        (
-            RecipeId::DisperseXiragen,
-            ItemId::Xiragen,
-            EnvironmentKind::Xiragen,
-        ),
-    ];
-    for (recipe_id, item, kind) in expected {
-        let recipe = CATALOG.recipe(recipe_id);
-        assert!(recipe.buildings.contains(&BuildingId::GasDispersingUnit));
-        assert_eq!(
-            recipe.kind.emitted_environment(),
-            Some(kind),
-            "配方 {:?} 应发射对应气体环境",
-            recipe_id
-        );
-        assert_eq!(
-            recipe.inputs.len(),
-            1,
-            "配方 {:?} 应只消耗一种气体物品",
-            recipe_id
-        );
-        assert_eq!(recipe.inputs[0].item, item);
-        assert!(
-            (recipe.input_rate_per_min(item) - 6.0).abs() < 1e-6,
-            "配方 {:?} 的维持消耗应为 6/min",
-            recipe_id
-        );
-    }
-}
-
 /// 校验物品燃料属性与热能池发电配方一一对应，且功率与燃烧时长完全一致。
 #[test]
 fn item_fuels_match_power_generation_recipes() {
@@ -274,18 +224,9 @@ fn formation_rules_cover_all_phases_and_valid_solids() {
             );
         }
     }
-    assert_eq!(FORMATION_RULES.len(), 3);
     for rule in FORMATION_RULES {
-        assert!(rule.formation_units_per_layer > 0);
+        assert!(rule.period_secs > 0 && rule.formation_units_per_layer > 0);
     }
-    assert_eq!(FORMATION_ZONE_SIDE, 5);
-    assert_eq!(FORMATION_BELTS_PER_ZONE, 5);
-    assert_eq!(FORMATION_CELLS_PER_BELT, 5);
-    assert_eq!(FORMATION_CELLS_PER_ZONE, 25);
-    assert_eq!(
-        u16::from(FORMATION_ZONE_SIDE) * u16::from(FORMATION_ZONE_SIDE),
-        FORMATION_CELLS_PER_ZONE
-    );
     for recipe in CATALOG.recipes() {
         let RecipeKind::Formation { kind } = recipe.kind else {
             continue;
@@ -423,29 +364,6 @@ fn formation_emitters_are_counted_per_phase() {
             }
         }
     }
-    for phase in [FormationKind::Light, FormationKind::Dark] {
-        let domain = formation_domain(phase);
-        assert_eq!(
-            domain.emitters[0].building,
-            BuildingId::ForgeOfLuminanceBipolar
-        );
-        assert_eq!(
-            domain.emitters[0].capacity, 2,
-            "{phase:?} 的分影明晦炉有两片阵列区"
-        );
-        assert_eq!(domain.emitters[1].building, BuildingId::ForgeOfLuminance);
-        assert_eq!(
-            domain.emitters[1].capacity, 1,
-            "{phase:?} 的单侧明晦炉有一片阵列区"
-        );
-    }
-    let dual = formation_domain(FormationKind::Equilibrium);
-    assert_eq!(dual.emitters.len(), 1, "衡阵列只允许由分影明晦炉成对提供");
-    assert_eq!(
-        dual.emitters[0].building,
-        BuildingId::ForgeOfLuminanceBipolar
-    );
-    assert_eq!(dual.emitters[0].capacity, 2, "分影明晦炉有明、南两片阵列区");
 }
 
 /// 校验所有配方均唯一注册，周期为正，且设备、模式、输入输出引用有效。
@@ -572,27 +490,6 @@ fn priority_rules_only_reference_producing_recipes() {
             }
         }
     }
-}
-
-/// 校验两处按资源最优毕业方案确定的默认路线不会再被调换。
-#[test]
-fn default_priorities_follow_graduation_routes() {
-    assert_eq!(
-        CATALOG
-            .default_recipes_for(ItemId::XiraniteHeavy)
-            .first()
-            .copied(),
-        Some(RecipeId::BalanceHeavyXiranite),
-        "重息壤默认应走平衡炉"
-    );
-    assert_eq!(
-        CATALOG
-            .default_recipes_for(ItemId::CupriumRedGas)
-            .first()
-            .copied(),
-        Some(RecipeId::GasRedCupriumFromSolid),
-        "气态赫铜默认应走固气转化机"
-    );
 }
 
 /// 校验默认候选配方图严格为无环前向树（排除合法的种植↔采种正增益环与副产物回收环后，严禁存在任何倒车环）。

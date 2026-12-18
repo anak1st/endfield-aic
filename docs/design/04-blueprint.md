@@ -94,6 +94,7 @@ CLI 的多文件/通配符蓝图工具、`GameRuntime::create_save` 的蓝图种
 - 每个建筑由 `resolve_building_mode` 选出合法模式：默认模式或兼容模式；非法模式为错误。
 - 建筑占地按旋转后的 `fw × fh` 检查是否超出基地 `width × height`（`Boundary`）。
 - 设备按碰撞高度范围判断同格冲突：同格两个设备的高度范围有交集即报 `Overlap`。管道与管道准入口只占高度 3，可跨越只占高度 1 的传送带、仓储存取线等；占据 1~3 的设备（含带支架的管道功能件）会与它们冲突。
+- 自建存取线基地始终校验存取线依赖：基段外沿须经四邻接的基段递归连回至少一个源桩；存货口/取货口须用传输端口对侧的背部贴合已连通的源桩或基段；缺失组件、断链、仅斜角或非背部接触均报 `Path` 错误。
 - 地区 `supports_pipes == false`（四号谷地）时，所有管道层建筑与暗管角色直接报 `Config` 错误。
 - `disabled` / `storage_mode` / `item` / `rate` / `limit` / `outputs` / `projections` / `auto_clear` / `initial_items` / `source` / `sink` 等字段是否允许、取值是否合法由建筑角色与 `BuildingDef` 校验；例如只有 `ProtocolStash` 可用 `storage_mode`，只有可配置输出口可出现在 `outputs`，相位配置只能给明晦/分影炉，外部 `source`/`sink` 只能给支持边界接口的设备。
 - 地区与基地的 `building_limits` 与建筑兼容性等超限情况报 `Limit`/`Config`。

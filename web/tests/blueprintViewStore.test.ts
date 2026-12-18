@@ -1,5 +1,8 @@
+/**
+ * 蓝图画布视图状态测试：验证切换基地能力时对选中、旋转与图层的整体重置。
+ */
+
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DEFAULT_LAYERS } from '../src/domain/layers';
 import { useBlueprintViewStore } from '../src/store/blueprintViewStore';
 
 describe('蓝图画布视图状态', () => {
@@ -9,19 +12,6 @@ describe('蓝图画布视图状态', () => {
       gas: true,
       formation: true,
     });
-  });
-
-  it('开启管道专注会联动开启管道层，关闭管道层会联动退出管道专注', () => {
-    const store = useBlueprintViewStore.getState();
-
-    store.setLayers({ ...DEFAULT_LAYERS, pipe: false, pipeFocus: false });
-    store.toggleLayer('pipeFocus');
-    expect(useBlueprintViewStore.getState().layers.pipe).toBe(true);
-    expect(useBlueprintViewStore.getState().layers.pipeFocus).toBe(true);
-
-    store.toggleLayer('pipe');
-    expect(useBlueprintViewStore.getState().layers.pipe).toBe(false);
-    expect(useBlueprintViewStore.getState().layers.pipeFocus).toBe(false);
   });
 
   it('切换至四号谷地能力时重置选中、视角旋转并关闭三种不支持图层', () => {

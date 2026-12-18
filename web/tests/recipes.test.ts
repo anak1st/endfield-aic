@@ -1,3 +1,7 @@
+/**
+ * 配方查询与速率推导测试：覆盖设备/模式过滤、激活输入及随机产出概率。
+ */
+
 import { describe, expect, it } from 'vitest';
 import {
   buildRecipeIndex,

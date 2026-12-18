@@ -85,6 +85,7 @@ fn path_prototypes_are_rejected_in_blueprint_buildings() {
     }
 }
 
+/// 校验仅落位几何时不会写入需求区的启动物品、外部配置或库存。
 #[test]
 fn stamp_only_writes_geometry_and_ignores_requirements() {
     let blueprint = sample_blueprint();
@@ -95,6 +96,7 @@ fn stamp_only_writes_geometry_and_ignores_requirements() {
     assert!(factory.initial_warehouse.is_empty());
 }
 
+/// 校验测试工厂按需求装填建筑初始物品、边界速率与总仓种子。
 #[test]
 fn test_factory_applies_requirements() {
     let blueprint = sample_blueprint();
@@ -109,6 +111,7 @@ fn test_factory_applies_requirements() {
     assert_eq!(factory.initial_warehouse[&ItemId::OriginiumOre], 500);
 }
 
+/// 校验非直角倍数的建筑旋转角在蓝图结构校验中被拒绝。
 #[test]
 fn invalid_building_rotation_is_rejected() {
     let mut blueprint = sample_blueprint();
@@ -119,6 +122,7 @@ fn invalid_building_rotation_is_rejected() {
     ));
 }
 
+/// 校验蓝图内重复建筑 ID 被拒绝。
 #[test]
 fn duplicate_building_id_is_rejected() {
     let mut blueprint = sample_blueprint();
@@ -129,6 +133,7 @@ fn duplicate_building_id_is_rejected() {
     assert!(blueprint.validate_structure().is_err());
 }
 
+/// 校验需求区引用不存在的建筑 ID 时被拒绝。
 #[test]
 fn dangling_requirement_is_rejected() {
     let mut blueprint = sample_blueprint();
@@ -136,6 +141,7 @@ fn dangling_requirement_is_rejected() {
     assert!(blueprint.validate_structure().is_err());
 }
 
+/// 校验捕获把建筑初始物品、外部来源和边界需求迁入需求区。
 #[test]
 fn capture_moves_building_config_into_requirements() {
     let mut factory = BaseFactory::default();
@@ -170,6 +176,7 @@ fn capture_moves_building_config_into_requirements() {
     assert_eq!(restored.buildings[0].source, Some(ItemId::OriginiumOre));
 }
 
+/// 校验捕获后的边界速率可经测试工厂完整往返。
 #[test]
 fn capture_round_trips_boundary_rate() {
     let mut factory = BaseFactory::default();
@@ -190,6 +197,7 @@ fn capture_round_trips_boundary_rate() {
     assert_eq!(restored.buildings[0].rate, Some(30));
 }
 
+/// 校验旋转蓝图保留建筑 ID 并同步重映射暗管引用。
 #[test]
 fn rotation_keeps_ids_and_conduit_references() {
     let mut blueprint = sample_blueprint();
@@ -220,6 +228,7 @@ fn rotation_keeps_ids_and_conduit_references() {
     );
 }
 
+/// 校验旋转同步更新建筑朝向与多格占地范围。
 #[test]
 fn rotation_updates_building_rot_and_transforms_multi_cell_footprint() {
     // 仓库取货口为 3×1（rot=0），配合 1×1 传送带位于 (0,1) 构成 3×2 包围盒
@@ -266,6 +275,7 @@ fn rotation_updates_building_rot_and_transforms_multi_cell_footprint() {
     assert_eq!(rot270.bounds().height, 3);
 }
 
+/// 校验暗管与占用同格的管道功能件共存时，提取与回装仍按端口解析暗管连接。
 #[test]
 fn capture_and_from_factory_resolve_conduits_even_when_sharing_cell_with_pipe_fitting() {
     let factory = BaseFactory {
@@ -291,6 +301,7 @@ fn capture_and_from_factory_resolve_conduits_even_when_sharing_cell_with_pipe_fi
     );
 }
 
+/// 校验协议核心拆入需求区后可旋转回装，且不得留在可摆放建筑列表。
 #[test]
 fn protocol_core_is_split_into_requirements_rotated_and_rejected_in_placement() {
     let mut core = placement(BuildingId::ProtocolCore, [2, 2], 0);
@@ -349,9 +360,9 @@ fn protocol_core_is_split_into_requirements_rotated_and_rejected_in_placement() 
     );
 }
 
+/// 蓝图提取遇到多台协议核心必须报错，不得静默丢弃前一个核心。
 #[test]
-fn rejects_multiple_protocol_cores_on_capture_and_duplicate_zone_in_directory() {
-    // 1. 多台协议核心提取蓝图必须明确报错，不得静默丢弃前一个核心
+fn capture_rejects_multiple_protocol_cores() {
     let multi_core_factory = BaseFactory {
         buildings: vec![
             placement(BuildingId::ProtocolCore, [2, 2], 0),
@@ -373,8 +384,11 @@ fn rejects_multiple_protocol_cores_on_capture_and_duplicate_zone_in_directory() 
         ),
         "capture 遇到多台协议核心应返回 MultipleProtocolCores"
     );
+}
 
-    // 2. 目录模式下同地区同基地出现两份冲突蓝图必须报错，不得后写覆盖前写
+/// 目录中同地区同基地出现两份蓝图必须报错，不得由后写覆盖前写。
+#[test]
+fn directory_load_rejects_duplicate_zone_blueprint() {
     let dir = std::env::temp_dir().join(format!(
         "aic-bp-dup-zone-{}-{}",
         std::process::id(),
@@ -409,6 +423,7 @@ fn rejects_multiple_protocol_cores_on_capture_and_duplicate_zone_in_directory() 
     std::fs::remove_dir_all(&dir).ok();
 }
 
+/// 校验带偏移和旋转的需求落位到已有建筑工厂时仍对齐原坐标。
 #[test]
 fn stamp_with_mode_aligns_requirements_on_non_empty_factory_with_offset_and_rotation() {
     // 已有 1 台建筑的目标工厂，再带偏移与 90° 旋转落位带 stash/boundary/core 的蓝图
@@ -482,6 +497,7 @@ fn stamp_with_mode_aligns_requirements_on_non_empty_factory_with_offset_and_rota
     assert!(stamped_core.pos[0] >= 10 && stamped_core.pos[1] >= 5);
 }
 
+/// 校验地区蓝图目录装载支持多地区匹配并禁止用文件名猜测归属。
 #[test]
 fn load_blueprints_by_region_supports_multi_region_glob_and_forbids_filename_guessing() {
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -547,6 +563,7 @@ fn load_blueprints_by_region_supports_multi_region_glob_and_forbids_filename_gue
     ));
 }
 
+/// 校验落位坐标溢出时目标工厂保持不变。
 #[test]
 fn stamp_with_mode_overflow_leaves_target_untouched() {
     let mut bp = Blueprint::default();
@@ -588,6 +605,7 @@ fn stamp_with_mode_overflow_leaves_target_untouched() {
     );
 }
 
+/// 校验完整地区种子覆盖全部基地，且每座基地恰有一台匹配层级的协议核心。
 #[test]
 fn complete_region_saves_cover_every_base_and_keep_exactly_one_core() {
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -658,6 +676,7 @@ fn complete_region_saves_cover_every_base_and_keep_exactly_one_core() {
     }
 }
 
+/// 校验副基地蓝图拒绝使用主基地协议核心。
 #[test]
 fn sub_base_blueprint_rejects_main_protocol_core() {
     let mut bp = sample_blueprint();
@@ -677,6 +696,7 @@ fn sub_base_blueprint_rejects_main_protocol_core() {
     assert!(matches!(err, BlueprintError::InvalidCoreRequirement(_)));
 }
 
+/// 校验不可摆放的阵列占位原型在蓝图结构校验中被拒绝。
 #[test]
 fn virtual_formation_placeholder_is_rejected_as_placeable_building() {
     let mut blueprint = sample_blueprint();

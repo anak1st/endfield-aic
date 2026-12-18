@@ -1,3 +1,7 @@
+/**
+ * 画布图层可见性规则测试：覆盖默认值、地区能力、供电专注与管道专注联动。
+ */
+
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_LAYERS,

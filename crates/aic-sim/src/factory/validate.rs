@@ -683,22 +683,12 @@ fn validate_fixed_perimeter_bus(
     }
 }
 
-/// 校验自建存取线基地：在存在存取线组件时验证全连通与存取口贴合，不限制组件数量。
+/// 校验自建存取线基地：存取线须逐级连回源桩，存取口须以背部贴合已连通的源桩或存取线。
 fn validate_buildable_bus(factory: &BaseFactory, issues: &mut IssueSink) {
-    let has_bus_components = factory.buildings.iter().any(|b| {
-        matches!(
-            CATALOG.building(b.kind).warehouse_role(),
-            Some(WarehouseRole::BusSource | WarehouseRole::BusSegment)
-        )
-    });
-    if !has_bus_components {
-        return;
-    }
-
     let mut source_cells: HashSet<(u16, u16)> = HashSet::new();
     let mut segment_cells: HashSet<(u16, u16)> = HashSet::new();
     let mut segment_instances: Vec<([u16; 2], u16, u16)> = Vec::new();
-    let mut io_instances: Vec<(&'static str, [u16; 2], u16, u16)> = Vec::new();
+    let mut io_instances: Vec<(&'static str, [u16; 2], u16, u16, Direction)> = Vec::new();
 
     for b in &factory.buildings {
         let def = CATALOG.building(b.kind);
@@ -725,7 +715,12 @@ fn validate_buildable_bus(factory: &BaseFactory, issues: &mut IssueSink) {
                 segment_instances.push((b.pos, fw, fh));
             }
             Some(WarehouseRole::Unloader | WarehouseRole::Loader) => {
-                io_instances.push((def.name, b.pos, fw, fh));
+                let port_dir = def
+                    .ports
+                    .first()
+                    .map(|port| port.dir.rotate_cw(b.rot))
+                    .unwrap_or(Direction::North);
+                io_instances.push((def.name, b.pos, fw, fh, port_dir.opposite()));
             }
             _ => {}
         }
@@ -766,33 +761,52 @@ fn validate_buildable_bus(factory: &BaseFactory, issues: &mut IssueSink) {
         }
     }
 
-    for (name, [x0, y0], fw, fh) in io_instances {
-        let touches_bus = (0..fw).any(|dx| {
-            let Some(cx) = x0.checked_add(dx).map(i32::from) else {
-                return false;
-            };
-            (0..fh).any(|dy| {
-                let Some(cy) = y0.checked_add(dy).map(i32::from) else {
-                    return false;
-                };
-                [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(ox, oy)| {
-                    let nx = cx + ox;
-                    let ny = cy + oy;
-                    nx >= 0
-                        && ny >= 0
-                        && u16::try_from(nx).is_ok()
-                        && u16::try_from(ny).is_ok()
-                        && connected.contains(&(nx as u16, ny as u16))
-                })
-            })
-        });
+    for (name, [x0, y0], fw, fh, back) in io_instances {
+        let touches_bus = back_side_touches(x0, y0, fw, fh, back, &connected);
         if !touches_bus {
             issues.error(
                 IssueCode::Path,
                 &[[x0, y0]],
-                format!("{name}({x0},{y0}) 未贴合已连通的仓库存取线"),
+                format!("{name}({x0},{y0}) 背部未贴合已连通的存取线源桩或基段"),
             );
         }
+    }
+}
+
+/// 判断建筑背侧外沿的相邻格中是否至少有一格属于已连通到源桩的存取线组件。
+fn back_side_touches(
+    x0: u16,
+    y0: u16,
+    fw: u16,
+    fh: u16,
+    back: Direction,
+    connected: &HashSet<(u16, u16)>,
+) -> bool {
+    match back {
+        Direction::North => y0.checked_sub(1).is_some_and(|ny| {
+            (0..fw).any(|dx| {
+                x0.checked_add(dx)
+                    .is_some_and(|cx| connected.contains(&(cx, ny)))
+            })
+        }),
+        Direction::South => y0.checked_add(fh).is_some_and(|ny| {
+            (0..fw).any(|dx| {
+                x0.checked_add(dx)
+                    .is_some_and(|cx| connected.contains(&(cx, ny)))
+            })
+        }),
+        Direction::West => x0.checked_sub(1).is_some_and(|nx| {
+            (0..fh).any(|dy| {
+                y0.checked_add(dy)
+                    .is_some_and(|cy| connected.contains(&(nx, cy)))
+            })
+        }),
+        Direction::East => x0.checked_add(fw).is_some_and(|nx| {
+            (0..fh).any(|dy| {
+                y0.checked_add(dy)
+                    .is_some_and(|cy| connected.contains(&(nx, cy)))
+            })
+        }),
     }
 }
 

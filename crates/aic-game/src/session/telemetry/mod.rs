@@ -359,6 +359,7 @@ mod tests {
         }
     }
 
+    /// 校验单加工通道常驻显示当前配方，动态切换时由新配方覆盖。
     #[test]
     fn single_channel_keeps_recipe_permanently_and_overwrites_on_dynamic_switch() {
         let base = CATALOG.base(RegionId::ValleyIv, "pass").unwrap();
@@ -437,6 +438,7 @@ mod tests {
         assert_eq!(switched[0].halt, None, "动态配方切换后应零延迟进入运行态");
     }
 
+    /// 校验阵列区通道达到 100% 转化后仍保持稳定，不瞬间闪回。
     #[test]
     fn formation_zone_channel_does_not_flicker_after_100_pct_conversion() {
         let base = CATALOG.base(RegionId::Wuling, "city").unwrap();

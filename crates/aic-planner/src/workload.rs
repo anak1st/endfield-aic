@@ -83,8 +83,9 @@ mod tests {
     use super::RecipeWorkload;
     use aic_data::{CATALOG, RecipeId};
 
+    /// 校验阵列按整带取整，实体设备仍按整机取整。
     #[test]
-    fn array_workload_rounds_cells_to_full_belts() {
+    fn workload_type_controls_rounding_to_belts_or_machines() {
         let recipe = CATALOG.recipe(RecipeId::FormEquiraniteT1);
         let one_cell = RecipeWorkload::from_recipe(recipe, 1.0);
         assert!(matches!(
@@ -96,10 +97,7 @@ mod tests {
             one_zone,
             RecipeWorkload::Array { full_belts: 5, .. }
         ));
-    }
 
-    #[test]
-    fn equipment_workload_still_rounds_machine_count() {
         let recipe = CATALOG.recipe(RecipeId::MixXirconEffluent);
         let workload = RecipeWorkload::from_recipe(recipe, 1.6);
         assert_eq!(

@@ -102,6 +102,7 @@ mod tests {
         ))
     }
 
+    /// 校验配置文件缺失时服务端使用默认配置。
     #[test]
     fn missing_file_uses_default_config() {
         let path = temp_config_path("missing");
@@ -109,6 +110,7 @@ mod tests {
         assert_eq!(AppConfig::default().render_fps, 60);
     }
 
+    /// 校验配置保存后重新加载能往返并接受合法性检查。
     #[test]
     fn save_then_load_roundtrips_and_validates() {
         let path = temp_config_path("roundtrip");
@@ -119,6 +121,7 @@ mod tests {
         let _ = fs::remove_file(&path);
     }
 
+    /// 校验非法渲染帧率在保存时被拒绝。
     #[test]
     fn invalid_render_fps_is_rejected_on_save() {
         let path = temp_config_path("invalid");
@@ -128,6 +131,7 @@ mod tests {
         assert!(!path.exists());
     }
 
+    /// 校验损坏或非法配置回退默认值。
     #[test]
     fn malformed_or_invalid_file_falls_back_to_default() {
         let path = temp_config_path("malformed");
