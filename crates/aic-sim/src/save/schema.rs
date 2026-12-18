@@ -357,6 +357,9 @@ pub struct DeviceSnapshot {
     /// 正在运行或阻塞中的配方通道列表。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub channels: Vec<ActiveChannelSnapshot>,
+    /// 单通道设备最近一次启动的配方（用于读档后保留界面停滞诊断，不影响物理演化）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_recipe: Option<RecipeId>,
     /// 多路输出轮询游标。
     #[serde(default, skip_serializing_if = "is_zero_usize")]
     pub out_cursor: usize,

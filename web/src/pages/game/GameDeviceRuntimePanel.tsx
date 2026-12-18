@@ -12,6 +12,7 @@ import { outputSlotLabel } from '@/domain/deviceConfig';
 import type { ResolvedBuilding } from '@/domain/geometry';
 import {
   SIM_TICKS_PER_SEC,
+  type ChannelHaltReason,
   type ChannelProgressFrame,
   type DeviceEnvironmentFrame,
   type DeviceRuntimeDetail,
@@ -508,7 +509,50 @@ function EmptyRecipeValue() {
   );
 }
 
-/** 单条运行通道：配方输入产出、可插值进度条与剩余时间。 */
+/** 停滞原因对应的中文状态标签、底栏说明与配色。 */
+const HALT_META: Record<
+  ChannelHaltReason,
+  { label: string; detail: string; textClass: string; barClass: string }
+> = {
+  disabled: {
+    label: '已关闭',
+    detail: '设备已手动关闭',
+    textClass: 'text-muted-foreground',
+    barClass: 'bg-muted-foreground/30',
+  },
+  unpowered: {
+    label: '未供电',
+    detail: '缺少供电，等待恢复',
+    textClass: 'text-destructive',
+    barClass: 'bg-destructive/50',
+  },
+  output_blocked: {
+    label: '输出阻塞',
+    detail: '加工完成，等待输出',
+    textClass: 'text-amber-700',
+    barClass: 'bg-amber-500',
+  },
+  missing_activation: {
+    label: '未激活',
+    detail: '等待激活供料',
+    textClass: 'text-amber-700',
+    barClass: 'bg-amber-500/60',
+  },
+  missing_environment: {
+    label: '环境未满足',
+    detail: '所需环境未生效',
+    textClass: 'text-violet-700',
+    barClass: 'bg-violet-500/55',
+  },
+  missing_inputs: {
+    label: '原材料缺失',
+    detail: '等待原材料补足',
+    textClass: 'text-destructive',
+    barClass: 'bg-destructive/45',
+  },
+};
+
+/** 单条运行通道：配方输入产出、可插值进度条、精确停滞诊断与缺料高亮。 */
 export function ChannelProgressRow({
   channel,
   interpolate,
@@ -530,9 +574,11 @@ export function ChannelProgressRow({
       ? '明晦阵列'
       : null;
   const emissionRowLabel = isFormationMaintenance ? '阵列' : '环境';
-  const stale = channel.stale;
+  const halt = channel.halt ?? null;
+  const haltMeta = halt ? HALT_META[halt] : null;
+  const missingInputs = new Set(channel.missing_inputs ?? []);
   const total = Math.max(1, channel.total_ticks);
-  const live = interpolate && !stale;
+  const live = interpolate && halt === null;
   const initialRemaining = live
     ? Math.max(
         0,
@@ -540,7 +586,7 @@ export function ChannelProgressRow({
       )
     : Math.max(0, Math.min(total, channel.remaining_ticks));
   const initialProgress =
-    channel.blocked || initialRemaining === 0
+    halt === 'output_blocked' || (halt === null && initialRemaining === 0)
       ? 1
       : Math.min(1, Math.max(0, (total - initialRemaining) / total));
   const percent = Math.round(initialProgress * 100);
@@ -549,7 +595,7 @@ export function ChannelProgressRow({
   const remainingRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    if (!live || channel.blocked) return;
+    if (!live) return;
     let frame = 0;
     const update = () => {
       const elapsed = sampleSimElapsedTicks(performance.now());
@@ -590,13 +636,11 @@ export function ChannelProgressRow({
             {channel.recipe}
           </span>
         )}
-        {stale ? (
-          <span className="shrink-0 text-3xs leading-none text-muted-foreground">
-            等待物料
-          </span>
-        ) : channel.blocked ? (
-          <span className="shrink-0 text-3xs font-medium leading-none text-amber-700">
-            输出阻塞
+        {haltMeta ? (
+          <span
+            className={`shrink-0 text-3xs font-medium leading-none ${haltMeta.textClass}`}
+          >
+            {haltMeta.label}
           </span>
         ) : (
           <span
@@ -621,7 +665,9 @@ export function ChannelProgressRow({
                       amount={input.amount}
                       perMin={amountPerMin(recipe, input.amount)}
                       trailing="rate"
-                      tone="activation"
+                      tone={
+                        missingInputs.has(input.item) ? 'missing' : 'activation'
+                      }
                       onPick={openItem}
                     />
                   ))
@@ -651,7 +697,9 @@ export function ChannelProgressRow({
                         item={ITEM_MAP.get(input.item)}
                         amount={input.amount}
                         perMin={amountPerMin(recipe, input.amount)}
-                        tone="input"
+                        tone={
+                          missingInputs.has(input.item) ? 'missing' : 'input'
+                        }
                         onPick={openItem}
                       />
                     ))}
@@ -662,7 +710,11 @@ export function ChannelProgressRow({
                         item={ITEM_MAP.get(input.item)}
                         perMin={input.per_min}
                         trailing="rate"
-                        tone="activation"
+                        tone={
+                          halt === 'missing_activation'
+                            ? 'missing'
+                            : 'activation'
+                        }
                         prefix="激活"
                         onPick={openItem}
                       />
@@ -690,23 +742,13 @@ export function ChannelProgressRow({
       <div className="mt-1.5 h-1.5 overflow-hidden rounded-[1px] bg-muted">
         <div
           ref={barRef}
-          className={`h-full ${
-            stale
-              ? 'bg-muted-foreground/30'
-              : channel.blocked
-                ? 'bg-amber-500'
-                : 'bg-signal'
-          }`}
+          className={`h-full ${haltMeta ? haltMeta.barClass : 'bg-signal'}`}
           style={{ width: `${percent}%` }}
         />
       </div>
       <div className="mt-1 flex items-center justify-between gap-2 font-mono text-3xs text-muted-foreground">
-        <span ref={stale || channel.blocked ? undefined : remainingRef}>
-          {stale
-            ? '等待物料恢复'
-            : channel.blocked
-              ? '加工完成，等待输出'
-              : `剩余 ${formatTicks(initialRemaining)}`}
+        <span ref={haltMeta ? undefined : remainingRef}>
+          {haltMeta ? haltMeta.detail : `剩余 ${formatTicks(initialRemaining)}`}
         </span>
         <span>总时长 {formatTicks(channel.total_ticks)}</span>
       </div>

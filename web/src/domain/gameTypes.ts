@@ -130,14 +130,24 @@ export interface SlotItemFrame {
   count: number;
 }
 
+/** 配方通道停滞或未推进时的精确根因（按唯一优先级判定）。 */
+export type ChannelHaltReason =
+  | 'disabled'
+  | 'unpowered'
+  | 'output_blocked'
+  | 'missing_activation'
+  | 'missing_environment'
+  | 'missing_inputs';
+
 /** 设备内部单条加工或发电通道的实时进度。 */
 export interface ChannelProgressFrame {
   recipe: string;
   remaining_ticks: number;
   total_ticks: number;
-  blocked: boolean;
-  /** 是否为通道消失后短暂保留的最近记录。 */
-  stale: boolean;
+  /** 停滞原因；`null` 或省略表示正在正常推进。 */
+  halt?: ChannelHaltReason | null;
+  /** 当 `halt === 'missing_inputs'` 时列出具体数量不足的原料标识。 */
+  missing_inputs?: string[];
 }
 
 /** 设备可受环境影响的类别与当前环境状态。 */
@@ -164,6 +174,8 @@ export interface FormationFrame {
   actual: FormationStateFrame | null;
   /** 落入阵列区的地面传送带格数量。 */
   belt_cell_count: number;
+  /** 该阵列区正在运行或永久记忆的转化通道列表。 */
+  channels?: ChannelProgressFrame[];
 }
 
 /** 单台状态设备的完整实时内部详情。 */

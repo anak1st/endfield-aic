@@ -3,15 +3,8 @@
  */
 
 import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalogData';
-import {
-  activeFormationRecipes,
-  formationBuildingId,
-} from '@/domain/formations';
+import { formationBuildingId } from '@/domain/formations';
 import type { ResolvedFormation } from '@/domain/geometry';
-import {
-  SIM_TICKS_PER_SEC,
-  type ChannelProgressFrame,
-} from '@/domain/gameTypes';
 import { CATEGORY_STYLES } from '@/domain/palette';
 import { formationKindLabel, recipesForBuilding } from '@/domain/recipes';
 import { simFrameBuffer } from '@/domain/simBuffer';
@@ -56,29 +49,7 @@ export function GameFormationPanel({
   const recipes = building
     ? recipesForBuilding(RECIPE_INDEX, buildingId, 'normal')
     : [];
-  const currentRecipes = activeFormationRecipes(
-    [
-      formation.rect.x,
-      formation.rect.y,
-      formation.rect.width,
-      formation.rect.height,
-    ],
-    actual,
-    simFrameBuffer.cellItems,
-  );
-  const channels: ChannelProgressFrame[] = currentRecipes.map((recipe) => {
-    const total = Math.max(
-      1,
-      Math.round(recipe.duration_secs * SIM_TICKS_PER_SEC),
-    );
-    return {
-      recipe: recipe.id,
-      remaining_ticks: total - (simFrameBuffer.tick % total),
-      total_ticks: total,
-      blocked: false,
-      stale: false,
-    };
-  });
+  const channels = frame?.channels ?? [];
 
   if (mode === 'detail') {
     const entries: KVEntry[] = [

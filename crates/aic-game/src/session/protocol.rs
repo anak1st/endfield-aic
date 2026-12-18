@@ -84,20 +84,39 @@ pub struct SlotItemFrame {
     pub count: u32,
 }
 
+/// 配方通道未推进或停滞时的精确根因（按唯一优先级判定）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChannelHaltReason {
+    /// 设备被手动关闭停机。
+    Disabled,
+    /// 设备未处于供电范围或全区断电。
+    Unpowered,
+    /// 加工完成但输出缓冲已满，等待下游消化。
+    OutputBlocked,
+    /// 激活槽位未激活（缺激活供料）。
+    MissingActivation,
+    /// 所需外部环境未满足。
+    MissingEnvironment,
+    /// 缺少单周期所需原料。
+    MissingInputs,
+}
+
 /// 设备内部单条加工或发电通道的实时进度。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChannelProgressFrame {
-    /// 当前正在执行或输出阻塞中的配方标识。
+    /// 当前正在执行或永久记忆的配方标识。
     pub recipe: RecipeId,
-    /// 剩余加工拍数（为 `0` 表示加工完成但输出阻塞）。
+    /// 剩余加工拍数（为 `0` 表示加工完成等待输出或短空窗收尾）。
     pub remaining_ticks: u32,
     /// 该配方完整周期的拍数。
     pub total_ticks: u32,
-    /// 是否正处于输出阻塞等待状态。
-    pub blocked: bool,
-    /// 是否为通道消失后短暂保留的最近记录。
-    #[serde(default)]
-    pub stale: bool,
+    /// 当前停滞原因；`None` 表示正在正常推进。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub halt: Option<ChannelHaltReason>,
+    /// 当 `halt == Some(MissingInputs)` 时列出具体数量不足的原料标识。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub missing_inputs: Vec<ItemId>,
 }
 
 /// 设备可受环境影响的类别与当前环境状态。
@@ -129,6 +148,9 @@ pub struct FormationFrame {
     pub actual: Option<FormationStateFrame>,
     /// 落入阵列区的地面传送带格数量。
     pub belt_cell_count: u16,
+    /// 该阵列区正在运行或永久记忆的转化通道列表。
+    #[serde(default)]
+    pub channels: Vec<ChannelProgressFrame>,
 }
 
 /// 被玩家点开检视的单台设备完整实时内部状态。

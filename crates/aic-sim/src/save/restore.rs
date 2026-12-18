@@ -53,6 +53,7 @@ pub fn capture_world_snapshot(world: &SimWorld) -> (BTreeMap<ItemId, u64>, World
             && st.activation_energy == 0
             && st.active_environment.is_none()
             && st.channels.is_empty()
+            && st.last_recipe.is_none()
             && st.out_cursor == 0
             && !has_cooldown
         {
@@ -77,6 +78,7 @@ pub fn capture_world_snapshot(world: &SimWorld) -> (BTreeMap<ItemId, u64>, World
                     outcome_index: c.outcome_index,
                 })
                 .collect(),
+            last_recipe: st.last_recipe,
             out_cursor: st.out_cursor,
             port_cooldowns: if has_cooldown {
                 st.port_cooldowns.clone()
@@ -262,6 +264,7 @@ fn restore_single_device(
     st.activation_energy = 0;
     st.active_environment = None;
     st.channels.clear();
+    st.last_recipe = None;
     st.out_cursor = 0;
     st.port_cooldowns.resize(dev.ports.len(), 0);
     st.port_cooldowns.fill(0);
@@ -326,6 +329,11 @@ fn restore_single_device(
                 &dev_label,
                 warnings,
             );
+            st.last_recipe = st
+                .channels
+                .first()
+                .map(|ch| ch.recipe)
+                .or_else(|| ds.last_recipe.filter(|rid| candidate_recipes.contains(rid)));
         }
         DeviceBehavior::Reactor {
             candidate_recipes,
@@ -387,9 +395,22 @@ fn restore_single_device(
                 &dev_label,
                 warnings,
             );
+            st.last_recipe = st
+                .channels
+                .first()
+                .map(|ch| ch.recipe)
+                .or_else(|| ds.last_recipe.filter(|rid| candidate_recipes.contains(rid)));
         }
-        DeviceBehavior::EnvironmentEmitter { accepted_gases, .. }
-        | DeviceBehavior::FormationEmitter { accepted_gases, .. } => {
+        DeviceBehavior::EnvironmentEmitter {
+            maintenance_recipes,
+            accepted_gases,
+            ..
+        }
+        | DeviceBehavior::FormationEmitter {
+            maintenance_recipes,
+            accepted_gases,
+            ..
+        } => {
             fill_checked_buffer(
                 &mut st.activation,
                 &ds.activation,
@@ -409,6 +430,9 @@ fn restore_single_device(
             if st.is_activated() {
                 st.active_environment = ds.active_environment;
             }
+            st.last_recipe = ds
+                .last_recipe
+                .filter(|rid| maintenance_recipes.contains(rid));
         }
         DeviceBehavior::ProtocolStash {
             accepted_matter,
@@ -902,6 +926,7 @@ mod tests {
                         remaining_ticks: 10,
                         outcome_index: None,
                     }],
+                    last_recipe: None,
                     out_cursor: 99,
                     port_cooldowns: vec![99],
                 },
@@ -916,6 +941,7 @@ mod tests {
                     activation_energy: 0,
                     active_environment: None,
                     channels: Vec::new(),
+                    last_recipe: None,
                     out_cursor: 0,
                     port_cooldowns: Vec::new(),
                 },

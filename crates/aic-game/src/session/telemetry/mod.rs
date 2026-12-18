@@ -1,0 +1,520 @@
+//! 会话级统一观测层（`SessionTelemetry`）。
+//!
+//! 纯读模型，不修改物理仿真状态，统一承接三项观测职责：
+//! 1. `StableState<T>` 全局状态去抖（设备运行状态、环境满足标记、阵列阶数、电网状态）；
+//! 2. 永久/有界永久配方展示与精确停滞原因诊断（涵盖设备与 5×5 阵列虚拟设备）；
+//! 3. `RateWindow`（20 拍环形窗 + `Median-3`）实时速率统计（激活消耗与物流节点吞吐）。
+
+pub mod channels;
+pub mod rate;
+pub mod stable;
+
+use std::collections::BTreeMap;
+
+use aic_data::{CATALOG, EnvironmentKind};
+use aic_sim::SimWorld;
+use aic_sim::compiler::{ChannelKind, CompiledDevice, DeviceBehavior};
+use aic_sim::formation::FormationState;
+use aic_sim::world::{ACTIVATION_MAX_STEPS, DeviceState};
+
+use crate::session::protocol::{ChannelProgressFrame, DeviceEnvironmentFrame, DeviceRunStatus};
+use crate::session::telemetry::channels::{DeviceChannelMemory, FormationZoneTelemetry};
+use crate::session::telemetry::rate::RateWindow;
+use crate::session::telemetry::stable::{DEFAULT_HOLD_TICKS, StableState};
+
+/// 传送带 10 秒窗口物理上限（30/min = 5 件/10s）。
+const BELT_WINDOW_CAP: u32 = 5;
+/// 管道 10 秒窗口物理上限（120/min = 20 件/10s）。
+const PIPE_WINDOW_CAP: u32 = 20;
+
+/// 单台状态设备的观测态聚合。
+#[derive(Debug, Clone)]
+struct DeviceTelemetry {
+    /// 经去抖后的视觉运行状态。
+    status: StableState<DeviceRunStatus>,
+    /// 经去抖后的激活生效标记。
+    activated: StableState<bool>,
+    /// 各关联环境的满足标记（按 `EnvironmentKind` 稳定排序）。
+    environments: BTreeMap<EnvironmentKind, StableState<bool>>,
+    /// 永久/有界永久配方通道与停滞诊断。
+    channels: DeviceChannelMemory,
+    /// 激活口实时消耗速率窗口（无激活槽位为 `None`）。
+    activation_rate: Option<RateWindow>,
+}
+
+/// 单个地区的会话级统一观测器（与 `SimWorld` 同步推进，不入存档）。
+#[derive(Debug, Clone)]
+pub struct SessionTelemetry {
+    /// 经去抖后的全区断电告警状态。
+    power_outage: StableState<bool>,
+    /// 按编译设备下标排列的设备观测态。
+    devices: Vec<DeviceTelemetry>,
+    /// 按编译阵列区下标排列的阵列观测态。
+    formations: Vec<FormationZoneTelemetry>,
+    /// 按编译物流节点下标排列的实时吞吐窗口。
+    node_rates: Vec<RateWindow>,
+}
+
+impl SessionTelemetry {
+    /// 基于当前物理世界快照初始化观测层（读档后立即可得准确状态与上次配方）。
+    pub fn new(world: &SimWorld) -> Self {
+        let compiled = world.compiled();
+        let devices = compiled
+            .devices
+            .iter()
+            .enumerate()
+            .map(|(dev_idx, dev)| {
+                let st = &world.device_states()[dev_idx];
+                let raw_status = raw_device_status(world, dev, st);
+                let environments = collect_device_environments(world, dev)
+                    .into_iter()
+                    .map(|(kind, active)| (kind, StableState::new(active, DEFAULT_HOLD_TICKS)))
+                    .collect();
+                let activation_rate = has_activation_slot(dev).then(|| {
+                    RateWindow::new(
+                        world.device_activation_consumed_total(dev_idx),
+                        ACTIVATION_MAX_STEPS,
+                    )
+                });
+                DeviceTelemetry {
+                    status: StableState::new(raw_status, DEFAULT_HOLD_TICKS),
+                    activated: StableState::new(st.is_activated(), DEFAULT_HOLD_TICKS),
+                    environments,
+                    channels: DeviceChannelMemory::from_world(world, dev_idx),
+                    activation_rate,
+                }
+            })
+            .collect();
+
+        let formations = compiled
+            .formations
+            .iter()
+            .map(|zone| FormationZoneTelemetry::from_world(world, zone))
+            .collect();
+
+        let node_rates = compiled
+            .nodes
+            .iter()
+            .enumerate()
+            .map(|(nid, node)| {
+                let cap = match node.channel {
+                    ChannelKind::Belt => BELT_WINDOW_CAP,
+                    ChannelKind::Pipe => PIPE_WINDOW_CAP,
+                };
+                RateWindow::new(world.node_passed_total(nid), cap)
+            })
+            .collect();
+
+        Self {
+            power_outage: StableState::new(world.power_outage(), DEFAULT_HOLD_TICKS),
+            devices,
+            formations,
+            node_rates,
+        }
+    }
+
+    /// 每推进 1 拍物理仿真后调用，刷新全部去抖状态、粘性通道与实时速率窗口。
+    pub fn observe(&mut self, world: &SimWorld) {
+        let raw_outage = world.power_outage();
+        self.power_outage.update(raw_outage, !raw_outage);
+
+        let compiled = world.compiled();
+        for (dev_idx, dev) in compiled.devices.iter().enumerate() {
+            let Some(telemetry) = self.devices.get_mut(dev_idx) else {
+                continue;
+            };
+            let st = &world.device_states()[dev_idx];
+
+            let raw_status = raw_device_status(world, dev, st);
+            let immediate_status = matches!(
+                raw_status,
+                DeviceRunStatus::Working | DeviceRunStatus::Disabled | DeviceRunStatus::Passive
+            ) || (raw_status == DeviceRunStatus::Unpowered
+                && !dev.in_power_range);
+            telemetry.status.update(raw_status, immediate_status);
+
+            let raw_activated = st.is_activated();
+            telemetry.activated.update(raw_activated, raw_activated);
+
+            if !telemetry.environments.is_empty() {
+                let raw_envs = collect_device_environments(world, dev);
+                for (kind, active) in raw_envs {
+                    if let Some(state) = telemetry.environments.get_mut(&kind) {
+                        state.update(active, active);
+                    }
+                }
+            }
+
+            telemetry.channels.observe(world, dev_idx);
+
+            if let Some(rate) = &mut telemetry.activation_rate {
+                rate.observe(world.device_activation_consumed_total(dev_idx));
+            }
+        }
+
+        for (zone_idx, zone) in compiled.formations.iter().enumerate() {
+            if let Some(ft) = self.formations.get_mut(zone_idx) {
+                ft.observe(world, zone);
+            }
+        }
+
+        for (nid, rate) in self.node_rates.iter_mut().enumerate() {
+            rate.observe(world.node_passed_total(nid));
+        }
+    }
+
+    /// 返回经去抖后的地区断电状态。
+    pub fn power_outage(&self) -> bool {
+        *self.power_outage.value()
+    }
+
+    /// 返回指定设备经去抖后的视觉运行状态。
+    pub fn device_status(&self, dev_idx: usize) -> DeviceRunStatus {
+        self.devices
+            .get(dev_idx)
+            .map_or(DeviceRunStatus::Passive, |d| *d.status.value())
+    }
+
+    /// 返回指定设备经去抖后的激活状态。
+    pub fn device_activated(&self, dev_idx: usize) -> bool {
+        self.devices
+            .get(dev_idx)
+            .is_some_and(|d| *d.activated.value())
+    }
+
+    /// 返回指定设备关联的环境状态列表。
+    pub fn device_environments(&self, dev_idx: usize) -> Vec<DeviceEnvironmentFrame> {
+        let Some(dev) = self.devices.get(dev_idx) else {
+            return Vec::new();
+        };
+        dev.environments
+            .iter()
+            .map(|(&kind, state)| DeviceEnvironmentFrame {
+                kind,
+                active: *state.value(),
+            })
+            .collect()
+    }
+
+    /// 返回指定设备的永久/有界永久配方通道列表。
+    pub fn device_channels(&self, world: &SimWorld, dev_idx: usize) -> Vec<ChannelProgressFrame> {
+        self.devices
+            .get(dev_idx)
+            .map_or_else(Vec::new, |d| d.channels.project(world, dev_idx))
+    }
+
+    /// 返回指定设备经 `Median-3` 滤波后的激活速度（无激活槽位为 `None`）。
+    pub fn device_activation_speed_per_min(&self, dev_idx: usize) -> Option<u16> {
+        self.devices
+            .get(dev_idx)
+            .and_then(|d| d.activation_rate.as_ref().map(RateWindow::rate_per_min))
+    }
+
+    /// 返回指定阵列区经去抖后的实际阵列状态。
+    pub fn formation_actual(&self, zone_idx: usize) -> Option<FormationState> {
+        self.formations.get(zone_idx).and_then(|f| f.actual())
+    }
+
+    /// 返回指定阵列区的粘性运行通道列表。
+    pub fn formation_channels(
+        &self,
+        world: &SimWorld,
+        zone_idx: usize,
+    ) -> Vec<ChannelProgressFrame> {
+        let Some(zone) = world.compiled().formations.get(zone_idx) else {
+            return Vec::new();
+        };
+        self.formations
+            .get(zone_idx)
+            .map_or_else(Vec::new, |f| f.project_channels(world, zone))
+    }
+
+    /// 返回指定物流节点经 `Median-3` 滤波后的实时每分钟通过量（6/min 步进）。
+    pub fn node_rate_per_min(&self, node_idx: usize) -> Option<u16> {
+        self.node_rates.get(node_idx).map(RateWindow::rate_per_min)
+    }
+}
+
+/// 判断设备是否带有需要统计速率的激活槽位。
+fn has_activation_slot(dev: &CompiledDevice) -> bool {
+    matches!(
+        dev.behavior,
+        DeviceBehavior::Machine {
+            activation: Some(_),
+            ..
+        } | DeviceBehavior::EnvironmentEmitter { .. }
+            | DeviceBehavior::FormationEmitter { .. }
+    )
+}
+
+/// 计算单台设备在当前拍的瞬时原始运行状态。
+pub fn raw_device_status(
+    world: &SimWorld,
+    dev: &CompiledDevice,
+    st: &DeviceState,
+) -> DeviceRunStatus {
+    if dev.disabled {
+        return DeviceRunStatus::Disabled;
+    }
+    if dev.requires_grid && (!dev.in_power_range || world.power_outage()) {
+        return DeviceRunStatus::Unpowered;
+    }
+    match dev.behavior {
+        DeviceBehavior::Passive => DeviceRunStatus::Passive,
+        DeviceBehavior::Machine { .. }
+        | DeviceBehavior::Reactor { .. }
+        | DeviceBehavior::ThermalGenerator { .. } => {
+            if st.channels.is_empty() {
+                DeviceRunStatus::Idle
+            } else if st.channels.iter().any(|ch| ch.remaining_ticks > 0) {
+                DeviceRunStatus::Working
+            } else {
+                DeviceRunStatus::Blocked
+            }
+        }
+        DeviceBehavior::EnvironmentEmitter { .. } | DeviceBehavior::FormationEmitter { .. } => {
+            if st.is_activated() {
+                DeviceRunStatus::Working
+            } else {
+                DeviceRunStatus::Idle
+            }
+        }
+        DeviceBehavior::WarehouseUnloader { item } => {
+            if item.is_some() {
+                DeviceRunStatus::Working
+            } else {
+                DeviceRunStatus::Idle
+            }
+        }
+        DeviceBehavior::ProtocolCore
+        | DeviceBehavior::WarehouseLoader
+        | DeviceBehavior::ProtocolStash { .. }
+        | DeviceBehavior::RebuildingSupplyPort
+        | DeviceBehavior::ConduitInlet { .. }
+        | DeviceBehavior::ConduitOutlet { .. } => DeviceRunStatus::Working,
+    }
+}
+
+/// 采集单台设备候选配方所需的全部环境类别及当前瞬时满足状态。
+fn collect_device_environments(
+    world: &SimWorld,
+    dev: &CompiledDevice,
+) -> BTreeMap<EnvironmentKind, bool> {
+    let DeviceBehavior::Machine {
+        candidate_recipes,
+        covering_emitters,
+        ..
+    } = &dev.behavior
+    else {
+        return BTreeMap::new();
+    };
+    let mut envs = BTreeMap::new();
+    for &recipe_id in candidate_recipes {
+        if let Some(environment) = CATALOG.recipe(recipe_id).environment {
+            envs.entry(environment.kind).or_insert(false);
+        }
+    }
+    for (env, active) in &mut envs {
+        *active = covering_emitters.iter().any(|&emitter_idx| {
+            let emitter = &world.device_states()[emitter_idx];
+            world.device_can_operate(emitter_idx)
+                && emitter.is_activated()
+                && emitter.active_environment == Some(*env)
+        });
+    }
+    envs
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+    use std::sync::Arc;
+
+    use aic_data::{BuildingId, CATALOG, Direction, FormationPolarity, ItemId, RecipeId, RegionId};
+    use aic_sim::{
+        BaseFactory, BuildingPlacement, PathSegment, PowerMode, SimOptions, SimWorld,
+        region_compile,
+    };
+
+    use super::*;
+    use crate::session::protocol::ChannelHaltReason;
+
+    fn place(kind: BuildingId, pos: [u16; 2]) -> BuildingPlacement {
+        BuildingPlacement {
+            kind,
+            pos,
+            rot: 0,
+            mode: None,
+            item: None,
+            rate: None,
+            limit: None,
+            disabled: false,
+            storage_mode: false,
+            initial_items: BTreeMap::new(),
+            formations: Vec::new(),
+            auto_clear: false,
+            outputs: BTreeMap::new(),
+            source: None,
+            sink: false,
+        }
+    }
+
+    #[test]
+    fn single_channel_keeps_recipe_permanently_and_overwrites_on_dynamic_switch() {
+        let base = CATALOG.base(RegionId::ValleyIv, "pass").unwrap();
+        let mut refining = place(BuildingId::RefiningUnit, [4, 2]);
+        refining.initial_items.insert(ItemId::OriginiumOre, 1);
+        let factory = BaseFactory {
+            buildings: vec![refining],
+            ..BaseFactory::default()
+        };
+        let compiled = region_compile(RegionId::ValleyIv, &[(base, &factory)]).unwrap();
+        let mut world = SimWorld::new(
+            Arc::new(compiled),
+            SimOptions {
+                power_mode: PowerMode::Infinite,
+                stop_on_blackout: false,
+                ..SimOptions::default()
+            },
+        );
+        let mut telemetry = SessionTelemetry::new(&world);
+
+        // 第 1 拍启动源矿精炼
+        assert!(world.step());
+        telemetry.observe(&world);
+        let channels = telemetry.device_channels(&world, 0);
+        assert_eq!(channels.len(), 1);
+        assert_eq!(channels[0].recipe, RecipeId::RefineOrigocrustFromOre);
+        assert_eq!(channels[0].halt, None);
+
+        // 跑超过 200 拍（远超旧的 60 秒过期上限）：配方卡片应永久保留且精确诊断原材料缺失
+        for _ in 0..200 {
+            assert!(world.step());
+            telemetry.observe(&world);
+        }
+        let halted = telemetry.device_channels(&world, 0);
+        assert_eq!(halted.len(), 1, "单通道配方应永久保留不因超时消失");
+        assert_eq!(halted[0].recipe, RecipeId::RefineOrigocrustFromOre);
+        assert_eq!(halted[0].halt, Some(ChannelHaltReason::MissingInputs));
+        assert_eq!(halted[0].missing_inputs, vec![ItemId::OriginiumOre]);
+
+        // 混料切换到新配方（紫晶矿 -> 紫晶纤维）：立即覆盖旧记录并无延迟进入运行态
+        let mut save = world.capture_save(BTreeMap::from([("pass".to_string(), factory)]));
+        save.runtime
+            .as_mut()
+            .unwrap()
+            .devices
+            .iter_mut()
+            .find(|d| d.kind == BuildingId::RefiningUnit)
+            .unwrap()
+            .inputs
+            .push(aic_sim::save::SlotSnapshot {
+                item: ItemId::AmethystOre,
+                count: 1,
+            });
+        let mut world2 = save
+            .into_world(SimOptions {
+                power_mode: PowerMode::Infinite,
+                stop_on_blackout: false,
+                ..SimOptions::default()
+            })
+            .unwrap();
+        let mut telemetry2 = SessionTelemetry::new(&world2);
+        // 读档瞬间保留上次配方
+        assert_eq!(
+            telemetry2.device_channels(&world2, 0)[0].recipe,
+            RecipeId::RefineOrigocrustFromOre
+        );
+        assert!(world2.step());
+        telemetry2.observe(&world2);
+        let switched = telemetry2.device_channels(&world2, 0);
+        assert_eq!(switched.len(), 1);
+        assert_eq!(
+            switched[0].recipe,
+            RecipeId::RefineAmethystFiber,
+            "动态配方启动时应立即覆盖旧配方"
+        );
+        assert_eq!(switched[0].halt, None, "动态配方切换后应零延迟进入运行态");
+    }
+
+    #[test]
+    fn formation_zone_channel_does_not_flicker_after_100_pct_conversion() {
+        let base = CATALOG.base(RegionId::Wuling, "city").unwrap();
+        let mut forge = place(BuildingId::ForgeOfLuminance, [2, 2]);
+        forge.formations = vec![FormationPolarity::Light];
+        // 东侧阵列区 [11..16, 1..6] 放 1 条 5 格传送带
+        let factory = BaseFactory {
+            buildings: vec![forge],
+            belts: vec![PathSegment {
+                dir_in: Direction::West,
+                dir_out: Direction::East,
+                pts: vec![[11, 3], [15, 3]],
+            }],
+            ..BaseFactory::default()
+        };
+        let compiled = region_compile(RegionId::Wuling, &[(base, &factory)]).unwrap();
+        let world = SimWorld::new(
+            Arc::new(compiled),
+            SimOptions {
+                power_mode: PowerMode::Infinite,
+                stop_on_blackout: false,
+                ..SimOptions::default()
+            },
+        );
+
+        // 注入明晦炉激活能量 + 1 件已转化产物在带格上（模拟 4 阶 100% 转化后区内只剩产物）
+        let mut save = world.capture_save(BTreeMap::from([("city".to_string(), factory)]));
+        let runtime = save.runtime.as_mut().unwrap();
+        runtime.devices.push(aic_sim::save::DeviceSnapshot {
+            zone: "city".to_string(),
+            kind: BuildingId::ForgeOfLuminance,
+            pos: [2, 2],
+            inputs: Vec::new(),
+            outputs: Vec::new(),
+            activation: Vec::new(),
+            activation_energy: 60,
+            active_environment: None,
+            channels: Vec::new(),
+            last_recipe: Some(RecipeId::RunForgeOfLuminance),
+            out_cursor: 0,
+            port_cooldowns: Vec::new(),
+        });
+        let belt_node = &world.compiled().nodes[0];
+        runtime.nodes.push(aic_sim::save::NodeSnapshot {
+            zone: "city".to_string(),
+            channel: belt_node.channel,
+            kind: belt_node.kind,
+            start_pos: belt_node.start_pos,
+            end_pos: belt_node.end_pos,
+            cell_len: belt_node.cell_len,
+            out_cursor: 0,
+            in_cursor: 0,
+            window_quota: 0,
+            window_rem: 0,
+            total_passed: 0,
+            cells: vec![aic_sim::save::CellSnapshot {
+                offset: 0,
+                item: ItemId::Luminarite,
+                cooldown: 4,
+            }],
+        });
+        let mut world = save
+            .into_world(SimOptions {
+                power_mode: PowerMode::Infinite,
+                stop_on_blackout: false,
+                ..SimOptions::default()
+            })
+            .unwrap();
+        let mut telemetry = SessionTelemetry::new(&world);
+
+        // 推进 15 拍：即使区内仅有转化产物且随后流出，在完整转化周期内也不应闪烁消失或报错
+        for tick in 0..15 {
+            assert!(world.step());
+            telemetry.observe(&world);
+            let chs = telemetry.formation_channels(&world, 0);
+            assert_eq!(chs.len(), 1, "第 {tick} 拍阵列运行通道不得消失闪烁");
+            assert_eq!(chs[0].recipe, RecipeId::FormLuminariteT1);
+            assert_eq!(chs[0].halt, None, "第 {tick} 拍短空窗内应保持运行态");
+        }
+    }
+}

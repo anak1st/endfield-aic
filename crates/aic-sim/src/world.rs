@@ -374,6 +374,8 @@ pub struct DeviceState {
     pub activation_consumed_total: u64,
     /// 正在运行或输出阻塞中的配方通道。
     pub channels: Vec<ActiveChannel>,
+    /// 单通道设备最近一次启动的配方（纯展示元数据，不参与物理推演；切换配方时立即覆盖）。
+    pub last_recipe: Option<RecipeId>,
     /// 多非汇流输出口轮询游标（保证多路输出共享优先级时公平交替）。
     pub out_cursor: usize,
     /// 端口级传送带/管道冷却计时器（确保每个物理口严格遵循通道速率上限）。

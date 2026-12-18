@@ -18,18 +18,23 @@ interface ItemChipProps {
   trailing?: 'amount' | 'rate';
   /** 点击回调；未提供时渲染为静态标签。 */
   onPick?: (itemId: string) => void;
-  /** 视觉语义：配方输入、配方产出、激活消耗或普通物品。 */
-  tone?: 'input' | 'output' | 'activation' | 'plain';
+  /** 视觉语义：配方输入、配方产出、激活消耗、缺料高亮或普通物品。 */
+  tone?: 'input' | 'output' | 'activation' | 'missing' | 'plain';
   /** 可选前置微标签（例如「激活」），与物品条共享同一边框和行高。 */
   prefix?: string;
   /** 随机产出概率（0..1），写在数量之后、同一个按钮内部。 */
   probability?: number | null;
 }
 
-const TONE_CLASS: Record<'input' | 'output' | 'activation' | 'plain', string> = {
+const TONE_CLASS: Record<
+  'input' | 'output' | 'activation' | 'missing' | 'plain',
+  string
+> = {
   input: 'border-border bg-background/70 hover:bg-accent',
   output: 'border-border bg-card hover:bg-accent',
   activation: 'border-amber-600/40 bg-amber-500/8 hover:bg-amber-500/15',
+  missing:
+    'border-destructive/55 bg-destructive/10 text-destructive hover:bg-destructive/15',
   plain: 'border-border bg-card hover:bg-accent',
 };
 
@@ -88,7 +93,9 @@ export function ItemChip({
     </>
   );
 
-  const className = `inline-flex h-6 max-w-full items-center gap-1 rounded-[2px] border ${TONE_CLASS[tone]} px-1.5 text-3xs leading-none text-foreground transition-colors ${
+  const className = `inline-flex h-6 max-w-full items-center gap-1 rounded-[2px] border ${
+    tone === 'missing' ? '' : 'text-foreground'
+  } ${TONE_CLASS[tone]} px-1.5 text-3xs leading-none transition-colors ${
     onPick ? 'cursor-pointer' : ''
   }`;
 

@@ -124,6 +124,7 @@ fn renew_emitter_activation(
             .round()
             .max(1.0) as u32;
         world.devices[dev_idx].activation_energy += unit_energy;
+        world.devices[dev_idx].last_recipe = Some(rid);
         if tracks_environment {
             world.devices[dev_idx].active_environment = recipe.kind.emitted_environment();
         }
@@ -251,6 +252,12 @@ fn start_recipe(world: &mut SimWorld, dev_idx: usize, rid: RecipeId, meter: Mete
         remaining_ticks: duration_ticks,
         outcome_index,
     });
+    if !matches!(
+        world.compiled.devices[dev_idx].behavior,
+        DeviceBehavior::Reactor { .. }
+    ) {
+        world.devices[dev_idx].last_recipe = Some(rid);
+    }
 }
 
 /// 配方有多个互斥产出结果时按权重抽取并锁定本周期结果下标；固定产出返回 `None`。

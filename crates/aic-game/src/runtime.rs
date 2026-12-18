@@ -22,13 +22,12 @@ use crate::saves::{
     AUTO_SAVE_INTERVAL_SECS, GameSaveDetail, GameSaveSummary, LoadedSnapshot, SaveSlotMeta,
     SaveSnapshotKind, SaveStore, SaveStoreError, SnapshotDraft, SnapshotMeta,
 };
-use crate::session::channel_memory::RecentChannels;
 use crate::session::projection::{FrameHeader, project_device_detail, project_sim_frame};
 use crate::session::protocol::{
     ClientMessage, ServerMessage, SessionRegionSnapshot, SessionSnapshot, SimFrame,
     ViewSubscription,
 };
-use crate::session::recent_activation::RecentActivations;
+use crate::session::telemetry::SessionTelemetry;
 
 /// 实时会话允许的最大单次手动快进拍数（10 分钟 = 1200 拍）。
 pub const MAX_MANUAL_STEP_TICKS: u32 = 1200;
@@ -475,10 +474,8 @@ struct RegionRuntime {
     world: SimWorld,
     /// 独立生产历史采样器。
     history: HistoryTracker,
-    /// 各设备最近通道的观察缓存（不属于物理状态，不进入存档）。
-    recent_channels: RecentChannels,
-    /// 各设备最近 10 秒激活速度缓存（不属于物理状态，不进入存档）。
-    recent_activations: RecentActivations,
+    /// 会话级统一观测层（去抖状态、永久配方记忆与 `Median-3` 实时吞吐，不入存档）。
+    telemetry: SessionTelemetry,
 }
 
 impl RegionRuntime {
@@ -538,8 +535,7 @@ impl ActiveSession {
         for runtime in self.regions.values_mut() {
             runtime.world.step();
             runtime.history.on_tick(&runtime.world, self.unified_tick);
-            runtime.recent_channels.observe(&runtime.world);
-            runtime.recent_activations.observe(&runtime.world);
+            runtime.telemetry.observe(&runtime.world);
         }
     }
 
@@ -559,8 +555,7 @@ impl ActiveSession {
         let inspected_detail = view.inspect.and_then(|pos| {
             project_device_detail(
                 &runtime.world,
-                &runtime.recent_channels,
-                &runtime.recent_activations,
+                &runtime.telemetry,
                 runtime.region,
                 zone,
                 pos,
@@ -568,6 +563,7 @@ impl ActiveSession {
         });
         project_sim_frame(
             &runtime.world,
+            &runtime.telemetry,
             FrameHeader {
                 session_id: &self.session_id,
                 unified_tick: self.unified_tick,
@@ -1439,8 +1435,7 @@ fn build_active_session(
                 ))
             })?;
         let history = HistoryTracker::new(history, &world);
-        let recent_channels = RecentChannels::new(world.compiled().devices.len());
-        let recent_activations = RecentActivations::new(&world);
+        let telemetry = SessionTelemetry::new(&world);
         compiled_regions.insert(
             region,
             RegionRuntime {
@@ -1451,8 +1446,7 @@ fn build_active_session(
                 validations,
                 world,
                 history,
-                recent_channels,
-                recent_activations,
+                telemetry,
             },
         );
     }

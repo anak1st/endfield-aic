@@ -1,12 +1,12 @@
-//! 实时会话的传输协议与视角投影定义。
+//! 实时会话的传输协议、统一观测层与视角投影定义。
 
-pub(crate) mod channel_memory;
 pub mod projection;
 pub mod protocol;
-pub mod recent_activation;
+pub(crate) mod telemetry;
 
 pub use protocol::{
-    CellItemFrame, ChannelProgressFrame, ClientMessage, DeviceEnvironmentFrame, DeviceRunStatus,
-    DeviceRuntimeDetail, DeviceStatusFrame, FormationFrame, FormationStateFrame, ServerMessage,
-    SessionRegionSnapshot, SessionSnapshot, SimFrame, SlotItemFrame, ViewSubscription,
+    CellItemFrame, ChannelHaltReason, ChannelProgressFrame, ClientMessage, DepartedItemFrame,
+    DeviceEnvironmentFrame, DeviceRunStatus, DeviceRuntimeDetail, DeviceStatusFrame,
+    FormationFrame, FormationStateFrame, ServerMessage, SessionRegionSnapshot, SessionSnapshot,
+    SimFrame, SlotItemFrame, ViewSubscription,
 };
