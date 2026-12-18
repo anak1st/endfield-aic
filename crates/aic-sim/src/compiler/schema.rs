@@ -101,6 +101,10 @@ pub struct CompiledNode {
     pub channel: ChannelKind,
     /// 物流节点功能类别。
     pub kind: LogisticsNodeKind,
+    /// 该节点所属的 1×1 物流功能件建筑原型；连续路径段为 `None`。
+    ///
+    /// 桥接器的一个建筑实例会对应南北、东西两个节点，两者共享同一建筑原型。
+    pub building_kind: Option<BuildingId>,
     /// 节点起点网格坐标（1×1 功能件与终点相同，路径段为首格坐标）。
     pub start_pos: [u16; 2],
     /// 节点终点网格坐标（1×1 功能件与起点相同，路径段为尾格坐标）。

@@ -260,6 +260,7 @@ mod tests {
             base_idx: 0,
             channel: ChannelKind::Belt,
             kind,
+            building_kind: None,
             start_pos: [0, 0],
             end_pos: [0, 0],
             cell_offset: order,

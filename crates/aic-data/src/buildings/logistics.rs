@@ -1,7 +1,5 @@
 use crate::buildings::PlacementScope;
-use crate::buildings::presets::{
-    MODES_LIQUID_GAS, MODES_NORMAL, belt_in, belt_out, pipe_in, pipe_out,
-};
+use crate::buildings::presets::{MODES_NORMAL, belt_in, belt_out, pipe_in, pipe_out};
 use crate::buildings::{
     BuildingCategory, BuildingDef, BuildingId, BuildingRole, HeightRange, LogisticsKind, PortDef,
     PortKind, PowerProfile,
@@ -165,7 +163,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         name: "管道",
         category: BuildingCategory::Logistics,
         introduced_in: GameVersion::V1_0,
-        modes: MODES_LIQUID_GAS,
+        modes: MODES_NORMAL,
         width: 1,
         height: 1,
         power: PowerProfile::Passive,
@@ -183,7 +181,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         name: "管道分流器",
         category: BuildingCategory::Logistics,
         introduced_in: GameVersion::V1_0,
-        modes: MODES_LIQUID_GAS,
+        modes: MODES_NORMAL,
         width: 1,
         height: 1,
         power: PowerProfile::Passive,
@@ -201,7 +199,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         name: "管道汇流器",
         category: BuildingCategory::Logistics,
         introduced_in: GameVersion::V1_0,
-        modes: MODES_LIQUID_GAS,
+        modes: MODES_NORMAL,
         width: 1,
         height: 1,
         power: PowerProfile::Passive,
@@ -219,7 +217,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         name: "管道桥接器",
         category: BuildingCategory::Logistics,
         introduced_in: GameVersion::V1_0,
-        modes: MODES_LIQUID_GAS,
+        modes: MODES_NORMAL,
         width: 1,
         height: 1,
         power: PowerProfile::Passive,
@@ -237,7 +235,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         name: "管道准入口",
         category: BuildingCategory::Logistics,
         introduced_in: GameVersion::V1_4,
-        modes: MODES_LIQUID_GAS,
+        modes: MODES_NORMAL,
         width: 1,
         height: 1,
         power: PowerProfile::Passive,

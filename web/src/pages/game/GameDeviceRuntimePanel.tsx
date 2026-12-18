@@ -5,7 +5,7 @@
  * 显示共享缓存、运行通道和激活信息，避免给物流件等无加工流程的建筑展示空模块。
  */
 
-import { Boxes } from 'lucide-react';
+import { Boxes, CircleSlash, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { ITEM_MAP, RECIPE_INDEX } from '@/domain/catalogData';
 import { outputSlotLabel } from '@/domain/deviceConfig';
@@ -15,7 +15,9 @@ import {
   type ChannelHaltReason,
   type ChannelProgressFrame,
   type DeviceEnvironmentFrame,
-  type DeviceRuntimeDetail,
+  type MachineRuntimeDetail,
+  type LogisticsRuntimeDetail,
+  type LogisticsNodeKind,
   type SlotItemFrame,
 } from '@/domain/gameTypes';
 import {
@@ -23,6 +25,7 @@ import {
   environmentKindLabel,
   recipesForBuilding,
 } from '@/domain/recipes';
+import { logisticsChannelItemDisplay } from '@/domain/logisticsDisplay';
 import { sampleSimElapsedTicks } from '@/domain/simBuffer';
 import { modeZh } from '@/domain/palette';
 import type {
@@ -35,6 +38,7 @@ import { RecipeOutcomeList } from '@/features/recipe/RecipeOutcomeList';
 import { openEntity } from '@/store/entityNavStore';
 import { useGameStore } from '@/store/gameStore';
 import { Badge } from '@/ui/Badge';
+import { Button } from '@/ui/Button';
 import { Select, type SelectOption } from '@/ui/Select';
 import { ScrollArea } from '@/ui/ScrollArea';
 import { Section } from '@/ui/Section';
@@ -829,21 +833,173 @@ interface GameDeviceRuntimePanelProps {
   building: ResolvedBuilding;
 }
 
-/** 设备「运行」页签。 */
-export function GameDeviceRuntimePanel({
+/** 把物流节点类别转换为侧栏可读的通道名。 */
+function logisticsChannelLabel(kind: LogisticsNodeKind): string {
+  switch (kind) {
+    case 'connector_ns':
+      return '南北通道';
+    case 'connector_ew':
+      return '东西通道';
+    case 'splitter':
+      return '分流通道';
+    case 'converger':
+      return '汇流通道';
+    case 'admission':
+      return '准入通道';
+    case 'belt_segment':
+      return '传送带路径';
+    case 'pipe_segment':
+      return '管道路径';
+  }
+}
+
+/** 检视失败或对象不支持实时详情时的终态说明，不伪装成仍在加载。 */
+function InspectionNotice({
+  message,
+  retryable,
+  onRetry,
+}: {
+  message: string;
+  retryable: boolean;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-5 text-center">
+      <span className="flex h-9 w-9 items-center justify-center border border-dashed border-border bg-muted/30 text-muted-foreground">
+        {retryable ? (
+          <TriangleAlert className="h-4 w-4" />
+        ) : (
+          <CircleSlash className="h-4 w-4" />
+        )}
+      </span>
+      <p className="text-xs text-muted-foreground">{message}</p>
+      <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+        重新读取
+      </Button>
+    </div>
+  );
+}
+
+/** 8 类 1×1 物流功能件的实时运行视图：逐通道展示当前物品与数量。 */
+function LogisticsRuntimeView({
   building,
-}: GameDeviceRuntimePanelProps) {
-  const inspectedDevice = useGameStore((s) => s.inspectedDevice);
+  detail,
+}: {
+  building: ResolvedBuilding;
+  detail: LogisticsRuntimeDetail;
+}) {
   const configFields = useMemo(
     () => buildConfigFields(building),
     [building],
   );
-  const detail: DeviceRuntimeDetail | null =
-    inspectedDevice &&
-    inspectedDevice.kind === building.def.id &&
-    inspectedDevice.pos[0] === building.x &&
-    inspectedDevice.pos[1] === building.y
-      ? inspectedDevice
+  const limit = building.placement.limit;
+  const configuredItem = building.placement.item ?? building.placement.source ?? null;
+  return (
+    <ScrollArea className="min-h-0 flex-1">
+      <div className="space-y-4 p-3">
+        {configFields.length > 0 && (
+          <Section title="CONFIG // 当前配置">
+            <div className="space-y-1.5">
+              {configFields.map((field) => (
+                <ConfigFieldRow key={field.key} field={field} />
+              ))}
+            </div>
+          </Section>
+        )}
+
+        <Section title="LOGISTICS // 物流通道">
+          <div className="space-y-2">
+            {detail.channels.map((channel) => {
+              const display = logisticsChannelItemDisplay(channel, configuredItem);
+              const showTotal =
+                channel.kind === 'admission' && channel.total_passed !== undefined;
+              return (
+                <div
+                  key={channel.kind}
+                  className="border border-border bg-background/60 px-2.5 py-2"
+                >
+                  <div className="flex h-12 items-center gap-3">
+                    <span className="w-16 shrink-0 text-xs font-medium text-foreground">
+                      {logisticsChannelLabel(channel.kind)}
+                    </span>
+                    {display.itemId ? (
+                      <GameItemSlot itemId={display.itemId} count={display.count} />
+                    ) : (
+                      <GameEmptySlot />
+                    )}
+                  </div>
+                  {showTotal && (
+                    <div className="mt-1.5 border-t border-border/70 pt-1.5 text-2xs text-muted-foreground">
+                      定量通行累计 {channel.total_passed}
+                      {limit !== undefined ? ` / ${limit}` : ''} 件
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </Section>
+      </div>
+    </ScrollArea>
+  );
+}
+
+/** 设备「运行」页签。 */
+export function GameDeviceRuntimePanel({
+  building,
+}: GameDeviceRuntimePanelProps) {
+  const inspection = useGameStore((s) => s.inspection);
+  const setInspect = useGameStore((s) => s.setInspect);
+  const configFields = useMemo(
+    () => buildConfigFields(building),
+    [building],
+  );
+  const target: [number, number] = [building.x, building.y];
+  const sameTarget = (pos: readonly [number, number]) =>
+    pos[0] === target[0] && pos[1] === target[1];
+  const retry = () => setInspect(target);
+
+  if (inspection.status === 'error' && sameTarget(inspection.pos)) {
+    return (
+      <InspectionNotice
+        message={inspection.message}
+        retryable
+        onRetry={retry}
+      />
+    );
+  }
+  if (inspection.status === 'unsupported' && sameTarget(inspection.pos)) {
+    return (
+      <InspectionNotice
+        message={inspection.message}
+        retryable
+        onRetry={retry}
+      />
+    );
+  }
+  if (
+    inspection.status === 'ready' &&
+    sameTarget(inspection.pos)
+  ) {
+    if (inspection.detail.kind !== building.def.id) {
+      return (
+        <InspectionNotice
+          message="收到的设备运行状态与当前选中对象不一致，请重试"
+          retryable
+          onRetry={retry}
+        />
+      );
+    }
+    if (inspection.detail.detail_kind === 'logistics') {
+      return <LogisticsRuntimeView building={building} detail={inspection.detail} />;
+    }
+  }
+  const detail: MachineRuntimeDetail | null =
+    inspection.status === 'ready' &&
+    sameTarget(inspection.pos) &&
+    inspection.detail.detail_kind === 'device' &&
+    inspection.detail.kind === building.def.id
+      ? inspection.detail
       : null;
   if (!detail) {
     return (

@@ -103,6 +103,23 @@ pub fn factory_validate(
             );
             continue;
         }
+        if matches!(
+            def.role,
+            BuildingRole::Logistics {
+                kind: LogisticsKind::Path,
+                ..
+            }
+        ) {
+            issues.error(
+                IssueCode::Config,
+                &[b.pos],
+                format!(
+                    "{} 是连续路径原型，不能作为建筑摆放在 buildings 中，请在 belts / pipes 中声明路径段",
+                    def.name
+                ),
+            );
+            continue;
+        }
         *building_counts.entry(b.kind).or_insert(0) += 1;
         for range in def.ranges {
             if matches!(range.effect, RangeEffect::FormationZone { .. }) {

@@ -708,6 +708,11 @@ impl SimWorld {
         self.node_passed_total[node_idx]
     }
 
+    /// 读取单个物流节点的轮询游标与准入口限流控制态。
+    pub fn node_state(&self, node_idx: usize) -> &NodeState {
+        &self.nodes[node_idx]
+    }
+
     /// 最近一拍从连续路径段尾格离队进入下游非路径端点的物品事件列表。
     pub fn departed_items(&self) -> &[DepartedCellItem] {
         &self.departed_items

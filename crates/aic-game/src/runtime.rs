@@ -22,7 +22,7 @@ use crate::saves::{
     AUTO_SAVE_INTERVAL_SECS, GameSaveDetail, GameSaveSummary, LoadedSnapshot, SaveSlotMeta,
     SaveSnapshotKind, SaveStore, SaveStoreError, SnapshotDraft, SnapshotMeta,
 };
-use crate::session::projection::{FrameHeader, project_device_detail, project_sim_frame};
+use crate::session::projection::{FrameHeader, project_inspected_detail, project_sim_frame};
 use crate::session::protocol::{
     ClientMessage, ServerMessage, SessionRegionSnapshot, SessionSnapshot, SimFrame,
     ViewSubscription,
@@ -553,7 +553,7 @@ impl ActiveSession {
             runtime.last_zone.as_str()
         };
         let inspected_detail = view.inspect.and_then(|pos| {
-            project_device_detail(
+            project_inspected_detail(
                 &runtime.world,
                 &runtime.telemetry,
                 runtime.region,

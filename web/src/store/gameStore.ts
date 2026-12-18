@@ -57,6 +57,25 @@ import type {
 
 export type { WsConnectionStatus };
 
+/** 打开对象检视后等待详情帧的最长时间（毫秒）。 */
+export const INSPECT_DETAIL_TIMEOUT_MS = 5000;
+
+/** 当前检视对象的加载状态；只有 `loading` 表示仍在等待服务端详情。 */
+export type InspectionState =
+  | { status: 'idle' }
+  | { status: 'loading'; pos: [number, number] }
+  | { status: 'ready'; pos: [number, number]; detail: DeviceRuntimeDetail }
+  | { status: 'unsupported'; pos: [number, number]; message: string }
+  | { status: 'error'; pos: [number, number]; message: string };
+
+/** 判断两个网格坐标是否相同。 */
+function samePos(
+  left: readonly [number, number] | null,
+  right: readonly [number, number] | null,
+): boolean {
+  return left !== null && right !== null && left[0] === right[0] && left[1] === right[1];
+}
+
 /** 读取地区能力；未知地区按支持处理，避免错误地隐藏可选图层。 */
 function layerCapabilitiesFor(regionId: string): LayerCapabilities {
   const region = REGION_MAP.get(regionId);
@@ -116,8 +135,8 @@ export interface GameState {
   validation: ValidationReport | null;
   /** 当前检视设备的左上角坐标；`null` 表示未检视。 */
   inspectPos: [number, number] | null;
-  /** 服务端随帧下发的当前检视设备实时详情。 */
-  inspectedDevice: DeviceRuntimeDetail | null;
+  /** 当前检视对象的加载/就绪/不支持/失败状态。 */
+  inspection: InspectionState;
 
   // —— 低频实时 HUD 状态（每拍 2Hz 更新，仅标量与仓库表） ——
   tick: number;
@@ -210,6 +229,43 @@ export const useGameStore = create<GameState>((set, get) => {
       clearSimFrameBuffer();
     },
   });
+  let inspectSeq = 0;
+  let inspectAckedSeq = 0;
+  let inspectTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** 取消尚未到期的详情等待计时器。 */
+  const clearInspectTimer = () => {
+    if (inspectTimer !== null) {
+      clearTimeout(inspectTimer);
+      inspectTimer = null;
+    }
+  };
+
+  /** 进入一次新的检视请求并启动超时保护；`null` 表示关闭检视。 */
+  const beginInspect = (pos: [number, number] | null): number => {
+    clearInspectTimer();
+    const seq = ++inspectSeq;
+    inspectAckedSeq = 0;
+    set({
+      inspectPos: pos,
+      inspection: pos ? { status: 'loading', pos } : { status: 'idle' },
+    });
+    if (pos) {
+      inspectTimer = setTimeout(() => {
+        inspectTimer = null;
+        if (seq !== inspectSeq || !samePos(get().inspectPos, pos)) return;
+        set({ inspection: { status: 'error', pos, message: '读取对象运行状态超时，请重试' } });
+      }, INSPECT_DETAIL_TIMEOUT_MS);
+    }
+    return seq;
+  };
+
+  /** 仅在仍是当前请求时写入检视失败终态。 */
+  const failInspect = (seq: number, pos: [number, number], message: string) => {
+    if (seq !== inspectSeq || !samePos(get().inspectPos, pos)) return;
+    clearInspectTimer();
+    set({ inspection: { status: 'error', pos, message } });
+  };
 
   /** 将来自 HTTP 加载或 WS 推送的 `SessionSnapshot` 统一落入权威会话状态。 */
   const applySnapshot = (
@@ -233,6 +289,12 @@ export const useGameStore = create<GameState>((set, get) => {
         : (regSnap?.default_zone ?? snapshot.default_zone);
     const keepInspect =
       keepView && nextZone === prev.viewZone ? prev.inspectPos : null;
+    const keptInspection: InspectionState =
+      keepInspect === null
+        ? { status: 'idle' }
+        : prev.inspection.status !== 'idle' && samePos(prev.inspection.pos, keepInspect)
+          ? prev.inspection
+          : { status: 'loading', pos: keepInspect };
 
     const { layout, topology, validation } = resolveViewData(
       snapshot,
@@ -251,7 +313,7 @@ export const useGameStore = create<GameState>((set, get) => {
       topology,
       validation,
       inspectPos: keepInspect,
-      inspectedDevice: keepInspect ? prev.inspectedDevice : null,
+      inspection: keptInspection,
       tick: snapshot.tick,
       worldSecs: snapshot.world_secs,
       paused: snapshot.paused,
@@ -278,6 +340,7 @@ export const useGameStore = create<GameState>((set, get) => {
           (nextRegion !== snapshot.default_region ||
             nextZone !== snapshot.default_zone)))
     ) {
+      const seq = beginInspect(keepInspect);
       void transport
         .send({
           type: 'subscribe',
@@ -285,7 +348,19 @@ export const useGameStore = create<GameState>((set, get) => {
           zone: nextZone,
           inspect: keepInspect,
         })
-        .catch(() => {});
+        .then(() => {
+          if (seq !== inspectSeq) return;
+          inspectAckedSeq = seq;
+        })
+        .catch((err: unknown) => {
+          if (keepInspect) {
+            failInspect(
+              seq,
+              keepInspect,
+              err instanceof Error ? err.message : '读取对象运行状态失败',
+            );
+          }
+        });
     }
   };
 
@@ -298,7 +373,7 @@ export const useGameStore = create<GameState>((set, get) => {
     topology: null,
     validation: null,
     inspectPos: null,
-    inspectedDevice: null,
+    inspection: { status: 'idle' },
 
     tick: 0,
     worldSecs: 0,
@@ -334,6 +409,9 @@ export const useGameStore = create<GameState>((set, get) => {
     },
 
     disconnect: () => {
+      inspectSeq += 1;
+      inspectAckedSeq = 0;
+      clearInspectTimer();
       transport.disconnect();
       clearSimFrameBuffer();
     },
@@ -628,6 +706,9 @@ export const useGameStore = create<GameState>((set, get) => {
       const capabilities = layerCapabilitiesFor(region);
       const regionChanged = get().viewRegion !== region;
 
+      clearInspectTimer();
+      inspectSeq += 1;
+      inspectAckedSeq = 0;
       set((s) => ({
         viewRegion: region,
         viewZone: nextZone,
@@ -635,7 +716,7 @@ export const useGameStore = create<GameState>((set, get) => {
         topology,
         validation,
         inspectPos: null,
-        inspectedDevice: null,
+        inspection: { status: 'idle' },
         layers: regionChanged
           ? defaultLayersFor(capabilities)
           : normalizeLayers({
@@ -665,13 +746,36 @@ export const useGameStore = create<GameState>((set, get) => {
       const state = get();
       const same =
         (state.inspectPos === null && pos === null) ||
-        (state.inspectPos !== null &&
-          pos !== null &&
-          state.inspectPos[0] === pos[0] &&
-          state.inspectPos[1] === pos[1]);
-      if (same) return;
-      set({ inspectPos: pos, inspectedDevice: null });
-      if (!state.viewRegion || !state.viewZone || !transport.isOpen()) return;
+        (pos !== null && samePos(state.inspectPos, pos));
+      if (same) {
+        if (pos === null) return;
+        if (state.inspection.status === 'loading' || state.inspection.status === 'ready') {
+          return;
+        }
+      }
+
+      const seq = beginInspect(pos);
+      if (pos === null) {
+        if (state.viewRegion && state.viewZone && transport.isOpen()) {
+          void transport
+            .send({
+              type: 'subscribe',
+              region: state.viewRegion,
+              zone: state.viewZone,
+              inspect: null,
+            })
+            .catch(() => {});
+        }
+        return;
+      }
+      if (!state.viewRegion || !state.viewZone) {
+        failInspect(seq, pos, '当前未打开可检视的基地');
+        return;
+      }
+      if (!transport.isOpen()) {
+        failInspect(seq, pos, '实时连接未就绪，请稍后重试');
+        return;
+      }
       void transport
         .send({
           type: 'subscribe',
@@ -679,11 +783,16 @@ export const useGameStore = create<GameState>((set, get) => {
           zone: state.viewZone,
           inspect: pos,
         })
+        .then(() => {
+          if (seq !== inspectSeq || !samePos(get().inspectPos, pos)) return;
+          inspectAckedSeq = seq;
+        })
         .catch((err: unknown) => {
-          set({
-            actionError:
-              err instanceof Error ? err.message : '读取设备详情失败',
-          });
+          failInspect(
+            seq,
+            pos,
+            err instanceof Error ? err.message : '读取对象运行状态失败',
+          );
         });
     },
 
@@ -737,6 +846,9 @@ export const useGameStore = create<GameState>((set, get) => {
       switch (msg.type) {
         case 'idle': {
           clearSimFrameBuffer();
+          clearInspectTimer();
+          inspectSeq += 1;
+          inspectAckedSeq = 0;
           set({
             session: null,
             viewRegion: null,
@@ -745,7 +857,7 @@ export const useGameStore = create<GameState>((set, get) => {
             topology: null,
             validation: null,
             inspectPos: null,
-            inspectedDevice: null,
+            inspection: { status: 'idle' },
             inTransitCount: 0,
             warehouse: {},
           });
@@ -767,14 +879,29 @@ export const useGameStore = create<GameState>((set, get) => {
           }
           writeSimFrameBuffer(simFrame);
           const target = get().inspectPos;
-          const detail = simFrame.inspected_device;
-          const inspectedDevice =
-            detail &&
-            target &&
-            detail.pos[0] === target[0] &&
-            detail.pos[1] === target[1]
-              ? detail
-              : null;
+          const detail = simFrame.inspected;
+          let inspection: InspectionState | undefined;
+          if (target) {
+            if (
+              detail &&
+              detail.region === simFrame.region &&
+              detail.zone === simFrame.zone &&
+              samePos(detail.pos, target)
+            ) {
+              clearInspectTimer();
+              inspection = { status: 'ready', pos: target, detail };
+            } else if (
+              inspectAckedSeq === inspectSeq &&
+              (get().inspection.status === 'loading' || get().inspection.status === 'ready')
+            ) {
+              clearInspectTimer();
+              inspection = {
+                status: 'unsupported',
+                pos: target,
+                message: '该对象没有可展示的实时运行详情',
+              };
+            }
+          }
           set({
             tick: simFrame.tick,
             worldSecs: simFrame.world_secs,
@@ -786,7 +913,7 @@ export const useGameStore = create<GameState>((set, get) => {
             warehouse: simFrame.warehouse,
             warehouseCap: simFrame.warehouse_cap,
             inTransitCount: simFrame.cell_items.length,
-            inspectedDevice,
+            ...(inspection ? { inspection } : {}),
           });
           return;
         }

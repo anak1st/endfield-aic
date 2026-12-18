@@ -62,6 +62,17 @@ impl Blueprint {
             ) {
                 return Err(BlueprintError::UnplaceableBuilding(building.placement.kind));
             }
+            if matches!(
+                CATALOG.building(building.placement.kind).role,
+                BuildingRole::Logistics {
+                    kind: aic_data::LogisticsKind::Path,
+                    ..
+                }
+            ) {
+                return Err(BlueprintError::PathPrototypeInPlacement(
+                    building.placement.kind,
+                ));
+            }
             if !seen.insert(building.id.as_str()) {
                 return Err(BlueprintError::DuplicateBuildingId(building.id.clone()));
             }

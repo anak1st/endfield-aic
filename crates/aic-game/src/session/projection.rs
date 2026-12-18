@@ -8,8 +8,8 @@ use aic_sim::world::ItemBuffer;
 use aic_sim::{SimWorld, TICKS_PER_SEC};
 
 use crate::session::protocol::{
-    CellItemFrame, DepartedItemFrame, DeviceRuntimeDetail, DeviceStatusFrame, FormationFrame,
-    FormationStateFrame, SimFrame, SlotItemFrame,
+    CellItemFrame, DepartedItemFrame, DeviceRuntimeDetail, DeviceRuntimeState, DeviceStatusFrame,
+    FormationFrame, FormationStateFrame, LogisticsChannelRuntimeDetail, SimFrame, SlotItemFrame,
 };
 use crate::session::telemetry::SessionTelemetry;
 
@@ -137,7 +137,7 @@ pub fn project_sim_frame(
         formations,
         warehouse,
         warehouse_cap: world.warehouse_cap(),
-        inspected_device: inspected_detail,
+        inspected: inspected_detail,
     }
 }
 
@@ -163,14 +163,79 @@ pub fn project_device_detail(
         zone: zone.to_string(),
         pos: dev.pos,
         kind: dev.kind,
-        status: telemetry.device_status(dev_idx),
-        activated: telemetry.device_activated(dev_idx),
-        inputs: project_buffer(&st.inputs),
-        outputs: project_buffer(&st.outputs),
-        channels: telemetry.device_channels(world, dev_idx),
-        environments: telemetry.device_environments(dev_idx),
-        activation_speed_per_min: telemetry.device_activation_speed_per_min(dev_idx),
+        state: DeviceRuntimeState::Device {
+            status: telemetry.device_status(dev_idx),
+            activated: telemetry.device_activated(dev_idx),
+            inputs: project_buffer(&st.inputs),
+            outputs: project_buffer(&st.outputs),
+            channels: telemetry.device_channels(world, dev_idx),
+            environments: telemetry.device_environments(dev_idx),
+            activation_speed_per_min: telemetry.device_activation_speed_per_min(dev_idx),
+        },
     })
+}
+
+/// 按 `(region, zone, pos)` 查找并投影 1×1 物流功能件的完整实时通道详情。
+///
+/// 桥接器在同一坐标对应南北、东西两个独立节点，均按编译顺序返回。
+pub fn project_logistics_detail(
+    world: &SimWorld,
+    region: RegionId,
+    zone: &str,
+    pos: [u16; 2],
+) -> Option<DeviceRuntimeDetail> {
+    let base_idx = world.compiled().bases.iter().position(|b| b.zone == zone)?;
+    let mut building_kind = None;
+    let mut channel_kind = None;
+    let mut channels = Vec::new();
+    for (node_idx, node) in world.compiled().nodes.iter().enumerate() {
+        if node.base_idx != base_idx
+            || node.kind.is_segment()
+            || node.start_pos != pos
+            || node.end_pos != pos
+        {
+            continue;
+        }
+        let Some(kind) = node.building_kind else {
+            continue;
+        };
+        if building_kind.is_some_and(|existing| existing != kind) {
+            continue;
+        }
+        building_kind = Some(kind);
+        channel_kind = Some(node.channel);
+        let slot = world.cells()[node.cell_offset];
+        let state = world.node_state(node_idx);
+        channels.push(LogisticsChannelRuntimeDetail {
+            kind: node.kind,
+            item: slot.item,
+            total_passed: node.total_limit.map(|_| state.total_passed),
+        });
+    }
+    Some(DeviceRuntimeDetail {
+        region,
+        zone: zone.to_string(),
+        pos,
+        kind: building_kind?,
+        state: DeviceRuntimeState::Logistics {
+            channel: channel_kind?,
+            channels,
+        },
+    })
+}
+
+/// 按 `(region, zone, pos)` 统一投影状态设备或 1×1 物流功能件的实时详情。
+pub fn project_inspected_detail(
+    world: &SimWorld,
+    telemetry: &SessionTelemetry,
+    region: RegionId,
+    zone: &str,
+    pos: [u16; 2],
+) -> Option<DeviceRuntimeDetail> {
+    if let Some(detail) = project_device_detail(world, telemetry, region, zone, pos) {
+        return Some(detail);
+    }
+    project_logistics_detail(world, region, zone, pos)
 }
 
 /// 将阵列类型与阶数转换为协议帧。
@@ -190,4 +255,228 @@ fn project_buffer(buffer: &ItemBuffer) -> Vec<SlotItemFrame> {
         .collect();
     slots.sort_by_key(|s| s.item.index());
     slots
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use aic_data::{BuildingId, CATALOG, Direction, ItemId, RegionId};
+    use aic_sim::compiler::LogisticsNodeKind;
+    use aic_sim::factory::{BaseFactory, BuildingPlacement, PathSegment};
+    use aic_sim::{SimOptions, SimWorld, region_compile};
+
+    use super::*;
+    use crate::session::telemetry::SessionTelemetry;
+
+    fn place(kind: BuildingId, pos: [u16; 2]) -> BuildingPlacement {
+        BuildingPlacement {
+            kind,
+            pos,
+            rot: 0,
+            mode: None,
+            item: None,
+            rate: None,
+            limit: None,
+            disabled: false,
+            storage_mode: false,
+            initial_items: BTreeMap::new(),
+            formations: Vec::new(),
+            auto_clear: false,
+            outputs: BTreeMap::new(),
+            source: None,
+            sink: false,
+        }
+    }
+
+    fn test_options() -> SimOptions {
+        SimOptions {
+            power_mode: aic_sim::PowerMode::Infinite,
+            stop_on_blackout: false,
+            ..SimOptions::default()
+        }
+    }
+
+    /// 8 类 1×1 物流功能件都应返回物流节点详情，桥接器同时给出南北、东西两条独立通道。
+    #[test]
+    fn all_eight_logistics_fittings_project_node_runtime_details() {
+        let base = CATALOG.base(RegionId::Wuling, "yinglongguan").unwrap();
+        let cases = [
+            (
+                BuildingId::BeltSplitter,
+                [2, 2],
+                LogisticsNodeKind::Splitter,
+                1,
+            ),
+            (
+                BuildingId::BeltConverger,
+                [5, 2],
+                LogisticsNodeKind::Converger,
+                1,
+            ),
+            (
+                BuildingId::BeltConnector,
+                [8, 2],
+                LogisticsNodeKind::ConnectorNs,
+                2,
+            ),
+            (
+                BuildingId::BeltAdmission,
+                [11, 2],
+                LogisticsNodeKind::Admission,
+                1,
+            ),
+            (
+                BuildingId::PipeSplitter,
+                [2, 6],
+                LogisticsNodeKind::Splitter,
+                1,
+            ),
+            (
+                BuildingId::PipeConverger,
+                [5, 6],
+                LogisticsNodeKind::Converger,
+                1,
+            ),
+            (
+                BuildingId::PipeConnector,
+                [8, 6],
+                LogisticsNodeKind::ConnectorNs,
+                2,
+            ),
+            (
+                BuildingId::PipeAdmission,
+                [11, 6],
+                LogisticsNodeKind::Admission,
+                1,
+            ),
+        ];
+        let factory = BaseFactory {
+            buildings: cases
+                .iter()
+                .map(|&(kind, pos, ..)| place(kind, pos))
+                .collect(),
+            ..BaseFactory::default()
+        };
+        let compiled =
+            region_compile(RegionId::Wuling, &[(base, &factory)]).expect("8 类物流功能件应可编译");
+        let world = SimWorld::new(Arc::new(compiled), test_options());
+        let telemetry = SessionTelemetry::new(&world);
+
+        for &(kind, pos, first_node_kind, expected_channels) in &cases {
+            let logistics = project_logistics_detail(&world, RegionId::Wuling, "yinglongguan", pos)
+                .unwrap_or_else(|| panic!("{kind:?} 应返回物流功能件详情"));
+            assert_eq!(logistics.kind, kind);
+            assert_eq!(logistics.pos, pos);
+            let wire = serde_json::to_value(&logistics).expect("详情应可序列化为协议 JSON");
+            assert_eq!(wire["detail_kind"], "logistics");
+            assert_eq!(wire["kind"], serde_json::to_value(kind).unwrap());
+            let channel_wire = &wire["channels"][0];
+            assert!(
+                channel_wire.get("cooldown").is_none(),
+                "功能件通道不下发冷却拍数"
+            );
+            assert!(
+                channel_wire.get("passed_total").is_none(),
+                "功能件通道不下发本次累计放行"
+            );
+            assert!(
+                channel_wire.get("window_quota").is_none(),
+                "功能件通道不下发限流窗口配额"
+            );
+            let DeviceRuntimeState::Logistics {
+                channel: _,
+                channels,
+            } = &logistics.state
+            else {
+                panic!("{kind:?} 应使用 DeviceRuntimeDetail 的物流通道态");
+            };
+            assert_eq!(channels.len(), expected_channels, "{kind:?}");
+            assert_eq!(channels[0].kind, first_node_kind, "{kind:?}");
+            if expected_channels == 2 {
+                assert_eq!(
+                    channels[1].kind,
+                    LogisticsNodeKind::ConnectorEw,
+                    "桥接器第二通道应为东西向"
+                );
+            }
+            for channel in channels {
+                assert_eq!(channel.item, None, "{kind:?} 初始应无在途物品");
+            }
+
+            let unified =
+                project_inspected_detail(&world, &telemetry, RegionId::Wuling, "yinglongguan", pos)
+                    .expect("统一检视入口应找到物流功能件");
+            assert!(
+                matches!(unified.state, DeviceRuntimeState::Logistics { .. }),
+                "{kind:?} 应投影为 DeviceRuntimeDetail 的物流通道态"
+            );
+        }
+    }
+
+    /// 分流器详情只报告当前格内物品；限流/定量准入口额外报告各自的持久化计数。
+    #[test]
+    fn fitting_details_report_current_item_and_admission_counters() {
+        let base = CATALOG.base(RegionId::Wuling, "city").unwrap();
+        let mut unloader = place(BuildingId::WarehouseUnloader, [1, 1]);
+        unloader.item = Some(ItemId::OriginiumOre);
+        let loader = place(BuildingId::WarehouseLoader, [1, 4]);
+        let mut admission = place(BuildingId::BeltAdmission, [12, 2]);
+        admission.rate = Some(12);
+        let mut limited = place(BuildingId::BeltAdmission, [15, 2]);
+        limited.limit = Some(3);
+        let factory = BaseFactory {
+            buildings: vec![
+                unloader,
+                place(BuildingId::BeltSplitter, [2, 2]),
+                loader,
+                admission,
+                limited,
+            ],
+            belts: vec![PathSegment {
+                dir_in: Direction::North,
+                dir_out: Direction::South,
+                pts: vec![[2, 3]],
+            }],
+            initial_warehouse: BTreeMap::from([(ItemId::OriginiumOre, 100)]),
+            ..BaseFactory::default()
+        };
+        let compiled = region_compile(RegionId::Wuling, &[(base, &factory)])
+            .expect("带分流器与限流准入口的基地应可编译");
+        let mut world = SimWorld::new(Arc::new(compiled), test_options());
+        let mut telemetry = SessionTelemetry::new(&world);
+
+        let mut saw_item = false;
+        for _ in 0..40 {
+            assert!(world.step());
+            telemetry.observe(&world);
+            let detail =
+                project_logistics_detail(&world, RegionId::Wuling, "city", [2, 2]).unwrap();
+            let DeviceRuntimeState::Logistics { channels, .. } = &detail.state else {
+                panic!("分流器应投影为 DeviceRuntimeDetail 的物流通道态");
+            };
+            let channel = &channels[0];
+            if channel.item == Some(ItemId::OriginiumOre) {
+                saw_item = true;
+            }
+        }
+        assert!(saw_item, "分流器应被观测到持有在途物品");
+
+        // 第 1 拍已刷新限流窗口：12/min = 2 件 / 10 秒窗口。
+        let telemetry = SessionTelemetry::new(&world);
+        let rate_detail =
+            project_inspected_detail(&world, &telemetry, RegionId::Wuling, "city", [12, 2])
+                .expect("限流准入口应返回详情");
+        let DeviceRuntimeState::Logistics { channels, .. } = rate_detail.state else {
+            panic!("准入口应投影为 DeviceRuntimeDetail 的物流通道态");
+        };
+        assert_eq!(channels[0].total_passed, None);
+
+        let limited_detail =
+            project_logistics_detail(&world, RegionId::Wuling, "city", [15, 2]).unwrap();
+        let DeviceRuntimeState::Logistics { channels, .. } = limited_detail.state else {
+            panic!("定量准入口应投影为 DeviceRuntimeDetail 的物流通道态");
+        };
+        assert_eq!(channels[0].total_passed, Some(0));
+    }
 }

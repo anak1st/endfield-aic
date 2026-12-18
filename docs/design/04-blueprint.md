@@ -90,6 +90,7 @@ CLI 的多文件/通配符蓝图工具、`GameRuntime::create_save` 的蓝图种
 ### 1. 基础与配置
 
 - 每台建筑旋转必须为 `0/90/180/270`。
+- `belt` / `pipe` 是连续路径原型，不属于可摆放建筑：出现在蓝图 `placement.buildings` 时结构校验报 `PathPrototypeInPlacement`，出现在 `BaseFactory.buildings` 时静态校验报 `Config`，必须写入 `belts` / `pipes` 的 `PathSegment`。`VirtualFormation` 的 1×1 阵列占位原型同样不可摆放，阵列区由明晦炉 / 分影明晦炉的配置生成。
 - 每个建筑由 `resolve_building_mode` 选出合法模式：默认模式或兼容模式；非法模式为错误。
 - 建筑占地按旋转后的 `fw × fh` 检查是否超出基地 `width × height`（`Boundary`）。
 - 设备按碰撞高度范围判断同格冲突：同格两个设备的高度范围有交集即报 `Overlap`。管道与管道准入口只占高度 3，可跨越只占高度 1 的传送带、仓储存取线等；占据 1~3 的设备（含带支架的管道功能件）会与它们冲突。

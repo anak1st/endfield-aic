@@ -9,14 +9,16 @@ use std::collections::{BTreeMap, HashMap, VecDeque};
 
 use aic_data::{BuildingId, CATALOG, ItemId, ItemMatter, PortKind};
 
-use crate::compiler::{ChannelKind, CompiledDevice, DeviceBehavior, LogisticsNodeKind};
+use crate::compiler::{
+    ChannelKind, CompiledDevice, CompiledNode, DeviceBehavior, LogisticsNodeKind,
+};
 use crate::save::schema::{
     ActiveChannelSnapshot, CellSnapshot, DeviceSnapshot, NodeSnapshot, QuotaSnapshot, SlotSnapshot,
     WorldSnapshot,
 };
 use crate::world::{
     ACTIVATION_BUFFER_CAP, ACTIVATION_MAX_ENERGY, ActiveChannel, CONDUIT_BUFFER_CAP, CellSlot,
-    ItemBuffer, PowerMode, SimWorld, SlotLimit,
+    ItemBuffer, NodeState, PowerMode, SimWorld, SlotLimit,
 };
 
 /// 将当前 `SimWorld` 的实时物理状态拍摄为可持久化的地区共享总仓与 `WorldSnapshot`。
@@ -694,6 +696,15 @@ fn restore_nodes(world: &mut SimWorld, snapshots: &[NodeSnapshot]) {
             .push_back(nid);
     }
 
+    // 物流运行态以快照为准：清空全部格槽与控制态后再按锚点回填，
+    // 避免零状态节点或旧运行态残留绕过清洗。
+    for cell in &mut world.cells {
+        *cell = CellSlot::default();
+    }
+    for state in &mut world.nodes {
+        *state = NodeState::default();
+    }
+
     let mut unmatched = 0usize;
     for ns in snapshots {
         let key = (
@@ -720,20 +731,26 @@ fn restore_nodes(world: &mut SimWorld, snapshots: &[NodeSnapshot]) {
         } else {
             ns.in_cursor % node.inputs.len()
         };
-        state.window_quota = ns.window_quota;
-        state.window_rem = ns.window_rem;
-        state.total_passed = ns.total_passed;
+        restore_node_control(node, ns, state, &mut world.restore_warnings);
 
         let max_cd = node.channel.period_ticks();
         let port_kind = match node.channel {
             ChannelKind::Belt => PortKind::Belt,
             ChannelKind::Pipe => PortKind::Pipe,
         };
+        let mut seen_offsets = vec![false; node.cell_len];
         for &cell in &ns.cells {
             if cell.offset >= node.cell_len {
                 world.restore_warnings.push(format!(
                     "存档恢复：基地 {} 物流节点({},{}) 格槽偏移 {} 越界（长度 {}），已忽略",
                     ns.zone, node.start_pos[0], node.start_pos[1], cell.offset, node.cell_len
+                ));
+                continue;
+            }
+            if std::mem::replace(&mut seen_offsets[cell.offset], true) {
+                world.restore_warnings.push(format!(
+                    "存档恢复：基地 {} 物流节点({},{}) 的格槽偏移 {} 重复，已忽略后出现的条目",
+                    ns.zone, node.start_pos[0], node.start_pos[1], cell.offset
                 ));
                 continue;
             }
@@ -766,6 +783,56 @@ fn restore_nodes(world: &mut SimWorld, snapshots: &[NodeSnapshot]) {
     if unmatched > 0 {
         world.restore_warnings.push(format!(
             "存档恢复：{unmatched} 个物流节点的旧在途状态因布局变动未匹配到对应路径，已安全忽略"
+        ));
+    }
+}
+
+/// 按节点类型、限流速率与定量上限校验并恢复控制计数，忽略不适用于该节点的脏字段。
+fn restore_node_control(
+    node: &CompiledNode,
+    ns: &NodeSnapshot,
+    state: &mut NodeState,
+    warnings: &mut Vec<String>,
+) {
+    let label = format!(
+        "基地 {} 物流节点({},{})",
+        ns.zone, node.start_pos[0], node.start_pos[1]
+    );
+    let admission = node.kind == LogisticsNodeKind::Admission;
+
+    if let Some(rate) = node.rate_limit_per_min.filter(|_| admission) {
+        let max_quota = rate.div_ceil(6);
+        if ns.window_quota > max_quota {
+            warnings.push(format!(
+                "存档恢复：{label} 准入口窗口配额 {} 超过当前速率上限 {max_quota}，已裁剪",
+                ns.window_quota
+            ));
+        }
+        state.window_quota = ns.window_quota.min(max_quota);
+        if ns.window_rem >= 6 {
+            warnings.push(format!(
+                "存档恢复：{label} 准入口 1/6 余数 {} 超出范围，已规范到 0..6",
+                ns.window_rem
+            ));
+        }
+        state.window_rem = ns.window_rem % 6;
+    } else if ns.window_quota != 0 || ns.window_rem != 0 {
+        warnings.push(format!(
+            "存档恢复：{label} 未配置有效限流却带有窗口配额/余数，已清零"
+        ));
+    }
+
+    if let Some(limit) = node.total_limit.filter(|_| admission) {
+        if ns.total_passed > limit {
+            warnings.push(format!(
+                "存档恢复：{label} 累计通行 {} 超过定量上限 {limit}，已裁剪",
+                ns.total_passed
+            ));
+        }
+        state.total_passed = ns.total_passed.min(limit);
+    } else if ns.total_passed != 0 {
+        warnings.push(format!(
+            "存档恢复：{label} 未配置定量上限却带有累计通行量，已清零"
         ));
     }
 }
@@ -1040,6 +1107,129 @@ mod tests {
                 .item_stat(ItemId::Origocrust)
                 .is_some_and(|s| s.produced_per_min > 0.0),
             "合法缓存经裁剪恢复后应继续正常生产"
+        );
+    }
+
+    /// 准入口窗口配额、余数与累计通行量必须按当前节点配置夹取，不适用节点不得残留脏计数。
+    #[test]
+    fn restore_node_control_clamps_admission_counters_and_clears_irrelevant_fields() {
+        let admission = CompiledNode {
+            base_idx: 0,
+            channel: ChannelKind::Belt,
+            kind: LogisticsNodeKind::Admission,
+            building_kind: Some(BuildingId::BeltAdmission),
+            start_pos: [2, 2],
+            end_pos: [2, 2],
+            cell_offset: 0,
+            cell_len: 1,
+            cell_positions: vec![[2, 2]],
+            placement_order: 0,
+            item_filter: None,
+            rate_limit_per_min: Some(12),
+            total_limit: Some(3),
+            external_source: None,
+            inputs: Vec::new(),
+            outputs: Vec::new(),
+        };
+        let snapshot = NodeSnapshot {
+            zone: "city".to_string(),
+            channel: ChannelKind::Belt,
+            kind: LogisticsNodeKind::Admission,
+            start_pos: [2, 2],
+            end_pos: [2, 2],
+            cell_len: 1,
+            out_cursor: 0,
+            in_cursor: 0,
+            window_quota: 999,
+            window_rem: 17,
+            total_passed: 999,
+            cells: Vec::new(),
+        };
+        let mut state = NodeState::default();
+        let mut warnings = Vec::new();
+        restore_node_control(&admission, &snapshot, &mut state, &mut warnings);
+        assert_eq!(state.window_quota, 2, "12/min 每 10 秒窗口最多发放 2 件");
+        assert_eq!(state.window_rem, 5, "1/6 余数应规范到 0..6");
+        assert_eq!(state.total_passed, 3, "累计通行量不得超过当前定量上限");
+        assert_eq!(
+            warnings.len(),
+            3,
+            "三项被裁剪字段都应有中文告警：{warnings:?}"
+        );
+
+        let mut valid = NodeState::default();
+        let mut valid_snapshot = snapshot.clone();
+        valid_snapshot.window_quota = 2;
+        valid_snapshot.window_rem = 4;
+        valid_snapshot.total_passed = 2;
+        let mut valid_warnings = Vec::new();
+        restore_node_control(&admission, &valid_snapshot, &mut valid, &mut valid_warnings);
+        assert_eq!(valid.window_quota, 2);
+        assert_eq!(valid.window_rem, 4);
+        assert_eq!(valid.total_passed, 2);
+        assert!(
+            valid_warnings.is_empty(),
+            "合法计数恢复不应改值或告警：{valid_warnings:?}"
+        );
+
+        let splitter = CompiledNode {
+            kind: LogisticsNodeKind::Splitter,
+            building_kind: Some(BuildingId::BeltSplitter),
+            rate_limit_per_min: None,
+            total_limit: None,
+            ..admission.clone()
+        };
+        let dirty_splitter = NodeSnapshot {
+            kind: LogisticsNodeKind::Splitter,
+            window_quota: 7,
+            window_rem: 4,
+            total_passed: 9,
+            ..snapshot.clone()
+        };
+        let mut splitter_state = NodeState::default();
+        let mut splitter_warnings = Vec::new();
+        restore_node_control(
+            &splitter,
+            &dirty_splitter,
+            &mut splitter_state,
+            &mut splitter_warnings,
+        );
+        assert_eq!(splitter_state.window_quota, 0);
+        assert_eq!(splitter_state.window_rem, 0);
+        assert_eq!(splitter_state.total_passed, 0);
+        assert!(
+            splitter_warnings
+                .iter()
+                .any(|w| w.contains("未配置有效限流"))
+                && splitter_warnings
+                    .iter()
+                    .any(|w| w.contains("未配置定量上限")),
+            "不适用字段应清零并给出告警：{splitter_warnings:?}"
+        );
+
+        let mut no_rate = NodeState::default();
+        let mut no_rate_snapshot = snapshot.clone();
+        no_rate_snapshot.window_quota = 5;
+        no_rate_snapshot.window_rem = 2;
+        no_rate_snapshot.total_passed = 0;
+        let mut no_rate_warnings = Vec::new();
+        let unlimited = CompiledNode {
+            rate_limit_per_min: None,
+            ..admission.clone()
+        };
+        restore_node_control(
+            &unlimited,
+            &no_rate_snapshot,
+            &mut no_rate,
+            &mut no_rate_warnings,
+        );
+        assert_eq!(no_rate.window_quota, 0, "无限流配置时不得接受配额快照");
+        assert_eq!(no_rate.window_rem, 0);
+        assert!(
+            no_rate_warnings
+                .iter()
+                .any(|w| w.contains("未配置有效限流")),
+            "忽略无主窗口计数时应告警：{no_rate_warnings:?}"
         );
     }
 }

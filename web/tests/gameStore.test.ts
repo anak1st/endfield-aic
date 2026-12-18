@@ -7,6 +7,8 @@ import type {
   DeviceRuntimeDetail,
   GameSaveDetail,
   GameSaveSummary,
+  LogisticsRuntimeDetail,
+  MachineRuntimeDetail,
   SessionSnapshot,
   SimFrame,
 } from '@/domain/gameTypes';
@@ -79,9 +81,10 @@ function makeFrame(overrides: Partial<SimFrame> = {}): SimFrame {
 }
 
 function makeDeviceDetail(
-  overrides: Partial<DeviceRuntimeDetail> = {},
-): DeviceRuntimeDetail {
+  overrides: Partial<MachineRuntimeDetail> = {},
+): MachineRuntimeDetail {
   return {
+    detail_kind: 'device',
     region: 'valley_iv',
     zone: 'hub',
     pos: [5, 6],
@@ -102,6 +105,41 @@ function makeDeviceDetail(
       },
     ],
     ...overrides,
+  };
+}
+
+const LOGISTICS_FITTINGS: Array<{
+  kind: string;
+  channel: 'belt' | 'pipe';
+  nodeKinds: LogisticsRuntimeDetail['channels'][number]['kind'][];
+}> = [
+  { kind: 'belt_splitter', channel: 'belt', nodeKinds: ['splitter'] },
+  { kind: 'belt_converger', channel: 'belt', nodeKinds: ['converger'] },
+  { kind: 'belt_connector', channel: 'belt', nodeKinds: ['connector_ns', 'connector_ew'] },
+  { kind: 'belt_admission', channel: 'belt', nodeKinds: ['admission'] },
+  { kind: 'pipe_splitter', channel: 'pipe', nodeKinds: ['splitter'] },
+  { kind: 'pipe_converger', channel: 'pipe', nodeKinds: ['converger'] },
+  { kind: 'pipe_connector', channel: 'pipe', nodeKinds: ['connector_ns', 'connector_ew'] },
+  { kind: 'pipe_admission', channel: 'pipe', nodeKinds: ['admission'] },
+];
+
+function makeLogisticsDetail(
+  kind: string,
+  channel: 'belt' | 'pipe',
+  nodeKinds: LogisticsRuntimeDetail['channels'][number]['kind'][],
+  pos: [number, number] = [5, 6],
+): LogisticsRuntimeDetail {
+  return {
+    detail_kind: 'logistics',
+    region: 'valley_iv',
+    zone: 'hub',
+    pos,
+    kind,
+    channel,
+    channels: nodeKinds.map((nodeKind, index) => ({
+      kind: nodeKind,
+      item: index === 0 ? 'originium_ore' : null,
+    })),
   };
 }
 
@@ -129,6 +167,66 @@ function makeSaveSummary(id: string, name: string): GameSaveSummary {
   };
 }
 
+/** 建立可手动回执/推送的假 WebSocket 连接，供检视状态机测试驱动。 */
+function openFakeGameSocket() {
+  const sent: Array<Record<string, unknown>> = [];
+  const sockets: Array<{
+    readyState: number;
+    onopen: (() => void) | null;
+    onmessage: ((ev: { data: string }) => void) | null;
+    onclose: ((ev: { code?: number }) => void) | null;
+    onerror: (() => void) | null;
+    send(data: string): void;
+    close(): void;
+  }> = [];
+  class FakeSocket {
+    static CONNECTING = 0;
+    static OPEN = 1;
+    static CLOSING = 2;
+    static CLOSED = 3;
+    readyState = FakeSocket.CONNECTING;
+    onopen: (() => void) | null = null;
+    onmessage: ((ev: { data: string }) => void) | null = null;
+    onclose: ((ev: { code?: number }) => void) | null = null;
+    onerror: (() => void) | null = null;
+    constructor() {
+      sockets.push(this);
+    }
+    send(data: string) {
+      sent.push(JSON.parse(data) as Record<string, unknown>);
+    }
+    close() {
+      this.readyState = FakeSocket.CLOSED;
+    }
+  }
+  vi.stubGlobal('window', {
+    location: { protocol: 'http:', host: '127.0.0.1:3001' },
+    close: vi.fn(),
+  });
+  vi.stubGlobal('WebSocket', FakeSocket);
+  useGameStore.getState().connect();
+  sockets[0].readyState = FakeSocket.OPEN;
+  sockets[0].onopen?.();
+  return { sent, sockets };
+}
+
+/** 为当前检视订阅返回回执，并等待 Promise 回调落定。 */
+async function ackLastSubscribe(
+  sent: Array<Record<string, unknown>>,
+  ok = true,
+  error?: string,
+) {
+  const last = sent.at(-1)!;
+  useGameStore.getState().applyServerMessage({
+    type: 'ack',
+    req_id: last.req_id as string,
+    ok,
+    error,
+  });
+  await Promise.resolve();
+  await Promise.resolve();
+}
+
 describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
   beforeEach(() => {
     clearSimFrameBuffer();
@@ -151,6 +249,7 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
@@ -662,62 +761,165 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
     expect(state.warehouseOpen).toBe(true);
     expect(state.warehouseError).toBeNull();
   });
-  it('设备检视详情只在坐标匹配时进入状态，idle 时清空', () => {
+  it('设备详情只按当前坐标进入 ready，错误坐标不串入且 idle 时清空', async () => {
+    const { sent } = openFakeGameSocket();
     const store = useGameStore.getState();
     store.applyServerMessage({ type: 'snapshot', ...makeSnapshot() });
-    useGameStore.setState({ inspectPos: [5, 6] });
+    store.setInspect([5, 6]);
+    await ackLastSubscribe(sent);
 
+    expect(useGameStore.getState().inspection).toEqual({ status: 'loading', pos: [5, 6] });
     const detail = makeDeviceDetail();
     store.applyServerMessage({
       type: 'frame',
-      ...makeFrame({ inspected_device: detail }),
+      ...makeFrame({ inspected: detail }),
     });
-    expect(useGameStore.getState().inspectedDevice).toEqual(detail);
+    expect(useGameStore.getState().inspection).toEqual({
+      status: 'ready',
+      pos: [5, 6],
+      detail,
+    });
 
     store.applyServerMessage({
       type: 'frame',
-      ...makeFrame({ inspected_device: makeDeviceDetail({ pos: [7, 8] }) }),
+      ...makeFrame({ inspected: makeDeviceDetail({ pos: [7, 8] }) }),
     });
-    expect(useGameStore.getState().inspectedDevice).toBeNull();
+    expect(useGameStore.getState().inspection).toMatchObject({
+      status: 'unsupported',
+      pos: [5, 6],
+    });
 
     store.applyServerMessage({ type: 'idle' });
     expect(useGameStore.getState().inspectPos).toBeNull();
-    expect(useGameStore.getState().inspectedDevice).toBeNull();
+    expect(useGameStore.getState().inspection).toEqual({ status: 'idle' });
   });
 
-  it('setInspect 通过 subscribe 携带设备坐标，重复选择不重复发送', () => {
-    const sent: Array<Record<string, unknown>> = [];
-    const sockets: FakeSocket[] = [];
-    class FakeSocket {
-      static CONNECTING = 0;
-      static OPEN = 1;
-      static CLOSING = 2;
-      static CLOSED = 3;
-      readyState = FakeSocket.CONNECTING;
-      onopen: (() => void) | null = null;
-      onmessage: ((ev: { data: string }) => void) | null = null;
-      onclose: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      constructor() {
-        sockets.push(this);
-      }
-      send(data: string) {
-        sent.push(JSON.parse(data) as Record<string, unknown>);
-      }
-      close() {
-        this.readyState = FakeSocket.CLOSED;
+  it('8 类 1×1 物流功能件逐一选中都能顺序进入 ready，桥接器保留两条通道', async () => {
+    const { sent } = openFakeGameSocket();
+    const store = useGameStore.getState();
+    store.applyServerMessage({ type: 'snapshot', ...makeSnapshot() });
+
+    for (const [index, fitting] of LOGISTICS_FITTINGS.entries()) {
+      const pos: [number, number] = [5 + index * 2, 6];
+      store.setInspect(pos);
+      expect(sent.at(-1)).toMatchObject({ type: 'subscribe', inspect: pos });
+      await ackLastSubscribe(sent);
+      const detail: DeviceRuntimeDetail = makeLogisticsDetail(
+        fitting.kind,
+        fitting.channel,
+        fitting.nodeKinds,
+        pos,
+      );
+      store.applyServerMessage({
+        type: 'frame',
+        ...makeFrame({ inspected: detail }),
+      });
+      expect(useGameStore.getState().inspection).toEqual({
+        status: 'ready',
+        pos,
+        detail,
+      });
+      if (fitting.nodeKinds.length === 2) {
+        expect((detail as LogisticsRuntimeDetail).channels.map((ch) => ch.kind)).toEqual([
+          'connector_ns',
+          'connector_ew',
+        ]);
       }
     }
-    vi.stubGlobal('window', {
-      location: { protocol: 'http:', host: '127.0.0.1:3001' },
-      close: vi.fn(),
-    });
-    vi.stubGlobal('WebSocket', FakeSocket);
+  });
 
+  it('服务端确认订阅但没有详情时退出 loading，同坐标可重新订阅重试', async () => {
+    const { sent } = openFakeGameSocket();
     const store = useGameStore.getState();
-    store.connect();
-    sockets[0].readyState = FakeSocket.OPEN;
-    sockets[0].onopen?.();
+    store.applyServerMessage({ type: 'snapshot', ...makeSnapshot() });
+
+    store.setInspect([5, 6]);
+    await ackLastSubscribe(sent);
+    store.applyServerMessage({
+      type: 'frame',
+      ...makeFrame({ inspected: undefined }),
+    });
+    expect(useGameStore.getState().inspection).toEqual({
+      status: 'unsupported',
+      pos: [5, 6],
+      message: '该对象没有可展示的实时运行详情',
+    });
+
+    const count = sent.length;
+    store.setInspect([5, 6]);
+    expect(sent).toHaveLength(count + 1);
+    expect(sent.at(-1)).toMatchObject({ type: 'subscribe', inspect: [5, 6] });
+    await ackLastSubscribe(sent);
+    const detail = makeLogisticsDetail('belt_admission', 'belt', ['admission']);
+    store.applyServerMessage({
+      type: 'frame',
+      ...makeFrame({ inspected: detail }),
+    });
+    expect(useGameStore.getState().inspection.status).toBe('ready');
+  });
+
+  it('收到详情帧前超过等待时限转为 error，同坐标重试后恢复 ready', async () => {
+    vi.useFakeTimers();
+    const { sent } = openFakeGameSocket();
+    const store = useGameStore.getState();
+    store.applyServerMessage({ type: 'snapshot', ...makeSnapshot() });
+
+    store.setInspect([5, 6]);
+    await ackLastSubscribe(sent);
+    vi.advanceTimersByTime(4999);
+    expect(useGameStore.getState().inspection.status).toBe('loading');
+    vi.advanceTimersByTime(1);
+    expect(useGameStore.getState().inspection).toEqual({
+      status: 'error',
+      pos: [5, 6],
+      message: '读取对象运行状态超时，请重试',
+    });
+
+    const count = sent.length;
+    store.setInspect([5, 6]);
+    expect(sent).toHaveLength(count + 1);
+    await ackLastSubscribe(sent);
+    const detail = makeLogisticsDetail('belt_connector', 'belt', ['connector_ns', 'connector_ew']);
+    store.applyServerMessage({
+      type: 'frame',
+      ...makeFrame({ inspected: detail }),
+    });
+    expect(useGameStore.getState().inspection).toEqual({
+      status: 'ready',
+      pos: [5, 6],
+      detail,
+    });
+    store.disconnect();
+  });
+
+  it('订阅失败转为 error 并保留具体原因，同坐标可重试成功', async () => {
+    const { sent } = openFakeGameSocket();
+    const store = useGameStore.getState();
+    store.applyServerMessage({ type: 'snapshot', ...makeSnapshot() });
+
+    store.setInspect([5, 6]);
+    await ackLastSubscribe(sent, false, '检视目标非法');
+    expect(useGameStore.getState().inspection).toEqual({
+      status: 'error',
+      pos: [5, 6],
+      message: '检视目标非法',
+    });
+
+    const count = sent.length;
+    store.setInspect([5, 6]);
+    expect(sent).toHaveLength(count + 1);
+    await ackLastSubscribe(sent);
+    const detail = makeLogisticsDetail('pipe_converger', 'pipe', ['converger']);
+    store.applyServerMessage({
+      type: 'frame',
+      ...makeFrame({ inspected: detail }),
+    });
+    expect(useGameStore.getState().inspection.status).toBe('ready');
+  });
+
+  it('setInspect 通过 subscribe 携带坐标，重复选择不重复发送，关闭时复位', async () => {
+    const { sent } = openFakeGameSocket();
+    const store = useGameStore.getState();
     store.applyServerMessage({ type: 'snapshot', ...makeSnapshot() });
 
     store.setInspect([5, 6]);
@@ -728,12 +930,9 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
       zone: 'hub',
       inspect: [5, 6],
     });
-    store.applyServerMessage({
-      type: 'ack',
-      req_id: first.req_id as string,
-      ok: true,
-    });
+    await ackLastSubscribe(sent);
     expect(useGameStore.getState().inspectPos).toEqual([5, 6]);
+    expect(useGameStore.getState().inspection.status).toBe('loading');
 
     const countAfterSelect = sent.length;
     store.setInspect([5, 6]);
@@ -742,12 +941,9 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
     store.setInspect(null);
     const cleared = sent.at(-1)!;
     expect(cleared).toMatchObject({ type: 'subscribe', inspect: null });
-    store.applyServerMessage({
-      type: 'ack',
-      req_id: cleared.req_id as string,
-      ok: true,
-    });
+    await ackLastSubscribe(sent);
     expect(useGameStore.getState().inspectPos).toBeNull();
+    expect(useGameStore.getState().inspection).toEqual({ status: 'idle' });
   });
 
 });

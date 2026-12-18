@@ -3,6 +3,7 @@
  */
 
 import type { ResolvedPath } from '@/domain/geometry';
+import { summarizePathOccupancy } from '@/domain/pathOccupancy';
 import { simFrameBuffer } from '@/domain/simBuffer';
 import { useGameStore } from '@/store/gameStore';
 import { ScrollArea } from '@/ui/ScrollArea';
@@ -23,18 +24,13 @@ export function GamePathRuntimePanel({
   useGameStore((s) => s.tick);
 
   const channel = isPipe ? 'pipe' : 'belt';
-  const cellKeys = new Set(segment.cells.map((cell) => `${cell.x},${cell.y}`));
-  const counts = new Map<string, number>();
-  let total = 0;
-  for (const item of simFrameBuffer.cellItems) {
-    if (item.channel !== channel) continue;
-    if (!cellKeys.has(`${item.x},${item.y}`)) continue;
-    counts.set(item.item_id, (counts.get(item.item_id) ?? 0) + 1);
-    total += 1;
-  }
-  const items = Array.from(counts.entries()).sort(
-    (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
+  const { current, capacity, byItem: items } = summarizePathOccupancy(
+    segment.cells,
+    channel,
+    simFrameBuffer.cellItems,
   );
+  const occupancyPercent =
+    capacity > 0 ? Math.min(100, Math.round((current / capacity) * 100)) : 0;
 
   return (
     <ScrollArea className="min-h-0 flex-1">
@@ -45,11 +41,38 @@ export function GamePathRuntimePanel({
               FLOW // 在途物品
             </span>
             <span className="font-mono text-2xs text-foreground">
-              {total} 件
+              {current} / {capacity} 件
             </span>
           </div>
-          <p className="mt-1.5 text-xs text-muted-foreground">
-            本段共 {segment.cells.length} 格，当前有 {total} 件物品在途。
+          <div
+            role="progressbar"
+            aria-label={`${isPipe ? '管道' : '传送带'}在途占用`}
+            aria-valuemin={0}
+            aria-valuemax={capacity}
+            aria-valuenow={current}
+            className="mt-2 h-1.5 w-full overflow-hidden rounded-[1px] bg-muted"
+          >
+            <div
+              className="h-full bg-foreground transition-[width] duration-150"
+              style={{ width: `${occupancyPercent}%` }}
+            />
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
+            <div className="border border-border bg-background/70 px-2 py-1.5">
+              <div className="text-3xs text-muted-foreground">当前在途</div>
+              <div className="font-mono mt-0.5 text-sm font-semibold text-foreground">
+                {current} 件
+              </div>
+            </div>
+            <div className="border border-border bg-background/70 px-2 py-1.5">
+              <div className="text-3xs text-muted-foreground">总容量</div>
+              <div className="font-mono mt-0.5 text-sm font-semibold text-foreground">
+                {capacity} 件
+              </div>
+            </div>
+          </div>
+          <p className="mt-1.5 text-2xs text-muted-foreground">
+            本段共 {capacity} 格，每格最多容纳 1 件物品。
           </p>
         </section>
 

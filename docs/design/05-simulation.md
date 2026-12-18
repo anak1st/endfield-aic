@@ -82,7 +82,7 @@
    - `ProtocolCore`、`WarehouseUnloader { item }`、`WarehouseLoader`、`ProtocolStash { accepted_matter, can_upload, slots, ... }`、`RebuildingSupplyPort`、`ConduitInlet { sink }`、`ConduitOutlet { source }`、`Passive`。
 2. **端口展开**：每个物理端口按旋转后的世界半格坐标建立端点方向；建筑间的传送带/管道接口贴合即连线，功能件按类型生成输入/输出端点（分流器 1 进 3 出、汇流器 3 进 1 出、桥接器 NS/EW 两独立通道、准入口 1 进 1 出）。暗管配对按坐标建立 `CompiledConduitLink { inlet_device, outlet_device, max_per_tick }`。
 3. **物流节点化**：
-   - 传送带/管道折线按连续路径段建模为一个 `CompiledNode`（`cell_len` 为展开格数，内部仍逐格保存物品与冷却）；1×1 功能件各占一个节点。
+   - 传送带/管道折线按连续路径段建模为一个 `CompiledNode`（`cell_len` 为展开格数，内部仍逐格保存物品与冷却）；1×1 功能件各占一个节点。编译前先规范化路径：尾格沿出向贴合下一段起点且对端入向相反的相邻 `PathSegment` 合并为一条连续折线只生成一个节点（纯闭环同理），避免同一物理传送带因静态分段方式不同而改变阻尼跳数或动态存档锚点。
    - 相邻路径段与功能件按端点方向连接；桥接器拆成 `ConnectorNs`/`ConnectorEw` 两个节点。
    - 传送带单格冷却 4 拍（30/min），管道 1 拍（120/min），由 `ChannelKind::period_ticks` 从数据速率计算。
 4. **环境与阵列**：
@@ -172,7 +172,7 @@ Tick 的阶段顺序、数据驱动的间隔和计数余数设计见 [../game/08
    - 槽位容量裁剪；不接受的输入/输出物态或非法物品剔除；多槽顺序保留；
    - 配方通道只保留当前设备在该模式下允许的配方，剩余拍按新周期夹取；随机产出结果下标校验；
    - 激活缓存、冷却、输出游标按当前设备规格夹取；不匹配的旧设备忽略。
-4. 节点按 `(zone, channel, kind, start_pos, end_pos, cell_len)` 匹配；在途格清掉物态与通道不符或槽位溢出的项，游标与准入口窗口计数复位/夹取。
+4. 节点按 `(zone, channel, kind, start_pos, end_pos, cell_len)` 匹配；先无条件清空全部节点控制态与格槽再回填。在途格清掉通道形态不符、偏移越界/重复的项并裁剪溢出冷却；游标按实际输入/输出数取模。只有准入口可使用窗口配额、余数与累计通行：按当前 `rate_limit_per_min` 将配额夹到每 10 秒窗口上限、把 `1/6` 余数规范到 `0..6`，按 `total_limit` 夹取累计值；无限流/无定量的准入口与分流、汇流、桥接等节点一律清零脏计数并告警。
 5. 全部修复动作写入 `world.restore_warnings`，最终进入 `SimReport.warnings`；恢复失败不会在控制台乱抛异常导致整个会话崩溃。
 
 ---

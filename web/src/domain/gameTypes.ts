@@ -178,12 +178,17 @@ export interface FormationFrame {
   channels?: ChannelProgressFrame[];
 }
 
-/** 单台状态设备的完整实时内部详情。 */
-export interface DeviceRuntimeDetail {
+/** 所有设备实时详情的公共身份信息。 */
+interface DeviceRuntimeDetailBase {
   region: string;
   zone: string;
   pos: [number, number];
   kind: string;
+}
+
+/** 有状态生产、发电、仓储或静态设备的完整实时内部详情。 */
+export interface MachineRuntimeDetail extends DeviceRuntimeDetailBase {
+  detail_kind: 'device';
   status: DeviceRunStatus;
   activated: boolean;
   inputs: SlotItemFrame[];
@@ -193,6 +198,37 @@ export interface DeviceRuntimeDetail {
   /** 最近 10 秒实际激活消耗换算速度（6/min 步进）；无激活槽位为 `null`。 */
   activation_speed_per_min: number | null;
 }
+
+/** 1×1 物流节点功能类别。 */
+export type LogisticsNodeKind =
+  | 'belt_segment'
+  | 'pipe_segment'
+  | 'splitter'
+  | 'converger'
+  | 'connector_ns'
+  | 'connector_ew'
+  | 'admission';
+
+/** 单条 1×1 物流功能件通道的实时运行态。 */
+export interface LogisticsChannelRuntimeDetail {
+  kind: LogisticsNodeKind;
+  /** 当前位于该单格槽位的物品；空格为 `null`。 */
+  item: string | null;
+  /** 配有定量上限时，累计已放行件数。 */
+  total_passed?: number;
+}
+
+/** 1×1 物流功能件的完整实时内部详情（桥接器包含两条独立通道）。 */
+export interface LogisticsRuntimeDetail extends DeviceRuntimeDetailBase {
+  detail_kind: 'logistics';
+  channel: 'belt' | 'pipe';
+  channels: LogisticsChannelRuntimeDetail[];
+}
+
+/** 全部设备（含有状态设备与 1×1 物流功能件）的统一实时详情。 */
+export type DeviceRuntimeDetail =
+  | MachineRuntimeDetail
+  | LogisticsRuntimeDetail;
 
 /** 按当前视角投影的轻量化 2Hz 实时动态帧。 */
 export interface SimFrame {
@@ -213,7 +249,7 @@ export interface SimFrame {
   formations: FormationFrame[];
   warehouse: Record<string, number>;
   warehouse_cap: number;
-  inspected_device?: DeviceRuntimeDetail;
+  inspected?: DeviceRuntimeDetail;
 }
 
 /** 单个地区在会话静态骨架中的布局与校验视图。 */

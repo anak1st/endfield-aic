@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use aic_data::{BuildingId, EnvironmentKind, FormationKind, ItemId, RecipeId, RegionId};
-use aic_sim::compiler::ChannelKind;
+use aic_sim::compiler::{ChannelKind, LogisticsNodeKind};
 use aic_sim::{BaseFactory, ValidationReport};
 use serde::{Deserialize, Serialize};
 
@@ -153,6 +153,18 @@ pub struct FormationFrame {
     pub channels: Vec<ChannelProgressFrame>,
 }
 
+/// 单条 1×1 物流功能件通道的实时运行态。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LogisticsChannelRuntimeDetail {
+    /// 物流节点功能类别；桥接器分为南北与东西两条独立通道。
+    pub kind: LogisticsNodeKind,
+    /// 当前位于该单格槽位的物品；空格为 `None`。
+    pub item: Option<ItemId>,
+    /// 配有定量上限时，该节点累计已放行的件数。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub total_passed: Option<u32>,
+}
+
 /// 被玩家点开检视的单台设备完整实时内部状态。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeviceRuntimeDetail {
@@ -162,22 +174,41 @@ pub struct DeviceRuntimeDetail {
     pub zone: String,
     /// 设备左上角坐标 `[x, y]`。
     pub pos: [u16; 2],
-    /// 建筑类型标识。
+    /// 设备类型标识。
     pub kind: BuildingId,
-    /// 当前运行状态。
-    pub status: DeviceRunStatus,
-    /// 激活槽位当前是否处于生效态。
-    pub activated: bool,
-    /// 输入缓存（对反应池/储存箱/暗管亦为主共享缓存）。
-    pub inputs: Vec<SlotItemFrame>,
-    /// 输出缓存（常规生产设备）。
-    pub outputs: Vec<SlotItemFrame>,
-    /// 正在运行或阻塞的配方通道列表。
-    pub channels: Vec<ChannelProgressFrame>,
-    /// 该设备可受其影响的环境状态（不含阵列）。
-    pub environments: Vec<DeviceEnvironmentFrame>,
-    /// 最近 10 秒实际激活消耗换算的每分钟速度（6/min 步进）；无激活槽位为 `null`。
-    pub activation_speed_per_min: Option<u16>,
+    /// 按设备类型区分的内部运行态。
+    #[serde(flatten)]
+    pub state: DeviceRuntimeState,
+}
+
+/// 设备内部运行态：有状态设备使用缓存/配方通道，1×1 物流功能件使用单格通道。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "detail_kind", rename_all = "snake_case")]
+pub enum DeviceRuntimeState {
+    /// 有状态生产、发电、仓储或静态设备。
+    Device {
+        /// 当前运行状态。
+        status: DeviceRunStatus,
+        /// 激活槽位当前是否处于生效态。
+        activated: bool,
+        /// 输入缓存（对反应池/储存箱/暗管亦为主共享缓存）。
+        inputs: Vec<SlotItemFrame>,
+        /// 输出缓存（常规生产设备）。
+        outputs: Vec<SlotItemFrame>,
+        /// 正在运行或阻塞的配方通道列表。
+        channels: Vec<ChannelProgressFrame>,
+        /// 该设备可受其影响的环境状态（不含阵列）。
+        environments: Vec<DeviceEnvironmentFrame>,
+        /// 最近 10 秒实际激活消耗换算的每分钟速度（6/min 步进）；无激活槽位为 `null`。
+        activation_speed_per_min: Option<u16>,
+    },
+    /// 1×1 物流功能件（分流、汇流、桥接或准入口）。
+    Logistics {
+        /// 所属物流通道类型。
+        channel: ChannelKind,
+        /// 该建筑包含的单格功能通道；普通功能件 1 条，桥接器 2 条。
+        channels: Vec<LogisticsChannelRuntimeDetail>,
+    },
 }
 
 /// 按当前观看视角投影的轻量化 2Hz 实时动态帧。
@@ -218,9 +249,9 @@ pub struct SimFrame {
     pub warehouse: BTreeMap<ItemId, u64>,
     /// 当前订阅地区的单种物品总仓上限。
     pub warehouse_cap: u64,
-    /// 若当前正在检视某台设备，则随帧附带其完整内部运行态。
+    /// 若当前检视坐标对应可投影对象，则随帧附带其完整运行态。
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub inspected_device: Option<DeviceRuntimeDetail>,
+    pub inspected: Option<DeviceRuntimeDetail>,
 }
 
 /// 单个地区在会话静态骨架中的布局与校验视图。

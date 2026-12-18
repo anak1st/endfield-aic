@@ -99,7 +99,8 @@
 - 订阅视角：`region`、`zone`；当前地区的 `power_generation_w`、`power_demand_w`、`power_outage`、`warehouse`（非零库存）、`warehouse_cap`。
 - 当前基地的 `cell_items`：每个非空物流格 `{ channel, x, y, item_id, cooldown }`；`device_statuses`：`{ pos, kind, status }`，`status ∈ working/idle/blocked/unpowered/disabled/passive`。
 - `formations`：当前基地的 `5×5` 阵列虚拟设备列表，每项 `{ rect: [x,y,w,h], theoretical: { kind, layers }, actual: { kind, layers } | null, belt_cell_count }`。`theoretical` 按全部已放置来源计算，不受炉子开关 / 激活影响；`actual` 只统计未关闭且已由息壤气激活的来源，未运行时为 `null`。`rect` 是阵列虚拟设备的 5×5 占地，阵列身份不依赖 1×1 的 `array_*` 占位建筑。
-- 若视角带 `inspect = Some([x,y])` 且找到设备，附带 `inspected_device: DeviceRuntimeDetail`：`region/zone/pos/kind/status/activated/inputs/outputs/channels/environments/activation_speed_per_min`；通道为 `{ recipe, remaining_ticks, total_ticks, blocked, stale }`，槽为 `{ item, count }`。
+- 若视角带 `inspect = Some([x,y])` 且找到设备，附带 `inspected: DeviceRuntimeDetail`：公共字段为 `region/zone/pos/kind`，并按 `detail_kind` 区分内部运行态。8 类 1×1 物流功能件同样归入 `DeviceRuntimeDetail`：`detail_kind = "logistics"`，携带 `channel` 与单通道列表 `channels: [{ kind, item, total_passed? }]`；普通功能件一条通道，桥接器同时返回南北、东西两条独立通道。`item` 只表示当前单格内物品，空格为 `null`；`total_passed` 仅在配有定量上限的物品准入口上出现，来自动态存档保存的定量通行计数。通道不再下发冷却拍数、限流窗口配额或“本次累计放行”——当前数量只能是 0 或 1，累计语义只由定量通行的持久化计数表达。
+- 有状态设备及静态设备的详情为 `detail_kind = "device"`：`status/activated/inputs/outputs/channels/environments/activation_speed_per_min`；通道为 `{ recipe, remaining_ticks, total_ticks, halt?, missing_inputs? }`，槽为 `{ item, count }`。连续传送带与管道路径不通过 `inspect` 获取整段详情，而由帧内 `cell_items` 与静态路径格数展示在途占用。
 - `environments: [{ kind: EnvironmentKind, active: bool }]` 只表达设备可受环境影响的类别与当前是否处于该环境，按 `EnvironmentKind` 稳定排序。阵列不属于环境状态。
 - `channels` 同时包含常规加工通道与气体散布机 / 明晦炉 / 分影明晦炉的激活维持通道（`recipe` 为对应维持配方，`blocked=false`、`stale=false`）；气体发射器的通道按气体环境展示，明晦炉的通道按阵列 / 阵列区展示。激活槽不直接下发可见库存或件数。
 - `activation_speed_per_min` 是最近 `10s` 内实际激活消耗量换算的每分钟值（`6/min` 步进），不是 `60s` 平均；`None` 表示该设备没有激活槽。界面按 `6/min` 或 `30/min` 等当前值显示，不把 60s 平均的 21 作为显示值。

@@ -86,6 +86,10 @@ pub enum BlueprintError {
     #[error("虚拟设备占位定义 {0:?} 不是可摆放实体，不能出现在蓝图摆放中")]
     UnplaceableBuilding(BuildingId),
 
+    /// 连续路径原型出现在蓝图建筑摆放中。
+    #[error("连续路径原型 {0:?} 不能作为建筑摆放，应写入 belts / pipes 路径段")]
+    PathPrototypeInPlacement(BuildingId),
+
     /// `requirements.core` 中的协议核心建议配置不合法。
     #[error("蓝图建议协议核心配置非法：{0}")]
     InvalidCoreRequirement(String),

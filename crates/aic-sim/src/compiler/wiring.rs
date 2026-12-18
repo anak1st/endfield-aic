@@ -3,8 +3,8 @@
 use std::collections::{BTreeMap, HashMap};
 
 use aic_data::{
-    BaseAreaDef, BuildingDef, BuildingMode, BuildingRole, CATALOG, Direction, FormationPolarity,
-    ItemId, LogisticsKind, PortFlow, RangeMatch, RegionId,
+    BaseAreaDef, BuildingDef, BuildingId, BuildingMode, BuildingRole, CATALOG, Direction,
+    FormationPolarity, ItemId, LogisticsKind, PortFlow, RangeMatch, RegionId,
 };
 
 use crate::compiler::devices::compile_device;
@@ -325,6 +325,7 @@ fn compile_logistics_fitting(
                 base_idx,
                 channel,
                 LogisticsNodeKind::Splitter,
+                def.id,
                 b.pos,
                 ctx.placement_seq,
                 None,
@@ -345,6 +346,7 @@ fn compile_logistics_fitting(
                 base_idx,
                 channel,
                 LogisticsNodeKind::Converger,
+                def.id,
                 b.pos,
                 ctx.placement_seq,
                 None,
@@ -365,6 +367,7 @@ fn compile_logistics_fitting(
                 base_idx,
                 channel,
                 LogisticsNodeKind::Admission,
+                def.id,
                 b.pos,
                 ctx.placement_seq,
                 b.item,
@@ -386,6 +389,7 @@ fn compile_logistics_fitting(
                 base_idx,
                 channel,
                 LogisticsNodeKind::ConnectorNs,
+                def.id,
                 b.pos,
                 ctx.placement_seq,
                 None,
@@ -400,6 +404,7 @@ fn compile_logistics_fitting(
                 base_idx,
                 channel,
                 LogisticsNodeKind::ConnectorEw,
+                def.id,
                 b.pos,
                 ctx.placement_seq,
                 None,
@@ -442,8 +447,8 @@ fn compile_path_segments(
         ChannelKind::Belt => ("传送带", LogisticsNodeKind::BeltSegment),
         ChannelKind::Pipe => ("管道", LogisticsNodeKind::PipeSegment),
     };
-    for (seg_idx, seg) in segments.iter().enumerate() {
-        let cells = expand_path(zone, label, seg_idx, &seg.pts)?;
+    for seg in canonicalize_path_segments(zone, label, segments)? {
+        let cells = expand_path(zone, label, 0, &seg.pts)?;
         let cell_offset = *total_cells;
         let cell_len = cells.len();
         *total_cells += cell_len;
@@ -461,6 +466,7 @@ fn compile_path_segments(
             base_idx,
             channel,
             kind,
+            building_kind: None,
             start_pos,
             end_pos,
             cell_offset,
@@ -487,6 +493,99 @@ fn compile_path_segments(
         omap.insert((ex as i32, ey as i32, seg.dir_out), Endpoint::Node(nid));
     }
     Ok(())
+}
+
+/// 将首尾端口贴合的相邻折线路径合并为一条连续路径，返回规范化后的逐格拐点序列。
+///
+/// 同一物理连续传送带无论被拆成多少个相邻 `PathSegment` 存储，都应只形成一个拓扑节点、
+/// 只贡献一跳阻尼。流程：
+/// 1. 展开每条路径并登记各入口端口 `(起点坐标, 入向)` 到段下标；
+/// 2. 若一段尾格沿出向的相邻格正好是另一段起点，且对端入向相反，则建立前后继关系；
+/// 3. 从无前驱的链头依次拼接全部格槽；纯闭环从下标最小的未访问段起环拼接。
+fn canonicalize_path_segments(
+    zone: &str,
+    label: &'static str,
+    segments: &[PathSegment],
+) -> Result<Vec<PathSegment>, SimError> {
+    let mut expanded = Vec::with_capacity(segments.len());
+    let mut by_entry = HashMap::with_capacity(segments.len());
+    for (idx, seg) in segments.iter().enumerate() {
+        let cells = expand_path(zone, label, idx, &seg.pts)?;
+        if let Some(&start) = cells.first() {
+            by_entry.insert((start, seg.dir_in), idx);
+        }
+        expanded.push(cells);
+    }
+
+    let mut next = vec![None; segments.len()];
+    let mut prev = vec![None; segments.len()];
+    for (idx, seg) in segments.iter().enumerate() {
+        let Some(&tail) = expanded[idx].last() else {
+            continue;
+        };
+        let (dx, dy) = seg.dir_out.delta();
+        let (Ok(nx), Ok(ny)) = (
+            u16::try_from(i32::from(tail[0]) + dx),
+            u16::try_from(i32::from(tail[1]) + dy),
+        ) else {
+            continue;
+        };
+        let Some(&target) = by_entry.get(&([nx, ny], seg.dir_out.opposite())) else {
+            continue;
+        };
+        if target == idx || prev[target].is_some() {
+            continue;
+        }
+        next[idx] = Some(target);
+        prev[target] = Some(idx);
+    }
+
+    let mut merged = Vec::with_capacity(segments.len());
+    let mut visited = vec![false; segments.len()];
+    for head in (0..segments.len()).filter(|&idx| prev[idx].is_none()) {
+        let mut cells = Vec::new();
+        let mut cursor = Some(head);
+        let mut tail_dir_out = segments[head].dir_out;
+        while let Some(idx) = cursor {
+            if visited[idx] {
+                break;
+            }
+            visited[idx] = true;
+            cells.extend_from_slice(&expanded[idx]);
+            tail_dir_out = segments[idx].dir_out;
+            cursor = next[idx];
+        }
+        merged.push(PathSegment {
+            dir_in: segments[head].dir_in,
+            dir_out: tail_dir_out,
+            pts: cells,
+        });
+    }
+
+    // 剩余未访问段构成纯路径闭环，从最小下标起环拼接。
+    for start in 0..segments.len() {
+        if visited[start] {
+            continue;
+        }
+        let mut cells = Vec::new();
+        let mut cursor = Some(start);
+        let mut tail_dir_out = segments[start].dir_out;
+        while let Some(idx) = cursor {
+            if visited[idx] {
+                break;
+            }
+            visited[idx] = true;
+            cells.extend_from_slice(&expanded[idx]);
+            tail_dir_out = segments[idx].dir_out;
+            cursor = next[idx];
+        }
+        merged.push(PathSegment {
+            dir_in: segments[start].dir_in,
+            dir_out: tail_dir_out,
+            pts: cells,
+        });
+    }
+    Ok(merged)
 }
 
 /// 完成单座基地连线后的二次绑定：暗管配对、气体环境覆盖与阵列投影区。
@@ -558,6 +657,7 @@ fn push_single_cell_node(
     base_idx: usize,
     channel: ChannelKind,
     kind: LogisticsNodeKind,
+    building_kind: BuildingId,
     pos: [u16; 2],
     placement_order: usize,
     item_filter: Option<ItemId>,
@@ -572,6 +672,7 @@ fn push_single_cell_node(
         base_idx,
         channel,
         kind,
+        building_kind: Some(building_kind),
         start_pos: pos,
         end_pos: pos,
         cell_offset,

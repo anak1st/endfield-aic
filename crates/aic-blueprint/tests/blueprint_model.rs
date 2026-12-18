@@ -61,6 +61,30 @@ fn sample_blueprint() -> Blueprint {
     }
 }
 
+/// 连续路径原型不能绕过蓝图结构校验伪装成普通建筑，必须写入 belts / pipes。
+#[test]
+fn path_prototypes_are_rejected_in_blueprint_buildings() {
+    for kind in [BuildingId::Belt, BuildingId::Pipe] {
+        let blueprint = Blueprint {
+            placement: Placement {
+                buildings: vec![BlueprintBuilding {
+                    id: "b0".to_string(),
+                    placement: placement(kind, [2, 2], 0),
+                }],
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        assert!(
+            matches!(
+                blueprint.validate_structure(),
+                Err(BlueprintError::PathPrototypeInPlacement(found)) if found == kind
+            ),
+            "{kind:?} 出现在 placement.buildings 时应被蓝图结构校验拒绝"
+        );
+    }
+}
+
 #[test]
 fn stamp_only_writes_geometry_and_ignores_requirements() {
     let blueprint = sample_blueprint();
