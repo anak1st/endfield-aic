@@ -8,6 +8,7 @@
 import type {
   CellItemFrame,
   DeviceStatusFrame,
+  FormationFrame,
   SimFrame,
 } from '@/domain/gameTypes';
 import { SIM_TICK_MS } from '@/domain/simMotion';
@@ -37,6 +38,8 @@ export interface SimFrameBuffer {
   cellItems: CellItemFrame[];
   /** 当前基地状态设备运行状态摘要。 */
   deviceStatuses: DeviceStatusFrame[];
+  /** 当前基地的 5×5 阵列虚拟设备状态。 */
+  formations: FormationFrame[];
 }
 
 export const simFrameBuffer: SimFrameBuffer = {
@@ -52,6 +55,7 @@ export const simFrameBuffer: SimFrameBuffer = {
   visualAtMs: 0,
   cellItems: [],
   deviceStatuses: [],
+  formations: [],
 };
 
 /** 读取当前本地时钟时间戳（毫秒）。 */
@@ -83,6 +87,7 @@ export function writeSimFrameBuffer(frame: SimFrame, nowMs = clockNow()): void {
   simFrameBuffer.visualAtMs = nowMs;
   simFrameBuffer.cellItems = frame.cell_items;
   simFrameBuffer.deviceStatuses = frame.device_statuses;
+  simFrameBuffer.formations = frame.formations;
 }
 
 /**
@@ -113,4 +118,5 @@ export function clearSimFrameBuffer(): void {
   simFrameBuffer.visualAtMs = 0;
   simFrameBuffer.cellItems = [];
   simFrameBuffer.deviceStatuses = [];
+  simFrameBuffer.formations = [];
 }

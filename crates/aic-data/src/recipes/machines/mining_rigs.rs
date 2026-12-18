@@ -27,6 +27,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::ExtractAmethystOre,
@@ -50,6 +51,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::ExtractFerriumOre,
@@ -70,6 +72,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::ExtractCupriumOre,
@@ -93,5 +96,6 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
 ];

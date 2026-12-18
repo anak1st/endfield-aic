@@ -15,6 +15,7 @@ import {
   PIPE_CAPACITY_PER_MIN,
   RECIPE_INDEX,
 } from '@/domain/catalogData';
+import { formationBuildingId, formationBuildingTitle } from '@/domain/formations';
 import type { ResolvedBaseLayout } from '@/domain/geometry';
 import { CATEGORY_STYLES, modeZh } from '@/domain/palette';
 import type { StaticTopology } from '@/domain/topology';
@@ -28,6 +29,7 @@ import { Button } from '@/ui/Button';
 import { SidePanel } from '@/ui/SidePanel';
 import { Z_LAYER } from '@/ui/layers';
 import { GameDeviceRuntimePanel } from './GameDeviceRuntimePanel';
+import { GameFormationPanel } from './GameFormationPanel';
 import { GamePathRuntimePanel } from './GamePathRuntimePanel';
 import { GamePlaybackControls } from './GamePlaybackControls';
 
@@ -74,6 +76,32 @@ function resolveIdentity(
       icon: <Route className="h-4 w-4 text-foreground" />,
     };
   }
+  if (selection.type === 'formation') {
+    const formation = layout.formations[selection.index];
+    if (!formation) return null;
+    const buildingId = formationBuildingId(
+      formation.theoreticalPhase,
+      formation.theoreticalLayers,
+    );
+    return {
+      title: formationBuildingTitle(
+        formation.theoreticalPhase,
+        formation.theoreticalLayers,
+      ),
+      id: buildingId,
+      icon: (
+        <BuildingIcon
+          buildingId={buildingId}
+          alt={formationBuildingTitle(
+            formation.theoreticalPhase,
+            formation.theoreticalLayers,
+          )}
+          className="h-full w-full"
+          fallbackIconClassName="h-4 w-4"
+        />
+      ),
+    };
+  }
   if (!layout.pipes[selection.index]) return null;
   return {
     title: '高架管道',
@@ -93,9 +121,11 @@ export function GameDeviceSidebar({
   const identity = resolveIdentity(selection, layout);
   if (!identity) return null;
   const { title, id, icon } = identity;
-  const isPath = selection.type !== 'building';
+  const isPath = selection.type === 'belt' || selection.type === 'pipe';
   const building =
     selection.type === 'building' ? layout.buildings[selection.index] : null;
+  const formation =
+    selection.type === 'formation' ? layout.formations[selection.index] : null;
   const segment =
     selection.type === 'belt'
       ? layout.belts[selection.index]
@@ -193,16 +223,22 @@ export function GameDeviceSidebar({
                   segment={segment}
                   isPipe={selection.type === 'pipe'}
                 />
+              ) : formation ? (
+                <GameFormationPanel formation={formation} mode="run" />
               ) : null
+            ) : formation ? (
+              <GameFormationPanel formation={formation} mode="detail" />
             ) : building ? (
               <div className="flex h-full min-h-0 flex-col">
                 <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border px-3 py-2">
                   <Badge variant="secondary" className="px-1.5 py-0 text-3xs">
                     {CATEGORY_STYLES[building.def.category].label}
                   </Badge>
-                  <Badge variant="outline" className="px-1.5 py-0 text-3xs">
-                    {modeZh(building.mode)}模式
-                  </Badge>
+                  {building.def.modes.length > 1 && (
+                    <Badge variant="outline" className="px-1.5 py-0 text-3xs">
+                      {modeZh(building.mode)}模式
+                    </Badge>
+                  )}
                   {building.disabled && (
                     <Badge variant="secondary" className="px-1.5 py-0 text-3xs">
                       手动停机

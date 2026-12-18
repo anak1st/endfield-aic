@@ -2,7 +2,7 @@
  * 后端静态产线规划接口（`POST /api/plan`）对应的 TypeScript 领域类型定义。
  */
 
-import type { EnvironmentKind, RecipeKind } from '@/domain/types';
+import type { FormationPhase, RecipeKind } from '@/domain/types';
 
 export type PlanItemMatter = 'solid' | 'liquid' | 'gas';
 
@@ -39,6 +39,7 @@ export type GraphNodeKind =
   | 'extraction'
   | 'crafting'
   | 'environment_maintenance'
+  | 'formation_maintenance'
   | 'external_supply'
   | 'controlled_shortfall'
   | 'unmet_demand';
@@ -58,7 +59,8 @@ export type GraphEdgeKind =
   | 'craft_input'
   | 'byproduct_recycle'
   | 'activation_input'
-  | 'environment_maintenance';
+  | 'environment_maintenance'
+  | 'formation_maintenance';
 
 export interface GraphEdge {
   from: number;
@@ -80,6 +82,7 @@ export type TreeNodeKind =
   | 'recipe_branch'
   | 'activation_input'
   | 'environment_emitter'
+  | 'formation_emitter'
   | 'byproduct_credit'
   | 'external_or_unmet';
 
@@ -150,8 +153,8 @@ export interface FormationItemLane {
 export interface FormationLaneSummary {
   building: string;
   building_name: string;
-  environment_kind: EnvironmentKind;
-  projection_units_per_zone: number;
+  formation_phase: FormationPhase;
+  formation_units_per_zone: number;
   items: FormationItemLane[];
   net_output_per_min: number;
   gross_belt_rate_per_min: number;
@@ -159,7 +162,7 @@ export interface FormationLaneSummary {
   continuous_belts: number;
   discrete_belts: number;
   min_zones: number;
-  projections: number;
+  formation_units: number;
 }
 
 export interface ResourceUsage {

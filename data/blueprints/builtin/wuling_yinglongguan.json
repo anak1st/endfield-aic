@@ -2749,7 +2749,7 @@
       }
     ],
     "core": {
-      "kind": "protocol_core",
+      "kind": "protocol_core_sub",
       "pos": [
         18,
         29

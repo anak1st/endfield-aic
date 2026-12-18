@@ -16,7 +16,7 @@ pub mod request;
 pub mod resolver;
 pub mod workload;
 
-pub use environment::EnvironmentAllocation;
+pub use environment::{EnvironmentAllocation, FormationAllocation};
 pub use error::PlanError;
 pub use formation::{FormationItemLane, FormationLaneSummary};
 pub use graph::{

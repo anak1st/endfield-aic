@@ -28,6 +28,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::PlantBuckflower,
@@ -51,6 +52,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::PlantCitrome,
@@ -74,6 +76,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::PlantAketine,
@@ -97,6 +100,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::PlantJincao,
@@ -126,6 +130,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::PlantYazhen,
@@ -155,5 +160,6 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
 ];

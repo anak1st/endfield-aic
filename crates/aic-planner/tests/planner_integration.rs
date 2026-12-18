@@ -132,7 +132,7 @@ fn wuling_equiranite_self_return_and_bipolar_forge() {
         "扣除 60% 自返料后天有洪炉应恰好为 1.0 台",
     );
 
-    // 1阶阵列·衡 1 个投影区需要 1 明 + 1 晦；单台分影明晦炉的两片投影无法落在同一区，
+    // 1阶阵列·衡 1 个阵列区需要 1 明 + 1 晦；单台分影明晦炉的两片阵列无法落在同一区，
     // 因此需要 2 台（共消耗 12/min 息壤气）。阵列本身不混入实体设备清单。
     assert!(
         res.bom
@@ -149,7 +149,7 @@ fn wuling_equiranite_self_return_and_bipolar_forge() {
         2.5,
         "1阶衡连续过带数",
     );
-    assert_eq!(res.formation_lanes[0].projections, 2);
+    assert_eq!(res.formation_lanes[0].formation_units, 2);
 
     let bipolar = res
         .bom
@@ -165,7 +165,7 @@ fn wuling_equiranite_self_return_and_bipolar_forge() {
         .expect("分影明晦炉应消耗息壤气");
     assert_close(xiragen.rate_per_min, 12.0, "息壤气维持消耗");
 
-    // 单个 4 阶明阵列区有 4 层投影，无法跨区复用，需 4 座分影明晦炉。
+    // 单个 4 阶明阵列区有 4 层阵列，无法跨区复用，需 4 座分影明晦炉。
     let light_only = plan(&PlanRequest::new(
         RegionId::Wuling,
         vec![PlanTarget {
@@ -194,7 +194,7 @@ fn wuling_single_side_forge_serves_projection_when_bipolar_is_unavailable() {
     req.building_limit_overrides
         .insert(BuildingId::ForgeOfLuminanceBipolar, Some(0));
 
-    let res = plan(&req).expect("分影明晦炉受限时应回退到明晦炉提供投影");
+    let res = plan(&req).expect("分影明晦炉受限时应回退到明晦炉提供阵列");
     assert!(
         res.bom
             .iter()
@@ -205,7 +205,7 @@ fn wuling_single_side_forge_serves_projection_when_bipolar_is_unavailable() {
         .bom
         .iter()
         .find(|b| b.building == BuildingId::ForgeOfLuminance)
-        .expect("应由明晦炉提供投影");
+        .expect("应由明晦炉提供阵列");
     assert!(single.actual_count > 0, "明晦炉台数应为正");
     let xiragen = res
         .resources
@@ -449,15 +449,15 @@ fn wuling_graduation_steady_state_item_flows_conserve() {
     );
 
     let emitter_count = |label: &str| {
-        res.environment
+        res.formation_allocations
             .iter()
             .find(|allocation| allocation.label == label)
             .unwrap_or_else(|| panic!("缺少 {label} 环境分配"))
             .emitter_count
     };
-    assert_eq!(emitter_count("明投影"), 8, "3 个明区串链应计 8 台");
-    assert_eq!(emitter_count("晦投影"), 8, "3 个晦区串链应计 8 台");
-    assert_eq!(emitter_count("明/晦投影"), 4, "3 个衡区串链应计 4 台");
+    assert_eq!(emitter_count("明相位"), 8, "3 个明区串链应计 8 台");
+    assert_eq!(emitter_count("晦相位"), 8, "3 个晦区串链应计 8 台");
+    assert_eq!(emitter_count("衡相位"), 4, "3 个衡区串链应计 4 台");
 
     // 校验关键中间产物与最终产物的稳态产出/消耗/自返料守恒。
     let find_flow = |id: ItemId| {
@@ -837,7 +837,7 @@ fn rejects_tiny_target_rates_and_respects_disabled_environment_maintenance() {
     // 2. 禁用环境维持配方时，依赖该环境的生产配方也应被剪枝而不是绕过禁用规则。
     let maint_ids: Vec<RecipeId> = aic_data::CATALOG
         .recipes()
-        .filter(|r| r.kind.emitted_environment().is_some())
+        .filter(|r| r.kind.is_environment_maintenance() || r.kind.is_formation_maintenance())
         .map(|r| r.id)
         .collect();
     assert!(!maint_ids.is_empty(), "应存在环境维持配方");
@@ -887,7 +887,7 @@ fn reports_warning_when_environment_emitter_exceeds_region_limit() {
 
 #[test]
 fn projection_emitters_are_counted_per_phase() {
-    // 1 个满带明区与 1 个满带晦区各需 4 台投影设备；不能按“分影炉 2 片容量”合并成 4 台。
+    // 1 个满带明区与 1 个满带晦区各需 4 台阵列设备；不能按“分影炉 2 片容量”合并成 4 台。
     let mut req = PlanRequest::new(
         RegionId::Wuling,
         vec![
@@ -905,19 +905,19 @@ fn projection_emitters_are_counted_per_phase() {
     let res = plan(&req).expect("明、晦各一区规划应当成功");
 
     let light: Vec<_> = res
-        .environment
+        .formation_allocations
         .iter()
-        .filter(|allocation| allocation.label == "明投影")
+        .filter(|allocation| allocation.label == "明相位")
         .collect();
     let dark: Vec<_> = res
-        .environment
+        .formation_allocations
         .iter()
-        .filter(|allocation| allocation.label == "晦投影")
+        .filter(|allocation| allocation.label == "晦相位")
         .collect();
-    assert_eq!(light.len(), 1, "明投影应独立形成一条分配记录");
-    assert_eq!(dark.len(), 1, "晦投影应独立形成一条分配记录");
-    assert_eq!(light[0].emitter_count, 4, "4 阶明区应计 4 台单投影设备");
-    assert_eq!(dark[0].emitter_count, 4, "4 阶晦区应计 4 台单投影设备");
+    assert_eq!(light.len(), 1, "明阵列应独立形成一条分配记录");
+    assert_eq!(dark.len(), 1, "晦阵列应独立形成一条分配记录");
+    assert_eq!(light[0].emitter_count, 4, "4 阶明区应计 4 台单阵列设备");
+    assert_eq!(dark[0].emitter_count, 4, "4 阶晦区应计 4 台单阵列设备");
     assert_eq!(
         light[0].emitter_count + dark[0].emitter_count,
         8,
@@ -938,11 +938,11 @@ fn equilibrium_projection_zone_needs_both_sides() {
     let res = plan(&req).expect("1 个 1 阶衡区规划应当成功");
 
     let equilibrium: Vec<_> = res
-        .environment
+        .formation_allocations
         .iter()
-        .filter(|allocation| allocation.label == "明/晦投影")
+        .filter(|allocation| allocation.label == "衡相位")
         .collect();
-    assert_eq!(equilibrium.len(), 1, "衡投影应独立形成一条分配记录");
+    assert_eq!(equilibrium.len(), 1, "衡阵列应独立形成一条分配记录");
     assert_eq!(
         equilibrium[0].emitter_count, 2,
         "1 个 1 阶衡区需要 1 明 + 1 晦，单台分影炉无法独自提供同一区的两侧"
@@ -964,10 +964,10 @@ fn environment_graph_node_uses_actual_fallback_emitter() {
     let res = plan(&req).expect("禁用分影明晦炉后应回退到单侧明晦炉");
 
     let allocation = res
-        .environment
+        .formation_allocations
         .iter()
         .find(|allocation| allocation.maintenance_recipe == RecipeId::RunForgeOfLuminance)
-        .expect("应存在投影维持设备分配");
+        .expect("应存在阵列维持设备分配");
     assert_eq!(allocation.emitter, BuildingId::ForgeOfLuminance);
     let node = res
         .graph

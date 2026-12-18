@@ -28,6 +28,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::RefineOrigocrustFromPowder,
@@ -51,6 +52,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::RefineOrigocrustPowder,
@@ -74,6 +76,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::RefineDenseOrigocrustPowder,
@@ -97,6 +100,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::RefinePackedOrigocrust,
@@ -120,6 +124,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::RefineAmethystFiber,
@@ -143,6 +148,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::RefineAmethystFiberFromPowder,
@@ -166,6 +172,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::RefineCrystonFiber,
@@ -189,6 +196,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::RefineFerrium,
@@ -212,6 +220,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::RefineFerriumFromPowder,
@@ -235,6 +244,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::RefineSteel,
@@ -258,6 +268,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::RefineCarbonFromSandleaf,
@@ -281,6 +292,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::RefineCarbonFromBuckflower,
@@ -304,6 +316,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::RefineCarbonFromCitrome,
@@ -327,6 +340,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::RefineCarbonFromJincao,
@@ -350,6 +364,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::RefineCarbonFromYazhen,
@@ -373,6 +388,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::RefineCarbonPowderFromBuckflower,
@@ -396,6 +412,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::RefineCarbonPowderFromCitrome,
@@ -419,6 +436,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::RefineCarbonPowderFromSandleaf,
@@ -442,6 +460,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::RefineCarbonPowderFromJincao,
@@ -465,6 +484,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::RefineCarbonPowderFromYazhen,
@@ -488,6 +508,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::RefineDenseCarbonFromBuckflower,
@@ -511,6 +532,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::RefineDenseCarbonFromCitrome,
@@ -534,6 +556,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::RefineStabilizedCarbon,
@@ -557,6 +580,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::RefineCuprium,
@@ -593,5 +617,6 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
 ];

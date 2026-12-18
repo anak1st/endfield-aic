@@ -58,6 +58,7 @@ export function makeRecipe(
     outputs: [],
     activation_inputs: [],
     environment: null,
+    formation: null,
     ...overrides,
   };
 }

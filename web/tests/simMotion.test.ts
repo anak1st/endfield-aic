@@ -34,6 +34,7 @@ function makeFrame(overrides: Partial<SimFrame> = {}): SimFrame {
     power_outage: false,
     cell_items: [],
     device_statuses: [],
+    formations: [],
     warehouse: {},
     warehouse_cap: 0,
     ...overrides,

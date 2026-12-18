@@ -34,6 +34,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::GrindDenseOrigocrustPowder,
@@ -63,6 +64,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::GrindDenseCarbonPowder,
@@ -92,6 +94,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::GrindCrystonPowder,
@@ -121,6 +124,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::GrindDenseFerriumPowder,
@@ -150,6 +154,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::GrindGroundBuckflowerPowder,
@@ -179,6 +184,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::GrindGroundCitromePowder,
@@ -208,5 +214,6 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
 ];

@@ -82,6 +82,10 @@ pub enum BlueprintError {
     #[error("不可建造的核心设施 {0:?} 不应出现在 placement.buildings，应写入 requirements.core")]
     NonBuildableInPlacement(BuildingId),
 
+    /// 虚拟设备占位定义出现在蓝图摆放中。
+    #[error("虚拟设备占位定义 {0:?} 不是可摆放实体，不能出现在蓝图摆放中")]
+    UnplaceableBuilding(BuildingId),
+
     /// `requirements.core` 中的协议核心建议配置不合法。
     #[error("蓝图建议协议核心配置非法：{0}")]
     InvalidCoreRequirement(String),

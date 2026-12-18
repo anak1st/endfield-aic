@@ -227,7 +227,7 @@ fn advance_and_settle_devices(world: &mut SimWorld, meter: Meter) {
             }
             st.activation_channels.retain(|&rem| rem > 0);
             if st.activation_channels.is_empty() {
-                st.active_emission = None;
+                st.active_gas = None;
             }
         }
 

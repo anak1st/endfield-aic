@@ -3,9 +3,10 @@
  */
 
 import { Dialog } from 'radix-ui';
-import { GitBranch, Route, X } from 'lucide-react';
+import { Boxes, GitBranch, Route, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { ResolvedBaseLayout } from '@/domain/geometry';
+import { formationBuildingTitle } from '@/domain/formations';
 import type { SelectionRef } from '@/domain/types';
 import { Button } from '@/ui/Button';
 import { BuildingIcon } from '@/ui/BuildingIcon';
@@ -55,6 +56,19 @@ function resolveCandidateMeta(
       id: 'belt',
       layerLabel: '地面层',
       icon: <Route className="h-4 w-4 text-muted-foreground" />,
+    };
+  }
+  if (selection.type === 'formation') {
+    const formation = layout.formations[selection.index];
+    if (!formation) return null;
+    return {
+      title: formationBuildingTitle(
+        formation.theoreticalPhase,
+        formation.theoreticalLayers,
+      ),
+      id: 'formation',
+      layerLabel: '阵列虚拟设备',
+      icon: <Boxes className="h-4 w-4 text-muted-foreground" />,
     };
   }
   if (!layout.pipes[selection.index]) return null;

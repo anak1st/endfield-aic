@@ -1,7 +1,6 @@
 use crate::buildings::PlacementScope;
 use crate::buildings::presets::{
-    MODES_GAS, MODES_LIQUID, MODES_LIQUID_GAS, MODES_NORMAL, belt_in, belt_out, belt_out_slotted,
-    pipe_in, pipe_out,
+    MODES_GAS, MODES_LIQUID, MODES_NORMAL, belt_in, belt_out, belt_out_slotted, pipe_in, pipe_out,
 };
 use crate::buildings::{
     BuildingCategory, BuildingDef, BuildingId, BuildingRole, ConduitFlow, HeightRange, PortDef,
@@ -196,7 +195,7 @@ pub const WAREHOUSE_BUILDINGS: &[BuildingDef] = &[
         name: "暗管入口",
         category: BuildingCategory::Warehouse,
         introduced_in: GameVersion::V1_1,
-        modes: MODES_LIQUID_GAS,
+        modes: MODES_NORMAL,
         width: 3,
         height: 3,
         power: PowerProfile::Passive,
@@ -213,7 +212,7 @@ pub const WAREHOUSE_BUILDINGS: &[BuildingDef] = &[
         name: "暗管出口",
         category: BuildingCategory::Warehouse,
         introduced_in: GameVersion::V1_1,
-        modes: MODES_LIQUID_GAS,
+        modes: MODES_NORMAL,
         width: 3,
         height: 3,
         power: PowerProfile::Passive,
@@ -230,7 +229,7 @@ pub const WAREHOUSE_BUILDINGS: &[BuildingDef] = &[
         name: "多口暗管入口",
         category: BuildingCategory::Warehouse,
         introduced_in: GameVersion::V1_1,
-        modes: MODES_LIQUID_GAS,
+        modes: MODES_NORMAL,
         width: 3,
         height: 5,
         power: PowerProfile::Passive,
@@ -247,7 +246,7 @@ pub const WAREHOUSE_BUILDINGS: &[BuildingDef] = &[
         name: "多口暗管出口",
         category: BuildingCategory::Warehouse,
         introduced_in: GameVersion::V1_1,
-        modes: MODES_LIQUID_GAS,
+        modes: MODES_NORMAL,
         width: 3,
         height: 5,
         power: PowerProfile::Passive,

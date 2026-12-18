@@ -34,6 +34,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::TransmuteSteamFromWater,
@@ -57,6 +58,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::TransmuteAcidFromAcridgen,
@@ -80,6 +82,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::TransmuteAcridgenFromAcid,
@@ -103,6 +106,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::TransmuteLiquidXiraniteFromXiragen,
@@ -126,6 +130,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::TransmuteXiragenFromLiquidXiranite,
@@ -149,6 +154,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::TransmuteLiquidHeavyXiraniteFromGas,
@@ -172,6 +178,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::TransmuteHeavyXiragenFromLiquid,
@@ -195,6 +202,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::TransmuteCupriumSolutionFromGas,
@@ -218,6 +226,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::TransmuteGasCupriumFromSolution,
@@ -241,6 +250,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::TransmuteRedCupriumSolutionFromGas,
@@ -264,6 +274,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::TransmuteGasRedCupriumFromSolution,
@@ -287,5 +298,6 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: LIQUID_XIRANITE_ACTIVATION,
         environment: None,
+        formation: None,
     },
 ];

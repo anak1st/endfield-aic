@@ -34,6 +34,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::FillBuckCapsuleB,
@@ -63,6 +64,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::FillBuckCapsuleA,
@@ -92,6 +94,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::FillCannedCitrome,
@@ -121,6 +124,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::FillCannedCitromeB,
@@ -150,6 +154,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::FillCannedCitromeA,
@@ -179,6 +184,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::FillFerriumBottleJincao,
@@ -208,6 +214,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::FillFerriumBottleYazhen,
@@ -237,6 +244,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::FillCupriumBottleJincao,
@@ -266,6 +274,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::FillCupriumBottleYazhen,
@@ -295,5 +304,6 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
 ];

@@ -5,7 +5,9 @@ use aic_blueprint::{
     BoundaryFlow, BoundaryRequirement, Placement, StashRequirement,
 };
 use aic_data::{BuildingId, CATALOG, Direction, ItemId, RegionId};
-use aic_sim::factory::{BaseFactory, BuildingPlacement, PathSegment, factory_validate};
+use aic_sim::factory::{
+    BaseFactory, BuildingPlacement, IssueSeverity, PathSegment, factory_validate,
+};
 
 fn placement(kind: BuildingId, pos: [u16; 2], rot: u16) -> BuildingPlacement {
     BuildingPlacement {
@@ -594,6 +596,12 @@ fn complete_region_saves_cover_every_base_and_keep_exactly_one_core() {
                 .filter(|building| aic_blueprint::is_protocol_core(building.kind))
                 .collect();
             assert_eq!(cores.len(), 1, "{} 基地应恰好保留一台协议核心", base.zone);
+            assert_eq!(
+                cores[0].kind,
+                base.kind.core_building(),
+                "{} 基地应使用与基地层级匹配的协议核心",
+                base.zone
+            );
             assert_eq!(cores[0].kind, core_requirement.kind);
             assert_eq!(cores[0].pos, core_requirement.pos);
             assert_eq!(cores[0].rot, core_requirement.rot);
@@ -624,4 +632,50 @@ fn complete_region_saves_cover_every_base_and_keep_exactly_one_core() {
             );
         }
     }
+}
+
+#[test]
+fn sub_base_blueprint_rejects_main_protocol_core() {
+    let mut bp = sample_blueprint();
+    bp.requirements.intended = Some(BlueprintScope {
+        region: "valley_iv".to_string(),
+        zone: "pass".to_string(),
+    });
+    bp.requirements.core = Some(aic_blueprint::CoreRequirement {
+        kind: BuildingId::ProtocolCore,
+        pos: [10, 10],
+        rot: 0,
+        outputs: Default::default(),
+    });
+    let err = bp
+        .validate_structure()
+        .expect_err("分基地蓝图声明主基地协议核心必须被拦截");
+    assert!(matches!(err, BlueprintError::InvalidCoreRequirement(_)));
+}
+
+#[test]
+fn virtual_formation_placeholder_is_rejected_as_placeable_building() {
+    let mut blueprint = sample_blueprint();
+    blueprint.placement.buildings.push(BlueprintBuilding {
+        id: "array".to_string(),
+        placement: placement(BuildingId::ArrayLightT1, [20, 20], 0),
+    });
+    assert!(matches!(
+        blueprint.validate_structure(),
+        Err(BlueprintError::UnplaceableBuilding(
+            BuildingId::ArrayLightT1
+        ))
+    ));
+
+    let base = CATALOG
+        .base(RegionId::Wuling, "city")
+        .expect("应存在测试基地");
+    let factory = BaseFactory {
+        buildings: vec![placement(BuildingId::ArrayLightT1, [20, 20], 0)],
+        ..BaseFactory::default()
+    };
+    let report = factory_validate(base, &factory).expect("静态校验应返回问题报告");
+    assert!(report.issues.iter().any(|issue| {
+        issue.severity == IssueSeverity::Error && issue.message.contains("配方占位")
+    }));
 }

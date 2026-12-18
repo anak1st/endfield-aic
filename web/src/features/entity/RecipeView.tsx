@@ -34,6 +34,7 @@ export function RecipeView({ recipeId }: RecipeViewProps) {
 
   const phase = formationPhaseOf(recipe);
   const environment = recipe.environment;
+  const formation = recipe.formation;
   const specs: KVEntry[] = [
     { label: '引入版本', value: recipe.introduced_in, mono: true },
   ];
@@ -118,10 +119,20 @@ export function RecipeView({ recipeId }: RecipeViewProps) {
       )}
 
       {environment && (
-        <Section title="ENVIRONMENT // 环境">
+        <Section title="ENVIRONMENT // 气体环境">
           <div className="flex flex-wrap items-center gap-2 text-3xs text-muted-foreground">
             <span>
               {environmentKindLabel(environment.kind)} · {environment.units} 单位
+            </span>
+          </div>
+        </Section>
+      )}
+
+      {formation && (
+        <Section title="FORMATION // 阵列需求">
+          <div className="flex flex-wrap items-center gap-2 text-3xs text-muted-foreground">
+            <span>
+              {formationPhaseLabel(formation.phase)}阵列 · {formation.units} 阵列单位
             </span>
           </div>
         </Section>

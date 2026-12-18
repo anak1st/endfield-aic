@@ -28,6 +28,7 @@ use crate::session::protocol::{
     ClientMessage, ServerMessage, SessionRegionSnapshot, SessionSnapshot, SimFrame,
     ViewSubscription,
 };
+use crate::session::recent_activation::RecentActivations;
 
 /// 实时会话允许的最大单次手动快进拍数（10 分钟 = 1200 拍）。
 pub const MAX_MANUAL_STEP_TICKS: u32 = 1200;
@@ -476,6 +477,8 @@ struct RegionRuntime {
     history: HistoryTracker,
     /// 各设备最近通道的观察缓存（不属于物理状态，不进入存档）。
     recent_channels: RecentChannels,
+    /// 各设备最近 10 秒激活速度缓存（不属于物理状态，不进入存档）。
+    recent_activations: RecentActivations,
 }
 
 impl RegionRuntime {
@@ -536,6 +539,7 @@ impl ActiveSession {
             runtime.world.step();
             runtime.history.on_tick(&runtime.world, self.unified_tick);
             runtime.recent_channels.observe(&runtime.world);
+            runtime.recent_activations.observe(&runtime.world);
         }
     }
 
@@ -556,6 +560,7 @@ impl ActiveSession {
             project_device_detail(
                 &runtime.world,
                 &runtime.recent_channels,
+                &runtime.recent_activations,
                 runtime.region,
                 zone,
                 pos,
@@ -1435,6 +1440,7 @@ fn build_active_session(
             })?;
         let history = HistoryTracker::new(history, &world);
         let recent_channels = RecentChannels::new(world.compiled().devices.len());
+        let recent_activations = RecentActivations::new(&world);
         compiled_regions.insert(
             region,
             RegionRuntime {
@@ -1446,6 +1452,7 @@ fn build_active_session(
                 world,
                 history,
                 recent_channels,
+                recent_activations,
             },
         );
     }

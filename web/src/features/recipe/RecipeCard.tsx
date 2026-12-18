@@ -56,6 +56,7 @@ export function RecipeCard({
       ? recipe.kind.power_generation.power_w
       : null;
   const environment = recipe.environment;
+  const formation = recipe.formation;
   const cycles = formatPerMin(cyclesPerMin(recipe));
   const hasInputs =
     recipe.inputs.length > 0 || recipe.activation_inputs.length > 0;
@@ -110,6 +111,11 @@ export function RecipeCard({
           {environment && (
             <Badge variant="environment">
               环境·{environmentKindLabel(environment.kind)} ×{environment.units}
+            </Badge>
+          )}
+          {formation && (
+            <Badge variant="environment">
+              阵列·{formationPhaseLabel(formation.phase)} ×{formation.units} 单位
             </Badge>
           )}
         </div>

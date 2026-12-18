@@ -20,6 +20,7 @@ pub const RECIPES: &[RecipeDef] = &[
         outputs: &[],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::TreatXirconEffluent,
@@ -36,6 +37,7 @@ pub const RECIPES: &[RecipeDef] = &[
         outputs: &[],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::TreatInertXirconEffluent,
@@ -52,6 +54,7 @@ pub const RECIPES: &[RecipeDef] = &[
         outputs: &[],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::TreatTurbidBrightCupriumGas,
@@ -68,5 +71,6 @@ pub const RECIPES: &[RecipeDef] = &[
         outputs: &[],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
 ];

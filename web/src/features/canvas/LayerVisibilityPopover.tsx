@@ -43,7 +43,7 @@ const LAYER_ROWS: LayerRowDef[] = [
   { key: 'gas', label: '环境气体', icon: Wind, capability: 'gas' },
   {
     key: 'projection',
-    label: '明晦投影',
+    label: '阵列区',
     icon: SunMoon,
     capability: 'projection',
   },

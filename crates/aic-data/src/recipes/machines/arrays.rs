@@ -2,7 +2,7 @@ use crate::buildings::{BuildingId, BuildingMode};
 use crate::common::{GameVersion, ItemAmount};
 use crate::items::ItemId;
 use crate::recipes::{
-    EnvironmentRequirement, FormationPhase, RecipeBuildings, RecipeDef, RecipeId, RecipeKind,
+    FormationPhase, FormationRequirement, RecipeBuildings, RecipeDef, RecipeId, RecipeKind,
     formation_rule,
 };
 use crate::recipes::{RecipeOutcome, RecipeOutput};
@@ -45,9 +45,10 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         activation_inputs: &[],
-        environment: Some(EnvironmentRequirement {
-            kind: FormationPhase::Light.environment_kind(),
-            units: formation_rule(FormationPhase::Light).projection_units_per_layer,
+        environment: None,
+        formation: Some(FormationRequirement {
+            phase: FormationPhase::Light,
+            units: formation_rule(FormationPhase::Light).formation_units_per_layer,
         }),
     },
     RecipeDef {
@@ -83,9 +84,10 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         activation_inputs: &[],
-        environment: Some(EnvironmentRequirement {
-            kind: FormationPhase::Light.environment_kind(),
-            units: 2 * formation_rule(FormationPhase::Light).projection_units_per_layer,
+        environment: None,
+        formation: Some(FormationRequirement {
+            phase: FormationPhase::Light,
+            units: 2 * formation_rule(FormationPhase::Light).formation_units_per_layer,
         }),
     },
     RecipeDef {
@@ -121,9 +123,10 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         activation_inputs: &[],
-        environment: Some(EnvironmentRequirement {
-            kind: FormationPhase::Light.environment_kind(),
-            units: 3 * formation_rule(FormationPhase::Light).projection_units_per_layer,
+        environment: None,
+        formation: Some(FormationRequirement {
+            phase: FormationPhase::Light,
+            units: 3 * formation_rule(FormationPhase::Light).formation_units_per_layer,
         }),
     },
     RecipeDef {
@@ -149,9 +152,10 @@ pub const RECIPES: &[RecipeDef] = &[
             }],
         }],
         activation_inputs: &[],
-        environment: Some(EnvironmentRequirement {
-            kind: FormationPhase::Light.environment_kind(),
-            units: 4 * formation_rule(FormationPhase::Light).projection_units_per_layer,
+        environment: None,
+        formation: Some(FormationRequirement {
+            phase: FormationPhase::Light,
+            units: 4 * formation_rule(FormationPhase::Light).formation_units_per_layer,
         }),
     },
     RecipeDef {
@@ -187,9 +191,10 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         activation_inputs: &[],
-        environment: Some(EnvironmentRequirement {
-            kind: FormationPhase::Dark.environment_kind(),
-            units: formation_rule(FormationPhase::Dark).projection_units_per_layer,
+        environment: None,
+        formation: Some(FormationRequirement {
+            phase: FormationPhase::Dark,
+            units: formation_rule(FormationPhase::Dark).formation_units_per_layer,
         }),
     },
     RecipeDef {
@@ -225,9 +230,10 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         activation_inputs: &[],
-        environment: Some(EnvironmentRequirement {
-            kind: FormationPhase::Dark.environment_kind(),
-            units: 2 * formation_rule(FormationPhase::Dark).projection_units_per_layer,
+        environment: None,
+        formation: Some(FormationRequirement {
+            phase: FormationPhase::Dark,
+            units: 2 * formation_rule(FormationPhase::Dark).formation_units_per_layer,
         }),
     },
     RecipeDef {
@@ -263,9 +269,10 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         activation_inputs: &[],
-        environment: Some(EnvironmentRequirement {
-            kind: FormationPhase::Dark.environment_kind(),
-            units: 3 * formation_rule(FormationPhase::Dark).projection_units_per_layer,
+        environment: None,
+        formation: Some(FormationRequirement {
+            phase: FormationPhase::Dark,
+            units: 3 * formation_rule(FormationPhase::Dark).formation_units_per_layer,
         }),
     },
     RecipeDef {
@@ -291,9 +298,10 @@ pub const RECIPES: &[RecipeDef] = &[
             }],
         }],
         activation_inputs: &[],
-        environment: Some(EnvironmentRequirement {
-            kind: FormationPhase::Dark.environment_kind(),
-            units: 4 * formation_rule(FormationPhase::Dark).projection_units_per_layer,
+        environment: None,
+        formation: Some(FormationRequirement {
+            phase: FormationPhase::Dark,
+            units: 4 * formation_rule(FormationPhase::Dark).formation_units_per_layer,
         }),
     },
     RecipeDef {
@@ -329,9 +337,10 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         activation_inputs: &[],
-        environment: Some(EnvironmentRequirement {
-            kind: FormationPhase::Equilibrium.environment_kind(),
-            units: formation_rule(FormationPhase::Equilibrium).projection_units_per_layer,
+        environment: None,
+        formation: Some(FormationRequirement {
+            phase: FormationPhase::Equilibrium,
+            units: formation_rule(FormationPhase::Equilibrium).formation_units_per_layer,
         }),
     },
     RecipeDef {
@@ -367,9 +376,10 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         activation_inputs: &[],
-        environment: Some(EnvironmentRequirement {
-            kind: FormationPhase::Equilibrium.environment_kind(),
-            units: 2 * formation_rule(FormationPhase::Equilibrium).projection_units_per_layer,
+        environment: None,
+        formation: Some(FormationRequirement {
+            phase: FormationPhase::Equilibrium,
+            units: 2 * formation_rule(FormationPhase::Equilibrium).formation_units_per_layer,
         }),
     },
     RecipeDef {
@@ -405,9 +415,10 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         activation_inputs: &[],
-        environment: Some(EnvironmentRequirement {
-            kind: FormationPhase::Light.environment_kind(),
-            units: formation_rule(FormationPhase::Light).projection_units_per_layer,
+        environment: None,
+        formation: Some(FormationRequirement {
+            phase: FormationPhase::Light,
+            units: formation_rule(FormationPhase::Light).formation_units_per_layer,
         }),
     },
     RecipeDef {
@@ -443,9 +454,10 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         activation_inputs: &[],
-        environment: Some(EnvironmentRequirement {
-            kind: FormationPhase::Light.environment_kind(),
-            units: 2 * formation_rule(FormationPhase::Light).projection_units_per_layer,
+        environment: None,
+        formation: Some(FormationRequirement {
+            phase: FormationPhase::Light,
+            units: 2 * formation_rule(FormationPhase::Light).formation_units_per_layer,
         }),
     },
     RecipeDef {
@@ -481,9 +493,10 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         activation_inputs: &[],
-        environment: Some(EnvironmentRequirement {
-            kind: FormationPhase::Light.environment_kind(),
-            units: 3 * formation_rule(FormationPhase::Light).projection_units_per_layer,
+        environment: None,
+        formation: Some(FormationRequirement {
+            phase: FormationPhase::Light,
+            units: 3 * formation_rule(FormationPhase::Light).formation_units_per_layer,
         }),
     },
     RecipeDef {
@@ -509,9 +522,10 @@ pub const RECIPES: &[RecipeDef] = &[
             }],
         }],
         activation_inputs: &[],
-        environment: Some(EnvironmentRequirement {
-            kind: FormationPhase::Light.environment_kind(),
-            units: 4 * formation_rule(FormationPhase::Light).projection_units_per_layer,
+        environment: None,
+        formation: Some(FormationRequirement {
+            phase: FormationPhase::Light,
+            units: 4 * formation_rule(FormationPhase::Light).formation_units_per_layer,
         }),
     },
     RecipeDef {
@@ -547,9 +561,10 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         activation_inputs: &[],
-        environment: Some(EnvironmentRequirement {
-            kind: FormationPhase::Dark.environment_kind(),
-            units: formation_rule(FormationPhase::Dark).projection_units_per_layer,
+        environment: None,
+        formation: Some(FormationRequirement {
+            phase: FormationPhase::Dark,
+            units: formation_rule(FormationPhase::Dark).formation_units_per_layer,
         }),
     },
     RecipeDef {
@@ -585,9 +600,10 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         activation_inputs: &[],
-        environment: Some(EnvironmentRequirement {
-            kind: FormationPhase::Dark.environment_kind(),
-            units: 2 * formation_rule(FormationPhase::Dark).projection_units_per_layer,
+        environment: None,
+        formation: Some(FormationRequirement {
+            phase: FormationPhase::Dark,
+            units: 2 * formation_rule(FormationPhase::Dark).formation_units_per_layer,
         }),
     },
     RecipeDef {
@@ -623,9 +639,10 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         activation_inputs: &[],
-        environment: Some(EnvironmentRequirement {
-            kind: FormationPhase::Dark.environment_kind(),
-            units: 3 * formation_rule(FormationPhase::Dark).projection_units_per_layer,
+        environment: None,
+        formation: Some(FormationRequirement {
+            phase: FormationPhase::Dark,
+            units: 3 * formation_rule(FormationPhase::Dark).formation_units_per_layer,
         }),
     },
     RecipeDef {
@@ -651,9 +668,10 @@ pub const RECIPES: &[RecipeDef] = &[
             }],
         }],
         activation_inputs: &[],
-        environment: Some(EnvironmentRequirement {
-            kind: FormationPhase::Dark.environment_kind(),
-            units: 4 * formation_rule(FormationPhase::Dark).projection_units_per_layer,
+        environment: None,
+        formation: Some(FormationRequirement {
+            phase: FormationPhase::Dark,
+            units: 4 * formation_rule(FormationPhase::Dark).formation_units_per_layer,
         }),
     },
     RecipeDef {
@@ -689,9 +707,10 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         activation_inputs: &[],
-        environment: Some(EnvironmentRequirement {
-            kind: FormationPhase::Equilibrium.environment_kind(),
-            units: formation_rule(FormationPhase::Equilibrium).projection_units_per_layer,
+        environment: None,
+        formation: Some(FormationRequirement {
+            phase: FormationPhase::Equilibrium,
+            units: formation_rule(FormationPhase::Equilibrium).formation_units_per_layer,
         }),
     },
     RecipeDef {
@@ -727,9 +746,10 @@ pub const RECIPES: &[RecipeDef] = &[
             },
         ],
         activation_inputs: &[],
-        environment: Some(EnvironmentRequirement {
-            kind: FormationPhase::Equilibrium.environment_kind(),
-            units: 2 * formation_rule(FormationPhase::Equilibrium).projection_units_per_layer,
+        environment: None,
+        formation: Some(FormationRequirement {
+            phase: FormationPhase::Equilibrium,
+            units: 2 * formation_rule(FormationPhase::Equilibrium).formation_units_per_layer,
         }),
     },
 ];

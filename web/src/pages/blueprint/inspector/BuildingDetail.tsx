@@ -108,7 +108,7 @@ export function BuildingDetail({
   }
   if (b.placement.projections && b.placement.projections.length > 0) {
     specEntries.push({
-      label: '投影相位',
+      label: '阵列相位',
       value: b.placement.projections.map((p) => (p === 'light' ? '明' : '晦')).join(' / '),
     });
   }

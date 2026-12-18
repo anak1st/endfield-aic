@@ -25,6 +25,7 @@ pub const RECIPES: &[RecipeDef] = &[
         outputs: &[],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::BurnLcValleyBattery,
@@ -43,6 +44,7 @@ pub const RECIPES: &[RecipeDef] = &[
         outputs: &[],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::BurnScValleyBattery,
@@ -61,6 +63,7 @@ pub const RECIPES: &[RecipeDef] = &[
         outputs: &[],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::BurnHcValleyBattery,
@@ -79,6 +82,7 @@ pub const RECIPES: &[RecipeDef] = &[
         outputs: &[],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::BurnLcWulingBattery,
@@ -97,6 +101,7 @@ pub const RECIPES: &[RecipeDef] = &[
         outputs: &[],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::BurnScWulingBattery,
@@ -115,6 +120,7 @@ pub const RECIPES: &[RecipeDef] = &[
         outputs: &[],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::BurnHcWulingBattery,
@@ -133,5 +139,6 @@ pub const RECIPES: &[RecipeDef] = &[
         outputs: &[],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
 ];

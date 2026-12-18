@@ -399,8 +399,10 @@ pub enum BuildingRole {
         /// 单燃料槽最大堆叠数。
         slot_cap: u32,
     },
-    /// 区域环境发射器；可提供的环境、覆盖台数与维持配方统一见环境域能力表。
+    /// 气体环境发射器；可提供的气体环境、覆盖台数与维持配方见气体环境能力表。
     EnvironmentEmitter,
+    /// 明晦炉等阵列来源设备；阵列区、相位与维持配方见阵列能力表。
+    FormationEmitter,
     /// 共享总仓接口。
     Warehouse(WarehouseRole),
     /// 流体/气体暗管端点。

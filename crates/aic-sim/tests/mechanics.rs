@@ -885,7 +885,7 @@ fn tank_and_conduit_save_roundtrip_preserves_matter_and_conduit_cap() {
                 channels: Vec::new(),
                 active_ticks: 0,
                 activation_channels: Vec::new(),
-                active_emission: None,
+                active_gas: None,
                 out_cursor: 0,
                 port_cooldowns: Vec::new(),
             },
@@ -902,7 +902,7 @@ fn tank_and_conduit_save_roundtrip_preserves_matter_and_conduit_cap() {
                 channels: Vec::new(),
                 active_ticks: 0,
                 activation_channels: Vec::new(),
-                active_emission: None,
+                active_gas: None,
                 out_cursor: 0,
                 port_cooldowns: Vec::new(),
             },
@@ -925,7 +925,7 @@ fn tank_and_conduit_save_roundtrip_preserves_matter_and_conduit_cap() {
                 channels: Vec::new(),
                 active_ticks: 0,
                 activation_channels: Vec::new(),
-                active_emission: None,
+                active_gas: None,
                 out_cursor: 0,
                 port_cooldowns: Vec::new(),
             },
@@ -1083,7 +1083,7 @@ fn blackout_termination_does_not_grant_resources_and_disabled_thermal_yields_zer
                 }],
                 active_ticks: 0,
                 activation_channels: Vec::new(),
-                active_emission: None,
+                active_gas: None,
                 out_cursor: 0,
                 port_cooldowns: Vec::new(),
             }],
@@ -1162,7 +1162,7 @@ fn conduit_transfer_does_not_drop_items_when_outlet_slots_full() {
                     channels: Vec::new(),
                     active_ticks: 0,
                     activation_channels: Vec::new(),
-                    active_emission: None,
+                    active_gas: None,
                     out_cursor: 0,
                     port_cooldowns: Vec::new(),
                 },
@@ -1179,7 +1179,7 @@ fn conduit_transfer_does_not_drop_items_when_outlet_slots_full() {
                     channels: Vec::new(),
                     active_ticks: 0,
                     activation_channels: Vec::new(),
-                    active_emission: None,
+                    active_gas: None,
                     out_cursor: 0,
                     port_cooldowns: Vec::new(),
                 },
@@ -1532,20 +1532,16 @@ fn environment_emitter_locks_active_gas_until_channels_expire() {
     // 第 1 拍消耗预装惰气激活，持续 20 拍（10s）；激活期间即便管口有酸气也不能覆写环境类型
     world.step();
     assert_eq!(
-        world.device_states()[emitter_idx].active_emission,
-        Some(aic_data::EnvironmentEmission::Gas(
-            aic_data::GasKind::InertGas
-        )),
+        world.device_states()[emitter_idx].active_gas,
+        Some(aic_data::GasKind::InertGas),
         "惰气首拍激活后应维持惰气环境"
     );
 
     for _ in 0..18 {
         world.step();
         assert_eq!(
-            world.device_states()[emitter_idx].active_emission,
-            Some(aic_data::EnvironmentEmission::Gas(
-                aic_data::GasKind::InertGas
-            )),
+            world.device_states()[emitter_idx].active_gas,
+            Some(aic_data::GasKind::InertGas),
             "惰气通道尚未到期前不得被酸气覆盖或混入"
         );
     }
@@ -1555,10 +1551,8 @@ fn environment_emitter_locks_active_gas_until_channels_expire() {
         world.step();
     }
     assert_eq!(
-        world.device_states()[emitter_idx].active_emission,
-        Some(aic_data::EnvironmentEmission::Gas(
-            aic_data::GasKind::AcidGas
-        )),
+        world.device_states()[emitter_idx].active_gas,
+        Some(aic_data::GasKind::AcidGas),
         "惰气通道耗尽后应正常切换为酸气环境"
     );
 }

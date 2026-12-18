@@ -36,6 +36,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::ForgeHeavyXiranite,
@@ -65,6 +66,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::XiraniteFromCarbon,
@@ -97,5 +99,6 @@ pub const RECIPES: &[RecipeDef] = &[
             kind: EnvironmentKind::InertGas,
             units: 1,
         }),
+        formation: None,
     },
 ];

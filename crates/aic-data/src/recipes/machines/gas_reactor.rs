@@ -59,6 +59,7 @@ pub const RECIPES: &[RecipeDef] = &[
             kind: EnvironmentKind::AcidGas,
             units: 1,
         }),
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::ReactBrightCupriumGas,
@@ -81,5 +82,6 @@ pub const RECIPES: &[RecipeDef] = &[
         outputs: BRIGHT_CUPRIUM_GAS_OUTCOMES,
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
 ];

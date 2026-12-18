@@ -10,7 +10,7 @@ import {
   formationPhaseLabel,
   formationPhaseOf,
   formatChance,
-  recipeEnvironmentEmissionLabel,
+  recipeMaintenanceLabel,
   recipeKindKey,
   recipeKindLabel,
   recipeOutcomeChance,
@@ -111,7 +111,7 @@ export function RecipeCardGrid({
         const active = selectedId === recipe.id;
         const phase = formationPhaseOf(recipe);
         const powerW = recipePowerW(recipe);
-        const emissionLabel = recipeEnvironmentEmissionLabel(recipe);
+        const emissionLabel = recipeMaintenanceLabel(recipe);
         const hasInputs =
           recipe.inputs.length > 0 || recipe.activation_inputs.length > 0;
         const cycles = formatPerMin(cyclesPerMin(recipe));

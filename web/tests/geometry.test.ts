@@ -220,3 +220,41 @@ describe('基地展开', () => {
     expect(layout.errorCells.size).toBe(0);
   });
 });
+
+describe('阵列虚拟设备', () => {
+  const forge = makeBuilding('forge_of_luminance', {
+    name: '明晦炉',
+    width: 5,
+    height: 5,
+    role: 'formation_emitter',
+    ranges: [
+      {
+        rect: { x: 0, y: 9, width: 5, height: 5 },
+        match_rule: 'belt_cells',
+        effect: { luminance_projection: { slot: 0 } },
+      },
+    ],
+  });
+  const map = new Map([['forge_of_luminance', forge]]);
+
+  it('相位缺省为明，关闭的明晦炉仍生成 5×5 阵列区与理论层数', () => {
+    const layout = resolveBaseLayout(
+      makeBase(16, 16),
+      {
+        buildings: [
+          { kind: 'forge_of_luminance', pos: [1, 1], disabled: true },
+        ],
+      },
+      map,
+    );
+    expect(layout.formations).toHaveLength(1);
+    const formation = layout.formations[0];
+    expect(formation.rect).toEqual({ x: 1, y: 10, width: 5, height: 5 });
+    expect(formation.theoreticalPhase).toBe('light');
+    expect(formation.theoreticalLayers).toBe(1);
+    expect(layout.formationAt[10 * 16 + 1]).toBe(0);
+    expect(layout.formationAt[14 * 16 + 5]).toBe(0);
+    expect(layout.formationAt[9 * 16 + 1]).toBe(-1);
+    expect(layout.formationAt[10 * 16 + 6]).toBe(-1);
+  });
+});

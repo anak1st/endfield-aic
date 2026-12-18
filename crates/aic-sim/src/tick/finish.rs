@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use aic_data::{CATALOG, FormationPhase, ProjectionKind, RecipeDef, RecipeId, formation_rule};
+use aic_data::{CATALOG, RecipeDef, RecipeId, formation_rule};
 
-use crate::compiler::{DeviceBehavior, emission_matches_requirement};
+use crate::compiler::DeviceBehavior;
 use crate::ledger::{LedgerEvent, Meter};
 use crate::world::{ACTIVATION_MAX_CHANNELS, ActiveChannel, ItemBuffer, SimWorld, TICKS_PER_SEC};
 
@@ -28,12 +28,12 @@ fn renew_activations(world: &mut SimWorld, meter: Meter) {
                 ..
             } => {
                 while world.devices[dev_idx].activation_channels.len() < ACTIVATION_MAX_CHANNELS {
-                    let current_emission = world.devices[dev_idx].active_emission;
+                    let current_gas = world.devices[dev_idx].active_gas;
                     let chosen = maintenance_recipes.iter().copied().find(|&rid| {
                         let recipe = CATALOG.recipe(rid);
-                        let emission_ok = current_emission.is_none()
-                            || recipe.kind.emitted_environment() == current_emission;
-                        emission_ok && has_all_inputs(&world.devices[dev_idx].activation, recipe)
+                        let gas_ok =
+                            current_gas.is_none_or(|gas| recipe.kind.emitted_gas() == Some(gas));
+                        gas_ok && has_all_inputs(&world.devices[dev_idx].activation, recipe)
                     });
                     let Some(rid) = chosen else {
                         break;
@@ -42,6 +42,7 @@ fn renew_activations(world: &mut SimWorld, meter: Meter) {
                     for i in recipe.inputs {
                         let amt = i.amount.round() as u32;
                         world.devices[dev_idx].activation.remove(i.item, amt);
+                        world.devices[dev_idx].activation_consumed_total += u64::from(amt);
                         meter.record(
                             &mut world.metrics,
                             LedgerEvent::Consumed {
@@ -54,7 +55,38 @@ fn renew_activations(world: &mut SimWorld, meter: Meter) {
                         .round()
                         .max(1.0) as u32;
                     world.devices[dev_idx].activation_channels.push(ticks);
-                    world.devices[dev_idx].active_emission = recipe.kind.emitted_environment();
+                    world.devices[dev_idx].active_gas = recipe.kind.emitted_gas();
+                }
+            }
+            DeviceBehavior::FormationEmitter {
+                maintenance_recipes,
+                ..
+            } => {
+                while world.devices[dev_idx].activation_channels.len() < ACTIVATION_MAX_CHANNELS {
+                    let chosen = maintenance_recipes.iter().copied().find(|&rid| {
+                        let recipe = CATALOG.recipe(rid);
+                        has_all_inputs(&world.devices[dev_idx].activation, recipe)
+                    });
+                    let Some(rid) = chosen else {
+                        break;
+                    };
+                    let recipe = CATALOG.recipe(rid);
+                    for i in recipe.inputs {
+                        let amt = i.amount.round() as u32;
+                        world.devices[dev_idx].activation.remove(i.item, amt);
+                        world.devices[dev_idx].activation_consumed_total += u64::from(amt);
+                        meter.record(
+                            &mut world.metrics,
+                            LedgerEvent::Consumed {
+                                item: i.item,
+                                count: u64::from(amt),
+                            },
+                        );
+                    }
+                    let ticks = (recipe.duration_secs * TICKS_PER_SEC as f64)
+                        .round()
+                        .max(1.0) as u32;
+                    world.devices[dev_idx].activation_channels.push(ticks);
                 }
             }
             DeviceBehavior::Machine {
@@ -67,6 +99,7 @@ fn renew_activations(world: &mut SimWorld, meter: Meter) {
                         break;
                     }
                     world.devices[dev_idx].activation_channels.push(ticks);
+                    world.devices[dev_idx].activation_consumed_total += 1;
                     meter.record(
                         &mut world.metrics,
                         LedgerEvent::Consumed {
@@ -167,9 +200,7 @@ fn environment_satisfied(
     covering_emitters.iter().any(|&d| {
         world.device_can_operate(d)
             && world.devices[d].is_activated()
-            && world.devices[d]
-                .active_emission
-                .is_some_and(|em| emission_matches_requirement(em, env.kind))
+            && world.devices[d].active_gas == Some(env.kind.into())
     })
 }
 
@@ -280,10 +311,10 @@ fn settle_stash(world: &mut SimWorld, meter: Meter) {
 fn settle_formation(world: &mut SimWorld, meter: Meter) {
     let compiled = world.compiled.clone();
     for zone in &compiled.formations {
-        let (light_layers, dark_layers) = active_projection_layers(world, &zone.contributors);
-        let Some((phase, layers)) = formation_phase_and_layers(light_layers, dark_layers) else {
+        let Some(state) = crate::formation::active_layers(world, zone).phase_state() else {
             continue;
         };
+        let (phase, layers) = (state.phase, state.layers);
         let rule = formation_rule(phase);
         let period_ticks = u64::from(rule.period_secs) * TICKS_PER_SEC;
         if period_ticks == 0 || world.tick % period_ticks != period_ticks - 1 {
@@ -322,49 +353,17 @@ fn settle_formation(world: &mut SimWorld, meter: Meter) {
     }
 }
 
-/// 统计一个投影区当前处于激活状态的明、晦层数。
-fn active_projection_layers(
-    world: &SimWorld,
-    contributors: &[(usize, ProjectionKind)],
-) -> (usize, usize) {
-    let mut light_layers = 0usize;
-    let mut dark_layers = 0usize;
-    for &(forge_idx, proj) in contributors {
-        if world.device_can_operate(forge_idx) && world.devices[forge_idx].is_activated() {
-            match proj {
-                ProjectionKind::Light => light_layers += 1,
-                ProjectionKind::Dark => dark_layers += 1,
-            }
-        }
-    }
-    (light_layers, dark_layers)
-}
-
-/// 按明晦层数确定生效相位与有效叠层数；明晦并存时取两者较小值作为衡相位层数。
-fn formation_phase_and_layers(
-    light_layers: usize,
-    dark_layers: usize,
-) -> Option<(FormationPhase, usize)> {
-    match (light_layers > 0, dark_layers > 0) {
-        (false, false) => None,
-        (true, true) => Some((FormationPhase::Equilibrium, light_layers.min(dark_layers))),
-        (true, false) => Some((FormationPhase::Light, light_layers)),
-        (false, true) => Some((FormationPhase::Dark, dark_layers)),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
     use std::sync::Arc;
 
     use aic_data::{
-        BuildingId, CATALOG, Direction, EnvironmentEmission, FormationPhase, ItemId,
-        ProjectionKind, RegionId,
+        BuildingId, CATALOG, Direction, FormationPhase, ItemId, ProjectionKind, RegionId,
     };
 
-    use super::formation_phase_and_layers;
     use crate::factory::BuildingPlacement;
+    use crate::formation::{FormationLayers, FormationPhaseState};
     use crate::{BaseFactory, PathSegment, PowerMode, SimOptions, SimWorld, region_compile};
 
     fn forge_at(pos: [u16; 2]) -> BuildingPlacement {
@@ -424,7 +423,6 @@ mod tests {
             .position(|device| device.kind == BuildingId::ForgeOfLuminance)
             .expect("应存在单侧明晦炉");
         world.devices[forge].activation_channels = vec![20];
-        world.devices[forge].active_emission = Some(EnvironmentEmission::LuminanceProjection);
         world
     }
 
@@ -470,17 +468,93 @@ mod tests {
         );
     }
 
+    fn compile_forge_world(forge: BuildingPlacement) -> SimWorld {
+        let base = CATALOG
+            .base(RegionId::Wuling, "city")
+            .expect("武陵城基地应存在");
+        let factory = BaseFactory {
+            buildings: vec![forge],
+            ..BaseFactory::default()
+        };
+        let compiled =
+            region_compile(RegionId::Wuling, &[(base, &factory)]).expect("阵列布局应能编译");
+        SimWorld::new(
+            Arc::new(compiled),
+            SimOptions {
+                power_mode: PowerMode::Infinite,
+                stop_on_blackout: false,
+                ..SimOptions::default()
+            },
+        )
+    }
+
+    #[test]
+    fn formation_shape_always_exists_and_theory_ignores_forge_switch() {
+        let mut disabled = forge_at([2, 2]);
+        disabled.disabled = true;
+        disabled.projections.clear();
+        let world = compile_forge_world(disabled);
+        let zone = world
+            .compiled()
+            .formations
+            .first()
+            .expect("关闭的明晦炉仍应产生阵列区")
+            .clone();
+        assert_eq!(
+            zone.contributors[0].1,
+            ProjectionKind::Light,
+            "未配置相位时应缺省为明"
+        );
+        assert_eq!(
+            crate::formation::theoretical_layers(&zone),
+            crate::formation::FormationLayers { light: 1, dark: 0 },
+            "理论层数只按已放置来源计算，不受炉子关闭影响"
+        );
+        assert_eq!(
+            crate::formation::active_layers(&world, &zone),
+            crate::formation::FormationLayers::default(),
+            "关闭的炉子不贡献实际层数"
+        );
+
+        let enabled_world = compile_forge_world(forge_at([2, 2]));
+        let enabled_zone = enabled_world.compiled().formations[0].clone();
+        assert_eq!(
+            crate::formation::active_layers(&enabled_world, &enabled_zone),
+            crate::formation::FormationLayers::default(),
+            "未激活的明晦炉不贡献实际层数"
+        );
+        let mut enabled_world = enabled_world;
+        let forge_idx = enabled_world
+            .compiled()
+            .devices
+            .iter()
+            .position(|device| device.kind == BuildingId::ForgeOfLuminance)
+            .expect("应存在明晦炉设备");
+        enabled_world.devices[forge_idx].activation_channels = vec![20];
+        assert_eq!(
+            crate::formation::active_layers(&enabled_world, &enabled_zone),
+            crate::formation::FormationLayers { light: 1, dark: 0 },
+            "实际层数只按已激活来源计算"
+        );
+    }
+
     #[test]
     fn formation_phase_pairs_min_layers_as_equilibrium() {
         assert_eq!(
-            formation_phase_and_layers(1, 2),
-            Some((FormationPhase::Equilibrium, 1)),
+            FormationLayers { light: 1, dark: 2 }.phase_state(),
+            Some(FormationPhaseState {
+                phase: FormationPhase::Equilibrium,
+                layers: 1,
+            }),
             "1 层明 + 2 层晦应按衡 1 层结算"
         );
         assert_eq!(
-            formation_phase_and_layers(0, 3),
-            Some((FormationPhase::Dark, 3))
+            FormationLayers { light: 0, dark: 3 }.phase_state(),
+            Some(FormationPhaseState {
+                phase: FormationPhase::Dark,
+                layers: 3,
+            })
         );
-        assert_eq!(formation_phase_and_layers(0, 0), None);
+        assert_eq!(FormationLayers { light: 0, dark: 0 }.phase_state(), None);
     }
 }

@@ -9,6 +9,7 @@
 pub mod compiler;
 pub mod error;
 pub mod factory;
+pub mod formation;
 mod ledger;
 pub mod metrics;
 pub mod save;
@@ -23,6 +24,7 @@ pub use factory::{
     BaseFactory, BaseGrid, BuildingPlacement, GridBuilding, GroundCell, IssueCode, IssueSeverity,
     PathSegment, PipeCell, ValidationIssue, ValidationReport, factory_inspect, factory_validate,
 };
+pub use formation::{FormationLayers, FormationPhaseState, active_layers, theoretical_layers};
 pub use metrics::{BaseSummary, ItemFlowStat, MachineUtilization, SimReport};
 pub use save::{
     ActiveChannelSnapshot, CellSnapshot, DeviceSnapshot, NodeSnapshot, QuotaSnapshot, RegionSave,

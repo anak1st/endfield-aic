@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 
 use aic_data::{
-    BELT_CAPACITY_PER_MIN, BuildingId, CATALOG, EnvironmentKind, FORMATION_BELTS_PER_ZONE, ItemId,
+    BELT_CAPACITY_PER_MIN, BuildingId, CATALOG, FORMATION_BELTS_PER_ZONE, FormationPhase, ItemId,
     RecipeId, RecipeKind,
 };
 use serde::{Deserialize, Serialize};
@@ -43,10 +43,10 @@ pub struct FormationLaneSummary {
     pub building: BuildingId,
     /// 阵列中文名。
     pub building_name: String,
-    /// 阵列提供的环境需求类别。
-    pub environment_kind: EnvironmentKind,
-    /// 每片阵列区所需投影单位数。
-    pub projection_units_per_zone: u32,
+    /// 阵列合成相位。
+    pub formation_phase: FormationPhase,
+    /// 每片阵列区所需阵列单位数。
+    pub formation_units_per_zone: u32,
     /// 该阵列上按物品拆分的过带明细。
     pub items: Vec<FormationItemLane>,
     /// 净产出速率合计（个/分钟）。
@@ -61,14 +61,14 @@ pub struct FormationLaneSummary {
     pub discrete_belts: u32,
     /// 按一片 `5×5` 阵列区五条满带折算的理论最少阵列区数。
     pub min_zones: u32,
-    /// 该类阵列所需的总投影片数。
-    pub projections: u32,
+    /// 该类阵列所需的总阵列单位数。
+    pub formation_units: u32,
 }
 
 struct LaneAccumulator {
     items: Vec<FormationItemLane>,
-    environment_kind: EnvironmentKind,
-    projection_units_per_zone: u32,
+    formation_phase: FormationPhase,
+    formation_units_per_zone: u32,
     net_output_per_min: f64,
     gross_belt_rate_per_min: f64,
     exact_cells: f64,
@@ -88,7 +88,7 @@ pub(crate) fn build_formation_lanes(
         if !matches!(recipe.kind, RecipeKind::Formation { .. }) {
             continue;
         }
-        let Some(environment) = recipe.environment else {
+        let Some(requirement) = recipe.formation else {
             continue;
         };
         let input_item = recipe
@@ -112,17 +112,17 @@ pub(crate) fn build_formation_lanes(
             .entry(building)
             .or_insert_with(|| LaneAccumulator {
                 items: Vec::new(),
-                environment_kind: environment.kind,
-                projection_units_per_zone: u32::from(environment.units),
+                formation_phase: requirement.phase,
+                formation_units_per_zone: u32::from(requirement.units),
                 net_output_per_min: 0.0,
                 gross_belt_rate_per_min: 0.0,
                 exact_cells: 0.0,
                 discrete_belts: 0,
             });
-        debug_assert_eq!(accumulator.environment_kind, environment.kind);
+        debug_assert_eq!(accumulator.formation_phase, requirement.phase);
         debug_assert_eq!(
-            accumulator.projection_units_per_zone,
-            u32::from(environment.units)
+            accumulator.formation_units_per_zone,
+            u32::from(requirement.units)
         );
         accumulator.items.push(FormationItemLane {
             input_item,
@@ -153,8 +153,8 @@ pub(crate) fn build_formation_lanes(
             FormationLaneSummary {
                 building,
                 building_name: CATALOG.building(building).name.to_string(),
-                environment_kind: accumulator.environment_kind,
-                projection_units_per_zone: accumulator.projection_units_per_zone,
+                formation_phase: accumulator.formation_phase,
+                formation_units_per_zone: accumulator.formation_units_per_zone,
                 items: accumulator.items,
                 net_output_per_min: accumulator.net_output_per_min,
                 gross_belt_rate_per_min: accumulator.gross_belt_rate_per_min,
@@ -162,7 +162,7 @@ pub(crate) fn build_formation_lanes(
                 continuous_belts: accumulator.gross_belt_rate_per_min / BELT_CAPACITY_PER_MIN,
                 discrete_belts: accumulator.discrete_belts,
                 min_zones,
-                projections: min_zones * accumulator.projection_units_per_zone,
+                formation_units: min_zones * accumulator.formation_units_per_zone,
             }
         })
         .collect()
@@ -172,7 +172,7 @@ pub(crate) fn build_formation_lanes(
 mod tests {
     use super::build_formation_lanes;
     use aic_data::{
-        CATALOG, EnvironmentKind, FORMATION_BELTS_PER_ZONE, FORMATION_CELLS_PER_ZONE, RecipeId,
+        CATALOG, FORMATION_BELTS_PER_ZONE, FORMATION_CELLS_PER_ZONE, FormationPhase, RecipeId,
     };
     use std::collections::BTreeMap;
 
@@ -191,8 +191,8 @@ mod tests {
         assert_eq!(lane.continuous_belts, 5.0);
         assert_eq!(lane.discrete_belts, 5);
         assert_eq!(lane.min_zones, 1);
-        assert_eq!(lane.projection_units_per_zone, 1);
-        assert_eq!(lane.projections, 1);
+        assert_eq!(lane.formation_units_per_zone, 1);
+        assert_eq!(lane.formation_units, 1);
     }
 
     #[test]
@@ -226,10 +226,10 @@ mod tests {
     fn equilibrium_zone_requires_both_projection_sides() {
         let result = lanes(&[(RecipeId::FormEquiraniteT2, 25.0)]);
         let lane = &result[0];
-        assert_eq!(lane.environment_kind, EnvironmentKind::DualProjection);
+        assert_eq!(lane.formation_phase, FormationPhase::Equilibrium);
         assert_eq!(lane.min_zones, 1);
-        assert_eq!(lane.projection_units_per_zone, 4);
-        assert_eq!(lane.projections, 4);
+        assert_eq!(lane.formation_units_per_zone, 4);
+        assert_eq!(lane.formation_units, 4);
         assert_eq!(CATALOG.item(lane.items[0].input_item).name, "息壤");
     }
 }

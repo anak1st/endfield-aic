@@ -7,7 +7,7 @@ use aic_data::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::environment::EnvironmentAllocation;
+use crate::environment::{EnvironmentAllocation, FormationAllocation};
 pub use crate::formation::{FormationItemLane, FormationLaneSummary};
 use crate::graph::{DependencyGraph, TreeNode};
 use crate::request::{EffectiveRules, PlanTarget};
@@ -184,14 +184,16 @@ pub struct PlanResult {
     pub items: Vec<ItemFlowSummary>,
     /// 真实建造设备清单。
     pub bom: Vec<BuildingBomEntry>,
-    /// 明晦阵列直穿过带与投影理论下限汇总。
+    /// 明晦阵列直穿过带与阵列单位理论下限汇总。
     pub formation_lanes: Vec<FormationLaneSummary>,
     /// 源头自然资源消耗与地区上限占比。
     pub resources: Vec<ResourceUsage>,
     /// 未被内部消纳的净副产物盈余清单。
     pub byproducts: Vec<ByproductSurplus>,
-    /// 环境发射设备汇总。
+    /// 气体环境发射设备汇总。
     pub environment: Vec<EnvironmentAllocation>,
+    /// 阵列相位来源设备汇总。
+    pub formation_allocations: Vec<FormationAllocation>,
     /// 电网耗电汇总。
     pub power: PowerSummary,
     /// 诊断告警与关键路径说明。
@@ -225,7 +227,7 @@ pub(crate) fn build_report(
             continue;
         }
         let r = CATALOG.recipe(rid);
-        let b = if r.kind.is_environment_maintenance() {
+        let b = if r.kind.is_environment_maintenance() || r.kind.is_formation_maintenance() {
             solved
                 .auxiliary
                 .maintenance_emitter(rid)
@@ -471,7 +473,21 @@ pub(crate) fn build_report(
         warnings.push(PlanWarning {
             level: WarningLevel::Warn,
             message: format!(
-                "环境设备「{}」（{}）需 {} 台，受地区上限 {} 台限制仅分配 {} 台，环境覆盖存在 {} 台缺口",
+                "气体环境设备「{}」（{}）需 {} 台，受地区上限 {} 台限制仅分配 {} 台，环境覆盖存在 {} 台缺口",
+                CATALOG.building(sf.emitter).name,
+                sf.label,
+                sf.required_count,
+                sf.limit,
+                sf.allocated_count,
+                sf.required_count.saturating_sub(sf.allocated_count)
+            ),
+        });
+    }
+    for sf in &solved.auxiliary.formation_shortfalls {
+        warnings.push(PlanWarning {
+            level: WarningLevel::Warn,
+            message: format!(
+                "阵列来源设备「{}」（{}）需 {} 台，受地区上限 {} 台限制仅分配 {} 台，阵列来源存在 {} 台缺口",
                 CATALOG.building(sf.emitter).name,
                 sf.label,
                 sf.required_count,
@@ -539,6 +555,7 @@ pub(crate) fn build_report(
         resources,
         byproducts,
         environment: solved.auxiliary.environment_allocations.clone(),
+        formation_allocations: solved.auxiliary.formation_allocations.clone(),
         power,
         warnings,
     }

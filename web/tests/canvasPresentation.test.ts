@@ -17,6 +17,7 @@ function candidateLayout(overrides: {
   belt?: Int32Array;
   pipeFit?: Int32Array;
   pipeSeg?: Int32Array;
+  formation?: Int32Array;
 }): ResolvedBaseLayout {
   const empty = () => Int32Array.of(-1);
   return {
@@ -26,6 +27,7 @@ function candidateLayout(overrides: {
     groundBeltAt: overrides.belt ?? empty(),
     pipeFittingAt: overrides.pipeFit ?? empty(),
     pipeSegmentAt: overrides.pipeSeg ?? empty(),
+    formationAt: overrides.formation ?? empty(),
   } as unknown as ResolvedBaseLayout;
 }
 
@@ -70,6 +72,29 @@ describe('同格多对象命中测试', () => {
       { type: 'building', index: 2 },
     ]);
     expect(hitTestCandidates(layout, layers, -1, 0)).toEqual([]);
+  });
+
+  it('阵列为可见图层时与传送带同格列出候选，隐藏阵列区图层时不参与命中', () => {
+    const layout = candidateLayout({
+      belt: cellLayer(4),
+      formation: cellLayer(1),
+    });
+    const layers = {
+      ground: true,
+      pipe: false,
+      ports: false,
+      power: false,
+      gas: true,
+      projection: true,
+      pipeFocus: false,
+    };
+    expect(hitTestCandidates(layout, layers, 0, 0)).toEqual([
+      { type: 'belt', index: 4 },
+      { type: 'formation', index: 1 },
+    ]);
+    expect(
+      hitTestCandidates(layout, { ...layers, projection: false }, 0, 0),
+    ).toEqual([{ type: 'belt', index: 4 }]);
   });
 });
 

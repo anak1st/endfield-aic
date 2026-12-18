@@ -130,7 +130,7 @@ export function computeDefaultTreeViewport(
 export function candidateRecipesForItem(itemId: string): RecipeDef[] {
   const raw = RECIPE_INDEX.producing.get(itemId) ?? [];
   const filtered = raw.filter((r) => {
-    if (r.kind === 'disposal') return false;
+    if (r.kind === 'disposal' || r.kind === 'formation_maintenance') return false;
     if (
       typeof r.kind === 'object' &&
       ('power_generation' in r.kind || 'environment_maintenance' in r.kind)

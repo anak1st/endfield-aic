@@ -6,11 +6,11 @@
 use std::collections::HashSet;
 
 use crate::{
-    BuildingId, BuildingRole, CATALOG, ENVIRONMENT_DOMAINS, EnvironmentEmission, EnvironmentKind,
-    FORMATION_BELTS_PER_ZONE, FORMATION_CELLS_PER_BELT, FORMATION_CELLS_PER_ZONE, FORMATION_RULES,
-    FORMATION_ZONE_SIDE, FormationPhase, GasKind, HeightRange, ItemId, PortFlow, RecipeBuildings,
-    RecipeId, RecipeKind, RegionId, WarehouseBusSpec, buildings, environment_domain,
-    formation_rule, recipes,
+    BuildingId, BuildingRole, CATALOG, ENVIRONMENT_DOMAINS, EnvironmentKind,
+    FORMATION_BELTS_PER_ZONE, FORMATION_CELLS_PER_BELT, FORMATION_CELLS_PER_ZONE,
+    FORMATION_DOMAINS, FORMATION_RULES, FORMATION_ZONE_SIDE, FormationPhase, GasKind, HeightRange,
+    ItemId, PortFlow, RecipeBuildings, RecipeId, RecipeKind, RegionId, WarehouseBusSpec, buildings,
+    environment_domain, formation_domain, formation_rule, recipes,
 };
 
 /// 校验所有 ItemId 枚举项与 ITEM_GROUPS 表一一对应且无重复。
@@ -173,9 +173,9 @@ fn gas_disperser_covers_four_gas_environments() {
         let recipe = CATALOG.recipe(recipe_id);
         assert!(recipe.buildings.contains(&BuildingId::GasDispersingUnit));
         assert_eq!(
-            recipe.kind.emitted_environment(),
-            Some(EnvironmentEmission::Gas(kind)),
-            "配方 {:?} 应发射对应环境",
+            recipe.kind.emitted_gas(),
+            Some(kind),
+            "配方 {:?} 应发射对应气体环境",
             recipe_id
         );
         assert_eq!(
@@ -268,7 +268,7 @@ fn formation_rules_cover_all_phases_and_valid_solids() {
     }
     assert_eq!(FORMATION_RULES.len(), 3);
     for rule in FORMATION_RULES {
-        assert!(rule.projection_units_per_layer > 0);
+        assert!(rule.formation_units_per_layer > 0);
     }
     assert_eq!(FORMATION_ZONE_SIDE, 5);
     assert_eq!(FORMATION_BELTS_PER_ZONE, 5);
@@ -283,8 +283,8 @@ fn formation_rules_cover_all_phases_and_valid_solids() {
             continue;
         };
         let rule = formation_rule(phase);
-        let tier = usize::from(recipe.environment.expect("阵列配方应声明环境需求").units)
-            / usize::from(rule.projection_units_per_layer);
+        let tier = usize::from(recipe.formation.expect("阵列配方应声明阵列需求").units)
+            / usize::from(rule.formation_units_per_layer);
         let source = recipe.inputs[0].item;
         let converted = recipe.primary_output().expect("阵列配方应有主产物");
         let ratio_pct = rule.ratio_pct_for_layers(tier);
@@ -350,12 +350,10 @@ fn environment_domains_cover_all_kinds_and_consistent_emitters() {
                 let recipe = CATALOG.recipe(recipe_id);
                 assert!(recipe.buildings.contains(&emitter.building));
                 assert!(recipe.kind.is_environment_maintenance());
-                assert!(
-                    recipe
-                        .kind
-                        .emitted_environment()
-                        .is_some_and(|emission| emission.satisfies(kind)),
-                    "维持配方 {:?} 不能提供环境域 {:?}",
+                assert_eq!(
+                    recipe.kind.emitted_gas(),
+                    Some(GasKind::from(kind)),
+                    "维持配方 {:?} 不能提供气体环境 {:?}",
                     recipe_id,
                     kind
                 );
@@ -393,36 +391,53 @@ fn environment_domains_cover_all_kinds_and_consistent_emitters() {
     }
 }
 
-/// 校验投影环境按明、晦、衡三类分别登记发射能力。
+/// 校验阵列按明、晦、衡三类分别登记来源能力。
 #[test]
-fn projection_emitters_are_counted_per_phase() {
-    for kind in [
-        EnvironmentKind::LightProjection,
-        EnvironmentKind::DarkProjection,
-    ] {
-        let domain = environment_domain(kind);
+fn formation_emitters_are_counted_per_phase() {
+    assert_eq!(FORMATION_DOMAINS.len(), FormationPhase::ALL.len());
+    for &phase in FormationPhase::ALL {
+        let domain = formation_domain(phase);
+        assert_eq!(domain.phase, phase);
+        assert!(!domain.emitters.is_empty());
+        for emitter in domain.emitters {
+            let def = CATALOG.building(emitter.building);
+            assert_eq!(
+                def.role,
+                BuildingRole::FormationEmitter,
+                "阵列相位 {phase:?} 登记了非阵列来源设备 {:?}",
+                emitter.building
+            );
+            assert!(emitter.capacity > 0);
+            for &recipe_id in emitter.maintenance_recipes {
+                let recipe = CATALOG.recipe(recipe_id);
+                assert!(recipe.buildings.contains(&emitter.building));
+                assert!(recipe.kind.is_formation_maintenance());
+            }
+        }
+    }
+    for phase in [FormationPhase::Light, FormationPhase::Dark] {
+        let domain = formation_domain(phase);
         assert_eq!(
             domain.emitters[0].building,
             BuildingId::ForgeOfLuminanceBipolar
         );
         assert_eq!(
             domain.emitters[0].capacity, 2,
-            "{kind:?} 的分影明晦炉应有明、南两片投影"
+            "{phase:?} 的分影明晦炉有两片阵列区"
         );
         assert_eq!(domain.emitters[1].building, BuildingId::ForgeOfLuminance);
         assert_eq!(
             domain.emitters[1].capacity, 1,
-            "{kind:?} 的单侧明晦炉只有一片投影"
+            "{phase:?} 的单侧明晦炉有一片阵列区"
         );
     }
-
-    let dual = environment_domain(EnvironmentKind::DualProjection);
-    assert_eq!(dual.emitters.len(), 1, "衡投影只允许由分影明晦炉成对提供");
+    let dual = formation_domain(FormationPhase::Equilibrium);
+    assert_eq!(dual.emitters.len(), 1, "衡阵列只允许由分影明晦炉成对提供");
     assert_eq!(
         dual.emitters[0].building,
         BuildingId::ForgeOfLuminanceBipolar
     );
-    assert_eq!(dual.emitters[0].capacity, 2, "分影明晦炉有明、南两片投影");
+    assert_eq!(dual.emitters[0].capacity, 2, "分影明晦炉有明、南两片阵列区");
 }
 
 /// 校验所有配方均唯一注册，周期为正，且设备、模式、输入输出引用有效。

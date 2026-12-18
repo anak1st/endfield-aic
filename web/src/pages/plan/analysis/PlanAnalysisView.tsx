@@ -87,7 +87,11 @@ export function PlanAnalysisView({
     const env: { root: TreeNode; rootIdx: number }[] = [];
 
     plan.tree_roots.forEach((root, rootIdx) => {
-      if (root.kind === 'environment_emitter' || root.item === null) {
+      if (
+        root.kind === 'environment_emitter' ||
+        root.kind === 'formation_emitter' ||
+        root.item === null
+      ) {
         env.push({ root, rootIdx });
       } else if (targetItemSet.has(root.item)) {
         targets.push({ root, rootIdx });

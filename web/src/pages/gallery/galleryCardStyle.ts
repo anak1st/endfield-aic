@@ -23,5 +23,6 @@ export const RECIPE_KIND_ACCENT: Record<RecipeKindKey, string> = {
   formation: '#7c3aed',
   power_generation: '#eab308',
   environment_maintenance: '#0d9488',
+  formation_maintenance: '#7c3aed',
   disposal: '#6b7280',
 };

@@ -3,9 +3,10 @@
 pub(crate) mod channel_memory;
 pub mod projection;
 pub mod protocol;
+pub mod recent_activation;
 
 pub use protocol::{
-    CellItemFrame, ChannelProgressFrame, ClientMessage, DeviceRunStatus, DeviceRuntimeDetail,
-    DeviceStatusFrame, ServerMessage, SessionRegionSnapshot, SessionSnapshot, SimFrame,
-    SlotItemFrame, ViewSubscription,
+    CellItemFrame, ChannelProgressFrame, ClientMessage, DeviceGasEnvironmentFrame, DeviceRunStatus,
+    DeviceRuntimeDetail, DeviceStatusFrame, FormationFrame, FormationPhaseFrame, ServerMessage,
+    SessionRegionSnapshot, SessionSnapshot, SimFrame, SlotItemFrame, ViewSubscription,
 };

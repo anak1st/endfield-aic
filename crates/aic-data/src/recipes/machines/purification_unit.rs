@@ -37,6 +37,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::PurifyRedCupriumSolution,
@@ -67,6 +68,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::PurifyGasRedCuprium,
@@ -96,6 +98,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::PurifyGasRedCupriumInert,
@@ -128,6 +131,7 @@ pub const RECIPES: &[RecipeDef] = &[
             kind: EnvironmentKind::InertGas,
             units: 1,
         }),
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::PurifyHeavyXiragen,
@@ -157,6 +161,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::PurifyHeavyXiragenInert,
@@ -189,6 +194,7 @@ pub const RECIPES: &[RecipeDef] = &[
             kind: EnvironmentKind::InertGas,
             units: 1,
         }),
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::PurifyClearBrightCupriumGas,
@@ -218,5 +224,6 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
 ];

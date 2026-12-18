@@ -12,6 +12,7 @@ import type {
   BuildingMode,
   EnvironmentKind,
   FormationPhase,
+  GasKind,
   RecipeDef,
   RecipeKind,
 } from './types';
@@ -172,6 +173,7 @@ export type RecipeKindKey =
   | 'formation'
   | 'power_generation'
   | 'environment_maintenance'
+  | 'formation_maintenance'
   | 'disposal';
 
 /** 配方大类展示顺序。 */
@@ -181,6 +183,7 @@ export const RECIPE_KIND_ORDER: readonly RecipeKindKey[] = [
   'formation',
   'power_generation',
   'environment_maintenance',
+  'formation_maintenance',
   'disposal',
 ];
 
@@ -191,6 +194,7 @@ export const RECIPE_KIND_LABELS: Record<RecipeKindKey, string> = {
   formation: '阵列转化',
   power_generation: '发电',
   environment_maintenance: '环境维持',
+  formation_maintenance: '阵列维持',
   disposal: '处理',
 };
 
@@ -214,17 +218,16 @@ export function recipePowerW(recipe: RecipeDef): number | null {
     : null;
 }
 
-/** 环境维持配方激活后提供的环境域标签；非环境维持配方返回 `null`。 */
-export function recipeEnvironmentEmissionLabel(recipe: RecipeDef): string | null {
+/** 维持配方的作用标签：气体环境维持返回环境名称，阵列维持返回“明晦阵列”。 */
+export function recipeMaintenanceLabel(recipe: RecipeDef): string | null {
+  if (recipe.kind === 'formation_maintenance') return '明晦阵列';
   if (
     typeof recipe.kind !== 'object' ||
     !('environment_maintenance' in recipe.kind)
   ) {
     return null;
   }
-  const emits = recipe.kind.environment_maintenance.emits;
-  if (emits === 'luminance_projection') return '明晦投影';
-  return environmentKindLabel(emits.gas);
+  return environmentKindLabel(recipe.kind.environment_maintenance.gas);
 }
 
 /** 返回配方主产物：优先显式声明，单产物配方回退到唯一产物。 */
@@ -239,6 +242,20 @@ export function recipeHasPrimaryOutput(recipe: RecipeDef, itemId: string): boole
   );
 }
 
+/** 气体环境状态的中文标签。 */
+export function gasEnvironmentLabel(kind: GasKind): string {
+  switch (kind) {
+    case 'inert_gas':
+      return '稳定环境';
+    case 'acid_gas':
+      return '酸性环境';
+    case 'water_vapor':
+      return '湿润环境';
+    case 'xiragen':
+      return '息壤环境';
+  }
+}
+
 /** 环境域类别的中文标签。 */
 export function environmentKindLabel(kind: EnvironmentKind): string {
   switch (kind) {
@@ -250,12 +267,6 @@ export function environmentKindLabel(kind: EnvironmentKind): string {
       return '水蒸气';
     case 'xiragen':
       return '息壤气';
-    case 'light_projection':
-      return '明投影';
-    case 'dark_projection':
-      return '晦投影';
-    case 'dual_projection':
-      return '明晦双投影';
   }
 }
 

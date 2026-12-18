@@ -72,6 +72,7 @@ export function BlueprintPage({ onRetry }: BlueprintPageProps) {
               layers={layers}
               selection={selection}
               traceEnabled={traceEnabled}
+              enableFormationSelection={false}
               viewRotation={viewRotation}
               cameraCommand={cameraCommand}
               onSelect={(next) => {

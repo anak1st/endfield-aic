@@ -90,7 +90,7 @@ export function buildOverlayLayer(
   }
 
   // 2. 上下游链路追踪高亮（柔和外晕 + 中心追踪流丝，保留带面与建筑细节）
-  if (selection && traceEnabled) {
+  if (selection && traceEnabled && selection.type !== 'formation') {
     const { upstream, downstream } = traceConnectedChain(
       layout,
       topology,
@@ -146,6 +146,17 @@ export function buildOverlayLayer(
       const seg = layout.pipes[selection.index];
       if (seg) {
         drawPathHighlight(g, seg, 'pipe', 'selected', CANVAS_PALETTE.signalYellow);
+      }
+    } else if (selection.type === 'formation') {
+      const formation = layout.formations[selection.index];
+      if (formation) {
+        drawTacticalSelectionBox(
+          g,
+          formation.rect.x * CELL_SIZE,
+          formation.rect.y * CELL_SIZE,
+          formation.rect.width * CELL_SIZE,
+          formation.rect.height * CELL_SIZE,
+        );
       }
     }
   }

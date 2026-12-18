@@ -4,14 +4,17 @@ use std::collections::BTreeMap;
 
 use aic_data::{CATALOG, ItemId, RecipeId, RegionId};
 use aic_sim::compiler::{CompiledDevice, DeviceBehavior};
+use aic_sim::formation::{active_layers, theoretical_layers};
 use aic_sim::world::{DeviceState, ItemBuffer};
 use aic_sim::{SimWorld, TICKS_PER_SEC};
 
 use crate::session::channel_memory::{RECENT_CHANNEL_TTL_TICKS, RecentChannels};
 use crate::session::protocol::{
-    CellItemFrame, ChannelProgressFrame, DeviceRunStatus, DeviceRuntimeDetail, DeviceStatusFrame,
-    SimFrame, SlotItemFrame,
+    CellItemFrame, ChannelProgressFrame, DeviceGasEnvironmentFrame, DeviceRunStatus,
+    DeviceRuntimeDetail, DeviceStatusFrame, FormationFrame, FormationPhaseFrame, SimFrame,
+    SlotItemFrame,
 };
+use crate::session::recent_activation::RecentActivations;
 
 /// 构造 `SimFrame` 所需的会话级头信息。
 #[derive(Debug, Clone, Copy)]
@@ -55,7 +58,7 @@ pub fn project_device_status(
                 DeviceRunStatus::Blocked
             }
         }
-        DeviceBehavior::EnvironmentEmitter { .. } => {
+        DeviceBehavior::EnvironmentEmitter { .. } | DeviceBehavior::FormationEmitter { .. } => {
             if st.is_activated() {
                 DeviceRunStatus::Working
             } else {
@@ -92,6 +95,7 @@ pub fn project_sim_frame(
 
     let mut cell_items = Vec::new();
     let mut device_statuses = Vec::new();
+    let mut formations = Vec::new();
 
     if let Some(base_idx) = target_base_idx {
         for node in &world.compiled().nodes {
@@ -122,6 +126,23 @@ pub fn project_sim_frame(
                 status: project_device_status(world, dev, &world.device_states()[dev_idx]),
             });
         }
+
+        for zone in &world.compiled().formations {
+            if zone.base_idx != base_idx {
+                continue;
+            }
+            let Some(theoretical) = theoretical_layers(zone).phase_state() else {
+                continue;
+            };
+            formations.push(FormationFrame {
+                rect: zone.rect,
+                theoretical: phase_frame(theoretical),
+                actual: active_layers(world, zone).phase_state().map(phase_frame),
+                belt_cell_count: zone.belt_cells.len().min(u16::MAX as usize) as u16,
+            });
+        }
+        formations
+            .sort_by_key(|frame| (frame.rect[1], frame.rect[0], frame.rect[3], frame.rect[2]));
     }
 
     let mut warehouse = BTreeMap::new();
@@ -146,6 +167,7 @@ pub fn project_sim_frame(
         power_outage: world.power_outage(),
         cell_items,
         device_statuses,
+        formations,
         warehouse,
         warehouse_cap: world.warehouse_cap(),
         inspected_device: inspected_detail,
@@ -156,6 +178,7 @@ pub fn project_sim_frame(
 pub fn project_device_detail(
     world: &SimWorld,
     recent_channels: &RecentChannels,
+    recent_activations: &RecentActivations,
     region: RegionId,
     zone: &str,
     pos: [u16; 2],
@@ -180,10 +203,11 @@ pub fn project_device_detail(
             stale: false,
         })
         .collect();
+    channels.extend(project_emitter_channels(dev, st));
 
     if let Some(recent) = recent_channels.for_device(dev_idx) {
         for record in recent.values() {
-            if st.channels.iter().any(|ch| ch.recipe == record.recipe) {
+            if channels.iter().any(|ch| ch.recipe == record.recipe) {
                 continue;
             }
             if world.tick().saturating_sub(record.last_active_tick) >= RECENT_CHANNEL_TTL_TICKS {
@@ -210,7 +234,99 @@ pub fn project_device_detail(
         inputs: project_buffer(&st.inputs),
         outputs: project_buffer(&st.outputs),
         channels,
+        gas_environments: project_gas_environments(world, dev),
+        activation_speed_per_min: matches!(
+            dev.behavior,
+            DeviceBehavior::Machine {
+                activation: Some(_),
+                ..
+            } | DeviceBehavior::EnvironmentEmitter { .. }
+                | DeviceBehavior::FormationEmitter { .. }
+        )
+        .then(|| recent_activations.speed_per_min(dev_idx)),
     })
+}
+
+/// 将阵列相位层数转换为协议帧。
+fn phase_frame(state: aic_sim::formation::FormationPhaseState) -> FormationPhaseFrame {
+    FormationPhaseFrame {
+        phase: state.phase,
+        layers: state.layers.min(u8::MAX as usize) as u8,
+    }
+}
+
+/// 将气体环境发射器与阵列来源设备的激活维持通道投影为运行通道。
+fn project_emitter_channels(dev: &CompiledDevice, st: &DeviceState) -> Vec<ChannelProgressFrame> {
+    let recipe = match &dev.behavior {
+        DeviceBehavior::EnvironmentEmitter {
+            maintenance_recipes,
+            ..
+        } => {
+            let Some(current_gas) = st.active_gas else {
+                return Vec::new();
+            };
+            maintenance_recipes.iter().copied().find(|&recipe_id| {
+                CATALOG.recipe(recipe_id).kind.emitted_gas() == Some(current_gas)
+            })
+        }
+        DeviceBehavior::FormationEmitter {
+            maintenance_recipes,
+            ..
+        } => maintenance_recipes
+            .iter()
+            .copied()
+            .find(|&recipe_id| CATALOG.recipe(recipe_id).kind.is_formation_maintenance()),
+        _ => return Vec::new(),
+    };
+    let Some(recipe) = recipe else {
+        return Vec::new();
+    };
+    let total_ticks = recipe_total_ticks(recipe);
+    st.activation_channels
+        .iter()
+        .map(|&remaining_ticks| ChannelProgressFrame {
+            recipe,
+            remaining_ticks,
+            total_ticks,
+            blocked: false,
+            stale: false,
+        })
+        .collect()
+}
+
+/// 候选配方需要的气体环境，以及当前覆盖发射器是否满足该气体环境。
+///
+/// 投影不是设备环境状态，不进入这里；阵列虚拟设备单独投影。
+fn project_gas_environments(
+    world: &SimWorld,
+    dev: &CompiledDevice,
+) -> Vec<DeviceGasEnvironmentFrame> {
+    let DeviceBehavior::Machine {
+        candidate_recipes,
+        covering_emitters,
+        ..
+    } = &dev.behavior
+    else {
+        return Vec::new();
+    };
+    let mut gases = BTreeMap::new();
+    for &recipe_id in candidate_recipes {
+        if let Some(environment) = CATALOG.recipe(recipe_id).environment {
+            gases.entry(environment.kind.into()).or_insert(false);
+        }
+    }
+    for (gas, active) in &mut gases {
+        *active = covering_emitters.iter().any(|&emitter_idx| {
+            let emitter = &world.device_states()[emitter_idx];
+            world.device_can_operate(emitter_idx)
+                && emitter.is_activated()
+                && emitter.active_gas == Some(*gas)
+        });
+    }
+    gases
+        .into_iter()
+        .map(|(kind, active)| DeviceGasEnvironmentFrame { kind, active })
+        .collect()
 }
 
 /// 返回配方完整周期对应的拍数。

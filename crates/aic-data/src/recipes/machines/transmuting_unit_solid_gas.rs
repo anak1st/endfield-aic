@@ -34,6 +34,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::XiragenFromXiranite,
@@ -57,6 +58,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::HeavyXiraniteFromGas,
@@ -80,6 +82,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::HeavyXiragenFromSolid,
@@ -103,6 +106,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::CupriumFromGas,
@@ -126,6 +130,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::GasCupriumFromSolid,
@@ -149,6 +154,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::RedCupriumFromGas,
@@ -172,6 +178,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::GasRedCupriumFromSolid,
@@ -195,6 +202,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::ScorchedCupriumFromGas,
@@ -218,6 +226,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::GasScorchedCupriumFromSolid,
@@ -241,6 +250,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::EquiraniteFromGas,
@@ -264,6 +274,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::GasEquiraniteFromSolid,
@@ -287,6 +298,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::EqupriumFromGas,
@@ -310,6 +322,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::GasEqupriumFromSolid,
@@ -333,6 +346,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::BrightCupriumFromGas,
@@ -356,6 +370,7 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::ClearBrightCupriumGasFromSolid,
@@ -379,5 +394,6 @@ pub const RECIPES: &[RecipeDef] = &[
         }],
         activation_inputs: XIRAGEN_ACTIVATION,
         environment: None,
+        formation: None,
     },
 ];

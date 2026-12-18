@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use aic_data::CATALOG;
+use aic_data::{BuildingRole, CATALOG, RegionId};
 
 use super::{Blueprint, BlueprintIcon, is_protocol_core};
 use crate::error::BlueprintError;
@@ -27,6 +27,21 @@ impl Blueprint {
                     core.kind
                 )));
             }
+            if let Some(scope) = &self.requirements.intended
+                && let Some(region) = RegionId::from_slug(&scope.region)
+                && let Some(base) = CATALOG.base(region, &scope.zone)
+            {
+                let expected = base.kind.core_building();
+                if core.kind != expected {
+                    return Err(BlueprintError::InvalidCoreRequirement(format!(
+                        "{} 基地「{}」应使用{}，不能使用{}",
+                        base.zone_name,
+                        base.zone,
+                        CATALOG.building(expected).name,
+                        CATALOG.building(core.kind).name,
+                    )));
+                }
+            }
             validate_rotation(core.rot)?;
         }
 
@@ -40,6 +55,12 @@ impl Blueprint {
                 return Err(BlueprintError::NonBuildableInPlacement(
                     building.placement.kind,
                 ));
+            }
+            if matches!(
+                CATALOG.building(building.placement.kind).role,
+                BuildingRole::VirtualFormation
+            ) {
+                return Err(BlueprintError::UnplaceableBuilding(building.placement.kind));
             }
             if !seen.insert(building.id.as_str()) {
                 return Err(BlueprintError::DuplicateBuildingId(building.id.clone()));

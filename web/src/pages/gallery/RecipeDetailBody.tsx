@@ -12,7 +12,7 @@ import {
   environmentKindLabel,
   formationPhaseLabel,
   formationPhaseOf,
-  recipeEnvironmentEmissionLabel,
+  recipeMaintenanceLabel,
   recipeKindLabel,
   recipePrimaryOutput,
   recipePowerW,
@@ -51,7 +51,7 @@ export function RecipeDetailBody({
 }: RecipeDetailBodyProps) {
   const phase = formationPhaseOf(recipe);
   const powerW = recipePowerW(recipe);
-  const emissionLabel = recipeEnvironmentEmissionLabel(recipe);
+  const emissionLabel = recipeMaintenanceLabel(recipe);
   const cycles = formatPerMin(cyclesPerMin(recipe));
   const outputItems = recipe.outputs.flatMap((outcome) => outcome.outputs);
   const primaryOutputId = recipePrimaryOutput(recipe);
@@ -80,7 +80,7 @@ export function RecipeDetailBody({
     specs.push({ label: '功率', value: `${powerW}`, mono: true });
   }
   if (emissionLabel) {
-    specs.push({ label: '维持环境', value: emissionLabel });
+    specs.push({ label: '维持作用', value: emissionLabel });
   }
 
   return (
@@ -200,11 +200,22 @@ export function RecipeDetailBody({
       </Section>
 
       {recipe.environment && (
-        <Section title="ENVIRONMENT // 环境需求">
+        <Section title="ENVIRONMENT // 气体环境需求">
           <div className="flex flex-wrap items-center gap-2 text-3xs text-muted-foreground">
             <span>
               {environmentKindLabel(recipe.environment.kind)} ·{' '}
               {recipe.environment.units} 单位
+            </span>
+          </div>
+        </Section>
+      )}
+
+      {recipe.formation && (
+        <Section title="FORMATION // 阵列需求">
+          <div className="flex flex-wrap items-center gap-2 text-3xs text-muted-foreground">
+            <span>
+              {formationPhaseLabel(recipe.formation.phase)}阵列 ·{' '}
+              {recipe.formation.units} 阵列单位
             </span>
           </div>
         </Section>

@@ -111,6 +111,7 @@ export type BuildingRole =
     }
   | { thermal_generator: { slot_cap: number } }
   | 'environment_emitter'
+  | 'formation_emitter'
   | { warehouse: WarehouseRole }
   | { conduit: { flow: ConduitFlow } };
 
@@ -194,26 +195,14 @@ export interface ItemAmount {
   amount: number;
 }
 
-/** 配方所需的环境域类别。 */
-export type EnvironmentKind =
-  | 'inert_gas'
-  | 'acid_gas'
-  | 'water_vapor'
-  | 'xiragen'
-  | 'light_projection'
-  | 'dark_projection'
-  | 'dual_projection';
+/** 配方所需的气体环境类别。 */
+export type EnvironmentKind = GasKind;
 
-/** 气体环境域类别。 */
+/** 气体环境类别。 */
 export type GasKind = 'inert_gas' | 'acid_gas' | 'water_vapor' | 'xiragen';
 
-/** 阵列投影区的合成相位类型。 */
+/** 阵列的合成相位类型。 */
 export type FormationPhase = 'light' | 'dark' | 'equilibrium';
-
-/** 环境维持配方激活后向外提供的环境域。 */
-export type EnvironmentEmission =
-  | { gas: GasKind }
-  | 'luminance_projection';
 
 /** 配方的功能大类与语义载荷。 */
 export type RecipeKind =
@@ -221,12 +210,19 @@ export type RecipeKind =
   | 'crafting'
   | { formation: { phase: FormationPhase } }
   | { power_generation: { power_w: number } }
-  | { environment_maintenance: { emits: EnvironmentEmission } }
+  | { environment_maintenance: { gas: GasKind } }
+  | 'formation_maintenance'
   | 'disposal';
 
-/** 配方对周边环境域的依赖描述。 */
+/** 配方对周边气体环境的依赖描述。 */
 export interface EnvironmentRequirement {
   kind: EnvironmentKind;
+  units: number;
+}
+
+/** 阵列配方对阵列相位与阵列单位的依赖描述。 */
+export interface FormationRequirement {
+  phase: FormationPhase;
   units: number;
 }
 
@@ -255,6 +251,7 @@ export interface RecipeDef {
   outputs: RecipeOutcome[];
   activation_inputs: RateAmount[];
   environment: EnvironmentRequirement | null;
+  formation: FormationRequirement | null;
 }
 
 /** 多配方物品的显式默认优先级规则（镜像 `aic-data::recipes::PriorityRule`）。 */
@@ -478,7 +475,8 @@ export interface AppConfig {
 export type SelectionRef =
   | { type: 'building'; index: number }
   | { type: 'belt'; index: number }
-  | { type: 'pipe'; index: number };
+  | { type: 'pipe'; index: number }
+  | { type: 'formation'; index: number };
 
 /** 画布各图层的显示开关配置。 */
 export interface LayerVisibility {

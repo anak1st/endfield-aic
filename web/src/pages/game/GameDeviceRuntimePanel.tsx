@@ -18,7 +18,7 @@ import {
 } from '@/domain/gameTypes';
 import {
   amountPerMin,
-  recipeEnvironmentEmissionLabel,
+  gasEnvironmentLabel,
   recipesForBuilding,
 } from '@/domain/recipes';
 import { sampleSimElapsedTicks } from '@/domain/simBuffer';
@@ -27,7 +27,6 @@ import type {
   BuildingRole,
   PortKind,
   PowerProfile,
-  RecipeDef,
 } from '@/domain/types';
 import { ItemChip } from '@/features/recipe/ItemChip';
 import { RecipeOutcomeList } from '@/features/recipe/RecipeOutcomeList';
@@ -47,10 +46,10 @@ function openItem(itemId: string): void {
 
 /** 判断设备是否有可展示的加工/发电通道。 */
 function hasChannelRole(role: BuildingRole): boolean {
-  return (
-    typeof role === 'object' &&
-    ('machine' in role || 'reactor' in role || 'thermal_generator' in role)
-  );
+  if (typeof role === 'string') {
+    return role === 'environment_emitter' || role === 'formation_emitter';
+  }
+  return 'machine' in role || 'reactor' in role || 'thermal_generator' in role;
 }
 
 /** 判断设备是否把输入缓存作为共享缓存展示（反应池、储存箱、储罐、暗管）。 */
@@ -337,10 +336,9 @@ function buildConfigFields(building: ResolvedBuilding): ConfigField[] {
     fields.push({
       kind: 'select',
       key: `projection-${slot}`,
-      label: `投影相位 ${slot + 1}`,
-      value: placement.projections?.[slot] ?? '',
+      label: `阵列相位 ${slot + 1}`,
+      value: placement.projections?.[slot] ?? 'light',
       options: [
-        { value: '', label: '未设置' },
         { value: 'light', label: '明' },
         { value: 'dark', label: '晦' },
       ],
@@ -523,6 +521,19 @@ function ChannelProgressRow({
   interpolate: boolean;
 }) {
   const recipe = RECIPE_INDEX.byId.get(channel.recipe);
+  const maintenanceGas =
+    recipe &&
+    typeof recipe.kind === 'object' &&
+    'environment_maintenance' in recipe.kind
+      ? recipe.kind.environment_maintenance.gas
+      : null;
+  const isFormationMaintenance = recipe?.kind === 'formation_maintenance';
+  const emission = maintenanceGas
+    ? gasEnvironmentLabel(maintenanceGas)
+    : isFormationMaintenance
+      ? '明晦阵列'
+      : null;
+  const emissionRowLabel = isFormationMaintenance ? '阵列' : '环境';
   const stale = channel.stale;
   const total = Math.max(1, channel.total_ticks);
   const live = interpolate && !stale;
@@ -588,49 +599,82 @@ function ChannelProgressRow({
       </div>
       {recipe && (
         <div className="mt-1.5 space-y-1 border-t border-border/60 pt-1.5">
-          <RecipeIoRow label="输入">
-            {recipe.inputs.length > 0 ||
-            recipe.activation_inputs.length > 0 ? (
-              <>
-                {recipe.inputs.map((input) => (
-                  <ItemChip
-                    key={`in-${input.item}`}
-                    itemId={input.item}
-                    item={ITEM_MAP.get(input.item)}
-                    amount={input.amount}
-                    perMin={amountPerMin(recipe, input.amount)}
-                    tone="input"
-                    onPick={openItem}
+          {emission ? (
+            <>
+              <RecipeIoRow label="激活">
+                {recipe.inputs.length > 0 ? (
+                  recipe.inputs.map((input) => (
+                    <ItemChip
+                      key={`act-${input.item}`}
+                      itemId={input.item}
+                      item={ITEM_MAP.get(input.item)}
+                      amount={input.amount}
+                      perMin={amountPerMin(recipe, input.amount)}
+                      trailing="rate"
+                      tone="activation"
+                      onPick={openItem}
+                    />
+                  ))
+                ) : (
+                  <EmptyRecipeValue />
+                )}
+              </RecipeIoRow>
+              <RecipeIoRow label={emissionRowLabel}>
+                <Badge
+                  variant="environment"
+                  className="px-1.5 py-0 text-3xs"
+                >
+                  {emission}
+                </Badge>
+              </RecipeIoRow>
+            </>
+          ) : (
+            <>
+              <RecipeIoRow label="输入">
+                {recipe.inputs.length > 0 ||
+                recipe.activation_inputs.length > 0 ? (
+                  <>
+                    {recipe.inputs.map((input) => (
+                      <ItemChip
+                        key={`in-${input.item}`}
+                        itemId={input.item}
+                        item={ITEM_MAP.get(input.item)}
+                        amount={input.amount}
+                        perMin={amountPerMin(recipe, input.amount)}
+                        tone="input"
+                        onPick={openItem}
+                      />
+                    ))}
+                    {recipe.activation_inputs.map((input) => (
+                      <ItemChip
+                        key={`act-${input.item}`}
+                        itemId={input.item}
+                        item={ITEM_MAP.get(input.item)}
+                        perMin={input.per_min}
+                        trailing="rate"
+                        tone="activation"
+                        prefix="激活"
+                        onPick={openItem}
+                      />
+                    ))}
+                  </>
+                ) : (
+                  <EmptyRecipeValue />
+                )}
+              </RecipeIoRow>
+              <RecipeIoRow label="产出">
+                {recipe.outputs.length > 0 ? (
+                  <RecipeOutcomeList
+                    recipe={recipe}
+                    itemMap={ITEM_MAP}
+                    onPickItem={openItem}
                   />
-                ))}
-                {recipe.activation_inputs.map((input) => (
-                  <ItemChip
-                    key={`act-${input.item}`}
-                    itemId={input.item}
-                    item={ITEM_MAP.get(input.item)}
-                    perMin={input.per_min}
-                    trailing="rate"
-                    tone="activation"
-                    prefix="激活"
-                    onPick={openItem}
-                  />
-                ))}
-              </>
-            ) : (
-              <EmptyRecipeValue />
-            )}
-          </RecipeIoRow>
-          <RecipeIoRow label="产出">
-            {recipe.outputs.length > 0 ? (
-              <RecipeOutcomeList
-                recipe={recipe}
-                itemMap={ITEM_MAP}
-                onPickItem={openItem}
-              />
-            ) : (
-              <EmptyRecipeValue />
-            )}
-          </RecipeIoRow>
+                ) : (
+                  <EmptyRecipeValue />
+                )}
+              </RecipeIoRow>
+            </>
+          )}
         </div>
       )}
       <div className="mt-1.5 h-1.5 overflow-hidden rounded-[1px] bg-muted">
@@ -689,46 +733,6 @@ function BufferSection({
   );
 }
 
-/** 环境维持配方的激活展示：输入与环境域，沿用运行通道的配方行结构。 */
-function ActivationRecipeBlock({ recipe }: { recipe: RecipeDef }) {
-  const emission = recipeEnvironmentEmissionLabel(recipe);
-  return (
-    <div className="border border-border bg-background/60 px-2 py-2">
-      <div className="min-w-0 truncate text-xs font-medium text-foreground">
-        {recipe.name}
-      </div>
-      <div className="mt-1.5 space-y-1">
-        <RecipeIoRow label="输入">
-          {recipe.inputs.length > 0 ? (
-            recipe.inputs.map((input) => (
-              <ItemChip
-                key={input.item}
-                itemId={input.item}
-                item={ITEM_MAP.get(input.item)}
-                amount={input.amount}
-                perMin={amountPerMin(recipe, input.amount)}
-                tone="input"
-                onPick={openItem}
-              />
-            ))
-          ) : (
-            <EmptyRecipeValue />
-          )}
-        </RecipeIoRow>
-        <RecipeIoRow label="环境">
-          {emission ? (
-            <Badge variant="environment" className="px-1.5 py-0 text-3xs">
-              {emission}
-            </Badge>
-          ) : (
-            <EmptyRecipeValue />
-          )}
-        </RecipeIoRow>
-      </div>
-    </div>
-  );
-}
-
 interface GameDeviceRuntimePanelProps {
   building: ResolvedBuilding;
 }
@@ -771,8 +775,7 @@ export function GameDeviceRuntimePanel({
       ),
     ).values(),
   );
-  const hasActivation =
-    role === 'environment_emitter' || activationInputs.length > 0;
+  const hasActivation = activationInputs.length > 0;
   const channelRole = hasChannelRole(role);
   const sharedBuffer = usesSharedBuffer(role);
   const slotCounts = getBufferSlotCounts(building);
@@ -799,6 +802,36 @@ export function GameDeviceRuntimePanel({
           </section>
         )}
 
+        {detail.gas_environments.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {detail.gas_environments.map((environment) => (
+              <Badge
+                key={environment.kind}
+                variant={environment.active ? 'environment' : 'outline'}
+                title={environment.active ? '当前处于该环境' : '当前未处于该环境'}
+                className="px-1.5 py-0 text-3xs"
+              >
+                {gasEnvironmentLabel(environment.kind)}
+                {environment.active ? '' : ' · 未满足'}
+              </Badge>
+            ))}
+          </div>
+        )}
+
+        {detail.activation_speed_per_min !== null && (
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className="text-3xs text-muted-foreground"
+              title="最近 10 秒实际激活消耗，按 6/min 步进"
+            >
+              激活速度（最近 10s）
+            </span>
+            <Badge variant="secondary" className="px-1.5 py-0 text-3xs">
+              {detail.activation_speed_per_min} /min
+            </Badge>
+          </div>
+        )}
+
         {configFields.length > 0 && (
           <Section title="CONFIG // 当前配置">
             <div className="space-y-1.5">
@@ -817,9 +850,9 @@ export function GameDeviceRuntimePanel({
               </p>
             ) : (
               <div className="space-y-1.5">
-                {detail.channels.map((channel) => (
+                {detail.channels.map((channel, index) => (
                   <ChannelProgressRow
-                    key={channel.recipe}
+                    key={`${channel.recipe}-${index}`}
                     channel={channel}
                     interpolate={detail.status === 'working'}
                   />
@@ -841,34 +874,26 @@ export function GameDeviceRuntimePanel({
               </Badge>
             }
           >
-            {role === 'environment_emitter' ? (
-              <div className="space-y-1.5">
-                {recipes.map((recipe) => (
-                  <ActivationRecipeBlock key={recipe.id} recipe={recipe} />
-                ))}
+            <div className="border border-border bg-background/60 px-2 py-2">
+              <div className="text-xs font-medium text-foreground">
+                激活供料
               </div>
-            ) : (
-              <div className="border border-border bg-background/60 px-2 py-2">
-                <div className="text-xs font-medium text-foreground">
-                  激活供料
-                </div>
-                <div className="mt-1.5">
-                  <RecipeIoRow label="激活">
-                    {activationInputs.map((input) => (
-                      <ItemChip
-                        key={`${input.item}:${input.per_min}`}
-                        itemId={input.item}
-                        item={ITEM_MAP.get(input.item)}
-                        perMin={input.per_min}
-                        trailing="rate"
-                        tone="activation"
-                        onPick={openItem}
-                      />
-                    ))}
-                  </RecipeIoRow>
-                </div>
+              <div className="mt-1.5">
+                <RecipeIoRow label="激活">
+                  {activationInputs.map((input) => (
+                    <ItemChip
+                      key={`${input.item}:${input.per_min}`}
+                      itemId={input.item}
+                      item={ITEM_MAP.get(input.item)}
+                      perMin={input.per_min}
+                      trailing="rate"
+                      tone="activation"
+                      onPick={openItem}
+                    />
+                  ))}
+                </RecipeIoRow>
               </div>
-            )}
+            </div>
           </Section>
         )}
 

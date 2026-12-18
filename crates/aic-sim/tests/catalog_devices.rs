@@ -73,6 +73,7 @@ fn is_device_role(role: BuildingRole) -> bool {
             | BuildingRole::Reactor { .. }
             | BuildingRole::ThermalGenerator { .. }
             | BuildingRole::EnvironmentEmitter
+            | BuildingRole::FormationEmitter
             | BuildingRole::Extractor
     )
 }
@@ -198,6 +199,22 @@ fn every_device_mode_compiles_into_matching_behavior() {
                     }
                     other => panic!(
                         "设备 {:?} 的模式 {:?} 应编译为 EnvironmentEmitter，实际为 {:?}",
+                        def.id, mode, other
+                    ),
+                },
+                BuildingRole::FormationEmitter => match &device.behavior {
+                    DeviceBehavior::FormationEmitter {
+                        maintenance_recipes,
+                        ..
+                    } => {
+                        assert!(
+                            !maintenance_recipes.is_empty(),
+                            "阵列来源设备 {:?} 应有可执行的维持配方",
+                            def.id
+                        );
+                    }
+                    other => panic!(
+                        "设备 {:?} 的模式 {:?} 应编译为 FormationEmitter，实际为 {:?}",
                         def.id, mode, other
                     ),
                 },

@@ -30,7 +30,7 @@ pub use saves::{
     SnapshotDraft, SnapshotMeta, SnapshotRegionSummary, current_unix_ms,
 };
 pub use session::{
-    CellItemFrame, ChannelProgressFrame, ClientMessage, DeviceRunStatus, DeviceRuntimeDetail,
-    DeviceStatusFrame, ServerMessage, SessionRegionSnapshot, SessionSnapshot, SimFrame,
-    SlotItemFrame, ViewSubscription,
+    CellItemFrame, ChannelProgressFrame, ClientMessage, DeviceGasEnvironmentFrame, DeviceRunStatus,
+    DeviceRuntimeDetail, DeviceStatusFrame, FormationFrame, FormationPhaseFrame, ServerMessage,
+    SessionRegionSnapshot, SessionSnapshot, SimFrame, SlotItemFrame, ViewSubscription,
 };

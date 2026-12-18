@@ -24,6 +24,8 @@ export interface BaseViewportProps {
   viewRotation: number;
   /** 是否开启 2Hz 实时仿真动态层（仅游戏主舞台启用，蓝图静态预览关闭）。 */
   liveSim?: boolean;
+  /** 是否把 5×5 阵列虚拟设备纳入画布命中（默认开启；蓝图静态检视传 `false`）。 */
+  enableFormationSelection?: boolean;
   cameraCommand: CameraCommand | null;
   onSelect: (ref: SelectionRef | null) => void;
   /** 单击命中多个可见对象时回调候选列表与所在格；未提供则回退旧优先级单选。 */

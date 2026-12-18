@@ -9,9 +9,7 @@ use std::fs;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use aic_data::{
-    BaseAreaDef, BaseKind, BuildingId, CATALOG, EnvironmentEmission, ItemId, RecipeId, RegionId,
-};
+use aic_data::{BaseAreaDef, BuildingId, CATALOG, GasKind, ItemId, RecipeId, RegionId};
 use serde::{Deserialize, Serialize};
 
 use crate::compiler::{ChannelKind, LogisticsNodeKind};
@@ -84,10 +82,7 @@ impl RegionSave {
         let mut save = Self::new(region);
         let region_def = CATALOG.region(region);
         for base in region_def.bases {
-            let core_kind = match base.kind {
-                BaseKind::MainBase => BuildingId::ProtocolCore,
-                BaseKind::SubBase => BuildingId::ProtocolCoreSub,
-            };
+            let core_kind = base.kind.core_building();
             let core_def = CATALOG.building(core_kind);
             let cx = base.width.saturating_sub(core_def.width as u16) / 2;
             let cy = base.height.saturating_sub(core_def.height as u16) / 2;
@@ -359,9 +354,9 @@ pub struct DeviceSnapshot {
     /// 激活口各待结算消耗的剩余 tick 列表。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub activation_channels: Vec<u32>,
-    /// 环境发射器当前生效的环境域类型。
+    /// 气体环境发射器当前生效的气体环境类别。
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub active_emission: Option<EnvironmentEmission>,
+    pub active_gas: Option<GasKind>,
     /// 正在运行或阻塞中的配方通道列表。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub channels: Vec<ActiveChannelSnapshot>,

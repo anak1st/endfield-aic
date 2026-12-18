@@ -20,6 +20,16 @@ pub enum BaseKind {
     SubBase,
 }
 
+impl BaseKind {
+    /// 返回该层级基地的常驻协议核心建筑类型。
+    pub const fn core_building(self) -> BuildingId {
+        match self {
+            Self::MainBase => BuildingId::ProtocolCore,
+            Self::SubBase => BuildingId::ProtocolCoreSub,
+        }
+    }
+}
+
 /// 基地仓库存取线的部署形态与约束。
 ///
 /// - **四号谷地**（`FixedPerimeter`）：仓库存取线固定预建在基地外沿指定边界上，不占用基地内部可建格，

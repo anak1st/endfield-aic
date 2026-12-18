@@ -24,8 +24,10 @@ pub enum GraphNodeKind {
     Extraction,
     /// 常规工艺制造或阵列转化节点。
     Crafting,
-    /// 环境覆盖设备维持节点。
+    /// 气体环境覆盖设备维持节点。
     EnvironmentMaintenance,
+    /// 阵列来源设备维持节点。
+    FormationMaintenance,
     /// 玩家指定外部输入的直供节点。
     ExternalSupply,
     /// 控产物料设定总产速低于下游需求形成的缺口节点。
@@ -65,8 +67,10 @@ pub enum GraphEdgeKind {
     ByproductRecycle,
     /// 独立通道固定激活消耗。
     ActivationInput,
-    /// 环境发射设备维持消耗。
+    /// 气体环境发射设备维持消耗。
     EnvironmentMaintenance,
+    /// 阵列来源设备维持消耗。
+    FormationMaintenance,
 }
 
 /// 依赖图中的单条有向物料流边（上游供给节点 → 下游消费节点）。
@@ -107,8 +111,10 @@ pub enum TreeNodeKind {
     RecipeBranch,
     /// 独立激活消耗子节点。
     ActivationInput,
-    /// 环境发射设备维持节点。
+    /// 气体环境发射设备维持节点。
     EnvironmentEmitter,
+    /// 阵列来源设备维持节点。
+    FormationEmitter,
     /// 副产物回收抵扣叶节点。
     ByproductCredit,
     /// 外部直供或未满足缺口叶节点。
@@ -192,17 +198,19 @@ pub(crate) fn build_graph(solved: &SolvedFlows) -> DependencyGraph {
             continue;
         }
         let recipe = CATALOG.recipe(rid);
-        let building = if recipe.kind.is_environment_maintenance() {
-            solved
-                .auxiliary
-                .maintenance_emitter(rid)
-                .unwrap_or_else(|| recipe.default_building())
-        } else {
-            recipe.default_building()
-        };
+        let building =
+            if recipe.kind.is_environment_maintenance() || recipe.kind.is_formation_maintenance() {
+                solved
+                    .auxiliary
+                    .maintenance_emitter(rid)
+                    .unwrap_or_else(|| recipe.default_building())
+            } else {
+                recipe.default_building()
+            };
         let kind = match recipe.kind {
             RecipeKind::Extraction => GraphNodeKind::Extraction,
             RecipeKind::EnvironmentMaintenance { .. } => GraphNodeKind::EnvironmentMaintenance,
+            RecipeKind::FormationMaintenance => GraphNodeKind::FormationMaintenance,
             _ => GraphNodeKind::Crafting,
         };
         let id = nodes.len();
@@ -327,6 +335,7 @@ pub(crate) fn build_graph(solved: &SolvedFlows) -> DependencyGraph {
                     GraphEdgeKind::ByproductRecycle => 1,
                     GraphEdgeKind::ActivationInput => 2,
                     GraphEdgeKind::EnvironmentMaintenance => 3,
+                    GraphEdgeKind::FormationMaintenance => 4,
                 };
                 let entry = edge_map
                     .entry((from_node, to_node, item, kind_code))
@@ -345,6 +354,8 @@ pub(crate) fn build_graph(solved: &SolvedFlows) -> DependencyGraph {
         let recipe = CATALOG.recipe(rid);
         let base_kind = if recipe.kind.is_environment_maintenance() {
             GraphEdgeKind::EnvironmentMaintenance
+        } else if recipe.kind.is_formation_maintenance() {
+            GraphEdgeKind::FormationMaintenance
         } else {
             GraphEdgeKind::CraftInput
         };
@@ -542,6 +553,63 @@ pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> Vec<Tr
             tag: TreeFoldTag::None,
             note: None,
             children: env_children,
+        });
+    }
+
+    // 若存在阵列来源设备，单独附加「阵列来源与维持」树。
+    if !solved.auxiliary.formation_allocations.is_empty() {
+        let mut formation_children = Vec::new();
+        for alloc in &solved.auxiliary.formation_allocations {
+            let mut input_children = Vec::new();
+            for &(gas_item, gas_rate) in &alloc.maintenance_inputs {
+                let mut ancestors = Vec::new();
+                input_children.push(expand_item_node(
+                    gas_item,
+                    gas_rate,
+                    solved,
+                    rules,
+                    &analysis,
+                    &mut ancestors,
+                    &mut expanded_items,
+                    None,
+                    false,
+                ));
+            }
+            formation_children.push(TreeNode {
+                kind: TreeNodeKind::FormationEmitter,
+                item: None,
+                label: format!("{}（{}）", alloc.emitter_name, alloc.label),
+                rate_per_min: None,
+                matter: None,
+                recipe: Some(alloc.maintenance_recipe),
+                recipe_name: Some(alloc.maintenance_recipe_name.clone()),
+                building: Some(alloc.emitter),
+                building_name: Some(alloc.emitter_name.clone()),
+                workload: Some(RecipeWorkload::from_recipe(
+                    CATALOG.recipe(alloc.maintenance_recipe),
+                    f64::from(alloc.emitter_count),
+                )),
+                combined_recipes: Vec::new(),
+                tag: TreeFoldTag::None,
+                note: Some("阵列维持".to_string()),
+                children: input_children,
+            });
+        }
+        roots.push(TreeNode {
+            kind: TreeNodeKind::FormationEmitter,
+            item: None,
+            label: "阵列来源与维持".to_string(),
+            rate_per_min: None,
+            matter: None,
+            recipe: None,
+            recipe_name: None,
+            building: None,
+            building_name: None,
+            workload: None,
+            combined_recipes: Vec::new(),
+            tag: TreeFoldTag::None,
+            note: None,
+            children: formation_children,
         });
     }
 

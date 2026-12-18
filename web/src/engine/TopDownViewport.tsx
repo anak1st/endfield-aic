@@ -411,6 +411,7 @@ export function TopDownViewport(props: BaseViewportProps) {
           propsRef.current.layers,
           cell[0],
           cell[1],
+          propsRef.current.enableFormationSelection !== false,
         );
         if (candidates.length > 1 && propsRef.current.onSelectCandidates) {
           propsRef.current.onSelectCandidates(candidates, cell);
@@ -424,6 +425,7 @@ export function TopDownViewport(props: BaseViewportProps) {
               propsRef.current.layers,
               cell[0],
               cell[1],
+              propsRef.current.enableFormationSelection !== false,
             )
           : null,
       );

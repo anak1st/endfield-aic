@@ -6,8 +6,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use aic_data::{
-    BuildingId, BuildingMode, CATALOG, EnvironmentEmitterDef, EnvironmentKind, ItemId, ItemMatter,
-    RecipeDef, RecipeId, RegionDef, RegionId, environment_domain,
+    BuildingId, BuildingMode, CATALOG, EnvironmentEmitterDef, EnvironmentKind, FormationEmitterDef,
+    FormationPhase, ItemId, ItemMatter, RecipeDef, RecipeId, RegionDef, RegionId,
+    environment_domain, formation_domain,
 };
 use serde::{Deserialize, Serialize};
 
@@ -227,8 +228,10 @@ pub(crate) struct EffectiveRules {
     pub byproduct_only_items: BTreeSet<ItemId>,
     /// 当前地区和禁用规则下允许执行的底层原子配方集合。
     pub allowed_atomic: BTreeSet<RecipeId>,
-    /// 当前规则下为每类环境需求选定的发射设备。
+    /// 当前规则下为每类气体环境需求选定的发射设备。
     pub environment_emitters: BTreeMap<EnvironmentKind, BuildingId>,
+    /// 当前规则下为每个阵列相位选定的阵列来源设备。
+    pub formation_emitters: BTreeMap<FormationPhase, BuildingId>,
     /// 全量已注册的工艺单元字典（原子 + 内置组合 + 用户自定义组合）。
     pub processes: BTreeMap<ProcessId, ProcessDef>,
     /// 每个物品合并后的最终有序候选工艺列表。
@@ -244,6 +247,11 @@ impl EffectiveRules {
         self.environment_emitters.get(&kind).copied()
     }
 
+    /// 返回当前规则下用于提供某阵列相位的阵列来源设备。
+    pub fn formation_emitter(&self, phase: FormationPhase) -> Option<BuildingId> {
+        self.formation_emitters.get(&phase).copied()
+    }
+
     /// 校验请求并与 `aic-data` 默认规则合并，构建确定性规划规则上下文。
     pub fn build(request: &PlanRequest) -> Result<Self, PlanError> {
         validate_request(request)?;
@@ -254,6 +262,8 @@ impl EffectiveRules {
         let allowed_atomic = prune_allowed_atomic(request, region_def, &building_limits);
         let environment_emitters =
             resolve_environment_emitters(&allowed_atomic, region_def, &building_limits);
+        let formation_emitters =
+            resolve_formation_emitters(&allowed_atomic, region_def, &building_limits);
         let allowed_processes = filter_allowed_processes(request, &processes, &allowed_atomic);
         let byproduct_only_items = find_byproduct_only_items(request, &allowed_atomic);
         let candidates_by_item = build_candidates(request, &processes, &allowed_processes);
@@ -266,6 +276,7 @@ impl EffectiveRules {
             byproduct_only_items,
             allowed_atomic,
             environment_emitters,
+            formation_emitters,
             processes,
             candidates_by_item,
         })
@@ -471,7 +482,7 @@ fn merge_resource_limits(request: &PlanRequest, region_def: &RegionDef) -> BTree
     limits
 }
 
-/// 判断某个环境发射设备在当前规则下是否真正可用。
+/// 判断某个气体环境发射设备在当前规则下是否真正可用。
 fn environment_emitter_available(
     kind: EnvironmentKind,
     emitter: &EnvironmentEmitterDef,
@@ -487,16 +498,12 @@ fn environment_emitter_available(
     let maint_ok = emitter.maintenance_recipes.iter().any(|&mid| {
         allowed_atomic.contains(&mid)
             && CATALOG.recipe(mid).buildings.contains(&emitter.building)
-            && CATALOG
-                .recipe(mid)
-                .kind
-                .emitted_environment()
-                .is_some_and(|emission| emission.satisfies(kind))
+            && CATALOG.recipe(mid).kind.emitted_gas() == Some(kind.into())
     });
     cap_ok && pipe_ok && maint_ok
 }
 
-/// 为某类环境需求选择当前规则下可用的发射设备：优先能力表标记的默认设备，否则取首个可用候选。
+/// 为某类气体环境需求选择当前规则下可用的发射设备：优先能力表标记的默认设备，否则取首个可用候选。
 fn select_environment_emitter(
     kind: EnvironmentKind,
     allowed_atomic: &BTreeSet<RecipeId>,
@@ -513,7 +520,7 @@ fn select_environment_emitter(
         .or_else(|| emitters.iter().find(|emitter| is_available(emitter)))
 }
 
-/// 为每类环境需求固定规划期间使用的发射设备。
+/// 为每类气体环境需求固定规划期间使用的发射设备。
 fn resolve_environment_emitters(
     allowed_atomic: &BTreeSet<RecipeId>,
     region_def: &RegionDef,
@@ -525,6 +532,60 @@ fn resolve_environment_emitters(
             select_environment_emitter(kind, allowed_atomic, region_def, building_limits)
         {
             resolved.insert(kind, emitter.building);
+        }
+    }
+    resolved
+}
+
+/// 判断某个阵列来源设备在当前规则下是否真正可用。
+fn formation_emitter_available(
+    emitter: &FormationEmitterDef,
+    allowed_atomic: &BTreeSet<RecipeId>,
+    building_limits: &BTreeMap<BuildingId, u32>,
+    region_def: &RegionDef,
+) -> bool {
+    let building = CATALOG.building(emitter.building);
+    let cap_ok = building_limits
+        .get(&emitter.building)
+        .is_none_or(|&lim| lim > 0);
+    let pipe_ok = region_def.supports_pipes || building.modes.contains(&BuildingMode::Normal);
+    let maint_ok = emitter.maintenance_recipes.iter().any(|&mid| {
+        allowed_atomic.contains(&mid)
+            && CATALOG.recipe(mid).buildings.contains(&emitter.building)
+            && CATALOG.recipe(mid).kind.is_formation_maintenance()
+    });
+    cap_ok && pipe_ok && maint_ok
+}
+
+/// 为某阵列相位选择当前规则下可用的阵列来源设备：优先默认设备，否则取首个可用候选。
+fn select_formation_emitter(
+    phase: FormationPhase,
+    allowed_atomic: &BTreeSet<RecipeId>,
+    region_def: &RegionDef,
+    building_limits: &BTreeMap<BuildingId, u32>,
+) -> Option<&'static FormationEmitterDef> {
+    let emitters = formation_domain(phase).emitters;
+    let is_available = |emitter: &FormationEmitterDef| {
+        formation_emitter_available(emitter, allowed_atomic, building_limits, region_def)
+    };
+    emitters
+        .iter()
+        .find(|emitter| emitter.preferred && is_available(emitter))
+        .or_else(|| emitters.iter().find(|emitter| is_available(emitter)))
+}
+
+/// 为每个阵列相位固定规划期间使用的阵列来源设备。
+fn resolve_formation_emitters(
+    allowed_atomic: &BTreeSet<RecipeId>,
+    region_def: &RegionDef,
+    building_limits: &BTreeMap<BuildingId, u32>,
+) -> BTreeMap<FormationPhase, BuildingId> {
+    let mut resolved = BTreeMap::new();
+    for &phase in FormationPhase::ALL {
+        if let Some(emitter) =
+            select_formation_emitter(phase, allowed_atomic, region_def, building_limits)
+        {
+            resolved.insert(phase, emitter.building);
         }
     }
     resolved
@@ -573,7 +634,17 @@ fn prune_allowed_atomic(
                 .is_some(),
                 None => true,
             };
-            inputs_ok && acts_ok && env_ok
+            let formation_ok = match r.formation {
+                Some(requirement) => select_formation_emitter(
+                    requirement.phase,
+                    &snapshot_allowed,
+                    region_def,
+                    building_limits,
+                )
+                .is_some(),
+                None => true,
+            };
+            inputs_ok && acts_ok && env_ok && formation_ok
         });
         if allowed.len() == before {
             break;

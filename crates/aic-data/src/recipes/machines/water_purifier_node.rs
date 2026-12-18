@@ -21,4 +21,5 @@ pub const RECIPES: &[RecipeDef] = &[RecipeDef {
     outputs: &[],
     activation_inputs: &[],
     environment: None,
+    formation: None,
 }];

@@ -20,6 +20,7 @@ pub const RECIPES: &[RecipeDef] = &[
         outputs: &[],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
     RecipeDef {
         id: RecipeId::DumpPrecipitationAcid,
@@ -36,5 +37,6 @@ pub const RECIPES: &[RecipeDef] = &[
         outputs: &[],
         activation_inputs: &[],
         environment: None,
+        formation: None,
     },
 ];

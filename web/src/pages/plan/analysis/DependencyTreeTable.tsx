@@ -40,6 +40,8 @@ function resolveTreeKindBadge(
       return { text: '激活', variant: 'warning' };
     case 'environment_emitter':
       return { text: '环境', variant: 'environment' };
+    case 'formation_emitter':
+      return { text: '阵列', variant: 'environment' };
     case 'byproduct_credit':
       return { text: '副产抵扣', variant: 'success' };
     case 'external_or_unmet':
@@ -311,6 +313,7 @@ function TreeGroupRows({
             Boolean(node.item) &&
             !isTarget &&
             node.kind !== 'environment_emitter' &&
+            node.kind !== 'formation_emitter' &&
             node.kind !== 'byproduct_credit' &&
             (isExternal || node.children.length > 0 || node.tag === 'shared_ref');
 

@@ -13,6 +13,7 @@ export function hitTestCell(
   layers: LayerVisibility,
   gx: number,
   gy: number,
+  includeFormation = true,
 ): SelectionRef | null {
   const flat = gy * layout.width + gx;
   const pipeFit = layout.pipeFittingAt[flat];
@@ -25,6 +26,9 @@ export function hitTestCell(
     if (pipeSeg !== -1) return { type: 'pipe', index: pipeSeg };
     if (groundB !== -1) return { type: 'building', index: groundB };
     if (beltSeg !== -1) return { type: 'belt', index: beltSeg };
+    const formation =
+      includeFormation && layers.projection ? layout.formationAt[flat] : -1;
+    if (formation !== -1) return { type: 'formation', index: formation };
     return null;
   }
 
@@ -40,6 +44,10 @@ export function hitTestCell(
   if (layers.ground && beltSeg !== -1) {
     return { type: 'belt', index: beltSeg };
   }
+  if (includeFormation && layers.projection) {
+    const formation = layout.formationAt[flat];
+    if (formation !== -1) return { type: 'formation', index: formation };
+  }
   return null;
 }
 
@@ -52,6 +60,7 @@ export function hitTestCandidates(
   layers: LayerVisibility,
   gx: number,
   gy: number,
+  includeFormation = true,
 ): SelectionRef[] {
   if (gx < 0 || gy < 0 || gx >= layout.width || gy >= layout.height) return [];
   const flat = gy * layout.width + gx;
@@ -75,6 +84,10 @@ export function hitTestCandidates(
     if (groundB !== -1) add({ type: 'building', index: groundB });
     const beltSeg = layout.groundBeltAt[flat];
     if (beltSeg !== -1) add({ type: 'belt', index: beltSeg });
+  }
+  if (includeFormation && layers.projection) {
+    const formation = layout.formationAt[flat];
+    if (formation !== -1) add({ type: 'formation', index: formation });
   }
   return result;
 }

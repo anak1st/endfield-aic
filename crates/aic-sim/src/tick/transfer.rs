@@ -419,16 +419,25 @@ fn deliver_device(
             accepted_gases,
             ..
         } => {
-            let matches_active = match world.devices[dev_idx].active_emission {
+            let matches_active = match world.devices[dev_idx].active_gas {
                 None => true,
-                Some(cur_env) => maintenance_recipes.iter().any(|&rid| {
+                Some(current_gas) => maintenance_recipes.iter().any(|&rid| {
                     let recipe = CATALOG.recipe(rid);
-                    recipe.kind.emitted_environment() == Some(cur_env)
+                    recipe.kind.emitted_gas() == Some(current_gas)
                         && recipe.inputs.iter().any(|inp| inp.item == item)
                 }),
             };
             accepted_gases[item.index()]
                 && matches_active
+                && world.devices[dev_idx].activation.try_add(
+                    item,
+                    1,
+                    ACTIVATION_BUFFER_CAP,
+                    SlotLimit::single(),
+                )
+        }
+        DeviceBehavior::FormationEmitter { accepted_gases, .. } => {
+            accepted_gases[item.index()]
                 && world.devices[dev_idx].activation.try_add(
                     item,
                     1,

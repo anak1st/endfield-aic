@@ -161,9 +161,9 @@ fn render_summary_tables(result: &PlanResult) -> String {
         result.power.net_power_required
     ));
 
-    // 明晦阵列直穿过带与投影理论下限（按过阵物料拆分）
+    // 明晦阵列直穿过带与阵列理论下限（按过阵物料拆分）
     if !result.formation_lanes.is_empty() {
-        out.push_str("【明晦阵列过带与投影（直穿理论下限）】\n");
+        out.push_str("【明晦阵列过带与阵列（直穿理论下限）】\n");
         let mut form_table = ColumnTable::new(
             &[
                 "阵列类型",
@@ -173,7 +173,7 @@ fn render_summary_tables(result: &PlanResult) -> String {
                 "直穿格 / 连续带",
                 "整带数",
                 "最少5x5区",
-                "所需投影",
+                "所需阵列",
             ],
             &[
                 Align::Left,
@@ -201,7 +201,7 @@ fn render_summary_tables(result: &PlanResult) -> String {
                     ),
                     format!("{} 带", it.discrete_belts),
                     format!("{} 区", lane.min_zones),
-                    format!("{} 投影", lane.projections),
+                    format!("{} 阵列", lane.formation_units),
                 ]);
             } else {
                 for it in &lane.items {
@@ -232,7 +232,7 @@ fn render_summary_tables(result: &PlanResult) -> String {
                     ),
                     format!("{} 带", lane.discrete_belts),
                     format!("{} 区", lane.min_zones),
-                    format!("{} 投影", lane.projections),
+                    format!("{} 阵列", lane.formation_units),
                 ]);
             }
         }

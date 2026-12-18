@@ -35,7 +35,8 @@ function selectionExists(
     return Boolean(layout.buildings[selection.index]);
   }
   if (selection.type === 'belt') return Boolean(layout.belts[selection.index]);
-  return Boolean(layout.pipes[selection.index]);
+  if (selection.type === 'pipe') return Boolean(layout.pipes[selection.index]);
+  return Boolean(layout.formations[selection.index]);
 }
 
 export function GamePage() {

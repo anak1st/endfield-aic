@@ -31,7 +31,8 @@ pub use buildings::{
 pub use catalog::{CATALOG, Catalog};
 pub use common::{Direction, GameVersion, ItemAmount, RateAmount};
 pub use environment::{
-    ENVIRONMENT_DOMAINS, EnvironmentDomainDef, EnvironmentEmitterDef, environment_domain,
+    ENVIRONMENT_DOMAINS, EnvironmentDomainDef, EnvironmentEmitterDef, FORMATION_DOMAINS,
+    FormationDomainDef, FormationEmitterDef, environment_domain, formation_domain,
 };
 pub use items::{
     BELT_CAPACITY_PER_MIN, FuelSpec, ItemCategory, ItemDef, ItemId, ItemMatter,
@@ -39,9 +40,9 @@ pub use items::{
 };
 pub use recipes::{
     ACTIVATION_RATE_MAX_PER_MIN, ACTIVATION_RATE_MIN_PER_MIN, CompositeMember, CompositeRecipeDef,
-    EnvironmentEmission, EnvironmentKind, EnvironmentRequirement, FORMATION_BELTS_PER_ZONE,
-    FORMATION_CELLS_PER_BELT, FORMATION_CELLS_PER_ZONE, FORMATION_RULES, FORMATION_ZONE_SIDE,
-    FormationPhase, FormationPhaseRule, GasKind, PriorityRule, RecipeBuildings, RecipeDef,
+    EnvironmentKind, EnvironmentRequirement, FORMATION_BELTS_PER_ZONE, FORMATION_CELLS_PER_BELT,
+    FORMATION_CELLS_PER_ZONE, FORMATION_RULES, FORMATION_ZONE_SIDE, FormationPhase,
+    FormationPhaseRule, FormationRequirement, GasKind, PriorityRule, RecipeBuildings, RecipeDef,
     RecipeId, RecipeKind, RecipeOutcome, RecipeOutput, formation_rule,
 };
 pub use regions::{BaseAreaDef, BaseKind, RegionDef, RegionId, WarehouseBusSpec};

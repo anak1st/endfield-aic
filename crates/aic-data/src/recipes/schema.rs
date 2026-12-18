@@ -13,7 +13,9 @@ pub const ACTIVATION_RATE_MIN_PER_MIN: u32 = 6;
 pub const ACTIVATION_RATE_MAX_PER_MIN: u32 = 30;
 use crate::recipes::RecipeId;
 
-/// 配方所需的环境域类别。
+/// 配方所需的气体环境类别。
+///
+/// 投影是独立的空间场与虚拟设备，不属于环境状态，也不进入此枚举。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EnvironmentKind {
@@ -25,12 +27,6 @@ pub enum EnvironmentKind {
     WaterVapor,
     /// 息壤气产生的息壤环境（用于农业）。
     Xiragen,
-    /// 单侧明投影。
-    LightProjection,
-    /// 单侧晦投影。
-    DarkProjection,
-    /// 明晦双侧投影。
-    DualProjection,
 }
 
 /// 气体环境域的具体类别。
@@ -50,7 +46,7 @@ pub enum GasKind {
 }
 
 impl GasKind {
-    /// 转换为配方环境需求使用的环境类别。
+    /// 转换为配方气体环境需求使用的环境类别。
     pub const fn environment_kind(self) -> EnvironmentKind {
         match self {
             Self::InertGas => EnvironmentKind::InertGas,
@@ -59,48 +55,44 @@ impl GasKind {
             Self::Xiragen => EnvironmentKind::Xiragen,
         }
     }
+}
 
-    /// 从环境需求类别中取出气体类别；投影类别返回 `None`。
-    pub const fn from_environment_kind(kind: EnvironmentKind) -> Option<Self> {
+impl From<EnvironmentKind> for GasKind {
+    fn from(kind: EnvironmentKind) -> Self {
         match kind {
-            EnvironmentKind::InertGas => Some(Self::InertGas),
-            EnvironmentKind::AcidGas => Some(Self::AcidGas),
-            EnvironmentKind::WaterVapor => Some(Self::WaterVapor),
-            EnvironmentKind::Xiragen => Some(Self::Xiragen),
-            EnvironmentKind::LightProjection
-            | EnvironmentKind::DarkProjection
-            | EnvironmentKind::DualProjection => None,
+            EnvironmentKind::InertGas => Self::InertGas,
+            EnvironmentKind::AcidGas => Self::AcidGas,
+            EnvironmentKind::WaterVapor => Self::WaterVapor,
+            EnvironmentKind::Xiragen => Self::Xiragen,
         }
     }
 }
 
 impl EnvironmentKind {
-    /// 所有环境需求类别（用于穷举校验与按类别查找能力）。
+    /// 所有气体环境需求类别（用于穷举校验与按类别查找能力）。
     pub const ALL: &'static [Self] = &[
         Self::InertGas,
         Self::AcidGas,
         Self::WaterVapor,
         Self::Xiragen,
-        Self::LightProjection,
-        Self::DarkProjection,
-        Self::DualProjection,
     ];
-
-    /// 是否为明晦投影类需求。
-    pub const fn is_projection(self) -> bool {
-        matches!(
-            self,
-            Self::LightProjection | Self::DarkProjection | Self::DualProjection
-        )
-    }
 }
 
-/// 配方对周边环境域的依赖描述。
+/// 配方对周边气体环境的依赖描述。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct EnvironmentRequirement {
-    /// 所需的环境域类别。
+    /// 所需的气体环境类别。
     pub kind: EnvironmentKind,
-    /// 每台运行该配方的设备所需占用的环境/投影单位数。
+    /// 每台运行该配方的设备所需占用的环境单位数。
+    pub units: u8,
+}
+
+/// 阵列配方对阵列区的依赖描述。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct FormationRequirement {
+    /// 阵列合成相位。
+    pub phase: FormationPhase,
+    /// 该配方每台虚拟阵列设备所需的阵列投影单位数。
     pub units: u8,
 }
 
@@ -117,14 +109,8 @@ pub enum FormationPhase {
 }
 
 impl FormationPhase {
-    /// 该阵列相位对应的环境需求类别。
-    pub const fn environment_kind(self) -> EnvironmentKind {
-        match self {
-            Self::Light => EnvironmentKind::LightProjection,
-            Self::Dark => EnvironmentKind::DarkProjection,
-            Self::Equilibrium => EnvironmentKind::DualProjection,
-        }
-    }
+    /// 所有阵列相位（用于穷举校验与按相位查找投影能力）。
+    pub const ALL: &'static [Self] = &[Self::Light, Self::Dark, Self::Equilibrium];
 }
 
 /// 单个阵列相位的周期转化规则。
@@ -135,7 +121,7 @@ pub struct FormationPhaseRule {
     /// 周期性原地转化结算间隔（秒）。
     pub period_secs: u16,
     /// 每一叠层占用的投影单位数（单侧相位为 1，衡相位同时占用明、晦两侧为 2）。
-    pub projection_units_per_layer: u8,
+    pub formation_units_per_layer: u8,
     /// 按叠加层数（1-based，超出切片长度时取末项）对应的转化百分比。
     pub layer_ratios_pct: &'static [u8],
     /// 原地转化映射：`(原始物品, 转化后物品)`。
@@ -174,37 +160,6 @@ impl FormationPhaseRule {
     }
 }
 
-/// 环境维持配方激活后向外提供的环境域类型。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum EnvironmentEmission {
-    /// 气体环境域。
-    Gas(GasKind),
-    /// 明晦投影环境域。
-    LuminanceProjection,
-}
-
-impl EnvironmentEmission {
-    /// 判断该发射环境域是否可满足目标环境需求。
-    pub const fn satisfies(self, req: EnvironmentKind) -> bool {
-        match self {
-            Self::Gas(kind) => matches!(
-                (kind, req),
-                (GasKind::InertGas, EnvironmentKind::InertGas)
-                    | (GasKind::AcidGas, EnvironmentKind::AcidGas)
-                    | (GasKind::WaterVapor, EnvironmentKind::WaterVapor)
-                    | (GasKind::Xiragen, EnvironmentKind::Xiragen)
-            ),
-            Self::LuminanceProjection => matches!(
-                req,
-                EnvironmentKind::LightProjection
-                    | EnvironmentKind::DarkProjection
-                    | EnvironmentKind::DualProjection
-            ),
-        }
-    }
-}
-
 /// 配方的功能大类与语义载荷。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -223,11 +178,13 @@ pub enum RecipeKind {
         /// 燃烧期间的额定发电功率（W）。
         power_w: u32,
     },
-    /// 环境覆盖设备的周期性气体维持消耗。
+    /// 气体环境设备的周期性维持消耗。
     EnvironmentMaintenance {
-        /// 激活后向外发射的环境域类型。
-        emits: EnvironmentEmission,
+        /// 激活后向外提供的气体环境类别。
+        gas: GasKind,
     },
+    /// 明晦炉的周期性维持消耗；其阵列相位由炉体配置决定。
+    FormationMaintenance,
     /// 废料或废液销毁处理。
     Disposal,
 }
@@ -243,9 +200,14 @@ impl RecipeKind {
         matches!(self, Self::Formation { .. })
     }
 
-    /// 是否为环境维持配方。
+    /// 是否为气体环境维持配方。
     pub const fn is_environment_maintenance(self) -> bool {
         matches!(self, Self::EnvironmentMaintenance { .. })
+    }
+
+    /// 是否为明晦炉的阵列维持配方。
+    pub const fn is_formation_maintenance(self) -> bool {
+        matches!(self, Self::FormationMaintenance)
     }
 
     /// 返回发电配方的额定发电功率（非发电配方为 0）。
@@ -256,10 +218,10 @@ impl RecipeKind {
         }
     }
 
-    /// 返回环境维持配方向外发射的环境域类型。
-    pub const fn emitted_environment(self) -> Option<EnvironmentEmission> {
+    /// 返回气体环境维持配方向外提供的气体环境类别。
+    pub const fn emitted_gas(self) -> Option<GasKind> {
         match self {
-            Self::EnvironmentMaintenance { emits } => Some(emits),
+            Self::EnvironmentMaintenance { gas } => Some(gas),
             _ => None,
         }
     }
@@ -361,8 +323,10 @@ pub struct RecipeDef {
     pub outputs: &'static [RecipeOutcome],
     /// 规划默认采用的最低维持激活消耗（每分钟），实际消耗会随上游供气速度提高。
     pub activation_inputs: &'static [RateAmount],
-    /// 若该配方依赖外部环境域，则在此声明所需环境类别与每台设备占用的单位数。
+    /// 若该配方依赖气体环境，则在此声明所需气体环境类别与每台设备占用的单位数。
     pub environment: Option<EnvironmentRequirement>,
+    /// 若该配方是阵列转化，则在此声明所需阵列相位与每台虚拟设备占用的投影单位数。
+    pub formation: Option<FormationRequirement>,
 }
 
 impl RecipeDef {

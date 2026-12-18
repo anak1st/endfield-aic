@@ -5,8 +5,7 @@
 use std::collections::BTreeMap;
 
 use aic_data::{
-    BuildingId, EnvironmentEmission, EnvironmentKind, ItemId, ItemMatter, PortFlow, PortKind,
-    ProjectionKind, RecipeId, RegionId,
+    BuildingId, ItemId, ItemMatter, PortFlow, PortKind, ProjectionKind, RecipeId, RegionId,
 };
 use serde::{Deserialize, Serialize};
 
@@ -174,9 +173,16 @@ pub enum DeviceBehavior {
         /// 输出阻塞通道数达到该阈值时清空共享缓冲槽；`None` 表示不清槽。
         auto_clear_blocked_channels: Option<usize>,
     },
-    /// 区域环境发射器（消耗维持气体激活，向周边提供气体环境域或明晦投影）。
+    /// 气体环境发射器（消耗维持气体激活，向周边提供气体环境）。
     EnvironmentEmitter {
-        /// 该设备可执行的环境维持配方列表。
+        /// 该设备可执行的气体环境维持配方列表。
+        maintenance_recipes: Vec<RecipeId>,
+        /// 允许送入激活口的气体白名单（按 `ItemId::index()` 索引）。
+        accepted_gases: [bool; ItemId::COUNT],
+    },
+    /// 明晦炉等阵列来源设备（消耗维持气体激活，使已配置的 5×5 阵列进入运行态）。
+    FormationEmitter {
+        /// 该设备可执行的阵列维持配方列表。
         maintenance_recipes: Vec<RecipeId>,
         /// 允许送入激活口的气体白名单（按 `ItemId::index()` 索引）。
         accepted_gases: [bool; ItemId::COUNT],
@@ -336,12 +342,4 @@ pub struct CompiledRegion {
     pub thermal_generators: Vec<usize>,
     /// 是否存在至少一台未关闭且接有燃料输入路径的热能发电站。
     pub has_connected_thermal_generator: bool,
-}
-
-/// 校验环境发射器发出的环境域是否满足配方的环境需求。
-pub const fn emission_matches_requirement(
-    emitted: EnvironmentEmission,
-    req: EnvironmentKind,
-) -> bool {
-    emitted.satisfies(req)
 }

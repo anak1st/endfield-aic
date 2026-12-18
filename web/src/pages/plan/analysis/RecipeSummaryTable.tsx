@@ -130,12 +130,13 @@ export function RecipeSummaryTable({
             rs.workload.kind === 'equipment' ? rs.workload : null;
           const totalPower = unitPower * (equipment?.actual_machines ?? 0);
           const isTarget = primaryItemIds.some((id) => targetItems.has(id));
-          const isEnv =
-            typeof rs.kind === 'object' && 'environment_maintenance' in rs.kind;
+          const isMaintenance =
+            rs.kind === 'formation_maintenance' ||
+            (typeof rs.kind === 'object' && 'environment_maintenance' in rs.kind);
           const canToggleExternal =
             primaryItemIds.length > 0 &&
             !isTarget &&
-            !isEnv &&
+            !isMaintenance &&
             rs.kind !== 'extraction';
           const primaryName = primaryItemIds.length > 0
             ? primaryItemIds
@@ -196,7 +197,9 @@ export function RecipeSummaryTable({
                     >
                       {rs.recipe_name}
                     </button>
-                    <Badge variant="environment">环境</Badge>
+                    <Badge variant="environment">
+                      {rs.kind === 'formation_maintenance' ? '阵列' : '环境'}
+                    </Badge>
                   </div>
                 )}
               </td>
@@ -212,7 +215,7 @@ export function RecipeSummaryTable({
               )}
 
               <td className="h-9 overflow-hidden whitespace-nowrap px-3 py-0">
-                {primaryItemId && !isEnv ? (
+                {primaryItemId && !isMaintenance ? (
                   <InlineSupplySwitcher
                     itemId={primaryItemId}
                     currentRecipeId={rs.recipe}

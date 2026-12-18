@@ -91,6 +91,17 @@ pub fn factory_validate(
         }
         let mode = resolve_building_mode(base.zone, b)?;
         let def = CATALOG.building(b.kind);
+        if matches!(def.role, BuildingRole::VirtualFormation) {
+            issues.error(
+                IssueCode::Config,
+                &[b.pos],
+                format!(
+                    "{} 是阵列虚拟设备的配方占位定义，不能作为实体摆放；阵列区由明晦炉配置自动产生",
+                    def.name
+                ),
+            );
+            continue;
+        }
         *building_counts.entry(b.kind).or_insert(0) += 1;
         for range in def.ranges {
             if matches!(range.effect, RangeEffect::LuminanceProjection { .. }) {

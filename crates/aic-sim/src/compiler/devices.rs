@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use aic_data::{
     BuildingDef, BuildingId, BuildingMode, BuildingRole, CATALOG, ConduitFlow, ItemId, ItemMatter,
-    PortFlow, PortKind, RangeEffect, RecipeId, WarehouseRole,
+    PortFlow, PortKind, ProjectionKind, RangeEffect, RecipeId, WarehouseRole,
 };
 
 use crate::SimError;
@@ -186,36 +186,47 @@ fn compile_device_behavior(
             DeviceBehavior::ConduitOutlet { source: b.source }
         }
         BuildingRole::EnvironmentEmitter => {
-            // 将该发射器声明的气体场与投影区转换至世界坐标并登记到基地上下文。
+            // 气体环境发射器只登记气体环境范围。
             for range in def.ranges {
                 let world_rect = range_world_rect(b.pos, def.width, def.height, b.rot, range.rect);
-                match range.effect {
-                    RangeEffect::GasField => {
-                        ctx.gas_emitters
-                            .push((dev_idx, world_rect, range.match_rule));
-                    }
-                    RangeEffect::LuminanceProjection { slot } => {
-                        if let Some(&proj) = b.projections.get(usize::from(slot))
-                            && world_rect.0 >= 0
-                            && world_rect.1 >= 0
-                        {
-                            ctx.projection_boxes
-                                .entry((
-                                    world_rect.0 as u16,
-                                    world_rect.1 as u16,
-                                    world_rect.2 as u16,
-                                    world_rect.3 as u16,
-                                ))
-                                .or_default()
-                                .push((dev_idx, proj));
-                        }
-                    }
-                    RangeEffect::PowerGrid => {}
+                if matches!(range.effect, RangeEffect::GasField) {
+                    ctx.gas_emitters
+                        .push((dev_idx, world_rect, range.match_rule));
                 }
             }
-            let maintenance_recipes = maintenance_recipes_for_device(b.kind, mode);
+            let maintenance_recipes = environment_maintenance_recipes_for_device(b.kind, mode);
             let accepted_gases = input_whitelist(&maintenance_recipes);
             DeviceBehavior::EnvironmentEmitter {
+                maintenance_recipes,
+                accepted_gases,
+            }
+        }
+        BuildingRole::FormationEmitter => {
+            // 明晦炉登记固定阵列区；相位由炉体配置决定，缺省按明。
+            for range in def.ranges {
+                let world_rect = range_world_rect(b.pos, def.width, def.height, b.rot, range.rect);
+                if let RangeEffect::LuminanceProjection { slot } = range.effect {
+                    let phase = b
+                        .projections
+                        .get(usize::from(slot))
+                        .copied()
+                        .unwrap_or(ProjectionKind::Light);
+                    if world_rect.0 >= 0 && world_rect.1 >= 0 {
+                        ctx.projection_boxes
+                            .entry((
+                                world_rect.0 as u16,
+                                world_rect.1 as u16,
+                                world_rect.2 as u16,
+                                world_rect.3 as u16,
+                            ))
+                            .or_default()
+                            .push((dev_idx, phase));
+                    }
+                }
+            }
+            let maintenance_recipes = formation_maintenance_recipes_for_device(b.kind, mode);
+            let accepted_gases = input_whitelist(&maintenance_recipes);
+            DeviceBehavior::FormationEmitter {
                 maintenance_recipes,
                 accepted_gases,
             }
@@ -310,14 +321,30 @@ fn recipes_for_device(kind: BuildingId, mode: BuildingMode) -> Vec<RecipeId> {
     list
 }
 
-/// 查询环境发射器在指定运行模式下可执行的环境维持配方列表。
-fn maintenance_recipes_for_device(kind: BuildingId, mode: BuildingMode) -> Vec<RecipeId> {
+/// 查询气体环境发射器在指定运行模式下可执行的气体维持配方列表。
+fn environment_maintenance_recipes_for_device(
+    kind: BuildingId,
+    mode: BuildingMode,
+) -> Vec<RecipeId> {
     CATALOG
         .recipes()
         .filter(|r| {
             r.buildings.contains(&kind)
                 && r.building_mode.is_none_or(|req| req == mode)
                 && r.kind.is_environment_maintenance()
+        })
+        .map(|r| r.id)
+        .collect()
+}
+
+/// 查询明晦炉在指定运行模式下可执行的阵列维持配方列表。
+fn formation_maintenance_recipes_for_device(kind: BuildingId, mode: BuildingMode) -> Vec<RecipeId> {
+    CATALOG
+        .recipes()
+        .filter(|r| {
+            r.buildings.contains(&kind)
+                && r.building_mode.is_none_or(|req| req == mode)
+                && r.kind.is_formation_maintenance()
         })
         .map(|r| r.id)
         .collect()
@@ -395,11 +422,22 @@ pub fn check_initial_item_acceptance(
             Ok(())
         }
         BuildingRole::EnvironmentEmitter => {
-            let recipes = maintenance_recipes_for_device(def.id, resolved_mode);
+            let recipes = environment_maintenance_recipes_for_device(def.id, resolved_mode);
             let accepted_gases = input_whitelist(&recipes);
             if !accepted_gases[item.index()] {
                 return Err(format!(
                     "在当前运行模式下不接收预装环境气体「{}」",
+                    item_def.name
+                ));
+            }
+            Ok(())
+        }
+        BuildingRole::FormationEmitter => {
+            let recipes = formation_maintenance_recipes_for_device(def.id, resolved_mode);
+            let accepted_gases = input_whitelist(&recipes);
+            if !accepted_gases[item.index()] {
+                return Err(format!(
+                    "在当前运行模式下不接收预装阵列维持气体「{}」",
                     item_def.name
                 ));
             }

@@ -140,7 +140,7 @@ export function BomAndFormationTable({
                 理论格 / 整带
               </th>
               <th className={`${TH_CELL_CLASS} pl-3 pr-4 text-right`}>
-                阵列区 / 投影
+                阵列区 / 阵列单位
               </th>
             </tr>
           </thead>
@@ -211,7 +211,7 @@ export function BomAndFormationTable({
                     {formatQuantity(lane.exact_cells)} 格 / {lane.discrete_belts} 带
                   </td>
                   <td className="font-mono h-9 whitespace-nowrap py-0 pl-3 pr-4 text-right text-foreground">
-                    {lane.min_zones} 区 · {lane.projections} 投影
+                    {lane.min_zones} 区 · {lane.formation_units} 阵列单位
                   </td>
                 </tr>
               );

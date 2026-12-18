@@ -71,6 +71,7 @@ function makeFrame(overrides: Partial<SimFrame> = {}): SimFrame {
       { channel: 'belt', x: 5, y: 6, item_id: 'originium_ore', cooldown: 2 },
     ],
     device_statuses: [],
+    formations: [],
     warehouse: { originium_ore: 1200 },
     warehouse_cap: 80000,
     ...overrides,
@@ -89,6 +90,8 @@ function makeDeviceDetail(
     activated: false,
     inputs: [{ item: 'originium_ore', count: 12 }],
     outputs: [{ item: 'originium_ingot', count: 3 }],
+    gas_environments: [],
+    activation_speed_per_min: null,
     channels: [
       {
         recipe: 'forge_originium_ingot',

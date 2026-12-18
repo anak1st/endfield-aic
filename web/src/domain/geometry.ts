@@ -12,6 +12,7 @@ import type {
   BuildingMode,
   BuildingPlacement,
   Direction,
+  FormationPhase,
   LocalRect,
   LogisticsKind,
   PathSegment,
@@ -80,6 +81,37 @@ export interface ResolvedRange {
   projectionPhase?: ProjectionKind;
 }
 
+export interface ResolvedFormationContributor {
+  buildingIndex: number;
+  phase: ProjectionKind;
+}
+
+export interface ResolvedFormation {
+  index: number;
+  rect: WorldRect;
+  contributors: ResolvedFormationContributor[];
+  theoreticalPhase: FormationPhase;
+  theoreticalLayers: number;
+}
+
+/** 按明、晦来源层数得到阵列理论相位与有效叠层数。 */
+function resolveFormationTheory(contributors: ResolvedFormationContributor[]): {
+  phase: FormationPhase;
+  layers: number;
+} {
+  let light = 0;
+  let dark = 0;
+  for (const contributor of contributors) {
+    if (contributor.phase === 'light') light += 1;
+    else dark += 1;
+  }
+  if (light > 0 && dark > 0) {
+    return { phase: 'equilibrium', layers: Math.min(light, dark) };
+  }
+  if (dark > 0) return { phase: 'dark', layers: dark };
+  return { phase: 'light', layers: light };
+}
+
 export interface ResolvedConduitPair {
   index: number;
   from: [number, number];
@@ -96,6 +128,10 @@ export interface ResolvedBaseLayout {
   conduits: ResolvedConduitPair[];
   powerRanges: ResolvedRange[];
   environmentRanges: ResolvedRange[];
+  /** 由 5×5 阵列区派生的虚拟阵列设备，独立于 1×1 的 array_* 配方占位定义。 */
+  formations: ResolvedFormation[];
+  /** 地面格到阵列虚拟设备下标的反查表。 */
+  formationAt: Int32Array;
   /** 存在碰撞、跨层违规或断电异常的网格坐标键 `"x,y"`。 */
   errorCells: Set<string>;
   /** 地面层格到建筑/传送带的快速反查表。 */
@@ -370,13 +406,17 @@ export function resolveBaseLayout(
     validPlacements.push({ index: validPlacements.length, placement, def });
   }
 
-  // 1. 收集有效供电覆盖与环境/投影覆盖范围（已禁用设备不产出覆盖范围）
+  // 1. 收集供电、气体环境范围与阵列区；已关闭设备不提供供电或气体环境，
+  // 但明晦炉配置的阵列区始终存在，不随炉体关闭而消失。
   for (const { index, placement, def } of validPlacements) {
     const rot = placement.rot ?? 0;
     const disabled = Boolean(placement.disabled);
-    if (disabled) continue;
 
     for (const range of def.ranges) {
+      const isProjectionRange =
+        typeof range.effect === 'object' &&
+        'luminance_projection' in range.effect;
+      if (disabled && !isProjectionRange) continue;
       const localRotated = rotateRect(range.rect, def.width, def.height, rot);
       const worldRect: WorldRect = {
         x: placement.pos[0] + localRotated.x,
@@ -403,7 +443,7 @@ export function resolveBaseLayout(
         'luminance_projection' in range.effect
       ) {
         const slot = range.effect.luminance_projection.slot;
-        const phase = placement.projections?.[slot];
+        const phase = placement.projections?.[slot] ?? 'light';
         environmentRanges.push({
           buildingIndex: index,
           rect: worldRect,
@@ -411,6 +451,55 @@ export function resolveBaseLayout(
           kind: 'projection',
           projectionPhase: phase,
         });
+      }
+    }
+  }
+
+  // 1.1 以完全重合的 5×5 矩形合并来源，派生阵列虚拟设备。
+  const formationGroups = new Map<
+    string,
+    { rect: WorldRect; contributors: ResolvedFormationContributor[] }
+  >();
+  for (const range of environmentRanges) {
+    if (range.kind !== 'projection') continue;
+    const key = `${range.rect.x},${range.rect.y},${range.rect.width},${range.rect.height}`;
+    const group = formationGroups.get(key) ?? {
+      rect: range.rect,
+      contributors: [],
+    };
+    group.contributors.push({
+      buildingIndex: range.buildingIndex,
+      phase: range.projectionPhase ?? 'light',
+    });
+    formationGroups.set(key, group);
+  }
+  const formations: ResolvedFormation[] = Array.from(formationGroups.values())
+    .sort(
+      (a, b) =>
+        a.rect.x - b.rect.x ||
+        a.rect.y - b.rect.y ||
+        a.rect.width - b.rect.width ||
+        a.rect.height - b.rect.height,
+    )
+    .map((group, index) => {
+      const theory = resolveFormationTheory(group.contributors);
+      return {
+        index,
+        rect: group.rect,
+        contributors: group.contributors,
+        theoreticalPhase: theory.phase,
+        theoreticalLayers: theory.layers,
+      };
+    });
+  const formationAt = new Int32Array(total).fill(-1);
+  for (const formation of formations) {
+    const x0 = Math.max(0, formation.rect.x);
+    const y0 = Math.max(0, formation.rect.y);
+    const x1 = Math.min(width, formation.rect.x + formation.rect.width);
+    const y1 = Math.min(height, formation.rect.y + formation.rect.height);
+    for (let y = y0; y < y1; y += 1) {
+      for (let x = x0; x < x1; x += 1) {
+        formationAt[y * width + x] = formation.index;
       }
     }
   }
@@ -569,6 +658,8 @@ export function resolveBaseLayout(
     conduits,
     powerRanges,
     environmentRanges,
+    formations,
+    formationAt,
     errorCells,
     groundBuildingAt,
     groundBeltAt,
