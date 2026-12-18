@@ -27,7 +27,7 @@ const RANGES_GAS_DISPERSER: &[BuildingRange] = &[BuildingRange {
     effect: RangeEffect::GasField,
 }];
 
-/// 明晦炉单侧 5×5 投影区（东侧槽 0；与 5×5 炉体边缘间隔 4 格）。
+/// 明晦炉单侧 5×5 阵列区（东侧槽 0；与 5×5 炉体边缘间隔 4 格）。
 const RANGES_FORGE_SINGLE: &[BuildingRange] = &[BuildingRange {
     rect: LocalRect {
         x: 9,
@@ -36,10 +36,10 @@ const RANGES_FORGE_SINGLE: &[BuildingRange] = &[BuildingRange {
         height: 5,
     },
     match_rule: RangeMatch::BeltCells,
-    effect: RangeEffect::LuminanceProjection { slot: 0 },
+    effect: RangeEffect::FormationZone { slot: 0 },
 }];
 
-/// 分影明晦炉双侧 5×5 投影区（东侧槽 0、南侧槽 1；各与炉体边缘间隔 4 格）。
+/// 分影明晦炉双侧 5×5 阵列区（东侧槽 0、南侧槽 1；各与炉体边缘间隔 4 格）。
 const RANGES_FORGE_BIPOLAR: &[BuildingRange] = &[
     BuildingRange {
         rect: LocalRect {
@@ -49,7 +49,7 @@ const RANGES_FORGE_BIPOLAR: &[BuildingRange] = &[
             height: 5,
         },
         match_rule: RangeMatch::BeltCells,
-        effect: RangeEffect::LuminanceProjection { slot: 0 },
+        effect: RangeEffect::FormationZone { slot: 0 },
     },
     BuildingRange {
         rect: LocalRect {
@@ -59,11 +59,11 @@ const RANGES_FORGE_BIPOLAR: &[BuildingRange] = &[
             height: 5,
         },
         match_rule: RangeMatch::BeltCells,
-        effect: RangeEffect::LuminanceProjection { slot: 1 },
+        effect: RangeEffect::FormationZone { slot: 1 },
     },
 ];
 
-/// 官方分类：功能设备（含环境散布、明晦投影设备及阵列区域）
+/// 官方分类：功能设备（含环境散布、明晦炉与阵列占位定义）
 pub const FUNCTIONAL_BUILDINGS: &[BuildingDef] = &[
     BuildingDef {
         id: BuildingId::GasDispersingUnit,

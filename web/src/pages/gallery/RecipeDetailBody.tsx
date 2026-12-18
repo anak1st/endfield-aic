@@ -10,8 +10,8 @@ import {
   amountPerMin,
   cyclesPerMin,
   environmentKindLabel,
-  formationPhaseLabel,
-  formationPhaseOf,
+  formationKindLabel,
+  formationKindOf,
   recipeMaintenanceLabel,
   recipeKindLabel,
   recipePrimaryOutput,
@@ -49,7 +49,7 @@ export function RecipeDetailBody({
   onOpenItemChain,
   onAnalyzeItem,
 }: RecipeDetailBodyProps) {
-  const phase = formationPhaseOf(recipe);
+  const formationKind = formationKindOf(recipe);
   const powerW = recipePowerW(recipe);
   const emissionLabel = recipeMaintenanceLabel(recipe);
   const cycles = formatPerMin(cyclesPerMin(recipe));
@@ -62,8 +62,8 @@ export function RecipeDetailBody({
   const specs: KVEntry[] = [
     {
       label: '配方大类',
-      value: phase
-        ? `${recipeKindLabel(recipe.kind)}（${formationPhaseLabel(phase)}阵列）`
+      value: formationKind
+        ? `${recipeKindLabel(recipe.kind)}（${formationKindLabel(formationKind)}阵）`
         : recipeKindLabel(recipe.kind),
     },
     {
@@ -214,7 +214,7 @@ export function RecipeDetailBody({
         <Section title="FORMATION // 阵列需求">
           <div className="flex flex-wrap items-center gap-2 text-3xs text-muted-foreground">
             <span>
-              {formationPhaseLabel(recipe.formation.phase)}阵列 ·{' '}
+              {formationKindLabel(recipe.formation.kind)}阵 ·{' '}
               {recipe.formation.units} 阵列单位
             </span>
           </div>

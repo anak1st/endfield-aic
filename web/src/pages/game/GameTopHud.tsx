@@ -135,7 +135,7 @@ function PowerReadout() {
         <Zap className="h-3 w-3 shrink-0 text-amber-600" />
       )}
       <span>
-        功率 {powerGenW} / {powerDemandW}
+        功率 {powerGenW} / {powerDemandW} W
       </span>
     </div>
   );

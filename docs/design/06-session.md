@@ -27,7 +27,7 @@
 
 - 身份：`session_id`（`sess-<unix_ms>-<seq>`）、`save_id`、`save_name`。
 - 版本与播放：`layout_rev`（当前恒为 1）、`paused`、`speed`（`1/2/4`）、`unified_tick`、`last_region`。
-- 地区：`regions: BTreeMap<RegionId, RegionRuntime>`。每个 `RegionRuntime` 保存 `last_zone`、`ordered_zones`、`bases`、`validations`、`world: SimWorld`、`history: HistoryTracker`。
+- 地区：`regions: BTreeMap<RegionId, RegionRuntime>`。每个 `RegionRuntime` 保存 `last_zone`、`ordered_zones`、`bases`、`validations`、`world: SimWorld`、`history: HistoryTracker`、`recent_channels: RecentChannels`、`recent_activations: RecentActivations`。
 
 `CapturedSessionState` 是 `capture_state()` 在同一任务内同步复制的不可变副本：`session_id`、`save_id`、`save_name`、`tick`、`active_region`、`active_zones`、各地区 `RegionSave`（`world.capture_save(bases)`）与 `RegionHistory`。它只在所有者内部转成 `SnapshotDraft` 并写盘；不存在另一个任务在写盘时先恢复 tick 的机会。
 
@@ -98,9 +98,9 @@
 - 会话头：`session_id`、`tick`、`world_secs`、`layout_rev`、`paused`、`speed`。
 - 订阅视角：`region`、`zone`；当前地区的 `power_generation_w`、`power_demand_w`、`power_outage`、`warehouse`（非零库存）、`warehouse_cap`。
 - 当前基地的 `cell_items`：每个非空物流格 `{ channel, x, y, item_id, cooldown }`；`device_statuses`：`{ pos, kind, status }`，`status ∈ working/idle/blocked/unpowered/disabled/passive`。
-- `formations`：当前基地的 `5×5` 阵列虚拟设备列表，每项 `{ rect: [x,y,w,h], theoretical: { phase, layers }, actual: { phase, layers } | null, belt_cell_count }`。`theoretical` 按全部已放置并配置相位的来源计算，不受炉子开关 / 激活影响；`actual` 只统计未关闭且已由息壤气激活的来源，未运行时为 `null`。`rect` 是阵列虚拟设备的 5×5 占地，阵列身份不依赖 1×1 的 `array_*` 占位建筑。
-- 若视角带 `inspect = Some([x,y])` 且找到设备，附带 `inspected_device: DeviceRuntimeDetail`：`region/zone/pos/kind/status/activated/inputs/outputs/channels/gas_environments/activation_speed_per_min`；通道为 `{ recipe, remaining_ticks, total_ticks, blocked, stale }`，槽为 `{ item, count }`。
-- `gas_environments: [{ kind: GasKind, active: bool }]` 只表达设备可受气体环境影响的类别与当前是否处于该环境；不含规划用的 `units`、发射器或阵列信息，按 `GasKind` 稳定排序。阵列不属于环境状态。
+- `formations`：当前基地的 `5×5` 阵列虚拟设备列表，每项 `{ rect: [x,y,w,h], theoretical: { kind, layers }, actual: { kind, layers } | null, belt_cell_count }`。`theoretical` 按全部已放置来源计算，不受炉子开关 / 激活影响；`actual` 只统计未关闭且已由息壤气激活的来源，未运行时为 `null`。`rect` 是阵列虚拟设备的 5×5 占地，阵列身份不依赖 1×1 的 `array_*` 占位建筑。
+- 若视角带 `inspect = Some([x,y])` 且找到设备，附带 `inspected_device: DeviceRuntimeDetail`：`region/zone/pos/kind/status/activated/inputs/outputs/channels/environments/activation_speed_per_min`；通道为 `{ recipe, remaining_ticks, total_ticks, blocked, stale }`，槽为 `{ item, count }`。
+- `environments: [{ kind: EnvironmentKind, active: bool }]` 只表达设备可受环境影响的类别与当前是否处于该环境，按 `EnvironmentKind` 稳定排序。阵列不属于环境状态。
 - `channels` 同时包含常规加工通道与气体散布机 / 明晦炉 / 分影明晦炉的激活维持通道（`recipe` 为对应维持配方，`blocked=false`、`stale=false`）；气体发射器的通道按气体环境展示，明晦炉的通道按阵列 / 阵列区展示。激活槽不直接下发可见库存或件数。
 - `activation_speed_per_min` 是最近 `10s` 内实际激活消耗量换算的每分钟值（`6/min` 步进），不是 `60s` 平均；`None` 表示该设备没有激活槽。界面按 `6/min` 或 `30/min` 等当前值显示，不把 60s 平均的 21 作为显示值。
 - 通道按 `RecipeId.index()` 稳定排序。`stale = true` 是设备通道消失后由后端按模拟时间保留的最近记录：多通道设备（反应池）按配方分别保留 60 秒；单通道设备只保留一条，并在切换到新配方时清除旧记录。缓存不进入 `SimWorld` 与存档，没有前端连接时也会随每拍更新。

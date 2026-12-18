@@ -2,7 +2,12 @@
  * 实时游戏模式跨边界类型定义（对应 `aic-server` 多存档与正交 WS 协议）。
  */
 
-import type { BaseFactory, FormationPhase, GasKind, ValidationReport } from '@/domain/types';
+import type {
+  BaseFactory,
+  EnvironmentKind,
+  FormationKind,
+  ValidationReport,
+} from '@/domain/types';
 
 /** 仿真引擎固定步长（每拍 0.5 秒，对应 `aic_sim::TICKS_PER_SEC`）。 */
 export const SIM_TICKS_PER_SEC = 2;
@@ -127,17 +132,17 @@ export interface ChannelProgressFrame {
   stale: boolean;
 }
 
-/** 设备可受气体环境影响的类别与当前环境状态。 */
-export interface DeviceGasEnvironmentFrame {
-  /** 气体环境类别。 */
-  kind: GasKind;
-  /** 当前是否处于该气体环境。 */
+/** 设备可受环境影响的类别与当前环境状态。 */
+export interface DeviceEnvironmentFrame {
+  /** 环境类别。 */
+  kind: EnvironmentKind;
+  /** 当前是否处于该环境。 */
   active: boolean;
 }
 
-/** 阵列的相位与有效叠层数。 */
-export interface FormationPhaseFrame {
-  phase: FormationPhase;
+/** 阵列的类型与有效阶数。 */
+export interface FormationStateFrame {
+  kind: FormationKind;
   layers: number;
 }
 
@@ -145,10 +150,10 @@ export interface FormationPhaseFrame {
 export interface FormationFrame {
   /** 阵列区矩形 `[x, y, width, height]`。 */
   rect: [number, number, number, number];
-  /** 全部已配置来源决定的理论状态。 */
-  theoretical: FormationPhaseFrame;
+  /** 全部已放置来源决定的理论状态。 */
+  theoretical: FormationStateFrame;
   /** 当前未关闭且已激活的来源决定的实际状态；未运行为 `null`。 */
-  actual: FormationPhaseFrame | null;
+  actual: FormationStateFrame | null;
   /** 落入阵列区的地面传送带格数量。 */
   belt_cell_count: number;
 }
@@ -164,7 +169,7 @@ export interface DeviceRuntimeDetail {
   inputs: SlotItemFrame[];
   outputs: SlotItemFrame[];
   channels: ChannelProgressFrame[];
-  gas_environments: DeviceGasEnvironmentFrame[];
+  environments: DeviceEnvironmentFrame[];
   /** 最近 10 秒实际激活消耗换算速度（6/min 步进）；无激活槽位为 `null`。 */
   activation_speed_per_min: number | null;
 }

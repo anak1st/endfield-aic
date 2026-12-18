@@ -54,7 +54,7 @@ export function GameBottomHud({
   const capabilities: LayerCapabilities = {
     pipes: supportsPipes,
     gas: region?.supports_gas_environment ?? true,
-    projection: region?.supports_luminance_projection ?? true,
+    formation: region?.supports_formations ?? true,
   };
 
   const hovered = layout ? hoveredBuilding(layout, layers, hover) : null;
@@ -97,10 +97,13 @@ export function GameBottomHud({
         </div>
       </div>
 
-      {/* 底部居中：未来设备快捷栏的展开入口与预留位置 */}
+      {/* 底部居中：未来设备快捷栏的展开入口与预留位置；侧栏展开时按剩余可视画布居中 */}
       <div
-        className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2"
+        className="pointer-events-none absolute bottom-0 -translate-x-1/2"
         style={{
+          left: sidebarOpen
+            ? 'calc((100% - var(--layout-inspector)) / 2)'
+            : '50%',
           width: `min(520px, calc(100vw - 360px${sidebarOpen ? ' - var(--layout-inspector)' : ''}))`,
         }}
       >

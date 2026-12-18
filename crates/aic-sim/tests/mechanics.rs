@@ -885,7 +885,7 @@ fn tank_and_conduit_save_roundtrip_preserves_matter_and_conduit_cap() {
                 channels: Vec::new(),
                 active_ticks: 0,
                 activation_channels: Vec::new(),
-                active_gas: None,
+                active_environment: None,
                 out_cursor: 0,
                 port_cooldowns: Vec::new(),
             },
@@ -902,7 +902,7 @@ fn tank_and_conduit_save_roundtrip_preserves_matter_and_conduit_cap() {
                 channels: Vec::new(),
                 active_ticks: 0,
                 activation_channels: Vec::new(),
-                active_gas: None,
+                active_environment: None,
                 out_cursor: 0,
                 port_cooldowns: Vec::new(),
             },
@@ -925,7 +925,7 @@ fn tank_and_conduit_save_roundtrip_preserves_matter_and_conduit_cap() {
                 channels: Vec::new(),
                 active_ticks: 0,
                 activation_channels: Vec::new(),
-                active_gas: None,
+                active_environment: None,
                 out_cursor: 0,
                 port_cooldowns: Vec::new(),
             },
@@ -1083,7 +1083,7 @@ fn blackout_termination_does_not_grant_resources_and_disabled_thermal_yields_zer
                 }],
                 active_ticks: 0,
                 activation_channels: Vec::new(),
-                active_gas: None,
+                active_environment: None,
                 out_cursor: 0,
                 port_cooldowns: Vec::new(),
             }],
@@ -1162,7 +1162,7 @@ fn conduit_transfer_does_not_drop_items_when_outlet_slots_full() {
                     channels: Vec::new(),
                     active_ticks: 0,
                     activation_channels: Vec::new(),
-                    active_gas: None,
+                    active_environment: None,
                     out_cursor: 0,
                     port_cooldowns: Vec::new(),
                 },
@@ -1179,7 +1179,7 @@ fn conduit_transfer_does_not_drop_items_when_outlet_slots_full() {
                     channels: Vec::new(),
                     active_ticks: 0,
                     activation_channels: Vec::new(),
-                    active_gas: None,
+                    active_environment: None,
                     out_cursor: 0,
                     port_cooldowns: Vec::new(),
                 },
@@ -1492,7 +1492,7 @@ fn save_to_file_uses_atomic_replace_without_leaving_temp_files() {
 
 /// 校验气体散布机单气种锁定：生效期间不接受不同气体续期，待旧通道耗尽后才可切换新气体。
 #[test]
-fn environment_emitter_locks_active_gas_until_channels_expire() {
+fn environment_emitter_locks_active_environment_until_channels_expire() {
     let base = CATALOG.base(RegionId::Wuling, "city").unwrap();
     let mut emitter = place(BuildingId::GasDispersingUnit, [10, 10]);
     emitter.initial_items.insert(ItemId::Inergen, 1);
@@ -1532,16 +1532,16 @@ fn environment_emitter_locks_active_gas_until_channels_expire() {
     // 第 1 拍消耗预装惰气激活，持续 20 拍（10s）；激活期间即便管口有酸气也不能覆写环境类型
     world.step();
     assert_eq!(
-        world.device_states()[emitter_idx].active_gas,
-        Some(aic_data::GasKind::InertGas),
+        world.device_states()[emitter_idx].active_environment,
+        Some(aic_data::EnvironmentKind::InertGas),
         "惰气首拍激活后应维持惰气环境"
     );
 
     for _ in 0..18 {
         world.step();
         assert_eq!(
-            world.device_states()[emitter_idx].active_gas,
-            Some(aic_data::GasKind::InertGas),
+            world.device_states()[emitter_idx].active_environment,
+            Some(aic_data::EnvironmentKind::InertGas),
             "惰气通道尚未到期前不得被酸气覆盖或混入"
         );
     }
@@ -1551,8 +1551,8 @@ fn environment_emitter_locks_active_gas_until_channels_expire() {
         world.step();
     }
     assert_eq!(
-        world.device_states()[emitter_idx].active_gas,
-        Some(aic_data::GasKind::AcidGas),
+        world.device_states()[emitter_idx].active_environment,
+        Some(aic_data::EnvironmentKind::AcidGas),
         "惰气通道耗尽后应正常切换为酸气环境"
     );
 }
@@ -1817,8 +1817,8 @@ fn validate_projection_areas_require_exact_overlap_and_allow_overhead_pipes() {
         partial
             .errors()
             .iter()
-            .any(|message| message.contains("投影区部分重叠")),
-        "相交但不重合的投影区应报错：{:?}",
+            .any(|message| message.contains("阵列区部分重叠")),
+        "相交但不重合的阵列区应报错：{:?}",
         partial.errors()
     );
 
@@ -1838,8 +1838,8 @@ fn validate_projection_areas_require_exact_overlap_and_allow_overhead_pipes() {
         exact
             .errors()
             .iter()
-            .all(|message| !message.contains("投影区")),
-        "完全重合的投影区应按叠层处理，不应报投影错误：{:?}",
+            .all(|message| !message.contains("阵列区")),
+        "完全重合的阵列区应按叠阶处理，不应报阵列区错误：{:?}",
         exact.errors()
     );
 
@@ -1856,8 +1856,8 @@ fn validate_projection_areas_require_exact_overlap_and_allow_overhead_pipes() {
         pipe_through
             .errors()
             .iter()
-            .all(|message| !message.contains("投影区")),
-        "高架管道穿过投影区不应产生投影错误：{:?}",
+            .all(|message| !message.contains("阵列区")),
+        "高架管道穿过阵列区不应产生阵列区错误：{:?}",
         pipe_through.errors()
     );
 }

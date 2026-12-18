@@ -63,7 +63,7 @@ function resolveCandidateMeta(
     if (!formation) return null;
     return {
       title: formationBuildingTitle(
-        formation.theoreticalPhase,
+        formation.theoreticalKind,
         formation.theoreticalLayers,
       ),
       id: 'formation',

@@ -9,7 +9,7 @@ use std::fs;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use aic_data::{BaseAreaDef, BuildingId, CATALOG, GasKind, ItemId, RecipeId, RegionId};
+use aic_data::{BaseAreaDef, BuildingId, CATALOG, EnvironmentKind, ItemId, RecipeId, RegionId};
 use serde::{Deserialize, Serialize};
 
 use crate::compiler::{ChannelKind, LogisticsNodeKind};
@@ -98,7 +98,7 @@ impl RegionSave {
                     disabled: false,
                     storage_mode: false,
                     initial_items: BTreeMap::new(),
-                    projections: Vec::new(),
+                    formations: Vec::new(),
                     auto_clear: false,
                     outputs: BTreeMap::new(),
                     source: None,
@@ -356,7 +356,7 @@ pub struct DeviceSnapshot {
     pub activation_channels: Vec<u32>,
     /// 气体环境发射器当前生效的气体环境类别。
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub active_gas: Option<GasKind>,
+    pub active_environment: Option<EnvironmentKind>,
     /// 正在运行或阻塞中的配方通道列表。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub channels: Vec<ActiveChannelSnapshot>,

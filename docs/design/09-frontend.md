@@ -48,6 +48,7 @@
 | `galleryStore.ts` | 图鉴筛选与选中项 | 类别/搜索/选中 |
 | `planStore.ts` | 规划请求与最近结果 | 目标/地区/参数/`PlanResult` |
 | `overlayStore.ts` | 主菜单开关与进入来源 | `menuOpen`、`entryOrigin` |
+| `displayPrefs.ts` | 画面帧率等后端持久化设置 | `renderFps`、`loaded`、`saving`、`error` |
 
 ### gameStore 的权威状态
 

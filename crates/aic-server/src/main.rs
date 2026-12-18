@@ -20,7 +20,7 @@ use tracing_subscriber::util::SubscriberInitExt;
 
 /// 终末地集成工业（AIC）薄 HTTP 服务参数。
 #[derive(Debug, Parser)]
-#[command(name = "aic-server", about = "终末地集成工业只读领域数据接口服务")]
+#[command(name = "aic-server", about = "终末地集成工业本地 HTTP 与实时会话服务")]
 struct Args {
     /// 监听地址。
     #[arg(long, default_value = "127.0.0.1")]

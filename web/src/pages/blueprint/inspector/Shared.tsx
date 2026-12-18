@@ -49,7 +49,7 @@ export function describeSelectionRef(
     const formation = layout.formations[ref.index];
     return formation
       ? formationBuildingTitle(
-          formation.theoreticalPhase,
+          formation.theoreticalKind,
           formation.theoreticalLayers,
         )
       : `阵列区 #${ref.index}`;

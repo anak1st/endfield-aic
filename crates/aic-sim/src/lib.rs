@@ -24,7 +24,7 @@ pub use factory::{
     BaseFactory, BaseGrid, BuildingPlacement, GridBuilding, GroundCell, IssueCode, IssueSeverity,
     PathSegment, PipeCell, ValidationIssue, ValidationReport, factory_inspect, factory_validate,
 };
-pub use formation::{FormationLayers, FormationPhaseState, active_layers, theoretical_layers};
+pub use formation::{FormationLayers, FormationState, active_layers, theoretical_layers};
 pub use metrics::{BaseSummary, ItemFlowStat, MachineUtilization, SimReport};
 pub use save::{
     ActiveChannelSnapshot, CellSnapshot, DeviceSnapshot, NodeSnapshot, QuotaSnapshot, RegionSave,

@@ -63,7 +63,7 @@ function layerCapabilitiesFor(regionId: string): LayerCapabilities {
   return {
     pipes: region?.supports_pipes ?? true,
     gas: region?.supports_gas_environment ?? true,
-    projection: region?.supports_luminance_projection ?? true,
+    formation: region?.supports_formations ?? true,
   };
 }
 
@@ -262,7 +262,7 @@ export const useGameStore = create<GameState>((set, get) => {
             ...s.layers,
             pipe: capabilities.pipes && s.layers.pipe,
             gas: capabilities.gas && s.layers.gas,
-            projection: capabilities.projection && s.layers.projection,
+            formation: capabilities.formation && s.layers.formation,
           }),
       cameraCommand: keepView
         ? s.cameraCommand
@@ -642,7 +642,7 @@ export const useGameStore = create<GameState>((set, get) => {
               ...s.layers,
               pipe: capabilities.pipes && s.layers.pipe,
               gas: capabilities.gas && s.layers.gas,
-              projection: capabilities.projection && s.layers.projection,
+              formation: capabilities.formation && s.layers.formation,
             }),
         cameraCommand: { id: ++cameraSeq, kind: 'fit' },
       }));

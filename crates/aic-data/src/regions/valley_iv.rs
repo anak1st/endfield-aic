@@ -78,7 +78,7 @@ pub const REGION: RegionDef = RegionDef {
     warehouse_cap_per_item: 80_000,
     supports_pipes: false,
     supports_gas_environment: false,
-    supports_luminance_projection: false,
+    supports_formations: false,
     resource_limits: &[
         RateAmount {
             item: ItemId::OriginiumOre,

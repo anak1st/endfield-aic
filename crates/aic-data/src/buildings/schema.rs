@@ -103,13 +103,13 @@ pub struct PortDef {
     pub slot: Option<&'static str>,
 }
 
-/// 明晦投影相位类型。
+/// 明晦炉单侧阵列区的明 / 晦极性配置。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum ProjectionKind {
-    /// 明投影。
+pub enum FormationPolarity {
+    /// 明阵来源。
     Light,
-    /// 晦投影。
+    /// 晦阵来源。
     Dark,
 }
 
@@ -242,9 +242,9 @@ pub enum RangeEffect {
     PowerGrid,
     /// 气体扩散环境范围。
     GasField,
-    /// 明晦投影槽位（按建筑实例 `projections` 列表下标对应各侧投影区）。
-    LuminanceProjection {
-        /// 对应的投影相位配置槽位下标（0 为主投影侧，1 为副投影侧）。
+    /// 阵列区槽位（按建筑实例 `formations` 列表下标对应各侧 5×5 阵列区）。
+    FormationZone {
+        /// 对应的阵列区配置槽位下标（0 为主侧，1 为副侧）。
         slot: u8,
     },
 }

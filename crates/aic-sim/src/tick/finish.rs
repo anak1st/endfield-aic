@@ -27,67 +27,15 @@ fn renew_activations(world: &mut SimWorld, meter: Meter) {
                 maintenance_recipes,
                 ..
             } => {
-                while world.devices[dev_idx].activation_channels.len() < ACTIVATION_MAX_CHANNELS {
-                    let current_gas = world.devices[dev_idx].active_gas;
-                    let chosen = maintenance_recipes.iter().copied().find(|&rid| {
-                        let recipe = CATALOG.recipe(rid);
-                        let gas_ok =
-                            current_gas.is_none_or(|gas| recipe.kind.emitted_gas() == Some(gas));
-                        gas_ok && has_all_inputs(&world.devices[dev_idx].activation, recipe)
-                    });
-                    let Some(rid) = chosen else {
-                        break;
-                    };
-                    let recipe = CATALOG.recipe(rid);
-                    for i in recipe.inputs {
-                        let amt = i.amount.round() as u32;
-                        world.devices[dev_idx].activation.remove(i.item, amt);
-                        world.devices[dev_idx].activation_consumed_total += u64::from(amt);
-                        meter.record(
-                            &mut world.metrics,
-                            LedgerEvent::Consumed {
-                                item: i.item,
-                                count: u64::from(amt),
-                            },
-                        );
-                    }
-                    let ticks = (recipe.duration_secs * TICKS_PER_SEC as f64)
-                        .round()
-                        .max(1.0) as u32;
-                    world.devices[dev_idx].activation_channels.push(ticks);
-                    world.devices[dev_idx].active_gas = recipe.kind.emitted_gas();
-                }
+                let recipes = maintenance_recipes.clone();
+                renew_emitter_activation(world, dev_idx, &recipes, true, meter);
             }
             DeviceBehavior::FormationEmitter {
                 maintenance_recipes,
                 ..
             } => {
-                while world.devices[dev_idx].activation_channels.len() < ACTIVATION_MAX_CHANNELS {
-                    let chosen = maintenance_recipes.iter().copied().find(|&rid| {
-                        let recipe = CATALOG.recipe(rid);
-                        has_all_inputs(&world.devices[dev_idx].activation, recipe)
-                    });
-                    let Some(rid) = chosen else {
-                        break;
-                    };
-                    let recipe = CATALOG.recipe(rid);
-                    for i in recipe.inputs {
-                        let amt = i.amount.round() as u32;
-                        world.devices[dev_idx].activation.remove(i.item, amt);
-                        world.devices[dev_idx].activation_consumed_total += u64::from(amt);
-                        meter.record(
-                            &mut world.metrics,
-                            LedgerEvent::Consumed {
-                                item: i.item,
-                                count: u64::from(amt),
-                            },
-                        );
-                    }
-                    let ticks = (recipe.duration_secs * TICKS_PER_SEC as f64)
-                        .round()
-                        .max(1.0) as u32;
-                    world.devices[dev_idx].activation_channels.push(ticks);
-                }
+                let recipes = maintenance_recipes.clone();
+                renew_emitter_activation(world, dev_idx, &recipes, false, meter);
             }
             DeviceBehavior::Machine {
                 activation: Some((act_item, ticks)),
@@ -110,6 +58,48 @@ fn renew_activations(world: &mut SimWorld, meter: Meter) {
                 }
             }
             _ => {}
+        }
+    }
+}
+
+/// 为环境发射器或阵列来源设备执行维持配方续期。
+fn renew_emitter_activation(
+    world: &mut SimWorld,
+    dev_idx: usize,
+    maintenance_recipes: &[RecipeId],
+    tracks_environment: bool,
+    meter: Meter,
+) {
+    while world.devices[dev_idx].activation_channels.len() < ACTIVATION_MAX_CHANNELS {
+        let current_env = world.devices[dev_idx].active_environment;
+        let chosen = maintenance_recipes.iter().copied().find(|&rid| {
+            let recipe = CATALOG.recipe(rid);
+            let env_ok = !tracks_environment
+                || current_env.is_none_or(|env| recipe.kind.emitted_environment() == Some(env));
+            env_ok && has_all_inputs(&world.devices[dev_idx].activation, recipe)
+        });
+        let Some(rid) = chosen else {
+            break;
+        };
+        let recipe = CATALOG.recipe(rid);
+        for i in recipe.inputs {
+            let amt = i.amount.round() as u32;
+            world.devices[dev_idx].activation.remove(i.item, amt);
+            world.devices[dev_idx].activation_consumed_total += u64::from(amt);
+            meter.record(
+                &mut world.metrics,
+                LedgerEvent::Consumed {
+                    item: i.item,
+                    count: u64::from(amt),
+                },
+            );
+        }
+        let ticks = (recipe.duration_secs * TICKS_PER_SEC as f64)
+            .round()
+            .max(1.0) as u32;
+        world.devices[dev_idx].activation_channels.push(ticks);
+        if tracks_environment {
+            world.devices[dev_idx].active_environment = recipe.kind.emitted_environment();
         }
     }
 }
@@ -200,7 +190,7 @@ fn environment_satisfied(
     covering_emitters.iter().any(|&d| {
         world.device_can_operate(d)
             && world.devices[d].is_activated()
-            && world.devices[d].active_gas == Some(env.kind.into())
+            && world.devices[d].active_environment == Some(env.kind)
     })
 }
 
@@ -311,11 +301,11 @@ fn settle_stash(world: &mut SimWorld, meter: Meter) {
 fn settle_formation(world: &mut SimWorld, meter: Meter) {
     let compiled = world.compiled.clone();
     for zone in &compiled.formations {
-        let Some(state) = crate::formation::active_layers(world, zone).phase_state() else {
+        let Some(state) = crate::formation::active_layers(world, zone).formation_state() else {
             continue;
         };
-        let (phase, layers) = (state.phase, state.layers);
-        let rule = formation_rule(phase);
+        let (kind, layers) = (state.kind, state.layers);
+        let rule = formation_rule(kind);
         let period_ticks = u64::from(rule.period_secs) * TICKS_PER_SEC;
         if period_ticks == 0 || world.tick % period_ticks != period_ticks - 1 {
             continue;
@@ -359,11 +349,11 @@ mod tests {
     use std::sync::Arc;
 
     use aic_data::{
-        BuildingId, CATALOG, Direction, FormationPhase, ItemId, ProjectionKind, RegionId,
+        BuildingId, CATALOG, Direction, FormationKind, FormationPolarity, ItemId, RegionId,
     };
 
     use crate::factory::BuildingPlacement;
-    use crate::formation::{FormationLayers, FormationPhaseState};
+    use crate::formation::{FormationLayers, FormationState};
     use crate::{BaseFactory, PathSegment, PowerMode, SimOptions, SimWorld, region_compile};
 
     fn forge_at(pos: [u16; 2]) -> BuildingPlacement {
@@ -378,7 +368,7 @@ mod tests {
             disabled: false,
             storage_mode: false,
             initial_items: BTreeMap::new(),
-            projections: vec![ProjectionKind::Light],
+            formations: vec![FormationPolarity::Light],
             auto_clear: false,
             outputs: BTreeMap::new(),
             source: None,
@@ -492,7 +482,7 @@ mod tests {
     fn formation_shape_always_exists_and_theory_ignores_forge_switch() {
         let mut disabled = forge_at([2, 2]);
         disabled.disabled = true;
-        disabled.projections.clear();
+        disabled.formations.clear();
         let world = compile_forge_world(disabled);
         let zone = world
             .compiled()
@@ -502,8 +492,8 @@ mod tests {
             .clone();
         assert_eq!(
             zone.contributors[0].1,
-            ProjectionKind::Light,
-            "未配置相位时应缺省为明"
+            FormationPolarity::Light,
+            "未配置阵列极性时应缺省为明"
         );
         assert_eq!(
             crate::formation::theoretical_layers(&zone),
@@ -539,22 +529,25 @@ mod tests {
     }
 
     #[test]
-    fn formation_phase_pairs_min_layers_as_equilibrium() {
+    fn formation_kind_pairs_min_layers_as_equilibrium() {
         assert_eq!(
-            FormationLayers { light: 1, dark: 2 }.phase_state(),
-            Some(FormationPhaseState {
-                phase: FormationPhase::Equilibrium,
+            FormationLayers { light: 1, dark: 2 }.formation_state(),
+            Some(FormationState {
+                kind: FormationKind::Equilibrium,
                 layers: 1,
             }),
-            "1 层明 + 2 层晦应按衡 1 层结算"
+            "1 层明 + 2 层晦应按 1 阶衡阵结算"
         );
         assert_eq!(
-            FormationLayers { light: 0, dark: 3 }.phase_state(),
-            Some(FormationPhaseState {
-                phase: FormationPhase::Dark,
+            FormationLayers { light: 0, dark: 3 }.formation_state(),
+            Some(FormationState {
+                kind: FormationKind::Dark,
                 layers: 3,
             })
         );
-        assert_eq!(FormationLayers { light: 0, dark: 0 }.phase_state(), None);
+        assert_eq!(
+            FormationLayers { light: 0, dark: 0 }.formation_state(),
+            None
+        );
     }
 }

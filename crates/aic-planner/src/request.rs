@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use aic_data::{
     BuildingId, BuildingMode, CATALOG, EnvironmentEmitterDef, EnvironmentKind, FormationEmitterDef,
-    FormationPhase, ItemId, ItemMatter, RecipeDef, RecipeId, RegionDef, RegionId,
+    FormationKind, ItemId, ItemMatter, RecipeDef, RecipeId, RegionDef, RegionId,
     environment_domain, formation_domain,
 };
 use serde::{Deserialize, Serialize};
@@ -231,7 +231,7 @@ pub(crate) struct EffectiveRules {
     /// 当前规则下为每类气体环境需求选定的发射设备。
     pub environment_emitters: BTreeMap<EnvironmentKind, BuildingId>,
     /// 当前规则下为每个阵列相位选定的阵列来源设备。
-    pub formation_emitters: BTreeMap<FormationPhase, BuildingId>,
+    pub formation_emitters: BTreeMap<FormationKind, BuildingId>,
     /// 全量已注册的工艺单元字典（原子 + 内置组合 + 用户自定义组合）。
     pub processes: BTreeMap<ProcessId, ProcessDef>,
     /// 每个物品合并后的最终有序候选工艺列表。
@@ -248,7 +248,7 @@ impl EffectiveRules {
     }
 
     /// 返回当前规则下用于提供某阵列相位的阵列来源设备。
-    pub fn formation_emitter(&self, phase: FormationPhase) -> Option<BuildingId> {
+    pub fn formation_emitter(&self, phase: FormationKind) -> Option<BuildingId> {
         self.formation_emitters.get(&phase).copied()
     }
 
@@ -498,7 +498,7 @@ fn environment_emitter_available(
     let maint_ok = emitter.maintenance_recipes.iter().any(|&mid| {
         allowed_atomic.contains(&mid)
             && CATALOG.recipe(mid).buildings.contains(&emitter.building)
-            && CATALOG.recipe(mid).kind.emitted_gas() == Some(kind.into())
+            && CATALOG.recipe(mid).kind.emitted_environment() == Some(kind)
     });
     cap_ok && pipe_ok && maint_ok
 }
@@ -559,7 +559,7 @@ fn formation_emitter_available(
 
 /// 为某阵列相位选择当前规则下可用的阵列来源设备：优先默认设备，否则取首个可用候选。
 fn select_formation_emitter(
-    phase: FormationPhase,
+    phase: FormationKind,
     allowed_atomic: &BTreeSet<RecipeId>,
     region_def: &RegionDef,
     building_limits: &BTreeMap<BuildingId, u32>,
@@ -579,9 +579,9 @@ fn resolve_formation_emitters(
     allowed_atomic: &BTreeSet<RecipeId>,
     region_def: &RegionDef,
     building_limits: &BTreeMap<BuildingId, u32>,
-) -> BTreeMap<FormationPhase, BuildingId> {
+) -> BTreeMap<FormationKind, BuildingId> {
     let mut resolved = BTreeMap::new();
-    for &phase in FormationPhase::ALL {
+    for &phase in FormationKind::ALL {
         if let Some(emitter) =
             select_formation_emitter(phase, allowed_atomic, region_def, building_limits)
         {
@@ -636,7 +636,7 @@ fn prune_allowed_atomic(
             };
             let formation_ok = match r.formation {
                 Some(requirement) => select_formation_emitter(
-                    requirement.phase,
+                    requirement.kind,
                     &snapshot_allowed,
                     region_def,
                     building_limits,

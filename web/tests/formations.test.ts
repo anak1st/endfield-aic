@@ -12,17 +12,17 @@ const cell = (
 describe('阵列当前配方', () => {
   it('按区域内物品与设备实际相位选择对应配方', () => {
     expect(
-      activeFormationRecipes(rect, { phase: 'light', layers: 1 }, [
+      activeFormationRecipes(rect, { kind: 'light', layers: 1 }, [
         cell('xiranite'),
       ]).map((recipe) => recipe.id),
     ).toEqual(['form_luminarite_t1']);
     expect(
-      activeFormationRecipes(rect, { phase: 'dark', layers: 2 }, [
+      activeFormationRecipes(rect, { kind: 'dark', layers: 2 }, [
         cell('cuprium'),
       ]).map((recipe) => recipe.id),
     ).toEqual(['form_cuprium_turbid_t2']);
     expect(
-      activeFormationRecipes(rect, { phase: 'equilibrium', layers: 1 }, [
+      activeFormationRecipes(rect, { kind: 'equilibrium', layers: 1 }, [
         cell('xiranite'),
         cell('cuprium', 3, 4),
       ])
@@ -36,7 +36,7 @@ describe('阵列当前配方', () => {
       activeFormationRecipes(rect, null, [cell('xiranite')]),
     ).toEqual([]);
     expect(
-      activeFormationRecipes(rect, { phase: 'light', layers: 1 }, [
+      activeFormationRecipes(rect, { kind: 'light', layers: 1 }, [
         cell('xiranite', 7, 3),
         cell('xiranite', 2, 3, 'pipe'),
         cell('luminarite'),

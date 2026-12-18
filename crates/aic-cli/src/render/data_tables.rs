@@ -154,7 +154,7 @@ pub fn render_regions() -> String {
             region.warehouse_cap_per_item,
             capability(region.supports_pipes, "管道"),
             capability(region.supports_gas_environment, "环境气体"),
-            capability(region.supports_luminance_projection, "明晦投影"),
+            capability(region.supports_formations, "明晦阵列"),
         );
         let mut res_table = ColumnTable::new(&["资源", "上限"], &[Align::Left, Align::Right]);
         for lim in region.resource_limits {

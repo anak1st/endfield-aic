@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-use aic_data::{BuildingId, BuildingMode, Direction, ItemId, ProjectionKind};
+use aic_data::{BuildingId, BuildingMode, Direction, FormationPolarity, ItemId};
 use serde::{Deserialize, Serialize};
 
 use crate::error::SimError;
@@ -88,9 +88,9 @@ pub struct BuildingPlacement {
     /// 手动预装于该设备内部缓存的启动物料。
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub initial_items: BTreeMap<ItemId, u32>,
-    /// 明晦投影相位配置（单侧投影 1 项，双侧投影 `[东侧, 南侧]` 2 项）。
+    /// 明晦炉阵列区明/晦极性配置（单侧 1 项，双侧 `[东侧, 南侧]` 2 项）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub projections: Vec<ProjectionKind>,
+    pub formations: Vec<FormationPolarity>,
     /// 复数配方输出阻塞自动清槽开关（仅支持该机制的反应池有效，默认关闭）。
     #[serde(default, skip_serializing_if = "is_false")]
     pub auto_clear: bool,

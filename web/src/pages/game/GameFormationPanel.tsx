@@ -13,7 +13,7 @@ import {
   type ChannelProgressFrame,
 } from '@/domain/gameTypes';
 import { CATEGORY_STYLES } from '@/domain/palette';
-import { formationPhaseLabel, recipesForBuilding } from '@/domain/recipes';
+import { formationKindLabel, recipesForBuilding } from '@/domain/recipes';
 import { simFrameBuffer } from '@/domain/simBuffer';
 import { RecipeList } from '@/features/recipe/RecipeList';
 import { openEntity } from '@/store/entityNavStore';
@@ -43,15 +43,15 @@ export function GameFormationPanel({
       item.rect[3] === formation.rect.height,
   );
   const theoretical = {
-    phase: formation.theoreticalPhase,
+    kind: formation.theoreticalKind,
     layers: formation.theoreticalLayers,
   };
   const actual = frame?.actual ?? null;
-  const displayPhase = actual?.phase ?? theoretical.phase;
+  const displayKind = actual?.kind ?? theoretical.kind;
   const actualLayers = actual?.layers ?? 0;
-  const detailPhase = actual?.phase ?? theoretical.phase;
+  const detailKind = actual?.kind ?? theoretical.kind;
   const detailLayers = actual?.layers ?? theoretical.layers;
-  const buildingId = formationBuildingId(detailPhase, detailLayers);
+  const buildingId = formationBuildingId(detailKind, detailLayers);
   const building = BUILDING_MAP.get(buildingId);
   const recipes = building
     ? recipesForBuilding(RECIPE_INDEX, buildingId, 'normal')
@@ -82,8 +82,8 @@ export function GameFormationPanel({
 
   if (mode === 'detail') {
     const entries: KVEntry[] = [
-      { label: '相位', value: formationPhaseLabel(detailPhase) },
-      { label: '层数', value: String(detailLayers), mono: true },
+      { label: '类型', value: `${formationKindLabel(detailKind)}阵` },
+      { label: '阶数', value: `${detailLayers} 阶`, mono: true },
       { label: '占地', value: '5 × 5 格', mono: true },
       {
         label: '位置',
@@ -147,14 +147,14 @@ export function GameFormationPanel({
           <div className="space-y-2 border border-border bg-background/60 p-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-3xs text-muted-foreground">
-                相位与层数
+                阵列与阶数
               </span>
               <Badge
-                variant="environment"
-                title="实际层数 / 理论层数"
+                variant="formation"
+                title="实际阶数 / 理论阶数"
                 className="px-1.5 py-0 text-3xs"
               >
-                {formationPhaseLabel(displayPhase)} {actualLayers}/
+                {formationKindLabel(displayKind)}阵 {actualLayers}/
                 {theoretical.layers}
               </Badge>
             </div>

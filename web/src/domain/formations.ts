@@ -5,33 +5,33 @@
  */
 
 import { BUILDING_MAP, RECIPE_INDEX } from './catalogData';
-import type { CellItemFrame, FormationPhaseFrame } from './gameTypes';
+import type { CellItemFrame, FormationStateFrame } from './gameTypes';
 import { recipesForBuilding } from './recipes';
-import type { FormationPhase, RecipeDef } from './types';
+import type { FormationKind, RecipeDef } from './types';
 
-/** 将理论相位与层数映射到对应阶数的阵列占位建筑标识。 */
+/** 将阵列类型与阶数映射到对应阶数的阵列占位建筑标识。 */
 export function formationBuildingId(
-  phase: FormationPhase,
+  kind: FormationKind,
   layers: number,
 ): string {
-  const maxTier = phase === 'equilibrium' ? 2 : 4;
+  const maxTier = kind === 'equilibrium' ? 2 : 4;
   const tier = Math.max(1, Math.min(layers, maxTier));
-  return `array_${phase}_t${tier}`;
+  return `array_${kind}_t${tier}`;
 }
 
 /** 返回阵列虚拟设备展示名称，名称沿用对应阶数的阵列定义。 */
 export function formationBuildingTitle(
-  phase: FormationPhase,
+  kind: FormationKind,
   layers: number,
 ): string {
-  const building = BUILDING_MAP.get(formationBuildingId(phase, layers));
+  const building = BUILDING_MAP.get(formationBuildingId(kind, layers));
   return building?.name ?? `${layers} 阶阵列`;
 }
 
-/** 根据阵列区内当前物品与虚拟设备实际相位层数，返回正在执行的转化配方。 */
+/** 根据阵列区内当前物品与虚拟设备实际类型阶数，返回正在执行的转化配方。 */
 export function activeFormationRecipes(
   rect: readonly [number, number, number, number],
-  actual: FormationPhaseFrame | null,
+  actual: FormationStateFrame | null,
   cellItems: readonly CellItemFrame[],
 ): RecipeDef[] {
   if (!actual) return [];
@@ -49,7 +49,7 @@ export function activeFormationRecipes(
     }
   }
   if (itemsInside.size === 0) return [];
-  const buildingId = formationBuildingId(actual.phase, actual.layers);
+  const buildingId = formationBuildingId(actual.kind, actual.layers);
   return recipesForBuilding(RECIPE_INDEX, buildingId, 'normal').filter(
     (recipe) => recipe.inputs.some((input) => itemsInside.has(input.item)),
   );

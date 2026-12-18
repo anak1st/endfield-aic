@@ -2,7 +2,7 @@
  * 后端静态产线规划接口（`POST /api/plan`）对应的 TypeScript 领域类型定义。
  */
 
-import type { FormationPhase, RecipeKind } from '@/domain/types';
+import type { FormationKind, RecipeKind } from '@/domain/types';
 
 export type PlanItemMatter = 'solid' | 'liquid' | 'gas';
 
@@ -153,7 +153,7 @@ export interface FormationItemLane {
 export interface FormationLaneSummary {
   building: string;
   building_name: string;
-  formation_phase: FormationPhase;
+  formation_kind: FormationKind;
   formation_units_per_zone: number;
   items: FormationItemLane[];
   net_output_per_min: number;

@@ -5,7 +5,8 @@
 //! - `items`：物品标识（`ItemId`）、定义（`ItemDef`）与物品分类表；
 //! - `buildings`：建筑标识（`BuildingId`）、定义（`BuildingDef`、端口与覆盖）与建筑分类表；
 //! - `recipes`：配方标识（`RecipeId`）、定义（`RecipeDef`）、默认优先级与配方表；
-//! - `environment`：环境域与发射设备的能力关系表（覆盖能力、维持配方与默认优先次序）；
+//! - `environment`：气体环境域与发射设备的能力关系表（覆盖能力、维持配方与默认优先次序）；
+//! - `formation`：阵列类型与来源设备的能力关系表（覆盖能力、维持配方与默认优先次序）；
 //! - `regions`：地区标识（`RegionId`）、基地规格与地区预设；
 //! - `catalog`：只读统一查询入口 `Catalog` 与全局单例 `CATALOG`。
 //!
@@ -15,6 +16,7 @@ pub mod buildings;
 pub mod catalog;
 pub mod common;
 pub mod environment;
+pub mod formation;
 pub mod items;
 pub mod recipes;
 pub mod regions;
@@ -24,16 +26,16 @@ mod tests;
 
 pub use buildings::{
     BuildingCategory, BuildingDef, BuildingId, BuildingMode, BuildingRange, BuildingRole,
-    ConduitFlow, HeightRange, LocalRect, LogisticsKind, MachineSlotLayout, PlacementScope, PortDef,
-    PortFlow, PortKind, PowerProfile, ProjectionKind, RangeEffect, RangeMatch, SlotCounts,
+    ConduitFlow, FormationPolarity, HeightRange, LocalRect, LogisticsKind, MachineSlotLayout,
+    PlacementScope, PortDef, PortFlow, PortKind, PowerProfile, RangeEffect, RangeMatch, SlotCounts,
     WarehouseRole,
 };
 pub use catalog::{CATALOG, Catalog};
 pub use common::{Direction, GameVersion, ItemAmount, RateAmount};
 pub use environment::{
-    ENVIRONMENT_DOMAINS, EnvironmentDomainDef, EnvironmentEmitterDef, FORMATION_DOMAINS,
-    FormationDomainDef, FormationEmitterDef, environment_domain, formation_domain,
+    ENVIRONMENT_DOMAINS, EnvironmentDomainDef, EnvironmentEmitterDef, environment_domain,
 };
+pub use formation::{FORMATION_DOMAINS, FormationDomainDef, FormationEmitterDef, formation_domain};
 pub use items::{
     BELT_CAPACITY_PER_MIN, FuelSpec, ItemCategory, ItemDef, ItemId, ItemMatter,
     PIPE_CAPACITY_PER_MIN,
@@ -41,8 +43,8 @@ pub use items::{
 pub use recipes::{
     ACTIVATION_RATE_MAX_PER_MIN, ACTIVATION_RATE_MIN_PER_MIN, CompositeMember, CompositeRecipeDef,
     EnvironmentKind, EnvironmentRequirement, FORMATION_BELTS_PER_ZONE, FORMATION_CELLS_PER_BELT,
-    FORMATION_CELLS_PER_ZONE, FORMATION_RULES, FORMATION_ZONE_SIDE, FormationPhase,
-    FormationPhaseRule, FormationRequirement, GasKind, PriorityRule, RecipeBuildings, RecipeDef,
-    RecipeId, RecipeKind, RecipeOutcome, RecipeOutput, formation_rule,
+    FORMATION_CELLS_PER_ZONE, FORMATION_RULES, FORMATION_ZONE_SIDE, FormationKind,
+    FormationRequirement, FormationRule, PriorityRule, RecipeBuildings, RecipeDef, RecipeId,
+    RecipeKind, RecipeOutcome, RecipeOutput, formation_rule,
 };
 pub use regions::{BaseAreaDef, BaseKind, RegionDef, RegionId, WarehouseBusSpec};

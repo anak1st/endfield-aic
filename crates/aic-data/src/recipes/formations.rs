@@ -1,9 +1,9 @@
 //! 阵列原地转化静态规则表。
 //!
-//! 声明各相位的结算周期、叠层转化百分比与原始到产物的物品映射。
+//! 声明各阵列类型的结算周期、各阶转化百分比与原始到产物的物品映射。
 
 use crate::items::ItemId;
-use crate::recipes::{FormationPhase, FormationPhaseRule};
+use crate::recipes::{FormationKind, FormationRule};
 
 /// 规划采用的最优阵列摆法：一片 `5×5` 区域内五条直线满带，每条穿过五格。
 pub const FORMATION_ZONE_SIDE: u8 = 5;
@@ -20,10 +20,10 @@ const RATIOS_LIGHT_DARK: &[u8] = &[20, 40, 60, 100];
 /// 平衡阵列 1~2 层转化百分比。
 const RATIOS_EQUILIBRIUM: &[u8] = &[40, 80];
 
-/// 全量阵列相位原地转化规则表。
-pub const FORMATION_RULES: &[FormationPhaseRule] = &[
-    FormationPhaseRule {
-        phase: FormationPhase::Light,
+/// 全量阵列原地转化规则表。
+pub const FORMATION_RULES: &[FormationRule] = &[
+    FormationRule {
+        kind: FormationKind::Light,
         period_secs: 10,
         formation_units_per_layer: 1,
         layer_ratios_pct: RATIOS_LIGHT_DARK,
@@ -32,8 +32,8 @@ pub const FORMATION_RULES: &[FormationPhaseRule] = &[
             (ItemId::Cuprium, ItemId::CupriumLumin),
         ],
     },
-    FormationPhaseRule {
-        phase: FormationPhase::Dark,
+    FormationRule {
+        kind: FormationKind::Dark,
         period_secs: 10,
         formation_units_per_layer: 1,
         layer_ratios_pct: RATIOS_LIGHT_DARK,
@@ -42,8 +42,8 @@ pub const FORMATION_RULES: &[FormationPhaseRule] = &[
             (ItemId::Cuprium, ItemId::CupriumTurbid),
         ],
     },
-    FormationPhaseRule {
-        phase: FormationPhase::Equilibrium,
+    FormationRule {
+        kind: FormationKind::Equilibrium,
         period_secs: 10,
         formation_units_per_layer: 2,
         layer_ratios_pct: RATIOS_EQUILIBRIUM,
@@ -54,11 +54,11 @@ pub const FORMATION_RULES: &[FormationPhaseRule] = &[
     },
 ];
 
-/// 按相位查找对应的阵列转化规则。
-pub const fn formation_rule(phase: FormationPhase) -> &'static FormationPhaseRule {
-    match phase {
-        FormationPhase::Light => &FORMATION_RULES[0],
-        FormationPhase::Dark => &FORMATION_RULES[1],
-        FormationPhase::Equilibrium => &FORMATION_RULES[2],
+/// 按阵列类型查找对应的阵列转化规则。
+pub const fn formation_rule(kind: FormationKind) -> &'static FormationRule {
+    match kind {
+        FormationKind::Light => &FORMATION_RULES[0],
+        FormationKind::Dark => &FORMATION_RULES[1],
+        FormationKind::Equilibrium => &FORMATION_RULES[2],
     }
 }

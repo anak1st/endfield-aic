@@ -90,7 +90,7 @@ function makeDeviceDetail(
     activated: false,
     inputs: [{ item: 'originium_ore', count: 12 }],
     outputs: [{ item: 'originium_ingot', count: 3 }],
-    gas_environments: [],
+    environments: [],
     activation_speed_per_min: null,
     channels: [
       {
@@ -470,7 +470,7 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
     expect(state.viewRegion).toBe('valley_iv');
     expect(state.layers.pipe).toBe(false);
     expect(state.layers.gas).toBe(false);
-    expect(state.layers.projection).toBe(false);
+    expect(state.layers.formation).toBe(false);
     expect(state.layers.pipeFocus).toBe(false);
 
     store.setLayers({ ...DEFAULT_LAYERS, power: true });
@@ -479,7 +479,7 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
     expect(state.viewRegion).toBe('wuling');
     expect(state.layers.pipe).toBe(true);
     expect(state.layers.gas).toBe(true);
-    expect(state.layers.projection).toBe(true);
+    expect(state.layers.formation).toBe(true);
     expect(state.layers.pipeFocus).toBe(false);
     expect(state.layers.power).toBe(false);
 

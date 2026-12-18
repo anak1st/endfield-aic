@@ -70,12 +70,12 @@ export function BuildingDetail({
 
   const powerLabel =
     typeof b.def.power === 'object' && 'consumer' in b.def.power
-      ? `${b.def.power.consumer.demand_w}`
+      ? `${b.def.power.consumer.demand_w} W`
       : typeof b.def.power === 'object' && 'base_supply' in b.def.power
-        ? `+${b.def.power.base_supply.output_w}`
+        ? `+${b.def.power.base_supply.output_w} W`
         : b.def.power === 'generator'
           ? '燃料发电'
-          : '0';
+          : '0 W';
 
   const specEntries: KVEntry[] = [
     { label: '坐标', value: `[${b.x}, ${b.y}]`, mono: true },
@@ -91,7 +91,7 @@ export function BuildingDetail({
     });
   }
   if (b.placement.rate !== undefined) {
-    specEntries.push({ label: '限流速率', value: `${b.placement.rate} / min`, mono: true });
+    specEntries.push({ label: '限流速率', value: `${b.placement.rate} /min`, mono: true });
   }
   if (b.placement.limit !== undefined) {
     specEntries.push({ label: '定量通行', value: `${b.placement.limit}`, mono: true });
@@ -106,10 +106,10 @@ export function BuildingDetail({
   if (b.placement.sink) {
     specEntries.push({ label: '外部排污', value: '启用' });
   }
-  if (b.placement.projections && b.placement.projections.length > 0) {
+  if (b.placement.formations && b.placement.formations.length > 0) {
     specEntries.push({
-      label: '阵列相位',
-      value: b.placement.projections.map((p) => (p === 'light' ? '明' : '晦')).join(' / '),
+      label: '阵列配置',
+      value: b.placement.formations.map((p) => (p === 'light' ? '明' : '晦')).join(' / '),
     });
   }
   for (const [slot, item] of Object.entries(b.placement.outputs ?? {})) {

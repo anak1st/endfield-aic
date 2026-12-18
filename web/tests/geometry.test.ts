@@ -231,7 +231,7 @@ describe('阵列虚拟设备', () => {
       {
         rect: { x: 0, y: 9, width: 5, height: 5 },
         match_rule: 'belt_cells',
-        effect: { luminance_projection: { slot: 0 } },
+        effect: { formation_zone: { slot: 0 } },
       },
     ],
   });
@@ -250,7 +250,7 @@ describe('阵列虚拟设备', () => {
     expect(layout.formations).toHaveLength(1);
     const formation = layout.formations[0];
     expect(formation.rect).toEqual({ x: 1, y: 10, width: 5, height: 5 });
-    expect(formation.theoreticalPhase).toBe('light');
+    expect(formation.theoreticalKind).toBe('light');
     expect(formation.theoreticalLayers).toBe(1);
     expect(layout.formationAt[10 * 16 + 1]).toBe(0);
     expect(layout.formationAt[14 * 16 + 5]).toBe(0);

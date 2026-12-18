@@ -4,7 +4,7 @@
 //! 1. 解析统一的可读写数据目录 `data_dir`：
 //!    - 若设置环境变量 `AIC_DATA_DIR` 则优先使用；
 //!    - 打包安装态使用当前操作系统的标准应用数据目录；
-//!    - 源码开发态直接回退使用仓库根目录；
+//!    - 源码开发态直接回退使用仓库 `data/` 目录；
 //! 2. 以子进程方式启动同目录的随包 `aic-server`，由它提供 `/api/*`、WebSocket 与静态前端；
 //! 3. 打开指向该本地服务地址的原生窗口；宿主退出时回收子进程，子进程退出时宿主随之退出。
 
@@ -282,7 +282,7 @@ fn setup_desktop(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>>
         .parse()
         .expect("本地回环 URL 必为合法地址");
     if let Err(err) = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
-        .title("ENDFIELD AIC // 集成工业检视终端")
+        .title("ENDFIELD AIC // 终末地集成工业")
         .inner_size(1440.0, 900.0)
         .min_inner_size(1024.0, 640.0)
         // 小屏上默认尺寸可能超过工作区，先收缩到可用范围内再居中。

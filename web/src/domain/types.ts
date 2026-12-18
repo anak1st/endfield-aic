@@ -21,7 +21,7 @@ export type PortKind = 'belt' | 'pipe';
 
 export type PortFlow = 'input' | 'activation_input' | 'output';
 
-export type ProjectionKind = 'light' | 'dark';
+export type FormationPolarity = 'light' | 'dark';
 
 export interface PortDef {
   x: number;
@@ -45,7 +45,7 @@ export type RangeMatch = 'intersects' | 'contains' | 'belt_cells';
 export type RangeEffect =
   | 'power_grid'
   | 'gas_field'
-  | { luminance_projection: { slot: number } };
+  | { formation_zone: { slot: number } };
 
 export interface BuildingRange {
   rect: LocalRect;
@@ -183,7 +183,7 @@ export interface RegionDef {
   warehouse_cap_per_item: number;
   supports_pipes: boolean;
   supports_gas_environment: boolean;
-  supports_luminance_projection: boolean;
+  supports_formations: boolean;
   resource_limits: RateAmount[];
   building_limits: [string, number][];
   bases: BaseAreaDef[];
@@ -195,34 +195,31 @@ export interface ItemAmount {
   amount: number;
 }
 
-/** 配方所需的气体环境类别。 */
-export type EnvironmentKind = GasKind;
+/** 环境类别（气体散布机消耗气体物品后散布出的环境作用）。 */
+export type EnvironmentKind = 'inert_gas' | 'acid_gas' | 'water_vapor' | 'xiragen';
 
-/** 气体环境类别。 */
-export type GasKind = 'inert_gas' | 'acid_gas' | 'water_vapor' | 'xiragen';
-
-/** 阵列的合成相位类型。 */
-export type FormationPhase = 'light' | 'dark' | 'equilibrium';
+/** 阵列的合成类型（明阵 / 晦阵 / 衡阵）。 */
+export type FormationKind = 'light' | 'dark' | 'equilibrium';
 
 /** 配方的功能大类与语义载荷。 */
 export type RecipeKind =
   | 'extraction'
   | 'crafting'
-  | { formation: { phase: FormationPhase } }
+  | { formation: { kind: FormationKind } }
   | { power_generation: { power_w: number } }
-  | { environment_maintenance: { gas: GasKind } }
+  | { environment_maintenance: { environment: EnvironmentKind } }
   | 'formation_maintenance'
   | 'disposal';
 
-/** 配方对周边气体环境的依赖描述。 */
+/** 配方对周边环境的依赖描述。 */
 export interface EnvironmentRequirement {
   kind: EnvironmentKind;
   units: number;
 }
 
-/** 阵列配方对阵列相位与阵列单位的依赖描述。 */
+/** 阵列配方对阵列类型与阵列单位的依赖描述。 */
 export interface FormationRequirement {
-  phase: FormationPhase;
+  kind: FormationKind;
   units: number;
 }
 
@@ -271,7 +268,7 @@ export interface BuildingPlacement {
   disabled?: boolean;
   storage_mode?: boolean;
   initial_items?: Record<string, number>;
-  projections?: ProjectionKind[];
+  formations?: FormationPolarity[];
   auto_clear?: boolean;
   outputs?: Record<string, string>;
   source?: string;
@@ -485,7 +482,7 @@ export interface LayerVisibility {
   ports: boolean;
   power: boolean;
   gas: boolean;
-  projection: boolean;
+  formation: boolean;
   pipeFocus: boolean;
 }
 

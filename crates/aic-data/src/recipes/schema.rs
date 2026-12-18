@@ -6,16 +6,16 @@ use serde::{Deserialize, Serialize, Serializer};
 use crate::buildings::{BuildingId, BuildingMode};
 use crate::common::{GameVersion, ItemAmount, RateAmount};
 use crate::items::ItemId;
+use crate::recipes::RecipeId;
 
 /// 激活槽位允许的消耗速度下限（每分钟）；规划默认按这个最低维持速率计算。
 pub const ACTIVATION_RATE_MIN_PER_MIN: u32 = 6;
 /// 激活槽位允许的消耗速度上限（每分钟）；实际速度随上游供气量提高。
 pub const ACTIVATION_RATE_MAX_PER_MIN: u32 = 30;
-use crate::recipes::RecipeId;
 
-/// 配方所需的气体环境类别。
+/// 环境类别（气体散布机消耗气体物品后散布出的环境作用）。
 ///
-/// 投影是独立的空间场与虚拟设备，不属于环境状态，也不进入此枚举。
+/// 阵列使用独立的 [`FormationKind`]。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EnvironmentKind {
@@ -27,45 +27,6 @@ pub enum EnvironmentKind {
     WaterVapor,
     /// 息壤气产生的息壤环境（用于农业）。
     Xiragen,
-}
-
-/// 气体环境域的具体类别。
-///
-/// 独立于 [`EnvironmentKind`]，避免把投影需求错误地装进气体发射枚举。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum GasKind {
-    /// 惰气。
-    InertGas,
-    /// 酸气。
-    AcidGas,
-    /// 水蒸气。
-    WaterVapor,
-    /// 息壤气。
-    Xiragen,
-}
-
-impl GasKind {
-    /// 转换为配方气体环境需求使用的环境类别。
-    pub const fn environment_kind(self) -> EnvironmentKind {
-        match self {
-            Self::InertGas => EnvironmentKind::InertGas,
-            Self::AcidGas => EnvironmentKind::AcidGas,
-            Self::WaterVapor => EnvironmentKind::WaterVapor,
-            Self::Xiragen => EnvironmentKind::Xiragen,
-        }
-    }
-}
-
-impl From<EnvironmentKind> for GasKind {
-    fn from(kind: EnvironmentKind) -> Self {
-        match kind {
-            EnvironmentKind::InertGas => Self::InertGas,
-            EnvironmentKind::AcidGas => Self::AcidGas,
-            EnvironmentKind::WaterVapor => Self::WaterVapor,
-            EnvironmentKind::Xiragen => Self::Xiragen,
-        }
-    }
 }
 
 impl EnvironmentKind {
@@ -90,45 +51,45 @@ pub struct EnvironmentRequirement {
 /// 阵列配方对阵列区的依赖描述。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct FormationRequirement {
-    /// 阵列合成相位。
-    pub phase: FormationPhase,
-    /// 该配方每台虚拟阵列设备所需的阵列投影单位数。
+    /// 阵列类型（明阵 / 晦阵 / 衡阵）。
+    pub kind: FormationKind,
+    /// 该配方每台虚拟阵列设备所需的阵列区单位数。
     pub units: u8,
 }
 
-/// 阵列投影区的合成相位类型。
+/// 阵列区的合成类型（明 / 晦 / 衡）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum FormationPhase {
-    /// 纯明投影叠加相位。
+pub enum FormationKind {
+    /// 纯明来源叠合形成的明阵。
     Light,
-    /// 纯晦投影叠加相位。
+    /// 纯晦来源叠合形成的晦阵。
     Dark,
-    /// 明晦同时叠加的平衡相位。
+    /// 明、晦来源共同叠合形成的衡阵。
     Equilibrium,
 }
 
-impl FormationPhase {
-    /// 所有阵列相位（用于穷举校验与按相位查找投影能力）。
+impl FormationKind {
+    /// 所有阵列类型（用于穷举校验与按类型查找阵列来源能力）。
     pub const ALL: &'static [Self] = &[Self::Light, Self::Dark, Self::Equilibrium];
 }
 
-/// 单个阵列相位的周期转化规则。
+/// 单种阵列类型的周期转化规则。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct FormationPhaseRule {
-    /// 对应的阵列相位。
-    pub phase: FormationPhase,
+pub struct FormationRule {
+    /// 对应的阵列类型。
+    pub kind: FormationKind,
     /// 周期性原地转化结算间隔（秒）。
     pub period_secs: u16,
-    /// 每一叠层占用的投影单位数（单侧相位为 1，衡相位同时占用明、晦两侧为 2）。
+    /// 每一阶占用的阵列区单位数（明阵/晦阵为 1，衡阵同时占用明、晦两侧为 2）。
     pub formation_units_per_layer: u8,
-    /// 按叠加层数（1-based，超出切片长度时取末项）对应的转化百分比。
+    /// 按阵列阶数（1-based，超出切片长度时取末项）对应的转化百分比。
     pub layer_ratios_pct: &'static [u8],
     /// 原地转化映射：`(原始物品, 转化后物品)`。
     pub conversions: &'static [(ItemId, ItemId)],
 }
 
-impl FormationPhaseRule {
+impl FormationRule {
     /// 根据叠加层数返回对应的转化百分比（层数为 0 时返回 0）。
     pub const fn ratio_pct_for_layers(&self, layers: usize) -> u8 {
         if layers == 0 || self.layer_ratios_pct.is_empty() {
@@ -170,20 +131,20 @@ pub enum RecipeKind {
     Crafting,
     /// 传送带穿过阵列区域的原地转化。
     Formation {
-        /// 对应的阵列相位类型。
-        phase: FormationPhase,
+        /// 对应的阵列类型。
+        kind: FormationKind,
     },
     /// 燃料燃烧发电。
     PowerGeneration {
         /// 燃烧期间的额定发电功率（W）。
         power_w: u32,
     },
-    /// 气体环境设备的周期性维持消耗。
+    /// 环境维持配方（消耗维持气体，向外散布对应环境）。
     EnvironmentMaintenance {
-        /// 激活后向外提供的气体环境类别。
-        gas: GasKind,
+        /// 激活后向外散布的环境类别。
+        environment: EnvironmentKind,
     },
-    /// 明晦炉的周期性维持消耗；其阵列相位由炉体配置决定。
+    /// 明晦炉的周期性维持消耗；其阵列区极性由炉体配置决定。
     FormationMaintenance,
     /// 废料或废液销毁处理。
     Disposal,
@@ -218,10 +179,10 @@ impl RecipeKind {
         }
     }
 
-    /// 返回气体环境维持配方向外提供的气体环境类别。
-    pub const fn emitted_gas(self) -> Option<GasKind> {
+    /// 返回环境维持配方向外散布的环境类别。
+    pub const fn emitted_environment(self) -> Option<EnvironmentKind> {
         match self {
-            Self::EnvironmentMaintenance { gas } => Some(gas),
+            Self::EnvironmentMaintenance { environment } => Some(environment),
             _ => None,
         }
     }
@@ -325,7 +286,7 @@ pub struct RecipeDef {
     pub activation_inputs: &'static [RateAmount],
     /// 若该配方依赖气体环境，则在此声明所需气体环境类别与每台设备占用的单位数。
     pub environment: Option<EnvironmentRequirement>,
-    /// 若该配方是阵列转化，则在此声明所需阵列相位与每台虚拟设备占用的投影单位数。
+    /// 若该配方是阵列转化，则在此声明所需阵列类型与每台虚拟设备占用的阵列单位数。
     pub formation: Option<FormationRequirement>,
 }
 

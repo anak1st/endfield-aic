@@ -6,7 +6,7 @@ pub mod protocol;
 pub mod recent_activation;
 
 pub use protocol::{
-    CellItemFrame, ChannelProgressFrame, ClientMessage, DeviceGasEnvironmentFrame, DeviceRunStatus,
-    DeviceRuntimeDetail, DeviceStatusFrame, FormationFrame, FormationPhaseFrame, ServerMessage,
+    CellItemFrame, ChannelProgressFrame, ClientMessage, DeviceEnvironmentFrame, DeviceRunStatus,
+    DeviceRuntimeDetail, DeviceStatusFrame, FormationFrame, FormationStateFrame, ServerMessage,
     SessionRegionSnapshot, SessionSnapshot, SimFrame, SlotItemFrame, ViewSubscription,
 };

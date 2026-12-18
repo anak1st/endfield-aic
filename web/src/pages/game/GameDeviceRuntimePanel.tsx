@@ -13,13 +13,13 @@ import type { ResolvedBuilding } from '@/domain/geometry';
 import {
   SIM_TICKS_PER_SEC,
   type ChannelProgressFrame,
-  type DeviceGasEnvironmentFrame,
+  type DeviceEnvironmentFrame,
   type DeviceRuntimeDetail,
   type SlotItemFrame,
 } from '@/domain/gameTypes';
 import {
   amountPerMin,
-  gasEnvironmentLabel,
+  environmentKindLabel,
   recipesForBuilding,
 } from '@/domain/recipes';
 import { sampleSimElapsedTicks } from '@/domain/simBuffer';
@@ -285,7 +285,7 @@ function buildConfigFields(building: ResolvedBuilding): ConfigField[] {
       label: '限流速率',
       value: placement.rate !== undefined ? String(placement.rate) : '',
       placeholder: '未设置',
-      suffix: '/ min',
+      suffix: '/min',
     });
   }
   if (admission || placement.limit !== undefined) {
@@ -297,11 +297,7 @@ function buildConfigFields(building: ResolvedBuilding): ConfigField[] {
       placeholder: '未设置',
     });
   }
-  if (
-    placement.source !== undefined ||
-    admission ||
-    isConduitOutletRole(role)
-  ) {
+  if (placement.source !== undefined || isConduitOutletRole(role)) {
     const value = placement.source ?? '';
     const portKind: PortKind = admission
       ? (admissionChannel ?? 'belt')
@@ -323,22 +319,21 @@ function buildConfigFields(building: ResolvedBuilding): ConfigField[] {
     });
   }
 
-  const projectionSlots = Array.from(
+  const formationSlots = Array.from(
     new Set(
       building.def.ranges.flatMap((range) =>
-        typeof range.effect === 'object' &&
-        'luminance_projection' in range.effect
-          ? [range.effect.luminance_projection.slot]
+        typeof range.effect === 'object' && 'formation_zone' in range.effect
+          ? [range.effect.formation_zone.slot]
           : [],
       ),
     ),
   ).sort((a, b) => a - b);
-  for (const slot of projectionSlots) {
+  for (const slot of formationSlots) {
     fields.push({
       kind: 'select',
-      key: `projection-${slot}`,
-      label: `阵列相位 ${slot + 1}`,
-      value: placement.projections?.[slot] ?? 'light',
+      key: `formation-${slot}`,
+      label: formationSlots.length > 1 ? `阵列 ${slot + 1}` : '阵列类型',
+      value: placement.formations?.[slot] ?? 'light',
       options: [
         { value: 'light', label: '明' },
         { value: 'dark', label: '晦' },
@@ -522,15 +517,15 @@ export function ChannelProgressRow({
   interpolate: boolean;
 }) {
   const recipe = RECIPE_INDEX.byId.get(channel.recipe);
-  const maintenanceGas =
+  const maintenanceEnv =
     recipe &&
     typeof recipe.kind === 'object' &&
     'environment_maintenance' in recipe.kind
-      ? recipe.kind.environment_maintenance.gas
+      ? recipe.kind.environment_maintenance.environment
       : null;
   const isFormationMaintenance = recipe?.kind === 'formation_maintenance';
-  const emission = maintenanceGas
-    ? gasEnvironmentLabel(maintenanceGas)
+  const emission = maintenanceEnv
+    ? environmentKindLabel(maintenanceEnv)
     : isFormationMaintenance
       ? '明晦阵列'
       : null;
@@ -636,7 +631,7 @@ export function ChannelProgressRow({
               </RecipeIoRow>
               <RecipeIoRow label={emissionRowLabel}>
                 <Badge
-                  variant="environment"
+                  variant={isFormationMaintenance ? 'formation' : 'environment'}
                   className="px-1.5 py-0 text-3xs"
                 >
                   {emission}
@@ -748,11 +743,11 @@ function BufferSection({
   );
 }
 
-/** 设备可受气体环境影响的类别与当前是否满足，作为运行页顶部独立状态卡片。 */
-function GasEnvironmentCard({
+/** 设备可受环境影响的类别与当前是否满足，作为运行页顶部独立状态卡片。 */
+function EnvironmentStatusCard({
   environments,
 }: {
-  environments: DeviceGasEnvironmentFrame[];
+  environments: DeviceEnvironmentFrame[];
 }) {
   return (
     <Section title="ENVIRONMENT // 环境状态">
@@ -775,7 +770,7 @@ function GasEnvironmentCard({
                   : 'bg-muted-foreground/35'
               }`}
             />
-            <span>{gasEnvironmentLabel(environment.kind)}</span>
+            <span>{environmentKindLabel(environment.kind)}</span>
             <span className="font-normal opacity-70">
               {environment.active ? '满足' : '未满足'}
             </span>
@@ -840,11 +835,14 @@ export function GameDeviceRuntimePanel({
   const showOutputs = outputSlotCount > 0 || detail.outputs.length > 0;
   const canToggle = canDisableDevice(building.def.power);
 
+  const showActivationSection =
+    hasActivation || detail.activation_speed_per_min !== null;
+
   return (
     <ScrollArea className="min-h-0 flex-1">
       <div className="space-y-4 p-3">
-        {detail.gas_environments.length > 0 && (
-          <GasEnvironmentCard environments={detail.gas_environments} />
+        {detail.environments.length > 0 && (
+          <EnvironmentStatusCard environments={detail.environments} />
         )}
 
         {canToggle && (
@@ -857,17 +855,6 @@ export function GameDeviceRuntimePanel({
               label="设备启用（当前仅显示）"
             />
           </section>
-        )}
-
-        {detail.activation_speed_per_min !== null && (
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-3xs text-muted-foreground" title="最近 10 秒">
-              激活速度
-            </span>
-            <Badge variant="secondary" className="px-1.5 py-0 text-3xs">
-              {detail.activation_speed_per_min} /min
-            </Badge>
-          </div>
         )}
 
         {configFields.length > 0 && (
@@ -900,7 +887,7 @@ export function GameDeviceRuntimePanel({
           </Section>
         )}
 
-        {hasActivation && (
+        {showActivationSection && (
           <Section
             title="ACTIVATION // 激活"
             trailing={
@@ -912,11 +899,21 @@ export function GameDeviceRuntimePanel({
               </Badge>
             }
           >
-            <div className="border border-border bg-background/60 px-2 py-2">
-              <div className="text-xs font-medium text-foreground">
-                激活供料
-              </div>
-              <div className="mt-1.5">
+            <div className="space-y-2 border border-border bg-background/60 px-2.5 py-2">
+              {detail.activation_speed_per_min !== null && (
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className="text-3xs text-muted-foreground"
+                    title="最近 10 秒实际消耗"
+                  >
+                    激活速度
+                  </span>
+                  <span className="font-mono text-3xs font-medium text-foreground">
+                    {detail.activation_speed_per_min} /min
+                  </span>
+                </div>
+              )}
+              {hasActivation && (
                 <RecipeIoRow label="激活">
                   {activationInputs.map((input) => (
                     <ItemChip
@@ -930,7 +927,7 @@ export function GameDeviceRuntimePanel({
                     />
                   ))}
                 </RecipeIoRow>
-              </div>
+              )}
             </div>
           </Section>
         )}

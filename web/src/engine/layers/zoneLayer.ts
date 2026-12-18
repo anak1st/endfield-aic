@@ -68,7 +68,6 @@ export function buildGasLayer(layout: ResolvedBaseLayout): Container {
   const container = new Container();
   const gas = new Graphics();
   for (const r of layout.environmentRanges) {
-    if (r.kind !== 'gas') continue;
     const x0 = Math.max(0, r.rect.x);
     const y0 = Math.max(0, r.rect.y);
     const x1 = Math.min(layout.width, r.rect.x + r.rect.width);
@@ -93,14 +92,13 @@ export function buildProjectionLayer(layout: ResolvedBaseLayout): Container {
   const container = new Container();
   // 明=1、晦=2；同一格的投影叠层决定明 / 晦 / 衡三态。
   const projectionCells = new Map<string, number>();
-  for (const r of layout.environmentRanges) {
-    if (r.kind !== 'projection') continue;
-    const x0 = Math.max(0, r.rect.x);
-    const y0 = Math.max(0, r.rect.y);
-    const x1 = Math.min(layout.width, r.rect.x + r.rect.width);
-    const y1 = Math.min(layout.height, r.rect.y + r.rect.height);
-    if (x1 <= x0 || y1 <= y0) continue;
-    const bit = r.projectionPhase === 'dark' ? 2 : 1;
+    for (const r of layout.formationRanges) {
+      const x0 = Math.max(0, r.rect.x);
+      const y0 = Math.max(0, r.rect.y);
+      const x1 = Math.min(layout.width, r.rect.x + r.rect.width);
+      const y1 = Math.min(layout.height, r.rect.y + r.rect.height);
+      if (x1 <= x0 || y1 <= y0) continue;
+      const bit = r.formationPolarity === 'dark' ? 2 : 1;
     for (let cy = y0; cy < y1; cy += 1) {
       for (let cx = x0; cx < x1; cx += 1) {
         const key = `${cx},${cy}`;

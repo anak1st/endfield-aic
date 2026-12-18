@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use aic_data::{
-    BuildingDef, BuildingId, BuildingMode, BuildingRole, CATALOG, ConduitFlow, ItemId, ItemMatter,
-    PortFlow, PortKind, ProjectionKind, RangeEffect, RecipeId, WarehouseRole,
+    BuildingDef, BuildingId, BuildingMode, BuildingRole, CATALOG, ConduitFlow, FormationPolarity,
+    ItemId, ItemMatter, PortFlow, PortKind, RangeEffect, RecipeId, WarehouseRole,
 };
 
 use crate::SimError;
@@ -202,15 +202,15 @@ fn compile_device_behavior(
             }
         }
         BuildingRole::FormationEmitter => {
-            // 明晦炉登记固定阵列区；相位由炉体配置决定，缺省按明。
+            // 明晦炉登记固定阵列区；极性由炉体配置决定，缺省按明。
             for range in def.ranges {
                 let world_rect = range_world_rect(b.pos, def.width, def.height, b.rot, range.rect);
-                if let RangeEffect::LuminanceProjection { slot } = range.effect {
-                    let phase = b
-                        .projections
+                if let RangeEffect::FormationZone { slot } = range.effect {
+                    let polarity = b
+                        .formations
                         .get(usize::from(slot))
                         .copied()
-                        .unwrap_or(ProjectionKind::Light);
+                        .unwrap_or(FormationPolarity::Light);
                     if world_rect.0 >= 0 && world_rect.1 >= 0 {
                         ctx.projection_boxes
                             .entry((
@@ -220,7 +220,7 @@ fn compile_device_behavior(
                                 world_rect.3 as u16,
                             ))
                             .or_default()
-                            .push((dev_idx, phase));
+                            .push((dev_idx, polarity));
                     }
                 }
             }

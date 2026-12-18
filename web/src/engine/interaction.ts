@@ -27,7 +27,7 @@ export function hitTestCell(
     if (groundB !== -1) return { type: 'building', index: groundB };
     if (beltSeg !== -1) return { type: 'belt', index: beltSeg };
     const formation =
-      includeFormation && layers.projection ? layout.formationAt[flat] : -1;
+      includeFormation && layers.formation ? layout.formationAt[flat] : -1;
     if (formation !== -1) return { type: 'formation', index: formation };
     return null;
   }
@@ -44,7 +44,7 @@ export function hitTestCell(
   if (layers.ground && beltSeg !== -1) {
     return { type: 'belt', index: beltSeg };
   }
-  if (includeFormation && layers.projection) {
+  if (includeFormation && layers.formation) {
     const formation = layout.formationAt[flat];
     if (formation !== -1) return { type: 'formation', index: formation };
   }
@@ -85,7 +85,7 @@ export function hitTestCandidates(
     const beltSeg = layout.groundBeltAt[flat];
     if (beltSeg !== -1) add({ type: 'belt', index: beltSeg });
   }
-  if (includeFormation && layers.projection) {
+  if (includeFormation && layers.formation) {
     const formation = layout.formationAt[flat];
     if (formation !== -1) add({ type: 'formation', index: formation });
   }

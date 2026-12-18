@@ -80,12 +80,12 @@ function resolveIdentity(
     const formation = layout.formations[selection.index];
     if (!formation) return null;
     const buildingId = formationBuildingId(
-      formation.theoreticalPhase,
+      formation.theoreticalKind,
       formation.theoreticalLayers,
     );
     return {
       title: formationBuildingTitle(
-        formation.theoreticalPhase,
+        formation.theoreticalKind,
         formation.theoreticalLayers,
       ),
       id: buildingId,
@@ -93,7 +93,7 @@ function resolveIdentity(
         <BuildingIcon
           buildingId={buildingId}
           alt={formationBuildingTitle(
-            formation.theoreticalPhase,
+            formation.theoreticalKind,
             formation.theoreticalLayers,
           )}
           className="h-full w-full"

@@ -20,6 +20,6 @@ pub use machines::RECIPE_GROUPS;
 pub use priorities::DEFAULT_PRIORITIES;
 pub use schema::{
     ACTIVATION_RATE_MAX_PER_MIN, ACTIVATION_RATE_MIN_PER_MIN, EnvironmentKind,
-    EnvironmentRequirement, FormationPhase, FormationPhaseRule, FormationRequirement, GasKind,
-    PriorityRule, RecipeBuildings, RecipeDef, RecipeKind, RecipeOutcome, RecipeOutput,
+    EnvironmentRequirement, FormationKind, FormationRequirement, FormationRule, PriorityRule,
+    RecipeBuildings, RecipeDef, RecipeKind, RecipeOutcome, RecipeOutput,
 };

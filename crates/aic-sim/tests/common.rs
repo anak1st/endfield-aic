@@ -22,7 +22,7 @@ pub fn placement(kind: BuildingId, pos: [u16; 2], mode: Option<BuildingMode>) ->
         disabled: false,
         storage_mode: false,
         initial_items: BTreeMap::new(),
-        projections: Vec::new(),
+        formations: Vec::new(),
         auto_clear: false,
         outputs: BTreeMap::new(),
         source: None,

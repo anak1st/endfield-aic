@@ -7,8 +7,8 @@ import { itemIconUrl } from '@/domain/catalog';
 import { modeZh } from '@/domain/palette';
 import {
   cyclesPerMin,
-  formationPhaseLabel,
-  formationPhaseOf,
+  formationKindLabel,
+  formationKindOf,
   formatChance,
   recipeMaintenanceLabel,
   recipeKindKey,
@@ -109,7 +109,7 @@ export function RecipeCardGrid({
     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
       {recipes.map((recipe) => {
         const active = selectedId === recipe.id;
-        const phase = formationPhaseOf(recipe);
+        const formationKind = formationKindOf(recipe);
         const powerW = recipePowerW(recipe);
         const emissionLabel = recipeMaintenanceLabel(recipe);
         const hasInputs =
@@ -147,9 +147,9 @@ export function RecipeCardGrid({
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-1">
-                {phase && (
-                  <Badge variant="outline">
-                    {formationPhaseLabel(phase)}阵列
+                {formationKind && (
+                  <Badge variant="formation">
+                    {formationKindLabel(formationKind)}阵
                   </Badge>
                 )}
                 <Badge variant="secondary">

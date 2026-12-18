@@ -7,7 +7,7 @@ describe('蓝图画布视图状态', () => {
     useBlueprintViewStore.getState().resetForBaseChange({
       pipes: true,
       gas: true,
-      projection: true,
+      formation: true,
     });
   });
 
@@ -33,14 +33,14 @@ describe('蓝图画布视图状态', () => {
     store.resetForBaseChange({
       pipes: false,
       gas: false,
-      projection: false,
+      formation: false,
     });
     const next = useBlueprintViewStore.getState();
     expect(next.selection).toBeNull();
     expect(next.viewRotation).toBe(0);
     expect(next.layers.pipe).toBe(false);
     expect(next.layers.gas).toBe(false);
-    expect(next.layers.projection).toBe(false);
+    expect(next.layers.formation).toBe(false);
     expect(next.layers.pipeFocus).toBe(false);
   });
 });

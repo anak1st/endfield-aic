@@ -21,7 +21,7 @@ fn placement(kind: BuildingId, pos: [u16; 2], rot: u16) -> BuildingPlacement {
         disabled: false,
         storage_mode: false,
         initial_items: Default::default(),
-        projections: Vec::new(),
+        formations: Vec::new(),
         auto_clear: false,
         outputs: Default::default(),
         source: None,

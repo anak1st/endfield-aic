@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use aic_data::{
-    BuildingId, ItemId, ItemMatter, PortFlow, PortKind, ProjectionKind, RecipeId, RegionId,
+    BuildingId, FormationPolarity, ItemId, ItemMatter, PortFlow, PortKind, RecipeId, RegionId,
 };
 use serde::{Deserialize, Serialize};
 
@@ -277,8 +277,8 @@ pub struct CompiledFormationZone {
     pub base_idx: usize,
     /// 投影区在基地世界坐标中的矩形 `[x, y, width, height]`。
     pub rect: [u16; 4],
-    /// 投射到此区域的 `(发射设备索引, 投影相位)` 贡献者列表。
-    pub contributors: Vec<(usize, ProjectionKind)>,
+    /// 投射到此区域的 `(发射设备索引, 明/晦极性)` 贡献者列表。
+    pub contributors: Vec<(usize, FormationPolarity)>,
     /// 落入该投影区内的地面传送带格槽下标列表。
     pub belt_cells: Vec<usize>,
 }

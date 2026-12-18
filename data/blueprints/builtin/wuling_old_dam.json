@@ -239,7 +239,7 @@
           8
         ],
         "rot": 90,
-        "projections": [
+        "formations": [
           "dark"
         ]
       },
@@ -477,7 +477,7 @@
           51,
           14
         ],
-        "projections": [
+        "formations": [
           "light",
           "dark"
         ]
@@ -558,7 +558,7 @@
           9,
           17
         ],
-        "projections": [
+        "formations": [
           "dark",
           "light"
         ]
@@ -580,7 +580,7 @@
           17
         ],
         "rot": 180,
-        "projections": [
+        "formations": [
           "dark"
         ]
       },
@@ -822,7 +822,7 @@
           42,
           23
         ],
-        "projections": [
+        "formations": [
           "dark",
           "light"
         ]
@@ -835,7 +835,7 @@
           23
         ],
         "rot": 180,
-        "projections": [
+        "formations": [
           "dark",
           "dark"
         ]
@@ -986,7 +986,7 @@
           0,
           26
         ],
-        "projections": [
+        "formations": [
           "light",
           "dark"
         ]
@@ -999,7 +999,7 @@
           26
         ],
         "rot": 180,
-        "projections": [
+        "formations": [
           "light",
           "dark"
         ]
@@ -1250,7 +1250,7 @@
           33,
           32
         ],
-        "projections": [
+        "formations": [
           "light",
           "dark"
         ]
@@ -1263,7 +1263,7 @@
           32
         ],
         "rot": 180,
-        "projections": [
+        "formations": [
           "light",
           "dark"
         ]
@@ -1380,7 +1380,7 @@
           35
         ],
         "rot": 180,
-        "projections": [
+        "formations": [
           "light",
           "light"
         ]
@@ -1621,7 +1621,7 @@
           24,
           41
         ],
-        "projections": [
+        "formations": [
           "dark",
           "light"
         ]
@@ -1634,7 +1634,7 @@
           41
         ],
         "rot": 180,
-        "projections": [
+        "formations": [
           "dark",
           "light"
         ]
@@ -1872,7 +1872,7 @@
           15,
           50
         ],
-        "projections": [
+        "formations": [
           "light",
           "dark"
         ]
@@ -1885,7 +1885,7 @@
           50
         ],
         "rot": 180,
-        "projections": [
+        "formations": [
           "light",
           "dark"
         ]
@@ -2107,7 +2107,7 @@
           59
         ],
         "rot": 180,
-        "projections": [
+        "formations": [
           "light",
           "light"
         ]

@@ -11,8 +11,7 @@
 import type {
   BuildingMode,
   EnvironmentKind,
-  FormationPhase,
-  GasKind,
+  FormationKind,
   RecipeDef,
   RecipeKind,
 } from './types';
@@ -159,10 +158,10 @@ export function recipesConsuming(index: RecipeIndex, itemId: string): RecipeDef[
   return index.consuming.get(itemId) ?? [];
 }
 
-/** 判断配方大类是否为阵列原地转化，并返回相位。 */
-export function formationPhaseOf(recipe: RecipeDef): FormationPhase | null {
+/** 判断配方大类是否为阵列原地转化，并返回阵列类型。 */
+export function formationKindOf(recipe: RecipeDef): FormationKind | null {
   return typeof recipe.kind === 'object' && 'formation' in recipe.kind
-    ? recipe.kind.formation.phase
+    ? recipe.kind.formation.kind
     : null;
 }
 
@@ -218,7 +217,7 @@ export function recipePowerW(recipe: RecipeDef): number | null {
     : null;
 }
 
-/** 维持配方的作用标签：气体环境维持返回环境名称，阵列维持返回“明晦阵列”。 */
+/** 维持配方的作用标签：环境维持返回散布的环境名称，阵列维持返回“明晦阵列”。 */
 export function recipeMaintenanceLabel(recipe: RecipeDef): string | null {
   if (recipe.kind === 'formation_maintenance') return '明晦阵列';
   if (
@@ -227,7 +226,7 @@ export function recipeMaintenanceLabel(recipe: RecipeDef): string | null {
   ) {
     return null;
   }
-  return environmentKindLabel(recipe.kind.environment_maintenance.gas);
+  return environmentKindLabel(recipe.kind.environment_maintenance.environment);
 }
 
 /** 返回配方主产物：优先显式声明，单产物配方回退到唯一产物。 */
@@ -242,8 +241,8 @@ export function recipeHasPrimaryOutput(recipe: RecipeDef, itemId: string): boole
   );
 }
 
-/** 气体环境状态的中文标签。 */
-export function gasEnvironmentLabel(kind: GasKind): string {
+/** 环境类别的中文标签。 */
+export function environmentKindLabel(kind: EnvironmentKind): string {
   switch (kind) {
     case 'inert_gas':
       return '稳定环境';
@@ -256,23 +255,9 @@ export function gasEnvironmentLabel(kind: GasKind): string {
   }
 }
 
-/** 环境域类别的中文标签。 */
-export function environmentKindLabel(kind: EnvironmentKind): string {
-  switch (kind) {
-    case 'inert_gas':
-      return '惰气';
-    case 'acid_gas':
-      return '酸气';
-    case 'water_vapor':
-      return '水蒸气';
-    case 'xiragen':
-      return '息壤气';
-  }
-}
-
-/** 阵列相位的中文标签。 */
-export function formationPhaseLabel(phase: FormationPhase): string {
-  if (phase === 'light') return '明';
-  if (phase === 'dark') return '晦';
+/** 阵列类型的中文简称（明 / 晦 / 衡）。 */
+export function formationKindLabel(kind: FormationKind): string {
+  if (kind === 'light') return '明';
+  if (kind === 'dark') return '晦';
   return '衡';
 }

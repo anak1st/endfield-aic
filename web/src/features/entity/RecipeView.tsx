@@ -9,8 +9,8 @@ import { Section } from '@/ui/Section';
 import { modeZh } from '@/domain/palette';
 import {
   environmentKindLabel,
-  formationPhaseLabel,
-  formationPhaseOf,
+  formationKindLabel,
+  formationKindOf,
   recipeKindLabel,
 } from '@/domain/recipes';
 import { pushEntity } from '@/store/entityNavStore';
@@ -32,7 +32,7 @@ export function RecipeView({ recipeId }: RecipeViewProps) {
     return <p className="text-xs text-muted-foreground">未找到配方：{recipeId}</p>;
   }
 
-  const phase = formationPhaseOf(recipe);
+  const formationKind = formationKindOf(recipe);
   const environment = recipe.environment;
   const formation = recipe.formation;
   const specs: KVEntry[] = [
@@ -52,9 +52,9 @@ export function RecipeView({ recipeId }: RecipeViewProps) {
         badges={
           <>
             <Badge variant="secondary">{recipeKindLabel(recipe.kind)}</Badge>
-            {phase && (
-              <Badge variant="outline">
-                {formationPhaseLabel(phase)}阵列转化
+            {formationKind && (
+              <Badge variant="formation">
+                {formationKindLabel(formationKind)}阵转化
               </Badge>
             )}
             <Badge variant="outline">
@@ -132,7 +132,7 @@ export function RecipeView({ recipeId }: RecipeViewProps) {
         <Section title="FORMATION // 阵列需求">
           <div className="flex flex-wrap items-center gap-2 text-3xs text-muted-foreground">
             <span>
-              {formationPhaseLabel(formation.phase)}阵列 · {formation.units} 阵列单位
+              {formationKindLabel(formation.kind)}阵 · {formation.units} 阵列单位
             </span>
           </div>
         </Section>

@@ -4,8 +4,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use aic_data::{
     BaseAreaDef, BuildingDef, BuildingId, BuildingMode, BuildingRole, CATALOG, ConduitFlow,
-    Direction, ItemId, LogisticsKind, PortFlow, PortKind, RangeEffect, WarehouseBusSpec,
-    WarehouseRole,
+    Direction, LogisticsKind, PortFlow, PortKind, RangeEffect, WarehouseBusSpec, WarehouseRole,
 };
 
 use crate::error::SimError;
@@ -104,7 +103,7 @@ pub fn factory_validate(
         }
         *building_counts.entry(b.kind).or_insert(0) += 1;
         for range in def.ranges {
-            if matches!(range.effect, RangeEffect::LuminanceProjection { .. }) {
+            if matches!(range.effect, RangeEffect::FormationZone { .. }) {
                 projection_areas.push((
                     b.kind,
                     range_world_rect(b.pos, def.width, def.height, b.rot, range.rect),
@@ -391,7 +390,7 @@ fn validate_building_config(
     if let Some(item) = b.item {
         match def.role {
             BuildingRole::Warehouse(WarehouseRole::Unloader) => {
-                if !item_matches_port_kind(item, PortKind::Belt) {
+                if !PortKind::Belt.accepts(CATALOG.item(item).matter()) {
                     issues.error(
                         IssueCode::Config,
                         &[[x, y]],
@@ -407,7 +406,7 @@ fn validate_building_config(
                 channel,
                 kind: LogisticsKind::Admission,
             } => {
-                if !item_matches_port_kind(item, channel) {
+                if !channel.accepts(CATALOG.item(item).matter()) {
                     issues.error(
                         IssueCode::Config,
                         &[[x, y]],
@@ -487,7 +486,7 @@ fn validate_building_config(
                     format!("{}({x},{y}) 不存在可配置输出口「{slot_name}」", def.name),
                 );
             }
-            Some(port) if !item_matches_port_kind(item, port.kind) => {
+            Some(port) if !port.kind.accepts(CATALOG.item(item).matter()) => {
                 issues.error(
                     IssueCode::Config,
                     &[[x, y]],
@@ -502,26 +501,26 @@ fn validate_building_config(
         }
     }
 
-    if !b.projections.is_empty() {
+    if !b.formations.is_empty() {
         let max_slots = def
             .ranges
             .iter()
-            .filter(|r| matches!(r.effect, RangeEffect::LuminanceProjection { .. }))
+            .filter(|r| matches!(r.effect, RangeEffect::FormationZone { .. }))
             .count();
         if max_slots == 0 {
             issues.error(
                 IssueCode::Config,
                 &[[x, y]],
-                format!("{}({x},{y}) 不支持明晦投影配置（projections）", def.name),
+                format!("{}({x},{y}) 不支持阵列配置（formations）", def.name),
             );
-        } else if b.projections.len() > max_slots {
+        } else if b.formations.len() > max_slots {
             issues.error(
                 IssueCode::Config,
                 &[[x, y]],
                 format!(
-                    "{}({x},{y}) 投影配置数量 {} 超出支持上限 {max_slots}",
+                    "{}({x},{y}) 阵列配置数量 {} 超出支持上限 {max_slots}",
                     def.name,
-                    b.projections.len()
+                    b.formations.len()
                 ),
             );
         }
@@ -532,7 +531,7 @@ fn validate_building_config(
             BuildingRole::Conduit {
                 flow: ConduitFlow::Outlet,
             } => {
-                if !item_matches_port_kind(source_item, PortKind::Pipe) {
+                if !PortKind::Pipe.accepts(CATALOG.item(source_item).matter()) {
                     issues.error(
                         IssueCode::Config,
                         &[[x, y]],
@@ -548,7 +547,7 @@ fn validate_building_config(
                 channel,
                 kind: LogisticsKind::Admission,
             } => {
-                if !item_matches_port_kind(source_item, channel) {
+                if !channel.accepts(CATALOG.item(source_item).matter()) {
                     issues.error(
                         IssueCode::Config,
                         &[[x, y]],
@@ -811,8 +810,8 @@ fn validate_buildable_bus(factory: &BaseFactory, issues: &mut IssueSink) {
     }
 }
 
-/// 校验投影区：任意两个投影区必须完全重合或完全分离，且投影区内不得有传送带以外的地面占用。
-/// 高架管道可以穿过投影区，不影响投影。
+/// 校验阵列区：任意两个阵列区必须完全重合或完全分离，且阵列区内不得有传送带以外的地面占用。
+/// 高架管道可以穿过阵列区，不影响阵列。
 fn validate_projection_areas(
     areas: &[(BuildingId, WorldRect)],
     ground_grid: &HashMap<(u16, u16), (BuildingId, [u16; 2])>,
@@ -822,12 +821,12 @@ fn validate_projection_areas(
 ) {
     for (index, &(kind, rect)) in areas.iter().enumerate() {
         for &(other_kind, other_rect) in &areas[index + 1..] {
-            if projections_overlap(rect, other_rect) && rect != other_rect {
+            if rects_overlap(rect, other_rect) && rect != other_rect {
                 issues.error(
                     IssueCode::Overlap,
                     &[],
                     format!(
-                        "{} 与 {} 的投影区部分重叠：投影区必须完全重合或完全分离",
+                        "{} 与 {} 的阵列区部分重叠：阵列区必须完全重合或完全分离",
                         CATALOG.building(kind).name,
                         CATALOG.building(other_kind).name
                     ),
@@ -858,7 +857,7 @@ fn validate_projection_areas(
                         IssueCode::Overlap,
                         &[[cell.0, cell.1]],
                         format!(
-                            "投影区格 ({},{}) 被 {} 侵占：投影区只允许覆盖传送带格",
+                            "阵列区格 ({},{}) 被 {} 侵占：阵列区只允许覆盖传送带格",
                             cell.0,
                             cell.1,
                             CATALOG.building(*kind).name
@@ -871,15 +870,10 @@ fn validate_projection_areas(
 }
 
 /// 判断两个轴对齐矩形是否有面积交集。
-fn projections_overlap(a: WorldRect, b: WorldRect) -> bool {
+fn rects_overlap(a: WorldRect, b: WorldRect) -> bool {
     let (ax, ay, aw, ah) = a;
     let (bx, by, bw, bh) = b;
     ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah
-}
-
-/// 判定物品物理形态是否匹配端口通道类型（传送带仅固态，管道仅液/气态）。
-fn item_matches_port_kind(item: ItemId, kind: PortKind) -> bool {
-    kind.accepts(CATALOG.item(item).matter())
 }
 
 /// 统一校验传送带或高架管道路径段的越界、碰撞与端点对接情况（支持路径段之间首尾直连）。

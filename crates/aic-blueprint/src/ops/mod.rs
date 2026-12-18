@@ -141,7 +141,7 @@ impl Blueprint {
                 disabled: false,
                 storage_mode: false,
                 initial_items: BTreeMap::new(),
-                projections: Vec::new(),
+                formations: Vec::new(),
                 auto_clear: false,
                 outputs: core.outputs.clone(),
                 source: None,

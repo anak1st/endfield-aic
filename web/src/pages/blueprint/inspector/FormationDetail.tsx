@@ -14,7 +14,7 @@ import {
 } from '@/domain/formations';
 import type { ResolvedFormation } from '@/domain/geometry';
 import { CATEGORY_STYLES } from '@/domain/palette';
-import { formationPhaseLabel, recipesForBuilding } from '@/domain/recipes';
+import { formationKindLabel, recipesForBuilding } from '@/domain/recipes';
 import { RecipeList } from '@/features/recipe/RecipeList';
 import { openEntity } from '@/store/entityNavStore';
 import { Button } from '@/ui/Button';
@@ -31,14 +31,14 @@ interface FormationDetailProps {
 
 export function FormationDetail({ formation, onClose }: FormationDetailProps) {
   const buildingId = formationBuildingId(
-    formation.theoreticalPhase,
+    formation.theoreticalKind,
     formation.theoreticalLayers,
   );
   const building = BUILDING_MAP.get(buildingId);
   const recipes = recipesForBuilding(RECIPE_INDEX, buildingId, 'normal');
   const entries: KVEntry[] = [
-    { label: '相位', value: formationPhaseLabel(formation.theoreticalPhase) },
-    { label: '层数', value: String(formation.theoreticalLayers), mono: true },
+    { label: '类型', value: `${formationKindLabel(formation.theoreticalKind)}阵` },
+    { label: '阶数', value: `${formation.theoreticalLayers} 阶`, mono: true },
     { label: '占地', value: '5 × 5 格', mono: true },
     { label: '位置', value: `[${formation.rect.x}, ${formation.rect.y}]`, mono: true },
   ];
@@ -52,7 +52,7 @@ export function FormationDetail({ formation, onClose }: FormationDetailProps) {
               <BuildingIcon
                 buildingId={buildingId}
                 alt={formationBuildingTitle(
-                  formation.theoreticalPhase,
+                  formation.theoreticalKind,
                   formation.theoreticalLayers,
                 )}
                 className="h-full w-full"
@@ -70,7 +70,7 @@ export function FormationDetail({ formation, onClose }: FormationDetailProps) {
                 />
                 <h2 className="truncate text-sm font-semibold text-foreground">
                   {formationBuildingTitle(
-                    formation.theoreticalPhase,
+                    formation.theoreticalKind,
                     formation.theoreticalLayers,
                   )}
                 </h2>

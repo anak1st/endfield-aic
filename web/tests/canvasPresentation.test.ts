@@ -44,7 +44,7 @@ describe('同格多对象命中测试', () => {
       ports: false,
       power: false,
       gas: true,
-      projection: true,
+      formation: true,
       pipeFocus: false,
     }, 0, 0);
     expect(hit).toEqual([
@@ -65,7 +65,7 @@ describe('同格多对象命中测试', () => {
       ports: false,
       power: false,
       gas: true,
-      projection: true,
+      formation: true,
       pipeFocus: false,
     };
     expect(hitTestCandidates(layout, layers, 0, 0)).toEqual([
@@ -85,7 +85,7 @@ describe('同格多对象命中测试', () => {
       ports: false,
       power: false,
       gas: true,
-      projection: true,
+      formation: true,
       pipeFocus: false,
     };
     expect(hitTestCandidates(layout, layers, 0, 0)).toEqual([
@@ -93,7 +93,7 @@ describe('同格多对象命中测试', () => {
       { type: 'formation', index: 1 },
     ]);
     expect(
-      hitTestCandidates(layout, { ...layers, projection: false }, 0, 0),
+      hitTestCandidates(layout, { ...layers, formation: false }, 0, 0),
     ).toEqual([{ type: 'belt', index: 4 }]);
   });
 });

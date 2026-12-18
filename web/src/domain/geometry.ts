@@ -12,13 +12,13 @@ import type {
   BuildingMode,
   BuildingPlacement,
   Direction,
-  FormationPhase,
+  FormationKind,
+  FormationPolarity,
   LocalRect,
   LogisticsKind,
   PathSegment,
   PortFlow,
   PortKind,
-  ProjectionKind,
   RangeMatch,
 } from './types';
 import { BUILDING_MAP } from './catalogData';
@@ -77,39 +77,39 @@ export interface ResolvedRange {
   buildingIndex: number;
   rect: WorldRect;
   matchRule: RangeMatch;
-  kind: 'power' | 'gas' | 'projection';
-  projectionPhase?: ProjectionKind;
+  kind: 'power' | 'gas' | 'formation';
+  formationPolarity?: FormationPolarity;
 }
 
 export interface ResolvedFormationContributor {
   buildingIndex: number;
-  phase: ProjectionKind;
+  polarity: FormationPolarity;
 }
 
 export interface ResolvedFormation {
   index: number;
   rect: WorldRect;
   contributors: ResolvedFormationContributor[];
-  theoreticalPhase: FormationPhase;
+  theoreticalKind: FormationKind;
   theoreticalLayers: number;
 }
 
-/** 按明、晦来源层数得到阵列理论相位与有效叠层数。 */
+/** 按明、晦来源层数得到阵列理论类型与有效阶数。 */
 function resolveFormationTheory(contributors: ResolvedFormationContributor[]): {
-  phase: FormationPhase;
+  kind: FormationKind;
   layers: number;
 } {
   let light = 0;
   let dark = 0;
   for (const contributor of contributors) {
-    if (contributor.phase === 'light') light += 1;
+    if (contributor.polarity === 'light') light += 1;
     else dark += 1;
   }
   if (light > 0 && dark > 0) {
-    return { phase: 'equilibrium', layers: Math.min(light, dark) };
+    return { kind: 'equilibrium', layers: Math.min(light, dark) };
   }
-  if (dark > 0) return { phase: 'dark', layers: dark };
-  return { phase: 'light', layers: light };
+  if (dark > 0) return { kind: 'dark', layers: dark };
+  return { kind: 'light', layers: light };
 }
 
 export interface ResolvedConduitPair {
@@ -128,6 +128,7 @@ export interface ResolvedBaseLayout {
   conduits: ResolvedConduitPair[];
   powerRanges: ResolvedRange[];
   environmentRanges: ResolvedRange[];
+  formationRanges: ResolvedRange[];
   /** 由 5×5 阵列区派生的虚拟阵列设备，独立于 1×1 的 array_* 配方占位定义。 */
   formations: ResolvedFormation[];
   /** 地面格到阵列虚拟设备下标的反查表。 */
@@ -393,6 +394,7 @@ export function resolveBaseLayout(
 
   const powerRanges: ResolvedRange[] = [];
   const environmentRanges: ResolvedRange[] = [];
+  const formationRanges: ResolvedRange[] = [];
 
   // 先为有效建筑分配连续序号，避免存档中混入未知类型时下标与网格反查表错位
   const validPlacements: {
@@ -413,10 +415,9 @@ export function resolveBaseLayout(
     const disabled = Boolean(placement.disabled);
 
     for (const range of def.ranges) {
-      const isProjectionRange =
-        typeof range.effect === 'object' &&
-        'luminance_projection' in range.effect;
-      if (disabled && !isProjectionRange) continue;
+      const isFormationRange =
+        typeof range.effect === 'object' && 'formation_zone' in range.effect;
+      if (disabled && !isFormationRange) continue;
       const localRotated = rotateRect(range.rect, def.width, def.height, rot);
       const worldRect: WorldRect = {
         x: placement.pos[0] + localRotated.x,
@@ -440,16 +441,16 @@ export function resolveBaseLayout(
         });
       } else if (
         typeof range.effect === 'object' &&
-        'luminance_projection' in range.effect
+        'formation_zone' in range.effect
       ) {
-        const slot = range.effect.luminance_projection.slot;
-        const phase = placement.projections?.[slot] ?? 'light';
-        environmentRanges.push({
+        const slot = range.effect.formation_zone.slot;
+        const polarity = placement.formations?.[slot] ?? 'light';
+        formationRanges.push({
           buildingIndex: index,
           rect: worldRect,
           matchRule: range.match_rule,
-          kind: 'projection',
-          projectionPhase: phase,
+          kind: 'formation',
+          formationPolarity: polarity,
         });
       }
     }
@@ -460,8 +461,7 @@ export function resolveBaseLayout(
     string,
     { rect: WorldRect; contributors: ResolvedFormationContributor[] }
   >();
-  for (const range of environmentRanges) {
-    if (range.kind !== 'projection') continue;
+  for (const range of formationRanges) {
     const key = `${range.rect.x},${range.rect.y},${range.rect.width},${range.rect.height}`;
     const group = formationGroups.get(key) ?? {
       rect: range.rect,
@@ -469,7 +469,7 @@ export function resolveBaseLayout(
     };
     group.contributors.push({
       buildingIndex: range.buildingIndex,
-      phase: range.projectionPhase ?? 'light',
+      polarity: range.formationPolarity ?? 'light',
     });
     formationGroups.set(key, group);
   }
@@ -487,7 +487,7 @@ export function resolveBaseLayout(
         index,
         rect: group.rect,
         contributors: group.contributors,
-        theoreticalPhase: theory.phase,
+        theoreticalKind: theory.kind,
         theoreticalLayers: theory.layers,
       };
     });
@@ -658,6 +658,7 @@ export function resolveBaseLayout(
     conduits,
     powerRanges,
     environmentRanges,
+    formationRanges,
     formations,
     formationAt,
     errorCells,

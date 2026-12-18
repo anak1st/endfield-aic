@@ -7,8 +7,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use aic_data::{
-    ACTIVATION_RATE_MAX_PER_MIN, ACTIVATION_RATE_MIN_PER_MIN, BuildingId, CATALOG, GasKind, ItemId,
-    RecipeId, SlotCounts,
+    ACTIVATION_RATE_MAX_PER_MIN, ACTIVATION_RATE_MIN_PER_MIN, BuildingId, CATALOG, EnvironmentKind,
+    ItemId, RecipeId, SlotCounts,
 };
 
 use crate::compiler::{CompiledRegion, DeviceBehavior};
@@ -346,7 +346,7 @@ pub struct DeviceState {
     /// 激活口待结算的离散消耗计时列表（每项对应一次 `10s` 消耗，非空即处于激活态）。
     pub activation_channels: Vec<u32>,
     /// 气体环境发射器当前生效的气体环境类别（由维持配方数据驱动）。
-    pub active_gas: Option<GasKind>,
+    pub active_environment: Option<EnvironmentKind>,
     /// 激活槽位累计实际消耗件数（非存档运行计数，供会话按 10s 窗口统计速度）。
     pub activation_consumed_total: u64,
     /// 正在运行或输出阻塞中的配方通道。

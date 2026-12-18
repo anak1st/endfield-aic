@@ -42,10 +42,10 @@ const LAYER_ROWS: LayerRowDef[] = [
   { key: 'power', label: '供电覆盖范围', icon: Zap },
   { key: 'gas', label: '环境气体', icon: Wind, capability: 'gas' },
   {
-    key: 'projection',
+    key: 'formation',
     label: '阵列区',
     icon: SunMoon,
-    capability: 'projection',
+    capability: 'formation',
   },
 ];
 

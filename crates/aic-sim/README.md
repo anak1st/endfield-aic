@@ -22,7 +22,7 @@
     {"kind": "protocol_stash", "pos": [8, 77], "storage_mode": true, "disabled": true, "initial_items": {"yazhen": 200}},
     {"kind": "belt_admission", "pos": [68, 18], "item": "battery_wuling_sc", "limit": 12},
     {"kind": "pipe_admission", "pos": [24, 16], "rot": 270, "item": "xiragen", "rate": 30},
-    {"kind": "forge_of_luminance_bipolar", "pos": [18, 26], "rot": 180, "projections": ["light", "dark"]}
+    {"kind": "forge_of_luminance_bipolar", "pos": [18, 26], "rot": 180, "formations": ["light", "dark"]}
   ],
   "belts": [
     {"in": "north", "out": "south", "pts": [[16, 22], [16, 25]]}

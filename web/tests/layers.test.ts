@@ -11,23 +11,23 @@ describe('管道专注与图层联动', () => {
   it('默认开启管道、环境气体与明晦投影，只看供电时全部关闭', () => {
     expect(DEFAULT_LAYERS.pipe).toBe(true);
     expect(DEFAULT_LAYERS.gas).toBe(true);
-    expect(DEFAULT_LAYERS.projection).toBe(true);
+    expect(DEFAULT_LAYERS.formation).toBe(true);
     expect(powerFocusLayers().power).toBe(true);
     expect(powerFocusLayers().pipe).toBe(false);
     expect(powerFocusLayers().gas).toBe(false);
-    expect(powerFocusLayers().projection).toBe(false);
+    expect(powerFocusLayers().formation).toBe(false);
   });
 
   it('四号谷地的默认模式关闭管道、环境气体与明晦投影', () => {
     const layers = defaultLayersFor({
       pipes: false,
       gas: false,
-      projection: false,
+      formation: false,
     });
     expect(layers.ground).toBe(true);
     expect(layers.pipe).toBe(false);
     expect(layers.gas).toBe(false);
-    expect(layers.projection).toBe(false);
+    expect(layers.formation).toBe(false);
     expect(layers.pipeFocus).toBe(false);
   });
 

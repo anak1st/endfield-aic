@@ -455,9 +455,9 @@ fn wuling_graduation_steady_state_item_flows_conserve() {
             .unwrap_or_else(|| panic!("缺少 {label} 环境分配"))
             .emitter_count
     };
-    assert_eq!(emitter_count("明相位"), 8, "3 个明区串链应计 8 台");
-    assert_eq!(emitter_count("晦相位"), 8, "3 个晦区串链应计 8 台");
-    assert_eq!(emitter_count("衡相位"), 4, "3 个衡区串链应计 4 台");
+    assert_eq!(emitter_count("明阵"), 8, "3 个明阵串链应计 8 台");
+    assert_eq!(emitter_count("晦阵"), 8, "3 个晦阵串链应计 8 台");
+    assert_eq!(emitter_count("衡阵"), 4, "3 个衡阵串链应计 4 台");
 
     // 校验关键中间产物与最终产物的稳态产出/消耗/自返料守恒。
     let find_flow = |id: ItemId| {
@@ -907,12 +907,12 @@ fn projection_emitters_are_counted_per_phase() {
     let light: Vec<_> = res
         .formation_allocations
         .iter()
-        .filter(|allocation| allocation.label == "明相位")
+        .filter(|allocation| allocation.label == "明阵")
         .collect();
     let dark: Vec<_> = res
         .formation_allocations
         .iter()
-        .filter(|allocation| allocation.label == "晦相位")
+        .filter(|allocation| allocation.label == "晦阵")
         .collect();
     assert_eq!(light.len(), 1, "明阵列应独立形成一条分配记录");
     assert_eq!(dark.len(), 1, "晦阵列应独立形成一条分配记录");
@@ -940,7 +940,7 @@ fn equilibrium_projection_zone_needs_both_sides() {
     let equilibrium: Vec<_> = res
         .formation_allocations
         .iter()
-        .filter(|allocation| allocation.label == "衡相位")
+        .filter(|allocation| allocation.label == "衡阵")
         .collect();
     assert_eq!(equilibrium.len(), 1, "衡阵列应独立形成一条分配记录");
     assert_eq!(

@@ -8,8 +8,8 @@ use std::collections::HashSet;
 use crate::{
     BuildingId, BuildingRole, CATALOG, ENVIRONMENT_DOMAINS, EnvironmentKind,
     FORMATION_BELTS_PER_ZONE, FORMATION_CELLS_PER_BELT, FORMATION_CELLS_PER_ZONE,
-    FORMATION_DOMAINS, FORMATION_RULES, FORMATION_ZONE_SIDE, FormationPhase, GasKind, HeightRange,
-    ItemId, PortFlow, RecipeBuildings, RecipeId, RecipeKind, RegionId, WarehouseBusSpec, buildings,
+    FORMATION_DOMAINS, FORMATION_RULES, FORMATION_ZONE_SIDE, FormationKind, HeightRange, ItemId,
+    PortFlow, RecipeBuildings, RecipeId, RecipeKind, RegionId, WarehouseBusSpec, buildings,
     environment_domain, formation_domain, formation_rule, recipes,
 };
 
@@ -159,21 +159,29 @@ fn gas_disperser_covers_four_gas_environments() {
         (
             RecipeId::DisperseInergen,
             ItemId::Inergen,
-            GasKind::InertGas,
+            EnvironmentKind::InertGas,
         ),
         (
             RecipeId::DisperseAcridgen,
             ItemId::Acridgen,
-            GasKind::AcidGas,
+            EnvironmentKind::AcidGas,
         ),
-        (RecipeId::DisperseSteam, ItemId::Steam, GasKind::WaterVapor),
-        (RecipeId::DisperseXiragen, ItemId::Xiragen, GasKind::Xiragen),
+        (
+            RecipeId::DisperseSteam,
+            ItemId::Steam,
+            EnvironmentKind::WaterVapor,
+        ),
+        (
+            RecipeId::DisperseXiragen,
+            ItemId::Xiragen,
+            EnvironmentKind::Xiragen,
+        ),
     ];
     for (recipe_id, item, kind) in expected {
         let recipe = CATALOG.recipe(recipe_id);
         assert!(recipe.buildings.contains(&BuildingId::GasDispersingUnit));
         assert_eq!(
-            recipe.kind.emitted_gas(),
+            recipe.kind.emitted_environment(),
             Some(kind),
             "配方 {:?} 应发射对应气体环境",
             recipe_id
@@ -241,9 +249,9 @@ fn item_fuels_match_power_generation_recipes() {
 #[test]
 fn formation_rules_cover_all_phases_and_valid_solids() {
     for phase in [
-        FormationPhase::Light,
-        FormationPhase::Dark,
-        FormationPhase::Equilibrium,
+        FormationKind::Light,
+        FormationKind::Dark,
+        FormationKind::Equilibrium,
     ] {
         let rule = crate::formation_rule(phase);
         assert!(rule.period_secs > 0, "阵列相位 {:?} 周期必须大于 0", phase);
@@ -279,10 +287,10 @@ fn formation_rules_cover_all_phases_and_valid_solids() {
         FORMATION_CELLS_PER_ZONE
     );
     for recipe in CATALOG.recipes() {
-        let RecipeKind::Formation { phase } = recipe.kind else {
+        let RecipeKind::Formation { kind } = recipe.kind else {
             continue;
         };
-        let rule = formation_rule(phase);
+        let rule = formation_rule(kind);
         let tier = usize::from(recipe.formation.expect("阵列配方应声明阵列需求").units)
             / usize::from(rule.formation_units_per_layer);
         let source = recipe.inputs[0].item;
@@ -351,8 +359,8 @@ fn environment_domains_cover_all_kinds_and_consistent_emitters() {
                 assert!(recipe.buildings.contains(&emitter.building));
                 assert!(recipe.kind.is_environment_maintenance());
                 assert_eq!(
-                    recipe.kind.emitted_gas(),
-                    Some(GasKind::from(kind)),
+                    recipe.kind.emitted_environment(),
+                    Some(kind),
                     "维持配方 {:?} 不能提供气体环境 {:?}",
                     recipe_id,
                     kind
@@ -394,17 +402,17 @@ fn environment_domains_cover_all_kinds_and_consistent_emitters() {
 /// 校验阵列按明、晦、衡三类分别登记来源能力。
 #[test]
 fn formation_emitters_are_counted_per_phase() {
-    assert_eq!(FORMATION_DOMAINS.len(), FormationPhase::ALL.len());
-    for &phase in FormationPhase::ALL {
-        let domain = formation_domain(phase);
-        assert_eq!(domain.phase, phase);
+    assert_eq!(FORMATION_DOMAINS.len(), FormationKind::ALL.len());
+    for &kind in FormationKind::ALL {
+        let domain = formation_domain(kind);
+        assert_eq!(domain.kind, kind);
         assert!(!domain.emitters.is_empty());
         for emitter in domain.emitters {
             let def = CATALOG.building(emitter.building);
             assert_eq!(
                 def.role,
                 BuildingRole::FormationEmitter,
-                "阵列相位 {phase:?} 登记了非阵列来源设备 {:?}",
+                "阵列类型 {kind:?} 登记了非阵列来源设备 {:?}",
                 emitter.building
             );
             assert!(emitter.capacity > 0);
@@ -415,7 +423,7 @@ fn formation_emitters_are_counted_per_phase() {
             }
         }
     }
-    for phase in [FormationPhase::Light, FormationPhase::Dark] {
+    for phase in [FormationKind::Light, FormationKind::Dark] {
         let domain = formation_domain(phase);
         assert_eq!(
             domain.emitters[0].building,
@@ -431,7 +439,7 @@ fn formation_emitters_are_counted_per_phase() {
             "{phase:?} 的单侧明晦炉有一片阵列区"
         );
     }
-    let dual = formation_domain(FormationPhase::Equilibrium);
+    let dual = formation_domain(FormationKind::Equilibrium);
     assert_eq!(dual.emitters.len(), 1, "衡阵列只允许由分影明晦炉成对提供");
     assert_eq!(
         dual.emitters[0].building,
@@ -774,11 +782,11 @@ fn all_regions_exist_and_have_bases() {
     let valley = CATALOG.region(RegionId::ValleyIv);
     assert!(!valley.supports_pipes);
     assert!(!valley.supports_gas_environment);
-    assert!(!valley.supports_luminance_projection);
+    assert!(!valley.supports_formations);
     let wuling = CATALOG.region(RegionId::Wuling);
     assert!(wuling.supports_pipes);
     assert!(wuling.supports_gas_environment);
-    assert!(wuling.supports_luminance_projection);
+    assert!(wuling.supports_formations);
 }
 
 /// 校验内置组合配方标识唯一、不与原子配方冲突，且对其主产出物品净产出严格为正。
@@ -877,7 +885,7 @@ fn schema_helper_methods_enforce_domain_invariants() {
     }
 
     // 3. 阵列叠层百分比边界：0 层为 0%，超出上限时钳位至最大层百分比。
-    let light = crate::formation_rule(FormationPhase::Light);
+    let light = crate::formation_rule(FormationKind::Light);
     assert_eq!(light.ratio_pct_for_layers(0), 0);
     assert_eq!(light.ratio_pct_for_layers(1), 20);
     assert_eq!(light.ratio_pct_for_layers(4), 100);
@@ -885,7 +893,7 @@ fn schema_helper_methods_enforce_domain_invariants() {
     assert_eq!(light.convert(ItemId::Xiranite), Some(ItemId::Luminarite));
     assert_eq!(light.convert(ItemId::OriginiumOre), None);
 
-    let eq = crate::formation_rule(FormationPhase::Equilibrium);
+    let eq = crate::formation_rule(FormationKind::Equilibrium);
     assert_eq!(eq.ratio_pct_for_layers(1), 40);
     assert_eq!(eq.ratio_pct_for_layers(2), 80);
     assert_eq!(eq.ratio_pct_for_layers(5), 80);

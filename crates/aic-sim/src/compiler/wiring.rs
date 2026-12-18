@@ -3,8 +3,8 @@
 use std::collections::{BTreeMap, HashMap};
 
 use aic_data::{
-    BaseAreaDef, BuildingDef, BuildingMode, BuildingRole, CATALOG, Direction, ItemId,
-    LogisticsKind, PortFlow, ProjectionKind, RangeMatch, RegionId,
+    BaseAreaDef, BuildingDef, BuildingMode, BuildingRole, CATALOG, Direction, FormationPolarity,
+    ItemId, LogisticsKind, PortFlow, RangeMatch, RegionId,
 };
 
 use crate::compiler::devices::compile_device;
@@ -22,8 +22,8 @@ use crate::factory::{
 
 /// 网格端口索引表：键为 `(世界 X, 世界 Y, 朝向)`，值为对应物流或设备端点。
 pub(super) type PortMap = HashMap<(i32, i32, Direction), Endpoint>;
-/// 投影区聚合表：键为投影矩形 `(x, y, w, h)`，值为投射到此区域的 `(发射设备索引, 相位)` 列表。
-pub(super) type ProjectionBoxMap = BTreeMap<(u16, u16, u16, u16), Vec<(usize, ProjectionKind)>>;
+/// 阵列区聚合表：键为阵列区矩形 `(x, y, w, h)`，值为投射到此区域的 `(发射设备索引, 明/晦极性)` 列表。
+pub(super) type ProjectionBoxMap = BTreeMap<(u16, u16, u16, u16), Vec<(usize, FormationPolarity)>>;
 
 /// 用于在桥接双通道方向推导阶段跟踪每个桥接器的临时记录。
 struct ConnectorRecord {

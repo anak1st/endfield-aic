@@ -21,6 +21,7 @@ const badgeVariants = cva(
         success: 'border-emerald-700/25 bg-emerald-50 text-emerald-800',
         warning: 'border-amber-700/30 bg-amber-50 text-amber-800',
         environment: 'border-violet-700/30 bg-violet-50 text-violet-800',
+        formation: 'border-teal-700/30 bg-teal-50 text-teal-800',
       },
     },
     defaultVariants: {

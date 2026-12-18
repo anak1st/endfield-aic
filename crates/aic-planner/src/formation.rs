@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 
 use aic_data::{
-    BELT_CAPACITY_PER_MIN, BuildingId, CATALOG, FORMATION_BELTS_PER_ZONE, FormationPhase, ItemId,
+    BELT_CAPACITY_PER_MIN, BuildingId, CATALOG, FORMATION_BELTS_PER_ZONE, FormationKind, ItemId,
     RecipeId, RecipeKind,
 };
 use serde::{Deserialize, Serialize};
@@ -43,8 +43,8 @@ pub struct FormationLaneSummary {
     pub building: BuildingId,
     /// 阵列中文名。
     pub building_name: String,
-    /// 阵列合成相位。
-    pub formation_phase: FormationPhase,
+    /// 阵列类型（明阵 / 晦阵 / 衡阵）。
+    pub formation_kind: FormationKind,
     /// 每片阵列区所需阵列单位数。
     pub formation_units_per_zone: u32,
     /// 该阵列上按物品拆分的过带明细。
@@ -67,7 +67,7 @@ pub struct FormationLaneSummary {
 
 struct LaneAccumulator {
     items: Vec<FormationItemLane>,
-    formation_phase: FormationPhase,
+    formation_kind: FormationKind,
     formation_units_per_zone: u32,
     net_output_per_min: f64,
     gross_belt_rate_per_min: f64,
@@ -91,10 +91,10 @@ pub(crate) fn build_formation_lanes(
         let Some(requirement) = recipe.formation else {
             continue;
         };
-        let input_item = recipe
-            .inputs
-            .first()
-            .map_or(ItemId::Xiranite, |input| input.item);
+        let Some(input_item) = recipe.inputs.first().map(|input| input.item) else {
+            debug_assert!(false, "阵列配方 {:?} 缺少输入物品", recipe_id);
+            continue;
+        };
         let output_item = recipe.primary_output().unwrap_or(input_item);
         let gross_belt_rate_per_min = units * recipe.input_rate_per_min(input_item);
         let continuous_belts = gross_belt_rate_per_min / BELT_CAPACITY_PER_MIN;
@@ -112,14 +112,14 @@ pub(crate) fn build_formation_lanes(
             .entry(building)
             .or_insert_with(|| LaneAccumulator {
                 items: Vec::new(),
-                formation_phase: requirement.phase,
+                formation_kind: requirement.kind,
                 formation_units_per_zone: u32::from(requirement.units),
                 net_output_per_min: 0.0,
                 gross_belt_rate_per_min: 0.0,
                 exact_cells: 0.0,
                 discrete_belts: 0,
             });
-        debug_assert_eq!(accumulator.formation_phase, requirement.phase);
+        debug_assert_eq!(accumulator.formation_kind, requirement.kind);
         debug_assert_eq!(
             accumulator.formation_units_per_zone,
             u32::from(requirement.units)
@@ -153,7 +153,7 @@ pub(crate) fn build_formation_lanes(
             FormationLaneSummary {
                 building,
                 building_name: CATALOG.building(building).name.to_string(),
-                formation_phase: accumulator.formation_phase,
+                formation_kind: accumulator.formation_kind,
                 formation_units_per_zone: accumulator.formation_units_per_zone,
                 items: accumulator.items,
                 net_output_per_min: accumulator.net_output_per_min,
@@ -168,11 +168,76 @@ pub(crate) fn build_formation_lanes(
         .collect()
 }
 
+/// 同相位阵列区沿对角线串接时，单条链最多包含的 5×5 区域数。
+const MAX_FORMATION_CHAIN_ZONES: u32 = 3;
+/// 一对斜向相邻的 5×5 区域最多能同时连接的分影明晦炉数量。
+const MAX_BIPOLAR_PER_ZONE_PAIR: u32 = 2;
+
+/// 按单条斜向阵列链的几何约束，折算一种相位的来源设备台数。
+///
+/// 一对斜向相邻的 5×5 区域最多允许两台分影明晦炉同时连接（每台各贡献一片阵列区）；
+/// 链内最多允许 [`MAX_FORMATION_CHAIN_ZONES`] 个区域，超出后分组计算。长链可以拆成
+/// 多条短链；这里取拆法中的最小台数。单侧明晦炉只有一片阵列区，不参与跨区复用。
+pub(crate) fn formation_phase_emitters(zones: u32, layers_per_zone: u32, capacity: u32) -> u32 {
+    if zones == 0 || layers_per_zone == 0 {
+        return 0;
+    }
+    if capacity <= 1 {
+        return zones.saturating_mul(layers_per_zone);
+    }
+    if capacity != 2 {
+        return zones.saturating_mul(layers_per_zone).div_ceil(capacity);
+    }
+
+    let mut best = vec![u32::MAX; zones as usize + 1];
+    best[0] = 0;
+    for zone_count in 1..=zones as usize {
+        for chain_len in 1..=MAX_FORMATION_CHAIN_ZONES.min(zone_count as u32) {
+            let previous = best[zone_count - chain_len as usize];
+            let candidate = previous.saturating_add(chain_emitters(chain_len, layers_per_zone));
+            best[zone_count] = best[zone_count].min(candidate);
+        }
+    }
+    best[zones as usize]
+}
+
+/// 单条不超过三区的链，在两端最多各接两台分影明晦炉时的最少设备数。
+fn chain_emitters(zones: u32, layers_per_zone: u32) -> u32 {
+    match zones {
+        0 => 0,
+        1 => layers_per_zone,
+        2 if layers_per_zone <= 1 => layers_per_zone,
+        2 => MAX_BIPOLAR_PER_ZONE_PAIR + 2 * (layers_per_zone - MAX_BIPOLAR_PER_ZONE_PAIR),
+        3 if layers_per_zone == 0 => 0,
+        3 if layers_per_zone == 1 => 2,
+        // 两端各有两片来自相邻区的阵列区，各缺 `layers-2` 片；中区最多得到四片。
+        3 => {
+            2 * MAX_BIPOLAR_PER_ZONE_PAIR
+                + 2 * (layers_per_zone - MAX_BIPOLAR_PER_ZONE_PAIR)
+                + layers_per_zone.saturating_sub(2 * MAX_BIPOLAR_PER_ZONE_PAIR)
+        }
+        _ => unreachable!("单条阵列链最多三区"),
+    }
+}
+
+/// 按阵列相位折算一组阵列区所需的来源设备台数。
+pub(crate) fn formation_emitter_count(lane: &FormationLaneSummary, capacity: u32) -> u32 {
+    match lane.formation_kind {
+        FormationKind::Light | FormationKind::Dark => {
+            formation_phase_emitters(lane.min_zones, lane.formation_units_per_zone, capacity)
+        }
+        FormationKind::Equilibrium => {
+            let layers_per_zone = lane.formation_units_per_zone / 2;
+            2 * formation_phase_emitters(lane.min_zones, layers_per_zone, capacity)
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::build_formation_lanes;
+    use super::{build_formation_lanes, formation_phase_emitters};
     use aic_data::{
-        CATALOG, FORMATION_BELTS_PER_ZONE, FORMATION_CELLS_PER_ZONE, FormationPhase, RecipeId,
+        CATALOG, FORMATION_BELTS_PER_ZONE, FORMATION_CELLS_PER_ZONE, FormationKind, RecipeId,
     };
     use std::collections::BTreeMap;
 
@@ -226,10 +291,26 @@ mod tests {
     fn equilibrium_zone_requires_both_projection_sides() {
         let result = lanes(&[(RecipeId::FormEquiraniteT2, 25.0)]);
         let lane = &result[0];
-        assert_eq!(lane.formation_phase, FormationPhase::Equilibrium);
+        assert_eq!(lane.formation_kind, FormationKind::Equilibrium);
         assert_eq!(lane.min_zones, 1);
         assert_eq!(lane.formation_units_per_zone, 4);
         assert_eq!(lane.formation_units, 4);
         assert_eq!(CATALOG.item(lane.items[0].input_item).name, "息壤");
+    }
+
+    /// 三区四层明/晦串链需 8 台；单个四层区需 4 台。
+    #[test]
+    fn formation_chain_counts_follow_three_zone_limit() {
+        assert_eq!(formation_phase_emitters(1, 4, 2), 4);
+        assert_eq!(formation_phase_emitters(2, 4, 2), 6);
+        assert_eq!(formation_phase_emitters(3, 4, 2), 8);
+        assert_eq!(formation_phase_emitters(3, 1, 2), 2);
+        assert_eq!(formation_phase_emitters(6, 4, 2), 16);
+    }
+
+    /// 单侧明晦炉只有一片阵列区，不参与相邻区串链复用。
+    #[test]
+    fn single_formation_emitter_cannot_share_a_chain() {
+        assert_eq!(formation_phase_emitters(3, 4, 1), 12);
     }
 }

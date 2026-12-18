@@ -12,8 +12,8 @@ import {
   amountPerMin,
   cyclesPerMin,
   environmentKindLabel,
-  formationPhaseLabel,
-  formationPhaseOf,
+  formationKindLabel,
+  formationKindOf,
   recipeKindLabel,
 } from '@/domain/recipes';
 import { modeZh } from '@/domain/palette';
@@ -50,7 +50,7 @@ export function RecipeCard({
   onOpenRecipe,
   onOpenBuilding,
 }: RecipeCardProps) {
-  const phase = formationPhaseOf(recipe);
+  const formationKind = formationKindOf(recipe);
   const power =
     typeof recipe.kind === 'object' && 'power_generation' in recipe.kind
       ? recipe.kind.power_generation.power_w
@@ -103,9 +103,9 @@ export function RecipeCard({
           ) : (
             <EmptySlot />
           )}
-          {phase && (
-            <Badge variant="outline">
-              {formationPhaseLabel(phase)}阵列
+          {formationKind && (
+            <Badge variant="formation">
+              {formationKindLabel(formationKind)}阵
             </Badge>
           )}
           {environment && (
@@ -114,8 +114,8 @@ export function RecipeCard({
             </Badge>
           )}
           {formation && (
-            <Badge variant="environment">
-              阵列·{formationPhaseLabel(formation.phase)} ×{formation.units} 单位
+            <Badge variant="formation">
+              阵列·{formationKindLabel(formation.kind)} ×{formation.units} 单位
             </Badge>
           )}
         </div>

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use aic_data::{BuildingId, FormationPhase, GasKind, ItemId, RecipeId, RegionId};
+use aic_data::{BuildingId, EnvironmentKind, FormationKind, ItemId, RecipeId, RegionId};
 use aic_sim::compiler::ChannelKind;
 use aic_sim::{BaseFactory, ValidationReport};
 use serde::{Deserialize, Serialize};
@@ -87,21 +87,21 @@ pub struct ChannelProgressFrame {
     pub stale: bool,
 }
 
-/// 设备可受气体环境影响的类别与当前环境状态。
+/// 设备可受环境影响的类别与当前环境状态。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct DeviceGasEnvironmentFrame {
-    /// 气体环境类别（稳定环境、酸性环境等）。
-    pub kind: GasKind,
+pub struct DeviceEnvironmentFrame {
+    /// 环境类别（稳定环境、酸性环境、湿润环境、息壤环境）。
+    pub kind: EnvironmentKind,
     /// 当前是否处于该环境。
     pub active: bool,
 }
 
-/// 阵列的相位与有效叠层数。
+/// 阵列的类型与有效阶数。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FormationPhaseFrame {
-    /// 合成相位。
-    pub phase: FormationPhase,
-    /// 有效叠层数。
+pub struct FormationStateFrame {
+    /// 阵列类型（明阵 / 晦阵 / 衡阵）。
+    pub kind: FormationKind,
+    /// 有效阶数。
     pub layers: u8,
 }
 
@@ -110,10 +110,10 @@ pub struct FormationPhaseFrame {
 pub struct FormationFrame {
     /// 阵列区在基地坐标中的矩形 `[x, y, width, height]`。
     pub rect: [u16; 4],
-    /// 全部已放置并配置相位的来源设备决定的理论状态。
-    pub theoretical: FormationPhaseFrame,
+    /// 全部已放置来源设备决定的理论状态。
+    pub theoretical: FormationStateFrame,
     /// 当前未关闭且已激活的来源设备决定的实际状态；未运行为 `null`。
-    pub actual: Option<FormationPhaseFrame>,
+    pub actual: Option<FormationStateFrame>,
     /// 落入阵列区的地面传送带格数量。
     pub belt_cell_count: u16,
 }
@@ -139,8 +139,8 @@ pub struct DeviceRuntimeDetail {
     pub outputs: Vec<SlotItemFrame>,
     /// 正在运行或阻塞的配方通道列表。
     pub channels: Vec<ChannelProgressFrame>,
-    /// 该设备可受其影响的气体环境状态（不含阵列）。
-    pub gas_environments: Vec<DeviceGasEnvironmentFrame>,
+    /// 该设备可受其影响的环境状态（不含阵列）。
+    pub environments: Vec<DeviceEnvironmentFrame>,
     /// 最近 10 秒实际激活消耗换算的每分钟速度（6/min 步进）；无激活槽位为 `null`。
     pub activation_speed_per_min: Option<u16>,
 }

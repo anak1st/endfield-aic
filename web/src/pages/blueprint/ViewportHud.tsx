@@ -25,7 +25,7 @@ interface ViewportHudProps {
 export function ViewportHud({ hover }: ViewportHudProps) {
   const supportsPipes = useBlueprintStore((s) => s.supportsPipes);
   const supportsGas = useBlueprintStore((s) => s.supportsGas);
-  const supportsProjection = useBlueprintStore((s) => s.supportsProjection);
+  const supportsFormation = useBlueprintStore((s) => s.supportsFormation);
   const layout = useBlueprintStore((s) => s.layout);
   const layers = useBlueprintViewStore((s) => s.layers);
   const toggleLayer = useBlueprintViewStore((s) => s.toggleLayer);
@@ -48,7 +48,7 @@ export function ViewportHud({ hover }: ViewportHudProps) {
           capabilities={{
             pipes: supportsPipes,
             gas: supportsGas,
-            projection: supportsProjection,
+            formation: supportsFormation,
           }}
           onToggleLayer={toggleLayer}
           onSetLayers={setLayers}

@@ -107,7 +107,7 @@ function populateStaticLayers(
   if (layers.gas) {
     staticRoot.addChild(buildGasLayer(layout));
   }
-  if (layers.projection) {
+  if (layers.formation) {
     staticRoot.addChild(buildProjectionLayer(layout));
   }
   if (layers.ground) {

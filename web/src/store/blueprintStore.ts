@@ -29,7 +29,7 @@ function resolvePreviewBaseDef(detail: BlueprintDetailResponse): {
   baseDef: BaseAreaDef;
   supportsPipes: boolean;
   supportsGas: boolean;
-  supportsProjection: boolean;
+  supportsFormation: boolean;
 } {
   const intended = detail.blueprint.requirements?.intended;
   if (intended) {
@@ -40,7 +40,7 @@ function resolvePreviewBaseDef(detail: BlueprintDetailResponse): {
         baseDef: base,
         supportsPipes: regDef.supports_pipes,
         supportsGas: regDef.supports_gas_environment,
-        supportsProjection: regDef.supports_luminance_projection,
+        supportsFormation: regDef.supports_formations,
       };
     }
   }
@@ -75,7 +75,7 @@ function resolvePreviewBaseDef(detail: BlueprintDetailResponse): {
     },
     supportsPipes: hasPipes || (intendedRegion?.supports_pipes ?? true),
     supportsGas: intendedRegion?.supports_gas_environment ?? true,
-    supportsProjection: intendedRegion?.supports_luminance_projection ?? true,
+    supportsFormation: intendedRegion?.supports_formations ?? true,
   };
 }
 
@@ -98,7 +98,7 @@ interface BlueprintState {
   /** 当前蓝图预览环境是否支持环境气体图层。 */
   supportsGas: boolean;
   /** 当前蓝图预览环境是否支持明晦投影图层。 */
-  supportsProjection: boolean;
+  supportsFormation: boolean;
   /** 当前蓝图展开后的几何布局。 */
   layout: ResolvedBaseLayout | null;
   /** 由布局推导的静态连通关系。 */
@@ -132,7 +132,7 @@ export const useBlueprintStore = create<BlueprintState>((set, get) => ({
   activeDetail: null,
   supportsPipes: true,
   supportsGas: true,
-  supportsProjection: true,
+  supportsFormation: true,
   layout: null,
   topology: null,
   detailLoading: false,
@@ -219,7 +219,7 @@ export const useBlueprintStore = create<BlueprintState>((set, get) => ({
         set({ detailCache: { ...get().detailCache, [key]: detail } });
       }
 
-      const { baseDef, supportsPipes, supportsGas, supportsProjection } =
+      const { baseDef, supportsPipes, supportsGas, supportsFormation } =
         resolvePreviewBaseDef(detail);
       const layout = resolveBaseLayout(
         baseDef,
@@ -237,14 +237,14 @@ export const useBlueprintStore = create<BlueprintState>((set, get) => ({
         activeDetail: detail,
         supportsPipes,
         supportsGas,
-        supportsProjection,
+        supportsFormation,
         layout,
         topology,
       });
       useBlueprintViewStore.getState().resetForBaseChange({
         pipes: supportsPipes,
         gas: supportsGas,
-        projection: supportsProjection,
+        formation: supportsFormation,
       });
     } catch (err) {
       if (sequence !== loadSequence) return;

@@ -51,7 +51,7 @@ pub fn capture_world_snapshot(world: &SimWorld) -> (BTreeMap<ItemId, u64>, World
             && st.outputs.slots.is_empty()
             && st.activation.slots.is_empty()
             && st.activation_channels.is_empty()
-            && st.active_gas.is_none()
+            && st.active_environment.is_none()
             && st.channels.is_empty()
             && st.out_cursor == 0
             && !has_cooldown
@@ -68,7 +68,7 @@ pub fn capture_world_snapshot(world: &SimWorld) -> (BTreeMap<ItemId, u64>, World
             activation: buffer_to_slots(&st.activation),
             active_ticks: st.max_active_ticks(),
             activation_channels: st.activation_channels.clone(),
-            active_gas: st.active_gas,
+            active_environment: st.active_environment,
             channels: st
                 .channels
                 .iter()
@@ -261,7 +261,7 @@ fn restore_single_device(
     st.outputs.slots.clear();
     st.activation.slots.clear();
     st.activation_channels.clear();
-    st.active_gas = None;
+    st.active_environment = None;
     st.channels.clear();
     st.out_cursor = 0;
     st.port_cooldowns.resize(dev.ports.len(), 0);
@@ -413,7 +413,7 @@ fn restore_single_device(
                 warnings,
             );
             if st.is_activated() {
-                st.active_gas = ds.active_gas;
+                st.active_environment = ds.active_environment;
             }
         }
         DeviceBehavior::ProtocolStash {
@@ -728,7 +728,7 @@ fn restore_nodes(world: &mut SimWorld, snapshots: &[NodeSnapshot]) {
                 ));
                 continue;
             }
-            if !item_matches_channel(cell.item, port_kind) {
+            if !port_kind.accepts(CATALOG.item(cell.item).matter()) {
                 world.restore_warnings.push(format!(
                     "存档恢复：基地 {} 物流节点({},{}) 包含与通道形态不匹配的物品「{}」，已清理",
                     ns.zone,
@@ -770,11 +770,6 @@ fn buffer_to_slots(buf: &ItemBuffer) -> Vec<SlotSnapshot> {
         .collect()
 }
 
-/// 判定物品物理形态是否与物流通道匹配。
-fn item_matches_channel(item: ItemId, kind: PortKind) -> bool {
-    kind.accepts(CATALOG.item(item).matter())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -795,7 +790,7 @@ mod tests {
             disabled: false,
             storage_mode: false,
             initial_items: Default::default(),
-            projections: Vec::new(),
+            formations: Vec::new(),
             auto_clear: false,
             outputs: Default::default(),
             source: None,
@@ -916,7 +911,7 @@ mod tests {
                     activation: Vec::new(),
                     active_ticks: 20,
                     activation_channels: Vec::new(),
-                    active_gas: None,
+                    active_environment: None,
                     channels: vec![ActiveChannelSnapshot {
                         // 水泵抽水配方不属于精炼炉，应被清理
                         recipe: RecipeId::PumpCleanWater,
@@ -936,7 +931,7 @@ mod tests {
                     activation: Vec::new(),
                     active_ticks: 0,
                     activation_channels: Vec::new(),
-                    active_gas: None,
+                    active_environment: None,
                     channels: Vec::new(),
                     out_cursor: 0,
                     port_cooldowns: Vec::new(),

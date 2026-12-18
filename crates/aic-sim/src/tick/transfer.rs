@@ -419,11 +419,11 @@ fn deliver_device(
             accepted_gases,
             ..
         } => {
-            let matches_active = match world.devices[dev_idx].active_gas {
+            let matches_active = match world.devices[dev_idx].active_environment {
                 None => true,
                 Some(current_gas) => maintenance_recipes.iter().any(|&rid| {
                     let recipe = CATALOG.recipe(rid);
-                    recipe.kind.emitted_gas() == Some(current_gas)
+                    recipe.kind.emitted_environment() == Some(current_gas)
                         && recipe.inputs.iter().any(|inp| inp.item == item)
                 }),
             };
