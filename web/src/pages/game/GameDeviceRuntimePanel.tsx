@@ -13,6 +13,7 @@ import type { ResolvedBuilding } from '@/domain/geometry';
 import {
   SIM_TICKS_PER_SEC,
   type ChannelProgressFrame,
+  type DeviceGasEnvironmentFrame,
   type DeviceRuntimeDetail,
   type SlotItemFrame,
 } from '@/domain/gameTypes';
@@ -513,7 +514,7 @@ function EmptyRecipeValue() {
 }
 
 /** 单条运行通道：配方输入产出、可插值进度条与剩余时间。 */
-function ChannelProgressRow({
+export function ChannelProgressRow({
   channel,
   interpolate,
 }: {
@@ -577,9 +578,23 @@ function ChannelProgressRow({
   return (
     <div className="border border-border bg-background/60 px-2 py-2">
       <div className="flex min-h-6 items-center justify-between gap-2">
-        <span className="min-w-0 truncate text-xs font-medium text-foreground">
-          {recipe?.name ?? channel.recipe}
-        </span>
+        {recipe ? (
+          <button
+            type="button"
+            title="查看配方"
+            onClick={(event) => {
+              event.stopPropagation();
+              openEntity({ kind: 'recipe', id: recipe.id });
+            }}
+            className="min-w-0 truncate text-left text-xs font-medium text-foreground underline-offset-2 hover:underline cursor-pointer"
+          >
+            {recipe.name}
+          </button>
+        ) : (
+          <span className="min-w-0 truncate text-xs font-medium text-foreground">
+            {channel.recipe}
+          </span>
+        )}
         {stale ? (
           <span className="shrink-0 text-3xs leading-none text-muted-foreground">
             等待物料
@@ -733,6 +748,44 @@ function BufferSection({
   );
 }
 
+/** 设备可受气体环境影响的类别与当前是否满足，作为运行页顶部独立状态卡片。 */
+function GasEnvironmentCard({
+  environments,
+}: {
+  environments: DeviceGasEnvironmentFrame[];
+}) {
+  return (
+    <Section title="ENVIRONMENT // 环境状态">
+      <div className="flex flex-wrap gap-1.5 border border-border bg-background/60 p-2">
+        {environments.map((environment) => (
+          <Badge
+            key={environment.kind}
+            variant={environment.active ? 'environment' : 'outline'}
+            title={environment.active ? '当前满足' : '当前未满足'}
+            className={`gap-1.5 px-2 py-0 text-3xs ${
+              environment.active
+                ? ''
+                : 'border-dashed text-muted-foreground'
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                environment.active
+                  ? 'bg-violet-600'
+                  : 'bg-muted-foreground/35'
+              }`}
+            />
+            <span>{gasEnvironmentLabel(environment.kind)}</span>
+            <span className="font-normal opacity-70">
+              {environment.active ? '满足' : '未满足'}
+            </span>
+          </Badge>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
 interface GameDeviceRuntimePanelProps {
   building: ResolvedBuilding;
 }
@@ -790,6 +843,10 @@ export function GameDeviceRuntimePanel({
   return (
     <ScrollArea className="min-h-0 flex-1">
       <div className="space-y-4 p-3">
+        {detail.gas_environments.length > 0 && (
+          <GasEnvironmentCard environments={detail.gas_environments} />
+        )}
+
         {canToggle && (
           <section className="flex items-center justify-between gap-2 border border-border bg-background/60 px-2.5 py-1.5">
             <span className="text-xs font-medium text-foreground">
@@ -802,29 +859,10 @@ export function GameDeviceRuntimePanel({
           </section>
         )}
 
-        {detail.gas_environments.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {detail.gas_environments.map((environment) => (
-              <Badge
-                key={environment.kind}
-                variant={environment.active ? 'environment' : 'outline'}
-                title={environment.active ? '当前处于该环境' : '当前未处于该环境'}
-                className="px-1.5 py-0 text-3xs"
-              >
-                {gasEnvironmentLabel(environment.kind)}
-                {environment.active ? '' : ' · 未满足'}
-              </Badge>
-            ))}
-          </div>
-        )}
-
         {detail.activation_speed_per_min !== null && (
           <div className="flex items-center justify-between gap-2">
-            <span
-              className="text-3xs text-muted-foreground"
-              title="最近 10 秒实际激活消耗，按 6/min 步进"
-            >
-              激活速度（最近 10s）
+            <span className="text-3xs text-muted-foreground" title="最近 10 秒">
+              激活速度
             </span>
             <Badge variant="secondary" className="px-1.5 py-0 text-3xs">
               {detail.activation_speed_per_min} /min

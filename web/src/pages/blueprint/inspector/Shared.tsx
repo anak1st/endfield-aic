@@ -2,6 +2,7 @@
  * 检视面板坐标聚焦与实体摘要辅助函数。
  */
 
+import { formationBuildingTitle } from '@/domain/formations';
 import type { ResolvedBaseLayout } from '@/domain/geometry';
 import type { SelectionRef } from '@/domain/types';
 
@@ -14,6 +15,15 @@ export function getSelectionFocusCell(
     const b = layout.buildings[ref.index];
     return b
       ? [b.x + Math.floor(b.width / 2), b.y + Math.floor(b.height / 2)]
+      : null;
+  }
+  if (ref.type === 'formation') {
+    const formation = layout.formations[ref.index];
+    return formation
+      ? [
+          formation.rect.x + Math.floor(formation.rect.width / 2),
+          formation.rect.y + Math.floor(formation.rect.height / 2),
+        ]
       : null;
   }
   const seg =
@@ -34,6 +44,15 @@ export function describeSelectionRef(
   if (ref.type === 'belt') {
     const seg = layout.belts[ref.index];
     return `传送带 #${ref.index} (${seg?.cells.length ?? 0}格)`;
+  }
+  if (ref.type === 'formation') {
+    const formation = layout.formations[ref.index];
+    return formation
+      ? formationBuildingTitle(
+          formation.theoreticalPhase,
+          formation.theoreticalLayers,
+        )
+      : `阵列区 #${ref.index}`;
   }
   const seg = layout.pipes[ref.index];
   return `高架管道 #${ref.index} (${seg?.cells.length ?? 0}格)`;

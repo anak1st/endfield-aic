@@ -12,6 +12,7 @@ import { PanelEmptyState } from '@/ui/PanelEmptyState';
 import { Section } from '@/ui/Section';
 import { BaseOverview } from './BaseOverview';
 import { BuildingDetail } from './BuildingDetail';
+import { FormationDetail } from './FormationDetail';
 import { PathDetail } from './PathDetail';
 import { getSelectionFocusCell } from './Shared';
 
@@ -86,6 +87,19 @@ export function InspectorPanel() {
           onInspectSelf={() =>
             openEntity({ kind: 'building', id: building.def.id, instance })
           }
+        />
+      );
+    }
+  }
+
+  if (selection?.type === 'formation') {
+    const formation = layout.formations[selection.index];
+    if (formation) {
+      return (
+        <FormationDetail
+          key={`formation:${selection.index}`}
+          formation={formation}
+          onClose={() => setSelection(null)}
         />
       );
     }
