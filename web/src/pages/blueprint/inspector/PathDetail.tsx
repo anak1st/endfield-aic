@@ -17,6 +17,8 @@ import { ScrollArea } from '@/ui/ScrollArea';
 import { describeSelectionRef } from './Shared';
 
 interface PathDetailProps {
+  /** 嵌入游戏侧栏时隐藏自带头部与关闭按钮。 */
+  hideHeader?: boolean;
   isPipe: boolean;
   segment: ResolvedPath;
   link: PathConnectionInfo | undefined;
@@ -26,6 +28,7 @@ interface PathDetailProps {
 }
 
 export function PathDetail({
+  hideHeader = false,
   isPipe,
   segment: seg,
   link,
@@ -72,6 +75,7 @@ export function PathDetail({
 
   return (
     <div className="flex h-full w-full flex-col">
+      {!hideHeader && (
       <div className="border-b border-border px-3 py-2">
         <div className="flex items-start justify-between gap-2">
           <div>
@@ -95,8 +99,9 @@ export function PathDetail({
           </Button>
         </div>
       </div>
+      )}
 
-      <ScrollArea className="flex-1">
+      <ScrollArea className="min-h-0 flex-1">
         <div className="space-y-4 p-3">
           <span className="font-mono block text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
             PATH // 路径几何与对接

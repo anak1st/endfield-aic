@@ -3,7 +3,7 @@
  *
  * - 未加载存档时：呈现全屏游戏开始界面；
  * - 已加载存档时：挂载实时 2Hz 基地俯视画布、顶部 HUD、底部遥测与左侧快捷入口（仓库 / 存档 / 蓝图）；
- * - 单击画布任意对象（建筑 / 传送带段 / 高架管道段）展开右侧悬浮侧栏占位；
+ * - 单击画布任意对象（建筑 / 传送带段 / 高架管道段）展开右侧悬浮信息侧栏；
  *   同格存在多个可见对象时先弹出选择列表。
  */
 
@@ -56,6 +56,7 @@ export function GamePage() {
   const toggleWarehouse = useGameStore((s) => s.toggleWarehouse);
   const clearNotice = useGameStore((s) => s.clearNotice);
   const clearActionError = useGameStore((s) => s.clearActionError);
+  const setInspect = useGameStore((s) => s.setInspect);
 
   const [hover, setHover] = useState<HoverInfo | null>(null);
   /** 当前单击选中的画布对象（建筑、传送带段或高架管道段）。 */
@@ -76,7 +77,23 @@ export function GamePage() {
     setHover(null);
     setInspected(null);
     setPicker(null);
-  }, [session?.session_id, viewRegion, viewZone]);
+    setInspect(null);
+  }, [session?.session_id, viewRegion, viewZone, setInspect]);
+
+  // 离开主舞台时停止检视，避免后台继续携带设备详情帧
+  useEffect(() => () => setInspect(null), [setInspect]);
+
+  /** 统一处理画布选中：同步本地选中对象与服务端设备检视坐标。 */
+  const applySelection = (next: SelectionRef | null) => {
+    setPicker(null);
+    setInspected(next);
+    if (next?.type === 'building' && layout) {
+      const building = layout.buildings[next.index];
+      setInspect(building ? [building.x, building.y] : null);
+    } else {
+      setInspect(null);
+    }
+  };
 
   const inGame = Boolean(session && layout && topology);
   const selectedRef =
@@ -99,8 +116,7 @@ export function GamePage() {
                 liveSim
                 cameraCommand={cameraCommand}
                 onSelect={(selection) => {
-                  setPicker(null);
-                  setInspected(selection);
+                  applySelection(selection);
                 }}
                 onSelectCandidates={setPicker}
                 onHover={setHover}
@@ -183,9 +199,12 @@ export function GamePage() {
 
               {sidebarOpen && selectedRef && layout && (
                 <GameDeviceSidebar
+                  key={`game-device:${selectedRef.type}:${selectedRef.index}`}
                   selection={selectedRef}
                   layout={layout}
-                  onClose={() => setInspected(null)}
+                  topology={topology}
+                  onClose={() => applySelection(null)}
+                  onSelect={applySelection}
                 />
               )}
               {layout && (
@@ -196,8 +215,7 @@ export function GamePage() {
                     if (!open) setPicker(null);
                   }}
                   onSelect={(next) => {
-                    setPicker(null);
-                    setInspected(next);
+                    applySelection(next);
                   }}
                 />
               )}

@@ -88,7 +88,7 @@ export function ItemChip({
     </>
   );
 
-  const className = `inline-flex h-6 max-w-full items-center gap-1 rounded-[2px] border ${TONE_CLASS[tone]} px-1.5 text-3xs text-foreground transition-colors ${
+  const className = `inline-flex h-6 max-w-full items-center gap-1 rounded-[2px] border ${TONE_CLASS[tone]} px-1.5 text-3xs leading-none text-foreground transition-colors ${
     onPick ? 'cursor-pointer' : ''
   }`;
 

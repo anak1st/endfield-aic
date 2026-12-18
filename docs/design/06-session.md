@@ -98,7 +98,8 @@
 - 会话头：`session_id`、`tick`、`world_secs`、`layout_rev`、`paused`、`speed`。
 - 订阅视角：`region`、`zone`；当前地区的 `power_generation_w`、`power_demand_w`、`power_outage`、`warehouse`（非零库存）、`warehouse_cap`。
 - 当前基地的 `cell_items`：每个非空物流格 `{ channel, x, y, item_id, cooldown }`；`device_statuses`：`{ pos, kind, status }`，`status ∈ working/idle/blocked/unpowered/disabled/passive`。
-- 若视角带 `inspect = Some([x,y])` 且找到设备，附带 `inspected_device: DeviceRuntimeDetail`：`region/zone/pos/kind/status/activated/inputs/outputs/channels`；通道为 `{ recipe, remaining_ticks, total_ticks, blocked }`，槽为 `{ item, count }`。激活槽位不随帧下发库存件数或剩余拍数，对外只表达 6~30/min 的速度。
+- 若视角带 `inspect = Some([x,y])` 且找到设备，附带 `inspected_device: DeviceRuntimeDetail`：`region/zone/pos/kind/status/activated/inputs/outputs/channels`；通道为 `{ recipe, remaining_ticks, total_ticks, blocked, stale }`，槽为 `{ item, count }`。激活槽位不随帧下发库存件数或剩余拍数，对外只表达 6~30/min 的速度。
+- 通道按 `RecipeId.index()` 稳定排序。`stale = true` 是设备通道消失后由后端按模拟时间保留的最近记录：多通道设备（反应池）按配方分别保留 60 秒；单通道设备只保留一条，并在切换到新配方时清除旧记录。缓存不进入 `SimWorld` 与存档，没有前端连接时也会随每拍更新。
 
 `project_frame` 只读取当前订阅地区及当前基地；切区/切基地只改变 `ViewSubscription`，不改物理世界。
 

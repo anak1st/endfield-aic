@@ -35,7 +35,7 @@ interface RecipeCardProps {
 }
 
 /** 标签与物品条共用行高，保证文字基线与右侧内容一致。 */
-const LABEL_CLASS = 'text-3xs leading-5 text-muted-foreground';
+const LABEL_CLASS = 'flex h-6 items-center text-3xs text-muted-foreground';
 
 /** 空段占位：与物品条同高，避免空行把卡片撑高或让标签悬空。 */
 function EmptySlot() {

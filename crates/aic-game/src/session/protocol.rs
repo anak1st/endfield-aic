@@ -82,6 +82,9 @@ pub struct ChannelProgressFrame {
     pub total_ticks: u32,
     /// 是否正处于输出阻塞等待状态。
     pub blocked: bool,
+    /// 是否为通道消失后短暂保留的最近记录。
+    #[serde(default)]
+    pub stale: bool,
 }
 
 /// 被玩家点开检视的单台设备完整实时内部状态。

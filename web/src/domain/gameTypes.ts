@@ -123,6 +123,8 @@ export interface ChannelProgressFrame {
   remaining_ticks: number;
   total_ticks: number;
   blocked: boolean;
+  /** 是否为通道消失后短暂保留的最近记录。 */
+  stale: boolean;
 }
 
 /** 单台状态设备的完整实时内部详情。 */

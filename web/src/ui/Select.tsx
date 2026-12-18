@@ -26,6 +26,8 @@ interface SelectProps {
   className?: string;
   /** 下拉面板的层级类；位于 Dialog 内时传入高于对话框的层阶。 */
   panelClassName?: string;
+  /** 是否禁用选择（用于只读展示当前值）。 */
+  disabled?: boolean;
 }
 
 export function Select({
@@ -37,16 +39,22 @@ export function Select({
   align = 'start',
   className,
   panelClassName,
+  disabled = false,
 }: SelectProps) {
   const selected = options.find((opt) => opt.value === value) ?? null;
 
   return (
-    <SelectPrimitive.Root value={value} onValueChange={onValueChange}>
+    <SelectPrimitive.Root
+      value={value}
+      onValueChange={onValueChange}
+      disabled={disabled}
+    >
       <SelectPrimitive.Trigger asChild>
         <button
           type="button"
+          disabled={disabled}
           className={cn(
-            'group inline-flex h-7 shrink-0 items-center justify-between gap-2 rounded-[2px] border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring data-[state=open]:border-foreground/45 cursor-pointer',
+            'group inline-flex h-7 shrink-0 items-center justify-between gap-2 rounded-[2px] border border-border bg-card px-2.5 text-xs font-medium leading-none text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring data-[state=open]:border-foreground/45 cursor-pointer disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:bg-card',
             className,
           )}
         >
@@ -57,7 +65,7 @@ export function Select({
                 style={{ backgroundColor: selected.swatchCss }}
               />
             )}
-            <SelectPrimitive.Value placeholder={placeholder} className="truncate">
+            <SelectPrimitive.Value placeholder={placeholder} className="truncate leading-none">
               {selected?.label ?? placeholder}
             </SelectPrimitive.Value>
           </span>

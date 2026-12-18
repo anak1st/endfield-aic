@@ -4,6 +4,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
+  DeviceRuntimeDetail,
   GameSaveDetail,
   GameSaveSummary,
   SessionSnapshot,
@@ -72,6 +73,31 @@ function makeFrame(overrides: Partial<SimFrame> = {}): SimFrame {
     device_statuses: [],
     warehouse: { originium_ore: 1200 },
     warehouse_cap: 80000,
+    ...overrides,
+  };
+}
+
+function makeDeviceDetail(
+  overrides: Partial<DeviceRuntimeDetail> = {},
+): DeviceRuntimeDetail {
+  return {
+    region: 'valley_iv',
+    zone: 'hub',
+    pos: [5, 6],
+    kind: 'forge_of_the_sky',
+    status: 'working',
+    activated: false,
+    inputs: [{ item: 'originium_ore', count: 12 }],
+    outputs: [{ item: 'originium_ingot', count: 3 }],
+    channels: [
+      {
+        recipe: 'forge_originium_ingot',
+        remaining_ticks: 3,
+        total_ticks: 4,
+        blocked: false,
+        stale: false,
+      },
+    ],
     ...overrides,
   };
 }
@@ -633,4 +659,92 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
     expect(state.warehouseOpen).toBe(true);
     expect(state.warehouseError).toBeNull();
   });
+  it('设备检视详情只在坐标匹配时进入状态，idle 时清空', () => {
+    const store = useGameStore.getState();
+    store.applyServerMessage({ type: 'snapshot', ...makeSnapshot() });
+    useGameStore.setState({ inspectPos: [5, 6] });
+
+    const detail = makeDeviceDetail();
+    store.applyServerMessage({
+      type: 'frame',
+      ...makeFrame({ inspected_device: detail }),
+    });
+    expect(useGameStore.getState().inspectedDevice).toEqual(detail);
+
+    store.applyServerMessage({
+      type: 'frame',
+      ...makeFrame({ inspected_device: makeDeviceDetail({ pos: [7, 8] }) }),
+    });
+    expect(useGameStore.getState().inspectedDevice).toBeNull();
+
+    store.applyServerMessage({ type: 'idle' });
+    expect(useGameStore.getState().inspectPos).toBeNull();
+    expect(useGameStore.getState().inspectedDevice).toBeNull();
+  });
+
+  it('setInspect 通过 subscribe 携带设备坐标，重复选择不重复发送', () => {
+    const sent: Array<Record<string, unknown>> = [];
+    const sockets: FakeSocket[] = [];
+    class FakeSocket {
+      static CONNECTING = 0;
+      static OPEN = 1;
+      static CLOSING = 2;
+      static CLOSED = 3;
+      readyState = FakeSocket.CONNECTING;
+      onopen: (() => void) | null = null;
+      onmessage: ((ev: { data: string }) => void) | null = null;
+      onclose: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor() {
+        sockets.push(this);
+      }
+      send(data: string) {
+        sent.push(JSON.parse(data) as Record<string, unknown>);
+      }
+      close() {
+        this.readyState = FakeSocket.CLOSED;
+      }
+    }
+    vi.stubGlobal('window', {
+      location: { protocol: 'http:', host: '127.0.0.1:3001' },
+      close: vi.fn(),
+    });
+    vi.stubGlobal('WebSocket', FakeSocket);
+
+    const store = useGameStore.getState();
+    store.connect();
+    sockets[0].readyState = FakeSocket.OPEN;
+    sockets[0].onopen?.();
+    store.applyServerMessage({ type: 'snapshot', ...makeSnapshot() });
+
+    store.setInspect([5, 6]);
+    const first = sent.at(-1)!;
+    expect(first).toMatchObject({
+      type: 'subscribe',
+      region: 'valley_iv',
+      zone: 'hub',
+      inspect: [5, 6],
+    });
+    store.applyServerMessage({
+      type: 'ack',
+      req_id: first.req_id as string,
+      ok: true,
+    });
+    expect(useGameStore.getState().inspectPos).toEqual([5, 6]);
+
+    const countAfterSelect = sent.length;
+    store.setInspect([5, 6]);
+    expect(sent).toHaveLength(countAfterSelect);
+
+    store.setInspect(null);
+    const cleared = sent.at(-1)!;
+    expect(cleared).toMatchObject({ type: 'subscribe', inspect: null });
+    store.applyServerMessage({
+      type: 'ack',
+      req_id: cleared.req_id as string,
+      ok: true,
+    });
+    expect(useGameStore.getState().inspectPos).toBeNull();
+  });
+
 });

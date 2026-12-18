@@ -7,6 +7,7 @@
 import { ArrowDownLeft, ArrowUpRight, X } from 'lucide-react';
 import { useMemo } from 'react';
 import { itemIconUrl } from '@/domain/catalog';
+import { outputSlotLabel } from '@/domain/deviceConfig';
 import type { ResolvedBaseLayout, ResolvedBuilding } from '@/domain/geometry';
 import { CATEGORY_STYLES, directionZh, modeZh } from '@/domain/palette';
 import type { RecipeIndex } from '@/domain/recipes';
@@ -26,6 +27,8 @@ import { BuildingRecipeSection } from './BuildingRecipeSection';
 import { describeSelectionRef } from './Shared';
 
 interface BuildingDetailProps {
+  /** 嵌入游戏侧栏时隐藏自带头部与关闭按钮。 */
+  hideHeader?: boolean;
   building: ResolvedBuilding;
   layout: ResolvedBaseLayout;
   topology: StaticTopology;
@@ -42,6 +45,7 @@ interface BuildingDetailProps {
 }
 
 export function BuildingDetail({
+  hideHeader = false,
   building: b,
   layout,
   topology,
@@ -110,14 +114,36 @@ export function BuildingDetail({
   }
   for (const [slot, item] of Object.entries(b.placement.outputs ?? {})) {
     specEntries.push({
-      label: `输出槽 ${slot}`,
+      label: outputSlotLabel(slot),
       value: itemMap.get(item)?.name ?? item,
       iconSrc: itemIconUrl(item),
+    });
+  }
+  if (
+    typeof b.def.role === 'object' &&
+    'reactor' in b.def.role &&
+    b.def.role.reactor.auto_clear_blocked_channels !== null
+  ) {
+    specEntries.push({
+      label: '自动清槽',
+      value: b.placement.auto_clear ? '开启' : '关闭',
+    });
+  }
+  if (
+    typeof b.def.role === 'object' &&
+    'warehouse' in b.def.role &&
+    typeof b.def.role.warehouse === 'object' &&
+    'stash' in b.def.role.warehouse
+  ) {
+    specEntries.push({
+      label: '仓储模式',
+      value: b.placement.storage_mode ? '开启' : '关闭',
     });
   }
 
   return (
     <div className="flex h-full w-full flex-col">
+      {!hideHeader && (
       <div className="border-b border-border px-3 py-2">
         <div className="flex items-start justify-between gap-2">
           <button
@@ -179,8 +205,9 @@ export function BuildingDetail({
           )}
         </div>
       </div>
+      )}
 
-      <ScrollArea className="flex-1">
+      <ScrollArea className="min-h-0 flex-1">
         <div className="space-y-3 p-3">
           <KVGrid entries={specEntries} />
 

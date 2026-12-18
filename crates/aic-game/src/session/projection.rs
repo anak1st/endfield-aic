@@ -2,11 +2,12 @@
 
 use std::collections::BTreeMap;
 
-use aic_data::{CATALOG, ItemId, RegionId};
+use aic_data::{CATALOG, ItemId, RecipeId, RegionId};
 use aic_sim::compiler::{CompiledDevice, DeviceBehavior};
 use aic_sim::world::{DeviceState, ItemBuffer};
 use aic_sim::{SimWorld, TICKS_PER_SEC};
 
+use crate::session::channel_memory::{RECENT_CHANNEL_TTL_TICKS, RecentChannels};
 use crate::session::protocol::{
     CellItemFrame, ChannelProgressFrame, DeviceRunStatus, DeviceRuntimeDetail, DeviceStatusFrame,
     SimFrame, SlotItemFrame,
@@ -154,6 +155,7 @@ pub fn project_sim_frame(
 /// 按 `(region, zone, pos)` 查找并投影单台状态设备的完整实时内部详情。
 pub fn project_device_detail(
     world: &SimWorld,
+    recent_channels: &RecentChannels,
     region: RegionId,
     zone: &str,
     pos: [u16; 2],
@@ -167,21 +169,36 @@ pub fn project_device_detail(
         .find(|(_, d)| d.base_idx == base_idx && d.pos == pos)?;
     let st = &world.device_states()[dev_idx];
 
-    let channels = st
+    let mut channels: Vec<ChannelProgressFrame> = st
         .channels
         .iter()
-        .map(|ch| {
-            let total_ticks = ((CATALOG.recipe(ch.recipe).duration_secs * TICKS_PER_SEC as f64)
-                .round() as u32)
-                .max(1);
-            ChannelProgressFrame {
-                recipe: ch.recipe,
-                remaining_ticks: ch.remaining_ticks,
-                total_ticks,
-                blocked: ch.remaining_ticks == 0,
-            }
+        .map(|ch| ChannelProgressFrame {
+            recipe: ch.recipe,
+            remaining_ticks: ch.remaining_ticks,
+            total_ticks: recipe_total_ticks(ch.recipe),
+            blocked: ch.remaining_ticks == 0,
+            stale: false,
         })
         .collect();
+
+    if let Some(recent) = recent_channels.for_device(dev_idx) {
+        for record in recent.values() {
+            if st.channels.iter().any(|ch| ch.recipe == record.recipe) {
+                continue;
+            }
+            if world.tick().saturating_sub(record.last_active_tick) >= RECENT_CHANNEL_TTL_TICKS {
+                continue;
+            }
+            channels.push(ChannelProgressFrame {
+                recipe: record.recipe,
+                remaining_ticks: record.remaining_ticks,
+                total_ticks: recipe_total_ticks(record.recipe),
+                blocked: record.remaining_ticks == 0,
+                stale: true,
+            });
+        }
+    }
+    sort_channels(&mut channels);
 
     Some(DeviceRuntimeDetail {
         region,
@@ -196,6 +213,16 @@ pub fn project_device_detail(
     })
 }
 
+/// 返回配方完整周期对应的拍数。
+fn recipe_total_ticks(recipe: RecipeId) -> u32 {
+    ((CATALOG.recipe(recipe).duration_secs * TICKS_PER_SEC as f64).round() as u32).max(1)
+}
+
+/// 按配方定义顺序排列通道，保证跨拍与跨连接顺序稳定。
+fn sort_channels(channels: &mut [ChannelProgressFrame]) {
+    channels.sort_by_key(|channel| channel.recipe.index());
+}
+
 /// 将紧凑物品缓冲投影为有序前端槽位列表。
 fn project_buffer(buffer: &ItemBuffer) -> Vec<SlotItemFrame> {
     let mut slots: Vec<SlotItemFrame> = buffer
@@ -205,4 +232,38 @@ fn project_buffer(buffer: &ItemBuffer) -> Vec<SlotItemFrame> {
         .collect();
     slots.sort_by_key(|s| s.item.index());
     slots
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn channel(recipe: RecipeId, stale: bool) -> ChannelProgressFrame {
+        ChannelProgressFrame {
+            recipe,
+            remaining_ticks: 1,
+            total_ticks: 2,
+            blocked: false,
+            stale,
+        }
+    }
+
+    #[test]
+    fn channels_are_sorted_by_recipe_definition_order() {
+        let mut channels = vec![
+            channel(RecipeId::RefineSteel, true),
+            channel(RecipeId::ExtractAmethystOre, false),
+            channel(RecipeId::ExtractOriginiumOre, true),
+        ];
+        sort_channels(&mut channels);
+        assert_eq!(
+            channels.iter().map(|ch| ch.recipe).collect::<Vec<_>>(),
+            vec![
+                RecipeId::ExtractOriginiumOre,
+                RecipeId::ExtractAmethystOre,
+                RecipeId::RefineSteel,
+            ],
+            "当前通道与最近通道应统一按配方定义顺序排列"
+        );
+    }
 }

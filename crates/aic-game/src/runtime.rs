@@ -22,6 +22,7 @@ use crate::saves::{
     AUTO_SAVE_INTERVAL_SECS, GameSaveDetail, GameSaveSummary, LoadedSnapshot, SaveSlotMeta,
     SaveSnapshotKind, SaveStore, SaveStoreError, SnapshotDraft, SnapshotMeta,
 };
+use crate::session::channel_memory::RecentChannels;
 use crate::session::projection::{FrameHeader, project_device_detail, project_sim_frame};
 use crate::session::protocol::{
     ClientMessage, ServerMessage, SessionRegionSnapshot, SessionSnapshot, SimFrame,
@@ -473,6 +474,8 @@ struct RegionRuntime {
     world: SimWorld,
     /// 独立生产历史采样器。
     history: HistoryTracker,
+    /// 各设备最近通道的观察缓存（不属于物理状态，不进入存档）。
+    recent_channels: RecentChannels,
 }
 
 impl RegionRuntime {
@@ -532,6 +535,7 @@ impl ActiveSession {
         for runtime in self.regions.values_mut() {
             runtime.world.step();
             runtime.history.on_tick(&runtime.world, self.unified_tick);
+            runtime.recent_channels.observe(&runtime.world);
         }
     }
 
@@ -548,9 +552,15 @@ impl ActiveSession {
         } else {
             runtime.last_zone.as_str()
         };
-        let inspected_detail = view
-            .inspect
-            .and_then(|pos| project_device_detail(&runtime.world, runtime.region, zone, pos));
+        let inspected_detail = view.inspect.and_then(|pos| {
+            project_device_detail(
+                &runtime.world,
+                &runtime.recent_channels,
+                runtime.region,
+                zone,
+                pos,
+            )
+        });
         project_sim_frame(
             &runtime.world,
             FrameHeader {
@@ -1424,6 +1434,7 @@ fn build_active_session(
                 ))
             })?;
         let history = HistoryTracker::new(history, &world);
+        let recent_channels = RecentChannels::new(world.compiled().devices.len());
         compiled_regions.insert(
             region,
             RegionRuntime {
@@ -1434,6 +1445,7 @@ fn build_active_session(
                 validations,
                 world,
                 history,
+                recent_channels,
             },
         );
     }

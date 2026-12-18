@@ -28,6 +28,7 @@ import {
 } from '@/domain/gameTransport';
 import {
   type CreateSaveRequest,
+  type DeviceRuntimeDetail,
   type GameSaveDetail,
   type GameSaveSummary,
   SIM_TICKS_PER_SEC,
@@ -113,6 +114,10 @@ export interface GameState {
   layout: ResolvedBaseLayout | null;
   topology: StaticTopology | null;
   validation: ValidationReport | null;
+  /** 当前检视设备的左上角坐标；`null` 表示未检视。 */
+  inspectPos: [number, number] | null;
+  /** 服务端随帧下发的当前检视设备实时详情。 */
+  inspectedDevice: DeviceRuntimeDetail | null;
 
   // —— 低频实时 HUD 状态（每拍 2Hz 更新，仅标量与仓库表） ——
   tick: number;
@@ -176,6 +181,7 @@ export interface GameState {
 
   // —— 局内实时控制（WS） ——
   selectView: (region: string, zone?: string) => void;
+  setInspect: (pos: [number, number] | null) => void;
   setPlayback: (paused?: boolean, speed?: 1 | 2 | 4) => Promise<void>;
   stepTicks: (ticks: number) => Promise<void>;
   adjustWarehouse: (
@@ -225,6 +231,8 @@ export const useGameStore = create<GameState>((set, get) => {
       regSnap?.ordered_zones.includes(prev.viewZone)
         ? prev.viewZone
         : (regSnap?.default_zone ?? snapshot.default_zone);
+    const keepInspect =
+      keepView && nextZone === prev.viewZone ? prev.inspectPos : null;
 
     const { layout, topology, validation } = resolveViewData(
       snapshot,
@@ -242,6 +250,8 @@ export const useGameStore = create<GameState>((set, get) => {
       layout,
       topology,
       validation,
+      inspectPos: keepInspect,
+      inspectedDevice: keepInspect ? prev.inspectedDevice : null,
       tick: snapshot.tick,
       worldSecs: snapshot.world_secs,
       paused: snapshot.paused,
@@ -259,20 +269,21 @@ export const useGameStore = create<GameState>((set, get) => {
         : { id: ++cameraSeq, kind: 'fit' },
     }));
 
-    // 若重连后前端保留了本地视角且与服务端默认落点不一致，主动向服务端重新订阅以对齐帧投影。
+    // 重连后若视角或设备检视与默认值不一致，主动重新订阅以恢复帧投影。
     if (
       syncViewOnMismatch &&
-      keepView &&
-      (nextRegion !== snapshot.default_region ||
-        nextZone !== snapshot.default_zone) &&
-      transport.isOpen()
+      transport.isOpen() &&
+      (keepInspect !== null ||
+        (keepView &&
+          (nextRegion !== snapshot.default_region ||
+            nextZone !== snapshot.default_zone)))
     ) {
       void transport
         .send({
           type: 'subscribe',
           region: nextRegion,
           zone: nextZone,
-          inspect: null,
+          inspect: keepInspect,
         })
         .catch(() => {});
     }
@@ -286,6 +297,8 @@ export const useGameStore = create<GameState>((set, get) => {
     layout: null,
     topology: null,
     validation: null,
+    inspectPos: null,
+    inspectedDevice: null,
 
     tick: 0,
     worldSecs: 0,
@@ -621,6 +634,8 @@ export const useGameStore = create<GameState>((set, get) => {
         layout,
         topology,
         validation,
+        inspectPos: null,
+        inspectedDevice: null,
         layers: regionChanged
           ? defaultLayersFor(capabilities)
           : normalizeLayers({
@@ -642,6 +657,32 @@ export const useGameStore = create<GameState>((set, get) => {
         .catch((err: unknown) => {
           set({
             actionError: err instanceof Error ? err.message : '切换视图失败',
+          });
+        });
+    },
+
+    setInspect: (pos) => {
+      const state = get();
+      const same =
+        (state.inspectPos === null && pos === null) ||
+        (state.inspectPos !== null &&
+          pos !== null &&
+          state.inspectPos[0] === pos[0] &&
+          state.inspectPos[1] === pos[1]);
+      if (same) return;
+      set({ inspectPos: pos, inspectedDevice: null });
+      if (!state.viewRegion || !state.viewZone || !transport.isOpen()) return;
+      void transport
+        .send({
+          type: 'subscribe',
+          region: state.viewRegion,
+          zone: state.viewZone,
+          inspect: pos,
+        })
+        .catch((err: unknown) => {
+          set({
+            actionError:
+              err instanceof Error ? err.message : '读取设备详情失败',
           });
         });
     },
@@ -703,6 +744,8 @@ export const useGameStore = create<GameState>((set, get) => {
             layout: null,
             topology: null,
             validation: null,
+            inspectPos: null,
+            inspectedDevice: null,
             inTransitCount: 0,
             warehouse: {},
           });
@@ -723,6 +766,15 @@ export const useGameStore = create<GameState>((set, get) => {
             return;
           }
           writeSimFrameBuffer(simFrame);
+          const target = get().inspectPos;
+          const detail = simFrame.inspected_device;
+          const inspectedDevice =
+            detail &&
+            target &&
+            detail.pos[0] === target[0] &&
+            detail.pos[1] === target[1]
+              ? detail
+              : null;
           set({
             tick: simFrame.tick,
             worldSecs: simFrame.world_secs,
@@ -734,6 +786,7 @@ export const useGameStore = create<GameState>((set, get) => {
             warehouse: simFrame.warehouse,
             warehouseCap: simFrame.warehouse_cap,
             inTransitCount: simFrame.cell_items.length,
+            inspectedDevice,
           });
           return;
         }
