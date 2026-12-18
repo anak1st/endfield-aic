@@ -89,7 +89,7 @@
 ## 三、WebSocket
 
 - 路由：`GET /api/session/ws`（同一路径，协议升级）。
-- 客户端/服务端消息与字段在 [06-session.md](./06-session.md#四实时投影与协议) 完整列出。
+- 客户端/服务端消息与字段在 [06-session.md](./06-session.md#四实时阵列与协议) 完整列出。
 - 传输层额外责任：
   - `register_ws_connection()` 生成连接代次；新连接替换旧连接，旧连接收到关闭码 `4001 (superseded)`；
   - `Broadcast` 滞后时根据本地 `(session_id, layout_rev)` 检查点 `resync_after_lag`：会话改变或没有检查点时补 `Snapshot+Frame`，同布局时补 `Frame`；

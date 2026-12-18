@@ -60,7 +60,7 @@
 | `placement: PlacementScope` | `Base` / `Field` / `Both`；只记录在定义里，当前静态校验按基地网格边界执行 |
 | `role: BuildingRole` | 决定仿真行为原型 |
 | `ports` | 物理端口列表：本地坐标 `(x,y)`、外侧方向、传送带/管道、输入/激活输入/输出、可用模式、可选输出选品槽名 |
-| `ranges` | 声明式空间范围：本地矩形、命中方式（`Intersects`/`Contains`/`BeltCells`）、效果（供电/气体/投影） |
+| `ranges` | 声明式空间范围：本地矩形、命中方式（`Intersects`/`Contains`/`BeltCells`）、效果（供电/气体/阵列区） |
 
 ### `BuildingRole` 与行为
 
@@ -71,11 +71,12 @@
 | `Machine { slot_cap, slot_layouts }` | 每模式输入/输出 `SlotCounts`（固态与流态分开） | 常规单通道加工设备，拥有独立输入与输出缓存 |
 | `Reactor { slot_cap, shared_slots, auto_clear_blocked_channels }` | 基础反应池 5 槽；扩容 8 槽；共享固液缓存 | 可并行多条配方、可选阻塞清槽的反应设备 |
 | `ThermalGenerator { slot_cap }` | — | 单燃料槽热能池 |
-| `EnvironmentEmitter` | 能力由环境域表给出 | 气体散布 / 明晦炉 / 分影明晦炉 |
+| `EnvironmentEmitter` | 能力由气体环境能力表给出 | 气体散布机，提供气体环境作用 |
+| `FormationEmitter` | 能力由阵列来源能力表给出 | 明晦炉 / 分影明晦炉，产生 5×5 阵列区 |
 | `Warehouse(WarehouseRole)` | Core / Unloader / Loader / Stash / Tank / RebuildingSupply / BusSource / BusSegment | 总仓、存取口、缓冲箱罐、交付口、存取线组件 |
 | `Conduit { flow }` | `Inlet` / `Outlet` | 暗管端点，未配对时有边界供料或排放语义 |
 | `Extractor` | — | 矿产/流体/气体开采设备 |
-| `VirtualFormation` | — | 明/晦/衡阵列抽象节点，不是实体机器 |
+| `VirtualFormation` | — | 明/晦/衡阵列的虚拟设备占位，不是可放置的实体机器；实际占地由 5×5 阵列区决定 |
 
 `PowerProfile::can_disable()` 决定能否置 `disabled`；`requires_grid()` 决定是否必须处于供电覆盖。`WarehouseRole::Stash` 带槽数、单槽上限与无线上传周期；`Tank` 带单槽容量。
 
@@ -90,20 +91,21 @@
 | 字段 | 含义 |
 | :--- | :--- |
 | `id`、`name`、`introduced_in` | 标识、名称、版本记录 |
-| `kind: RecipeKind` | `Extraction` / `Crafting` / `Formation { phase }` / `PowerGeneration { power_w }` / `EnvironmentMaintenance { emits }` / `Disposal` |
+| `kind: RecipeKind` | `Extraction` / `Crafting` / `Formation { phase }` / `PowerGeneration { power_w }` / `EnvironmentMaintenance { gas }` / `FormationMaintenance` / `Disposal` |
 | `building_mode` | 运行模式；默认执行建筑从 `buildings.default` 读取（`RecipeDef::default_building()`） |
 | `buildings` | `RecipeBuildings { default, compatible }`；显式声明默认与兼容执行建筑 |
 | `duration_secs` | 单个加工周期（秒） |
 | `inputs` | 周期输入数量（`ItemAmount`） |
 | `outputs` | 产出结果列表 `RecipeOutcome { weight, outputs: &[RecipeOutput { item, amount, primary }] }`；固定配方只有一个权重为 1 的结果，随机配方有多个按权重互斥的结果 |
 | `activation_inputs` | 每台设备激活槽位的最低维持消耗，单位为每分钟；实际消耗在 6~30/min 之间由上游供气决定 |
-| `environment: Option<EnvironmentRequirement>` | 所需环境类别 `EnvironmentKind` 与每台占用单位数 `units` |
+| `environment: Option<EnvironmentRequirement>` | 所需**气体环境**类别 `EnvironmentKind` 与每台占用单位数 `units` |
+| `formation: Option<FormationRequirement>` | 阵列配方的相位 `FormationPhase` 与每台虚拟阵列设备占用单位数 `units` |
 
 - 有产出的配方**整条只允许一个主要产物**：所有结果合计，`primary: true` 只能指向同一个物品；每个结果内部最多一条主产物。没有产出的发电/处理配方可以没有主产物。
 - 每个产出结果 `weight` 为正整数，结果内 `outputs` 至少一项；随机配置按权重归一抽取。同一条结果可以含多种物品，但只能有一个主产物。
 - 规划按 `Σ weight × amount / Σ weight` 取单周期期望，仿真按权重掷骰。
 - 阵列配方按每格独立概率记录：转化的那个结果是目标物品 ×1（权重=层数转化百分比），未转化的结果是原物 ×1（权重=余下百分比）。例：明阵列 1 层为 `20% 明状息壤 / 80% 息壤`。仿真每 10 秒对每个可转化传送带格独立掷骰，不按固定配额选格。
-- 环境只引用环境域类别；具体由哪台发射设备提供统一查环境域能力表，不在配方里硬编码。
+- 气体环境只引用 `EnvironmentKind`；具体由哪台气体散布设备提供统一查气体环境能力表，不在配方里硬编码。阵列使用独立的 `FormationRequirement` / `FormationPhase`，不进入 `environment` 字段。
 
 全量 207 条配方见 [../game/03-recipes.md](../game/03-recipes.md)。
 
@@ -111,20 +113,18 @@
 
 ## 五、跨表规则与地区
 
-### 1. 环境域能力表（`ENVIRONMENT_DOMAINS`）
+### 1. 气体环境能力表（`ENVIRONMENT_DOMAINS`）与阵列来源能力表（`FORMATION_DOMAINS`）
 
-`crates/aic-data/src/environment.rs` 为每个 `EnvironmentKind` 声明候选发射设备 `EnvironmentEmitterDef`：
+`crates/aic-data/src/environment.rs` 分开维护两套能力表，不共用通用“发射类型”：
 
-- `building`：发射设备 ID；
-- `capacity`：单台可提供的环境单位数；
-- `maintenance_recipes`：提供该环境时按顺序可执行的维持配方；
-- `preferred`：规划默认首选。
+- **气体环境**：`EnvironmentKind` 只含四类气体环境；`ENVIRONMENT_DOMAINS` 为每类环境登记 `EnvironmentEmitterDef`（`building` / `capacity` / `maintenance_recipes` / `preferred`）。当前四类气体环境各由 `gas_dispersing_unit` 提供，`capacity = 4`。气体环境维持配方是 `RecipeKind::EnvironmentMaintenance { gas }`。
+- **阵列来源**：`FORMATION_DOMAINS` 按 `FormationPhase` 登记 `FormationEmitterDef`，只描述明晦炉 / 分影明晦炉产生 5×5 阵列区的覆盖能力与维持配方。明 / 晦相位可由 `forge_of_luminance_bipolar`（`capacity = 2`，默认优先）或 `forge_of_luminance`（`capacity = 1`）提供；衡相位只由 `forge_of_luminance_bipolar` 提供。阵列维持配方是 `RecipeKind::FormationMaintenance`。
 
-当前登记：四类气体环境各由 `gas_dispersing_unit` 提供，`capacity = 4`；明/晦/双侧投影可由 `forge_of_luminance_bipolar`（`capacity = 2`，默认优先）或 `forge_of_luminance`（`capacity = 1`）提供。气体环境 `Gas(GasKind)` 与投影 `LuminanceProjection` 分开表示；`EnvironmentEmission::satisfies` 判断发射能否满足需求。
+不存在同时包含气体环境与阵列的通用枚举或能力表；环境是状态，阵列是虚拟设备。
 
 ### 2. 阵列相位规则（`FORMATION_RULES`）
 
-`crates/aic-data/src/recipes/formations.rs` 保存三种 `FormationPhase` 的规则：周期 10 秒、每层投影单位数（明/晦为 1，衡为 2）、层数对应的转化百分比与返料百分比，以及可转化物品映射（息壤/赤铜块 → 对应相位产物）。公开常量：
+`crates/aic-data/src/recipes/formations.rs` 保存三种 `FormationPhase` 的规则：周期 10 秒、每层阵列单位数（明/晦为 1，衡为 2）、层数对应的转化百分比与返料百分比，以及可转化物品映射（息壤/赤铜块 → 对应相位产物）。公开常量：
 
 - `FORMATION_ZONE_SIDE = 5`、`FORMATION_BELTS_PER_ZONE = 5`、`FORMATION_CELLS_PER_BELT = 5`、`FORMATION_CELLS_PER_ZONE = 25`；
 - `formation_rule(phase)` 返回对应常量规则；
@@ -154,7 +154,7 @@
 ## 六、快照与热路径的静态数据使用
 
 - `SimWorld` 在初始化时按 `ItemId::index()` 分配仓库、限额、燃料/发电读写；设备、节点、格槽按编译后的连续数组索引。
-- 单台设备/环境发射的设备相关参数（端口、槽位数、功率、覆盖、维持配方）都在编译期从目录读取，Tick 热路径不查字符串键。
+- 单台设备 / 气体环境发射器 / 阵列来源设备的相关参数（端口、槽位数、功率、覆盖、维持配方）都在编译期从目录读取，Tick 热路径不查字符串键。
 - `Dump` 输出/规划报表都以强类型 ID 序列化为 `snake_case` 字符串；前端通过 `web/src/generated/` 建立 ID → 名称/图标/端口/配方的映射。
 
 ---

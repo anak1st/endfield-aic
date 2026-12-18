@@ -35,11 +35,11 @@
 
 | 模块 | 职责 | 依赖 |
 | :--- | :--- | :--- |
-| `aic-data` | 静态目录与规则表：物品、建筑、配方、地区、默认优先级、环境域能力、阵列相位规则 | 仅 `serde` |
+| `aic-data` | 静态目录与规则表：物品、建筑、配方、地区、默认优先级、气体环境能力、阵列来源能力与相位规则 | 仅 `serde` |
 | `aic-sim` | 单地区存档数据结构、基地静态校验、拓扑编译、`SimWorld` 离散推演、运行态拍摄/恢复、稳态报告 | `aic-data` |
 | `aic-blueprint` | 蓝图三段式文档模型、旋转/平移/结构化校验、落位与提取、按 `requirements.intended` 装配地区场景 | `aic-data`、`aic-sim` |
 | `aic-planner` | 按目标与优先级求解稳态流量，输出依赖图、依赖树、设备/阵列用量、环境与资源核算 | `aic-data` |
-| `aic-game` | 单文件多存档、三档历史桶、单人实时会话、单一所有者命令循环与 2Hz 截止时间、投影协议、蓝图目录缓存 | `aic-blueprint`、`aic-data`、`aic-sim` |
+| `aic-game` | 单文件多存档、三档历史桶、单人实时会话、单一所有者命令循环与 2Hz 截止时间、实时帧协议、蓝图目录缓存 | `aic-blueprint`、`aic-data`、`aic-sim` |
 | `aic-server` | 薄 HTTP + WebSocket 服务壳、源站校验、压缩、静态前端托管与 SPA 回退 | `aic-game`、`aic-planner`、`aic-sim`、`aic-blueprint` |
 | `aic-cli` | 薄 CLI：`data` / `plan` / `blueprint` / `sim` | `aic-data`、`aic-planner`、`aic-sim`、`aic-blueprint` |
 | `web` | React + Zustand + PixiJS + React Flow 前端：实时主舞台、存档、蓝图、图鉴、配方分析、设置 | 只通过 HTTP / WS 调后端 |
@@ -87,7 +87,7 @@
 | [03-planner.md](./design/03-planner.md) | 规划请求、工艺展开、优先级/副产/闭环、环境与激活核算、输出结构 |
 | [04-blueprint.md](./design/04-blueprint.md) | 蓝图文档、校验、旋转落位、提取、按地区装配种子 |
 | [05-simulation.md](./design/05-simulation.md) | `RegionSave`、编译产物、`SimWorld`、三阶段 Tick、拍摄/恢复、报告 |
-| [06-session.md](./design/06-session.md) | 单一所有者、统一命令队列与截止时间、投影帧、WebSocket 连接身份与命令 |
+| [06-session.md](./design/06-session.md) | 单一所有者、统一命令队列与截止时间、实时帧、WebSocket 连接身份与命令 |
 | [07-saves.md](./design/07-saves.md) | 单文件快照格式、原子提交、自动保存/读档/删档/删快照流程与历史桶 |
 | [08-server.md](./design/08-server.md) | HTTP 接口、错误映射、源站限制、静态托管、随包数据恢复、桌面退出 |
 | [09-frontend.md](./design/09-frontend.md) | 路由、状态仓库、传输客户端、数据展开、主要页面与本地交互流程 |
@@ -106,7 +106,7 @@
 | [04-regions.md](./game/04-regions.md) | 地区规格、基地尺寸与资源上限、默认配方优先级链 |
 | [05-logistics.md](./game/05-logistics.md) | 传送带/管道、双层空间、物流功能件、多物理口、共享总仓与协议储存箱 |
 | [06-power.md](./game/06-power.md) | 协议核心供电、断电规则、手动开关、燃料发电、冷启动 |
-| [07-production.md](./game/07-production.md) | 激活槽位、环境域与发射器、明/晦/衡阵列、有限资源补给、随机产出、反应池 |
+| [07-production.md](./game/07-production.md) | 激活槽位、气体环境与发射器、明/晦/衡阵列、有限资源补给、随机产出、反应池 |
 | [08-tick.md](./game/08-tick.md) | 2Hz 最小公共节拍、三阶段时序、逆拓扑推拉调度与阻尼规律 |
 | [09-overflow.md](./game/09-overflow.md) | 阻尼溢流、协议储存箱用法、销毁终端、衡阵列满仓临界点 |
 | [10-saved-state.md](./game/10-saved-state.md) | 游戏中哪些状态会被保存、保存点包含什么、读档/回档恢复什么 |

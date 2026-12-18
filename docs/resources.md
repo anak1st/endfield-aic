@@ -50,7 +50,7 @@
   - 备份了终末地客户端解包出来的 `TableCfg` JSON、Lua、ExtendData（覆盖到 1.7 等版本）。
   - **关键文件**：
     - `TableCfg/FactoryBuildingTable.json`：建筑 ID、占位尺寸、方向、端口连接定义、耗电等底层配置；
-    - `FactoryMachineCraftTable`：机器配方、工艺时长与环境气/投影关联；
+    - `FactoryMachineCraftTable`：机器配方、工艺时长与环境气/阵列关联；
     - `FactoryBuildingItemTable` / `FactoryItemTable` / `ItemTable`：物品与建筑映射；
     - `I18nTextTable_CN`：中文本地化文本表。
 

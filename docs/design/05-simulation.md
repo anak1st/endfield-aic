@@ -45,7 +45,7 @@
 4. `into_world(SimOptions) -> SimWorld`：编译 + 注入库存 + 恢复运行态。
 5. `simulate(options)` / `simulate_with_progress`：从当前存档推进指定时长，返回 `SimReport` 与推演后的新 `RegionSave`。
 
-`factory_validate` 对投影区另做几何校验：任意两个投影区必须完全重合或完全分离；投影区内不得有传送带以外的地面占用。高架管道允许穿过投影区，不参与该检查。
+`factory_validate` 对阵列区另做几何校验：任意两个阵列区必须完全重合或完全分离；阵列区内不得有传送带以外的地面占用。高架管道允许穿过阵列区，不参与该检查。
 
 ### 载入顺序（`into_world`）
 
@@ -77,7 +77,8 @@
    - `Machine`：候选配方白名单（按模式、环境、原料数排序）、可接受输入、激活规格、覆盖该设备的环境发射器、输出槽约束等；
    - `Reactor`：共享槽位缓存、可接受流体输入与多配方候选、可选自动清槽阈值；
    - `ThermalGenerator`：可燃烧配方与燃料集合；
-   - `EnvironmentEmitter`：可执行维持配方与可接受气体；
+   - `EnvironmentEmitter`：气体散布机，可执行气体环境维持配方与可接受气体；
+   - `FormationEmitter`：明晦炉 / 分影明晦炉，可执行阵列维持配方与可接受气体；
    - `ProtocolCore`、`WarehouseUnloader { item }`、`WarehouseLoader`、`ProtocolStash { accepted_matter, can_upload, slots, ... }`、`RebuildingSupplyPort`、`ConduitInlet { sink }`、`ConduitOutlet { source }`、`Passive`。
 2. **端口展开**：每个物理端口按旋转后的世界半格坐标建立端点方向；建筑间的传送带/管道接口贴合即连线，功能件按类型生成输入/输出端点（分流器 1 进 3 出、汇流器 3 进 1 出、桥接器 NS/EW 两独立通道、准入口 1 进 1 出）。暗管配对按坐标建立 `CompiledConduitLink { inlet_device, outlet_device, max_per_tick }`。
 3. **物流节点化**：
@@ -85,8 +86,9 @@
    - 相邻路径段与功能件按端点方向连接；桥接器拆成 `ConnectorNs`/`ConnectorEw` 两个节点。
    - 传送带单格冷却 4 拍（30/min），管道 1 拍（120/min），由 `ChannelKind::period_ticks` 从数据速率计算。
 4. **环境与阵列**：
-   - 按发射设备的空间范围把环境域绑定到覆盖的设备（气体 `13×13` 完整包含；投影 `5×5` 落入范围内的传送带格槽），记录 `covering_emitters` 与 `CompiledFormationZone { zone, rect, contributors, belt_cells }`。
-   - 阵列投影区是明晦/分影炉的东/南侧，与炉体间隔 4 格；Furnace 的 `projections` 配置决定哪一侧为明/晦。
+   - 气体环境与阵列分开编译：气体散布机按 `13×13` 范围把气体环境绑定到完整包含的设备，记录 `covering_emitters`；明晦炉 / 分影明晦炉的 `5×5` 阵列区记录为 `CompiledFormationZone { base_idx, rect, contributors, belt_cells }`。
+   - 阵列区位于明晦炉的东侧或分影明晦炉的东 / 南侧，与炉体间隔 4 格；相位明 / 晦二选一，缺省为明。阵列区随设备放置始终存在，不因炉子手动关闭或未激活而消失。
+   - 理论相位 / 理论层数统计全部已配置的来源；实际相位 / 实际层数只统计 `device_can_operate && is_activated()` 的来源，驱动 `settle_formation` 的转化概率。理论状态不进入转化计算。
 5. **满仓/边界**：收集 `initial_warehouse`、`unloader_devices`、`thermal_generators`、`has_connected_thermal_generator`，供 Tick 快速访问。
 6. **调度表**：`compiler::schedule::build_transfer_schedule` 生成 `(transfer_schedule, cycle_followup_actions)`，见下节。
 
@@ -150,10 +152,10 @@
    - 若 `MultiPassConverge`，再重扫一轮主调度表。
    - 节点与设备只在目标缓存可接收时搬运；满仓入仓被拒收并计量。
 3. **Phase C · `tick_finish`**
-   - `renew_activations`：环境发射器与带激活槽位的设备按激活供料续期。10s 周期及由此推导出的待结算通道数只是 2Hz 离散实现，用来表达 6~30/min 的消耗速度，不是另立的玩法常量或可见库存。
+   - `renew_activations`：气体环境发射器、明晦炉与带激活槽位的设备按激活供料续期。10s 周期及由此推导出的待结算通道数只是 2Hz 离散实现，用来表达 6~30/min 的消耗速度，不是另立的玩法常量或可见库存。
    - `start_idle_devices`：空闲设备按候选配方顺序（环境、原料、设备模式）锁料并开始加工/发电；反应池空闲通道按原料激活；热能发电站消耗燃料。
    - `settle_stash`：协议储存箱在 10s 边界把滞留积压件上传至地区共享总仓（需通电、未 `disabled`、未 `storage_mode`）。
-   - `settle_formation`：在 10s 边界按 5×5 投影区逐格判定：每个带可转化物品的传送带格独立按当前叠层的转化百分比掷骰；空格、不可转化物品不参与，也不占“名额”。这是真随机，没有固定配额或余数累加器。
+   - `settle_formation`：在 10s 边界按 5×5 阵列区逐格判定：每个带可转化物品的传送带格独立按**实际**叠层的转化百分比掷骰；空格、不可转化物品不参与，也不占“名额”。这是真随机，没有固定配额或余数累加器。
 4. 计量本拍功率与断电，`world.tick += 1`。
 
 Tick 的阶段顺序、数据驱动的间隔和计数余数设计见 [../game/08-tick.md](../game/08-tick.md) 与 [../game/09-overflow.md](../game/09-overflow.md)。

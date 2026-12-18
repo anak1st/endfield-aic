@@ -33,13 +33,13 @@ aic-data ──▶ aic-sim ──▶ aic-blueprint ──▶ aic-game ──▶ 
 
 - 定义强类型 ID：`ItemId`、`BuildingId`、`RecipeId`、`RegionId`。
 - 维护物品、建筑、配方、地区与默认优先级的全部手工数据。
-- 维护跨数据的规则表：`ENVIRONMENT_DOMAINS`（哪些发射设备提供哪类环境、容量、维持配方、默认优先设备）、`FORMATION_RULES`（明/晦/衡阵列的周期、每层投影单位、转化比例与物品映射），以及物流速率与燃料常量。
+- 维护跨数据的规则表：`ENVIRONMENT_DOMAINS`（哪些气体发射设备提供哪类气体环境、容量、维持配方、默认优先设备）、`FORMATION_DOMAINS`（哪些阵列来源设备提供明 / 晦 / 衡相位）、`FORMATION_RULES`（明/晦/衡阵列的周期、每层阵列单位、转化比例与物品映射），以及物流速率与燃料常量。
 - 提供 `CATALOG` 统一目录与校验测试；运行期不读取外部数据文件。
 
 ### `aic-sim`（单地区仿真内核）
 
 - `factory`：`BaseFactory`/`BuildingPlacement` 等基地实体表示，及静态校验 `factory_validate`（碰撞、边界、端口、供电覆盖、配置、地区/建筑上限）。
-- `compiler`：一次性的冷路径编译，把实体坐标与物流折线展开为 `CompiledRegion`（设备行为、端口与端点连接、暗管、投影区、物流节点、逆拓扑调度表）。
+- `compiler`：一次性的冷路径编译，把实体坐标与物流折线展开为 `CompiledRegion`（设备行为、端口与端点连接、暗管、阵列区、物流节点、逆拓扑调度表）。
 - `world`：`SimWorld` 与紧凑数组运行态、随机数、配额池、满仓策略、运行选项。
 - `tick`：2Hz 三阶段推进 `tick_step`。
 - `save`：`RegionSave`/`WorldSnapshot` 的拍摄、鲁棒恢复、读写，以及 `validate`/`inspect`/`compile`/`simulate` 统一入口。
@@ -64,7 +64,7 @@ aic-data ──▶ aic-sim ──▶ aic-blueprint ──▶ aic-game ──▶ 
 
 - `saves`：存档槽与单文件快照的模型 `SaveSlotMeta`/`SnapshotMeta`/`SnapshotDraft`、无内部锁的读写器 `SaveStore`。
 - `history`：`RegionHistory` 三档生产历史与逐拍采样器 `HistoryTracker`。
-- `session`：`SimFrame`/`DeviceRuntimeDetail` 投影与 WebSocket 消息结构；不持有运行态。
+- `session`：`SimFrame`/`DeviceRuntimeDetail` 阵列与 WebSocket 消息结构；不持有运行态。
 - `library`：蓝图目录指纹缓存 `BlueprintCache`、单图隔离摘要、蓝图种子存档读取。
 - `runtime`：`GameRuntime` 命令句柄与 `GameActor` 状态所有者；一个任务独占活跃会话、存档、当前连接、视角与计时，HTTP/WS/2Hz/自动存档全部走同一条命令队列。
 
@@ -140,7 +140,7 @@ HTTP POST /api/plan 或 CLI plan
 → GET /api/session/ws 升级 → GameRuntime::connect_ws 登记当前连接（旧连接收到接管信号）
 → 所有者推送 idle 或 snapshot + frame
 → 所有者自己的 2Hz 截止时间到点：对全部地区 step_all_regions_once
-→ 按 owner.view 投影 → 向当前连接发送 frame
+→ 按 owner.view 生成 → 向当前连接发送 frame
 → WebSocket 下行 frame（传送带在途、设备状态、总仓、功率等）
 ```
 

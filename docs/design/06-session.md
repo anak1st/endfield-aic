@@ -78,7 +78,7 @@
 
 ---
 
-## 四、实时投影与协议
+## 四、实时帧与协议
 
 ### 下行消息 `ServerMessage`（JSON，`type` 标签）
 
@@ -98,7 +98,11 @@
 - 会话头：`session_id`、`tick`、`world_secs`、`layout_rev`、`paused`、`speed`。
 - 订阅视角：`region`、`zone`；当前地区的 `power_generation_w`、`power_demand_w`、`power_outage`、`warehouse`（非零库存）、`warehouse_cap`。
 - 当前基地的 `cell_items`：每个非空物流格 `{ channel, x, y, item_id, cooldown }`；`device_statuses`：`{ pos, kind, status }`，`status ∈ working/idle/blocked/unpowered/disabled/passive`。
-- 若视角带 `inspect = Some([x,y])` 且找到设备，附带 `inspected_device: DeviceRuntimeDetail`：`region/zone/pos/kind/status/activated/inputs/outputs/channels`；通道为 `{ recipe, remaining_ticks, total_ticks, blocked, stale }`，槽为 `{ item, count }`。激活槽位不随帧下发库存件数或剩余拍数，对外只表达 6~30/min 的速度。
+- `formations`：当前基地的 `5×5` 阵列虚拟设备列表，每项 `{ rect: [x,y,w,h], theoretical: { phase, layers }, actual: { phase, layers } | null, belt_cell_count }`。`theoretical` 按全部已放置并配置相位的来源计算，不受炉子开关 / 激活影响；`actual` 只统计未关闭且已由息壤气激活的来源，未运行时为 `null`。`rect` 是阵列虚拟设备的 5×5 占地，阵列身份不依赖 1×1 的 `array_*` 占位建筑。
+- 若视角带 `inspect = Some([x,y])` 且找到设备，附带 `inspected_device: DeviceRuntimeDetail`：`region/zone/pos/kind/status/activated/inputs/outputs/channels/gas_environments/activation_speed_per_min`；通道为 `{ recipe, remaining_ticks, total_ticks, blocked, stale }`，槽为 `{ item, count }`。
+- `gas_environments: [{ kind: GasKind, active: bool }]` 只表达设备可受气体环境影响的类别与当前是否处于该环境；不含规划用的 `units`、发射器或阵列信息，按 `GasKind` 稳定排序。阵列不属于环境状态。
+- `channels` 同时包含常规加工通道与气体散布机 / 明晦炉 / 分影明晦炉的激活维持通道（`recipe` 为对应维持配方，`blocked=false`、`stale=false`）；气体发射器的通道按气体环境展示，明晦炉的通道按阵列 / 阵列区展示。激活槽不直接下发可见库存或件数。
+- `activation_speed_per_min` 是最近 `10s` 内实际激活消耗量换算的每分钟值（`6/min` 步进），不是 `60s` 平均；`None` 表示该设备没有激活槽。界面按 `6/min` 或 `30/min` 等当前值显示，不把 60s 平均的 21 作为显示值。
 - 通道按 `RecipeId.index()` 稳定排序。`stale = true` 是设备通道消失后由后端按模拟时间保留的最近记录：多通道设备（反应池）按配方分别保留 60 秒；单通道设备只保留一条，并在切换到新配方时清除旧记录。缓存不进入 `SimWorld` 与存档，没有前端连接时也会随每拍更新。
 
 `project_frame` 只读取当前订阅地区及当前基地；切区/切基地只改变 `ViewSubscription`，不改物理世界。
@@ -116,7 +120,7 @@
 ### 单连接与所有权
 
 - 连接任务调用 `connect_ws(outbound, kick)`，由所有者分配递增 `conn_id`；旧连接会收到接管信号并发送 WebSocket 关闭码 `4001`（reason=`superseded`）。前端的既有处理保持不变。
-- 当前视角保存在 `GameActor.view`，连接任务不再持有自己的 `view`、检查点或投影逻辑。连接建立时，所有者发送 `idle` 或 `snapshot + frame`。连接任务只负责收发字节和转发客户端文本。
+- 当前视角保存在 `GameActor.view`，连接任务不再持有自己的 `view`、检查点或帧生成逻辑。连接建立时，所有者发送 `idle` 或 `snapshot + frame`。连接任务只负责收发字节和转发客户端文本。
 - 每条 `WsText` 命令都带 `conn_id`；所有者先核对它是否仍是当前连接，再解析、修改状态或发送回执。已被接管的旧连接即使还有迟到命令也无效。
 - 没有事件广播、检查点补齐或 `broadcast` 滞后重同步：所有者直接向当前连接的下行队列发送有序消息，状态与消息在同一处产生。新连接接管是同一个原子步骤。
 - 当前连接失效（下行发送失败）时所有者清掉该连接与视角；断开命令只在该连接仍是当前连接时生效。

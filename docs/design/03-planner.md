@@ -34,7 +34,7 @@
 3. 合并建筑上限：默认取地区 `building_limits`；请求覆写某项为 `None` 时取消该上限；`enforce_building_limits = false` 时全部不设限。地区默认上限当前只有武陵天有洪炉 `16`；矿机、反应池、明晦炉等没有通用台数上限。
 4. 合并资源上限：地区 `resource_limits` + 请求覆写。未列入地区配额的物品没有自然资源限额。
 5. 剪枝可用原子配方：建筑必须在当前地区可用（四号谷地不允许管道类/管道物流建筑，建筑数上限为 0 则不可用）；建筑模式必须为地区/建筑允许的默认或兼容模式；所有输入都能由外部或可用配方获得；激活消耗与环境需求也有可用来源。
-6. 解析环境发射设备：按环境域能力表中 `preferred` 优先，取当前规则下可用的第一台发射设备；同一环境类别在整次规划中固定使用它。若首选设备被显式上限压为 0，会回退到表中下一个可用候选（例如明晦投影从分影炉退回单侧炉）。
+6. 分别解析气体环境发射设备与阵列来源设备：按各自能力表的 `preferred` 优先，取当前规则下可用的第一台设备；同一气体环境类别 / 阵列相位在整次规划中固定使用它。若首选设备被显式上限压为 0，会回退到表中下一个可用候选（例如明 / 晦阵列从分影炉退回单侧炉）。
 7. 过滤组合/原子工艺并建立每个物品的有序候选列表：默认来自手工维护的 `priorities`（36 个有路线的物品），`recipe_overrides` 替换该物品候选链，`disabled_recipes` 排除，组合工艺按请求加入。若一个被需要的物品既无候选工艺、也非外部直供或副产专属，返回 `NoAvailableRecipe`。
 
 规划器对“默认无环”的约束只负责验证与报错：如果请求覆写或自定义组合导致闭环不收敛，`PlanError::CycleNotConverged` 会带上有向环路径；`cycle.rs` 负责沿当前活跃工艺查找环并格式化中文说明。
@@ -72,15 +72,16 @@
 外层每次贯穿后对 `recipe_machines` 核算：
 
 - **固定激活消耗**：对每条带 `activation_inputs` 的配方，按 `safe_ceil(理论台数)` 的实体台数 × 每项 `per_min` 累加需求，作为独立通道不与原料白名单混用。2Hz 仿真实际可消耗到 30/min；规划统一按最低维持 6/min 计。
-- **环境维持**：非阵列配方的 `environment` 按 `safe_ceil(台数) × units` 得到环境单位需求；阵列配方按 `build_formation_lanes` 得到理论投影单位。再按已解析的发射设备聚合：
-  - 气体散布机不同气种不能由同一台同时提供，按气种分别 `ceil(units / capacity)`；
-  - 投影类按明、晦、衡分开核算。明/晦每区每层为 1 单位，衡每区每层为明、晦各 1 单位（共 2 单位）。一对斜向相邻的 5×5 区域最多允许两台分影明晦炉同时连接；同相位最多 3 区串成一条链，更长的区段拆成多条 1～3 区链并取台数最小的拆法。按此口径，3 个 4 层明区或晦区各需 8 台，3 个 1 层衡区需 4 台；单侧明晦炉只有 1 片投影，不跨区复用。台数再受地区建筑上限截断；
-  - 文件内注明同一发射设备的总台数受地区上限约束，超出时产生 `EnvironmentShortfall`（不阻断其余产线）。
-  - 每台发射设备需执行对应维持配方（气体散布 6/min；明晦炉/分影炉 `run_forge_of_luminance` 6/min），维持配方台数进入 `recipe_machines` 与 BOM。
+- **气体环境维持**：气体环境配方的 `environment` 按 `safe_ceil(台数) × units` 得到环境单位需求，再按已解析的气体发射设备聚合：
+  - 气体散布机不同气种不能由同一台同时提供，按气种分别 `ceil(units / capacity)`；气体环境维持配方为 `RecipeKind::EnvironmentMaintenance { gas }`。
+  - 同一发射设备的总台数受地区上限约束，超出时产生 `EnvironmentShortfall`（不阻断其余产线）；维持配方台数进入 `recipe_machines` 与 BOM。
+- **阵列来源维持**：阵列配方使用独立的 `formation` 需求，按 `build_formation_lanes` 得到每相位阵列单位；按已解析的阵列来源设备（`FormationEmitterDef`）聚合：
+  - 明、晦、衡相位分开核算。明/晦每区每层为 1 单位，衡每区每层为明、晦各 1 单位（共 2 单位）。一对斜向相邻的 5×5 区域最多允许两台分影明晦炉同时连接；同相位最多 3 区串成一条链，更长的区段拆成多条 1～3 区链并取台数最小的拆法。按此口径，3 个 4 层明区或晦区各需 8 台，3 个 1 层衡区需 4 台；单侧明晦炉只有 1 片阵列区，不跨区复用。台数再受地区建筑上限截断；
+  - 阵列维持配方为 `RecipeKind::FormationMaintenance`（`run_forge_of_luminance` 6/min），维持配方台数进入 `recipe_machines` 与 BOM；阵列来源缺口记录为 `FormationShortfall`。
 - **阵列用量**：`RecipeWorkload` 是单一用量的统一表示：
   - `Equipment { exact_machines, actual_machines }`：实体设备理论台数与向上取整后的实际台数；
   - `Array { exact_cells, full_belts }`：阵列理论直穿格数、按推荐摆法每条完整带穿过 5 格折算的整带数。
-  - `build_formation_lanes` 按阵列建筑汇总：每个配方先按自身净产出/含返料的过带总流量合计 `exact_cells`；连续带数 = 含返料的带流量 / 30；按物品分别向上取整得到 `discrete_belts`；每片 `5×5` 阵列区可五条满带，`min_zones = ceil(discrete_belts / 5)`；投影片数 = `min_zones × environment.units`（规划推荐最优摆法，不代表底层仿真限制布局）。
+  - `build_formation_lanes` 按阵列建筑汇总：每个配方先按自身净产出/含返料的过带总流量合计 `exact_cells`；连续带数 = 含返料的带流量 / 30；按物品分别向上取整得到 `discrete_belts`；每片 `5×5` 阵列区可五条满带，`min_zones = ceil(discrete_belts / 5)`；阵列单位数 = `min_zones × formation.units`（规划推荐最优摆法，不代表底层仿真限制布局）。
   - `safe_ceil(x)` 使用 `1e-9` 容差，防止浮点误差把接近整数向上多取一整台/一整带。
 
 ---
@@ -96,10 +97,11 @@
 | `recipes: Vec<RecipeSummary>` | 每条活跃配方的净输入/净产出、用量、默认建筑、激活消耗 |
 | `items: Vec<ItemFlowSummary>` | 目标/中间产物/资源/副产的稳态总产出、内部消耗、净产出、自返料、所需物流条数 |
 | `bom: Vec<BuildingBomEntry>` | 按建筑类型汇总的理论台数合计、实际台数合计、额定功耗、地区上限与触顶标记 |
-| `formation_lanes: Vec<FormationLaneSummary>` | 明/晦/衡阵列的按物品过带明细、整带、最少阵列区与投影片数 |
+| `formation_lanes: Vec<FormationLaneSummary>` | 明/晦/衡阵列的按物品过带明细、整带、最少阵列区与阵列单位数（`formation_phase` 标明相位） |
 | `resources: Vec<ResourceUsage>` | 自然资源总量、地区限额、占比与超限 |
 | `byproducts: Vec<ByproductSurplus>` | 未被内部消纳的净副产物盈余 |
-| `environment: Vec<EnvironmentAllocation>` | 每个环境类别的发射设备台数、维持配方与消耗明细 |
+| `environment: Vec<EnvironmentAllocation>` | 每个气体环境类别的发射设备台数、维持配方与消耗明细 |
+| `formation_allocations: Vec<FormationAllocation>` | 每个阵列相位的来源设备台数、维持配方与消耗明细 |
 | `power: PowerSummary` | 规划设备总耗电、协议核心基础 200W、仍需外部补足的缺口 |
 | `warnings: Vec<PlanWarning>` | `info`/`warn` 文本告警 |
 
