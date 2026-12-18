@@ -24,8 +24,8 @@ mod tests;
 
 pub use buildings::{
     BuildingCategory, BuildingDef, BuildingId, BuildingMode, BuildingRange, BuildingRole,
-    ConduitFlow, LocalRect, LogisticsKind, MachineSlotLayout, PlacementLayer, PlacementScope,
-    PortDef, PortFlow, PortKind, PowerProfile, ProjectionKind, RangeEffect, RangeMatch, SlotCounts,
+    ConduitFlow, HeightRange, LocalRect, LogisticsKind, MachineSlotLayout, PlacementScope, PortDef,
+    PortFlow, PortKind, PowerProfile, ProjectionKind, RangeEffect, RangeMatch, SlotCounts,
     WarehouseRole,
 };
 pub use catalog::{CATALOG, Catalog};

@@ -24,6 +24,87 @@ describe('几何旋转', () => {
   });
 });
 
+describe('碰撞高度范围', () => {
+  const heightMap = new Map([
+    ['furnace', makeBuilding('furnace', { width: 2, height: 1 })],
+    [
+      'belt',
+      makeBuilding('belt', {
+        height_range: { min: 1, max: 1 },
+        role: { logistics: { channel: 'belt', kind: 'path' } },
+      }),
+    ],
+    [
+      'pipe',
+      makeBuilding('pipe', {
+        height_range: { min: 3, max: 3 },
+        role: { logistics: { channel: 'pipe', kind: 'path' } },
+      }),
+    ],
+    [
+      'pipe_admission',
+      makeBuilding('pipe_admission', {
+        height_range: { min: 3, max: 3 },
+        role: { logistics: { channel: 'pipe', kind: 'admission' } },
+      }),
+    ],
+    [
+      'pipe_splitter',
+      makeBuilding('pipe_splitter', {
+        height_range: { min: 1, max: 3 },
+        role: { logistics: { channel: 'pipe', kind: 'splitter' } },
+      }),
+    ],
+  ]);
+  const belt = { in: 'north' as const, out: 'south' as const, pts: [[2, 2] as [number, number]] };
+  const pipe = { in: 'west' as const, out: 'east' as const, pts: [[2, 2] as [number, number]] };
+
+  it('只占高度 3 的管道可以跨越只占高度 1 的传送带', () => {
+    const layout = resolveBaseLayout(
+      makeBase(6, 6),
+      { buildings: [], belts: [belt], pipes: [pipe] },
+      heightMap,
+    );
+    expect(layout.errorCells.has('2,2')).toBe(false);
+  });
+
+  it('管道与占高度 1~3 的生产设备冲突', () => {
+    const layout = resolveBaseLayout(
+      makeBase(6, 6),
+      {
+        buildings: [{ kind: 'furnace', pos: [2, 2] }],
+        pipes: [pipe],
+      },
+      heightMap,
+    );
+    expect(layout.errorCells.has('2,2')).toBe(true);
+  });
+
+  it('只占高度 3 的管道准入口可以跨越传送带', () => {
+    const layout = resolveBaseLayout(
+      makeBase(6, 6),
+      {
+        buildings: [{ kind: 'pipe_admission', pos: [2, 2] }],
+        belts: [belt],
+      },
+      heightMap,
+    );
+    expect(layout.errorCells.has('2,2')).toBe(false);
+  });
+
+  it('占高度 1~3 的带支架管道分流器与传送带冲突', () => {
+    const layout = resolveBaseLayout(
+      makeBase(6, 6),
+      {
+        buildings: [{ kind: 'pipe_splitter', pos: [2, 2] }],
+        belts: [belt],
+      },
+      heightMap,
+    );
+    expect(layout.errorCells.has('2,2')).toBe(true);
+  });
+});
+
 describe('路径展开', () => {
   it('直线路径按端点展开为连续格', () => {
     const cells = expandPathCells({ in: 'north', out: 'north', pts: [[3, 1], [3, 4]] });
@@ -121,7 +202,8 @@ describe('基地展开', () => {
         makeBuilding('pipe_splitter', {
           width: 1,
           height: 1,
-          layer: 'overhead_pipe',
+          height_range: { min: 1, max: 3 },
+          role: { logistics: { channel: 'pipe', kind: 'splitter' } },
         }),
       ],
     ]);

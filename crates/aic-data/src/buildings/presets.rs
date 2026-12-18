@@ -1,20 +1,9 @@
 //! 建筑静态表的编译期模式切片、常用原型与物理端口辅助构造器。
 
 use crate::buildings::{
-    BuildingMode, BuildingRole, MachineSlotLayout, PlacementLayer, PortDef, PortFlow, PortKind,
+    BuildingMode, BuildingRole, MachineSlotLayout, PortDef, PortFlow, PortKind,
 };
 use crate::common::Direction;
-
-/// 标准不可跨越地面建筑放置层。
-pub(crate) const LAYER_GROUND: PlacementLayer = PlacementLayer::Ground {
-    allows_pipe_overhead: false,
-};
-/// 允许高架管道从上方跨越的地面放置层。
-pub(crate) const LAYER_GROUND_PASSABLE: PlacementLayer = PlacementLayer::Ground {
-    allows_pipe_overhead: true,
-};
-/// 高架管道层。
-pub(crate) const LAYER_PIPE: PlacementLayer = PlacementLayer::OverheadPipe;
 
 /// 构造常规单通道生产机原型：单槽 50 堆栈，槽位布局按运行模式声明。
 pub(crate) const fn machine_role(slot_layouts: &'static [MachineSlotLayout]) -> BuildingRole {

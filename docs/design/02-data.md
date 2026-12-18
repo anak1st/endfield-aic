@@ -56,7 +56,7 @@
 | `modes` | 支持的 `BuildingMode` 列表（至少一项，首项为默认：`Normal` / `Solid` / `Liquid` / `Gas`） |
 | `width` × `height` | 物理底座占地；视觉外延不计入占用 |
 | `power: PowerProfile` | `Passive` / `SwitchablePassive` / `Consumer { demand_w }` / `Generator` / `BaseSupply { output_w }` |
-| `layer: PlacementLayer` | 地面层（并声明是否允许高架管道跨越）或高架管道层 |
+| `height_range: HeightRange` | 设备竖直方向的碰撞高度范围（闭区间）：只占高度 1、占据 1~3 或只占高度 3；同格高度范围有交集即碰撞。`is_pipe_layer` 由 `role` 的管道物流通道推导 |
 | `placement: PlacementScope` | `Base` / `Field` / `Both`；只记录在定义里，当前静态校验按基地网格边界执行 |
 | `role: BuildingRole` | 决定仿真行为原型 |
 | `ports` | 物理端口列表：本地坐标 `(x,y)`、外侧方向、传送带/管道、输入/激活输入/输出、可用模式、可选输出选品槽名 |

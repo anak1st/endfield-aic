@@ -250,14 +250,25 @@ impl BaseGrid {
             &mut error_cells,
         )?;
 
-        // 4. 标记高架管道层与不允许高架跨越的地面建筑之间的冲突格。
+        // 4. 标记高架管道层与地面占用的高度范围碰撞格：同格高度范围有交集即冲突。
         for y in 0..height {
             for x in 0..width {
                 let idx = cell_index(width, x, y);
-                if pipe[idx].is_some()
-                    && let Some(GroundCell::Building { kind, .. }) = ground[idx]
-                    && !CATALOG.building(kind).allows_pipe_overhead()
-                {
+                let Some(pipe_cell) = pipe[idx] else {
+                    continue;
+                };
+                let Some(ground_cell) = ground[idx] else {
+                    continue;
+                };
+                let pipe_def = match pipe_cell {
+                    PipeCell::Pipe { .. } => CATALOG.building(BuildingId::Pipe),
+                    PipeCell::Fitting { kind, .. } => CATALOG.building(kind),
+                };
+                let ground_def = match ground_cell {
+                    GroundCell::Belt { .. } => CATALOG.building(BuildingId::Belt),
+                    GroundCell::Building { kind, .. } => CATALOG.building(kind),
+                };
+                if pipe_def.collides_with(ground_def) {
                     error_cells.insert((x, y));
                 }
             }

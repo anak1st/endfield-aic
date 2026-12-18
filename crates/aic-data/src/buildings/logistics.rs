@@ -1,11 +1,10 @@
 use crate::buildings::PlacementScope;
 use crate::buildings::presets::{
-    LAYER_GROUND_PASSABLE, LAYER_PIPE, MODES_LIQUID_GAS, MODES_NORMAL, belt_in, belt_out, pipe_in,
-    pipe_out,
+    MODES_LIQUID_GAS, MODES_NORMAL, belt_in, belt_out, pipe_in, pipe_out,
 };
 use crate::buildings::{
-    BuildingCategory, BuildingDef, BuildingId, BuildingRole, LogisticsKind, PortDef, PortKind,
-    PowerProfile,
+    BuildingCategory, BuildingDef, BuildingId, BuildingRole, HeightRange, LogisticsKind, PortDef,
+    PortKind, PowerProfile,
 };
 use crate::common::{Direction, GameVersion};
 
@@ -80,7 +79,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         width: 1,
         height: 1,
         power: PowerProfile::Passive,
-        layer: LAYER_GROUND_PASSABLE,
+        height_range: HeightRange::GROUND,
         role: BuildingRole::Logistics {
             channel: PortKind::Belt,
             kind: LogisticsKind::Path,
@@ -98,7 +97,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         width: 1,
         height: 1,
         power: PowerProfile::Passive,
-        layer: LAYER_GROUND_PASSABLE,
+        height_range: HeightRange::GROUND,
         role: BuildingRole::Logistics {
             channel: PortKind::Belt,
             kind: LogisticsKind::Splitter,
@@ -116,7 +115,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         width: 1,
         height: 1,
         power: PowerProfile::Passive,
-        layer: LAYER_GROUND_PASSABLE,
+        height_range: HeightRange::GROUND,
         role: BuildingRole::Logistics {
             channel: PortKind::Belt,
             kind: LogisticsKind::Converger,
@@ -134,7 +133,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         width: 1,
         height: 1,
         power: PowerProfile::Passive,
-        layer: LAYER_GROUND_PASSABLE,
+        height_range: HeightRange::GROUND,
         role: BuildingRole::Logistics {
             channel: PortKind::Belt,
             kind: LogisticsKind::Connector,
@@ -152,7 +151,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         width: 1,
         height: 1,
         power: PowerProfile::Passive,
-        layer: LAYER_GROUND_PASSABLE,
+        height_range: HeightRange::GROUND,
         role: BuildingRole::Logistics {
             channel: PortKind::Belt,
             kind: LogisticsKind::Admission,
@@ -170,7 +169,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         width: 1,
         height: 1,
         power: PowerProfile::Passive,
-        layer: LAYER_PIPE,
+        height_range: HeightRange::SUSPENDED,
         role: BuildingRole::Logistics {
             channel: PortKind::Pipe,
             kind: LogisticsKind::Path,
@@ -188,7 +187,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         width: 1,
         height: 1,
         power: PowerProfile::Passive,
-        layer: LAYER_PIPE,
+        height_range: HeightRange::FULL,
         role: BuildingRole::Logistics {
             channel: PortKind::Pipe,
             kind: LogisticsKind::Splitter,
@@ -206,7 +205,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         width: 1,
         height: 1,
         power: PowerProfile::Passive,
-        layer: LAYER_PIPE,
+        height_range: HeightRange::FULL,
         role: BuildingRole::Logistics {
             channel: PortKind::Pipe,
             kind: LogisticsKind::Converger,
@@ -224,7 +223,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         width: 1,
         height: 1,
         power: PowerProfile::Passive,
-        layer: LAYER_PIPE,
+        height_range: HeightRange::FULL,
         role: BuildingRole::Logistics {
             channel: PortKind::Pipe,
             kind: LogisticsKind::Connector,
@@ -242,7 +241,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         width: 1,
         height: 1,
         power: PowerProfile::Passive,
-        layer: LAYER_PIPE,
+        height_range: HeightRange::SUSPENDED,
         role: BuildingRole::Logistics {
             channel: PortKind::Pipe,
             kind: LogisticsKind::Admission,

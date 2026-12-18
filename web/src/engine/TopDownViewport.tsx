@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CANVAS_PALETTE, cssHex } from '@/domain/palette';
 import type { CameraCommand } from '@/domain/types';
 import type { BaseViewportProps } from '@/engine/types';
+import { useDisplayPrefs } from '@/store/displayPrefs';
 import {
   type Camera,
   MAX_SCALE,
@@ -27,9 +28,16 @@ import {
   zoomCameraAt,
 } from './camera';
 import { buildHoverInfo, hitTestCandidates, hitTestCell } from './interaction';
-import { buildGroundBuildingsLayer, buildPortsLayer } from './layers/buildingLayer';
+import {
+  buildGroundBuildingLayers,
+  buildPortsLayer,
+} from './layers/buildingLayer';
 import { buildGridLayer, type GridLayerHandle } from './layers/gridLayer';
-import { buildBeltsLayer, buildPipesLayer } from './layers/logisticsLayer';
+import {
+  buildBeltsLayer,
+  buildPipeDevicesLayers,
+  buildPipePathsLayer,
+} from './layers/logisticsLayer';
 import { buildOverlayLayer, drawHoverCell } from './layers/overlayLayer';
 import { CELL_SIZE } from './layers/primitives';
 import { createSimItemsLayer } from './layers/simItemsLayer';
@@ -56,20 +64,36 @@ function prefersReducedMotion(): boolean {
   );
 }
 
+/** 参与静态重建的图层根容器集合。 */
+interface StaticLayerRoots {
+  staticRoot: Container;
+  passThroughRoot: Container;
+  pipeRoot: Container;
+  devicesRoot: Container;
+  portsRoot: Container;
+}
+
 /**
- * 按当前 props 重建底图、地面建筑、物品之后的高架管道与端口诊断层，并返回动态网格控制句柄。
+ * 按当前 props 重建底图、地面设备、管道、其余设备与端口诊断层，并返回动态网格控制句柄。
  *
- * 挂载顺序固定为：地面/传送带（staticRoot）→ 在途物品（simItemsLayer）→ 高架管道（pipeRoot）
- * → 端口诊断（portsRoot）→ 选中与悬停覆盖层，因此物品夹在传送带与管道之间。
+ * 挂载顺序固定为：网格/覆盖域/传送带 → 在途物品 → 只占高度 1、可被管道跨越的地面设备 →
+ * 高架管道与悬空管道设备（管道准入口）→ 其余设备（含带支架的管道物流件）→ 设备状态微灯 →
+ * 端口诊断 → 选中与悬停覆盖层。
  */
 function populateStaticLayers(
-  staticRoot: Container,
-  pipeRoot: Container,
-  portsRoot: Container,
+  roots: StaticLayerRoots,
   props: BaseViewportProps,
   currentScale: number,
 ): GridLayerHandle {
-  for (const root of [staticRoot, pipeRoot, portsRoot]) {
+  const { staticRoot, passThroughRoot, pipeRoot, devicesRoot, portsRoot } =
+    roots;
+  for (const root of [
+    staticRoot,
+    passThroughRoot,
+    pipeRoot,
+    devicesRoot,
+    portsRoot,
+  ]) {
     root.removeChildren().forEach((c) => c.destroy({ children: true }));
   }
   const { layout, topology, layers } = props;
@@ -88,12 +112,15 @@ function populateStaticLayers(
   }
   if (layers.ground) {
     staticRoot.addChild(buildBeltsLayer(layout, layers.pipeFocus));
-    staticRoot.addChild(
-      buildGroundBuildingsLayer(layout, layers.pipeFocus),
-    );
+    const groundLayers = buildGroundBuildingLayers(layout, layers.pipeFocus);
+    passThroughRoot.addChild(groundLayers.passThrough);
+    devicesRoot.addChild(groundLayers.blocking);
   }
   if (layers.pipe) {
-    pipeRoot.addChild(buildPipesLayer(layout, layers.pipeFocus));
+    pipeRoot.addChild(buildPipePathsLayer(layout, layers.pipeFocus));
+    const pipeDevices = buildPipeDevicesLayers(layout, layers.pipeFocus);
+    pipeRoot.addChild(pipeDevices.sameLevel);
+    devicesRoot.addChild(pipeDevices.abovePipe);
   }
   if (layers.ports) {
     portsRoot.addChild(buildPortsLayer(layout, topology, layers));
@@ -131,7 +158,9 @@ export function TopDownViewport(props: BaseViewportProps) {
   const worldRef = useRef<Container | null>(null);
   const rotatorRef = useRef<Container | null>(null);
   const staticRootRef = useRef<Container | null>(null);
+  const passThroughRootRef = useRef<Container | null>(null);
   const pipeRootRef = useRef<Container | null>(null);
+  const devicesRootRef = useRef<Container | null>(null);
   const portsRootRef = useRef<Container | null>(null);
   const gridHandleRef = useRef<GridLayerHandle | null>(null);
   const overlayRootRef = useRef<Container | null>(null);
@@ -163,10 +192,15 @@ export function TopDownViewport(props: BaseViewportProps) {
 
   /** 刷新文字集合：静态图层重建后调用。 */
   const refreshUprightTexts = () => {
-    const staticRoot = staticRootRef.current;
-    if (!staticRoot) return;
+    if (!staticRootRef.current) return;
     const texts: Text[] = [];
-    collectTexts(staticRoot, texts);
+    for (const root of [
+      staticRootRef.current,
+      passThroughRootRef.current,
+      devicesRootRef.current,
+    ]) {
+      if (root) collectTexts(root, texts);
+    }
     uprightTextsRef.current = texts;
     const rotator = rotatorRef.current;
     if (rotator) {
@@ -445,6 +479,19 @@ export function TopDownViewport(props: BaseViewportProps) {
       propsRef.current.onZoomChange?.(Math.round(nextScale * 100));
     };
 
+    // 系统减少动效偏好生效时，在途物品回到按帧离散显示；偏好变化后下一帧即切换
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let reduceMotion = motionQuery.matches;
+    const onMotionPreferenceChange = (event: MediaQueryListEvent) => {
+      reduceMotion = event.matches;
+    };
+    motionQuery.addEventListener('change', onMotionPreferenceChange);
+
+    // 设置页调整渲染帧率上限后立即作用到当前画布，无需重建 Pixi 应用
+    const unsubscribeDisplayPrefs = useDisplayPrefs.subscribe((state) => {
+      if (appRef.current) appRef.current.ticker.maxFPS = state.renderFps;
+    });
+
     const resizeObserver = new ResizeObserver(() => {
       const currentApp = appRef.current;
       if (!currentApp || host.clientWidth <= 0 || host.clientHeight <= 0) return;
@@ -490,11 +537,14 @@ export function TopDownViewport(props: BaseViewportProps) {
       host.innerHTML = '';
       host.appendChild(app.canvas);
       appRef.current = app;
+      app.ticker.maxFPS = useDisplayPrefs.getState().renderFps;
 
       const world = new Container();
       const rotator = new Container();
       const staticRoot = new Container();
+      const passThroughRoot = new Container();
       const pipeRoot = new Container();
+      const devicesRoot = new Container();
       const portsRoot = new Container();
       const overlayRoot = new Container();
       const hoverGraphics = new Graphics();
@@ -502,7 +552,10 @@ export function TopDownViewport(props: BaseViewportProps) {
       rotator.addChild(
         staticRoot,
         simItemsLayer.container,
+        passThroughRoot,
         pipeRoot,
+        devicesRoot,
+        simItemsLayer.statusContainer,
         portsRoot,
         overlayRoot,
         hoverGraphics,
@@ -513,7 +566,9 @@ export function TopDownViewport(props: BaseViewportProps) {
       worldRef.current = world;
       rotatorRef.current = rotator;
       staticRootRef.current = staticRoot;
+      passThroughRootRef.current = passThroughRoot;
       pipeRootRef.current = pipeRoot;
+      devicesRootRef.current = devicesRoot;
       portsRootRef.current = portsRoot;
       overlayRootRef.current = overlayRoot;
       hoverGraphicsRef.current = hoverGraphics;
@@ -531,6 +586,8 @@ export function TopDownViewport(props: BaseViewportProps) {
           p.layers,
           cameraRef.current?.scale ?? world.scale.x,
           rotator.rotation,
+          now,
+          !reduceMotion,
         );
       });
 
@@ -544,9 +601,7 @@ export function TopDownViewport(props: BaseViewportProps) {
       resizeObserver.observe(host);
 
       gridHandleRef.current = populateStaticLayers(
-        staticRoot,
-        pipeRoot,
-        portsRoot,
+        { staticRoot, passThroughRoot, pipeRoot, devicesRoot, portsRoot },
         propsRef.current,
         world.scale.x,
       );
@@ -579,6 +634,8 @@ export function TopDownViewport(props: BaseViewportProps) {
       disposed = true;
       tween.cancel();
       cameraTween.cancel();
+      motionQuery.removeEventListener('change', onMotionPreferenceChange);
+      unsubscribeDisplayPrefs();
       resizeObserver.disconnect();
       if (resizeFitTimerRef.current !== null) {
         window.clearTimeout(resizeFitTimerRef.current);
@@ -598,7 +655,9 @@ export function TopDownViewport(props: BaseViewportProps) {
       worldRef.current = null;
       rotatorRef.current = null;
       staticRootRef.current = null;
+      passThroughRootRef.current = null;
       pipeRootRef.current = null;
+      devicesRootRef.current = null;
       portsRootRef.current = null;
       gridHandleRef.current = null;
       overlayRootRef.current = null;
@@ -613,14 +672,23 @@ export function TopDownViewport(props: BaseViewportProps) {
   // 2. 场景或图层开关变更时重绘静态图层与管道 / 端口层
   useEffect(() => {
     const staticRoot = staticRootRef.current;
+    const passThroughRoot = passThroughRootRef.current;
     const pipeRoot = pipeRootRef.current;
+    const devicesRoot = devicesRootRef.current;
     const portsRoot = portsRootRef.current;
     const world = worldRef.current;
-    if (!staticRoot || !pipeRoot || !portsRoot || !world) return;
+    if (
+      !staticRoot ||
+      !passThroughRoot ||
+      !pipeRoot ||
+      !devicesRoot ||
+      !portsRoot ||
+      !world
+    ) {
+      return;
+    }
     gridHandleRef.current = populateStaticLayers(
-      staticRoot,
-      pipeRoot,
-      portsRoot,
+      { staticRoot, passThroughRoot, pipeRoot, devicesRoot, portsRoot },
       propsRef.current,
       world.scale.x,
     );

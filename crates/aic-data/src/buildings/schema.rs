@@ -166,33 +166,30 @@ impl PowerProfile {
     }
 }
 
-/// 建筑所处的双层网格放置层与高架管道跨越权限。
+/// 设备竖直方向占据的碰撞高度范围（闭区间，含上下界）。
+///
+/// 同一格内两个设备的高度范围有交集即碰撞。管道只占据高度 3，因此可以从只占据
+/// 高度 1 的传送带、仓储存取线等设备上方穿过，但会与占据 1~3 的生产设备或
+/// 带支架的管道功能件冲突。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum PlacementLayer {
-    /// 地面层建筑，显式声明是否允许高架管道从上方跨越。
-    Ground {
-        /// 是否允许高架管道或管道功能件从该建筑正上方跨越。
-        allows_pipe_overhead: bool,
-    },
-    /// 高架管道层组件（管道及管道分流/汇流/桥接/准入）。
-    OverheadPipe,
+pub struct HeightRange {
+    /// 最低占据高度。
+    pub min: u8,
+    /// 最高占据高度。
+    pub max: u8,
 }
 
-impl PlacementLayer {
-    /// 是否位于高架管道层。
-    pub const fn is_pipe_layer(self) -> bool {
-        matches!(self, Self::OverheadPipe)
-    }
+impl HeightRange {
+    /// 贴地设备：只占据高度 1（传送带、仓储存取线等可被管道跨越的设备）。
+    pub const GROUND: Self = Self { min: 1, max: 1 };
+    /// 落地全高设备：占据高度 1 到 3（生产设备、带支架的管道功能件等）。
+    pub const FULL: Self = Self { min: 1, max: 3 };
+    /// 悬空设备：只占据高度 3（管道与管道准入口）。
+    pub const SUSPENDED: Self = Self { min: 3, max: 3 };
 
-    /// 地面层是否允许高架管道跨越。
-    pub const fn allows_pipe_overhead(self) -> bool {
-        matches!(
-            self,
-            Self::Ground {
-                allows_pipe_overhead: true
-            }
-        )
+    /// 两个高度范围是否有交集（同一格内即碰撞）。
+    pub const fn overlaps(self, other: Self) -> bool {
+        self.min <= other.max && other.min <= self.max
     }
 }
 
@@ -436,8 +433,8 @@ pub struct BuildingDef {
     pub height: u8,
     /// 电力与手动开关特性。
     pub power: PowerProfile,
-    /// 放置网格层与高架管道跨越权限。
-    pub layer: PlacementLayer,
+    /// 设备竖直方向占据的碰撞高度范围。
+    pub height_range: HeightRange,
     /// 可摆放范围（基地内 / 野外 / 两者皆可）。
     pub placement: PlacementScope,
     /// 建筑核心功能原型。
@@ -480,14 +477,20 @@ impl BuildingDef {
         self.power.can_disable()
     }
 
-    /// 是否位于高架管道层。
+    /// 是否属于高架管道层的管道物流设备（管道及管道功能件）。
     pub const fn is_pipe_layer(&self) -> bool {
-        self.layer.is_pipe_layer()
+        matches!(
+            self.role,
+            BuildingRole::Logistics {
+                channel: PortKind::Pipe,
+                ..
+            }
+        )
     }
 
-    /// 是否允许高架管道从上方跨越。
-    pub const fn allows_pipe_overhead(&self) -> bool {
-        self.layer.allows_pipe_overhead()
+    /// 两台设备同格时是否碰撞：高度范围有交集即冲突。
+    pub const fn collides_with(&self, other: &Self) -> bool {
+        self.height_range.overlaps(other.height_range)
     }
 
     /// 若为仓库存取建筑，返回其具体角色。

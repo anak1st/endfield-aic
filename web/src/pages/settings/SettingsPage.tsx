@@ -10,8 +10,13 @@ import { BUILDINGS, ITEMS, RECIPES, REGIONS } from '@/domain/catalogData';
 import type { BundledDataStatus } from '@/domain/types';
 import { usePageBack } from '@/shell/usePageBack';
 import { useBlueprintStore } from '@/store/blueprintStore';
+import {
+  RENDER_FPS_OPTIONS,
+  useDisplayPrefs,
+} from '@/store/displayPrefs';
 import { Badge } from '@/ui/Badge';
 import { Button } from '@/ui/Button';
+import { ControlGroup } from '@/ui/ControlGroup';
 import { KVGrid, type KVEntry } from '@/ui/KVGrid';
 import { PageHeader } from '@/ui/PageHeader';
 import { ScrollArea } from '@/ui/ScrollArea';
@@ -31,6 +36,8 @@ export function SettingsPage() {
   const loadBlueprints = useBlueprintStore((s) => s.loadBlueprints);
   const loading = useBlueprintStore((s) => s.listLoading);
   const listError = useBlueprintStore((s) => s.listError);
+  const renderFps = useDisplayPrefs((s) => s.renderFps);
+  const setRenderFps = useDisplayPrefs((s) => s.setRenderFps);
 
   const [reloadState, setReloadState] = useState<
     { status: 'idle' } | { status: 'ok'; at: string } | { status: 'err' }
@@ -103,6 +110,33 @@ export function SettingsPage() {
 
       <ScrollArea className="flex-1">
         <div className="mx-auto max-w-2xl space-y-4 p-6">
+          <section className="border border-border bg-card p-5">
+            <h2 className="text-sm font-semibold text-foreground">
+              画布渲染
+            </h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              限制实时画布的重绘帧率，仅影响画面动画，不改变 2Hz
+              仿真节奏；实际帧率还受显示器刷新率限制。偏好保存在本机，不进入存档。
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <span className="text-xs text-foreground">渲染帧率</span>
+              <ControlGroup aria-label="渲染帧率" role="group">
+                {RENDER_FPS_OPTIONS.map((option) => (
+                  <Button
+                    key={option}
+                    size="sm"
+                    variant={renderFps === option ? 'signal' : 'outline'}
+                    aria-pressed={renderFps === option}
+                    className="font-mono"
+                    onClick={() => setRenderFps(option)}
+                  >
+                    {option} FPS
+                  </Button>
+                ))}
+              </ControlGroup>
+            </div>
+          </section>
+
           <section className="border border-border bg-card p-5">
             <h2 className="text-sm font-semibold text-foreground">
               本地数据与内置资源

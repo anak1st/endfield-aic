@@ -22,7 +22,7 @@ export function makeBuilding(
     width: 1,
     height: 1,
     power: 'passive',
-    layer: { ground: { allows_pipe_overhead: false } },
+    height_range: { min: 1, max: 3 },
     placement: 'base',
     role: 'infrastructure',
     ports: [],

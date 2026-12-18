@@ -1,12 +1,12 @@
 use crate::buildings::PlacementScope;
 use crate::buildings::presets::{
-    LAYER_GROUND, MODES_GAS, MODES_LIQUID, MODES_LIQUID_GAS, MODES_NORMAL, MODES_NORMAL_LIQUID,
-    MODES_SOLID_GAS, belt_in, belt_out, belt_out_slotted, machine_role, pipe_activate, pipe_in,
-    pipe_in_mode, pipe_out, pipe_out_mode, pipe_out_slotted,
+    MODES_GAS, MODES_LIQUID, MODES_LIQUID_GAS, MODES_NORMAL, MODES_NORMAL_LIQUID, MODES_SOLID_GAS,
+    belt_in, belt_out, belt_out_slotted, machine_role, pipe_activate, pipe_in, pipe_in_mode,
+    pipe_out, pipe_out_mode, pipe_out_slotted,
 };
 use crate::buildings::{
-    BuildingCategory, BuildingDef, BuildingId, BuildingMode, BuildingRole, MachineSlotLayout,
-    PortDef, PortFlow, PortKind, PowerProfile,
+    BuildingCategory, BuildingDef, BuildingId, BuildingMode, BuildingRole, HeightRange,
+    MachineSlotLayout, PortDef, PortFlow, PortKind, PowerProfile,
 };
 use crate::common::{Direction, GameVersion};
 
@@ -198,7 +198,7 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         width: 6,
         height: 4,
         power: PowerProfile::Consumer { demand_w: 10 },
-        layer: LAYER_GROUND,
+        height_range: HeightRange::FULL,
         role: machine_role(&[MachineSlotLayout::new(BuildingMode::Normal, 2, 0, 1, 0)]),
         placement: PlacementScope::Base,
         ports: PORTS_6X4_BELT_IO,
@@ -213,7 +213,7 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         width: 6,
         height: 4,
         power: PowerProfile::Consumer { demand_w: 20 },
-        layer: LAYER_GROUND,
+        height_range: HeightRange::FULL,
         role: machine_role(&[
             MachineSlotLayout::new(BuildingMode::Normal, 2, 0, 1, 0),
             MachineSlotLayout::new(BuildingMode::Liquid, 1, 1, 1, 0),
@@ -231,7 +231,7 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         width: 6,
         height: 4,
         power: PowerProfile::Consumer { demand_w: 20 },
-        layer: LAYER_GROUND,
+        height_range: HeightRange::FULL,
         role: machine_role(&[MachineSlotLayout::new(BuildingMode::Normal, 2, 0, 1, 0)]),
         placement: PlacementScope::Base,
         ports: PORTS_6X4_BELT_IO,
@@ -246,7 +246,7 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         width: 6,
         height: 4,
         power: PowerProfile::Consumer { demand_w: 50 },
-        layer: LAYER_GROUND,
+        height_range: HeightRange::FULL,
         role: machine_role(&[MachineSlotLayout::new(BuildingMode::Normal, 2, 0, 1, 0)]),
         placement: PlacementScope::Base,
         ports: PORTS_6X4_BELT_IO,
@@ -261,7 +261,7 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         width: 6,
         height: 4,
         power: PowerProfile::Consumer { demand_w: 20 },
-        layer: LAYER_GROUND,
+        height_range: HeightRange::FULL,
         role: machine_role(&[MachineSlotLayout::new(BuildingMode::Normal, 1, 0, 1, 1)]),
         placement: PlacementScope::Base,
         ports: PORTS_6X4_DISMANTLING,
@@ -276,7 +276,7 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         width: 5,
         height: 5,
         power: PowerProfile::Consumer { demand_w: 50 },
-        layer: LAYER_GROUND,
+        height_range: HeightRange::FULL,
         role: BuildingRole::Reactor {
             slot_cap: 50,
             shared_slots: 5,
@@ -295,7 +295,7 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         width: 5,
         height: 5,
         power: PowerProfile::Consumer { demand_w: 50 },
-        layer: LAYER_GROUND,
+        height_range: HeightRange::FULL,
         role: machine_role(&[MachineSlotLayout::new(BuildingMode::Liquid, 1, 1, 1, 0)]),
         placement: PlacementScope::Base,
         ports: PORTS_5X5_FORGE,
@@ -310,7 +310,7 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         width: 6,
         height: 5,
         power: PowerProfile::Consumer { demand_w: 100 },
-        layer: LAYER_GROUND,
+        height_range: HeightRange::FULL,
         role: BuildingRole::Reactor {
             slot_cap: 50,
             shared_slots: 8,
@@ -329,7 +329,7 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         width: 5,
         height: 5,
         power: PowerProfile::Consumer { demand_w: 50 },
-        layer: LAYER_GROUND,
+        height_range: HeightRange::FULL,
         role: machine_role(&[
             MachineSlotLayout::new(BuildingMode::Liquid, 0, 1, 0, 2),
             MachineSlotLayout::new(BuildingMode::Gas, 1, 1, 0, 1),
@@ -347,7 +347,7 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         width: 5,
         height: 5,
         power: PowerProfile::Consumer { demand_w: 50 },
-        layer: LAYER_GROUND,
+        height_range: HeightRange::FULL,
         role: machine_role(&[
             MachineSlotLayout::new(BuildingMode::Solid, 0, 1, 1, 0),
             MachineSlotLayout::new(BuildingMode::Gas, 1, 0, 0, 1),
@@ -365,7 +365,7 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         width: 5,
         height: 5,
         power: PowerProfile::Consumer { demand_w: 50 },
-        layer: LAYER_GROUND,
+        height_range: HeightRange::FULL,
         role: machine_role(&[MachineSlotLayout::new(BuildingMode::Gas, 0, 2, 0, 2)]),
         placement: PlacementScope::Base,
         ports: PORTS_5X5_GAS_IO,
@@ -380,7 +380,7 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         width: 5,
         height: 5,
         power: PowerProfile::Consumer { demand_w: 50 },
-        layer: LAYER_GROUND,
+        height_range: HeightRange::FULL,
         role: machine_role(&[
             MachineSlotLayout::new(BuildingMode::Liquid, 0, 1, 0, 1),
             MachineSlotLayout::new(BuildingMode::Gas, 0, 1, 0, 1),
@@ -398,7 +398,7 @@ pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
         width: 5,
         height: 5,
         power: PowerProfile::Consumer { demand_w: 50 },
-        layer: LAYER_GROUND,
+        height_range: HeightRange::FULL,
         role: machine_role(&[MachineSlotLayout::new(BuildingMode::Normal, 2, 0, 1, 0)]),
         placement: PlacementScope::Base,
         ports: PORTS_5X5_BELT_IO,

@@ -15,6 +15,10 @@ import type { Direction, PortKind } from '@/domain/types';
 /** 单网格逻辑像素尺寸（缩放由外层 worldContainer 统一控制）。 */
 export const CELL_SIZE = 32;
 
+/** 传送带 / 管道中心线的转弯圆角半径（像素），在途物品轨迹沿用同一半径。 */
+export const BELT_CORNER_RADIUS = 6;
+export const PIPE_CORNER_RADIUS = 9;
+
 const HALF = CELL_SIZE / 2;
 /** 管道专注时的带面与箭头：直接混成不透明的浅色，避免多层半透明叠加。 */
 const BELT_FOCUS_SURFACE = mixColorWithWhite(CANVAS_PALETTE.beltBase, 0.86);
@@ -180,7 +184,7 @@ export function drawPathSegment(
 
   const isPipe = channel === 'pipe';
   const pts = buildPathPoints(seg);
-  const cornerRadius = isPipe ? 9 : 6;
+  const cornerRadius = isPipe ? PIPE_CORNER_RADIUS : BELT_CORNER_RADIUS;
 
   if (isPipe) {
     // 静态空管态：极轻悬浮投影 → 极淡冰蓝透明外管壁 → 通透管腔 → 顶部细白镜面反光丝
@@ -343,7 +347,7 @@ export function drawPathHighlight(
 
   const isPipe = channel === 'pipe';
   const pts = buildPathPoints(seg);
-  const cornerRadius = isPipe ? 9 : 6;
+  const cornerRadius = isPipe ? PIPE_CORNER_RADIUS : BELT_CORNER_RADIUS;
 
   if (mode === 'selected') {
     // 1. 外圈柔和信号黄光晕（托出路径边界但不遮盖下方带面）

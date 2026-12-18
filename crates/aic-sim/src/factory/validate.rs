@@ -255,25 +255,33 @@ pub fn factory_validate(
         &mut issues,
     )?;
 
-    // 4. 校验高架管道层组件是否非法跨越了不允许高架通过的地面建筑。
+    // 4. 校验高架管道层与地面占用的高度范围：同格高度范围有交集即碰撞。
     for (&cell, &(pkind, _)) in &pipe_grid {
-        if let Some(&(gkind, gpos)) = ground_grid.get(&cell)
-            && !CATALOG.building(gkind).allows_pipe_overhead()
-        {
-            issues.error(
-                IssueCode::Overlap,
-                &[[cell.0, cell.1]],
-                format!(
-                    "高架管道层 ({},{}) 的 {} 与地面建筑 {}({},{}) 冲突",
-                    cell.0,
-                    cell.1,
-                    CATALOG.building(pkind).name,
-                    CATALOG.building(gkind).name,
-                    gpos[0],
-                    gpos[1]
-                ),
-            );
+        let Some(&(gkind, gpos)) = ground_grid.get(&cell) else {
+            continue;
+        };
+        let pipe_def = CATALOG.building(pkind);
+        let ground_def = CATALOG.building(gkind);
+        if !pipe_def.collides_with(ground_def) {
+            continue;
         }
+        issues.error(
+            IssueCode::Overlap,
+            &[[cell.0, cell.1]],
+            format!(
+                "({},{}) 的 {} 与 {}({},{}) 高度范围重叠（{}~{} / {}~{}）",
+                cell.0,
+                cell.1,
+                pipe_def.name,
+                ground_def.name,
+                gpos[0],
+                gpos[1],
+                pipe_def.height_range.min,
+                pipe_def.height_range.max,
+                ground_def.height_range.min,
+                ground_def.height_range.max
+            ),
+        );
     }
 
     // 5. 校验投影区之间完全重合或分离，且投影区只能覆盖传送带格。

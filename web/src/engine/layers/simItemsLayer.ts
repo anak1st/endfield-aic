@@ -1,6 +1,11 @@
 /**
- * 2Hz 实时仿真动态渲染层（传送带 / 管道在途物品与设备异常状态微灯）。
+ * 2Hz 实时仿真的在途物品与设备异常状态渲染层。
  *
+ * 在途物品的显示整体延后一个移动周期：冷却为整周期时位于上一格锚点，冷却为 0 时停在
+ * 当前格锚点（直行格即格心）。物品沿中心线行进，转弯格沿圆角转向、整个物品（底托与图标）
+ * 朝向跟随切线旋转；
+ * 首格从上游设备中心滑出，末格离开后再走完一段离场尾段滑入下游设备中心。
+ * 暂停时冻结、倍速时按倍率加快。
  * 传送带物品按缩放 LOD 显示：
  * - 物品底托是切掉四角的小八边形，外沿为黑色与物品基础色叠加的描边；
  * - 近景（缩放 >= 80%）：官方物品图标叠在八边形底托上；
@@ -14,17 +19,37 @@
 import { Assets, Container, Graphics, Sprite, type Texture } from 'pixi.js';
 import { itemIconUrl } from '@/domain/catalog';
 import { ITEM_MAP } from '@/domain/catalogData';
-import type { ResolvedBaseLayout } from '@/domain/geometry';
+import {
+  directionDelta,
+  oppositeDirection,
+  type ResolvedBaseLayout,
+} from '@/domain/geometry';
 import {
   averageSampledColor,
   mixColorWithBlack,
   mixColorWithWhite,
 } from '@/domain/itemColor';
-import { itemExcludedCells } from '@/domain/itemDisplay';
+import {
+  itemCellFlows,
+  itemExcludedCells,
+} from '@/domain/itemDisplay';
 import { CANVAS_PALETTE } from '@/domain/palette';
-import { simFrameBuffer } from '@/domain/simBuffer';
+import { sampleSimElapsedTicks, simFrameBuffer } from '@/domain/simBuffer';
+import {
+  buildItemCellTrack,
+  channelMovePeriodTicks,
+  itemCellPhase,
+  sampleDepartingCellPose,
+  sampleLaggedCellPose,
+  type ItemCellTrack,
+} from '@/domain/simMotion';
 import type { ItemCategory, LayerVisibility } from '@/domain/types';
-import { CELL_SIZE } from '@/engine/layers/primitives';
+import type { CellItemFrame } from '@/domain/gameTypes';
+import {
+  BELT_CORNER_RADIUS,
+  CELL_SIZE,
+  PIPE_CORNER_RADIUS,
+} from '@/engine/layers/primitives';
 
 /** 切换到官方物品图标显示的最小相机缩放比例。 */
 export const ICON_LOD_MIN_SCALE = 0.8;
@@ -36,6 +61,9 @@ const ITEM_BORDER_WIDTH = 0.8;
 const ITEM_CORNER_CUT = 1.8;
 /** 管道专注时传送带物品的透明度。 */
 const BELT_ITEM_FOCUS_ALPHA = 0.14;
+/** 管道在途流点的半径与描边宽度。 */
+const PIPE_DOT_RADIUS = 3.4;
+const PIPE_DOT_BORDER = 0.9;
 
 /** 近景底色与描边的混合比例：各 50% 白 / 黑 + 50% 基础色。 */
 const ITEM_SURFACE_WHITE_RATIO = 0.5;
@@ -198,16 +226,64 @@ function drawItemTile(
     });
 }
 
+/** 绘制一个在途物品外观所需的字段。 */
+interface ItemAppearance {
+  itemId: string;
+  channel: 'belt' | 'pipe';
+  /** 传送带物品在管道专注时的透明度。 */
+  alpha: number;
+}
+
+/** 单条在途物品在本帧的绘制数据。 */
+interface RenderItem extends ItemAppearance {
+  cooldown: number;
+  /** 当前格中心坐标。 */
+  centerX: number;
+  centerY: number;
+  /** 当前格中心线轨迹；找不到路径方向的异常帧为 `null`，退回格心显示。 */
+  track: ItemCellTrack | null;
+  /** 上一格中心线轨迹；显示延后一拍时走它的后半段。 */
+  previousTrack: ItemCellTrack | null;
+  /** 离开路径末格后的虚拟下一格轨迹；仅路径末格有值。 */
+  nextTrack: ItemCellTrack | null;
+  /** 是否位于路径末格（离开后需要一段离场尾段）。 */
+  atPathEnd: boolean;
+  /** `通道:x,y` 键，用于判断下一帧是否仍停在同一格。 */
+  cellKey: string;
+  /** 单格移动周期（拍）。 */
+  periodTicks: number;
+}
+
+/** 已离开路径末格、仍在走完延后一拍尾段的物品。 */
+interface DepartingItem extends ItemAppearance {
+  track: ItemCellTrack;
+  nextTrack: ItemCellTrack;
+  periodTicks: number;
+  /** 首次发现其离开时的帧拍号。 */
+  startTick: number;
+}
+
+/** 在途物品渲染节点：底托与图标共用一个可移动、可整体旋转的容器。 */
+interface ItemNode {
+  root: Container;
+  tile: Graphics;
+  icon: Sprite;
+}
+
 export interface SimItemsLayerHandle {
-  /** 挂载到画布 `rotator` 的动态渲染容器。 */
+  /** 挂载到画布 `rotator` 的在途物品容器（位于传送带之上、地面设备之下）。 */
   container: Container;
-  /** 每渲染帧调用；按帧版本、采样 / 纹理版本、缩放和图层可见性增量重绘。 */
+  /** 挂载到设备层之上的状态微灯容器。 */
+  statusContainer: Container;
+  /** 每渲染帧调用；按帧版本、纹理版本、缩放与图层可见性增量重绘，并按冷却插值物品位置。 */
   sync: (
     enabled: boolean,
     layout: ResolvedBaseLayout,
     layers: LayerVisibility,
     cameraScale: number,
     rotatorRad: number,
+    nowMs: number,
+    animate: boolean,
   ) => void;
   /** 销毁图层与内部对象池。 */
   destroy: () => void;
@@ -216,13 +292,15 @@ export interface SimItemsLayerHandle {
 /** 创建 2Hz 实时在途物品与设备状态微灯渲染层。 */
 export function createSimItemsLayer(): SimItemsLayerHandle {
   const container = new Container();
-  const baseGraphics = new Graphics();
-  const spriteContainer = new Container();
+  const itemContainer = new Container();
+  container.addChild(itemContainer);
+  const statusContainer = new Container();
   const statusGraphics = new Graphics();
-  container.addChild(baseGraphics, spriteContainer, statusGraphics);
+  statusContainer.addChild(statusGraphics);
 
-  const spritePool: Sprite[] = [];
-  let activeSprites = 0;
+  const nodes: ItemNode[] = [];
+  let renderItems: RenderItem[] = [];
+  let departingItems: DepartingItem[] = [];
 
   let lastEnabled = false;
   let lastVersion = -1;
@@ -234,30 +312,231 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
   let lastPipeFocus = false;
   let lastRegion = '';
   let lastZone = '';
+  let lastLayout: ResolvedBaseLayout | null = null;
   let lastRotatorRad = 0;
+  let lastElapsedTicks = Number.NaN;
+  let lastTick = 0;
 
-  const hideAllSprites = () => {
-    for (let i = 0; i < activeSprites; i += 1) {
-      spritePool[i].visible = false;
-    }
-    activeSprites = 0;
+  const createItemNode = (): ItemNode => {
+    const root = new Container();
+    const tile = new Graphics();
+    const icon = new Sprite();
+    icon.anchor.set(0.5);
+    icon.width = ITEM_ICON_SIZE;
+    icon.height = ITEM_ICON_SIZE;
+    icon.visible = false;
+    root.addChild(tile, icon);
+    itemContainer.addChild(root);
+    return { root, tile, icon };
   };
 
-  const obtainSprite = (): Sprite => {
-    if (activeSprites < spritePool.length) {
-      const sp = spritePool[activeSprites];
-      activeSprites += 1;
-      sp.visible = true;
-      return sp;
+  const drawItemAppearance = (
+    node: ItemNode,
+    item: ItemAppearance,
+    useIcons: boolean,
+  ): void => {
+    node.tile.clear();
+    node.icon.visible = false;
+
+    if (item.channel === 'pipe') {
+      const dotColor = resolveItemDotColor(item.itemId);
+      node.tile
+        .circle(0, 0, PIPE_DOT_RADIUS)
+        .fill({ color: dotColor, alpha: 0.9 })
+        .stroke({ width: PIPE_DOT_BORDER, color: 0xffffff, alpha: 0.9 });
+      return;
     }
-    const sp = new Sprite();
-    sp.anchor.set(0.5);
-    sp.width = ITEM_ICON_SIZE;
-    sp.height = ITEM_ICON_SIZE;
-    spritePool.push(sp);
-    spriteContainer.addChild(sp);
-    activeSprites += 1;
-    return sp;
+
+    const tile = itemTileColors(item.itemId);
+    const texture = useIcons ? acquireItemTexture(item.itemId) : null;
+    drawItemTile(
+      node.tile,
+      0,
+      0,
+      texture ? tile.nearFill : tile.farFill,
+      tile.border,
+      item.alpha,
+    );
+    if (texture) {
+      node.icon.visible = true;
+      node.icon.texture = texture;
+      node.icon.width = ITEM_ICON_SIZE;
+      node.icon.height = ITEM_ICON_SIZE;
+      node.icon.alpha = item.alpha;
+    }
+  };
+
+  const buildRenderItems = (
+    layout: ResolvedBaseLayout,
+    layers: LayerVisibility,
+  ): RenderItem[] => {
+    const excludedItemCells = itemExcludedCells(layout);
+    const flows = itemCellFlows(layout);
+    const alpha = layers.pipeFocus ? BELT_ITEM_FOCUS_ALPHA : 1;
+    const items: RenderItem[] = [];
+
+    for (const cellItem of simFrameBuffer.cellItems) {
+      const isPipe = cellItem.channel === 'pipe';
+      if (isPipe && !layers.pipe) continue;
+      if (!isPipe && !layers.ground) continue;
+      if (excludedItemCells.has(`${cellItem.x},${cellItem.y}`)) continue;
+
+      const flow = flows.get(
+        `${cellItem.channel}:${cellItem.x},${cellItem.y}`,
+      );
+      const channel = cellItem.channel;
+      const cellKey = `${channel}:${cellItem.x},${cellItem.y}`;
+      const periodTicks = channelMovePeriodTicks(channel);
+      if (!flow) {
+        items.push({
+          itemId: cellItem.item_id,
+          channel,
+          alpha,
+          cooldown: 0,
+          centerX: (cellItem.x + 0.5) * CELL_SIZE,
+          centerY: (cellItem.y + 0.5) * CELL_SIZE,
+          track: null,
+          previousTrack: null,
+          nextTrack: null,
+          atPathEnd: false,
+          cellKey,
+          periodTicks,
+        });
+        continue;
+      }
+
+      const radius = isPipe ? PIPE_CORNER_RADIUS : BELT_CORNER_RADIUS;
+      const track = buildItemCellTrack(
+        cellItem.x,
+        cellItem.y,
+        flow.dirIn,
+        flow.dirOut,
+        CELL_SIZE,
+        radius,
+      );
+      const [inX, inY] = directionDelta(flow.dirIn);
+      const [outX, outY] = directionDelta(flow.dirOut);
+      const previousFlow = flows.get(
+        `${channel}:${cellItem.x + inX},${cellItem.y + inY}`,
+      );
+      // 上一格是同一通道路径段时沿用其轨迹；首格则补一个朝来料方向的虚拟直行格
+      const previousTrack = previousFlow
+        ? buildItemCellTrack(
+            cellItem.x + inX,
+            cellItem.y + inY,
+            previousFlow.dirIn,
+            previousFlow.dirOut,
+            CELL_SIZE,
+            radius,
+          )
+        : buildItemCellTrack(
+            cellItem.x + inX,
+            cellItem.y + inY,
+            flow.dirIn,
+            oppositeDirection(flow.dirIn),
+            CELL_SIZE,
+            radius,
+          );
+      const hasOutgoingPath = flows.has(
+        `${channel}:${cellItem.x + outX},${cellItem.y + outY}`,
+      );
+      // 末格之后补一个朝出料方向的虚拟直行格，供离场尾段滑入下游设备
+      const nextTrack = hasOutgoingPath
+        ? null
+        : buildItemCellTrack(
+            cellItem.x + outX,
+            cellItem.y + outY,
+            oppositeDirection(flow.dirOut),
+            flow.dirOut,
+            CELL_SIZE,
+            radius,
+          );
+      items.push({
+        itemId: cellItem.item_id,
+        channel,
+        alpha,
+        cooldown: cellItem.cooldown,
+        centerX: (cellItem.x + 0.5) * CELL_SIZE,
+        centerY: (cellItem.y + 0.5) * CELL_SIZE,
+        track,
+        previousTrack,
+        nextTrack,
+        atPathEnd: !hasOutgoingPath,
+        cellKey,
+        periodTicks,
+      });
+    }
+    return items;
+  };
+
+  const drawDeviceStatuses = (
+    layout: ResolvedBaseLayout,
+    layers: LayerVisibility,
+  ): void => {
+    statusGraphics.clear();
+    if (!layers.ground || simFrameBuffer.deviceStatuses.length === 0) return;
+
+    const buildingFootprintByPos = new Map<string, [number, number]>();
+    for (const b of layout.buildings) {
+      buildingFootprintByPos.set(`${b.x},${b.y}`, [b.width, b.height]);
+    }
+
+    for (const st of simFrameBuffer.deviceStatuses) {
+      if (
+        st.status === 'working' ||
+        st.status === 'idle' ||
+        st.status === 'passive'
+      ) {
+        continue;
+      }
+      const fp = buildingFootprintByPos.get(`${st.pos[0]},${st.pos[1]}`);
+      const bw = fp ? fp[0] : 1;
+      const dx = (st.pos[0] + bw) * CELL_SIZE - 5.5;
+      const dy = st.pos[1] * CELL_SIZE + 5.5;
+      const lampColor =
+        st.status === 'unpowered'
+          ? CANVAS_PALETTE.errorRed
+          : st.status === 'blocked'
+            ? CANVAS_PALETTE.accentOrange
+            : 0x64748b;
+      statusGraphics
+        .circle(dx, dy, 3.6)
+        .fill({ color: lampColor })
+        .stroke({ width: 1.2, color: 0xffffff });
+    }
+  };
+
+  /** 找出刚刚离开路径末格的物品，为延后一拍的显示保留一段离场尾段。 */
+  const spawnDepartingItems = (tickDelta: number): void => {
+    if (tickDelta !== 1) return;
+    const currentByCell = new Map<string, CellItemFrame>();
+    for (const cellItem of simFrameBuffer.cellItems) {
+      currentByCell.set(
+        `${cellItem.channel}:${cellItem.x},${cellItem.y}`,
+        cellItem,
+      );
+    }
+    for (const previous of renderItems) {
+      if (!previous.atPathEnd || !previous.track || !previous.nextTrack) {
+        continue;
+      }
+      const current = currentByCell.get(previous.cellKey);
+      // 冷却照常递减说明同一件物品仍停在末格（例如阻塞）；否则它已离开
+      const stayed =
+        current !== undefined &&
+        current.item_id === previous.itemId &&
+        current.cooldown === Math.max(0, previous.cooldown - 1);
+      if (stayed) continue;
+      departingItems.push({
+        itemId: previous.itemId,
+        channel: previous.channel,
+        alpha: previous.alpha,
+        track: previous.track,
+        nextTrack: previous.nextTrack,
+        periodTicks: previous.periodTicks,
+        startTick: simFrameBuffer.tick,
+      });
+    }
   };
 
   const sync = (
@@ -266,6 +545,8 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
     layers: LayerVisibility,
     cameraScale: number,
     rotatorRad: number,
+    nowMs: number,
+    animate: boolean,
   ) => {
     const region = layout.baseDef.region;
     const zone = layout.baseDef.zone;
@@ -277,38 +558,135 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
 
     if (!shouldRender) {
       if (lastEnabled) {
-        baseGraphics.clear();
         statusGraphics.clear();
-        hideAllSprites();
+        for (const node of nodes) node.root.visible = false;
+        renderItems = [];
+        departingItems = [];
         lastEnabled = false;
         lastVersion = -1;
+        lastLayout = null;
+        lastElapsedTicks = Number.NaN;
       }
       return;
     }
 
     const useIcons = cameraScale >= ICON_LOD_MIN_SCALE;
     const version = simFrameBuffer.version;
-    const unchanged =
-      lastEnabled &&
-      lastVersion === version &&
-      lastTexRev === textureRevision &&
-      lastSampleRev === sampleRevision &&
-      lastUseIcons === useIcons &&
-      lastGround === layers.ground &&
-      lastPipe === layers.pipe &&
-      lastPipeFocus === layers.pipeFocus &&
-      lastRegion === region &&
-      lastZone === zone;
+    const dataChanged =
+      !lastEnabled ||
+      lastVersion !== version ||
+      lastRegion !== region ||
+      lastZone !== zone ||
+      lastLayout !== layout;
+    const visibilityChanged =
+      lastGround !== layers.ground || lastPipe !== layers.pipe;
+    const focusChanged = lastPipeFocus !== layers.pipeFocus;
+    const appearanceChanged =
+      dataChanged ||
+      visibilityChanged ||
+      focusChanged ||
+      lastUseIcons !== useIcons ||
+      lastTexRev !== textureRevision ||
+      lastSampleRev !== sampleRevision;
+    const rotatorChanged = Math.abs(lastRotatorRad - rotatorRad) > 1e-4;
+    const viewChanged =
+      lastRegion !== region ||
+      lastZone !== zone ||
+      lastLayout !== layout;
+    const versionChanged =
+      lastEnabled && lastVersion !== version && !viewChanged;
 
-    if (unchanged) {
-      // 视图旋转期间保持已有图标正立
-      if (useIcons && Math.abs(lastRotatorRad - rotatorRad) > 1e-4) {
-        for (let i = 0; i < activeSprites; i += 1) {
-          spritePool[i].rotation = -rotatorRad;
-        }
-        lastRotatorRad = rotatorRad;
+    if (dataChanged || visibilityChanged || focusChanged) {
+      if (versionChanged) {
+        spawnDepartingItems(simFrameBuffer.tick - lastTick);
       }
-      return;
+      if (viewChanged || visibilityChanged || focusChanged) {
+        departingItems = [];
+      }
+      renderItems = buildRenderItems(layout, layers);
+    }
+    if (dataChanged || visibilityChanged) {
+      drawDeviceStatuses(layout, layers);
+    }
+
+    const elapsedTicks = animate ? sampleSimElapsedTicks(nowMs) : 0;
+
+    // 离场尾段：走完末格后半段并滑入下游设备中心后移除
+    const departingCountBefore = departingItems.length;
+    if (departingItems.length > 0) {
+      const tickNow = simFrameBuffer.tick;
+      departingItems = departingItems.filter((item) => {
+        const progress =
+          0.5 +
+          ((tickNow - item.startTick) + elapsedTicks) / item.periodTicks;
+        return progress <= 1.5;
+      });
+    }
+    const ghostsChanged = departingItems.length !== departingCountBefore;
+    const redrawAppearance = appearanceChanged || ghostsChanged;
+    const totalItems = renderItems.length + departingItems.length;
+
+    for (let i = 0; i < totalItems; i += 1) {
+      const appearance =
+        i < renderItems.length
+          ? renderItems[i]
+          : departingItems[i - renderItems.length];
+      let node = nodes[i];
+      if (!node) {
+        node = createItemNode();
+        nodes.push(node);
+        drawItemAppearance(node, appearance, useIcons);
+      } else if (redrawAppearance) {
+        drawItemAppearance(node, appearance, useIcons);
+      }
+      node.root.visible = true;
+    }
+    for (let i = totalItems; i < nodes.length; i += 1) {
+      nodes[i].root.visible = false;
+    }
+
+    if (
+      redrawAppearance ||
+      elapsedTicks !== lastElapsedTicks ||
+      rotatorChanged
+    ) {
+      for (let i = 0; i < renderItems.length; i += 1) {
+        const item = renderItems[i];
+        const node = nodes[i];
+        if (item.track && item.previousTrack) {
+          const phase = itemCellPhase(
+            item.cooldown,
+            item.periodTicks,
+            elapsedTicks,
+          );
+          const pose = sampleLaggedCellPose(
+            item.track,
+            item.previousTrack,
+            phase,
+          );
+          node.root.position.set(pose.x, pose.y);
+          node.root.rotation = pose.angle - rotatorRad;
+        } else {
+          node.root.position.set(item.centerX, item.centerY);
+          node.root.rotation = -rotatorRad;
+        }
+      }
+      for (let i = 0; i < departingItems.length; i += 1) {
+        const item = departingItems[i];
+        const progress =
+          0.5 +
+          ((simFrameBuffer.tick - item.startTick) + elapsedTicks) /
+            item.periodTicks;
+        const pose = sampleDepartingCellPose(
+          item.track,
+          item.nextTrack,
+          progress,
+        );
+        const node = nodes[renderItems.length + i];
+        node.root.position.set(pose.x, pose.y);
+        node.root.rotation = pose.angle - rotatorRad;
+      }
+      lastElapsedTicks = elapsedTicks;
     }
 
     lastEnabled = true;
@@ -321,103 +699,18 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
     lastPipeFocus = layers.pipeFocus;
     lastRegion = region;
     lastZone = zone;
+    lastLayout = layout;
     lastRotatorRad = rotatorRad;
-
-    baseGraphics.clear();
-    statusGraphics.clear();
-    hideAllSprites();
-
-    const excludedItemCells = itemExcludedCells(layout);
-
-    // 1. 绘制传送带与管道在途物品
-    for (const item of simFrameBuffer.cellItems) {
-      const isPipe = item.channel === 'pipe';
-      if (isPipe && !layers.pipe) continue;
-      if (!isPipe && !layers.ground) continue;
-
-      const cellKey = `${item.x},${item.y}`;
-      if (excludedItemCells.has(cellKey)) continue;
-
-      const cx = (item.x + 0.5) * CELL_SIZE;
-      const cy = (item.y + 0.5) * CELL_SIZE;
-
-      if (isPipe) {
-        const dotColor = resolveItemDotColor(item.item_id);
-        baseGraphics
-          .circle(cx, cy, 3.4)
-          .fill({ color: dotColor, alpha: 0.9 })
-          .stroke({ width: 0.9, color: 0xffffff, alpha: 0.9 });
-        continue;
-      }
-
-      const tile = itemTileColors(item.item_id);
-      const beltAlpha = layers.pipeFocus ? BELT_ITEM_FOCUS_ALPHA : 1;
-      if (useIcons) {
-        const texture = acquireItemTexture(item.item_id);
-        if (texture) {
-          // 近景：白 + 基础色各半的八边形底托上叠加官方物品图标
-          drawItemTile(
-            baseGraphics,
-            cx,
-            cy,
-            tile.nearFill,
-            tile.border,
-            beltAlpha,
-          );
-          const sp = obtainSprite();
-          sp.texture = texture;
-          sp.position.set(cx, cy);
-          sp.width = ITEM_ICON_SIZE;
-          sp.height = ITEM_ICON_SIZE;
-          sp.rotation = -rotatorRad;
-          sp.alpha = beltAlpha;
-          continue;
-        }
-      }
-
-      // 远景（或图标尚未加载）：只显示基础色八边形底托
-      drawItemTile(baseGraphics, cx, cy, tile.farFill, tile.border, beltAlpha);
-    }
-
-    // 2. 绘制设备异常状态微灯（仅对断电 / 阻塞 / 停机叠加提示点，保持正常运行态画布整洁）
-    if (layers.ground && simFrameBuffer.deviceStatuses.length > 0) {
-      const buildingFootprintByPos = new Map<string, [number, number]>();
-      for (const b of layout.buildings) {
-        buildingFootprintByPos.set(`${b.x},${b.y}`, [b.width, b.height]);
-      }
-
-      for (const st of simFrameBuffer.deviceStatuses) {
-        if (
-          st.status === 'working' ||
-          st.status === 'idle' ||
-          st.status === 'passive'
-        ) {
-          continue;
-        }
-        const fp = buildingFootprintByPos.get(`${st.pos[0]},${st.pos[1]}`);
-        const bw = fp ? fp[0] : 1;
-        const dx = (st.pos[0] + bw) * CELL_SIZE - 5.5;
-        const dy = st.pos[1] * CELL_SIZE + 5.5;
-        const lampColor =
-          st.status === 'unpowered'
-            ? CANVAS_PALETTE.errorRed
-            : st.status === 'blocked'
-              ? CANVAS_PALETTE.accentOrange
-              : 0x64748b;
-        statusGraphics
-          .circle(dx, dy, 3.6)
-          .fill({ color: lampColor })
-          .stroke({ width: 1.2, color: 0xffffff });
-      }
-    }
+    lastTick = simFrameBuffer.tick;
   };
 
   return {
     container,
+    statusContainer,
     sync,
     destroy: () => {
-      hideAllSprites();
       container.destroy({ children: true });
+      statusContainer.destroy({ children: true });
     },
   };
 }

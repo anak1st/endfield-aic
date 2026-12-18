@@ -1,8 +1,8 @@
 use crate::buildings::PlacementScope;
-use crate::buildings::presets::{LAYER_GROUND, MODES_NORMAL, belt_in};
+use crate::buildings::presets::{MODES_NORMAL, belt_in};
 use crate::buildings::{
-    BuildingCategory, BuildingDef, BuildingId, BuildingRange, BuildingRole, LocalRect, PortDef,
-    PowerProfile, RangeEffect, RangeMatch,
+    BuildingCategory, BuildingDef, BuildingId, BuildingRange, BuildingRole, HeightRange, LocalRect,
+    PortDef, PowerProfile, RangeEffect, RangeMatch,
 };
 use crate::common::{Direction, GameVersion};
 
@@ -47,7 +47,7 @@ pub const POWER_BUILDINGS: &[BuildingDef] = &[
         width: 2,
         height: 2,
         power: PowerProfile::Passive,
-        layer: LAYER_GROUND,
+        height_range: HeightRange::FULL,
         role: BuildingRole::Infrastructure,
         placement: PlacementScope::Both,
         ports: &[],
@@ -62,7 +62,7 @@ pub const POWER_BUILDINGS: &[BuildingDef] = &[
         width: 2,
         height: 2,
         power: PowerProfile::Passive,
-        layer: LAYER_GROUND,
+        height_range: HeightRange::FULL,
         placement: PlacementScope::Both,
         role: BuildingRole::Infrastructure,
         ports: &[],
@@ -77,7 +77,7 @@ pub const POWER_BUILDINGS: &[BuildingDef] = &[
         width: 3,
         height: 3,
         power: PowerProfile::Passive,
-        layer: LAYER_GROUND,
+        height_range: HeightRange::FULL,
         placement: PlacementScope::Both,
         role: BuildingRole::Infrastructure,
         ports: &[],
@@ -92,7 +92,7 @@ pub const POWER_BUILDINGS: &[BuildingDef] = &[
         width: 3,
         height: 3,
         power: PowerProfile::Passive,
-        layer: LAYER_GROUND,
+        height_range: HeightRange::FULL,
         placement: PlacementScope::Both,
         role: BuildingRole::Infrastructure,
         ports: &[],
@@ -107,7 +107,7 @@ pub const POWER_BUILDINGS: &[BuildingDef] = &[
         width: 2,
         height: 2,
         power: PowerProfile::Generator,
-        layer: LAYER_GROUND,
+        height_range: HeightRange::FULL,
         role: BuildingRole::ThermalGenerator { slot_cap: 50 },
         placement: PlacementScope::Base,
         ports: PORTS_2X2_THERMAL_BANK,

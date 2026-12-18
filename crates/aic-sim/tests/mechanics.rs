@@ -111,6 +111,36 @@ fn validate_checks_switches_overlaps_overhead_pipes_and_power_coverage() {
     .unwrap();
     assert!(!bad_overhead.is_valid(), "高架管道跨越普通生产建筑应报错");
 
+    // 3.1 碰撞高度范围：管道准入口只占高度 3，可跨越传送带；带支架的管道分流器占 1~3，与传送带冲突。
+    let admission_over_belt = factory_validate(
+        base,
+        &BaseFactory {
+            buildings: vec![place(BuildingId::PipeAdmission, [10, 10])],
+            belts: vec![path(Direction::West, Direction::East, vec![[10, 10]])],
+            ..BaseFactory::default()
+        },
+    )
+    .unwrap();
+    assert!(
+        admission_over_belt.is_valid(),
+        "管道准入口只占高度 3，应可跨越传送带：{:?}",
+        admission_over_belt.errors()
+    );
+
+    let fitting_over_belt = factory_validate(
+        base,
+        &BaseFactory {
+            buildings: vec![place(BuildingId::PipeSplitter, [10, 10])],
+            belts: vec![path(Direction::West, Direction::East, vec![[10, 10]])],
+            ..BaseFactory::default()
+        },
+    )
+    .unwrap();
+    assert!(
+        !fitting_over_belt.is_valid(),
+        "带支架的管道分流器占高度 1~3，应与地面传送带冲突"
+    );
+
     // 4. 存在供电桩时，超出供电范围的耗电生产机应报错，而协议储存箱在供电范围外合法（仅停用无线上传）。
     let report_unpowered = factory_validate(
         base,

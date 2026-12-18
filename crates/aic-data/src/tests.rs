@@ -8,8 +8,9 @@ use std::collections::HashSet;
 use crate::{
     BuildingId, BuildingRole, CATALOG, ENVIRONMENT_DOMAINS, EnvironmentEmission, EnvironmentKind,
     FORMATION_BELTS_PER_ZONE, FORMATION_CELLS_PER_BELT, FORMATION_CELLS_PER_ZONE, FORMATION_RULES,
-    FORMATION_ZONE_SIDE, FormationPhase, GasKind, ItemId, PortFlow, RecipeBuildings, RecipeId,
-    RecipeKind, RegionId, WarehouseBusSpec, buildings, environment_domain, formation_rule, recipes,
+    FORMATION_ZONE_SIDE, FormationPhase, GasKind, HeightRange, ItemId, PortFlow, RecipeBuildings,
+    RecipeId, RecipeKind, RegionId, WarehouseBusSpec, buildings, environment_domain,
+    formation_rule, recipes,
 };
 
 /// 校验所有 ItemId 枚举项与 ITEM_GROUPS 表一一对应且无重复。
@@ -99,6 +100,56 @@ fn all_buildings_exist_with_valid_ports() {
             );
         }
     }
+}
+
+/// 校验碰撞高度范围：管道只占高度 3，管道准入口同为悬空高度 3，带支架的管道功能件占 1~3。
+#[test]
+fn collision_height_ranges_follow_device_kinds() {
+    let pipe = CATALOG.building(BuildingId::Pipe);
+    assert_eq!(pipe.height_range, HeightRange::SUSPENDED);
+    assert_eq!(
+        CATALOG.building(BuildingId::PipeAdmission).height_range,
+        HeightRange::SUSPENDED
+    );
+    for kind in [
+        BuildingId::PipeSplitter,
+        BuildingId::PipeConverger,
+        BuildingId::PipeConnector,
+    ] {
+        assert_eq!(
+            CATALOG.building(kind).height_range,
+            HeightRange::FULL,
+            "{:?} 应占据高度 1~3",
+            kind
+        );
+    }
+    for kind in [
+        BuildingId::Belt,
+        BuildingId::BeltSplitter,
+        BuildingId::WarehouseBusSource,
+        BuildingId::WarehouseBusSegment,
+        BuildingId::WarehouseLoader,
+        BuildingId::WarehouseUnloader,
+    ] {
+        assert_eq!(
+            CATALOG.building(kind).height_range,
+            HeightRange::GROUND,
+            "{:?} 应只占据高度 1",
+            kind
+        );
+    }
+    assert!(pipe.collides_with(CATALOG.building(BuildingId::RefiningUnit)));
+    assert!(!pipe.collides_with(CATALOG.building(BuildingId::Belt)));
+    assert!(
+        !CATALOG
+            .building(BuildingId::PipeAdmission)
+            .collides_with(CATALOG.building(BuildingId::WarehouseUnloader))
+    );
+    assert!(
+        CATALOG
+            .building(BuildingId::PipeSplitter)
+            .collides_with(CATALOG.building(BuildingId::Belt))
+    );
 }
 
 /// 校验气体散布机覆盖四种气体环境，且每种环境只消耗对应的气体物品。

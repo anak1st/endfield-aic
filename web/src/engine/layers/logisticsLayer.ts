@@ -3,7 +3,11 @@
  */
 
 import { Container, Graphics } from 'pixi.js';
-import type { ResolvedBaseLayout } from '@/domain/geometry';
+import {
+  pipeCollisionHeight,
+  pipeHeightBand,
+  type ResolvedBaseLayout,
+} from '@/domain/geometry';
 import { CANVAS_PALETTE } from '@/domain/palette';
 import { createLogisticsFittingSprite } from '../sprites';
 import { CELL_SIZE, drawPathSegment } from './primitives';
@@ -22,8 +26,8 @@ export function buildBeltsLayer(
   return container;
 }
 
-/** 绘制高架管道层、1×1 管道物流件及基地内部暗管配对弧线。 */
-export function buildPipesLayer(
+/** 绘制高架管道路径与基地内部暗管配对弧线（不含带支架的管道物流件）。 */
+export function buildPipePathsLayer(
   layout: ResolvedBaseLayout,
   pipeFocus: boolean,
 ): Container {
@@ -33,11 +37,6 @@ export function buildPipesLayer(
 
   for (const seg of layout.pipes) {
     drawPathSegment(g, seg, 'pipe', alpha);
-  }
-
-  for (const b of layout.buildings) {
-    if (!b.isPipeLayer) continue;
-    container.addChild(createLogisticsFittingSprite(b, true, alpha));
   }
 
   for (const pair of layout.conduits) {
@@ -75,4 +74,30 @@ export function buildPipesLayer(
 
   container.addChildAt(g, 0);
   return container;
+}
+
+/** 按碰撞高度拆开的管道层建筑图层。 */
+export interface PipeBuildingLayers {
+  /** 与管道同高度层的悬空设备（管道准入口）。 */
+  sameLevel: Container;
+  /** 跨越管道高度的带支架管道物流件（分流 / 汇流 / 桥接）。 */
+  abovePipe: Container;
+}
+
+/** 绘制高架管道层的 1×1 物流件，并按碰撞高度拆分绘制层级。 */
+export function buildPipeDevicesLayers(
+  layout: ResolvedBaseLayout,
+  pipeFocus: boolean,
+): PipeBuildingLayers {
+  const sameLevel = new Container();
+  const abovePipe = new Container();
+  const alpha = pipeFocus ? 1 : 0.94;
+  const pipeHeight = pipeCollisionHeight();
+  for (const b of layout.buildings) {
+    if (!b.isPipeLayer) continue;
+    const target =
+      pipeHeightBand(b.def, pipeHeight) === 'pipe' ? sameLevel : abovePipe;
+    target.addChild(createLogisticsFittingSprite(b, true, alpha));
+  }
+  return { sameLevel, abovePipe };
 }

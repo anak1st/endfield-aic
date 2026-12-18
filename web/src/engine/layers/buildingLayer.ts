@@ -6,7 +6,11 @@
  */
 
 import { Container, Graphics, Text } from 'pixi.js';
-import type { ResolvedBaseLayout } from '@/domain/geometry';
+import {
+  pipeCollisionHeight,
+  pipeHeightBand,
+  type ResolvedBaseLayout,
+} from '@/domain/geometry';
 import { CANVAS_PALETTE, shortBuildingName } from '@/domain/palette';
 import type { StaticTopology } from '@/domain/topology';
 import type { LayerVisibility } from '@/domain/types';
@@ -17,31 +21,49 @@ import {
 } from '../sprites';
 import { CELL_SIZE, dirEdgeCenter } from './primitives';
 
-/** 绘制地面层全部建筑与 1×1 地面物流件。 */
-export function buildGroundBuildingsLayer(
+/** 按是否允许高架管道跨越拆开的地面建筑图层。 */
+export interface GroundBuildingLayers {
+  /** 允许高架管道穿过的地面设备：位于在途物品之上、管道之下。 */
+  passThrough: Container;
+  /** 其余地面设备：位于管道之上。 */
+  blocking: Container;
+}
+
+/** 绘制地面层建筑与 1×1 地面物流件，并按高架管道跨越权限分层。 */
+export function buildGroundBuildingLayers(
   layout: ResolvedBaseLayout,
   pipeFocus: boolean,
-): Container {
-  const container = new Container();
-  const focusOverlay = new Graphics();
-  let hasFocusOverlay = false;
+): GroundBuildingLayers {
+  const passThrough = new Container();
+  const blocking = new Container();
+  const focusOverlays = new Map<Container, Graphics>();
+  const pipeHeight = pipeCollisionHeight();
+
+  const focusOverlayFor = (target: Container): Graphics => {
+    let overlay = focusOverlays.get(target);
+    if (!overlay) {
+      overlay = new Graphics();
+      focusOverlays.set(target, overlay);
+    }
+    return overlay;
+  };
 
   for (const b of layout.buildings) {
     if (b.isPipeLayer) continue;
-
+    const target =
+      pipeHeightBand(b.def, pipeHeight) === 'below' ? passThrough : blocking;
     const dimmed = pipeFocus && !b.hasPipePort;
     const alpha = dimmed ? 0.16 : 1;
 
     if (b.logisticsKind !== null) {
-      container.addChild(createLogisticsFittingSprite(b, false, alpha));
+      target.addChild(createLogisticsFittingSprite(b, false, alpha));
       continue;
     }
 
-    container.addChild(createBuildingSprite(b, alpha));
+    target.addChild(createBuildingSprite(b, alpha));
 
     if (pipeFocus && b.hasPipePort) {
-      hasFocusOverlay = true;
-      focusOverlay
+      focusOverlayFor(target)
         .roundRect(
           b.x * CELL_SIZE + 1,
           b.y * CELL_SIZE + 1,
@@ -74,7 +96,8 @@ export function buildGroundBuildingsLayer(
       const title = new Text({
         text: displayTitle,
         style: {
-    fontFamily: '"MiSans VF", "PingFang SC", "Microsoft YaHei", sans-serif',
+          fontFamily:
+            '"MiSans VF", "PingFang SC", "Microsoft YaHei", sans-serif',
           fontSize: logicalSize * 2,
           fontWeight: '600',
           fill: b.disabled ? 0x6b7280 : 0x1e293b,
@@ -84,14 +107,14 @@ export function buildGroundBuildingsLayer(
       title.scale.set(0.5);
       title.anchor.set(0.5, 0.5);
       title.position.set(x + w / 2, y + h / 2);
-      container.addChild(title);
+      target.addChild(title);
     }
   }
 
-  if (hasFocusOverlay) {
-    container.addChild(focusOverlay);
+  for (const [target, overlay] of focusOverlays) {
+    target.addChild(overlay);
   }
-  return container;
+  return { passThrough, blocking };
 }
 
 /** 绘制可选的物理端口诊断刻度层（区分传送带方口/管道圆口、输入/输出/激活、已接通/悬空）。 */

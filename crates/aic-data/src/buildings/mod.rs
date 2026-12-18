@@ -17,7 +17,7 @@ pub mod warehouse;
 pub use id::BuildingId;
 pub use schema::{
     BuildingCategory, BuildingDef, BuildingMode, BuildingRange, BuildingRole, ConduitFlow,
-    LocalRect, LogisticsKind, MachineSlotLayout, PlacementLayer, PlacementScope, PortDef, PortFlow,
+    HeightRange, LocalRect, LogisticsKind, MachineSlotLayout, PlacementScope, PortDef, PortFlow,
     PortKind, PowerProfile, ProjectionKind, RangeEffect, RangeMatch, SlotCounts, WarehouseRole,
 };
 

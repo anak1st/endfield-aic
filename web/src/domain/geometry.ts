@@ -20,6 +20,7 @@ import type {
   ProjectionKind,
   RangeMatch,
 } from './types';
+import { BUILDING_MAP } from './catalogData';
 
 export interface WorldRect {
   x: number;
@@ -238,15 +239,40 @@ export function rangeMatchesFootprint(
 }
 
 export function isPipeLayerBuilding(def: BuildingDef): boolean {
-  return def.layer === 'overhead_pipe';
+  return (
+    typeof def.role === 'object' &&
+    'logistics' in def.role &&
+    def.role.logistics.channel === 'pipe'
+  );
 }
 
-export function allowsPipeOverhead(def: BuildingDef): boolean {
+/** 两台设备同格时是否碰撞：碰撞高度范围有交集即冲突。 */
+export function buildingHeightCollides(
+  a: BuildingDef,
+  b: BuildingDef,
+): boolean {
   return (
-    typeof def.layer === 'object' &&
-    'ground' in def.layer &&
-    def.layer.ground.allows_pipe_overhead
+    a.height_range.min <= b.height_range.max &&
+    b.height_range.min <= a.height_range.max
   );
+}
+
+/** 管道所在碰撞高度（取静态目录中管道定义的高度范围下界）。 */
+export function pipeCollisionHeight(): number {
+  return BUILDING_MAP.get('pipe')?.height_range.min ?? 3;
+}
+
+/** 设备相对管道高度的绘制归属：低于管道、与管道同层、跨越管道高度。 */
+export type PipeHeightBand = 'below' | 'pipe' | 'above';
+
+/** 按碰撞高度范围判断设备应画在管道之下、与管道同层，还是管道之上。 */
+export function pipeHeightBand(
+  def: BuildingDef,
+  pipeHeight: number,
+): PipeHeightBand {
+  if (def.height_range.max < pipeHeight) return 'below';
+  if (def.height_range.min >= pipeHeight) return 'pipe';
+  return 'above';
 }
 
 export function requiresPowerGrid(def: BuildingDef): boolean {
@@ -320,6 +346,8 @@ export function resolveBaseLayout(
 ): ResolvedBaseLayout {
   const { width, height } = baseDef;
   const total = width * height;
+  const pipeDef = buildingMap.get('pipe');
+  const beltDef = buildingMap.get('belt');
 
   const groundBuildingAt = new Int32Array(total).fill(-1);
   const groundBeltAt = new Int32Array(total).fill(-1);
@@ -491,9 +519,9 @@ export function resolveBaseLayout(
       pipeSegmentAt[flat] = index;
 
       const groundBIdx = groundBuildingAt[flat];
-      if (groundBIdx !== -1) {
+      if (groundBIdx !== -1 && pipeDef) {
         const b = buildings[groundBIdx];
-        if (b && !allowsPipeOverhead(b.def)) {
+        if (b && buildingHeightCollides(pipeDef, b.def)) {
           errorCells.add(cellKey(c.x, c.y));
         }
       }
@@ -501,16 +529,28 @@ export function resolveBaseLayout(
     return { index, channel: 'pipe', segment, cells };
   });
 
-  // 检查高架管道物流件下方地面建筑是否允许跨越
+  // 高架管道层设备与地面占用按碰撞高度范围判断是否冲突
   for (const b of buildings) {
     if (!b.isPipeLayer) continue;
-    if (b.x < 0 || b.y < 0 || b.x >= width || b.y >= height) continue;
-    const flat = b.y * width + b.x;
-    const groundBIdx = groundBuildingAt[flat];
-    if (groundBIdx !== -1) {
-      const gb = buildings[groundBIdx];
-      if (gb && !allowsPipeOverhead(gb.def)) {
-        errorCells.add(cellKey(b.x, b.y));
+    for (let dy = 0; dy < b.height; dy += 1) {
+      for (let dx = 0; dx < b.width; dx += 1) {
+        const cx = b.x + dx;
+        const cy = b.y + dy;
+        if (cx < 0 || cy < 0 || cx >= width || cy >= height) continue;
+        const flat = cy * width + cx;
+        const groundBIdx = groundBuildingAt[flat];
+        if (
+          groundBIdx !== -1 &&
+          buildingHeightCollides(b.def, buildings[groundBIdx].def)
+        ) {
+          errorCells.add(cellKey(cx, cy));
+        } else if (
+          groundBeltAt[flat] !== -1 &&
+          beltDef &&
+          buildingHeightCollides(b.def, beltDef)
+        ) {
+          errorCells.add(cellKey(cx, cy));
+        }
       }
     }
   }

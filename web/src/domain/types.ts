@@ -62,9 +62,11 @@ export type PowerProfile =
 
 export type PlacementScope = 'base' | 'field' | 'both';
 
-export type PlacementLayer =
-  | 'overhead_pipe'
-  | { ground: { allows_pipe_overhead: boolean } };
+/** 设备竖直方向占据的碰撞高度范围（闭区间）。 */
+export interface HeightRange {
+  min: number;
+  max: number;
+}
 
 export type LogisticsKind =
   | 'path'
@@ -121,7 +123,7 @@ export interface BuildingDef {
   width: number;
   height: number;
   power: PowerProfile;
-  layer: PlacementLayer;
+  height_range: HeightRange;
   placement: PlacementScope;
   role: BuildingRole;
   ports: PortDef[];
