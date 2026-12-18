@@ -10,6 +10,7 @@ import { MainMenuOverlay } from '@/shell/MainMenuOverlay';
 import { BLUEPRINTS_PATH, GAME_PATH, resolveRouteKey } from '@/shell/routes';
 import { useBlueprintStore } from '@/store/blueprintStore';
 import { useBlueprintViewStore } from '@/store/blueprintViewStore';
+import { useDisplayPrefs } from '@/store/displayPrefs';
 import { useEntityNavStore } from '@/store/entityNavStore';
 import { useGameStore } from '@/store/gameStore';
 import { shouldReturnToMenu, useOverlayStore } from '@/store/overlayStore';
@@ -52,6 +53,7 @@ export function Shell() {
   const disconnectGame = useGameStore((s) => s.disconnect);
   const refreshSaves = useGameStore((s) => s.refreshSaves);
   const refreshCapabilities = useGameStore((s) => s.refreshCapabilities);
+  const loadDisplayPrefs = useDisplayPrefs((s) => s.load);
   const relaunchApp = useGameStore((s) => s.relaunchApp);
 
   const overlayDepth = useEntityNavStore((s) => s.stack.length);
@@ -68,10 +70,17 @@ export function Shell() {
     connectGame();
     void refreshSaves();
     void refreshCapabilities();
+    void loadDisplayPrefs();
     return () => {
       disconnectGame();
     };
-  }, [connectGame, disconnectGame, refreshSaves, refreshCapabilities]);
+  }, [
+    connectGame,
+    disconnectGame,
+    refreshSaves,
+    refreshCapabilities,
+    loadDisplayPrefs,
+  ]);
 
   // 退出游戏局后若 ESC 菜单仍开启，关闭主菜单并回到开始界面
   useEffect(() => {
@@ -225,7 +234,7 @@ export function Shell() {
             role="alert"
             className={`fixed inset-x-0 top-0 ${Z_LAYER.TOOLTIP} flex items-center justify-center gap-3 border-b border-amber-600/40 bg-amber-50/95 px-4 py-2 text-xs text-amber-950 shadow-sm backdrop-blur-xs`}
           >
-            <span>当前游戏会话已在其他窗口打开，本窗口实时同步已暂停。</span>
+            <span>游戏已在其他窗口打开，本窗口的实时同步已暂停。</span>
             <Button
               size="sm"
               variant="outline"

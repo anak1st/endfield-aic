@@ -195,8 +195,9 @@ HTTP POST /api/plan 或 CLI plan
 | :--- | :--- | :--- | :--- |
 | 静态定义 | 物品、建筑、配方、地区、优先级、物流速率常量 | `crates/aic-data` 源码 | `aic-cli data export` 生成 `web/src/generated/*.json`，构建时打包 |
 | 用户蓝图 | 用户自建蓝图 JSON | `<data_dir>/blueprints/user/<id>.json` | 蓝图 HTTP 接口 |
-| 内置蓝图 | 随仓库携带的蓝图 | 仓库 `blueprints/builtin/`；桌面包随包资源；运行数据目录副本 | 蓝图 HTTP 接口 |
+| 内置蓝图 | 随仓库携带的蓝图 | 仓库 `data/blueprints/builtin/`；桌面包随包资源；运行数据目录副本 | 蓝图 HTTP 接口 |
 | 游戏存档 | 存档槽、历史与保存内容 | `<data_dir>/saves/` | 存档 HTTP 接口与会话接口 |
+| 应用配置 | 渲染帧率等本机偏好 | `<data_dir>/config.json` | `GET/PUT /api/config` |
 | 计算结果 | 规划结果、校验报告、实时帧与单机详情 | `aic-planner`/`aic-sim`/`aic-game` 进程内存 | HTTP 响应或 WebSocket |
 | 界面状态 | 路由、选中的实体、弹窗栈、相机、图层、检查状态 | 浏览器/WebView 内存 | 不离开前端 |
 

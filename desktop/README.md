@@ -63,8 +63,8 @@ just desktop-build
 
 | 入口 | `data_dir` | 随包内置蓝图启动覆盖 |
 | :--- | :--- | :--- |
-| `just server`（配 `just web` 浏览器） | 仓库根目录（`--data-dir` 默认 `.`；可用 `--data-dir` 显式改） | 不传 `--bundled-dir`，不覆盖 |
-| `just desktop-dev` | 仓库根目录（`tauri::is_dev()` 为真） | 不传 `--bundled-dir`，不覆盖 |
+| `just server`（配 `just web` 浏览器） | 仓库 `data/` 目录（`--data-dir` 默认 `data`；可用 `--data-dir` 显式改） | 不传 `--bundled-dir`，不覆盖 |
+| `just desktop-dev` | 仓库 `data/` 目录（`tauri::is_dev()` 为真） | 不传 `--bundled-dir`，不覆盖 |
 | `just desktop-build` 产物直接运行（`desktop/target/release/endfield-aic-desktop`，或直接打开 bundle 内 `.app`） | 系统应用数据目录 | 传 `resource_dir`，启动时覆盖 `blueprints/builtin` |
 | `just desktop-build` 安装后运行 | 系统应用数据目录（与上一行相同） | 传安装包内 `resource_dir`，启动时覆盖 `blueprints/builtin` |
 
@@ -76,9 +76,9 @@ just desktop-build
 | **Windows** | `%APPDATA%\io.endfield.aic\`（即 `C:\Users\<用户名>\AppData\Roaming\io.endfield.aic\`） |
 | **Linux** | `$XDG_DATA_HOME/io.endfield.aic/`（默认 `~/.local/share/io.endfield.aic/`） |
 
-- `just server` 与 `just desktop-dev` 共用仓库根，因此共享 `<repo>/saves` 与 `<repo>/blueprints/user`；打包产物与安装态使用系统应用数据目录，不共享仓库根数据。
-- 桌面端与服务端日志都在 `<data_dir>/logs/`：`desktop.log.<日期>` 与 `server.log.<日期>`，按天轮转并各自保留最近 7 个文件（同时输出到终端）。
-- 打包态每次启动都把随安装包携带的默认数据覆盖写入 `blueprints/builtin/`（不做差异比对）；用户自建蓝图放在 `blueprints/user/`、存档在 `saves/`，不随覆盖清理。运行期间如需重新同步随包数据，可在「设置 → 本地数据与内置资源」中点击「恢复随包默认数据」。
+- `just server` 与 `just desktop-dev` 共用仓库 `data/` 目录，因此共享 `<repo>/data/saves`、`<repo>/data/blueprints/user`、`<repo>/data/logs` 与 `<repo>/data/config.json`；打包产物与安装态使用系统应用数据目录，不共享仓库根数据。
+- 桌面端与服务端日志都在 `<data_dir>/logs/`：`desktop.log.<日期>` 与 `server.log.<日期>`，按天轮转并各自保留最近 7 个文件（同时输出到终端）。应用级设置（当前为渲染帧率）保存在 `<data_dir>/config.json`。
+- 打包态每次启动都把随安装包携带的默认数据覆盖写入 `blueprints/builtin/`（不做差异比对）；用户自建蓝图放在 `blueprints/user/`、存档在 `saves/`，不随覆盖清理。运行期间如需重新同步随包数据，可在「设置 → 蓝图数据」中点击「恢复内置蓝图」。
 - 桌面端各模式都支持通过环境变量 `AIC_DATA_DIR` 覆盖 `data_dir`；打包态覆盖后，启动同步仍写入自定义目录的 `blueprints/builtin/`。`just server` 不读取该环境变量，用 `--data-dir` 指定。
 
 ### 2. 随附 `aic-cli` 与 `aic-server` 路径

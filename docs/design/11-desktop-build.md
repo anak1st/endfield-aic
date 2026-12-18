@@ -8,10 +8,10 @@
 
 ### 启动步骤（`desktop/src/main.rs`）
 
-1. 解析 `data_dir`：优先生效环境变量 `AIC_DATA_DIR`；`tauri::is_dev()` 为真时用仓库根目录；否则用系统 `app.path().app_data_dir()`；都没有时回退仓库根。
+1. 解析 `data_dir`：优先生效环境变量 `AIC_DATA_DIR`；`tauri::is_dev()` 为真时用仓库 `data/` 目录；否则用系统 `app.path().app_data_dir()`；都没有时回退仓库 `data/`。
 2. 创建 `data_dir/blueprints/user`（失败只告警）。
 3. 解析静态前端目录 `web_dir`：开发态用 `repo/web/dist`；非开发态只接受包含 `index.html` 的 `resource_dir/web_dist`，缺失时启动失败并提示，不再回退构建机仓库路径。
-4. 解析 `bundled_dir`：开发态为 `None`；非开发态取 Tauri `resource_dir`。随包内置蓝图的启动覆盖由 `aic-server` 在收到 `--bundled-dir` 时执行，把 `blueprints/builtin` 覆盖写入 `data_dir` 的对应目录（不改 `blueprints/user`）。开发态不传该参数，因此不会覆盖仓库里的蓝图。
+4. 解析 `bundled_dir`：开发态为 `None`；非开发态取 Tauri `resource_dir`。随包内置蓝图的启动覆盖由 `aic-server` 在收到 `--bundled-dir` 时执行，把 `blueprints/builtin` 覆盖写入 `data_dir` 的对应目录（不改 `blueprints/user`）。开发态不传该参数，因此不会覆盖仓库 `data/blueprints/builtin` 里的蓝图。
 5. 绑定 `127.0.0.1:0` 取得一个空闲端口后立即释放，把端口号传给子进程；随后用 TCP 连接轮询等待就绪（15 秒超时，子进程提前退出则启动失败）。
 6. 定位同目录的随包 `aic-server`（`current_exe()` 所在目录下的 `aic-server` / `aic-server.exe`），用 `std::process::Command` 以子进程启动，传入 `--host 127.0.0.1 --port <端口> --data-dir <data_dir> --web-dir <web_dir> --exit-on-quit`，非开发态再加 `--bundled-dir <bundled_dir>`。子进程继承 stdout/stderr；Windows 加 `CREATE_NO_WINDOW`。
 7. 打开指向 `http://127.0.0.1:<port>` 的窗口（`tauri.conf.json` 配置 `frontendDist=../web/dist`；窗口由 Rust 代码创建）。
@@ -34,7 +34,7 @@
 
 - `productName = "Endfield AIC"`、`identifier = "io.endfield.aic"`。
 - `externalBin = ["bin/aic-cli", "bin/aic-server"]`：由 `desktop-stage` 搬运 Release 产物并加平台后缀（如 `-aarch64-apple-darwin`）。
-- `resources`：`../blueprints/builtin` → `blueprints/builtin`；`../web/dist` → `web_dist`。
+- `resources`：`../data/blueprints/builtin` → `blueprints/builtin`；`../web/dist` → `web_dist`。
 - `app.windows = []`：窗口在 Rust 中创建；CSP 当前为 `null`（TODO 中有明确 CSP 待办）。
 - 图标在 `desktop/icons/`；`capabilities/default.json` 为 Tauri 权限配置。
 - 安装包构建通过 `desktop/package.json` 的 `tauri build`（`pnpm build`）。
@@ -44,12 +44,12 @@
 
 ## 二、数据目录与可执行文件的分工
 
-`data_dir` 是服务唯一的可读写数据根：蓝图在 `<data_dir>/blueprints/{builtin,user}`，存档在 `<data_dir>/saves`，桌面端与服务端日志在 `<data_dir>/logs/`。各入口的解析结果如下，其中桌面端各模式都优先采用环境变量 `AIC_DATA_DIR`：
+`data_dir` 是服务唯一的可读写数据根：蓝图在 `<data_dir>/blueprints/{builtin,user}`，存档在 `<data_dir>/saves`，桌面端与服务端日志在 `<data_dir>/logs/`，应用级设置（当前为渲染帧率）在 `<data_dir>/config.json`。仓库开发态的 `data_dir` 是仓库根下的 `data/`。各入口的解析结果如下，其中桌面端各模式都优先采用环境变量 `AIC_DATA_DIR`：
 
 | 入口 | `data_dir` | 随包内置数据启动覆盖 |
 | :--- | :--- | :--- |
-| `just server`（通常配 `just web` 浏览器使用） | **仓库根目录**。`just` 在仓库根执行，`aic-server` 的 `--data-dir` 默认值为 `.`；需要换目录时显式传 `--data-dir <路径>`，该进程不读取 `AIC_DATA_DIR` | 不传 `--bundled-dir`，不覆盖 |
-| `just desktop-dev`（源码开发态桌面窗口） | **仓库根目录**。`tauri::is_dev()` 为真，`resolve_data_dir` 返回 `CARGO_MANIFEST_DIR/..` 即仓库根 | 不传 `--bundled-dir`，不覆盖（直接读仓库 `blueprints/builtin`） |
+| `just server`（通常配 `just web` 浏览器使用） | **仓库 `data/` 目录**。`just` 在仓库根执行，`aic-server` 的 `--data-dir` 默认值为 `data`；需要换目录时显式传 `--data-dir <路径>`，该进程不读取 `AIC_DATA_DIR` | 不传 `--bundled-dir`，不覆盖 |
+| `just desktop-dev`（源码开发态桌面窗口） | **仓库 `data/` 目录**。`tauri::is_dev()` 为真，`resolve_data_dir` 返回 `CARGO_MANIFEST_DIR/../data` | 不传 `--bundled-dir`，不覆盖（直接读仓库 `data/blueprints/builtin`） |
 | `just desktop-build` 产物直接运行（`desktop/target/release/endfield-aic-desktop`，或直接打开 bundle 里的 `.app`） | **系统应用数据目录**。不是开发态，按 `app_data_dir()` 解析，与安装位置和当前工作目录无关 | 传 `resource_dir` 并覆盖同步 `blueprints/builtin` |
 | `just desktop-build` 安装包安装后运行（dmg/msi 等安装到系统） | **系统应用数据目录**（与上一行同一个路径；标识符同为 `io.endfield.aic`） | 传安装包内的 `resource_dir` 并覆盖同步 `blueprints/builtin` |
 
@@ -63,14 +63,14 @@
 
 说明：
 
-- `just server` 与 `just desktop-dev` 指向同一个仓库根，因此两者共享 `<repo>/saves`、`<repo>/blueprints/user`，开发时切哪个入口都看到同一份数据。
-- 日志也随 `data_dir` 走：`just server` 与 `just desktop-dev` 写仓库根下的 `logs/`（已被 `.gitignore` 忽略），打包产物与安装态写系统应用数据目录下的 `logs/`；日志文件不会进入用户数据迁移或清理流程。
-- 打包产物无论“直接运行”还是“安装后运行”，`data_dir` 都是系统应用数据目录，二者不共享仓库根的数据。区别只在随包资源目录：从 cargo 产物目录直接运行可执行文件时 `resource_dir` 落到 `desktop/target/release`（构建时由 Tauri 复制了 `blueprints/builtin` 与 `web_dist`）；运行 `.app` 或安装后则是包内的 `Contents/Resources`（其他平台为对应的资源目录）。`data_dir` 不因此改变。
+- `just server` 与 `just desktop-dev` 指向同一个仓库 `data/` 目录，因此两者共享 `<repo>/data/saves`、`<repo>/data/blueprints/user`、`<repo>/data/logs` 与 `<repo>/data/config.json`，开发时切哪个入口都看到同一份数据。
+- 日志也随 `data_dir` 走：`just server` 与 `just desktop-dev` 写仓库 `data/logs/`（由 `data/.gitignore` 忽略），打包产物与安装态写系统应用数据目录下的 `logs/`；日志文件不会进入用户数据迁移或清理流程。
+- 打包产物无论“直接运行”还是“安装后运行”，`data_dir` 都是系统应用数据目录，二者不共享仓库根的数据。区别只在随包资源目录：从 cargo 产物目录直接运行可执行文件时 `resource_dir` 落到 `desktop/target/release`（构建时由 Tauri 复制了 `data/blueprints/builtin` 与 `web_dist`）；运行 `.app` 或安装后则是包内的 `Contents/Resources`（其他平台为对应的资源目录）。`data_dir` 不因此改变。
 - 桌面端各模式都支持 `AIC_DATA_DIR` 覆盖 `data_dir`；打包态覆盖后，随包内置蓝图的启动同步仍会写入这个自定义目录的 `blueprints/builtin`。
 - **安装态桌面**每次启动时随包内置蓝图覆盖到 `<data_dir>/blueprints/builtin`，用户数据在 `<data_dir>/blueprints/user` 和 `<data_dir>/saves`，不会被内置数据同步清理。
 - **CLI**：`aic-cli` 独立执行，不读写 `saves/`；`sim`/`bp` 面向蓝图与 `RegionSave` JSON 文件。`data export` 是唯一会写 `web/src/generated/` 的 CLI 操作（`--check` 只比不写）。
 
-用户内容（存档、用户蓝图、保存历史）从不由构建流程清理。`just clean` 只清理编译产物与构建目录，不删 `saves/`、`blueprints/user`、`web/public/fonts`。
+用户内容（存档、用户蓝图、保存历史）从不由构建流程清理。`just clean` 只清理编译产物与构建目录，不删 `data/saves/`、`data/blueprints/user`、`web/public/fonts`。
 
 ---
 
@@ -103,7 +103,7 @@
 
 - 字体是可选维护资源，`just fonts` 调用 `scripts/fetch_fonts.py`，写入 `web/public/fonts/`（`web/.gitignore` 忽略）。缺字体时前端使用系统回退字体；`just check` 在没有字体目录时也能通过（Vite 构建会给出运行时解析提示）。
 - 官方图标/图片与字体等随仓库静态资源使用规则见 [../resources.md](../resources.md)。
-- 内置蓝图改动与蓝图的合法结构通过 `blueprints/builtin/*.json` 与测试维护；`just check` 不要求重新执行 `bp check`。
+- 内置蓝图改动与蓝图的合法结构通过 `data/blueprints/builtin/*.json` 与测试维护；`just check` 不要求重新执行 `bp check`。
 
 ---
 

@@ -108,11 +108,11 @@ fn resolve_data_dir(app_data_dir: Option<&Path>) -> PathBuf {
     {
         PathBuf::from(override_dir)
     } else if tauri::is_dev() {
-        repo_root
+        repo_root.join("data")
     } else if let Some(dir) = app_data_dir {
         dir.to_path_buf()
     } else {
-        repo_root
+        repo_root.join("data")
     };
 
     if let Err(err) = fs::create_dir_all(data_dir.join("blueprints/user")) {

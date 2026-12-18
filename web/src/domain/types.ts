@@ -469,6 +469,11 @@ export interface RestoreDataResponse {
   direct_source?: boolean;
 }
 
+/** 应用级本地配置（后端保存在 `<data_dir>/config.json`）。 */
+export interface AppConfig {
+  render_fps: number;
+}
+
 /** 选中的画布实体标识（统一用于 2D 俯视、未来 3D 及检视面板）。 */
 export type SelectionRef =
   | { type: 'building'; index: number }

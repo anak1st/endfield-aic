@@ -351,7 +351,7 @@ export function SavesPage() {
                       disabled={actionBusy || session?.save_id === selectedSlot.id}
                       title={
                         session?.save_id === selectedSlot.id
-                          ? '正在游玩该存档；如需回档请在下方选择具体快照'
+                          ? '正在游玩该存档；如需回档请在下方选择具体保存点'
                           : undefined
                       }
                       onClick={() => void handleLoad(selectedSlot.id)}

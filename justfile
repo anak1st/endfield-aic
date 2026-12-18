@@ -10,7 +10,7 @@ default:
 
 # ==================== Rust（crates/） ====================
 
-# 运行 aic-cli（例：just cli data items 电池、just cli bp check "blueprints/builtin/wuling_*.json"）
+# 运行 aic-cli（例：just cli data items 电池、just cli bp check "data/blueprints/builtin/wuling_*.json"）
 [group('Rust')]
 cli *args:
     cargo run -p aic-cli -- {{ args }}

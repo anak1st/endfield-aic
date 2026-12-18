@@ -607,7 +607,7 @@ async fn blueprint_seed_contains_every_base_with_one_protocol_core() {
     let builtin_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("..")
         .join("..")
-        .join("blueprints/builtin");
+        .join("data/blueprints/builtin");
 
     let created = runtime
         .create_save(CreateSaveParams {

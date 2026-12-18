@@ -15,6 +15,7 @@
 | `game: GameRuntime` | 多存档、会话与蓝图缓存的命令句柄；操作进入单一状态所有者的队列，所有会话/存档状态由它独占 |
 | `quit_signal: Option<Arc<tokio::sync::Notify>>` | 可选的宿主退出信号；存在时才允许结束宿主应用 |
 | `builtin_data_lock: tokio::sync::RwLock<()>` | 随包内置数据恢复写锁；蓝图列表/详情、数据状态与蓝图开局读取时取读锁，避免扫描到写入中的集合 |
+| `config_lock: tokio::sync::Mutex<()>` | 串行化应用级本地配置文件 `<data_dir>/config.json` 的读写 |
 
 构造函数：
 
@@ -22,9 +23,9 @@
 - `AppState::with_bundled_dir(data_dir, bundled_dir)` → `GameRuntime::new(data_dir.join("saves"))`
 - `AppState::with_quit_signal(Arc<Notify>)` → 绑定宿主退出信号；`can_quit_app()` 声明是否允许结束宿主应用
 
-路径约定：`blueprints/builtin`、`blueprints/user`、`saves`、`logs` 都位于 `data_dir` 下。`distinct_bundled_dir()` 仅在 `bundled_dir` 存在且确实不是同一个 `data_dir` 时返回 `Some`，避免开发态把资源覆盖到自己。
+路径约定：`blueprints/builtin`、`blueprints/user`、`saves`、`logs` 与 `config.json` 都位于 `data_dir` 下。`distinct_bundled_dir()` 仅在 `bundled_dir` 存在且确实不是同一个 `data_dir` 时返回 `Some`，避免开发态把资源覆盖到自己。
 
-服务入口 `aic-server` 参数：`--host`（默认 `127.0.0.1`）、`--port`（默认 `3001`）、`--data-dir`（默认 `.`）、`--bundled-dir`、`--web-dir`、`--exit-on-quit`。`--web-dir` 传入时同时托管静态前端；`--bundled-dir` 传入时启动即把随包 `blueprints/builtin` 覆盖同步进数据目录。`--exit-on-quit` 使本次进程作为桌面宿主服务运行：绑定退出信号、声明 `can_quit=true`，保存关闭会话后优雅停机。没有该参数（例如 `just server`）即纯前端浏览器模式。收到 Ctrl+C 后同样优雅停机。
+服务入口 `aic-server` 参数：`--host`（默认 `127.0.0.1`）、`--port`（默认 `3001`）、`--data-dir`（默认 `data`，即仓库根下的本地数据目录）、`--bundled-dir`、`--web-dir`、`--exit-on-quit`。`--web-dir` 传入时同时托管静态前端；`--bundled-dir` 传入时启动即把随包 `blueprints/builtin` 覆盖同步进数据目录。`--exit-on-quit` 使本次进程作为桌面宿主服务运行：绑定退出信号、声明 `can_quit=true`，保存关闭会话后优雅停机。没有该参数（例如 `just server`）即纯前端浏览器模式。收到 Ctrl+C 后同样优雅停机。
 
 日志由 `tracing` + `tracing_subscriber` 输出到终端与 `<data_dir>/logs/server.log.<日期>`，按天轮转并保留最近 7 个文件；`RUST_LOG` 覆盖默认过滤级别。
 
@@ -37,6 +38,8 @@
 | `GET` | `/api/health` | 存活检查 | `{ "status": "ok" }` |
 | `GET` | `/api/app/capabilities` | 声明宿主能力 | `{ "can_quit": boolean }`；纯前端浏览器模式为 `false` |
 | `POST` | `/api/app/quit` | 仅宿主模式可用；先保存当前会话，成功后再关闭并由宿主退出进程 | 成功 `{ "closing": true }`；纯前端模式 403；保存失败返回错误，不触发退出 |
+| `GET` | `/api/config` | 读取应用级本地配置 | `AppConfig { "render_fps": number }`；文件不存在时为默认 `60` |
+| `PUT` | `/api/config` | 校验并原子写入 `<data_dir>/config.json` | 请求与响应均为 `AppConfig`；`render_fps` 只接受 `30/60/90/120`，非法值返回 400 |
 | `GET` | `/api/blueprints` | 合并用户 + 内置蓝图摘要 | `Vec<BlueprintSummary>` |
 | `POST` | `/api/blueprints/user` | 保存用户蓝图 | `{ id?, blueprint }` → 摘要；结构校验、原子写、清缓存 |
 | `DELETE` | `/api/blueprints/user/{id}` | 删除用户蓝图 | `{ deleted_id }` |
@@ -66,6 +69,7 @@
 - 所有会话与存档请求（包括列表、详情）都进入 `aic-game` 的同一命令队列，按到达顺序完成；不再返回 `409 Conflict`。磁盘写完后才处理下一条命令。自动存档由同一所有者用截止时间触发，不与前台请求抢锁或跳过。
 - 蓝图详情来源字符串仅接受 `builtin` / `user`；非法 ID 返回 400。
 - 数据恢复作用域当前只有 `blueprints`；未知作用域 400；请求 `scopes` 为空则恢复所有可用作用域。
+- `AppConfig` 保存在 `<data_dir>/config.json`；读取到损坏或非法值时回退默认配置并记录告警，写入使用原子替换。
 
 ### 响应与错误
 

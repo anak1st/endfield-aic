@@ -128,7 +128,7 @@ function BlueprintIconTile({
         {!entry.valid && (
           <span
             className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-destructive"
-            title={entry.error ?? '蓝图文件校验存在错误'}
+            title={entry.error ?? '蓝图存在问题'}
           />
         )}
         <span className="font-mono absolute bottom-1 right-1 bg-card/90 px-1 text-3xs text-muted-foreground">
@@ -249,11 +249,11 @@ export function BlueprintLibraryPage() {
         {
           label: '来源',
           value:
-            selectedEntry.source === 'user' ? '用户自建' : '内置（只读）',
+            selectedEntry.source === 'user' ? '用户自建' : '游戏内置',
         },
-        { label: '文件标识', value: selectedEntry.id, mono: true },
+        { label: '蓝图编号', value: selectedEntry.id, mono: true },
         {
-          label: '包围盒尺寸',
+          label: '占用尺寸',
           value: `${selectedEntry.width} × ${selectedEntry.height}`,
           mono: true,
         },
@@ -284,7 +284,7 @@ export function BlueprintLibraryPage() {
           value: selectedEntry.has_core_suggestion ? '已标注' : '无',
         },
         {
-          label: '结构校验',
+          label: '蓝图检查',
           value: selectedEntry.valid ? '通过' : '存在错误',
         },
       ]
@@ -302,7 +302,7 @@ export function BlueprintLibraryPage() {
             variant="outline"
             disabled={loading}
             onClick={() => void loadBlueprints(true)}
-            title="重新扫描 builtin 与 user 蓝图目录"
+            title="重新载入内置与自建蓝图"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`}
@@ -540,8 +540,8 @@ export function BlueprintLibraryPage() {
               code="LIBRARY // STANDBY"
               icon={Layers}
               title="等待选择蓝图"
-              description="蓝图按来源只分内置与用户，可按标签筛选并在游戏中放置到任意真实地图。"
-              metricsTitle="SUMMARY // 本地蓝图库"
+              description="这里收录了游戏内置和你自己创建的蓝图。可以按来源或标签筛选，选中后查看详情。"
+              metricsTitle="SUMMARY // 蓝图库"
               metrics={[
                 {
                   label: '内置 / 用户',
@@ -556,7 +556,7 @@ export function BlueprintLibraryPage() {
                   mono: true,
                 },
                 {
-                  label: '结构校验',
+                  label: '蓝图检查',
                   value:
                     invalidCount > 0 ? `${invalidCount} 份损坏` : '全部通过',
                 },

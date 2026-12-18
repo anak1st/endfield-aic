@@ -72,12 +72,12 @@ tests/
 └── sim_integration.rs  # 武陵与四号谷地毕业蓝图联合校验、理论满产稳态与满仓防堵集成测试
 ```
 
-内置整基地蓝图文件位于仓库根目录 `blueprints/builtin/`（按 `<region>_<zone>.json` 扁平命名，含四号谷地 4 座基地与武陵 3 座基地）。
+内置整基地蓝图文件位于仓库根目录 `data/blueprints/builtin/`（按 `<region>_<zone>.json` 扁平命名，含四号谷地 4 座基地与武陵 3 座基地）。
 
 ## 常用校验
 
 ```bash
 cargo test -p aic-sim --release
-cargo run --release -p aic-cli -- bp check "blueprints/builtin/wuling_*.json"
-cargo run --release -p aic-cli -- bp sim "blueprints/builtin/wuling_*.json"
+cargo run --release -p aic-cli -- bp check "data/blueprints/builtin/wuling_*.json"
+cargo run --release -p aic-cli -- bp sim "data/blueprints/builtin/wuling_*.json"
 ```

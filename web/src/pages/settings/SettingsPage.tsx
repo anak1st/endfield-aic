@@ -23,21 +23,22 @@ import { ScrollArea } from '@/ui/ScrollArea';
 import { Z_LAYER } from '@/ui/layers';
 
 const RUNTIME_SPECS: KVEntry[] = [
-  { label: '运行模式', value: '后端常驻 · 切页不暂停' },
-  { label: '地区预设', value: `${REGIONS.length} 个`, mono: true },
-  { label: '静态设备', value: `${BUILDINGS.length} 项`, mono: true },
-  { label: '静态物品', value: `${ITEMS.length} 项`, mono: true },
-  { label: '静态配方', value: `${RECIPES.length} 条`, mono: true },
-  { label: '目录交付', value: '构建期导入' },
+  { label: '游戏运行', value: '实时运行 · 切换页面不暂停' },
+  { label: '已收录地区', value: `${REGIONS.length} 个`, mono: true },
+  { label: '设备种类', value: `${BUILDINGS.length} 种`, mono: true },
+  { label: '物品种类', value: `${ITEMS.length} 种`, mono: true },
+  { label: '配方数量', value: `${RECIPES.length} 条`, mono: true },
+  { label: '数据来源', value: '游戏内置' },
 ];
 
 export function SettingsPage() {
   const { backLabel, onBack } = usePageBack();
   const loadBlueprints = useBlueprintStore((s) => s.loadBlueprints);
   const loading = useBlueprintStore((s) => s.listLoading);
-  const listError = useBlueprintStore((s) => s.listError);
   const renderFps = useDisplayPrefs((s) => s.renderFps);
   const setRenderFps = useDisplayPrefs((s) => s.setRenderFps);
+  const renderFpsSaving = useDisplayPrefs((s) => s.saving);
+  const renderFpsError = useDisplayPrefs((s) => s.error);
 
   const [reloadState, setReloadState] = useState<
     { status: 'idle' } | { status: 'ok'; at: string } | { status: 'err' }
@@ -112,15 +113,14 @@ export function SettingsPage() {
         <div className="mx-auto max-w-2xl space-y-4 p-6">
           <section className="border border-border bg-card p-5">
             <h2 className="text-sm font-semibold text-foreground">
-              画布渲染
+              画面
             </h2>
             <p className="mt-1 text-xs text-muted-foreground">
-              限制实时画布的重绘帧率，仅影响画面动画，不改变 2Hz
-              仿真节奏；实际帧率还受显示器刷新率限制。偏好保存在本机，不进入存档。
+              调整游戏画面的流畅度。数值越高，传送带上的物品移动越顺滑；实际流畅度还会受到显示器刷新率的限制。只影响画面表现，不会改变工厂的生产速度。设置会自动保存，下次打开游戏时仍然生效。
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-3">
-              <span className="text-xs text-foreground">渲染帧率</span>
-              <ControlGroup aria-label="渲染帧率" role="group">
+              <span className="text-xs text-foreground">画面帧率</span>
+              <ControlGroup aria-label="画面帧率" role="group">
                 {RENDER_FPS_OPTIONS.map((option) => (
                   <Button
                     key={option}
@@ -128,21 +128,30 @@ export function SettingsPage() {
                     variant={renderFps === option ? 'signal' : 'outline'}
                     aria-pressed={renderFps === option}
                     className="font-mono"
-                    onClick={() => setRenderFps(option)}
+                    disabled={renderFpsSaving}
+                    onClick={() => void setRenderFps(option)}
                   >
                     {option} FPS
                   </Button>
                 ))}
               </ControlGroup>
+              {renderFpsSaving && (
+                <span className="text-2xs text-muted-foreground">保存中…</span>
+              )}
             </div>
+            {renderFpsError && (
+              <p className="mt-2 text-2xs text-destructive select-text">
+                {renderFpsError}
+              </p>
+            )}
           </section>
 
           <section className="border border-border bg-card p-5">
             <h2 className="text-sm font-semibold text-foreground">
-              本地数据与内置资源
+              蓝图数据
             </h2>
             <p className="mt-1 text-xs text-muted-foreground">
-              桌面端每次启动会自动将随包内置蓝图覆盖写入本地；运行期间可手动重扫蓝图目录缓存或覆盖恢复内置蓝图（静态物品/建筑/配方目录随安装包内置）。
+              游戏自带的蓝图会随版本更新。如果蓝图列表没有及时刷新，可以重新载入蓝图；也可以把内置蓝图恢复为默认版本。你自己创建的蓝图不会被删除。
             </p>
 
             <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -155,7 +164,7 @@ export function SettingsPage() {
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`}
                 />
-                <span>{loading ? '正在刷新...' : '刷新蓝图缓存'}</span>
+                <span>{loading ? '正在刷新…' : '刷新蓝图列表'}</span>
               </Button>
 
               <Button
@@ -163,12 +172,12 @@ export function SettingsPage() {
                 variant="outline"
                 disabled={restoring}
                 onClick={() => setConfirmOpen(true)}
-                title="用随包内置资源直接覆盖本地对应目录"
+                title="用游戏自带的最新蓝图替换内置蓝图，不影响你自建的蓝图"
               >
                 <RotateCcw
                   className={`h-3.5 w-3.5 ${restoring ? 'animate-spin' : ''}`}
                 />
-                <span>{restoring ? '正在恢复...' : '恢复随包默认数据'}</span>
+                <span>{restoring ? '正在恢复…' : '恢复内置蓝图'}</span>
               </Button>
 
               {reloadState.status === 'ok' && (
@@ -178,19 +187,19 @@ export function SettingsPage() {
               )}
               {reloadState.status === 'err' && (
                 <span className="text-2xs text-destructive select-text">
-                  刷新失败：{listError ?? '无法连接本地服务'}
+                  刷新失败，请稍后重试
                 </span>
               )}
               {restoreState.status === 'ok' && (
                 <span className="font-mono text-2xs text-emerald-700">
                   {restoreState.directSource
-                    ? `当前直读源目录，已清空并重载缓存 (${restoreState.at})`
-                    : `已覆盖 ${restoreState.files} 份随包文件 (${restoreState.at})`}
+                    ? `已重新载入蓝图 (${restoreState.at})`
+                    : `已恢复 ${restoreState.files} 份内置蓝图 (${restoreState.at})`}
                 </span>
               )}
               {restoreState.status === 'err' && (
                 <span className="text-2xs text-destructive select-text">
-                  恢复失败：{restoreState.message}
+                  恢复失败，请稍后重试
                 </span>
               )}
             </div>
@@ -200,7 +209,7 @@ export function SettingsPage() {
                 {dataStatus.has_bundled_source ? (
                   <div className="space-y-1.5">
                     <div className="text-3xs font-medium text-muted-foreground">
-                      随包内置作用域（覆盖写入本地内置目录，保留用户自建文件）
+                      可恢复的内置内容（不会影响你自建的蓝图）
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {dataStatus.scopes.map((scope) => (
@@ -216,7 +225,7 @@ export function SettingsPage() {
                           >
                             {scope.available
                               ? `${scope.file_count} 份`
-                              : '无资源'}
+                              : '未找到'}
                           </Badge>
                         </div>
                       ))}
@@ -224,7 +233,7 @@ export function SettingsPage() {
                   </div>
                 ) : (
                   <p className="text-2xs text-muted-foreground">
-                    当前服务直接读取工作区或未配置独立随包目录；点击「恢复随包默认数据」将清空服务端缓存并重新扫描。
+                    当前没有可恢复的内置蓝图。点击「刷新蓝图列表」可以重新载入蓝图。
                   </p>
                 )}
               </div>
@@ -232,7 +241,7 @@ export function SettingsPage() {
           </section>
 
           <section className="border border-border bg-card p-5">
-            <h2 className="text-sm font-semibold text-foreground">运行概况</h2>
+            <h2 className="text-sm font-semibold text-foreground">数据概况</h2>
             <div className="mt-3">
               <KVGrid entries={RUNTIME_SPECS} />
             </div>
@@ -252,12 +261,12 @@ export function SettingsPage() {
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
               <div className="min-w-0 flex-1">
                 <Dialog.Title className="text-sm font-semibold text-foreground">
-                  覆盖恢复随包默认数据
+                  恢复内置蓝图
                 </Dialog.Title>
                 <Dialog.Description className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
                   {dataStatus?.has_bundled_source
-                    ? '将直接把随包携带的最新内置数据覆盖写入本地对应目录并清空缓存；用户自建数据不会被删除。'
-                    : '当前服务未配置独立随包目录（或直读工作区目录），点击确认将清空服务端缓存并重新加载本地数据。'}
+                    ? '将用游戏自带的最新蓝图替换内置蓝图，并重新载入蓝图列表。你自建的蓝图不会受到影响。'
+                    : '当前没有可恢复的内置蓝图；确认后会重新载入蓝图列表。'}
                 </Dialog.Description>
                 {availableScopes.length > 0 && (
                   <ul className="mt-3 space-y-1 border-t border-border pt-2.5 text-2xs text-foreground">
@@ -268,7 +277,7 @@ export function SettingsPage() {
                       >
                         <span>{scope.name}</span>
                         <span className="font-mono text-muted-foreground">
-                          {scope.file_count} 份文件
+                          {scope.file_count} 份
                         </span>
                       </li>
                     ))}

@@ -17,7 +17,7 @@
 | `/blueprints/:source/:id` | `BlueprintPreviewPage`：单张蓝图 2D 只读预览、校验与来源信息 |
 | `/gallery` | `GalleryPage`：建筑/物品/配方图鉴与详情侧栏 |
 | `/plan` | `PlanPage`：配方分析工作台（目标输入、四张表与依赖树） |
-| `/settings` | `SettingsPage`：随包数据状态与覆盖恢复、运行概览 |
+| `/settings` | `SettingsPage`：画面帧率、蓝图数据恢复与数据概况 |
 
 `web/src/shell/Shell.tsx` 是整个 SPA 的壳：无全局顶栏，承载 `Outlet`、全局 `EntityDialog`、`MainMenuOverlay`，负责全站键盘/Esc 规则与覆盖层层级。**Shell 挂载后会一直维持一条实时 WebSocket 连接并加载存档摘要**，切换功能页不重复握手；卸载时断开。
 
@@ -83,7 +83,7 @@
 
 ### 2. 游戏主舞台
 
-- `TopDownViewport` 以 `liveSim` 打开，读取 store 中的 `layout/topology` 与 `simFrameBuffer` 绘制在途物品（按格槽冷却连续插值）、设备状态灯、供电/气体/投影范围、总仓等。设置页的“画布渲染”可把渲染帧率上限调为 30 / 60 / 90 / 120 FPS（本地偏好，不进入存档）。
+- `TopDownViewport` 以 `liveSim` 打开，读取 store 中的 `layout/topology` 与 `simFrameBuffer` 绘制在途物品（按格槽冷却连续插值）、设备状态灯、供电/气体/投影范围、总仓等。设置页的“画面”可把画面帧率上限调为 30 / 60 / 90 / 120 FPS；该偏好通过后端配置接口保存在 `<data_dir>/config.json` 的 `render_fps`，不进入存档。
 - 顶部 HUD：左侧为 ESC 菜单与地区-基地切换（发送 `subscribe`），电网功率与断电状态居中，右侧为暂停/继续、倍速 1×/2×/4× 与单步（`step` 默认 1 拍）。底部 HUD：左侧图层切换与归位，中间为可展开的底部设备栏占位（收起态为底部居中入口，展开后收起按钮并入设备列表上方标题行）；右侧连接异常时显示“连接中 / 重连中 / 已被接管”状态 tag，连接正常时显示当前悬浮设备的图标与名称。
 - 局内快捷入口竖排在左侧居中：仓库（`WarehouseDialog` 修改当前地区共享总仓，`adjust_warehouse`）、存档页、蓝图库。
 - 设备侧栏占位：单击画布任意对象（建筑、传送带段或高架管道段）选中并展开悬浮在右侧的 `SidePanel`（复用蓝图侧栏宽度断点，不改变画布尺寸与相机位置），采用三段式——顶栏与 `PageHeader` 同高，左侧为“播放控制”文字，右侧播放控制保持原主舞台右上的相同位置；设备身份（关闭按钮位于设备名右侧）与“运行 / 设备”或“运行 / 路径”页签占位；其余内容区。侧栏展开时主舞台不重排，主舞台右上的播放控制消失并移入侧栏顶栏，右下角悬停设备或连接状态 tag 不再显示（被悬浮侧栏覆盖）。

@@ -393,7 +393,7 @@ export const useGameStore = create<GameState>((set, get) => {
         set((s) => {
           const saveDetailErrors = { ...s.saveDetailErrors };
           saveDetailErrors[saveId] =
-            err instanceof Error ? err.message : '读取存档时间线失败';
+            err instanceof Error ? err.message : '读取保存点列表失败';
           return {
             saveDetailLoading: { ...s.saveDetailLoading, [saveId]: false },
             saveDetailErrors,
@@ -534,7 +534,7 @@ export const useGameStore = create<GameState>((set, get) => {
       } catch (err) {
         set({
           actionBusy: false,
-          actionError: err instanceof Error ? err.message : '删除历史快照失败',
+          actionError: err instanceof Error ? err.message : '删除保存点失败',
         });
       }
     },
@@ -559,7 +559,7 @@ export const useGameStore = create<GameState>((set, get) => {
       } catch (err) {
         set({
           actionBusy: false,
-          actionError: err instanceof Error ? err.message : '退出会话失败',
+          actionError: err instanceof Error ? err.message : '退出游戏失败',
         });
         return false;
       }

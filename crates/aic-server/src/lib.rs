@@ -3,6 +3,7 @@
 //! 负责暴露蓝图、产线规划、多存档、实时游戏会话与随包数据恢复接口，并可选托管前端静态产物；
 //! 实时会话状态、多存档读写与历史桶聚合等游戏领域逻辑位于 `aic-game`。
 
+pub mod config;
 pub mod error;
 pub mod routes;
 
@@ -17,7 +18,7 @@ use axum::extract::Request;
 use axum::http::{HeaderValue, Method, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use tokio::sync::{Notify, RwLock};
+use tokio::sync::{Mutex, Notify, RwLock};
 use tower_http::compression::CompressionLayer;
 use tower_http::cors::{AllowHeaders, AllowOrigin, CorsLayer};
 use tower_http::services::{ServeDir, ServeFile};
@@ -37,6 +38,8 @@ pub struct AppState {
     quit_signal: Option<Arc<Notify>>,
     /// 协调随包内置数据的覆盖恢复与读取，避免扫描蓝图时读到写入中的集合。
     pub builtin_data_lock: RwLock<()>,
+    /// 串行化应用级本地配置文件的读写。
+    config_lock: Mutex<()>,
 }
 
 impl fmt::Debug for AppState {
@@ -65,6 +68,7 @@ impl AppState {
             game,
             quit_signal: None,
             builtin_data_lock: RwLock::new(()),
+            config_lock: Mutex::new(()),
         }
     }
 
@@ -102,6 +106,11 @@ impl AppState {
     /// 返回本地多存档目录路径（`<data_dir>/saves`）。
     pub fn saves_dir(&self) -> PathBuf {
         self.data_dir.join("saves")
+    }
+
+    /// 返回应用级本地配置文件路径（`<data_dir>/config.json`）。
+    pub fn config_path(&self) -> PathBuf {
+        self.data_dir.join("config.json")
     }
 
     /// 返回蓝图目录缓存引用。
@@ -220,7 +229,7 @@ mod tests {
     }
 
     async fn get_json(uri: &str) -> (StatusCode, Value) {
-        let app = build_router(AppState::new(workspace_root()));
+        let app = build_router(AppState::new(workspace_root().join("data")));
         let resp = app
             .oneshot(
                 Request::builder()
@@ -319,7 +328,7 @@ mod tests {
 
     #[tokio::test]
     async fn pure_web_mode_declares_quit_unavailable_and_rejects_it() {
-        let app = build_router(AppState::new(workspace_root()));
+        let app = build_router(AppState::new(workspace_root().join("data")));
         let (status, capabilities) =
             request_json(app.clone(), "GET", "/api/app/capabilities").await;
         assert_eq!(status, StatusCode::OK, "能力接口应返回 200");
@@ -345,8 +354,9 @@ mod tests {
     #[tokio::test]
     async fn host_mode_declares_quit_available_and_notifies_after_response() {
         let quit_signal = Arc::new(Notify::new());
-        let app =
-            build_router(AppState::new(workspace_root()).with_quit_signal(quit_signal.clone()));
+        let app = build_router(
+            AppState::new(workspace_root().join("data")).with_quit_signal(quit_signal.clone()),
+        );
         let (status, capabilities) =
             request_json(app.clone(), "GET", "/api/app/capabilities").await;
         assert_eq!(status, StatusCode::OK, "能力接口应返回 200");
@@ -370,7 +380,10 @@ mod tests {
         fs::create_dir_all(&dir).expect("创建临时静态目录失败");
         fs::write(dir.join("index.html"), "<html>index-ok</html>").expect("写入 index.html 失败");
 
-        let app = build_router_with_web(AppState::new(workspace_root()), Some(dir.clone()));
+        let app = build_router_with_web(
+            AppState::new(workspace_root().join("data")),
+            Some(dir.clone()),
+        );
         let resp = app
             .clone()
             .oneshot(
@@ -424,7 +437,7 @@ mod tests {
         fs::create_dir_all(&builtin_dst).expect("创建临时内置目录失败");
         fs::create_dir_all(&user_dst).expect("创建临时用户目录失败");
 
-        let src_city = workspace_root().join("blueprints/builtin/wuling_city.json");
+        let src_city = workspace_root().join("data/blueprints/builtin/wuling_city.json");
         fs::copy(&src_city, builtin_dst.join("wuling_city.json")).expect("复制蓝图失败");
         fs::write(builtin_dst.join("broken_bp.json"), "{ invalid json").expect("写入损坏文件失败");
 
@@ -508,7 +521,7 @@ mod tests {
 
     #[tokio::test]
     async fn plan_endpoint_returns_graph_trees_and_rejects_empty_targets() {
-        let app = build_router(AppState::new(workspace_root()));
+        let app = build_router(AppState::new(workspace_root().join("data")));
 
         let ok_body = serde_json::json!({
             "region": "wuling",
@@ -582,7 +595,7 @@ mod tests {
         fs::create_dir_all(&data_builtin).unwrap();
         fs::create_dir_all(&user_dir).unwrap();
 
-        let src_city = workspace_root().join("blueprints/builtin/wuling_city.json");
+        let src_city = workspace_root().join("data/blueprints/builtin/wuling_city.json");
         fs::copy(&src_city, bundled_builtin.join("wuling_city.json")).unwrap();
         // 模拟本地被用户修改/旧版本覆盖的内置蓝图与额外的用户自建蓝图
         fs::write(data_builtin.join("wuling_city.json"), "{ invalid json").unwrap();
@@ -684,5 +697,74 @@ mod tests {
         assert!(user_dir.join("my_custom.json").is_file());
 
         fs::remove_dir_all(&base).ok();
+    }
+
+    #[tokio::test]
+    async fn config_endpoint_defaults_and_persists_to_config_json() {
+        let dir = std::env::temp_dir().join(format!(
+            "aic-server-config-{}-{}",
+            std::process::id(),
+            line!()
+        ));
+        fs::create_dir_all(&dir).expect("创建临时配置目录失败");
+        let app = build_router(AppState::new(dir.clone()));
+
+        let resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/config")
+                    .body(Body::empty())
+                    .expect("构造配置读取请求失败"),
+            )
+            .await
+            .expect("路由调度失败");
+        assert_eq!(resp.status(), StatusCode::OK);
+        let body: Value = serde_json::from_slice(
+            &to_bytes(resp.into_body(), 1024 * 1024)
+                .await
+                .expect("读取响应体失败"),
+        )
+        .expect("配置响应应为合法 JSON");
+        assert_eq!(body["render_fps"], 60, "缺少配置文件时应返回默认帧率");
+
+        let resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("PUT")
+                    .uri("/api/config")
+                    .header("content-type", "application/json")
+                    .body(Body::from(r#"{"render_fps":120}"#))
+                    .expect("构造配置写入请求失败"),
+            )
+            .await
+            .expect("路由调度失败");
+        assert_eq!(resp.status(), StatusCode::OK);
+        let saved: Value = serde_json::from_str(
+            &fs::read_to_string(dir.join("config.json")).expect("应写入 config.json"),
+        )
+        .expect("config.json 应为合法 JSON");
+        assert_eq!(saved["render_fps"], 120);
+
+        let resp = app
+            .oneshot(
+                Request::builder()
+                    .method("PUT")
+                    .uri("/api/config")
+                    .header("content-type", "application/json")
+                    .body(Body::from(r#"{"render_fps":45}"#))
+                    .expect("构造非法配置请求失败"),
+            )
+            .await
+            .expect("路由调度失败");
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+        let unchanged: Value = serde_json::from_str(
+            &fs::read_to_string(dir.join("config.json")).expect("已有配置应保留"),
+        )
+        .expect("config.json 应为合法 JSON");
+        assert_eq!(unchanged["render_fps"], 120, "非法配置不应覆盖已有值");
+
+        fs::remove_dir_all(&dir).ok();
     }
 }

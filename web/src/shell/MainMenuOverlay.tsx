@@ -356,7 +356,7 @@ export function MainMenuOverlay() {
                     </span>
                     <div className="min-w-0">
                       <div className="truncate text-xs font-semibold text-foreground">
-                        {loading ? '正在刷新蓝图…' : '刷新本地蓝图'}
+                        {loading ? '正在刷新蓝图…' : '刷新蓝图列表'}
                       </div>
                       {reloadStatus !== 'idle' && (
                         <div

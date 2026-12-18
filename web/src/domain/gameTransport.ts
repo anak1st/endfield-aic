@@ -81,7 +81,7 @@ export class GameSessionTransport {
   send(msg: ClientMessage): Promise<void> {
     const sock = this.socket;
     if (!sock || sock.readyState !== WebSocket.OPEN) {
-      return Promise.reject(new Error('实时会话通道尚未连接'));
+      return Promise.reject(new Error('游戏尚未连接，请稍后重试'));
     }
     const reqId = `req-${++this.reqSeq}`;
     const payload =

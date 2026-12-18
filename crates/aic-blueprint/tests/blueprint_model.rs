@@ -461,7 +461,7 @@ fn load_blueprints_by_region_supports_multi_region_glob_and_forbids_filename_gue
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("..")
         .join("..")
-        .join("blueprints/builtin");
+        .join("data/blueprints/builtin");
 
     // 1. 通配符选择器加载武陵全部 3 座基地（不依赖 shell 展开）
     let pattern = format!("{}/wuling_*.json", root.display());
@@ -567,7 +567,7 @@ fn complete_region_saves_cover_every_base_and_keep_exactly_one_core() {
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("..")
         .join("..")
-        .join("blueprints/builtin");
+        .join("data/blueprints/builtin");
 
     for region in [RegionId::ValleyIv, RegionId::Wuling] {
         let loaded =

@@ -44,7 +44,7 @@ pub enum Commands {
 /// 蓝图文件、多文件通配符选择器或目录定位参数（严格按蓝图内部 `requirements.intended` 分地区装配）。
 #[derive(Debug, Args)]
 pub struct BlueprintTargetArgs {
-    /// 一个或多个蓝图 JSON 路径、通配符选择器（如 `blueprints/builtin/wuling_*.json`）或蓝图目录（如 `blueprints/builtin`）
+    /// 一个或多个蓝图 JSON 路径、通配符选择器（如 `data/blueprints/builtin/wuling_*.json`）或蓝图目录（如 `data/blueprints/builtin`）
     #[arg(required = true)]
     pub paths: Vec<String>,
 }
@@ -273,7 +273,7 @@ pub enum DataAction {
 /// `aic plan` 子命令参数。
 #[derive(Debug, Args)]
 pub struct PlanArgs {
-    /// TOML 场景配置文件路径（如 plans/wuling_graduation.toml）
+    /// TOML 场景配置文件路径（如 data/plans/wuling_graduation.toml）
     pub config: PathBuf,
 
     /// 依赖树改用纯 ASCII 线条连接符（兼容老旧终端字体）

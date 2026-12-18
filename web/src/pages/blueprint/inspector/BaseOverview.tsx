@@ -144,12 +144,12 @@ export function BaseOverview({
           {validation && (
             <section>
               <span className="font-mono mb-2 block text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
-                DIAGNOSTICS // 静态校验
+                DIAGNOSTICS // 蓝图检查
               </span>
               {diagnostics.length === 0 ? (
                 <div className="flex items-center gap-2 border border-emerald-700/20 bg-emerald-50/70 px-2 py-2 text-xs text-emerald-900">
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
-                  <span>空间占位、双层跨越、供电与端口全部合法</span>
+                  <span>空间占用、高度跨越、供电与端口均无冲突</span>
                 </div>
               ) : (
                 <div className="space-y-2">

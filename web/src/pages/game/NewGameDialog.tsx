@@ -130,7 +130,7 @@ export function NewGameDialog({
               </div>
 
               <p className="border-l-2 border-signal/70 bg-background/65 px-3 py-2 text-2xs leading-relaxed text-muted-foreground">
-                蓝图开局会加载该地区全部工业基地；缺少内置蓝图的地图保留空基地与常驻协议核心。
+                选择蓝图开局时会载入该地区的全部工业基地；没有对应蓝图的地点会保留默认核心。
               </p>
 
               {error && (

@@ -44,7 +44,7 @@ export class ErrorBoundary extends Component<
             <span>RUNTIME FAULT // 终端界面异常</span>
           </div>
           <p className="mt-3 text-xs text-muted-foreground">
-            当前视图发生未捕获错误，后端仿真仍在持续运行，你可以尝试恢复或刷新页面。
+            界面出了点问题，游戏仍在后台继续运行。你可以尝试恢复，或者刷新页面重新载入。
           </p>
           <pre className="mt-3 max-h-32 overflow-auto border border-border bg-muted/60 p-2.5 font-mono text-3xs text-foreground select-text">
             {error.message || '未知错误'}

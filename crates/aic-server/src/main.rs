@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use aic_server::config::AppConfig;
 use aic_server::routes::data::sync_bundled_to_data_dir;
 use aic_server::{AppState, build_router_with_web};
 use clap::Parser;
@@ -27,8 +28,8 @@ struct Args {
     /// 监听端口。
     #[arg(long, default_value_t = 3001)]
     port: u16,
-    /// 可读写数据根目录（默认当前目录 `.`，蓝图位于 `<data-dir>/blueprints`）。
-    #[arg(long, default_value = ".")]
+    /// 可读写数据根目录（默认 `data`，蓝图位于 `<data-dir>/blueprints`，设置位于 `<data-dir>/config.json`）。
+    #[arg(long, default_value = "data")]
     data_dir: PathBuf,
     /// 可选：随包只读默认资源目录（传入后支持通过接口恢复覆盖本地内置数据）。
     #[arg(long)]
@@ -45,6 +46,7 @@ struct Args {
 async fn main() {
     let args = Args::parse();
     let _log_guard = init_logging(&args.data_dir.join("logs"));
+    ensure_config_file(&args.data_dir);
     let addr: SocketAddr = match format!("{}:{}", args.host, args.port).parse() {
         Ok(addr) => addr,
         Err(err) => {
@@ -92,6 +94,17 @@ async fn main() {
         .with_graceful_shutdown(shutdown_signal(args.exit_on_quit, quit_signal))
         .await
         .expect("HTTP 服务运行异常");
+}
+
+/// 首次启动时写入默认配置文件；已有配置保持不变。
+fn ensure_config_file(data_dir: &Path) {
+    let path = data_dir.join("config.json");
+    if path.exists() {
+        return;
+    }
+    if let Err(err) = AppConfig::default().save(&path) {
+        tracing::warn!("初始化配置文件失败（{}）：{err}", path.display());
+    }
 }
 
 /// 初始化服务日志：终端 + `<data_dir>/logs/server.log.<日期>`，按天轮转并保留最近 7 个文件。

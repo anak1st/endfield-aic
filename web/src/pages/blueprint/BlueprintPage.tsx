@@ -51,7 +51,7 @@ export function BlueprintPage({ onRetry }: BlueprintPageProps) {
                 {error}
               </p>
               <p className="font-mono mt-3 bg-muted px-2 py-2 text-2xs text-foreground">
-                请检查数据目录与蓝图文件后重试
+                请稍后重试，或返回蓝图库重新选择蓝图。
               </p>
               <div className="mt-3">
                 <Button

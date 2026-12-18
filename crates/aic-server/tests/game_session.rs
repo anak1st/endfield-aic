@@ -33,7 +33,7 @@ fn make_temp_data_dir(tag: &str) -> PathBuf {
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_nanos())
     ));
-    let src = workspace_root().join("blueprints/builtin");
+    let src = workspace_root().join("data/blueprints/builtin");
     let dst = dir.join("blueprints/builtin");
     fs::create_dir_all(&dst).expect("创建临时内置蓝图目录失败");
     for entry in fs::read_dir(&src).expect("读取内置蓝图目录失败") {

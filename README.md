@@ -30,12 +30,12 @@ just cli data items 电池
 just cli data regions
 
 # 运行内置毕业产线规划
-just cli plan plans/wuling_graduation.toml
+just cli plan data/plans/wuling_graduation.toml
 
 # 蓝图校验、终端预览与仿真（支持单文件、多文件、通配符选择器或目录，严格按蓝图内 intended 自动分地区运行）
-just cli bp check "blueprints/builtin/wuling_*.json"
-just cli bp preview "blueprints/builtin/wuling_*.json"
-just cli-release bp sim "blueprints/builtin/wuling_*.json" --duration 24h --save-out wuling_24h.save.json
+just cli bp check "data/blueprints/builtin/wuling_*.json"
+just cli bp preview "data/blueprints/builtin/wuling_*.json"
+just cli-release bp sim "data/blueprints/builtin/wuling_*.json" --duration 24h --save-out wuling_24h.save.json
 
 # 本地启动网页版（两个终端分别运行）
 just server
@@ -76,8 +76,9 @@ endfield-aic/
 │   ├── aic-game/       # 实时游戏会话、本地多存档、三档历史与蓝图目录缓存
 │   ├── aic-cli/        # 命令行入口（data / plan / blueprint / sim）
 │   └── aic-server/     # 单人本地 HTTP + WebSocket 接口壳与静态网页托管
-├── blueprints/         # 蓝图目录（builtin/ 内置只读预设，user/ 用户自建）
-├── plans/              # 产线规划 TOML 示例配置
+├── data/               # 本地数据根：blueprints/、plans/、saves/、logs/、config.json
+│   ├── blueprints/     # 蓝图目录（builtin/ 内置只读预设，user/ 用户自建）
+│   └── plans/          # 产线规划 TOML 示例配置
 ├── web/                # React + PixiJS 前端界面
 ├── desktop/            # Tauri 2 桌面安装包壳
 ├── scripts/            # 字体、参考仓库等维护脚本

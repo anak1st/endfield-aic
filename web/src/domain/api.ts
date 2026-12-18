@@ -13,6 +13,7 @@ import type {
 } from '@/domain/gameTypes';
 import type { PlanRequest, PlanResult } from '@/domain/planTypes';
 import type {
+  AppConfig,
   BlueprintDetailResponse,
   BlueprintDocument,
   BlueprintSource,
@@ -191,6 +192,20 @@ export interface AppCapabilities {
 /** 读取当前服务进程的宿主能力；纯前端模式不允许结束应用。 */
 export function fetchAppCapabilities(): Promise<AppCapabilities> {
   return fetchJson<AppCapabilities>('/api/app/capabilities');
+}
+
+/** 读取应用级本地配置（`<data_dir>/config.json`）。 */
+export function fetchAppConfig(): Promise<AppConfig> {
+  return fetchJson<AppConfig>('/api/config');
+}
+
+/** 校验并保存应用级本地配置。 */
+export function updateAppConfig(config: AppConfig): Promise<AppConfig> {
+  return fetchJson<AppConfig>('/api/config', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(config),
+  });
 }
 
 /** 结束游戏：仅宿主模式可用；先保存并关闭会话，再由宿主退出应用进程。 */

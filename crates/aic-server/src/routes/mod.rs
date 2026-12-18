@@ -1,6 +1,7 @@
 //! HTTP 路由装配模块。
 
 pub mod blueprints;
+pub mod config;
 pub mod data;
 pub mod plan;
 pub mod saves;
@@ -71,6 +72,10 @@ pub fn api_router() -> Router<Arc<AppState>> {
         .route("/health", get(health))
         .route("/app/capabilities", get(app_capabilities))
         .route("/app/quit", post(quit_app))
+        .route(
+            "/config",
+            get(config::get_config).put(config::update_config),
+        )
         .route("/blueprints", get(blueprints::list_blueprints))
         .route("/blueprints/user", post(blueprints::save_user_blueprint))
         .route(

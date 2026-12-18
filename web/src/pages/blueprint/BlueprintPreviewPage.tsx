@@ -73,7 +73,7 @@ export function BlueprintPreviewPage() {
         actions={
           <span className="inline-flex h-7 items-center gap-1.5 rounded-[2px] border border-border bg-card px-2.5 text-xs font-medium text-foreground shadow-[inset_0_-2px_0_0_var(--signal)]">
             <Eye className="h-3.5 w-3.5" />
-            <span>只读预览</span>
+            <span>预览</span>
           </span>
         }
       />
