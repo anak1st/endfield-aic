@@ -7,7 +7,7 @@
  */
 
 import { AlertTriangle, Menu, Zap } from 'lucide-react';
-import { REGIONS } from '@/domain/catalogData';
+import { REGIONS } from '@/domain/catalog/data';
 import { useGameStore } from '@/store/gameStore';
 import { useOverlayStore } from '@/store/overlayStore';
 import { ControlGroup } from '@/ui/ControlGroup';

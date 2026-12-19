@@ -17,24 +17,24 @@
  */
 
 import { Assets, Container, Graphics, Sprite, type Texture } from 'pixi.js';
-import { itemIconUrl } from '@/domain/catalog';
-import { ITEM_MAP } from '@/domain/catalogData';
+import { itemIconUrl } from '@/domain/view/catalogDisplay';
+import { ITEM_MAP } from '@/domain/catalog/data';
 import {
   directionDelta,
   oppositeDirection,
   type ResolvedBaseLayout,
-} from '@/domain/geometry';
+} from '@/domain/layout/geometry';
 import {
   averageSampledColor,
   mixColorWithBlack,
   mixColorWithWhite,
-} from '@/domain/itemColor';
+} from '@/domain/view/itemColor';
 import {
   itemCellFlows,
   itemExcludedCells,
-} from '@/domain/itemDisplay';
-import { CANVAS_PALETTE } from '@/domain/palette';
-import { sampleSimElapsedTicks, simFrameBuffer } from '@/domain/simBuffer';
+} from '@/domain/view/itemDisplay';
+import { CANVAS_PALETTE } from '@/domain/view/palette';
+import { sampleSimElapsedTicks, simFrameBuffer } from '@/store/simBuffer';
 import {
   buildItemCellTrack,
   channelMovePeriodTicks,
@@ -42,8 +42,8 @@ import {
   sampleDepartingCellPose,
   sampleLaggedCellPose,
   type ItemCellTrack,
-} from '@/domain/simMotion';
-import type { ItemCategory, LayerVisibility } from '@/domain/types';
+} from '@/domain/layout/simMotion';
+import type { ItemCategory, LayerVisibility } from '@/domain/model/catalog';
 import {
   BELT_CORNER_RADIUS,
   CELL_SIZE,

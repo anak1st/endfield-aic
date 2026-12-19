@@ -12,9 +12,9 @@ import {
   ITEM_CATEGORY_LABELS,
   itemMatterZh,
   itemIconUrl,
-} from '@/domain/catalog';
-import { ITEM_MAP } from '@/domain/catalogData';
-import { PLAN_PATH } from '@/shell/routes';
+} from '@/domain/view/catalogDisplay';
+import { ITEM_MAP } from '@/domain/catalog/data';
+import { PLAN_PATH } from '@/app/routes';
 import { useEntityNavStore } from '@/store/entityNavStore';
 import { usePlanStore } from '@/store/planStore';
 import { Badge } from '@/ui/Badge';

@@ -5,8 +5,8 @@
  */
 
 import { create } from 'zustand';
-import type { RecipeKindKey } from '@/domain/recipes';
-import type { BuildingCategory, ItemCategory } from '@/domain/types';
+import type { RecipeKindKey } from '@/domain/production/recipes';
+import type { BuildingCategory, ItemCategory } from '@/domain/model/catalog';
 
 /** 图鉴子页标识。 */
 export type GalleryTab = 'buildings' | 'items' | 'recipes';

@@ -3,8 +3,8 @@
  */
 
 import { Map as MapIcon } from 'lucide-react';
-import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalogData';
-import type { SelectionRef } from '@/domain/types';
+import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalog/data';
+import type { SelectionRef } from '@/domain/model/catalog';
 import { useBlueprintStore } from '@/store/blueprintStore';
 import { useBlueprintViewStore } from '@/store/blueprintViewStore';
 import { openEntity } from '@/store/entityNavStore';

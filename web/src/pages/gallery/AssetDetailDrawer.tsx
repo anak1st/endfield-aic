@@ -13,18 +13,18 @@ import {
   hasBuildingUiIcon,
   itemMatterZh,
   itemIconUrl,
-} from '@/domain/catalog';
-import { candidateRecipesForItem } from '@/domain/itemTree';
-import { modeZh } from '@/domain/palette';
-import { recipesForBuilding, type RecipeIndex } from '@/domain/recipes';
-import type { BuildingDef, ItemDef, RecipeDef } from '@/domain/types';
+} from '@/domain/view/catalogDisplay';
+import { candidateRecipesForItem } from '@/domain/production/itemTree';
+import { modeZh } from '@/domain/view/palette';
+import { recipesForBuilding, type RecipeIndex } from '@/domain/production/recipes';
+import type { BuildingDef, ItemDef, RecipeDef } from '@/domain/model/catalog';
 import { PortGroups } from '@/features/entity/PortGroups';
 import { ItemRecipeSections } from '@/features/recipe/ItemRecipeSections';
 import {
   EMPTY_BUILDING_RECIPES,
   RecipeList,
 } from '@/features/recipe/RecipeList';
-import { PLAN_PATH } from '@/shell/routes';
+import { PLAN_PATH } from '@/app/routes';
 import { openItemChain } from '@/store/entityNavStore';
 import type { GalleryTab } from '@/store/galleryStore';
 import { usePlanStore } from '@/store/planStore';

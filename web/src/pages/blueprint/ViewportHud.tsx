@@ -6,7 +6,7 @@
  */
 
 import { Crosshair, RotateCcw, RotateCw } from 'lucide-react';
-import type { HoverInfo } from '@/domain/types';
+import type { HoverInfo } from '@/domain/model/catalog';
 import { hoveredBuilding } from '@/engine/interaction';
 import { HoveredBuildingBadge } from '@/features/canvas/HoveredBuildingBadge';
 import { LayerVisibilityPopover } from '@/features/canvas/LayerVisibilityPopover';

@@ -7,7 +7,7 @@ import {
   DEFAULT_RENDER_FPS,
   isRenderFps,
   useDisplayPrefs,
-} from '@/store/displayPrefs';
+} from '@/store/displayPrefsStore';
 
 function jsonResponse(body: unknown, ok = true): Response {
   return {

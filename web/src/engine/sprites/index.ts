@@ -8,8 +8,8 @@
 export { createLogisticsFittingSprite } from './logistics';
 
 import { Graphics, GraphicsContext } from 'pixi.js';
-import type { ResolvedBuilding } from '@/domain/geometry';
-import { CANVAS_PALETTE, CATEGORY_STYLES } from '@/domain/palette';
+import type { ResolvedBuilding } from '@/domain/layout/geometry';
+import { CANVAS_PALETTE, CATEGORY_STYLES } from '@/domain/view/palette';
 import { CELL_SIZE } from '../layers/primitives';
 import { ADVANCED_MANUFACTURING_VISUALS } from './advancedManufacturing';
 import { BASIC_PRODUCTION_VISUALS } from './basicProduction';

@@ -8,12 +8,12 @@ import {
   ITEM_CATEGORY_LABELS,
   itemMatterZh,
   itemIconUrl,
-} from '@/domain/catalog';
-import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalogData';
-import { candidateRecipesForItem } from '@/domain/itemTree';
+} from '@/domain/view/catalogDisplay';
+import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalog/data';
+import { candidateRecipesForItem } from '@/domain/production/itemTree';
 import { ItemRecipeSections } from '@/features/recipe/ItemRecipeSections';
 import { EntityHeader } from './EntityHeader';
-import { PLAN_PATH } from '@/shell/routes';
+import { PLAN_PATH } from '@/app/routes';
 import {
   pushEntity,
   pushItemChain,

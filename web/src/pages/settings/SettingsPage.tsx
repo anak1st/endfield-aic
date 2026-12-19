@@ -5,15 +5,15 @@
 import { AlertTriangle, RefreshCw, RotateCcw } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { useEffect, useState } from 'react';
-import { fetchDataStatus, restoreBundledData } from '@/domain/api';
-import { BUILDINGS, ITEMS, RECIPES, REGIONS } from '@/domain/catalogData';
-import type { BundledDataStatus } from '@/domain/types';
-import { usePageBack } from '@/shell/usePageBack';
+import { fetchDataStatus, restoreBundledData } from '@/services/http/system';
+import { BUILDINGS, ITEMS, RECIPES, REGIONS } from '@/domain/catalog/data';
+import type { BundledDataStatus } from '@/domain/model/catalog';
+import { usePageBack } from '@/app/usePageBack';
 import { useBlueprintStore } from '@/store/blueprintStore';
 import {
   RENDER_FPS_OPTIONS,
   useDisplayPrefs,
-} from '@/store/displayPrefs';
+} from '@/store/displayPrefsStore';
 import { Badge } from '@/ui/Badge';
 import { Button } from '@/ui/Button';
 import { ControlGroup } from '@/ui/ControlGroup';

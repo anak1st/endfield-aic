@@ -1,11 +1,11 @@
 import { ChevronDown, ChevronRight, GitFork, Undo2 } from 'lucide-react';
-import { itemIconUrl } from '@/domain/catalog';
-import { ITEM_MAP } from '@/domain/catalogData';
+import { itemIconUrl } from '@/domain/view/catalogDisplay';
+import { ITEM_MAP } from '@/domain/catalog/data';
 import type {
   TreeFoldTag,
   TreeNode,
   TreeNodeKind,
-} from '@/domain/planTypes';
+} from '@/domain/model/plan';
 import { openEntity, openItemChain } from '@/store/entityNavStore';
 import { Badge } from '@/ui/Badge';
 import { BuildingIcon } from '@/ui/BuildingIcon';

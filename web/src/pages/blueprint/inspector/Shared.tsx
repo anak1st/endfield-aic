@@ -2,9 +2,9 @@
  * 检视面板坐标聚焦与实体摘要辅助函数。
  */
 
-import { formationBuildingTitle } from '@/domain/formations';
-import type { ResolvedBaseLayout } from '@/domain/geometry';
-import type { SelectionRef } from '@/domain/types';
+import { formationBuildingTitle } from '@/domain/production/formations';
+import type { ResolvedBaseLayout } from '@/domain/layout/geometry';
+import type { SelectionRef } from '@/domain/model/catalog';
 
 /** 计算选中引用对应的基地聚焦格坐标。 */
 export function getSelectionFocusCell(

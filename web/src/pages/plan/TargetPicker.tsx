@@ -9,9 +9,9 @@ import {
   ITEM_CATEGORY_LABELS,
   ITEM_CATEGORY_ORDER,
   itemIconUrl,
-} from '@/domain/catalog';
-import { ITEMS, RECIPE_INDEX } from '@/domain/catalogData';
-import type { ItemCategory } from '@/domain/types';
+} from '@/domain/view/catalogDisplay';
+import { ITEMS, RECIPE_INDEX } from '@/domain/catalog/data';
+import type { ItemCategory } from '@/domain/model/catalog';
 import { Button } from '@/ui/Button';
 import { Z_LAYER } from '@/ui/layers';
 

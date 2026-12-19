@@ -2,8 +2,8 @@
  * 图鉴卡片的共用尺寸与分类识别色。
  */
 
-import type { RecipeKindKey } from '@/domain/recipes';
-import type { ItemCategory } from '@/domain/types';
+import type { RecipeKindKey } from '@/domain/production/recipes';
+import type { ItemCategory } from '@/domain/model/catalog';
 
 /** 图鉴建筑、物品、配方卡片共用的最小高度。 */
 export const GALLERY_CARD_HEIGHT_CLASS = 'min-h-[180px]';

@@ -4,8 +4,8 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { postPlan } from '@/domain/api';
-import type { PlanResult, PlanTarget, ProcessId } from '@/domain/planTypes';
+import { postPlan } from '@/services/http/plan';
+import type { PlanResult, PlanTarget, ProcessId } from '@/domain/model/plan';
 
 /** 连续编辑目标速率或配置时的去抖延迟（毫秒）。 */
 const SOLVE_DEBOUNCE_MS = 180;

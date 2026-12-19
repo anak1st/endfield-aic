@@ -1,4 +1,4 @@
-import type { PlanResult } from '@/domain/planTypes';
+import type { PlanResult } from '@/domain/model/plan';
 import { openEntity } from '@/store/entityNavStore';
 import { Badge } from '@/ui/Badge';
 import { BuildingIcon } from '@/ui/BuildingIcon';

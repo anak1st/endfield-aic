@@ -4,7 +4,7 @@
  * 涵盖气体散布机、明晦炉、分影明晦炉及 3 项 1×1 抽象虚拟阵列节点。
  */
 
-import { CANVAS_PALETTE } from '@/domain/palette';
+import { CANVAS_PALETTE } from '@/domain/view/palette';
 import type { BuildingVisualDef, SpriteDrawHelper } from './schema';
 
 const P = CANVAS_PALETTE;

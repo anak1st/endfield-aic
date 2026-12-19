@@ -9,23 +9,24 @@
 
 import { create } from 'zustand';
 import {
-  closeGameSession,
   createGameSave,
   deleteGameSave,
   deleteGameSnapshot,
-  fetchAppCapabilities,
   fetchGameSaveDetail,
   fetchGameSaves,
-  loadGameSession,
-  quitGameApp,
   renameGameSave,
+} from '@/services/http/saves';
+import {
+  closeGameSession,
+  loadGameSession,
   saveGameSession,
-} from '@/domain/api';
-import { BUILDING_MAP, REGION_MAP } from '@/domain/catalogData';
+} from '@/services/http/session';
+import { fetchAppCapabilities, quitGameApp } from '@/services/http/system';
+import { BUILDING_MAP, REGION_MAP } from '@/domain/catalog/data';
 import {
   GameSessionTransport,
   type WsConnectionStatus,
-} from '@/domain/gameTransport';
+} from '@/services/gameTransport';
 import {
   type CreateSaveRequest,
   type DeviceRuntimeDetail,
@@ -35,25 +36,25 @@ import {
   type ServerMessage,
   type SessionSnapshot,
   type SimFrame,
-} from '@/domain/gameTypes';
-import { type ResolvedBaseLayout, resolveBaseLayout } from '@/domain/geometry';
+} from '@/domain/model/game';
+import { type ResolvedBaseLayout, resolveBaseLayout } from '@/domain/layout/geometry';
 import {
   DEFAULT_LAYERS,
   defaultLayersFor,
   type LayerCapabilities,
   normalizeLayers,
   toggleLayerVisibility,
-} from '@/domain/layers';
+} from '@/domain/layout/layers';
 import {
   clearSimFrameBuffer,
   writeSimFrameBuffer,
-} from '@/domain/simBuffer';
-import { type StaticTopology, buildStaticTopology } from '@/domain/topology';
+} from '@/store/simBuffer';
+import { type StaticTopology, buildStaticTopology } from '@/domain/layout/topology';
 import type {
   CameraCommand,
   LayerVisibility,
   ValidationReport,
-} from '@/domain/types';
+} from '@/domain/model/catalog';
 
 export type { WsConnectionStatus };
 

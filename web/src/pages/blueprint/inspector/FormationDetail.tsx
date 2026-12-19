@@ -7,14 +7,14 @@ import {
   BUILDING_MAP,
   ITEM_MAP,
   RECIPE_INDEX,
-} from '@/domain/catalogData';
+} from '@/domain/catalog/data';
 import {
   formationBuildingId,
   formationBuildingTitle,
-} from '@/domain/formations';
-import type { ResolvedFormation } from '@/domain/geometry';
-import { CATEGORY_STYLES } from '@/domain/palette';
-import { formationKindLabel, recipesForBuilding } from '@/domain/recipes';
+} from '@/domain/production/formations';
+import type { ResolvedFormation } from '@/domain/layout/geometry';
+import { CATEGORY_STYLES } from '@/domain/view/palette';
+import { formationKindLabel, recipesForBuilding } from '@/domain/production/recipes';
 import { RecipeList } from '@/features/recipe/RecipeList';
 import { openEntity } from '@/store/entityNavStore';
 import { Button } from '@/ui/Button';

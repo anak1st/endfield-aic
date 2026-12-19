@@ -4,8 +4,8 @@
  * 纯相机变换（平移 / 缩放 / 视图旋转）统一见 `camera.ts`，本模块只处理已换算到网格坐标后的语义。
  */
 
-import type { ResolvedBaseLayout, ResolvedBuilding } from '@/domain/geometry';
-import type { HoverInfo, LayerVisibility, SelectionRef } from '@/domain/types';
+import type { ResolvedBaseLayout, ResolvedBuilding } from '@/domain/layout/geometry';
+import type { HoverInfo, LayerVisibility, SelectionRef } from '@/domain/model/catalog';
 
 /** 按当前可见图层与管道专注优先级执行单元格命中检测。 */
 export function hitTestCell(

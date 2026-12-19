@@ -7,9 +7,9 @@
 import { Eye } from 'lucide-react';
 import { useEffect } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
-import type { BlueprintSource } from '@/domain/types';
+import type { BlueprintSource } from '@/domain/model/catalog';
 import { BlueprintPage } from '@/pages/blueprint/BlueprintPage';
-import { BLUEPRINTS_PATH } from '@/shell/routes';
+import { BLUEPRINTS_PATH } from '@/app/routes';
 import { useBlueprintStore } from '@/store/blueprintStore';
 import { PageHeader } from '@/ui/PageHeader';
 

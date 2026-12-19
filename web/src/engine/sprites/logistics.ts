@@ -12,9 +12,9 @@
  */
 
 import { Graphics, GraphicsContext } from 'pixi.js';
-import type { ResolvedBuilding } from '@/domain/geometry';
-import { CANVAS_PALETTE } from '@/domain/palette';
-import type { LogisticsKind } from '@/domain/types';
+import type { ResolvedBuilding } from '@/domain/layout/geometry';
+import { CANVAS_PALETTE } from '@/domain/view/palette';
+import type { LogisticsKind } from '@/domain/model/catalog';
 import { CELL_SIZE } from '../layers/primitives';
 
 const P = CANVAS_PALETTE;

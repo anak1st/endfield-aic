@@ -2,8 +2,8 @@
  * 物品原始图标卡片网格。
  */
 
-import { ITEM_CATEGORY_LABELS, itemIconUrl } from '@/domain/catalog';
-import type { ItemDef } from '@/domain/types';
+import { ITEM_CATEGORY_LABELS, itemIconUrl } from '@/domain/view/catalogDisplay';
+import type { ItemDef } from '@/domain/model/catalog';
 import { Badge } from '@/ui/Badge';
 import { ASSET_STAGE_STYLE, AssetImage } from './AssetImage';
 import {

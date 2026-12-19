@@ -3,8 +3,8 @@
  */
 
 import { ArrowRight, Sparkles, Trash2, Zap } from 'lucide-react';
-import { itemIconUrl } from '@/domain/catalog';
-import { modeZh } from '@/domain/palette';
+import { itemIconUrl } from '@/domain/view/catalogDisplay';
+import { modeZh } from '@/domain/view/palette';
 import {
   cyclesPerMin,
   formationKindLabel,
@@ -15,8 +15,8 @@ import {
   recipeKindLabel,
   recipeOutcomeChance,
   recipePowerW,
-} from '@/domain/recipes';
-import type { BuildingDef, ItemDef, RecipeDef } from '@/domain/types';
+} from '@/domain/production/recipes';
+import type { BuildingDef, ItemDef, RecipeDef } from '@/domain/model/catalog';
 import { formatAmount, formatPerMin } from '@/features/recipe/format';
 import { Badge } from '@/ui/Badge';
 import { AssetImage } from './AssetImage';

@@ -7,8 +7,8 @@ import {
   pipeCollisionHeight,
   pipeHeightBand,
   type ResolvedBaseLayout,
-} from '@/domain/geometry';
-import { CANVAS_PALETTE } from '@/domain/palette';
+} from '@/domain/layout/geometry';
+import { CANVAS_PALETTE } from '@/domain/view/palette';
 import { createLogisticsFittingSprite } from '../sprites';
 import { CELL_SIZE, drawPathSegment } from './primitives';
 

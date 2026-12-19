@@ -7,16 +7,16 @@ import {
   deleteUserBlueprint,
   fetchBlueprintDetail,
   fetchBlueprintList,
-} from '@/domain/api';
-import { BUILDING_MAP, REGION_MAP } from '@/domain/catalogData';
-import { type ResolvedBaseLayout, resolveBaseLayout } from '@/domain/geometry';
-import { type StaticTopology, buildStaticTopology } from '@/domain/topology';
+} from '@/services/http/blueprints';
+import { BUILDING_MAP, REGION_MAP } from '@/domain/catalog/data';
+import { type ResolvedBaseLayout, resolveBaseLayout } from '@/domain/layout/geometry';
+import { type StaticTopology, buildStaticTopology } from '@/domain/layout/topology';
 import type {
   BaseAreaDef,
   BlueprintDetailResponse,
   BlueprintSource,
   BlueprintSummary,
-} from '@/domain/types';
+} from '@/domain/model/catalog';
 import { useBlueprintViewStore } from './blueprintViewStore';
 
 /** 构造单张蓝图缓存键。 */

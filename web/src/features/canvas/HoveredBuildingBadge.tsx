@@ -2,7 +2,7 @@
  * 画布 HUD 的悬停设备标识：设备图标 + 名称。
  */
 
-import type { ResolvedBuilding } from '@/domain/geometry';
+import type { ResolvedBuilding } from '@/domain/layout/geometry';
 import { BuildingIcon } from '@/ui/BuildingIcon';
 
 export function HoveredBuildingBadge({

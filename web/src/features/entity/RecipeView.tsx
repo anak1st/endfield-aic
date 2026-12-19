@@ -6,15 +6,15 @@ import { Cog } from 'lucide-react';
 import { Badge } from '@/ui/Badge';
 import { KVGrid, type KVEntry } from '@/ui/KVGrid';
 import { Section } from '@/ui/Section';
-import { modeZh } from '@/domain/palette';
+import { modeZh } from '@/domain/view/palette';
 import {
   environmentKindLabel,
   formationKindLabel,
   formationKindOf,
   recipeKindLabel,
-} from '@/domain/recipes';
+} from '@/domain/production/recipes';
 import { pushEntity } from '@/store/entityNavStore';
-import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalogData';
+import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalog/data';
 import { formatAmount } from '@/features/recipe/format';
 import { BuildingChip } from '@/features/recipe/BuildingChip';
 import { ItemChip } from '@/features/recipe/ItemChip';

@@ -3,13 +3,13 @@
  */
 
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
-import type { ResolvedBaseLayout } from '@/domain/geometry';
-import { CANVAS_PALETTE, CATEGORY_STYLES, cssHex } from '@/domain/palette';
+import type { ResolvedBaseLayout } from '@/domain/layout/geometry';
+import { CANVAS_PALETTE, CATEGORY_STYLES, cssHex } from '@/domain/view/palette';
 import type {
   BuildingDef,
   IssueSeverity,
   ValidationReport,
-} from '@/domain/types';
+} from '@/domain/model/catalog';
 import { Badge } from '@/ui/Badge';
 import { BuildingIcon } from '@/ui/BuildingIcon';
 import { CollapsibleSection } from '@/ui/CollapsibleSection';

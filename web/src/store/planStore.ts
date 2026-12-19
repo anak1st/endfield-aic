@@ -5,7 +5,7 @@
  */
 
 import { create } from 'zustand';
-import type { PlanTarget } from '@/domain/planTypes';
+import type { PlanTarget } from '@/domain/model/plan';
 
 /** 各地区默认毕业配置。 */
 export const GRADUATION_PRESETS: Record<string, PlanTarget[]> = {

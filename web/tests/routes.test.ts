@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   blueprintDetailPath,
   resolveRouteKey,
-} from '../src/shell/routes';
+} from '../src/app/routes';
 import { shouldReturnToMenu } from '../src/store/overlayStore';
 
 const ROUTE_CASES = [

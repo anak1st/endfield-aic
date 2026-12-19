@@ -3,8 +3,8 @@
  */
 
 import { Container, Graphics } from 'pixi.js';
-import type { ResolvedBaseLayout } from '@/domain/geometry';
-import { CANVAS_PALETTE } from '@/domain/palette';
+import type { ResolvedBaseLayout } from '@/domain/layout/geometry';
+import { CANVAS_PALETTE } from '@/domain/view/palette';
 import { CELL_SIZE } from './primitives';
 
 /** 绘制供电覆盖层（薄青蓝透层）。 */

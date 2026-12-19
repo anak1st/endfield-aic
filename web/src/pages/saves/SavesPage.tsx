@@ -22,9 +22,9 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { resolveSaveListStatus } from '@/domain/saveList';
-import { GAME_PATH } from '@/shell/routes';
-import { usePageBack } from '@/shell/usePageBack';
+import { resolveSaveListStatus } from '@/domain/game/saveList';
+import { GAME_PATH } from '@/app/routes';
+import { usePageBack } from '@/app/usePageBack';
 import { formatWorldClock, useGameStore } from '@/store/gameStore';
 import { useOverlayStore } from '@/store/overlayStore';
 import { Badge } from '@/ui/Badge';

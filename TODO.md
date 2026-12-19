@@ -179,13 +179,13 @@
   - 修复与验收：在 `PlanResult` 暴露结构化的环境/阵列缺口（所需、分配、地区上限、缺口、状态枚举/来源域），渲染器只负责从结构生成中文文案；把现有集成测试改为断言数量与枚举值即可，不新增超限、刚好满足、无需求等边界测试，也不保留对中文文案的测试。
 
 - [ ] **R2-P1-21 前端规划请求/报告 TS 类型缺少后端已有可选字段**
-  - 原因/现状：`web/src/domain/planTypes.ts` 的 `PlanRequest` 没列 `production_targets/custom_composites/building_limit_overrides/resource_limit_overrides`（后端已有，当前 UI 暂未用）；手写镜像没有契约检查。短期缺字段不会在现有 UI 报错，但任何新调用方/后端字段改名都可能静默 undefined。
+  - 原因/现状：`web/src/domain/model/plan.ts` 的 `PlanRequest` 没列 `production_targets/custom_composites/building_limit_overrides/resource_limit_overrides`（后端已有，当前 UI 暂未用）；手写镜像没有契约检查。短期缺字段不会在现有 UI 报错，但任何新调用方/后端字段改名都可能静默 undefined。
   - 修复与验收：主方案随 R2-P1-38 类型生成解决；在此之前补齐字段并在 HTTP 边界加 schema/运行时校验，禁止新增未校验的 `as unknown as`；不另写序列化样例测试。
 
 ### 会话、存档、服务端与桌面
 
 - [ ] **R2-P1-22 `StepTicks` 在所有者异步任务里同步跑最多 1200 拍，阻塞调度且与前端超时失配**
-  - 原因/现状：`runtime.rs` 的 `step_ticks_inner` 在 Tokio actor 任务中同步循环 `step_all_regions_once`，不像磁盘 I/O 走阻塞池；前端 `gameTransport.ts` 固定 8 秒等待 `ack`。大存档/慢机/调试构建时可能先报“操作响应超时”，后端实际仍在跑/已完成，用户重试会叠加。
+  - 原因/现状：`runtime.rs` 的 `step_ticks_inner` 在 Tokio actor 任务中同步循环 `step_all_regions_once`，不像磁盘 I/O 走阻塞池；前端 `web/src/services/gameTransport.ts` 固定 8 秒等待 `ack`。大存档/慢机/调试构建时可能先报“操作响应超时”，后端实际仍在跑/已完成，用户重试会叠加。
   - 修复与验收：保留单所有者串行语义，把重计算移到阻塞线程池（临时移交所有权并归还）或分有上限的小批让出调度；让前端超时与最坏耗时匹配或增加进度/完成回执。以大存档实际响应和现有串行测试不回归为准，不写容易受机器负载影响的耗时断言。
 
 - [ ] **R2-P1-23 `CreateSaveParams` 混合存档输入、蓝图目录路径和流程开关，并接受非法 `paused=true, load=false`**
@@ -227,11 +227,11 @@
   - 修复与验收：帧入站同时匹配当前 region/zone 与最近一次订阅代次；为 subscribe 维护请求代次/回执，切基地失败时回滚本地视角或保持旧数据，旧代次帧丢弃；保留一个错地区帧被丢弃的 store 回归用例即可，不需要补充重连和超时情况的测试。
 
 - [ ] **R2-P1-32 TS 路径展开对空点集/斜线静默截断，和 Rust `expand_path` 返回 `InvalidPath` 不一致**
-  - 原因/现状：`geometry.ts:342-362` 对空 `pts` 直接返回 `[]`，斜向线段 `continue` 跳过继续拼剩余段，而 `aic-sim/src/factory/geometry.rs` 对 `pts.is_empty()` 和斜线返回 `InvalidPath`。前端预览/静态拓扑因此会把非法蓝图画成缺一段的合法路径，并可能错连；文件头却声称严格对齐 Rust。
+  - 原因/现状：`web/src/domain/layout/geometry.ts:342-362` 对空 `pts` 直接返回 `[]`，斜向线段 `continue` 跳过继续拼剩余段，而 `aic-sim/src/factory/geometry.rs` 对 `pts.is_empty()` 和斜线返回 `InvalidPath`。前端预览/静态拓扑因此会把非法蓝图画成缺一段的合法路径，并可能错连；文件头却声称严格对齐 Rust。
   - 修复与验收：TS 几何解析返回显式错误列表/结果类型，在预览与校验显示而不静默；长期由 Rust 导出解析后的权威几何/共享样例。保留一个斜线或空路径的 Rust/TS 同输入对照用例即可，不需要覆盖全部坐标类别。
 
 - [ ] **R2-P1-33 前端管道层归属仍按 `role.logistics.channel==='pipe'` 特判，与统一 `HeightRange` 空间规则分叉**
-  - 原因/现状：`geometry.ts` 的 `isPipeLayerBuilding/isPipeHeightBand`、`buildingLayer.ts`、`logisticsLayer.ts` 仍按角色猜管道层，只有局部再查高度；文档却主张按建筑 `height_range` 相对管道高度判断。当前数据里高度 3–3 的只有两个 `pipe_*` 定义所以巧合一致，一旦新增非物流的 3–3 设备或调整高度，就会错误进入 ground 占用表或被画到错误层，造成假冲突/错误层级。
+  - 原因/现状：`web/src/domain/layout/geometry.ts` 的 `isPipeLayerBuilding/isPipeHeightBand`、`buildingLayer.ts`、`logisticsLayer.ts` 仍按角色猜管道层，只有局部再查高度；文档却主张按建筑 `height_range` 相对管道高度判断。当前数据里高度 3–3 的只有两个 `pipe_*` 定义所以巧合一致，一旦新增非物流的 3–3 设备或调整高度，就会错误进入 ground 占用表或被画到错误层，造成假冲突/错误层级。
   - 修复与验收：占位归属与绘制带统一由 `height_range`/管道高度推导（`below/pipe/above`），仅路径本体绘制按物流通道区分；保留一个 3–3 非管道设备或 1–3 生产设备的分层对照回归用例即可，不需要覆盖全部组合。
 
 - [ ] **R2-P1-34 删除存档/快照后没有失效在途详情请求，迟到响应可回写已删对象；全局 `actionBusy` 归属不清**
@@ -251,7 +251,7 @@
   - 修复与验收：拆独立状态微灯层、把流体/分类色迁回 `aic-data` 或导出展示元数据；图标一次加载/复用同一纹理采样，缓存有清晰生命周期和失败重试；按 `(itemId, LOD, alpha 等)` 缓存外观，只在视觉属性变化时重画 Graphics，位置随时间只更新 transform；通过浏览器性能和画面检查验收，不强制新增渲染断言或基准测试。
 
 - [ ] **R2-P1-38 Rust→TS 协议/报告类型纯手工镜像，构建门禁不能防字段漂移**
-  - 原因/现状：`web/src/domain/types.ts/gameTypes.ts/planTypes.ts` 全部手写并声称严格镜像 Rust serde；`planTypes` 已有未同步字段；`catalogData.ts` 用 `as unknown as ItemDef[]` 对生成 JSON 直接断言，没有运行时/生成期 schema 校验。`just catalog-check` 只比对 Rust 导出与 JSON 文件一致，不检查 TS 类型与 JSON/Rust 一致；测试也在手写 TS fixture 上自洽，无法发现与真实协议整体偏离。
+  - 原因/现状：`web/src/domain/model/catalog.ts`、`game.ts`、`plan.ts` 全部手写并声称严格镜像 Rust serde；规划类型已有未同步字段；`web/src/domain/catalog/data.ts` 用 `as unknown as ItemDef[]` 对生成 JSON 直接断言，没有运行时/生成期 schema 校验。`just catalog-check` 只比对 Rust 导出与 JSON 文件一致，不检查 TS 类型与 JSON/Rust 一致；测试也在手写 TS fixture 上自洽，无法发现与真实协议整体偏离。
   - 修复与验收：用 `ts-rs` 等从 Rust 导出协议/报告/CLI 编辑命令类型，纳入 `just check` 与 `catalog` 生成校验；以生成类型和编译门禁作为验收，不再额外增加整套 golden JSON 契约测试。移除 `as unknown as` 双重断言，字段变更要让构建失败而不是靠记忆同步。
 
 - [ ] **R2-P1-39 前端测试按风险补充，不预建 DOM/Pixi/浏览器测试框架**
@@ -293,7 +293,7 @@
 ### 数据、模型与工程边界（P1）
 
 - [ ] **R2-P1-51 传输接管与连接状态命名契约仍有未统一项**
-  - 原因/现状：前端 `GameSessionTransport` 实现只按 WebSocket close code `4001` 判“被接管”，`gameTypes.ts` 注释/旧设计还写 `reason==='superseded'`；`09-frontend.md` 与注释把连接态写为 `open`，代码实际是 `connected`；`types.ts` 文档区把区域字段写成 `supports_luminance_projection` 而真实生成字段是 `supports_formations`。这些字段/状态名是文档和调试的契约，不统一会让人按错误条件实现接管或查错字段（`WarehouseBusSpec` 的 JSON 特例单列在 R2-P2-13）。
+  - 原因/现状：前端 `GameSessionTransport` 实现只按 WebSocket close code `4001` 判“被接管”，`domain/model/game.ts` 注释/旧设计还写 `reason==='superseded'`；`09-frontend.md` 与注释把连接态写为 `open`，代码实际是 `connected`；`domain/model/catalog.ts` 文档区把区域字段写成 `supports_luminance_projection` 而真实生成字段是 `supports_formations`。这些字段/状态名是文档和调试的契约，不统一会让人按错误条件实现接管或查错字段（`WarehouseBusSpec` 的 JSON 特例单列在 R2-P2-13）。
   - 修复与验收：决定接管以关闭码 4001 为唯一权威（那就删掉 reason 分支承诺）或代码兼容 `event.reason==='superseded'`；文档与类型注释统一为 `connected`、`supports_formations` 等真实标识符，随 R2-P1-38 生成类型一起防漂移；不为此新增测试。
 - [ ] **R2-P2-21 清理重复实现/近似旧模块，避免两套口径长期共存**
   - 现状与原因：`aic-cli/src/render/tree.rs` 重新实现 `fmt_num`，近整数阈值 `1e-4` 且去尾零，而 `render/fmt.rs` 的 `format_compact_num` 阈值 `1e-6` 且固定两位，同数值在规划树/表格与仿真/数据表显示不同；`aic-sim/factory/grid.rs` 的 `BaseGrid`/`factory_inspect` 仍按地面/高架两张表展开，但实际上只给 CLI 预览用，名称/模块注释却容易被当成校验模型；`recipes.ts` 的 `recipePrimaryOutput` 注释存在不实回退，`histories`/sprites 等旧描述也在 P2-09。重复格式化/旧展示结构继续被新代码引用会扩大“两个口径”。
@@ -338,7 +338,7 @@
   - 修复与验收：README 改“setup=install-web+install-desktop；字体可选另跑 just fonts”；`aic-data/README` 限定零分配仅针对按枚举 ID 的 O(1) 查询并准确说明 Vec/字符串分配；模块注释不写死 24/27，或与实际 `RECIPE_GROUPS.len()` 保持一致。`02-data` 与 R2-P1-40 保持一致，不新增测试。
 
 - [ ] **R2-P2-09 清理源码陈旧注释与不存在概念**
-  - 现状与原因：`aic-game/src/history.rs` 文件头/注释仍称保存到独立 `history/<region>.json`，实际已入统一快照；`saves/model.rs` 仍写每个时间点目录/目录名；`session/protocol.rs` 注释称 `layout_rev` “每次布局变动递增”，实际当前恒为 1（应为未来布局变更预留并解释）；`gameStore.ts`/`GamePage.tsx` 文件头仍提不存在的“权威保存版本”；`domain/recipes.ts` 的 `recipePrimaryOutput` 注释称无显式主产物时回退唯一产物，实现只是 `.find(output.primary)`；`engine/sprites/index.ts` 的“53 座+8 件+2 通道=63/63 覆盖”与实际 70 建筑/60 套矢量/10 虚拟/物流定义不符；`engine/layers/zoneLayer.ts`、`domain/palette.ts` 仍用“投影/明晦投影/明晦阵列”旧术语。
+  - 现状与原因：`aic-game/src/history.rs` 文件头/注释仍称保存到独立 `history/<region>.json`，实际已入统一快照；`saves/model.rs` 仍写每个时间点目录/目录名；`session/protocol.rs` 注释称 `layout_rev` “每次布局变动递增”，实际当前恒为 1（应为未来布局变更预留并解释）；`gameStore.ts`/`GamePage.tsx` 文件头仍提不存在的“权威保存版本”；`domain/production/recipes.ts` 的 `recipePrimaryOutput` 注释称无显式主产物时回退唯一产物，实现只是 `.find(output.primary)`；`engine/sprites/index.ts` 的“53 座+8 件+2 通道=63/63 覆盖”与实际 70 建筑/60 套矢量/10 虚拟/物流定义不符；`engine/layers/zoneLayer.ts`、`domain/view/palette.ts` 仍用“投影/明晦投影/明晦阵列”旧术语。
   - 修复与验收：逐处改写成当前代码行为与真实数据计数（或删除容易失真的具体数字），术语统一为“阵列区/阵列类型/阶数/激活”，不把阵列叫环境或投影域；在相关模块拆分（P2-22..28）时一并清理同一文件内过时注释即可，不为此改测试。
 
 - [ ] **R2-P2-10 全仓文字去掉过程辩解、黑话与过度钉死**
@@ -356,7 +356,7 @@
 ### 数据与测试卫生
 
 - [ ] **R2-P2-13 统一 `WarehouseBusSpec` 的 JSON 命名，去掉前端 PascalCase 特判**
-  - 现状与原因：`aic-data/src/regions/schema.rs` 的 `WarehouseBusSpec` 是少数无 `#[serde(rename_all="snake_case")]` 的枚举，生成 `regions.json` 为 `{"FixedPerimeter":{"edges":[...]}}`/`"BuildableComponents"`，其他枚举（BuildingMode/BuildingRole/WarehouseRole/PowerProfile/RecipeKind）都 snake_case；前端 `types.ts/gridLayer.ts/blueprintStore.ts` 被迫以 `'FixedPerimeter' in bus`、`'BuildableComponents'` 特判。
+  - 现状与原因：`aic-data/src/regions/schema.rs` 的 `WarehouseBusSpec` 是少数无 `#[serde(rename_all="snake_case")]` 的枚举，生成 `regions.json` 为 `{"FixedPerimeter":{"edges":[...]}}`/`"BuildableComponents"`，其他枚举（BuildingMode/BuildingRole/WarehouseRole/PowerProfile/RecipeKind）都 snake_case；前端 `domain/model/catalog.ts`、`gridLayer.ts`、`blueprintStore.ts` 被迫以 `'FixedPerimeter' in bus`、`'BuildableComponents'` 特判。
   - 修复与验收：给枚举统一 `snake_case`（或改为带 `kind` 标签对象），重新生成 JSON 并同步 TS 类型、图层/store/现有测试；以生成物和类型检查作为验收，不新增命名检查测试。
 
 - [ ] **R2-P2-14 消除阵列配方中 `FormationKind` 双份权威与按数组下标的硬编码**
@@ -415,7 +415,7 @@
 
 - [ ] **R2-P2-27 拆 `GameDeviceRuntimePanel.tsx` 并共享实体/设备详情骨架，消除多套模板漂移**
   - 现状与原因：前端 `GameDeviceRuntimePanel.tsx` 约 996 行，混合角色判定、槽位计数、可启停判断、配置字段推导、物品候选生成、只读开关/下拉/分段按钮、rAF 通道进度、缓存/环境 UI；`GameFormationPanel` 反向 import 其中的 `ChannelProgressRow`，二者应是并列视图而非页面大文件依赖。蓝图 `FormationDetail` 与游戏阵列详情、`ItemView/ChainView/AssetDetailDrawer`、`RecipeView/RecipeDetailBody` 各自复制头部/规格/字段，已出现图鉴物品/合成树缺燃料信息，实体配方缺功率/维持作用等漂移。
-  - 修复与验收：把静态配置推导/角色判定移入 `domain/deviceConfig.ts` 等纯模块；将 `ChannelProgressRow`、`BufferSection`、`EnvironmentStatusRow`、配置控件行拆共享组件/模块，游戏设备/阵列与蓝图详情共用骨架只注入实时字段或静态态；统一物品/配方头与规格派生。以类型检查和游戏与蓝图两个入口的人工对照验收，不为拆分补充组件测试。
+  - 修复与验收：把静态配置推导/角色判定移入 `domain/view/deviceConfig.ts` 等纯模块；将 `ChannelProgressRow`、`BufferSection`、`EnvironmentStatusRow`、配置控件行拆共享组件/模块，游戏设备/阵列与蓝图详情共用骨架只注入实时字段或静态态；统一物品/配方头与规格派生。以类型检查和游戏与蓝图两个入口的人工对照验收，不为拆分补充组件测试。
 
 - [ ] **R2-P2-28 大页面与返回来源收口**
   - 现状与原因：`SavesPage.tsx`、`BlueprintLibraryPage.tsx` 等页面仍偏大，部分子组件/命名不统一（`AssetDetailDrawer` vs 其他命名）；四张规划分析表各写列定义/样式；页面返回来源依赖全局 `entryOrigin`（`usePageBack`）而非 React Router `location.state`，文档已承认此处是待收口债务；`GamePage`/`Settings` 等状态与展示耦合继续膨胀。

@@ -3,7 +3,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { logisticsChannelItemDisplay } from '@/domain/logisticsDisplay';
+import { logisticsChannelItemDisplay } from '@/domain/view/logisticsDisplay';
 
 describe('logisticsChannelItemDisplay', () => {
   it('准入口当前有物品时显示当前物品 ×1', () => {

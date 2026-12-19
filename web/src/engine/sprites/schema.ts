@@ -6,7 +6,7 @@
  */
 
 import type { GraphicsContext } from 'pixi.js';
-import type { BuildingCategory, BuildingDef, BuildingMode } from '@/domain/types';
+import type { BuildingCategory, BuildingDef, BuildingMode } from '@/domain/model/catalog';
 import { CELL_SIZE } from '../layers/primitives';
 
 /** 建筑矢量绘制辅助上下文（以左上角像素坐标 `0..w, 0..h` 自动换算至建筑中心原点）。 */

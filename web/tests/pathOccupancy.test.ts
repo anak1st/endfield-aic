@@ -3,8 +3,8 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { CellItemFrame } from '@/domain/gameTypes';
-import { summarizePathOccupancy } from '@/domain/pathOccupancy';
+import type { CellItemFrame } from '@/domain/model/game';
+import { summarizePathOccupancy } from '@/domain/game/pathOccupancy';
 
 function item(
   x: number,

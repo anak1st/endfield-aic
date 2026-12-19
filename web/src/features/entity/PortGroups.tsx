@@ -10,8 +10,8 @@ import {
   CANVAS_PALETTE,
   cssHex,
   directionZh,
-} from '@/domain/palette';
-import type { PortDef } from '@/domain/types';
+} from '@/domain/view/palette';
+import type { PortDef } from '@/domain/model/catalog';
 
 interface PortGroupsProps {
   ports: PortDef[];

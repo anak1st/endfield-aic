@@ -7,10 +7,10 @@
  */
 
 import { type Graphics } from 'pixi.js';
-import { type ResolvedPath, directionDelta } from '@/domain/geometry';
-import { mixColorWithWhite } from '@/domain/itemColor';
-import { CANVAS_PALETTE } from '@/domain/palette';
-import type { Direction, PortKind } from '@/domain/types';
+import { type ResolvedPath, directionDelta } from '@/domain/layout/geometry';
+import { mixColorWithWhite } from '@/domain/view/itemColor';
+import { CANVAS_PALETTE } from '@/domain/view/palette';
+import type { Direction, PortKind } from '@/domain/model/catalog';
 
 /** 单网格逻辑像素尺寸（缩放由外层 worldContainer 统一控制）。 */
 export const CELL_SIZE = 32;

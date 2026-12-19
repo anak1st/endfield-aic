@@ -9,7 +9,7 @@
  * 几何图层始终按网格坐标绘制、对视图旋转无感知。
  */
 
-import type { ResolvedBaseLayout } from '@/domain/geometry';
+import type { ResolvedBaseLayout } from '@/domain/layout/geometry';
 import { CELL_SIZE } from './layers/primitives';
 
 /** 相机状态：`center` 为视口中心对应的世界坐标，也是旋转轴心。 */

@@ -10,7 +10,7 @@ import {
   candidateRecipesForItem,
   computeDefaultTreeViewport,
   layoutItemTree,
-} from '@/domain/itemTree';
+} from '@/domain/production/itemTree';
 
 describe('itemTree 无环横向合成树与 Tidy Tree 布局', () => {
   it('高容武陵电池构建出无环左→右树并在衡息壤返料处截断循环', () => {

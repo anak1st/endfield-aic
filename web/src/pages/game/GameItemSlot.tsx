@@ -2,8 +2,8 @@
  * 游戏设备缓存槽：正方形物品格，右下角显示堆叠数量。
  */
 
-import { itemIconUrl } from '@/domain/catalog';
-import { ITEM_MAP } from '@/domain/catalogData';
+import { itemIconUrl } from '@/domain/view/catalogDisplay';
+import { ITEM_MAP } from '@/domain/catalog/data';
 import { openEntity } from '@/store/entityNavStore';
 
 interface GameItemSlotProps {

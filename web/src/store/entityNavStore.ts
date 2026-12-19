@@ -6,7 +6,7 @@
  */
 
 import { create } from 'zustand';
-import { entityKey, type EntityRef } from '@/domain/entity';
+import { entityKey, type EntityRef } from '@/domain/model/entity';
 
 interface EntityNavState {
   stack: EntityRef[];

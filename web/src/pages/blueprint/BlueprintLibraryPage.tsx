@@ -23,17 +23,17 @@ import {
   blueprintDisplayName,
   collectBlueprintTags,
   filterAndSortBlueprints,
-} from '@/domain/blueprintLibrary';
-import { itemIconUrl } from '@/domain/catalog';
-import { BUILDING_MAP, ITEM_MAP, REGION_MAP } from '@/domain/catalogData';
+} from '@/domain/view/blueprintLibrary';
+import { itemIconUrl } from '@/domain/view/catalogDisplay';
+import { BUILDING_MAP, ITEM_MAP, REGION_MAP } from '@/domain/catalog/data';
 import type {
   BlueprintIcon,
   BlueprintSource,
   BlueprintSummary,
-} from '@/domain/types';
+} from '@/domain/model/catalog';
 import { ASSET_STAGE_STYLE } from '@/pages/gallery/AssetImage';
-import { blueprintDetailPath } from '@/shell/routes';
-import { usePageBack } from '@/shell/usePageBack';
+import { blueprintDetailPath } from '@/app/routes';
+import { usePageBack } from '@/app/usePageBack';
 import { Z_LAYER } from '@/ui/layers';
 import { blueprintKey, useBlueprintStore } from '@/store/blueprintStore';
 import { Badge } from '@/ui/Badge';

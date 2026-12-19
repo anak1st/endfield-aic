@@ -5,7 +5,7 @@
  * 4 款暗管出入口、储液罐、储气罐与重建供应端口。
  */
 
-import { CANVAS_PALETTE } from '@/domain/palette';
+import { CANVAS_PALETTE } from '@/domain/view/palette';
 import { drawPipeFlange } from './presets';
 import type { BuildingVisualDef, SpriteDrawHelper } from './schema';
 

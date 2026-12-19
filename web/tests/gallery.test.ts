@@ -9,7 +9,7 @@ import {
   filterRecipes,
   matchesQuery,
   pickActive,
-} from '../src/domain/gallery';
+} from '../src/domain/view/gallery';
 import { makeBuilding, makeItem, makeRecipe } from './fixtures';
 
 const smelter = makeBuilding('smelter', {

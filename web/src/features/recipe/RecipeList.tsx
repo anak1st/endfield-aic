@@ -6,7 +6,7 @@
 
 import type { ReactNode } from 'react';
 import { ExpandableList } from '@/ui/ExpandableList';
-import type { BuildingDef, ItemDef, RecipeDef } from '@/domain/types';
+import type { BuildingDef, ItemDef, RecipeDef } from '@/domain/model/catalog';
 import { RecipeCard } from './RecipeCard';
 
 /** 设备类对象的通用空态提示。 */

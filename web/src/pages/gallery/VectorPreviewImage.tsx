@@ -3,7 +3,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import type { BuildingDef } from '@/domain/types';
+import type { BuildingDef } from '@/domain/model/catalog';
 import {
   getCachedBuildingVectorPreview,
   renderBuildingVectorPreview,

@@ -7,7 +7,7 @@ import {
   BUILDING_CATEGORY_ORDER,
   ITEM_CATEGORY_LABELS,
   ITEM_CATEGORY_ORDER,
-} from '@/domain/catalog';
+} from '@/domain/view/catalogDisplay';
 import {
   BUILDINGS,
   BUILDING_MAP,
@@ -15,21 +15,21 @@ import {
   ITEMS,
   RECIPES,
   RECIPE_INDEX,
-} from '@/domain/catalogData';
+} from '@/domain/catalog/data';
 import {
   filterBuildings,
   filterItems,
   filterRecipes,
   pickActive,
-} from '@/domain/gallery';
-import { CATEGORY_STYLES } from '@/domain/palette';
+} from '@/domain/view/gallery';
+import { CATEGORY_STYLES } from '@/domain/view/palette';
 import {
   RECIPE_KIND_LABELS,
   RECIPE_KIND_ORDER,
   type RecipeKindKey,
-} from '@/domain/recipes';
-import type { BuildingCategory, ItemCategory } from '@/domain/types';
-import { usePageBack } from '@/shell/usePageBack';
+} from '@/domain/production/recipes';
+import type { BuildingCategory, ItemCategory } from '@/domain/model/catalog';
+import { usePageBack } from '@/app/usePageBack';
 import { openEntity } from '@/store/entityNavStore';
 import { type GalleryTab, useGalleryStore } from '@/store/galleryStore';
 import { PageHeader } from '@/ui/PageHeader';

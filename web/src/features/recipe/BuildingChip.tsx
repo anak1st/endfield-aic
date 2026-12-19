@@ -2,7 +2,7 @@
  * 可点击设备条：图标 + 名称，是配方卡与配方视图的统一设备单元。
  */
 
-import type { BuildingDef } from '@/domain/types';
+import type { BuildingDef } from '@/domain/model/catalog';
 import { BuildingIcon } from '@/ui/BuildingIcon';
 
 interface BuildingChipProps {

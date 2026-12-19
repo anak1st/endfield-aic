@@ -11,10 +11,10 @@
 
 import { Application, Container, Graphics, Text } from 'pixi.js';
 import { useEffect, useRef, useState } from 'react';
-import { CANVAS_PALETTE, cssHex } from '@/domain/palette';
-import type { CameraCommand } from '@/domain/types';
+import { CANVAS_PALETTE, cssHex } from '@/domain/view/palette';
+import type { CameraCommand } from '@/domain/model/catalog';
 import type { BaseViewportProps } from '@/engine/types';
-import { useDisplayPrefs } from '@/store/displayPrefs';
+import { useDisplayPrefs } from '@/store/displayPrefsStore';
 import {
   type Camera,
   MAX_SCALE,

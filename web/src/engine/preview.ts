@@ -11,8 +11,8 @@ import {
   type ResolvedPath,
   getLogisticsInfo,
   isPipeLayerBuilding,
-} from '@/domain/geometry';
-import type { BuildingDef } from '@/domain/types';
+} from '@/domain/layout/geometry';
+import type { BuildingDef } from '@/domain/model/catalog';
 import { CELL_SIZE, drawPathSegment } from './layers/primitives';
 import {
   createBuildingSprite,

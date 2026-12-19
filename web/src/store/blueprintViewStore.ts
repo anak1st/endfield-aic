@@ -9,12 +9,12 @@ import {
   type LayerCapabilities,
   normalizeLayers,
   toggleLayerVisibility,
-} from '@/domain/layers';
+} from '@/domain/layout/layers';
 import type {
   CameraCommand,
   LayerVisibility,
   SelectionRef,
-} from '@/domain/types';
+} from '@/domain/model/catalog';
 
 export type { CameraCommand, LayerVisibility };
 

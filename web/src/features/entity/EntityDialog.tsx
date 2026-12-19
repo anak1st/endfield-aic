@@ -7,8 +7,8 @@
 import { ChevronLeft, X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { useMemo } from 'react';
-import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalogData';
-import { entityKey } from '@/domain/entity';
+import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalog/data';
+import { entityKey } from '@/domain/model/entity';
 import { useEntityNavStore } from '@/store/entityNavStore';
 import { Button } from '@/ui/Button';
 import { Z_LAYER } from '@/ui/layers';

@@ -7,8 +7,8 @@ import {
   recipesConsuming,
   recipesProducing,
   type RecipeIndex,
-} from '@/domain/recipes';
-import type { BuildingDef, ItemDef } from '@/domain/types';
+} from '@/domain/production/recipes';
+import type { BuildingDef, ItemDef } from '@/domain/model/catalog';
 import { RecipeList } from './RecipeList';
 
 const EMPTY_PRODUCE = '无配方产出该物品，可能由矿机、气泵或外部边界直供。';

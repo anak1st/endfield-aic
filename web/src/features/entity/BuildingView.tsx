@@ -2,10 +2,10 @@
  * 设备实体视图：属性、模式、端口摘要与候选配方；带实例时显示实例位置。
  */
 
-import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalogData';
-import type { EntityInstanceRef } from '@/domain/entity';
-import { CATEGORY_STYLES, modeZh } from '@/domain/palette';
-import { recipesForBuilding } from '@/domain/recipes';
+import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalog/data';
+import type { EntityInstanceRef } from '@/domain/model/entity';
+import { CATEGORY_STYLES, modeZh } from '@/domain/view/palette';
+import { recipesForBuilding } from '@/domain/production/recipes';
 import {
   EMPTY_BUILDING_RECIPES,
   RecipeList,

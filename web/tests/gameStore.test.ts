@@ -11,12 +11,12 @@ import type {
   MachineRuntimeDetail,
   SessionSnapshot,
   SimFrame,
-} from '@/domain/gameTypes';
+} from '@/domain/model/game';
 import {
   clearSimFrameBuffer,
   simFrameBuffer,
-} from '@/domain/simBuffer';
-import { DEFAULT_LAYERS } from '@/domain/layers';
+} from '@/store/simBuffer';
+import { DEFAULT_LAYERS } from '@/domain/layout/layers';
 import { formatWorldClock, useGameStore } from '@/store/gameStore';
 
 function makeSnapshot(): SessionSnapshot {

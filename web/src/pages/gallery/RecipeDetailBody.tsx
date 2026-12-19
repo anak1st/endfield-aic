@@ -3,9 +3,9 @@
  */
 
 import { Cog, GitFork, Sparkles, TableProperties, Zap } from 'lucide-react';
-import { itemIconUrl } from '@/domain/catalog';
-import { candidateRecipesForItem } from '@/domain/itemTree';
-import { modeZh } from '@/domain/palette';
+import { itemIconUrl } from '@/domain/view/catalogDisplay';
+import { candidateRecipesForItem } from '@/domain/production/itemTree';
+import { modeZh } from '@/domain/view/palette';
 import {
   amountPerMin,
   cyclesPerMin,
@@ -16,8 +16,8 @@ import {
   recipeKindLabel,
   recipePrimaryOutput,
   recipePowerW,
-} from '@/domain/recipes';
-import type { BuildingDef, ItemDef, RecipeDef } from '@/domain/types';
+} from '@/domain/production/recipes';
+import type { BuildingDef, ItemDef, RecipeDef } from '@/domain/model/catalog';
 import { BuildingChip } from '@/features/recipe/BuildingChip';
 import { formatAmount, formatPerMin } from '@/features/recipe/format';
 import { ItemChip } from '@/features/recipe/ItemChip';

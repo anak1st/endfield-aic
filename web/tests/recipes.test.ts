@@ -11,7 +11,7 @@ import {
   recipesConsuming,
   recipesForBuilding,
   recipesProducing,
-} from '../src/domain/recipes';
+} from '../src/domain/production/recipes';
 import { makeRecipe } from './fixtures';
 
 const smelt = makeRecipe('smelt', {

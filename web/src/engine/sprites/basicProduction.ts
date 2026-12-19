@@ -2,7 +2,7 @@
  * 官方分类：基础生产建筑纯矢量视觉定义（共 7 座）。
  */
 
-import { CANVAS_PALETTE } from '@/domain/palette';
+import { CANVAS_PALETTE } from '@/domain/view/palette';
 import type { BuildingVisualDef } from './schema';
 
 const P = CANVAS_PALETTE;

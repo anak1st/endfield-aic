@@ -3,13 +3,13 @@
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
-import type { SimFrame } from '@/domain/gameTypes';
+import type { SimFrame } from '@/domain/model/game';
 import {
   clearSimFrameBuffer,
   sampleSimElapsedTicks,
   simFrameBuffer,
   writeSimFrameBuffer,
-} from '@/domain/simBuffer';
+} from '@/store/simBuffer';
 import {
   buildItemCellTrack,
   channelMovePeriodTicks,
@@ -17,7 +17,7 @@ import {
   sampleDepartingCellPose,
   sampleLaggedCellPose,
   sampleItemCellPose,
-} from '@/domain/simMotion';
+} from '@/domain/layout/simMotion';
 
 function makeFrame(overrides: Partial<SimFrame> = {}): SimFrame {
   return {

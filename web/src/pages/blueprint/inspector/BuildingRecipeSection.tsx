@@ -6,9 +6,9 @@
  */
 
 import { Section } from '@/ui/Section';
-import type { ResolvedBuilding } from '@/domain/geometry';
-import { recipesForBuilding, type RecipeIndex } from '@/domain/recipes';
-import type { BuildingDef, ItemDef } from '@/domain/types';
+import type { ResolvedBuilding } from '@/domain/layout/geometry';
+import { recipesForBuilding, type RecipeIndex } from '@/domain/production/recipes';
+import type { BuildingDef, ItemDef } from '@/domain/model/catalog';
 import {
   EMPTY_BUILDING_RECIPES,
   RecipeList,

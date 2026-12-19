@@ -3,7 +3,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import type { HoverInfo, SelectionRef } from '@/domain/types';
+import type { HoverInfo, SelectionRef } from '@/domain/model/catalog';
 import { TopDownViewport } from '@/engine/TopDownViewport';
 import { SelectionPickerDialog } from '@/features/canvas/SelectionPickerDialog';
 import { ViewportHud } from '@/pages/blueprint/ViewportHud';

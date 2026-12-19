@@ -5,7 +5,7 @@
  * 扩容反应池、提纯机、固气转化机、气体反应炉、液气转化机与平衡炉。
  */
 
-import { CANVAS_PALETTE } from '@/domain/palette';
+import { CANVAS_PALETTE } from '@/domain/view/palette';
 import type { BuildingVisualDef, SpriteDrawHelper } from './schema';
 
 const P = CANVAS_PALETTE;

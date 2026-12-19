@@ -11,7 +11,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { Popover } from 'radix-ui';
-import type { PlanResult } from '@/domain/planTypes';
+import type { PlanResult } from '@/domain/model/plan';
 import { Button } from '@/ui/Button';
 import { Z_LAYER } from '@/ui/layers';
 import {

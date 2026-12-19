@@ -3,8 +3,8 @@
  */
 
 import { useState } from 'react';
-import type { TreeNode } from '@/domain/planTypes';
-import { usePageBack } from '@/shell/usePageBack';
+import type { TreeNode } from '@/domain/model/plan';
+import { usePageBack } from '@/app/usePageBack';
 import { usePlanStore } from '@/store/planStore';
 import { PageHeader } from '@/ui/PageHeader';
 import { Tabs, TabsList, TabsTrigger } from '@/ui/Tabs';

@@ -6,17 +6,17 @@
 
 import { ArrowDownLeft, ArrowUpRight, X } from 'lucide-react';
 import { useMemo } from 'react';
-import { itemIconUrl } from '@/domain/catalog';
-import { outputSlotLabel } from '@/domain/deviceConfig';
-import type { ResolvedBaseLayout, ResolvedBuilding } from '@/domain/geometry';
-import { CATEGORY_STYLES, directionZh, modeZh } from '@/domain/palette';
-import type { RecipeIndex } from '@/domain/recipes';
+import { itemIconUrl } from '@/domain/view/catalogDisplay';
+import { outputSlotLabel } from '@/domain/view/deviceConfig';
+import type { ResolvedBaseLayout, ResolvedBuilding } from '@/domain/layout/geometry';
+import { CATEGORY_STYLES, directionZh, modeZh } from '@/domain/view/palette';
+import type { RecipeIndex } from '@/domain/production/recipes';
 import {
   type StaticTopology,
   parseSelectionKey,
   traceConnectedChain,
-} from '@/domain/topology';
-import type { BuildingDef, ItemDef, SelectionRef } from '@/domain/types';
+} from '@/domain/layout/topology';
+import type { BuildingDef, ItemDef, SelectionRef } from '@/domain/model/catalog';
 import { Badge } from '@/ui/Badge';
 import { BuildingIcon } from '@/ui/BuildingIcon';
 import { Button } from '@/ui/Button';

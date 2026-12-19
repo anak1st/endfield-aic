@@ -2,9 +2,9 @@
  * 把实体引用解析为统一弹窗面包屑所需的标题与悬停说明。
  */
 
-import type { EntityRef } from '@/domain/entity';
-import type { RecipeIndex } from '@/domain/recipes';
-import type { BuildingDef, ItemDef } from '@/domain/types';
+import type { EntityRef } from '@/domain/model/entity';
+import type { RecipeIndex } from '@/domain/production/recipes';
+import type { BuildingDef, ItemDef } from '@/domain/model/catalog';
 
 export interface EntityView {
   ref: EntityRef;

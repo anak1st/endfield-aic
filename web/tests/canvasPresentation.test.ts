@@ -3,13 +3,13 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { ResolvedBaseLayout } from '../src/domain/geometry';
+import type { ResolvedBaseLayout } from '../src/domain/layout/geometry';
 import {
   averageSampledColor,
   mixColorWithBlack,
   mixColorWithWhite,
-} from '../src/domain/itemColor';
-import { itemExcludedCells } from '../src/domain/itemDisplay';
+} from '../src/domain/view/itemColor';
+import { itemExcludedCells } from '../src/domain/view/itemDisplay';
 import { hitTestCandidates } from '../src/engine/interaction';
 
 function cellLayer(index: number): Int32Array {

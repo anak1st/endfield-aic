@@ -1,7 +1,7 @@
 import { GitFork, Undo2 } from 'lucide-react';
-import { itemIconUrl } from '@/domain/catalog';
-import { BUILDING_MAP, ITEM_MAP } from '@/domain/catalogData';
-import type { PlanItemMatter, RecipeSummary } from '@/domain/planTypes';
+import { itemIconUrl } from '@/domain/view/catalogDisplay';
+import { BUILDING_MAP, ITEM_MAP } from '@/domain/catalog/data';
+import type { PlanItemMatter, RecipeSummary } from '@/domain/model/plan';
 import { openEntity, openItemChain } from '@/store/entityNavStore';
 import { Badge } from '@/ui/Badge';
 import { BuildingIcon } from '@/ui/BuildingIcon';

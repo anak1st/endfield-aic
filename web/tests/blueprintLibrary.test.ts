@@ -7,8 +7,8 @@ import {
   blueprintDisplayName,
   collectBlueprintTags,
   filterAndSortBlueprints,
-} from '@/domain/blueprintLibrary';
-import type { BlueprintSummary } from '@/domain/types';
+} from '@/domain/view/blueprintLibrary';
+import type { BlueprintSummary } from '@/domain/model/catalog';
 
 function makeEntry(
   overrides: Partial<BlueprintSummary> = {},

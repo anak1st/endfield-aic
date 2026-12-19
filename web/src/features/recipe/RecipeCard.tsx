@@ -15,9 +15,9 @@ import {
   formationKindLabel,
   formationKindOf,
   recipeKindLabel,
-} from '@/domain/recipes';
-import { modeZh } from '@/domain/palette';
-import type { BuildingDef, ItemDef, RecipeDef } from '@/domain/types';
+} from '@/domain/production/recipes';
+import { modeZh } from '@/domain/view/palette';
+import type { BuildingDef, ItemDef, RecipeDef } from '@/domain/model/catalog';
 import { BuildingChip } from './BuildingChip';
 import { ItemChip } from './ItemChip';
 import { RecipeOutcomeList } from './RecipeOutcomeList';

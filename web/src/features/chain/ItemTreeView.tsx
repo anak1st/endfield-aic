@@ -29,8 +29,8 @@ import {
 } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { itemIconUrl } from '@/domain/catalog';
-import { BUILDING_MAP, ITEM_MAP } from '@/domain/catalogData';
+import { itemIconUrl } from '@/domain/view/catalogDisplay';
+import { BUILDING_MAP, ITEM_MAP } from '@/domain/catalog/data';
 import {
   type ItemTreeNode,
   TREE_NODE_HEIGHT,
@@ -38,8 +38,8 @@ import {
   buildItemTree,
   computeDefaultTreeViewport,
   layoutItemTree,
-} from '@/domain/itemTree';
-import { environmentKindLabel, recipeKindLabel } from '@/domain/recipes';
+} from '@/domain/production/itemTree';
+import { environmentKindLabel, recipeKindLabel } from '@/domain/production/recipes';
 import { ASSET_STAGE_STYLE } from '@/pages/gallery/AssetImage';
 import { pushEntity } from '@/store/entityNavStore';
 import { Badge } from '@/ui/Badge';

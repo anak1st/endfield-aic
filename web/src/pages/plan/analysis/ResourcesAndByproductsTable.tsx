@@ -1,5 +1,5 @@
-import { itemIconUrl } from '@/domain/catalog';
-import type { PlanResult } from '@/domain/planTypes';
+import { itemIconUrl } from '@/domain/view/catalogDisplay';
+import type { PlanResult } from '@/domain/model/plan';
 import { openEntity } from '@/store/entityNavStore';
 import { Badge } from '@/ui/Badge';
 import { ScrollArea } from '@/ui/ScrollArea';

@@ -4,7 +4,7 @@
  * 涵盖 3 款矿机、水泵、二型耐酸水泵、给水器、气体收集泵以及世界固定复合设施净水节点（27×3）。
  */
 
-import { CANVAS_PALETTE } from '@/domain/palette';
+import { CANVAS_PALETTE } from '@/domain/view/palette';
 import { drawPipeFlange } from './presets';
 import type { BuildingVisualDef, SpriteDrawHelper } from './schema';
 

@@ -9,7 +9,7 @@ import {
   powerFocusLayers,
   defaultLayersFor,
   toggleLayerVisibility,
-} from '../src/domain/layers';
+} from '../src/domain/layout/layers';
 
 describe('管道专注与图层联动', () => {
   it('默认开启管道、环境气体与明晦投影，只看供电时全部关闭', () => {

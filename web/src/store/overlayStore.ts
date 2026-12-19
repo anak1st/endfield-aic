@@ -6,7 +6,7 @@
  */
 
 import { create } from 'zustand';
-import type { RouteKey } from '@/shell/routes';
+import type { RouteKey } from '@/app/routes';
 
 export type PageEntryOrigin = 'menu' | 'game' | null;
 

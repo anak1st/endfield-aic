@@ -2,10 +2,10 @@
  * 可点击物品条：图标 + 名称 + 可选数量/速率，是配方与链条视图的统一交互单元。
  */
 
-import { itemIconUrl } from '@/domain/catalog';
-import type { ItemDef } from '@/domain/types';
+import { itemIconUrl } from '@/domain/view/catalogDisplay';
+import type { ItemDef } from '@/domain/model/catalog';
 import { formatAmount, formatPerMin } from './format';
-import { formatChance } from '@/domain/recipes';
+import { formatChance } from '@/domain/production/recipes';
 
 interface ItemChipProps {
   itemId: string;

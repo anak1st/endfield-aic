@@ -2,12 +2,12 @@
  * 游戏阵列虚拟设备侧栏：显示 5×5 阵列区的状态、运行通道与候选配方。
  */
 
-import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalogData';
-import { formationBuildingId } from '@/domain/formations';
-import type { ResolvedFormation } from '@/domain/geometry';
-import { CATEGORY_STYLES } from '@/domain/palette';
-import { formationKindLabel, recipesForBuilding } from '@/domain/recipes';
-import { simFrameBuffer } from '@/domain/simBuffer';
+import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalog/data';
+import { formationBuildingId } from '@/domain/production/formations';
+import type { ResolvedFormation } from '@/domain/layout/geometry';
+import { CATEGORY_STYLES } from '@/domain/view/palette';
+import { formationKindLabel, recipesForBuilding } from '@/domain/production/recipes';
+import { simFrameBuffer } from '@/store/simBuffer';
 import { RecipeList } from '@/features/recipe/RecipeList';
 import { openEntity } from '@/store/entityNavStore';
 import { useGameStore } from '@/store/gameStore';

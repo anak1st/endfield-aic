@@ -7,9 +7,9 @@
 
 import { Boxes, CircleSlash, TriangleAlert } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
-import { ITEM_MAP, RECIPE_INDEX } from '@/domain/catalogData';
-import { outputSlotLabel } from '@/domain/deviceConfig';
-import type { ResolvedBuilding } from '@/domain/geometry';
+import { ITEM_MAP, RECIPE_INDEX } from '@/domain/catalog/data';
+import { outputSlotLabel } from '@/domain/view/deviceConfig';
+import type { ResolvedBuilding } from '@/domain/layout/geometry';
 import {
   SIM_TICKS_PER_SEC,
   type ChannelHaltReason,
@@ -19,20 +19,20 @@ import {
   type LogisticsRuntimeDetail,
   type LogisticsNodeKind,
   type SlotItemFrame,
-} from '@/domain/gameTypes';
+} from '@/domain/model/game';
 import {
   amountPerMin,
   environmentKindLabel,
   recipesForBuilding,
-} from '@/domain/recipes';
-import { logisticsChannelItemDisplay } from '@/domain/logisticsDisplay';
-import { sampleSimElapsedTicks } from '@/domain/simBuffer';
-import { modeZh } from '@/domain/palette';
+} from '@/domain/production/recipes';
+import { logisticsChannelItemDisplay } from '@/domain/view/logisticsDisplay';
+import { sampleSimElapsedTicks } from '@/store/simBuffer';
+import { modeZh } from '@/domain/view/palette';
 import type {
   BuildingRole,
   PortKind,
   PowerProfile,
-} from '@/domain/types';
+} from '@/domain/model/catalog';
 import { ItemChip } from '@/features/recipe/ItemChip';
 import { RecipeOutcomeList } from '@/features/recipe/RecipeOutcomeList';
 import { openEntity } from '@/store/entityNavStore';

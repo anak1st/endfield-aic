@@ -8,8 +8,8 @@ import {
   amountPerMin,
   formatChance,
   recipeOutcomeChance,
-} from '@/domain/recipes';
-import type { ItemDef, RecipeDef } from '@/domain/types';
+} from '@/domain/production/recipes';
+import type { ItemDef, RecipeDef } from '@/domain/model/catalog';
 import { cn } from '@/ui/cn';
 import { ItemChip } from './ItemChip';
 

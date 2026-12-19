@@ -14,9 +14,9 @@ import {
   ITEM_CATEGORY_LABELS,
   ITEM_CATEGORY_ORDER,
   itemIconUrl,
-} from '@/domain/catalog';
-import { ITEMS, REGION_MAP } from '@/domain/catalogData';
-import type { ItemCategory } from '@/domain/types';
+} from '@/domain/view/catalogDisplay';
+import { ITEMS, REGION_MAP } from '@/domain/catalog/data';
+import type { ItemCategory } from '@/domain/model/catalog';
 import { openEntity, useEntityNavStore } from '@/store/entityNavStore';
 import { useGameStore } from '@/store/gameStore';
 import { Button } from '@/ui/Button';

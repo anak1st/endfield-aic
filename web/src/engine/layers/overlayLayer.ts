@@ -3,14 +3,14 @@
  */
 
 import { Container, Graphics } from 'pixi.js';
-import type { ResolvedBaseLayout } from '@/domain/geometry';
-import { CANVAS_PALETTE } from '@/domain/palette';
+import type { ResolvedBaseLayout } from '@/domain/layout/geometry';
+import { CANVAS_PALETTE } from '@/domain/view/palette';
 import {
   type NodeRefKey,
   type StaticTopology,
   traceConnectedChain,
-} from '@/domain/topology';
-import type { SelectionRef } from '@/domain/types';
+} from '@/domain/layout/topology';
+import type { SelectionRef } from '@/domain/model/catalog';
 import { CELL_SIZE, drawPathHighlight } from './primitives';
 
 /** 在矩形外围绘制精密 L 形四角瞄准角标（炭黑衬底 + 信号黄前景，不遮盖建筑本体）。 */

@@ -6,8 +6,8 @@
  */
 
 import { Container, Graphics, Text } from 'pixi.js';
-import type { ResolvedBaseLayout } from '@/domain/geometry';
-import { CANVAS_PALETTE } from '@/domain/palette';
+import type { ResolvedBaseLayout } from '@/domain/layout/geometry';
+import { CANVAS_PALETTE } from '@/domain/view/palette';
 import { CELL_SIZE } from './primitives';
 
 export interface GridLayerHandle {

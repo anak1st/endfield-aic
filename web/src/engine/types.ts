@@ -5,14 +5,14 @@
  * 后续扩展 3D 视口时直接复用同一契约与全部上层页面。
  */
 
-import type { ResolvedBaseLayout } from '@/domain/geometry';
-import type { StaticTopology } from '@/domain/topology';
+import type { ResolvedBaseLayout } from '@/domain/layout/geometry';
+import type { StaticTopology } from '@/domain/layout/topology';
 import type {
   CameraCommand,
   HoverInfo,
   LayerVisibility,
   SelectionRef,
-} from '@/domain/types';
+} from '@/domain/model/catalog';
 
 export interface BaseViewportProps {
   layout: ResolvedBaseLayout;

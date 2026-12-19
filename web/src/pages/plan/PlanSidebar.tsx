@@ -4,9 +4,9 @@
 
 import { RotateCcw, X } from 'lucide-react';
 import { useMemo } from 'react';
-import { itemIconUrl } from '@/domain/catalog';
-import { ITEM_MAP, RECIPE_INDEX, REGIONS } from '@/domain/catalogData';
-import type { PlanResult } from '@/domain/planTypes';
+import { itemIconUrl } from '@/domain/view/catalogDisplay';
+import { ITEM_MAP, RECIPE_INDEX, REGIONS } from '@/domain/catalog/data';
+import type { PlanResult } from '@/domain/model/plan';
 import { openEntity } from '@/store/entityNavStore';
 import { usePlanStore } from '@/store/planStore';
 import { Badge } from '@/ui/Badge';

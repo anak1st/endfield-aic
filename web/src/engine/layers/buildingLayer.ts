@@ -10,10 +10,10 @@ import {
   pipeCollisionHeight,
   pipeHeightBand,
   type ResolvedBaseLayout,
-} from '@/domain/geometry';
-import { CANVAS_PALETTE, shortBuildingName } from '@/domain/palette';
-import type { StaticTopology } from '@/domain/topology';
-import type { LayerVisibility } from '@/domain/types';
+} from '@/domain/layout/geometry';
+import { CANVAS_PALETTE, shortBuildingName } from '@/domain/view/palette';
+import type { StaticTopology } from '@/domain/layout/topology';
+import type { LayerVisibility } from '@/domain/model/catalog';
 import {
   createBuildingSprite,
   createLogisticsFittingSprite,

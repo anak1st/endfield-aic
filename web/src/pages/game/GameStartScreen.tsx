@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { type CSSProperties, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { resolveSaveListStatus } from '@/domain/saveList';
+import { resolveSaveListStatus } from '@/domain/game/saveList';
 import {
   NewGameDialog,
   type NewGameDraft,
@@ -32,7 +32,7 @@ import {
   PLAN_PATH,
   SAVES_PATH,
   SETTINGS_PATH,
-} from '@/shell/routes';
+} from '@/app/routes';
 import { useGameStore } from '@/store/gameStore';
 import { useOverlayStore } from '@/store/overlayStore';
 import { cn } from '@/ui/cn';

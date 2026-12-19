@@ -4,12 +4,23 @@
 
 非列表滚动的静态页面保持稳定的页面骨架和视觉节奏。加载、错误、空状态优先替换原有内容槽位，不额外增加页面高度；需要替换内容时沿用原有容器的尺寸、内边距与对齐方式，避免状态切换让主操作区跳动。
 
+## 目录分层与依赖方向
+
+前端按职责分层，层内再按业务概念分组。依赖方向保持单向：`app` 组合 `pages` 和 `features`，页面与业务组件读取 `store`，状态仓库调用 `services`，`services` 与 `engine` 依赖 `domain`；`domain` 只包含类型与纯计算，不依赖 React、Zustand、网络或浏览器存储。
+
+- `web/src/main.tsx` 是唯一入口脚本，只负责创建根节点、挂载路由与全局样式；React 根组件 `App` 放在 `app/`。
+- `app/` 放路由、应用外壳、全局菜单、返回逻辑与错误边界；`pages/` 放路由页面，`features/` 放跨页面复用的业务组件，`ui/` 放不含业务状态的通用控件、样式与层级常量。
+- `domain/model/` 放静态数据、会话与规划类型；`domain/catalog/` 放生成数据的加载与索引；`domain/layout/` 放几何、拓扑、图层与路径运动；`domain/production/` 放配方、阵列与合成树规则；`domain/game/` 放存档列表等运行态纯逻辑；`domain/view/` 放只依赖领域数据的展示派生。
+- `services/http/` 按蓝图、规划、存档、会话和系统拆分接口，共用 `client.ts` 的请求与错误处理；`services/gameTransport.ts` 封装 WebSocket 连接。
+- `store/` 放 Zustand 状态仓库与实时帧缓冲区 `simBuffer.ts`；状态仓库统一使用 `xxxStore.ts` 命名。`engine/` 放 Pixi 渲染层，`generated/` 只存放构建期生成的静态 JSON。
+- 普通模块使用 `lowerCamelCase.ts`，React 组件使用 `PascalCase.tsx`，hook 使用 `useXxx.ts`。类型按所属业务域命名，不再使用笼统的 `types.ts` 或单文件 `api.ts`。
+
 ---
 
 ## 一、入口、路由与壳层
 
-- 入口 `web/src/Main.tsx`：`BrowserRouter` 包 `ErrorBoundary` 和 `App`。
-- 路由表 `web/src/App.tsx`，主舞台同步加载，其余页面懒加载：
+- 入口 `web/src/main.tsx`：`BrowserRouter` 包 `ErrorBoundary` 和 `app/App.tsx`。
+- 路由表 `web/src/app/App.tsx`，主舞台同步加载，其余页面懒加载：
 
 | 路径 | 页面 |
 | :--- | :--- |
@@ -21,7 +32,7 @@
 | `/plan` | `PlanPage`：配方分析工作台（目标输入、四张表与依赖树） |
 | `/settings` | `SettingsPage`：画面帧率、蓝图数据恢复与数据概况 |
 
-`web/src/shell/Shell.tsx` 是整个 SPA 的壳：无全局顶栏，承载 `Outlet`、全局 `EntityDialog`、`MainMenuOverlay`，负责全站键盘/Esc 规则与覆盖层层级。**Shell 挂载后会一直维持一条实时 WebSocket 连接并加载存档摘要**，切换功能页不重复握手；卸载时断开。
+`web/src/app/Shell.tsx` 是整个 SPA 的壳：无全局顶栏，承载 `Outlet`、全局 `EntityDialog`、`MainMenuOverlay`，负责全站键盘/Esc 规则与覆盖层层级。**Shell 挂载后会一直维持一条实时 WebSocket 连接并加载存档摘要**，切换功能页不重复握手；卸载时断开。
 
 页面返回用 React Router 导航；`usePageBack` 目前依据全局 `entryOrigin`（由菜单进入时设置）决定返回主舞台还是重新打开菜单，这是后续计划改为 `location.state` 的待收口处。
 
@@ -29,11 +40,11 @@
 
 ## 二、静态数据与几何
 
-- `web/src/generated/{items,buildings,recipes,priorities,regions,transport}.json` 由 `just catalog` 从 `aic-data` 生成，供 `domain/catalog.ts` 的 `CATALOG`、`catalogData.ts` 的 `BUILDING_MAP`/`REGION_MAP` 等构建查询索引；生成目录不入库，前端检查和构建前由 just 任务重新生成。
-- `domain/geometry.ts` 的 `resolveBaseLayout(baseDef, factory)` 把 `BaseFactory` 的实体坐标、旋转、路径段、端口、暗管展开为 2D 画布用的 `ResolvedBaseLayout`。
-- `domain/topology.ts` 的 `buildStaticTopology(layout)` 推导端口/路径的静态连通，用于画布悬停链路高亮与点击；合法性仍以服务端 `ValidationReport` 为准。
-- `domain/gameTypes.ts`、`domain/planTypes.ts`、`domain/types.ts` 是接口与页面类型；`domain/api.ts` 封装全部 HTTP 调用，`domain/gameTransport.ts` 封装 WS。
-- `domain/layers.ts` 定义画布图层默认可见性、配色；`domain/palette.ts` 提供视觉色值；`domain/simBuffer.ts` 保存实时帧的逐拍在途数据，避免每拍全量进入 React 状态。
+- `web/src/generated/{items,buildings,recipes,priorities,regions,transport}.json` 由 `just catalog` 从 `aic-data` 生成，供 `domain/catalog/data.ts` 构建 `BUILDING_MAP`、`REGION_MAP`、`RECIPE_INDEX` 等查询索引；生成目录不入库，前端检查和构建前由 just 任务重新生成。
+- `domain/layout/geometry.ts` 的 `resolveBaseLayout(baseDef, factory)` 把 `BaseFactory` 的实体坐标、旋转、路径段、端口、暗管展开为 2D 画布用的 `ResolvedBaseLayout`。
+- `domain/layout/topology.ts` 的 `buildStaticTopology(layout)` 推导端口/路径的静态连通，用于画布悬停链路高亮与点击；合法性仍以服务端 `ValidationReport` 为准。
+- `domain/model/catalog.ts`、`domain/model/game.ts`、`domain/model/plan.ts` 分别定义静态游戏数据、会话存档与规划接口类型；`domain/model/entity.ts` 定义跨页面实体引用。HTTP 接口按业务域放在 `services/http/`，WebSocket 传输在 `services/gameTransport.ts`。
+- `domain/layout/layers.ts` 定义画布图层默认可见性与预设；`domain/view/palette.ts` 提供视觉色值；`store/simBuffer.ts` 保存实时帧的逐拍在途数据，避免每拍全量进入 React 状态。
 
 修改 `aic-data` 后必须通过 `just catalog` 重新导出；前端页面不应手写与导出重复的数值常量。
 
@@ -50,7 +61,7 @@
 | `galleryStore.ts` | 图鉴筛选与选中项 | 类别/搜索/选中 |
 | `planStore.ts` | 规划请求与最近结果 | 目标/地区/参数/`PlanResult` |
 | `overlayStore.ts` | 主菜单开关与进入来源 | `menuOpen`、`entryOrigin` |
-| `displayPrefs.ts` | 画面帧率等后端持久化设置 | `renderFps`、`loaded`、`saving`、`error` |
+| `displayPrefsStore.ts` | 画面帧率等后端持久化设置 | `renderFps`、`loaded`、`saving`、`error` |
 
 ### gameStore 的权威状态
 

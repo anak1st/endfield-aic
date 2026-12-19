@@ -5,9 +5,9 @@
 import { Dialog } from 'radix-ui';
 import { Boxes, GitBranch, Route, X } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { ResolvedBaseLayout } from '@/domain/geometry';
-import { formationBuildingTitle } from '@/domain/formations';
-import type { SelectionRef } from '@/domain/types';
+import type { ResolvedBaseLayout } from '@/domain/layout/geometry';
+import { formationBuildingTitle } from '@/domain/production/formations';
+import type { SelectionRef } from '@/domain/model/catalog';
 import { Button } from '@/ui/Button';
 import { BuildingIcon } from '@/ui/BuildingIcon';
 import { Z_LAYER } from '@/ui/layers';

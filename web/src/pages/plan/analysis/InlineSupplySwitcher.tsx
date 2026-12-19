@@ -7,9 +7,9 @@
 import { ArrowUpRight, Check, ChevronDown, Package } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { useMemo, useState } from 'react';
-import { BUILDING_MAP, ITEM_MAP } from '@/domain/catalogData';
-import { candidateRecipesForItem } from '@/domain/itemTree';
-import { environmentKindLabel, recipeKindLabel } from '@/domain/recipes';
+import { BUILDING_MAP, ITEM_MAP } from '@/domain/catalog/data';
+import { candidateRecipesForItem } from '@/domain/production/itemTree';
+import { environmentKindLabel, recipeKindLabel } from '@/domain/production/recipes';
 import { openEntity } from '@/store/entityNavStore';
 import { Badge } from '@/ui/Badge';
 import { BuildingIcon } from '@/ui/BuildingIcon';

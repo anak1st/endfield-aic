@@ -6,11 +6,11 @@ import { ArrowDownLeft, ArrowUpRight, X } from 'lucide-react';
 import {
   BELT_CAPACITY_PER_MIN,
   PIPE_CAPACITY_PER_MIN,
-} from '@/domain/catalogData';
-import type { ResolvedBaseLayout, ResolvedPath } from '@/domain/geometry';
-import { directionZh } from '@/domain/palette';
-import type { PathConnectionInfo } from '@/domain/topology';
-import type { SelectionRef } from '@/domain/types';
+} from '@/domain/catalog/data';
+import type { ResolvedBaseLayout, ResolvedPath } from '@/domain/layout/geometry';
+import { directionZh } from '@/domain/view/palette';
+import type { PathConnectionInfo } from '@/domain/layout/topology';
+import type { SelectionRef } from '@/domain/model/catalog';
 import { Button } from '@/ui/Button';
 import { KVGrid, type KVEntry } from '@/ui/KVGrid';
 import { ScrollArea } from '@/ui/ScrollArea';

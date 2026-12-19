@@ -14,12 +14,12 @@ import {
   ITEM_MAP,
   PIPE_CAPACITY_PER_MIN,
   RECIPE_INDEX,
-} from '@/domain/catalogData';
-import { formationBuildingId, formationBuildingTitle } from '@/domain/formations';
-import type { ResolvedBaseLayout } from '@/domain/geometry';
-import { CATEGORY_STYLES, modeZh } from '@/domain/palette';
-import type { StaticTopology } from '@/domain/topology';
-import type { SelectionRef } from '@/domain/types';
+} from '@/domain/catalog/data';
+import { formationBuildingId, formationBuildingTitle } from '@/domain/production/formations';
+import type { ResolvedBaseLayout } from '@/domain/layout/geometry';
+import { CATEGORY_STYLES, modeZh } from '@/domain/view/palette';
+import type { StaticTopology } from '@/domain/layout/topology';
+import type { SelectionRef } from '@/domain/model/catalog';
 import { BuildingDetail } from '@/pages/blueprint/inspector/BuildingDetail';
 import { PathDetail } from '@/pages/blueprint/inspector/PathDetail';
 import { openEntity } from '@/store/entityNavStore';

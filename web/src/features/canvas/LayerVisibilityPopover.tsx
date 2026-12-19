@@ -21,8 +21,8 @@ import {
   defaultLayersFor,
   powerFocusLayers,
   type LayerCapabilities,
-} from '@/domain/layers';
-import type { LayerVisibility } from '@/domain/types';
+} from '@/domain/layout/layers';
+import type { LayerVisibility } from '@/domain/model/catalog';
 import { Button } from '@/ui/Button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/Tooltip';
 import { cn } from '@/ui/cn';

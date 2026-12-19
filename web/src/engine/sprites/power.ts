@@ -2,7 +2,7 @@
  * 官方分类：电力供应建筑纯矢量视觉定义（共 5 座）。
  */
 
-import { CANVAS_PALETTE } from '@/domain/palette';
+import { CANVAS_PALETTE } from '@/domain/view/palette';
 import type { BuildingVisualDef, SpriteDrawHelper } from './schema';
 
 const P = CANVAS_PALETTE;

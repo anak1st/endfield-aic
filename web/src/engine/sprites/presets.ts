@@ -5,8 +5,8 @@
  * 传送带接口槽以及禁用态斜线，避免各分类建筑文件重复绘制基础结构。
  */
 
-import { CANVAS_PALETTE } from '@/domain/palette';
-import type { BuildingDef, BuildingMode, PortDef } from '@/domain/types';
+import { CANVAS_PALETTE } from '@/domain/view/palette';
+import type { BuildingDef, BuildingMode, PortDef } from '@/domain/model/catalog';
 import { CELL_SIZE } from '../layers/primitives';
 import type { ChassisSpec, SpriteDrawHelper } from './schema';
 

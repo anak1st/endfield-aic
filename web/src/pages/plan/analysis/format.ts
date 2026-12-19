@@ -6,8 +6,8 @@ import {
   BELT_CAPACITY_PER_MIN,
   ITEM_MAP,
   PIPE_CAPACITY_PER_MIN,
-} from '@/domain/catalogData';
-import type { PlanItemMatter, RecipeWorkload } from '@/domain/planTypes';
+} from '@/domain/catalog/data';
+import type { PlanItemMatter, RecipeWorkload } from '@/domain/model/plan';
 
 export function formatQuantity(v: number): string {
   if (Math.abs(v - Math.round(v)) < 0.01) return String(Math.round(v));

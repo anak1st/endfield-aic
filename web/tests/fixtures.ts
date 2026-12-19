@@ -7,7 +7,7 @@ import type {
   BuildingDef,
   ItemDef,
   RecipeDef,
-} from '../src/domain/types';
+} from '../src/domain/model/catalog';
 
 export function makeBuilding(
   id: string,

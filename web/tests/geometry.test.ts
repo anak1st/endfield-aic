@@ -8,7 +8,7 @@ import {
   resolveBaseLayout,
   rotateFootprint,
   rotatePoint,
-} from '../src/domain/geometry';
+} from '../src/domain/layout/geometry';
 import { makeBase, makeBuilding } from './fixtures';
 
 describe('几何旋转', () => {

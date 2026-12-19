@@ -3,7 +3,7 @@
  */
 
 import { useMemo, useState } from 'react';
-import type { PlanResult, TreeNode } from '@/domain/planTypes';
+import type { PlanResult, TreeNode } from '@/domain/model/plan';
 import type { AnalysisTab, OptionalColumnKey } from './columns';
 import { itemMatterOf, workloadExact } from './format';
 import { BomAndFormationTable } from './BomAndFormationTable';

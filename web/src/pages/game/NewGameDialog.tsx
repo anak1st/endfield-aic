@@ -9,7 +9,7 @@
 import { Dialog } from 'radix-ui';
 import { FolderPlus, Play, X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
-import type { SaveSeedMode } from '@/domain/gameTypes';
+import type { SaveSeedMode } from '@/domain/model/game';
 import { Button } from '@/ui/Button';
 import { Z_LAYER } from '@/ui/layers';
 import { Select, type SelectOption } from '@/ui/Select';

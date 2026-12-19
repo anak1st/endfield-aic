@@ -2,9 +2,9 @@
  * 游戏路径侧栏「运行」页签：展示当前路径格上的在途物品。
  */
 
-import type { ResolvedPath } from '@/domain/geometry';
-import { summarizePathOccupancy } from '@/domain/pathOccupancy';
-import { simFrameBuffer } from '@/domain/simBuffer';
+import type { ResolvedPath } from '@/domain/layout/geometry';
+import { summarizePathOccupancy } from '@/domain/game/pathOccupancy';
+import { simFrameBuffer } from '@/store/simBuffer';
 import { useGameStore } from '@/store/gameStore';
 import { ScrollArea } from '@/ui/ScrollArea';
 import { Section } from '@/ui/Section';

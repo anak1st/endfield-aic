@@ -8,10 +8,10 @@
  */
 
 import { Crosshair, WifiOff } from 'lucide-react';
-import { REGION_MAP } from '@/domain/catalogData';
-import type { WsConnectionStatus } from '@/domain/gameTransport';
-import type { LayerCapabilities } from '@/domain/layers';
-import type { HoverInfo } from '@/domain/types';
+import { REGION_MAP } from '@/domain/catalog/data';
+import type { WsConnectionStatus } from '@/services/gameTransport';
+import type { LayerCapabilities } from '@/domain/layout/layers';
+import type { HoverInfo } from '@/domain/model/catalog';
 import { hoveredBuilding } from '@/engine/interaction';
 import { HoveredBuildingBadge } from '@/features/canvas/HoveredBuildingBadge';
 import { LayerVisibilityPopover } from '@/features/canvas/LayerVisibilityPopover';

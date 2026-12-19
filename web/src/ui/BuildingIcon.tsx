@@ -4,7 +4,7 @@
 
 import { Box } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { buildingIconUrl, hasBuildingUiIcon } from '@/domain/catalog';
+import { buildingIconUrl, hasBuildingUiIcon } from '@/domain/view/catalogDisplay';
 import { cn } from '@/ui/cn';
 
 interface BuildingIconProps {
