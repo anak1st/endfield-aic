@@ -6,6 +6,7 @@
  */
 
 import {
+  AlertTriangle,
   Archive,
   ArrowUpRight,
   BookOpen,
@@ -14,10 +15,12 @@ import {
   Layers,
   Play,
   Power,
+  RefreshCw,
   Settings,
 } from 'lucide-react';
 import { type CSSProperties, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { resolveSaveListStatus } from '@/domain/saveList';
 import {
   NewGameDialog,
   type NewGameDraft,
@@ -58,9 +61,11 @@ export function GameStartScreen() {
 
   const saves = useGameStore((s) => s.saves);
   const savesLoading = useGameStore((s) => s.savesLoading);
+  const savesError = useGameStore((s) => s.savesError);
   const actionBusy = useGameStore((s) => s.actionBusy);
   const actionError = useGameStore((s) => s.actionError);
 
+  const refreshSaves = useGameStore((s) => s.refreshSaves);
   const openSave = useGameStore((s) => s.openSave);
   const createAndOpenSave = useGameStore((s) => s.createAndOpenSave);
   const quitApp = useGameStore((s) => s.quitApp);
@@ -72,6 +77,19 @@ export function GameStartScreen() {
   const quitAvailable = canQuitApp === true && !actionBusy;
   const healthySaves = saves.filter((s) => s.valid);
   const latestSave = healthySaves[0] ?? null;
+  const listStatus = resolveSaveListStatus({
+    loading: savesLoading,
+    error: savesError,
+    count: saves.length,
+  });
+  const continueHint =
+    listStatus === 'loading'
+      ? '正在读取存档…'
+      : listStatus === 'error'
+        ? '存档列表读取失败'
+        : listStatus === 'empty'
+          ? '暂无可用存档'
+          : '存档文件已损坏，无法继续';
 
   const go = (path: string) => {
     enterFromGame();
@@ -125,79 +143,134 @@ export function GameStartScreen() {
 
           {/* 左侧主菜单按钮列：所有条目之间严格统一 gap-2.5 */}
           <div className="flex w-full max-w-[460px] flex-col gap-2.5">
-            <button
-              type="button"
-              disabled={!latestSave || actionBusy}
-              onClick={() => {
-                if (latestSave) void openSave(latestSave.id);
-              }}
-              className={cn(
-                'group relative flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors',
-                latestSave
-                  ? 'border border-foreground bg-foreground text-background hover:border-signal hover:bg-foreground/88 disabled:cursor-not-allowed disabled:opacity-55 cursor-pointer'
-                  : 'border border-border bg-card text-muted-foreground cursor-not-allowed',
-              )}
-            >
-              <span
-                className={cn(
-                  'absolute inset-y-0 left-0 w-1',
-                  latestSave ? 'bg-signal' : 'bg-transparent',
-                )}
-              />
-              <div className="flex min-w-0 items-center gap-3.5">
-                <span
-                  className={cn(
-                    'flex h-10 w-10 shrink-0 items-center justify-center',
-                    latestSave
-                      ? 'bg-signal text-foreground'
-                      : 'border border-border bg-background text-muted-foreground',
-                  )}
-                >
-                  <Play className="h-4.5 w-4.5 fill-current" />
-                </span>
-                <div className="min-w-0">
-                  <div
-                    className={cn(
-                      'text-sm font-semibold tracking-wide',
-                      !latestSave && 'text-muted-foreground',
-                    )}
-                  >
-                    继续游戏
-                  </div>
-                  <div
-                    className={cn(
-                      'mt-0.5 flex flex-wrap items-center gap-x-2 font-mono text-2xs',
-                      latestSave ? 'text-background/75' : 'text-muted-foreground/70',
-                    )}
-                  >
-                    {latestSave ? (
-                      <>
-                        <span className="truncate">{latestSave.name}</span>
-                        {latestSave.updated_at_ms > 0 && (
-                          <>
-                            <span>·</span>
-                            <span>{formatSavedTime(latestSave.updated_at_ms)}</span>
-                          </>
-                        )}
-                      </>
-                    ) : (
-                      <span>{savesLoading ? '正在读取存档…' : '暂无可用存档'}</span>
-                    )}
+            {/* 读取失败时在原「继续游戏」槽位内替换内容，不增加菜单高度 */}
+            {savesError !== null ? (
+              <div
+                role="alert"
+                className="relative flex w-full items-center justify-between gap-3 border border-destructive/40 bg-destructive/5 px-5 py-4 text-left"
+              >
+                <span className="absolute inset-y-0 left-0 w-1 bg-destructive" />
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center border border-destructive/30 bg-background text-destructive">
+                    <AlertTriangle className="h-4.5 w-4.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold tracking-wide text-destructive">
+                      存档列表读取失败
+                    </div>
+                    <div className="mt-0.5 min-w-0 font-mono text-2xs text-destructive/80">
+                      <span className="block truncate" title={savesError}>
+                        {savesError}
+                      </span>
+                    </div>
                   </div>
                 </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={savesLoading}
+                    onClick={() => void refreshSaves()}
+                    className="inline-flex items-center gap-1 border border-destructive/40 bg-card px-2 py-1 text-2xs font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
+                  >
+                    <RefreshCw
+                      className={cn(
+                        'h-3 w-3',
+                        savesLoading && 'animate-spin',
+                      )}
+                    />
+                    <span>重试</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => go(SAVES_PATH)}
+                    className="inline-flex items-center gap-1 border border-border bg-card px-2 py-1 text-2xs font-medium text-foreground transition-colors hover:border-foreground cursor-pointer"
+                  >
+                    <span>查看存档页</span>
+                    <ArrowUpRight className="h-3 w-3" />
+                  </button>
+                </div>
               </div>
-              <span
+            ) : (
+              <button
+                type="button"
+                disabled={!latestSave || actionBusy}
+                onClick={() => {
+                  if (latestSave) void openSave(latestSave.id);
+                }}
                 className={cn(
-                  'font-mono inline-flex shrink-0 items-center gap-1 text-3xs tracking-[0.16em] transition-colors',
+                  'group relative flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors',
                   latestSave
-                    ? 'text-background/70 group-hover:text-signal'
-                    : 'text-muted-foreground/60',
+                    ? 'border border-foreground bg-foreground text-background hover:border-signal hover:bg-foreground/88 disabled:cursor-not-allowed disabled:opacity-55 cursor-pointer'
+                    : 'border border-border bg-card text-muted-foreground cursor-not-allowed',
                 )}
               >
-                <span>CONTINUE</span>
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </span>
-            </button>
+                <span
+                  className={cn(
+                    'absolute inset-y-0 left-0 w-1',
+                    latestSave ? 'bg-signal' : 'bg-transparent',
+                  )}
+                />
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <span
+                    className={cn(
+                      'flex h-10 w-10 shrink-0 items-center justify-center',
+                      latestSave
+                        ? 'bg-signal text-foreground'
+                        : 'border border-border bg-background text-muted-foreground',
+                    )}
+                  >
+                    <Play className="h-4.5 w-4.5 fill-current" />
+                  </span>
+                  <div className="min-w-0">
+                    <div
+                      className={cn(
+                        'text-sm font-semibold tracking-wide',
+                        !latestSave && 'text-muted-foreground',
+                      )}
+                    >
+                      继续游戏
+                    </div>
+                    <div
+                      className={cn(
+                        'mt-0.5 flex min-w-0 flex-nowrap items-center gap-x-2 overflow-hidden font-mono text-2xs',
+                        latestSave
+                          ? 'text-background/75'
+                          : 'text-muted-foreground/70',
+                      )}
+                    >
+                      {latestSave ? (
+                        <>
+                          <span className="min-w-0 truncate">
+                            {latestSave.name}
+                          </span>
+                          {latestSave.updated_at_ms > 0 && (
+                            <>
+                              <span className="shrink-0">·</span>
+                              <span className="shrink-0">
+                                {formatSavedTime(latestSave.updated_at_ms)}
+                              </span>
+                            </>
+                          )}
+                        </>
+                      ) : (
+                        <span className="truncate">{continueHint}</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <span
+                  className={cn(
+                    'font-mono inline-flex shrink-0 items-center gap-1 text-3xs tracking-[0.16em] transition-colors',
+                    latestSave
+                      ? 'text-background/70 group-hover:text-signal'
+                      : 'text-muted-foreground/60',
+                  )}
+                >
+                  <span>CONTINUE</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </span>
+              </button>
+            )}
 
             {/* 开始新游戏 */}
             <button

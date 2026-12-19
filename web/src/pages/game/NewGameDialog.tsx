@@ -129,16 +129,20 @@ export function NewGameDialog({
                 />
               </div>
 
-              <p className="border-l-2 border-signal/70 bg-background/65 px-3 py-2 text-2xs leading-relaxed text-muted-foreground">
-                选择蓝图开局时会载入该地区的全部工业基地；没有对应蓝图的地点会保留默认核心。
-              </p>
-
-              {error && (
+              {/* 提示与错误共用固定高度槽位，避免弹窗内容高度跳动 */}
+              {error ? (
                 <p
                   role="alert"
-                  className="rounded-[2px] border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs leading-relaxed text-destructive"
+                  title={error}
+                  className="h-[54px] overflow-hidden border-l-2 border-destructive bg-destructive/5 px-3 py-2 text-2xs leading-relaxed text-destructive"
                 >
-                  {error}
+                  <span className="line-clamp-2">{error}</span>
+                </p>
+              ) : (
+                <p className="h-[54px] overflow-hidden border-l-2 border-signal/70 bg-background/65 px-3 py-2 text-2xs leading-relaxed text-muted-foreground">
+                  <span className="line-clamp-2">
+                    选择蓝图开局时会载入该地区的全部工业基地；没有对应蓝图的地点会保留默认核心。
+                  </span>
                 </p>
               )}
             </div>

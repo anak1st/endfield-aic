@@ -452,7 +452,9 @@ export const useGameStore = create<GameState>((set, get) => {
         set({
           savesLoading: false,
           savesError:
-            err instanceof Error ? err.message : '读取存档列表失败',
+            err instanceof Error && err.message
+              ? err.message
+              : '读取存档列表失败',
         });
       }
     },

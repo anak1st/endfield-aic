@@ -15,12 +15,14 @@ import {
   History,
   Pencil,
   Play,
+  RefreshCw,
   Save,
   Trash2,
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { resolveSaveListStatus } from '@/domain/saveList';
 import { GAME_PATH } from '@/shell/routes';
 import { usePageBack } from '@/shell/usePageBack';
 import { formatWorldClock, useGameStore } from '@/store/gameStore';
@@ -70,7 +72,6 @@ export function SavesPage() {
   const removeSave = useGameStore((s) => s.removeSave);
   const removeSnapshot = useGameStore((s) => s.removeSnapshot);
   const clearActionError = useGameStore((s) => s.clearActionError);
-  const clearSavesError = useGameStore((s) => s.clearSavesError);
 
   const [selectedId, setSelectedId] = useState<string | null>(
     session?.save_id ?? null,
@@ -160,6 +161,11 @@ export function SavesPage() {
   };
 
   const selectedDetail = selectedSlot ? saveDetails[selectedSlot.id] : undefined;
+  const listStatus = resolveSaveListStatus({
+    loading: savesLoading,
+    error: savesError,
+    count: saves.length,
+  });
 
   return (
     <div className="flex h-full w-full flex-col bg-background">
@@ -197,23 +203,6 @@ export function SavesPage() {
         }
       />
 
-      {(actionError || savesError) && (
-        <div className="flex items-center justify-between gap-3 border-b border-destructive/30 bg-destructive/5 px-5 py-2 text-xs text-destructive">
-          <span>{actionError ?? savesError}</span>
-          <button
-            type="button"
-            aria-label="关闭提示"
-            onClick={() => {
-              clearActionError();
-              clearSavesError();
-            }}
-            className="text-muted-foreground hover:text-foreground cursor-pointer"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
-
       {/* 主体左右双栏：左侧定宽存档列表 + 右侧自适应详情与保存记录 */}
       <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 gap-4 overflow-hidden p-5">
         {/* 左栏：存档槽位列表（纯净选择，不放杂乱按钮） */}
@@ -228,59 +217,122 @@ export function SavesPage() {
           </div>
 
           <ScrollArea className="min-h-0 flex-1">
-            {saves.length === 0 && !savesLoading ? (
+            {listStatus === 'loading' && saves.length === 0 ? (
+              <div
+                role="status"
+                className="flex flex-col items-center justify-center gap-2 px-6 py-16 text-center"
+              >
+                <RefreshCw className="h-6 w-6 animate-spin text-muted-foreground/60" />
+                <div className="text-xs text-muted-foreground">
+                  正在读取存档列表…
+                </div>
+              </div>
+            ) : listStatus === 'error' && saves.length === 0 ? (
+              <div
+                role="alert"
+                className="flex flex-col items-center justify-center gap-2.5 px-6 py-16 text-center"
+              >
+                <AlertTriangle className="h-6 w-6 text-destructive/70" />
+                <div className="text-xs font-semibold text-destructive">
+                  存档列表读取失败
+                </div>
+                <div className="break-words text-2xs text-muted-foreground">
+                  {savesError}
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={savesLoading}
+                  onClick={() => void refreshSaves()}
+                >
+                  <RefreshCw className="h-3 w-3" />
+                  <span>重试</span>
+                </Button>
+              </div>
+            ) : listStatus === 'empty' ? (
               <div className="flex flex-col items-center justify-center gap-2 px-6 py-16 text-center">
                 <Archive className="h-7 w-7 text-muted-foreground/40" />
                 <div className="text-xs text-muted-foreground">暂无存档</div>
               </div>
             ) : (
-              <div className="divide-y divide-border">
-                {saves.map((slot) => {
-                  const isCurrent = session?.save_id === slot.id;
-                  const isSelected = resolvedSelectedId === slot.id;
-                  return (
+              <div>
+                {savesError !== null && (
+                  <div
+                    role="alert"
+                    className="flex items-start justify-between gap-3 border-b border-destructive/30 bg-destructive/5 px-4 py-2.5 text-xs text-destructive"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-semibold">存档列表读取失败</div>
+                      <div className="mt-0.5 break-words text-2xs text-destructive/80">
+                        {savesError}
+                      </div>
+                    </div>
                     <button
-                      key={slot.id}
                       type="button"
-                      onClick={() => handleSelectSlot(slot.id)}
-                      className={cn(
-                        'relative flex w-full flex-col gap-1 px-4 py-3 text-left transition-colors cursor-pointer',
-                        isSelected ? 'bg-accent/70' : 'hover:bg-muted/40',
-                      )}
+                      disabled={savesLoading}
+                      onClick={() => void refreshSaves()}
+                      className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-destructive hover:underline disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
                     >
-                      <span
-                        aria-hidden
+                      <RefreshCw
                         className={cn(
-                          'absolute inset-y-0 left-0 w-[3px] transition-colors',
-                          isSelected ? 'bg-signal' : 'bg-transparent',
+                          'h-3 w-3',
+                          savesLoading && 'animate-spin',
                         )}
                       />
-
-                      <div className="flex items-center gap-1.5">
-                        <span className="truncate text-sm font-semibold text-foreground">
-                          {slot.name}
-                        </span>
-                        {isCurrent && (
-                          <Badge variant="default" className="text-3xs">
-                            当前
-                          </Badge>
-                        )}
-                        {!slot.valid && (
-                          <Badge variant="destructive" className="text-3xs">
-                            损坏
-                          </Badge>
-                        )}
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2 font-mono text-3xs text-muted-foreground">
-                        <span>{formatTimestamp(slot.updated_at_ms)}</span>
-                        {slot.latest && (
-                          <span>{formatWorldClock(slot.latest.world_secs)}</span>
-                        )}
-                      </div>
+                      <span>重试</span>
                     </button>
-                  );
-                })}
+                  </div>
+                )}
+                <div className="divide-y divide-border">
+                  {saves.map((slot) => {
+                    const isCurrent = session?.save_id === slot.id;
+                    const isSelected = resolvedSelectedId === slot.id;
+                    return (
+                      <button
+                        key={slot.id}
+                        type="button"
+                        onClick={() => handleSelectSlot(slot.id)}
+                        className={cn(
+                          'relative flex w-full flex-col gap-1 px-4 py-3 text-left transition-colors cursor-pointer',
+                          isSelected ? 'bg-accent/70' : 'hover:bg-muted/40',
+                        )}
+                      >
+                        <span
+                          aria-hidden
+                          className={cn(
+                            'absolute inset-y-0 left-0 w-[3px] transition-colors',
+                            isSelected ? 'bg-signal' : 'bg-transparent',
+                          )}
+                        />
+
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-sm font-semibold text-foreground">
+                            {slot.name}
+                          </span>
+                          {isCurrent && (
+                            <Badge variant="default" className="text-3xs">
+                              当前
+                            </Badge>
+                          )}
+                          {!slot.valid && (
+                            <Badge variant="destructive" className="text-3xs">
+                              损坏
+                            </Badge>
+                          )}
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 font-mono text-3xs text-muted-foreground">
+                          <span>{formatTimestamp(slot.updated_at_ms)}</span>
+                          {slot.latest && (
+                            <span>
+                              {formatWorldClock(slot.latest.world_secs)}
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </ScrollArea>
@@ -290,7 +342,7 @@ export function SavesPage() {
         <section className="flex min-h-0 min-w-0 flex-1 flex-col border border-border bg-card">
           {selectedSlot ? (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
+              <div className="flex min-w-0 flex-nowrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
                 <div className="flex min-w-0 flex-1 items-center gap-2">
                   {editingName ? (
                     <div className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -324,7 +376,7 @@ export function SavesPage() {
                     </div>
                   ) : (
                     <>
-                      <h2 className="truncate text-base font-semibold text-foreground">
+                      <h2 className="min-w-0 truncate text-base font-semibold text-foreground">
                         {selectedSlot.name}
                       </h2>
                       {selectedSlot.valid && (
@@ -333,7 +385,7 @@ export function SavesPage() {
                           variant="ghost"
                           title="编辑存档名称"
                           aria-label="编辑存档名称"
-                          className="text-muted-foreground hover:text-foreground"
+                          className="shrink-0 text-muted-foreground hover:text-foreground"
                           onClick={startEditName}
                         >
                           <Pencil className="h-3.5 w-3.5" />
@@ -508,6 +560,24 @@ export function SavesPage() {
           )}
         </section>
       </div>
+
+      {/* 操作错误使用固定浮层，不参与页面文档流，避免挤动主体高度 */}
+      {actionError !== null && (
+        <div
+          role="alert"
+          className={`fixed left-1/2 top-12 ${Z_LAYER.POPOVER} flex max-w-[min(560px,calc(100vw-2rem))] -translate-x-1/2 items-center gap-2 rounded-[2px] border border-destructive/50 bg-card px-3 py-1.5 text-xs text-destructive shadow-md backdrop-blur-xs`}
+        >
+          <span className="min-w-0 break-words">{actionError}</span>
+          <button
+            type="button"
+            aria-label="关闭提示"
+            onClick={clearActionError}
+            className="shrink-0 text-muted-foreground hover:text-foreground cursor-pointer"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </div>
+      )}
 
       {/* 删除二次确认弹窗 */}
       <Dialog.Root
