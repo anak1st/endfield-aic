@@ -2,6 +2,60 @@
 
 use super::*;
 
+/// 构造扩容反应池双配方输出阻塞场景：清水与一/两种液化粉末共用缓存，
+/// 另经北带口送入不参与配方的赤铜矿作为溢流物；可控制第二种粉末与自动清槽开关。
+fn overflow_reactor_factory(with_second_powder: bool, auto_clear: bool) -> BaseFactory {
+    let mut water_src = place(BuildingId::ConduitOutlet, [6, 10]);
+    water_src.source = Some(ItemId::WaterClean);
+
+    let mut u_solid = place(BuildingId::WarehouseUnloader, [8, 6]);
+    u_solid.item = Some(ItemId::CupriumOre); // 输出 (9, 6) S -> 经 (9,7)->(11,7)->(11,9) 进 (11,10) N
+
+    let mut u_yazhen = place(BuildingId::WarehouseUnloader, [11, 5]);
+    u_yazhen.item = Some(ItemId::YazhenPowder); // 输出 (12, 5) S -> 经 (12,6)->(12,9) 进 (12,10) N
+
+    let mut reactor = place(BuildingId::ReactorCrucibleExpanded, [10, 10]);
+    reactor.auto_clear = auto_clear;
+    let mut buildings = vec![
+        reactor,
+        water_src,
+        u_solid,
+        u_yazhen,
+        place(BuildingId::WarehouseBusSource, [6, 2]),
+        place(BuildingId::WarehouseBusSource, [10, 1]),
+    ];
+    let mut belts = vec![
+        path(
+            Direction::North,
+            Direction::South,
+            vec![[9, 7], [11, 7], [11, 9]],
+        ),
+        path(Direction::North, Direction::South, vec![[12, 6], [12, 9]]),
+    ];
+    let mut init_wh = BTreeMap::from([(ItemId::CupriumOre, 2000), (ItemId::YazhenPowder, 2000)]);
+
+    if with_second_powder {
+        let mut u_jincao = place(BuildingId::WarehouseUnloader, [14, 6]);
+        u_jincao.item = Some(ItemId::JincaoPowder); // 输出 (15, 6) S -> 经 (15,7)->(13,7)->(13,9) 进 (13,10) N
+        buildings.push(u_jincao);
+        buildings.push(place(BuildingId::WarehouseBusSource, [14, 2]));
+        belts.push(path(
+            Direction::North,
+            Direction::South,
+            vec![[15, 7], [13, 7], [13, 9]],
+        ));
+        init_wh.insert(ItemId::JincaoPowder, 2000);
+    }
+
+    BaseFactory {
+        buildings,
+        belts,
+        pipes: vec![path(Direction::West, Direction::East, vec![[9, 11]])],
+        initial_warehouse: init_wh,
+        ..BaseFactory::default()
+    }
+}
+
 /// 校验扩容反应池的通用机制：
 /// - 传送带输入口允许任意固态物品进入共享槽；
 /// - 仅 1 个输出阻塞通道时不触发清槽；达到 2 个输出阻塞通道时自动清空缓冲槽。
@@ -9,62 +63,8 @@ use super::*;
 fn reactor_accepts_any_solid_and_clears_only_when_two_channels_blocked() {
     let base = CATALOG.base(RegionId::Wuling, "yinglongguan").unwrap();
 
-    // 构造一个供清水 + 任意非配方固态物（原矿）+ 1 或 2 种液化粉末的扩容反应池（位于 (10, 10), 6×5）：
-    // - 西管口 (10, 11) W 接清水暗管出口 (6, 10)（出口在 (8, 11) E）经管道 (9, 11)；
-    // - 北带口 1 (11, 10) N 接非配方固态物（赤铜矿）取货口；
-    // - 北带口 2 (12, 10) N 接芽针粉末取货口（与清水产出芽针溶液，无出口很快阻塞形成第 1 条阻塞通道）；
-    // - 北带口 3 (13, 10) N 可选接锦草粉末取货口（与清水产出锦草溶液，形成第 2 条阻塞通道）。
     let run_reactor_case = |with_second_powder: bool, auto_clear: bool| {
-        let mut water_src = place(BuildingId::ConduitOutlet, [6, 10]);
-        water_src.source = Some(ItemId::WaterClean);
-
-        let mut u_solid = place(BuildingId::WarehouseUnloader, [8, 6]);
-        u_solid.item = Some(ItemId::CupriumOre); // 输出 (9, 6) S -> 经 (9,7)->(11,7)->(11,9) 进 (11,10) N
-
-        let mut u_yazhen = place(BuildingId::WarehouseUnloader, [11, 5]);
-        u_yazhen.item = Some(ItemId::YazhenPowder); // 输出 (12, 5) S -> 经 (12,6)->(12,9) 进 (12,10) N
-
-        let mut reactor = place(BuildingId::ReactorCrucibleExpanded, [10, 10]);
-        reactor.auto_clear = auto_clear;
-        let mut buildings = vec![
-            reactor,
-            water_src,
-            u_solid,
-            u_yazhen,
-            place(BuildingId::WarehouseBusSource, [6, 2]),
-            place(BuildingId::WarehouseBusSource, [10, 1]),
-        ];
-        let mut belts = vec![
-            path(
-                Direction::North,
-                Direction::South,
-                vec![[9, 7], [11, 7], [11, 9]],
-            ),
-            path(Direction::North, Direction::South, vec![[12, 6], [12, 9]]),
-        ];
-        let mut init_wh =
-            BTreeMap::from([(ItemId::CupriumOre, 2000), (ItemId::YazhenPowder, 2000)]);
-
-        if with_second_powder {
-            let mut u_jincao = place(BuildingId::WarehouseUnloader, [14, 6]);
-            u_jincao.item = Some(ItemId::JincaoPowder); // 输出 (15, 6) S -> 经 (15,7)->(13,7)->(13,9) 进 (13,10) N
-            buildings.push(u_jincao);
-            buildings.push(place(BuildingId::WarehouseBusSource, [14, 2]));
-            belts.push(path(
-                Direction::North,
-                Direction::South,
-                vec![[15, 7], [13, 7], [13, 9]],
-            ));
-            init_wh.insert(ItemId::JincaoPowder, 2000);
-        }
-
-        let layout = BaseFactory {
-            buildings,
-            belts,
-            pipes: vec![path(Direction::West, Direction::East, vec![[9, 11]])],
-            initial_warehouse: init_wh,
-            ..BaseFactory::default()
-        };
+        let layout = overflow_reactor_factory(with_second_powder, auto_clear);
 
         region_simulate(
             RegionId::Wuling,
@@ -115,6 +115,46 @@ fn reactor_accepts_any_solid_and_clears_only_when_two_channels_blocked() {
         cup_cons > 10.0,
         "清槽后通过传送带送入的非配方固态物品应计入消耗并持续吸纳，实测 {:.2}/min",
         cup_cons
+    );
+}
+
+/// 回归：自动清槽在 Phase A 末尾、物流搬运之前执行，同拍新送入的物料不应被本次清槽清掉。
+#[test]
+fn reactor_auto_clear_precedes_same_tick_logistics() {
+    let base = CATALOG.base(RegionId::Wuling, "yinglongguan").unwrap();
+    let factory = overflow_reactor_factory(true, true);
+    let compiled = aic_sim::region_compile(RegionId::Wuling, &[(base, &factory)])
+        .expect("扩容反应池清槽回归拓扑应可编译");
+    let reactor_idx = compiled
+        .devices
+        .iter()
+        .position(|d| d.kind == BuildingId::ReactorCrucibleExpanded)
+        .expect("应存在扩容反应池");
+    let mut world = aic_sim::SimWorld::new(
+        std::sync::Arc::new(compiled),
+        SimOptions {
+            power_mode: PowerMode::Infinite,
+            ..SimOptions::default()
+        },
+    );
+
+    let mut observed = None;
+    for _ in 0..300 {
+        let slots_before = world.device_states()[reactor_idx].inputs.total_count();
+        let cleared_before = world.metrics().devices[reactor_idx].overflow_cleared;
+        assert!(world.step());
+        let cleared = world.metrics().devices[reactor_idx].overflow_cleared - cleared_before;
+        if cleared > 0 {
+            observed = Some((slots_before, cleared));
+            break;
+        }
+    }
+
+    let (slots_before, cleared) = observed.expect("300 拍内应首次触发反应池自动清槽");
+    assert_eq!(
+        cleared,
+        u64::from(slots_before),
+        "本次清槽应只清空物流搬运前已有的 {slots_before} 件，不应把同拍送入的新料计入"
     );
 }
 

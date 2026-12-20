@@ -146,7 +146,7 @@
    - `transfer_conduits`：未配对暗管出口按 `source` 供料、入口按 `sink` 排放；已配对入口→出口直传，单拍上限取两端物理端口数较小值，单槽 500。
    - `refresh_logistics_nodes`：准入口 10 秒窗口配额刷新、节点/端口冷却递减。
    - `advance_and_settle_devices`：设备加工倒计时递减、到期配方尝试写入输出（放不下则保持阻塞）、激活剩余拍更新等。
-   - `apply_reactor_blockage_auto_clear`：扩容反应池（开启 `auto_clear`）当完成但输出阻塞的通道数达到阈值（2）时清空共享缓存槽。
+   - `apply_reactor_blockage_auto_clear`：扩容反应池（开启 `auto_clear`）在 Phase A 末尾、物流搬运之前，当完成但输出阻塞的通道数达到阈值（2）时清空共享缓存槽。
 2. **Phase B · `tick_transfer`**
    - 若 `OutBeforeIn`，先对所有仓库取货口执行一轮 `DevicePush`；
    - 按 `transfer_schedule` 顺序执行 `NodeStep` / `ConvergerPull` / `DevicePush`；
@@ -154,6 +154,7 @@
    - 若 `MultiPassConverge`，再重扫一轮主调度表。
    - 节点与设备只在目标缓存可接收时搬运；满仓入仓被拒收并计量。
 3. **Phase C · `tick_finish`**
+   - `settle_post_transfer_devices`：物流拉走输出槽货物后，补结算等待输出空间的到期配方通道。
    - `renew_activations`：气体环境发射器、明晦炉与带激活槽位的设备按激活供料续期。10s 周期及由此推导出的待结算通道数只是 2Hz 离散实现，用来表达 6~30/min 的消耗速度，不是另立的玩法常量或可见库存。
    - `start_idle_devices`：空闲设备按候选配方顺序（环境、原料、设备模式）锁料并开始加工/发电；反应池空闲通道按原料激活；热能发电站消耗燃料。
    - `settle_stash`：协议储存箱在 10s 边界把滞留积压件上传至地区共享总仓（需通电、未 `disabled`、未 `storage_mode`）。

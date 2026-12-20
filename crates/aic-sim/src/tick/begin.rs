@@ -1,4 +1,4 @@
-//! Phase A：实时电网校验、周期资源补给、暗管传输、冷却刷新与配方推进结算。
+//! Phase A：实时电网校验、周期资源补给、暗管传输、冷却刷新、配方推进结算与反应池阻塞清槽。
 
 use std::sync::Arc;
 
@@ -11,7 +11,7 @@ use crate::world::{
     SlotLimit, activation_drain_per_tick,
 };
 
-/// 执行前置结算：电网校验、资源补给、暗管传输、物流冷却刷新与配方到期结算。
+/// 执行前置结算：电网校验、资源补给、暗管传输、物流冷却刷新、配方到期结算与反应池阻塞清槽。
 ///
 /// 必须先校验电网再发放周期资源，确保断电终止拍不会在 `tick` 未推进时提前修改仓库与配额。
 pub(super) fn tick_begin(world: &mut SimWorld, meter: Meter) {
@@ -23,6 +23,7 @@ pub(super) fn tick_begin(world: &mut SimWorld, meter: Meter) {
     transfer_conduits(world, meter);
     refresh_logistics_nodes(world, meter);
     advance_and_settle_devices(world, meter);
+    apply_reactor_blockage_auto_clear(world, meter);
 }
 
 /// 每 10 秒按精确 `1/6` 整数余数补给地区有限矿/气。
@@ -365,6 +366,8 @@ pub(super) fn settle_ready_channels(world: &mut SimWorld, dev_idx: usize, meter:
 }
 
 /// 反应池通用复数配方阻塞自动清槽机制（输出阻塞通道数达阈值时清空共享缓冲槽）。
+///
+/// 在 Phase A 末尾、Phase B 物流搬运之前执行，同拍新送入的物料不会被本次清槽误清。
 ///
 /// 清槽统计规则：
 /// - 配方自身产物在产出时已被记为 `produced`，清槽不重复扣为原料消耗；

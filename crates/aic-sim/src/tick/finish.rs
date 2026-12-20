@@ -1,4 +1,4 @@
-//! Phase C：物流后补结算、反应池阻塞清槽、激活续期、空转设备锁料开机、10s 储存箱上传、
+//! Phase C：物流后补结算、激活续期、空转设备锁料开机、10s 储存箱上传、
 //! 重建供应端口 10s 任务消耗与 5×5 阵列原地转化。
 
 use std::sync::Arc;
@@ -12,11 +12,10 @@ use crate::compiler::DeviceBehavior;
 use crate::ledger::{LedgerEvent, Meter};
 use crate::world::{ACTIVATION_MAX_ENERGY, ActiveChannel, ItemBuffer, SimWorld, TICKS_PER_SEC};
 
-/// 执行后置结算：物流后补结算、反应池阻塞清槽、激活续期、空转开机、储存箱周期上传、
+/// 执行后置结算：物流后补结算、激活续期、空转开机、储存箱周期上传、
 /// 重建供应端口周期消耗与阵列原地转化。
 pub(super) fn tick_finish(world: &mut SimWorld, meter: Meter) {
     settle_post_transfer_devices(world, meter);
-    super::begin::apply_reactor_blockage_auto_clear(world, meter);
     renew_activations(world, meter);
     start_idle_devices(world, meter);
     settle_stash(world, meter);
