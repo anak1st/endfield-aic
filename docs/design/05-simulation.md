@@ -10,7 +10,7 @@
 
 | 字段 | 含义 |
 | :--- | :--- |
-| `version` | 地区存档格式版本，当前 `SAVE_FORMAT_VERSION = 3`（只接受当前版本，旧格式拒绝） |
+| `version` | 地区存档格式版本，当前 `SAVE_FORMAT_VERSION = 3` |
 | `region` | 地区标识 |
 | `warehouse` | 该地区共享总仓当前库存（`BTreeMap<ItemId,u64>`，只存非零项） |
 | `bases` | `BTreeMap<zone, BaseFactory>`：各工业基地的实体布局与冷启动预装库存 |
@@ -171,7 +171,7 @@ Tick 的阶段顺序、数据驱动的间隔和计数余数设计见 [../game/08
 
 1. 恢复/覆盖 `world.tick`、`rng_state`；`Infinite` 模式清断电标志；严格模式恢复断电状态与连续计数。
 2. 配额池按 `ItemId` 对齐；当前地区不限额的资源忽略并告警；`sixth_remainder >= 6` 时把进位并回 `available`，余数取模。
-3. 重建仓库按 `ItemId` 对齐，仅保留三种任务物品并裁剪到独立上限。
+3. 重建仓库直接恢复 `WorldSnapshot.rebuilding_supply` 快照。
 4. 设备按 `(zone, kind, pos)` 语义锚点匹配（同锚点多实例用队列），逐项清洗：
    - 槽位容量裁剪；不接受的输入/输出物态或非法物品剔除；多槽顺序保留；
    - 配方通道只保留当前设备在该模式下允许的配方，剩余拍按新周期夹取；随机产出结果下标校验；

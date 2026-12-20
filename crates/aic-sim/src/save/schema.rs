@@ -290,7 +290,6 @@ pub struct WorldSnapshot {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub quotas: BTreeMap<ItemId, QuotaSnapshot>,
     /// 全区重建供应端口共享的任务物品缓存；不进入地区共享总仓。
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub rebuilding_supply: BTreeMap<ItemId, u64>,
     /// 所有状态设备的物理运行态快照（仅记录非默认态设备以保持紧凑）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
