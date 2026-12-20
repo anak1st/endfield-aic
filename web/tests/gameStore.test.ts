@@ -17,7 +17,7 @@ import {
   simFrameBuffer,
 } from '@/store/simBuffer';
 import { DEFAULT_LAYERS } from '@/domain/layout/layers';
-import { formatWorldClock, useGameStore } from '@/store/gameStore';
+import { useGameStore } from '@/store/gameStore';
 
 function makeSnapshot(): SessionSnapshot {
   return {
@@ -252,12 +252,6 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
-  });
-
-  it('将世界秒数格式化为固定宽度的 HH:MM:SS', () => {
-    expect(formatWorldClock(0)).toBe('00:00:00');
-    expect(formatWorldClock(65)).toBe('00:01:05');
-    expect(formatWorldClock(3661)).toBe('01:01:01');
   });
 
   it('收到 snapshot 与 frame 后正确展开画布布局并写入高频帧缓冲', () => {

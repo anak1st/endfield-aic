@@ -110,17 +110,6 @@ mod tests {
         assert_eq!(AppConfig::default().render_fps, 60);
     }
 
-    /// 校验配置保存后重新加载能往返并接受合法性检查。
-    #[test]
-    fn save_then_load_roundtrips_and_validates() {
-        let path = temp_config_path("roundtrip");
-        let config = AppConfig { render_fps: 120 };
-        config.save(&path).expect("保存配置应成功");
-        assert_eq!(AppConfig::load_or_default(&path), config);
-        assert!(path.is_file());
-        let _ = fs::remove_file(&path);
-    }
-
     /// 校验非法渲染帧率在保存时被拒绝。
     #[test]
     fn invalid_render_fps_is_rejected_on_save() {

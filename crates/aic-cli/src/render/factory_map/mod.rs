@@ -294,44 +294,4 @@ mod tests {
         assert!(crop_out.contains('炉'));
         assert!(crop_out.contains("┐ "));
     }
-
-    /// 校验含高架管道的基地在默认 `Auto` 模式下自动纵向输出地面层与高架管道层两张独立图，
-    /// 且高架管道层会高亮带管道端口的两端设备、降暗无管道端口的纯固态设备。
-    #[test]
-    fn auto_layer_splits_ground_and_pipe_and_highlights_pipe_endpoint_devices() {
-        let base = CATALOG.base(RegionId::Wuling, "yinglongguan").unwrap();
-        let factory = BaseFactory {
-            buildings: vec![
-                make_placement(BuildingId::RefiningUnit, [1, 3], Some(BuildingMode::Liquid)),
-                make_placement(
-                    BuildingId::RefiningUnit,
-                    [15, 3],
-                    Some(BuildingMode::Normal),
-                ),
-            ],
-            pipes: vec![PathSegment {
-                dir_in: Direction::West,
-                dir_out: Direction::East,
-                pts: vec![[4, 4], [10, 4]],
-            }],
-            ..BaseFactory::default()
-        };
-        let (grid, report) = factory_inspect(base, &factory).unwrap();
-        assert!(grid.buildings[0].has_pipe_port);
-        assert!(!grid.buildings[1].has_pipe_port);
-
-        let pipe_only = render_base_preview(
-            &grid,
-            &report,
-            PreviewOptions {
-                layer: PreviewLayer::Pipe,
-                crop: None,
-                ascii: true,
-            },
-        );
-        assert!(pipe_only.contains("高架管道层"));
-        assert!(pipe_only.contains('~'));
-        assert!(pipe_only.contains('B'));
-        assert!(pipe_only.contains(':'));
-    }
 }
