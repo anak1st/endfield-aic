@@ -102,6 +102,7 @@ pub fn api_router() -> Router<Arc<AppState>> {
         )
         .route("/session/load", post(session::load_session))
         .route("/session/save", post(session::save_session))
+        .route("/session/report", get(session::production_report))
         .route("/session/close", post(session::close_session))
         .route("/session/ws", get(session::session_ws))
         .fallback(unknown_endpoint)

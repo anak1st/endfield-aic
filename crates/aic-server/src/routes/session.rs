@@ -5,8 +5,10 @@
 
 use std::sync::Arc;
 
-use aic_game::{SaveSlotMeta, ServerMessage, SessionSnapshot, SnapshotMeta};
+use aic_data::RegionId;
+use aic_game::{ProductionReport, SaveSlotMeta, ServerMessage, SessionSnapshot, SnapshotMeta};
 use axum::Json;
+use axum::extract::Query;
 use axum::extract::State;
 use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
 use axum::response::IntoResponse;
@@ -58,6 +60,14 @@ pub struct CloseSessionResponse {
     pub closed: bool,
 }
 
+/// `GET /api/session/report` 查询参数。
+#[derive(Debug, Default, Deserialize)]
+pub struct ProductionReportQuery {
+    /// 报表地区；省略时使用当前会话默认查看地区。
+    #[serde(default)]
+    pub region: Option<RegionId>,
+}
+
 /// `POST /api/session/load`：从磁盘读取指定存档的最新或指定历史快照，并激活实时游戏会话。
 pub async fn load_session(
     State(state): State<Arc<AppState>>,
@@ -89,6 +99,15 @@ pub async fn close_session(
 ) -> Result<Json<CloseSessionResponse>, ApiError> {
     state.game.close_session().await?;
     Ok(Json(CloseSessionResponse { closed: true }))
+}
+
+/// `GET /api/session/report`：汇总当前会话中指定地区的历史曲线、现状与理论值。
+pub async fn production_report(
+    State(state): State<Arc<AppState>>,
+    Query(query): Query<ProductionReportQuery>,
+) -> Result<Json<ProductionReport>, ApiError> {
+    let report = state.game.production_report(query.region).await?;
+    Ok(Json(report))
 }
 
 /// `GET /api/session/ws`：升级为局内实时全双工 WebSocket 连接。

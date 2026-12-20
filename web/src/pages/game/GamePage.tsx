@@ -2,12 +2,12 @@
  * 游戏主舞台（`/`）：
  *
  * - 未加载存档时：呈现全屏游戏开始界面；
- * - 已加载存档时：挂载实时 2Hz 基地俯视画布、顶部 HUD、底部遥测与左侧快捷入口（仓库 / 存档 / 蓝图）；
+ * - 已加载存档时：挂载实时 2Hz 基地俯视画布、顶部 HUD、底部遥测与左侧快捷入口（仓库 / 报表 / 蓝图）；
  * - 单击画布任意对象（建筑 / 传送带段 / 高架管道段）展开右侧悬浮信息侧栏；
  *   同格存在多个可见对象时先弹出选择列表。
  */
 
-import { Archive, Layers, Package, X } from 'lucide-react';
+import { ChartLine, Layers, Package, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { ResolvedBaseLayout } from '@/domain/layout/geometry';
@@ -18,8 +18,9 @@ import { GameBottomHud } from '@/pages/game/GameBottomHud';
 import { GameDeviceSidebar } from '@/pages/game/GameDeviceSidebar';
 import { GameStartScreen } from '@/pages/game/GameStartScreen';
 import { GameTopHud } from '@/pages/game/GameTopHud';
+import { ProductionReportDialog } from '@/pages/game/ProductionReportDialog';
 import { WarehouseDialog } from '@/pages/game/WarehouseDialog';
-import { BLUEPRINTS_PATH, SAVES_PATH } from '@/app/routes';
+import { BLUEPRINTS_PATH } from '@/app/routes';
 import { useGameStore } from '@/store/gameStore';
 import { useOverlayStore } from '@/store/overlayStore';
 import { cn } from '@/ui/cn';
@@ -66,6 +67,8 @@ export function GamePage() {
   const [picker, setPicker] = useState<SelectionRef[] | null>(null);
   /** 是否在画布上同时高亮当前选中设备的上下游链路（默认开启）。 */
   const [traceEnabled, setTraceEnabled] = useState(true);
+  /** 是否显示局内生产报表。 */
+  const [reportOpen, setReportOpen] = useState(false);
 
   useEffect(() => {
     if (!notice) return;
@@ -83,6 +86,11 @@ export function GamePage() {
 
   // 离开主舞台时停止检视，避免后台继续携带设备详情帧
   useEffect(() => () => setInspect(null), [setInspect]);
+
+  // 切档或退出会话时关闭生产报表，避免下一次进入时意外弹出旧面板。
+  useEffect(() => {
+    setReportOpen(false);
+  }, [session?.session_id]);
 
   /** 统一处理画布选中：同步本地选中对象与服务端设备检视坐标。 */
   const applySelection = (next: SelectionRef | null) => {
@@ -130,7 +138,7 @@ export function GamePage() {
                 onToggleTrace={() => setTraceEnabled((value) => !value)}
               />
 
-              {/* 局内左侧居中竖排快捷入口：仓库 / 存档 / 蓝图 */}
+              {/* 局内左侧居中竖排快捷入口：仓库 / 报表 / 蓝图 */}
               <div
                 className={`absolute left-4 top-1/2 -translate-y-1/2 ${Z_LAYER.HUD} flex flex-col gap-2`}
               >
@@ -163,19 +171,17 @@ export function GamePage() {
 
                 <button
                   type="button"
-                  onClick={() => {
-                    enterFromGame();
-                    navigate(SAVES_PATH);
-                  }}
-                  title="打开存档管理"
+                  aria-haspopup="dialog"
+                  onClick={() => setReportOpen(true)}
+                  title="打开生产报表（历史曲线 / 现状 / 理论）"
                   className="group relative flex w-14 flex-col items-center gap-1.5 border border-border bg-card/95 py-2.5 text-xs font-medium text-foreground shadow-sm backdrop-blur-xs transition-colors hover:border-foreground/60 hover:bg-card cursor-pointer"
                 >
                   <span className="absolute inset-y-0 left-0 w-[2px] bg-transparent transition-colors group-hover:bg-signal" />
                   <span className="flex h-7 w-7 items-center justify-center border border-border bg-background transition-colors group-hover:border-foreground/50">
-                    <Archive className="h-4 w-4 text-foreground" />
+                    <ChartLine className="h-4 w-4 text-foreground" />
                   </span>
                   <span className="text-2xs font-semibold leading-none tracking-wide">
-                    存档
+                    报表
                   </span>
                 </button>
 
@@ -224,6 +230,10 @@ export function GamePage() {
           </div>
 
           <WarehouseDialog />
+          <ProductionReportDialog
+            open={reportOpen}
+            onOpenChange={setReportOpen}
+          />
         </>
       ) : (
         <GameStartScreen />

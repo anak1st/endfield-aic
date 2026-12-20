@@ -99,6 +99,24 @@ export const CANVAS_PALETTE = {
   disabledFill: 0xe5e7eb,
 } as const;
 
+/**
+ * 生产报表的统一三色：生产用蓝、消耗用黄、消耗超过生产（不足）用橙。
+ *
+ * 历史曲线在同一坐标系实心叠放两种产耗面积；填充用低饱和纯色加细纹理，
+ * 线条和数字用同色系深色，避免大面积高饱和色过于刺眼。
+ */
+export const PRODUCTION_FLOW_COLORS = {
+  production: '#245f93',
+  productionFill: '#6da8d8',
+  productionText: '#1d4c78',
+  consumption: '#876500',
+  consumptionFill: '#efcf62',
+  consumptionText: '#755a00',
+  deficit: '#a1521f',
+  deficitFill: '#e78a4d',
+  deficitText: '#8e3f14',
+} as const;
+
 /** 将画布色板的 `0xRRGGBB` 数值转换为 CSS 十六进制色值，供 DOM 图例与色块复用。 */
 export function cssHex(value: number): string {
   return `#${value.toString(16).padStart(6, '0')}`;

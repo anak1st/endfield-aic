@@ -13,6 +13,8 @@ interface SearchInputProps {
   /** 清空按钮的提示文字，同时用作可访问名称。 */
   clearLabel?: string;
   className?: string;
+  /** 输入框自身的宽度等样式覆写；外层容器样式用 `className`。 */
+  inputClassName?: string;
 }
 
 export function SearchInput({
@@ -22,6 +24,7 @@ export function SearchInput({
   ariaLabel,
   clearLabel = '清空搜索内容',
   className,
+  inputClassName,
 }: SearchInputProps) {
   return (
     <div className={cn('relative flex items-center', className)}>
@@ -32,7 +35,10 @@ export function SearchInput({
         onChange={(event) => onValueChange(event.target.value)}
         placeholder={placeholder}
         aria-label={ariaLabel}
-        className="h-7 w-44 rounded-[2px] border border-border bg-background pl-7 pr-6 text-xs text-foreground outline-none focus:border-foreground/50 lg:w-52"
+        className={cn(
+          'h-7 w-44 rounded-[2px] border border-border bg-background pl-7 pr-6 text-xs text-foreground outline-none focus:border-foreground/50 lg:w-52',
+          inputClassName,
+        )}
       />
       {value && (
         <button

@@ -55,6 +55,7 @@
 | `DELETE` | `/api/saves/{id}/snapshots/{snapshot_id}` | 删除一条时间线记录 | `{ save_id, deleted_snapshot_id }`；至少保留一份 |
 | `POST` | `/api/session/load` | 加载最新或指定历史快照并激活会话 | `{ save_id, snapshot_id?, paused? }` → `SessionSnapshot` |
 | `POST` | `/api/session/save` | 手动保存当前活跃会话 | `{ label? }` → `{ session_id, slot, snapshot }` |
+| `GET` | `/api/session/report` | 当前会话与地区的生产报表 | `?region=` 可省略（默认当前查看地区）；返回 `ProductionReport`，空历史仍返回完整骨架，无活跃会话返回 400 |
 | `POST` | `/api/session/close` | 先保存当前会话，成功后再关闭 | `{ closed: true }`；保存失败返回错误 |
 | `GET` | `/api/session/ws` | WebSocket 实时连接 | 见 [06-session.md](./06-session.md) |
 

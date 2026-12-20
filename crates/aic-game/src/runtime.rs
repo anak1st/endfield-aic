@@ -18,6 +18,7 @@ use tokio::time::Instant;
 
 use crate::history::{HistoryTracker, RegionHistory};
 use crate::library::BlueprintCache;
+use crate::production::{ProductionReport, build_production_report};
 use crate::saves::{
     AUTO_SAVE_INTERVAL_SECS, GameSaveDetail, GameSaveSummary, LoadedSnapshot, SaveSlotMeta,
     SaveSnapshotKind, SaveStore, SaveStoreError, SnapshotDraft, SnapshotMeta,
@@ -189,6 +190,11 @@ enum Command {
     RegionHistory {
         region: RegionId,
         reply: Reply<Option<RegionHistory>>,
+    },
+    /// 汇总某地区生产报表。
+    ProductionReport {
+        region: Option<RegionId>,
+        reply: Reply<ProductionReport>,
     },
     /// 捕获当前会话状态。
     CaptureState(Reply<CapturedSessionState>),
@@ -390,6 +396,15 @@ impl GameRuntime {
             .await
             .ok()
             .flatten()
+    }
+
+    /// 汇总当前会话中指定地区的生产报表；省略地区时使用会话默认查看地区。
+    pub async fn production_report(
+        &self,
+        region: Option<RegionId>,
+    ) -> Result<ProductionReport, GameRuntimeError> {
+        self.dispatch(|reply| Command::ProductionReport { region, reply })
+            .await
     }
 
     /// 捕获当前会话状态副本（供测试或工具查看）。
@@ -820,6 +835,9 @@ impl GameActor {
                     .map(|runtime| runtime.history.history().clone());
                 let _ = reply.send(Ok(history));
             }
+            Command::ProductionReport { region, reply } => {
+                let _ = reply.send(self.production_report_inner(region));
+            }
             Command::CaptureState(reply) => {
                 let result = self
                     .active
@@ -1236,6 +1254,29 @@ impl GameActor {
             .and_then(|active| active.regions.get(&region))
             .map(|runtime| runtime.world.warehouse()[item.index()])
             .ok_or_else(|| GameRuntimeError::InvalidInput("当前未加载游戏存档".to_string()))
+    }
+
+    /// 汇总当前会话中指定地区的生产报表；省略地区时使用会话当前查看地区。
+    fn production_report_inner(
+        &self,
+        region: Option<RegionId>,
+    ) -> Result<ProductionReport, GameRuntimeError> {
+        let active = self
+            .active
+            .as_ref()
+            .ok_or_else(|| GameRuntimeError::InvalidInput("当前未加载游戏存档".to_string()))?;
+        let region = region.unwrap_or(active.last_region);
+        let runtime = active.regions.get(&region).ok_or_else(|| {
+            GameRuntimeError::InvalidInput(format!("当前存档不存在地区：{}", region.as_str()))
+        })?;
+        Ok(build_production_report(
+            &active.session_id,
+            region,
+            active.unified_tick,
+            active.paused,
+            &runtime.world,
+            runtime.history.history(),
+        ))
     }
 
     /// 向当前连接发送一条消息；发送失败时释放失效连接。

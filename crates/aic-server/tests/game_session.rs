@@ -230,7 +230,29 @@ async fn http_saves_and_session_lifecycle_roundtrip() {
         .as_str()
         .unwrap()
         .to_string();
-    // 2. 禁止删除活跃存档与唯一快照（HTTP 400）
+    // 2. 生产报表接口归属当前实时会话，空历史也应返回完整骨架
+    let (status, report) = send_json(
+        &app,
+        Method::GET,
+        "/api/session/report?region=valley_iv",
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "读取生产报表应成功");
+    assert_eq!(report["session_id"], session_id);
+    assert_eq!(report["region"], "valley_iv");
+    assert_eq!(report["paused"], true);
+    assert_eq!(report["completed_minutes"], 0);
+    let items = report["items"].as_array().expect("报表物品应为数组");
+    assert_eq!(items.len(), 3, "空历史仍应返回地区资源配额的理论供给");
+    let ore = items
+        .iter()
+        .find(|item| item["item"] == "originium_ore")
+        .expect("报表应包含源矿理论供给");
+    assert_eq!(ore["actual"]["produced_per_min"], 0.0);
+    assert_eq!(ore["theoretical"]["produced_per_min"], 560.0);
+    assert_eq!(ore["series_60m"]["end_ticks"], json!([]));
+    // 3. 禁止删除活跃存档与唯一快照（HTTP 400）
     let (status, _) = send_json(&app, Method::DELETE, &format!("/api/saves/{save_id}"), None).await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "不得删除活跃存档");
 
@@ -243,7 +265,7 @@ async fn http_saves_and_session_lifecycle_roundtrip() {
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "不得删除存档内唯一快照");
 
-    // 3. 手动保存回执携带 session_id、槽位与新存档元信息
+    // 4. 手动保存回执携带 session_id、槽位与新存档元信息
     let (status, saved) = send_json(
         &app,
         Method::POST,
@@ -255,7 +277,7 @@ async fn http_saves_and_session_lifecycle_roundtrip() {
     assert_eq!(saved["session_id"], session_id);
     assert_eq!(saved["snapshot"]["kind"], "manual");
 
-    // 4. 重命名并校验详情包含两条时间线快照
+    // 5. 重命名并校验详情包含两条时间线快照
     let (status, renamed) = send_json(
         &app,
         Method::PATCH,
@@ -271,7 +293,7 @@ async fn http_saves_and_session_lifecycle_roundtrip() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(detail["snapshots"].as_array().map(Vec::len), Some(2));
 
-    // 5. 跨站恶意 Origin 写请求必须返回 403
+    // 6. 跨站恶意 Origin 写请求必须返回 403
     let evil_resp = app
         .clone()
         .oneshot(
@@ -286,7 +308,7 @@ async fn http_saves_and_session_lifecycle_roundtrip() {
         .unwrap();
     assert_eq!(evil_resp.status(), StatusCode::FORBIDDEN);
 
-    // 6. 关闭会话后允许删除存档
+    // 7. 关闭会话后允许删除存档
     let (status, closed) = send_json(&app, Method::POST, "/api/session/close", None).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(closed["closed"], true);

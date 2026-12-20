@@ -145,6 +145,7 @@
 - 每个地区 `RegionRuntime.history: HistoryTracker` 在每拍 `step_all_regions_once` 后调用 `history.on_tick(&world, unified_tick)`；它按 `ItemId::ALL` 把世界累计产/消与上次基线的差额累加到当前 1 分钟桶。
 - 满 120 拍（1 分钟）时生成 `HistoryBucket { end_tick, produced, consumed }`，进入三档队列并向上归并；具体规则见 [07-saves.md](./07-saves.md#五历史桶的生成与归并)。
 - 内存中的历史随 `capture_state` 写入快照；跟踪器的半桶相位跨存读档保持。
+- 生产报表不另存一份运行态：`GameRuntime::production_report` 在同一命令所有者内读取该地区当前 `RegionHistory` 与 `SimWorld`，折算为三档历史曲线、现状与理论。现状取最近一个完整 1 分钟历史桶的产耗；理论汇总未手动关闭设备的活跃通道或保留的最后配方满速产耗，另计地区资源配额、外部供源和生效阵列。
 
 ---
 

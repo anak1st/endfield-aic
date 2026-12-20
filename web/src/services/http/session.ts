@@ -3,6 +3,7 @@
  */
 
 import type {
+  ProductionReport,
   SaveSessionResponse,
   SessionSnapshot,
 } from '@/domain/model/game';
@@ -37,4 +38,15 @@ export function closeGameSession(): Promise<{ closed: boolean }> {
   return fetchJson<{ closed: boolean }>('/api/session/close', {
     method: 'POST',
   });
+}
+
+/** 读取当前会话中指定地区的生产报表（历史曲线、现状与理论）。 */
+export function fetchProductionReport(
+  region: string,
+  signal?: AbortSignal,
+): Promise<ProductionReport> {
+  return fetchJson<ProductionReport>(
+    `/api/session/report?region=${encodeURIComponent(region)}`,
+    { signal },
+  );
 }

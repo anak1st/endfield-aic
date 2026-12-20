@@ -64,6 +64,7 @@ aic-data ──▶ aic-sim ──▶ aic-blueprint ──▶ aic-game ──▶ 
 
 - `saves`：存档槽与单文件快照的模型 `SaveSlotMeta`/`SnapshotMeta`/`SnapshotDraft`、无内部锁的读写器 `SaveStore`。
 - `history`：`RegionHistory` 三档生产历史与逐拍采样器 `HistoryTracker`。
+- `production`：从地区历史桶与当前 `SimWorld` 汇总生产报表；现状取最近完整 1 分钟实际值，理论取运行/最近配方通道、外部供源、资源配额与生效阵列的满载值。
 - `session`：`SimFrame`/`DeviceRuntimeDetail` 阵列与 WebSocket 消息结构；不持有运行态。
 - `library`：蓝图目录指纹缓存 `BlueprintCache`、单图隔离摘要、蓝图种子存档读取。
 - `runtime`：`GameRuntime` 命令句柄与 `GameActor` 状态所有者；一个任务独占活跃会话、存档、当前连接、视角与计时，HTTP/WS/2Hz/自动存档全部走同一条命令队列。

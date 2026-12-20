@@ -252,6 +252,42 @@ export interface SimFrame {
   inspected?: DeviceRuntimeDetail;
 }
 
+/** 单个物品一分钟内的实际生产、消耗速率（件/分钟）。 */
+export interface ProductionRate {
+  produced_per_min: number;
+  consumed_per_min: number;
+}
+
+/** 一档生产消耗历史曲线，三个数组逐点对齐。 */
+export interface ProductionSeries {
+  end_ticks: number[];
+  produced_per_min: number[];
+  consumed_per_min: number[];
+}
+
+/** 单个物品在现状、理论与三档历史中的产耗速率。 */
+export interface ProductionItemReport {
+  item: string;
+  /** 最近一个已结算的一分钟桶内的实际产耗。 */
+  actual: ProductionRate;
+  /** 当前运行中的加工通道满速折算和生效阵列的转化估算。 */
+  theoretical: ProductionRate;
+  series_60m: ProductionSeries;
+  series_24h: ProductionSeries;
+  series_7d: ProductionSeries;
+}
+
+/** 当前会话某地区的生产报表。 */
+export interface ProductionReport {
+  session_id: string;
+  region: string;
+  region_name: string;
+  tick: number;
+  paused: boolean;
+  completed_minutes: number;
+  items: ProductionItemReport[];
+}
+
 /** 单个地区在会话静态骨架中的布局与校验视图。 */
 export interface SessionRegionSnapshot {
   region: string;
