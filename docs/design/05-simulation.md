@@ -10,7 +10,7 @@
 
 | 字段 | 含义 |
 | :--- | :--- |
-| `version` | 地区存档格式版本，当前 `SAVE_FORMAT_VERSION = 3` |
+| `version` | 地区存档格式版本，当前 `SAVE_FORMAT_VERSION = 3`；读取时严格匹配该版本 |
 | `region` | 地区标识 |
 | `warehouse` | 该地区共享总仓当前库存（`BTreeMap<ItemId,u64>`，只存非零项） |
 | `bases` | `BTreeMap<zone, BaseFactory>`：各工业基地的实体布局与冷启动预装库存 |
