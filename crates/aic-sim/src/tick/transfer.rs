@@ -383,12 +383,23 @@ fn deliver_device(
                 false
             }
         }
-        DeviceBehavior::RebuildingSupplyPort => {
-            meter.record(
-                &mut world.metrics,
-                LedgerEvent::RebuildingDelivered { item },
-            );
-            true
+        DeviceBehavior::RebuildingSupplyPort {
+            item_capacity,
+            quotas,
+            ..
+        } => {
+            let accepted_item = quotas.iter().any(|quota| quota.item == item);
+            if !accepted_item {
+                false
+            } else {
+                let stored = world.rebuilding_supply.entry(item).or_insert(0);
+                if *stored < u64::from(*item_capacity) {
+                    *stored += 1;
+                    true
+                } else {
+                    false
+                }
+            }
         }
         DeviceBehavior::ProtocolStash {
             accepted_matter,
@@ -542,11 +553,15 @@ mod tests {
     use std::collections::BTreeMap;
     use std::sync::Arc;
 
-    use aic_data::{BuildingId, ItemId, PortFlow, PortKind, RegionId};
+    use aic_data::{
+        BuildingId, ItemId, PortFlow, PortKind, REBUILDING_SUPPLY_CYCLE_SECS,
+        REBUILDING_SUPPLY_ITEM_CAPACITY, REBUILDING_SUPPLY_QUOTAS, RegionId,
+    };
 
-    use super::device_output_peek;
+    use super::{deliver_device, device_output_peek};
     use crate::compiler::{CompiledDevice, CompiledPort, CompiledRegion, DeviceBehavior};
-    use crate::world::{SimOptions, SimWorld, SlotLimit};
+    use crate::ledger::Meter;
+    use crate::world::{SimOptions, SimWorld, SlotLimit, TICKS_PER_SEC};
 
     /// 反应池共享缓存混放原料与产物，输出口必须显式选品才会出料。
     #[test]
@@ -614,6 +629,95 @@ mod tests {
             device_output_peek(&world, 0, 1),
             Some(item),
             "已配置选品的反应池输出口应允许对应产物出料"
+        );
+    }
+
+    /// 多个重建供应端口共享同一任务物品仓库：只接收三种物品，每种共享 8000 上限。
+    #[test]
+    fn rebuilding_supply_ports_share_item_store_and_reject_other_items() {
+        let device = CompiledDevice {
+            base_idx: 0,
+            kind: BuildingId::RebuildingSupplyPort,
+            pos: [0, 0],
+            rot: 0,
+            disabled: false,
+            requires_grid: false,
+            in_power_range: true,
+            initial_items: Vec::new(),
+            ports: vec![CompiledPort {
+                kind: PortKind::Belt,
+                flow: PortFlow::Input,
+                item_filter: None,
+                link: None,
+            }],
+            behavior: DeviceBehavior::RebuildingSupplyPort {
+                item_capacity: REBUILDING_SUPPLY_ITEM_CAPACITY,
+                cycle_ticks: u64::from(REBUILDING_SUPPLY_CYCLE_SECS) * TICKS_PER_SEC,
+                quotas: REBUILDING_SUPPLY_QUOTAS,
+            },
+        };
+        let mut second_port = device.clone();
+        second_port.pos = [3, 0];
+        let compiled = CompiledRegion {
+            region: RegionId::Wuling,
+            bases: Vec::new(),
+            total_cells: 0,
+            nodes: Vec::new(),
+            devices: vec![device, second_port],
+            conduit_links: Vec::new(),
+            initial_warehouse: BTreeMap::new(),
+            transfer_schedule: Vec::new(),
+            cycle_followup_actions: Vec::new(),
+            unloader_devices: Vec::new(),
+            thermal_generators: Vec::new(),
+            has_connected_thermal_generator: false,
+            formations: Vec::new(),
+        };
+        let mut world = SimWorld::new(Arc::new(compiled), SimOptions::default());
+        let meter = Meter::new(false);
+
+        assert!(
+            !deliver_device(&mut world, 0, 0, ItemId::OriginiumOre, meter),
+            "重建供应端口不应接收非任务物品"
+        );
+        for quota in REBUILDING_SUPPLY_QUOTAS {
+            world.devices[0].port_cooldowns[0] = 0;
+            world.devices[1].port_cooldowns[0] = 0;
+            assert!(
+                deliver_device(&mut world, 0, 0, quota.item, meter),
+                "重建供应端口应接收任务物品 {:?}",
+                quota.item
+            );
+            assert!(
+                deliver_device(&mut world, 1, 0, quota.item, meter),
+                "另一个重建供应端口应共享接收任务物品 {:?}",
+                quota.item
+            );
+            assert_eq!(
+                world.rebuilding_supply.get(&quota.item).copied(),
+                Some(2),
+                "两个端口的入料应累计到同一个共享仓库"
+            );
+        }
+
+        let full_item = REBUILDING_SUPPLY_QUOTAS[0].item;
+        world
+            .rebuilding_supply
+            .insert(full_item, u64::from(REBUILDING_SUPPLY_ITEM_CAPACITY));
+        world.devices[0].port_cooldowns[0] = 0;
+        assert!(
+            !deliver_device(&mut world, 0, 0, full_item, meter),
+            "共享仓库达到独立上限后第一个端口应拒收"
+        );
+        world.devices[1].port_cooldowns[0] = 0;
+        assert!(
+            !deliver_device(&mut world, 1, 0, full_item, meter),
+            "共享仓库满后其他端口也应拒收"
+        );
+        assert_eq!(
+            world.rebuilding_supply.get(&full_item).copied(),
+            Some(u64::from(REBUILDING_SUPPLY_ITEM_CAPACITY)),
+            "超过共享上限的尝试不能写入缓存"
         );
     }
 }

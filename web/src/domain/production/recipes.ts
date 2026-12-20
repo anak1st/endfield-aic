@@ -173,6 +173,7 @@ export type RecipeKindKey =
   | 'power_generation'
   | 'environment_maintenance'
   | 'formation_maintenance'
+  | 'delivery'
   | 'disposal';
 
 /** 配方大类展示顺序。 */
@@ -183,6 +184,7 @@ export const RECIPE_KIND_ORDER: readonly RecipeKindKey[] = [
   'power_generation',
   'environment_maintenance',
   'formation_maintenance',
+  'delivery',
   'disposal',
 ];
 
@@ -194,6 +196,7 @@ export const RECIPE_KIND_LABELS: Record<RecipeKindKey, string> = {
   power_generation: '发电',
   environment_maintenance: '环境维持',
   formation_maintenance: '阵列维持',
+  delivery: '交付',
   disposal: '处理',
 };
 

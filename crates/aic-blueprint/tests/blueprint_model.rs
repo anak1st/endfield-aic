@@ -98,7 +98,7 @@ fn stamp_only_writes_geometry_and_ignores_requirements() {
 
 /// 校验测试工厂按需求装填建筑初始物品、边界速率与总仓种子。
 #[test]
-fn test_factory_applies_requirements() {
+fn to_test_factory_applies_requirements() {
     let blueprint = sample_blueprint();
     let factory = blueprint.to_test_factory().expect("装配应成功");
 

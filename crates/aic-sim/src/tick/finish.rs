@@ -1,20 +1,26 @@
-//! Phase C：物流后补结算、反应池阻塞清槽、激活续期、空转设备锁料开机、10s 储存箱上传与 5×5 阵列原地转化。
+//! Phase C：物流后补结算、反应池阻塞清槽、激活续期、空转设备锁料开机、10s 储存箱上传、
+//! 重建供应端口 10s 任务消耗与 5×5 阵列原地转化。
 
 use std::sync::Arc;
 
-use aic_data::{CATALOG, RecipeDef, RecipeId, formation_rule};
+use aic_data::{
+    CATALOG, REBUILDING_SUPPLY_CYCLE_SECS, REBUILDING_SUPPLY_QUOTAS, RecipeDef, RecipeId,
+    formation_rule,
+};
 
 use crate::compiler::DeviceBehavior;
 use crate::ledger::{LedgerEvent, Meter};
 use crate::world::{ACTIVATION_MAX_ENERGY, ActiveChannel, ItemBuffer, SimWorld, TICKS_PER_SEC};
 
-/// 执行后置结算：物流后补结算、反应池阻塞清槽、激活续期、空转开机、储存箱周期上传与阵列原地转化。
+/// 执行后置结算：物流后补结算、反应池阻塞清槽、激活续期、空转开机、储存箱周期上传、
+/// 重建供应端口周期消耗与阵列原地转化。
 pub(super) fn tick_finish(world: &mut SimWorld, meter: Meter) {
     settle_post_transfer_devices(world, meter);
     super::begin::apply_reactor_blockage_auto_clear(world, meter);
     renew_activations(world, meter);
     start_idle_devices(world, meter);
     settle_stash(world, meter);
+    settle_rebuilding_supply(world, meter);
     settle_formation(world, meter);
 }
 
@@ -324,6 +330,34 @@ fn settle_stash(world: &mut SimWorld, meter: Meter) {
     }
 }
 
+/// 按 10s 周期结算全区所有重建供应端口共享的任务物品仓库：每种物品独立计数，
+/// 库存达到一次配方所需时才按配额消耗；不足时本周期不交付。
+fn settle_rebuilding_supply(world: &mut SimWorld, meter: Meter) {
+    let cycle_ticks = u64::from(REBUILDING_SUPPLY_CYCLE_SECS) * TICKS_PER_SEC;
+    if cycle_ticks == 0 || world.tick % cycle_ticks != cycle_ticks - 1 {
+        return;
+    }
+    for &quota in REBUILDING_SUPPLY_QUOTAS {
+        let Some(stored) = world.rebuilding_supply.get_mut(&quota.item) else {
+            continue;
+        };
+        if *stored < u64::from(quota.amount) {
+            continue;
+        }
+        *stored -= u64::from(quota.amount);
+        if *stored == 0 {
+            world.rebuilding_supply.remove(&quota.item);
+        }
+        meter.record(
+            &mut world.metrics,
+            LedgerEvent::RebuildingDelivered {
+                item: quota.item,
+                count: u64::from(quota.amount),
+            },
+        );
+    }
+}
+
 /// 按 `aic-data` 的 `FORMATION_RULES` 周期结算所有 5×5 阵列区的原地传送带转化。
 ///
 /// 结算步骤：
@@ -447,6 +481,122 @@ mod tests {
             .expect("应存在单侧明晦炉");
         world.devices[forge].activation_energy = 20;
         world
+    }
+
+    /// 重建供应端口每 10s 按 5/5/10 消耗三种任务物品，缓存变化不进入共享总仓。
+    #[test]
+    fn rebuilding_supply_consumes_shared_quota_periodically_across_ports() {
+        use aic_data::{
+            REBUILDING_SUPPLY_CYCLE_SECS, REBUILDING_SUPPLY_ITEM_CAPACITY, REBUILDING_SUPPLY_QUOTAS,
+        };
+
+        use crate::world::TICKS_PER_SEC;
+
+        let base = CATALOG
+            .base(RegionId::Wuling, "city")
+            .expect("武陵城基地应存在");
+        let factory = BaseFactory {
+            buildings: [[2, 2], [7, 2]]
+                .into_iter()
+                .map(|pos| BuildingPlacement {
+                    kind: BuildingId::RebuildingSupplyPort,
+                    pos,
+                    rot: 0,
+                    mode: None,
+                    item: None,
+                    rate: None,
+                    limit: None,
+                    disabled: false,
+                    storage_mode: false,
+                    initial_items: BTreeMap::new(),
+                    formations: Vec::new(),
+                    auto_clear: false,
+                    outputs: BTreeMap::new(),
+                    source: None,
+                    sink: false,
+                })
+                .collect(),
+            ..BaseFactory::default()
+        };
+        let compiled =
+            region_compile(RegionId::Wuling, &[(base, &factory)]).expect("重建端口应能编译");
+        let mut world = SimWorld::new(Arc::new(compiled), SimOptions::default());
+        assert_eq!(world.compiled().devices.len(), 2);
+        for quota in REBUILDING_SUPPLY_QUOTAS {
+            world
+                .rebuilding_supply
+                .insert(quota.item, u64::from(REBUILDING_SUPPLY_ITEM_CAPACITY));
+        }
+        // 本用例只向共享重建缓存直接装料，不设置任何先入总仓的后续布局；
+        // 因此只检查这三个任务物品自身的存放位置，不假设未来蓝图不能以仓库为中转。
+        for quota in REBUILDING_SUPPLY_QUOTAS {
+            assert_eq!(
+                world.warehouse()[quota.item.index()],
+                0,
+                "重建任务物品应留在独立的重建共享仓库里"
+            );
+        }
+        let cycle_ticks = u64::from(REBUILDING_SUPPLY_CYCLE_SECS) * TICKS_PER_SEC;
+        for _ in 0..cycle_ticks - 1 {
+            assert!(world.step());
+        }
+        for quota in REBUILDING_SUPPLY_QUOTAS {
+            assert_eq!(
+                world.rebuilding_supply.get(&quota.item).copied(),
+                Some(u64::from(REBUILDING_SUPPLY_ITEM_CAPACITY)),
+                "未到 10s 周期边界不应提前消耗"
+            );
+        }
+
+        assert!(world.step(), "第 10s 边界应正常完成周期结算");
+        for quota in REBUILDING_SUPPLY_QUOTAS {
+            assert_eq!(
+                world.rebuilding_supply.get(&quota.item).copied(),
+                Some(u64::from(REBUILDING_SUPPLY_ITEM_CAPACITY - quota.amount)),
+                "{:?} 在多个端口共享时仍只按全区一份每周期 {} 件消耗",
+                quota.item,
+                quota.amount
+            );
+            assert_eq!(
+                world.metrics().rebuilding_delivered[quota.item.index()],
+                u64::from(quota.amount),
+                "计量口径应记录实际消耗量"
+            );
+        }
+        for quota in REBUILDING_SUPPLY_QUOTAS {
+            assert_eq!(
+                world.warehouse()[quota.item.index()],
+                0,
+                "共享重建库存的周期消耗不应改写这三个物品的地区总仓库存"
+            );
+        }
+
+        // 共享库存中某项不足一次完整配额时本周期不扣部分物品，其他项仍独立结算。
+        let insufficient = REBUILDING_SUPPLY_QUOTAS[0];
+        world.rebuilding_supply.insert(insufficient.item, 3);
+        let delivered_before = world.metrics().rebuilding_delivered[insufficient.item.index()];
+        for _ in 0..cycle_ticks {
+            assert!(world.step());
+        }
+        assert_eq!(
+            world.rebuilding_supply.get(&insufficient.item).copied(),
+            Some(3),
+            "不足 5 件时不应在当前 10s 边界扣掉 3 件"
+        );
+        assert_eq!(
+            world.metrics().rebuilding_delivered[insufficient.item.index()],
+            delivered_before,
+            "未满足完整配额的物品不应记为已交付"
+        );
+        for quota in &REBUILDING_SUPPLY_QUOTAS[1..] {
+            assert_eq!(
+                world.rebuilding_supply.get(&quota.item).copied(),
+                Some(u64::from(
+                    REBUILDING_SUPPLY_ITEM_CAPACITY - quota.amount * 2
+                )),
+                "其他独立缓存物品仍应按完整配额继续结算"
+            );
+        }
     }
 
     /// 校验任意连续转弯传送带格都能完整解析与运行。

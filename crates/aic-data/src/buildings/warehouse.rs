@@ -72,13 +72,6 @@ const PORTS_3X3_TANK_IO: &[PortDef] = &[
     pipe_out(2, 1, Direction::East),
 ];
 
-/// 重建供应端口（3×3）：北 3 带入。
-const PORTS_3X3_SUPPLY_PORT: &[PortDef] = &[
-    belt_in(0, 0, Direction::North),
-    belt_in(1, 0, Direction::North),
-    belt_in(2, 0, Direction::North),
-];
-
 /// 官方分类：仓库存取
 pub const WAREHOUSE_BUILDINGS: &[BuildingDef] = &[
     BuildingDef {
@@ -286,21 +279,6 @@ pub const WAREHOUSE_BUILDINGS: &[BuildingDef] = &[
         role: BuildingRole::Warehouse(WarehouseRole::Tank { capacity: 500 }),
         placement: PlacementScope::Base,
         ports: PORTS_3X3_TANK_IO,
-        ranges: &[],
-    },
-    BuildingDef {
-        id: BuildingId::RebuildingSupplyPort,
-        name: "重建供应端口",
-        category: BuildingCategory::Warehouse,
-        introduced_in: GameVersion::V1_7,
-        modes: MODES_NORMAL,
-        width: 3,
-        height: 3,
-        power: PowerProfile::Passive,
-        height_range: HeightRange::FULL,
-        role: BuildingRole::Warehouse(WarehouseRole::RebuildingSupply),
-        placement: PlacementScope::Base,
-        ports: PORTS_3X3_SUPPLY_PORT,
         ranges: &[],
     },
 ];

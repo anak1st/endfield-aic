@@ -310,8 +310,6 @@ pub enum WarehouseRole {
         /// 单槽最大储量上限。
         capacity: u32,
     },
-    /// 终极产物交付端口。
-    RebuildingSupply,
     /// 自建存取线的源桩。
     BusSource,
     /// 自建存取线的连续基段。
@@ -405,6 +403,8 @@ pub enum BuildingRole {
     FormationEmitter,
     /// 共享总仓接口。
     Warehouse(WarehouseRole),
+    /// 重建供应端口：只接收重建任务物品并使用自己的独立缓存，不接入共享总仓。
+    RebuildingSupply,
     /// 流体/气体暗管端点。
     Conduit {
         /// 暗管端点的流向角色（入口或出口）。

@@ -4,10 +4,13 @@
 //! - 所有非物流状态设备位于第 0 层；
 //! - 物流节点（连续路径段与 1×1 功能件）按到下游建筑的最大跳数确定层号
 //!   `depth[u] = 1 + max(depth[downstream])`；
+//! - 分流器主动推送时和状态设备一样，只看非汇流下游的最大深度；直连设备按第 0 层计，
+//!   因此紧跟汇流器的出口不影响分流器自己的推送层；
 //! - 在每一层 `k` 内：
 //!   1. 先执行 `depth == k` 的 `NodeStep`（腾出本层槽位并整体顺移路径段内部格槽）；
 //!   2. 再按 `(是否由路径段起步, 蓝图放置序)` 混合排序执行本层的 `ConvergerPull(depth == k)`
-//!      与 `DevicePush(max_non_converger_depth == k)`；
+//!      与 `DevicePush(max_non_converger_depth == k)`，以及分流器按自身
+//!      `max_non_converger_downstream_depth` 层执行的推送；
 //! - 由此自然推导出阻尼越小越早执行、同阻尼先元件后路径段、多非汇流路径共享设备 Push 轮询，
 //!   并在末尾补推纯物流闭环上的回边，确保紧凑环路保持满速流通。
 
@@ -15,17 +18,20 @@ use std::collections::VecDeque;
 
 use aic_data::PortFlow;
 
-use crate::compiler::schema::{CompiledDevice, CompiledNode, Endpoint, TransferAction};
+use crate::compiler::schema::{
+    CompiledDevice, CompiledNode, Endpoint, LogisticsNodeKind, TransferAction,
+};
 
 /// 编译全区物流图的逆拓扑推拉分层调度表与纯物流闭环回边补偿表。
 ///
 /// 返回 `(主调度表, 闭环回边补偿表)`：
 /// 1. 计算所有物流节点到下游建筑的最大跳数 `depth`；
-/// 2. 将物流节点按 `depth` 装入分层桶，同时把汇流器 Pull 注册到其自身 `depth` 层；
+/// 2. 将除分流器外的物流节点按 `depth` 装入分层桶，同时把汇流器 Pull 注册到其自身 `depth` 层；
 /// 3. 对每台带非汇流输出口的状态设备，取其所有非汇流下游的 `max(depth)` 作为 Push 层，
 ///    保证同设备多条非汇流路径共享该次 Push 轮询；
-/// 4. 逐层按先 `NodeStep`、后混合 `(ConvergerPull / DevicePush)` 展开为主调度表；
-/// 5. 收集所有指向 `depth[v] >= depth[u]` 的非汇流回边节点作为闭环补偿动作。
+/// 4. 对每个分流器同样只按非汇流下游确定推送层，与设备 Push 和汇流器 Pull 同层排序展开；
+/// 5. 逐层按先 `NodeStep`、后混合 `(ConvergerPull / DevicePush / 分流器推送)` 展开为主调度表；
+/// 6. 收集所有指向 `depth[v] >= depth[u]` 的非汇流回边节点作为闭环补偿动作。
 pub fn build_transfer_schedule(
     nodes: &[CompiledNode],
     devices: &[CompiledDevice],
@@ -41,6 +47,10 @@ pub fn build_transfer_schedule(
     // 2. 将所有物流节点按层分桶，并为汇流器注册本层的被动拉取（ConvergerPull）动作。
     for (nid, node) in nodes.iter().enumerate() {
         let d = depth[nid];
+        // 分流器的推送层按非汇流下游计算，与设备 Push 一起进入 pull_push_buckets。
+        if node.kind == LogisticsNodeKind::Splitter {
+            continue;
+        }
         node_buckets[d].push(nid);
         if node.kind.is_converger() && !node.inputs.is_empty() {
             pull_push_buckets[d].push((
@@ -98,7 +108,37 @@ pub fn build_transfer_schedule(
         }
     }
 
-    // 4. 从第 0 层到最深层依次展开：先推进本层节点腾出空位，再按决胜键混合执行拉取与推送。
+    // 4. 分流器的主动推送与设备统一 Push 采用同一层号规则：
+    // 只统计非汇流下游，直连设备按第 0 层计；直接贴着汇流器的出口不能把整台分流器的
+    // 推送拖到 ConvergerPull 之后。
+    for (nid, node) in nodes.iter().enumerate() {
+        if node.kind != LogisticsNodeKind::Splitter {
+            continue;
+        }
+        let mut has_non_conv_out = false;
+        let mut max_push_d = 0usize;
+        for target in &node.outputs {
+            match *target {
+                Endpoint::Node(target_nid) if nodes[target_nid].kind.is_converger() => {}
+                Endpoint::Node(target_nid) => {
+                    has_non_conv_out = true;
+                    max_push_d = max_push_d.max(depth[target_nid]);
+                }
+                Endpoint::DevicePort { .. } => {
+                    has_non_conv_out = true;
+                }
+            }
+        }
+        if has_non_conv_out {
+            pull_push_buckets[max_push_d].push((
+                false,
+                node.placement_order,
+                TransferAction::NodeStep(nid),
+            ));
+        }
+    }
+
+    // 5. 从第 0 层到最深层依次展开：先推进本层节点腾出空位，再按决胜键混合执行拉取与推送。
     let mut schedule = Vec::with_capacity(nodes.len() * 2 + devices.len());
     for layer in 0..=max_layer {
         node_buckets[layer]
@@ -112,7 +152,7 @@ pub fn build_transfer_schedule(
         }
     }
 
-    // 5. 识别纯物流闭环上的回边（下游深度 >= 当前深度），在主调度后补推一拍避免环路掉速。
+    // 6. 识别纯物流闭环上的回边（下游深度 >= 当前深度），在主调度后补推一拍避免环路掉速。
     let mut cycle_followup = Vec::new();
     for (u, node) in nodes.iter().enumerate() {
         let has_back_edge = node.outputs.iter().any(|e| {

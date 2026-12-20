@@ -10,7 +10,7 @@
 
 | 字段 | 含义 |
 | :--- | :--- |
-| `version` | 地区存档格式版本，当前 `SAVE_FORMAT_VERSION = 2`（只接受当前版本，旧格式拒绝） |
+| `version` | 地区存档格式版本，当前 `SAVE_FORMAT_VERSION = 3`（只接受当前版本，旧格式拒绝） |
 | `region` | 地区标识 |
 | `warehouse` | 该地区共享总仓当前库存（`BTreeMap<ItemId,u64>`，只存非零项） |
 | `bases` | `BTreeMap<zone, BaseFactory>`：各工业基地的实体布局与冷启动预装库存 |
@@ -26,6 +26,7 @@
 | `power_outage`、`consecutive_blackout_ticks` | 是否断电与连续断电拍数 |
 | `rng_state: u64` | 随机产出生成器状态；每次随机判定都会推进，随快照保存 |
 | `quotas: BTreeMap<ItemId, QuotaSnapshot>` | 有限自然资源配额池：`sixth_remainder`（1/6 单位余数）与 `available`（当前可用存量） |
+| `rebuilding_supply: BTreeMap<ItemId, u64>` | 全区重建供应端口共享的任务物品缓存（与地区共享总仓独立） |
 | `devices: Vec<DeviceSnapshot>` | 有状态设备：缓存槽（`inputs`/`outputs`/`activation`）、激活剩余拍/通道、当前发射环境、配方通道（配方、剩余拍、已抽中的产出结果下标）、输出游标、端口冷却 |
 | `nodes: Vec<NodeSnapshot>` | 物流节点：通道、类型、起止坐标、`cell_len`、分流/汇流游标、准入口窗口配额/余数/累计通行、稀疏在途格（offset、item、cooldown） |
 
@@ -79,7 +80,7 @@
    - `ThermalGenerator`：可燃烧配方与燃料集合；
    - `EnvironmentEmitter`：气体散布机，可执行气体环境维持配方与可接受气体；
    - `FormationEmitter`：明晦炉 / 分影明晦炉，可执行阵列维持配方与可接受气体；
-   - `ProtocolCore`、`WarehouseUnloader { item }`、`WarehouseLoader`、`ProtocolStash { accepted_matter, can_upload, slots, ... }`、`RebuildingSupplyPort`、`ConduitInlet { sink }`、`ConduitOutlet { source }`、`Passive`。
+   - `ProtocolCore`、`WarehouseUnloader { item }`、`WarehouseLoader`、`ProtocolStash { accepted_matter, can_upload, slots, ... }`、`RebuildingSupplyPort { item_capacity, cycle_ticks, quotas }`、`ConduitInlet { sink }`、`ConduitOutlet { source }`、`Passive`。重建供应端口只接受 `quotas` 列出的任务物品；入料写入 `SimWorld.rebuilding_supply` 这一全区共享仓库，各物品独立按 `item_capacity` 封顶，不读写地区共享总仓，其行为不归入 `WarehouseRole`。
 2. **端口展开**：每个物理端口按旋转后的世界半格坐标建立端点方向；建筑间的传送带/管道接口贴合即连线，功能件按类型生成输入/输出端点（分流器 1 进 3 出、汇流器 3 进 1 出、桥接器 NS/EW 两独立通道、准入口 1 进 1 出）。暗管配对按坐标建立 `CompiledConduitLink { inlet_device, outlet_device, max_per_tick }`。
 3. **物流节点化**：
    - 传送带/管道折线按连续路径段建模为一个 `CompiledNode`（`cell_len` 为展开格数，内部仍逐格保存物品与冷却）；1×1 功能件各占一个节点。编译前先规范化路径：尾格沿出向贴合下一段起点且对端入向相反的相邻 `PathSegment` 合并为一条连续折线只生成一个节点（纯闭环同理），避免同一物理传送带因静态分段方式不同而改变阻尼跳数或动态存档锚点。
@@ -97,6 +98,7 @@
 - 只有“物流节点 → 物流节点”的边参与层号计算。末端节点（直接接设备或悬空）深度 1，上游 `depth = 1 + max(下游 depth)`。纯物流环没有末端时，选带已分层外部出口的汇流器破环并传播。
 - 每个汇流器（`Converger`）是**主动拉取**，它的 `ConvergerPull` 动作放在自身 `depth` 层。
 - 每台有非汇流输出口的设备只有一次统一的 `DevicePush`，层号为所有非汇流下游的最大 `depth`（直连汇流器的出口不计入）；同一层内与 `ConvergerPull` 按 `(是否路径段, placement_order)` 混排。
+- 分流器也按同一套 Push 规则分层：推送层号是所有非汇流下游的最大深度（直连设备按第 0 层计），直接接汇流器的出口不参与；它在这一层与 `DevicePush`、`ConvergerPull` 混排。分流器自身用于上游总阻尼的 `depth` 仍按包含汇流分支的最大下游深度计算，这两个层号分别服务于“分流器怎么发料”和“上游什么时候看到它”。
 - 各层先执行 `NodeStep`（路径段推尾格并整体内移，腾出本层空位），再执行该层的混排动作。
 - 主表结束后执行 `cycle_followup_actions` 补偿纯物流环回边（下游深度 ≥ 当前深度的节点）。
 
@@ -155,6 +157,7 @@
    - `renew_activations`：气体环境发射器、明晦炉与带激活槽位的设备按激活供料续期。10s 周期及由此推导出的待结算通道数只是 2Hz 离散实现，用来表达 6~30/min 的消耗速度，不是另立的玩法常量或可见库存。
    - `start_idle_devices`：空闲设备按候选配方顺序（环境、原料、设备模式）锁料并开始加工/发电；反应池空闲通道按原料激活；热能发电站消耗燃料。
    - `settle_stash`：协议储存箱在 10s 边界把滞留积压件上传至地区共享总仓（需通电、未 `disabled`、未 `storage_mode`）。
+   - `settle_rebuilding_supply`：10s 边界按全区共享周期结算一次重建仓库；三项任务物品各自检查库存，达到对应交付配方数量才扣除该周期配额并计入重建交付，库存不足则本周期跳过该项。多个端口共用这一份库存，不按端口重复计时或消耗。
    - `settle_formation`：在 10s 边界按 5×5 阵列区逐格判定：每个带可转化物品的传送带格独立按**实际**叠层的转化百分比掷骰；空格、不可转化物品不参与，也不占“名额”。这是真随机，没有固定配额或余数累加器。
 4. 计量本拍功率与断电，`world.tick += 1`。
 
@@ -168,12 +171,13 @@ Tick 的阶段顺序、数据驱动的间隔和计数余数设计见 [../game/08
 
 1. 恢复/覆盖 `world.tick`、`rng_state`；`Infinite` 模式清断电标志；严格模式恢复断电状态与连续计数。
 2. 配额池按 `ItemId` 对齐；当前地区不限额的资源忽略并告警；`sixth_remainder >= 6` 时把进位并回 `available`，余数取模。
-3. 设备按 `(zone, kind, pos)` 语义锚点匹配（同锚点多实例用队列），逐项清洗：
+3. 重建仓库按 `ItemId` 对齐，仅保留三种任务物品并裁剪到独立上限。
+4. 设备按 `(zone, kind, pos)` 语义锚点匹配（同锚点多实例用队列），逐项清洗：
    - 槽位容量裁剪；不接受的输入/输出物态或非法物品剔除；多槽顺序保留；
    - 配方通道只保留当前设备在该模式下允许的配方，剩余拍按新周期夹取；随机产出结果下标校验；
    - 激活缓存、冷却、输出游标按当前设备规格夹取；不匹配的旧设备忽略。
-4. 节点按 `(zone, channel, kind, start_pos, end_pos, cell_len)` 匹配；先无条件清空全部节点控制态与格槽再回填。在途格清掉通道形态不符、偏移越界/重复的项并裁剪溢出冷却；游标按实际输入/输出数取模。只有准入口可使用窗口配额、余数与累计通行：按当前 `rate_limit_per_min` 将配额夹到每 10 秒窗口上限、把 `1/6` 余数规范到 `0..6`，按 `total_limit` 夹取累计值；无限流/无定量的准入口与分流、汇流、桥接等节点一律清零脏计数并告警。
-5. 全部修复动作写入 `world.restore_warnings`，最终进入 `SimReport.warnings`；恢复失败不会在控制台乱抛异常导致整个会话崩溃。
+5. 节点按 `(zone, channel, kind, start_pos, end_pos, cell_len)` 匹配；先无条件清空全部节点控制态与格槽再回填。在途格清掉通道形态不符、偏移越界/重复的项并裁剪溢出冷却；游标按实际输入/输出数取模。只有准入口可使用窗口配额、余数与累计通行：按当前 `rate_limit_per_min` 将配额夹到每 10 秒窗口上限、把 `1/6` 余数规范到 `0..6`，按 `total_limit` 夹取累计值；无限流/无定量的准入口与分流、汇流、桥接等节点一律清零脏计数并告警。
+6. 全部修复动作写入 `world.restore_warnings`，最终进入 `SimReport.warnings`；恢复失败不会在控制台乱抛异常导致整个会话崩溃。
 
 ---
 

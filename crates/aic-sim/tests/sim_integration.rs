@@ -3,9 +3,10 @@
 use std::path::{Path, PathBuf};
 
 use aic_blueprint::Blueprint;
-use aic_data::{CATALOG, ItemId, RegionId};
+use aic_data::{BuildingId, CATALOG, ItemId, RecipeId, RegionId};
 use aic_sim::{
-    BaseFactory, FullWarehousePolicy, RegionSave, SimOptions, factory_validate, region_simulate,
+    BaseFactory, FullWarehousePolicy, RegionSave, SimOptions, SimReport, factory_validate,
+    region_simulate,
 };
 
 fn blueprint_path(region: &str, zone: &str) -> PathBuf {
@@ -185,18 +186,26 @@ fn simulate_wuling_graduation_full_warehouse_overflow_destroys_without_stall() {
     // 调低单物品总仓上限至 250（高于单次 10s 采矿批次 100，不影响正常采矿），
     // 迫使电池、重息壤与灼铜零件迅速满仓并填满溢流器节点 2（300 格），压测 6 组溢流销毁器全自动防堵能力；
     // 稳态窗口取 4 小时（240m..480m），平滑反应池 102s 整批清槽边界离散波动
-    let report = region_simulate(
-        RegionId::Wuling,
-        &pairs,
-        SimOptions {
+    let initial_save = RegionSave::from_bases(RegionId::Wuling, &pairs);
+    let total_ticks: u64 = 480 * 60 * 2;
+    let warmup_ticks: u64 = 240 * 60 * 2;
+    let mut world = initial_save
+        .into_world(SimOptions {
             duration_secs: 480 * 60,
             warmup_secs: 240 * 60,
             warehouse_cap_override: Some(250),
             warehouse_policy: FullWarehousePolicy::OutBeforeIn,
             ..SimOptions::default()
-        },
-    )
-    .expect("满仓溢流压测应成功完成");
+        })
+        .expect("满仓溢流压测应能创建仿真世界");
+    world.set_measuring(false);
+    for step in 0..total_ticks {
+        if step == warmup_ticks {
+            world.begin_measure_window();
+        }
+        assert!(world.step(), "满仓溢流压测不应因断电在第 {step} 拍提前终止");
+    }
+    let report = SimReport::from_world(&world, total_ticks, 240 * 60);
 
     // 满仓溢流状态下核心产线不发生死锁降产，真实概率波动下仍保持至少 95% 理论达成率。
     for (item, target) in [
@@ -212,6 +221,25 @@ fn simulate_wuling_graduation_full_warehouse_overflow_destroys_without_stall() {
         assert!(
             actual >= target * 0.95,
             "满仓压测下「{}」产出 {:.2}/min，低于理论目标 {:.2}/min 的 95%（存在爆仓卡线）",
+            CATALOG.item(item).name,
+            actual,
+            target
+        );
+    }
+
+    // 满仓后明/晦/衡阵列仍要按正常速度完成转化，不能被满仓返料或仓储反压卡住。
+    for (item, target) in [
+        (ItemId::Luminarite, 180.0),
+        (ItemId::Turbidarite, 150.0),
+        (ItemId::Equiranite, 90.0),
+        (ItemId::CupriumLumin, 240.0),
+        (ItemId::CupriumTurbid, 270.0),
+        (ItemId::Equprium, 60.0),
+    ] {
+        let actual = report.item_stat(item).map_or(0.0, |s| s.produced_per_min);
+        assert!(
+            actual >= target * 0.95,
+            "满仓压测下转化阵列产物「{}」产出 {:.2}/min，低于理论目标 {:.2}/min 的 95%",
             CATALOG.item(item).name,
             actual,
             target
@@ -235,11 +263,86 @@ fn simulate_wuling_graduation_full_warehouse_overflow_destroys_without_stall() {
             expected_cons
         );
     }
+
+    // 重建禁区任务的三个物品必须实际进入重建端口的独立缓存并按 10s 周期被消耗。
+    for (item, expected_rebuild) in [
+        (ItemId::CupkgLuminariteComponent, 30.0),
+        (ItemId::CupkgHeavyIc, 30.0),
+        (ItemId::CupriumBrightCube, 60.0),
+    ] {
+        let actual = report
+            .item_stat(item)
+            .map_or(0.0, |stat| stat.rebuilding_per_min);
+        assert!(
+            (actual - expected_rebuild).abs() < 0.5,
+            "满仓压测下「{}」重建交付 {:.2}/min，偏离蓝图速度 {:.2}/min",
+            CATALOG.item(item).name,
+            actual,
+            expected_rebuild
+        );
+    }
+
+    // 高容武陵电池的产出和消耗已在上面分别校验，再直接确认窗口内没有停电或提前终止。
+    assert!(
+        !report.terminated_by_blackout,
+        "满仓压测不应因高容武陵电池不足而触发不可恢复断电"
+    );
+    assert_eq!(
+        report.blackout_secs, 0,
+        "满仓压测的稳态窗口内不应出现电网断电停机"
+    );
+
     assert!(
         (report.avg_power_generation - 38_600.0).abs() < 200.0,
         "满仓时双电池溢流热能池全开后发电应达 ~38600W，实测 {:.0}W",
         report.avg_power_generation
     );
+
+    // 满仓观测窗口内，八台电池溢流热能池都要实际烧到对应电池，不能只看全区总消耗量。
+    for (pos, recipe) in [
+        ([0, 43], RecipeId::BurnHcWulingBattery),
+        ([3, 43], RecipeId::BurnHcWulingBattery),
+        ([0, 45], RecipeId::BurnHcWulingBattery),
+        ([3, 45], RecipeId::BurnHcWulingBattery),
+        ([33, 43], RecipeId::BurnScWulingBattery),
+        ([36, 43], RecipeId::BurnScWulingBattery),
+        ([33, 45], RecipeId::BurnScWulingBattery),
+        ([36, 45], RecipeId::BurnScWulingBattery),
+    ] {
+        let index = world
+            .compiled()
+            .devices
+            .iter()
+            .position(|device| device.kind == BuildingId::ThermalBank && device.pos == pos)
+            .unwrap_or_else(|| panic!("应存在位置 {pos:?} 的电池溢流热能池"));
+        let metrics = &world.metrics().devices[index];
+        assert!(
+            metrics.working_ticks > 0 && metrics.completed_cycles > 0,
+            "满仓观测窗口内 {pos:?} 电池溢流热能池应参与燃烧，实际 {metrics:?}"
+        );
+        assert_eq!(
+            world.device_states()[index].last_recipe,
+            Some(recipe),
+            "{pos:?} 电池溢流热能池应燃烧对应的武陵电池"
+        );
+    }
+
+    // 两台物品溢流反应池都要实际触发过自动清槽，分别验证重息壤与灼铜零件的销毁入口。
+    for pos in [[12, 48], [20, 48]] {
+        let index = world
+            .compiled()
+            .devices
+            .iter()
+            .position(|device| {
+                device.kind == BuildingId::ReactorCrucibleExpanded && device.pos == pos
+            })
+            .unwrap_or_else(|| panic!("应存在位置 {pos:?} 的物品溢流反应池"));
+        let metrics = &world.metrics().devices[index];
+        assert!(
+            metrics.overflow_cleared > 0,
+            "满仓观测窗口内 {pos:?} 反应池应实际清槽消化溢流物品，实际 {metrics:?}"
+        );
+    }
 }
 
 /// 校验四号谷地四座基地蓝图通过静态校验且无告警。
@@ -264,6 +367,43 @@ fn validate_all_four_valley_iv_bases() {
             report.warnings()
         );
     }
+}
+
+/// 校验枢纽区贴近汇流器与分流器的热能池从开局就能获得电池，
+/// 不会因为汇流器先拉走分流器物品而依赖相邻支路反压后才恢复供料。
+#[test]
+fn valley_hub_splitter_fed_thermal_bank_receives_battery_during_startup() {
+    let base = CATALOG
+        .base(RegionId::ValleyIv, "hub")
+        .expect("应存在四号谷地枢纽区");
+    let factory = load_factory("valley_iv", "hub");
+    let save = RegionSave::from_bases(RegionId::ValleyIv, &[(base, &factory)]);
+    let mut world = save
+        .into_world(SimOptions {
+            duration_secs: 10 * 60,
+            warmup_secs: 0,
+            warehouse_policy: FullWarehousePolicy::OutBeforeIn,
+            ..SimOptions::default()
+        })
+        .expect("枢纽区蓝图应能进入仿真");
+    let thermal = world
+        .compiled()
+        .devices
+        .iter()
+        .position(|device| device.kind == BuildingId::ThermalBank && device.pos == [13, 39])
+        .expect("应存在靠近分流器与汇流器的热能池");
+
+    for step in 0..10 * 60 * 2 {
+        assert!(world.step(), "启动期不应断电提前终止（第 {step} 拍）");
+    }
+
+    let fuel = world.device_states()[thermal]
+        .inputs
+        .count(ItemId::BatteryValleyHc);
+    assert!(
+        fuel > 0,
+        "热能池应在启动期持续获得电池，而不是耗尽 10 块预装料后等另一支路堵塞；当前缓存 {fuel}"
+    );
 }
 
 /// 校验四号谷地四基地联合仿真在稳态窗口达成目标产出。

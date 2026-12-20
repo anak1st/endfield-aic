@@ -21,6 +21,7 @@ pub mod planting_unit;
 pub mod pumps;
 pub mod purification_unit;
 pub mod reactor_crucible;
+pub mod rebuilding_supply;
 pub mod refining_unit;
 pub mod seed_picking_unit;
 pub mod shredding_unit;
@@ -61,4 +62,5 @@ pub const RECIPE_GROUPS: &[&[RecipeDef]] = &[
     gas_dispersing_unit::RECIPES,
     forge_of_luminance::RECIPES,
     arrays::RECIPES,
+    rebuilding_supply::RECIPES,
 ];

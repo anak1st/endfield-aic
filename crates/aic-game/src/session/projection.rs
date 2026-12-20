@@ -157,6 +157,17 @@ pub fn project_device_detail(
         .enumerate()
         .find(|(_, d)| d.base_idx == base_idx && d.pos == pos)?;
     let st = &world.device_states()[dev_idx];
+    let inputs = match &dev.behavior {
+        aic_sim::compiler::DeviceBehavior::RebuildingSupplyPort { .. } => world
+            .rebuilding_supply()
+            .iter()
+            .map(|(&item, &count)| SlotItemFrame {
+                item,
+                count: u32::try_from(count).unwrap_or(u32::MAX),
+            })
+            .collect(),
+        _ => project_buffer(&st.inputs),
+    };
 
     Some(DeviceRuntimeDetail {
         region,
@@ -166,7 +177,7 @@ pub fn project_device_detail(
         state: DeviceRuntimeState::Device {
             status: telemetry.device_status(dev_idx),
             activated: telemetry.device_activated(dev_idx),
-            inputs: project_buffer(&st.inputs),
+            inputs,
             outputs: project_buffer(&st.outputs),
             channels: telemetry.device_channels(world, dev_idx),
             environments: telemetry.device_environments(dev_idx),

@@ -202,6 +202,14 @@ impl DeviceChannelMemory {
     pub fn project(&self, world: &SimWorld, dev_idx: usize) -> Vec<ChannelProgressFrame> {
         let dev = &world.compiled().devices[dev_idx];
         let st = &world.device_states()[dev_idx];
+        if let DeviceBehavior::RebuildingSupplyPort {
+            cycle_ticks,
+            quotas,
+            ..
+        } = &dev.behavior
+        {
+            return rebuilding_supply_channels(world, dev, *cycle_ticks, quotas);
+        }
         let mut frames = match self {
             Self::None => Vec::new(),
             Self::Single(slot) => slot
@@ -216,6 +224,58 @@ impl DeviceChannelMemory {
         frames.sort_by_key(|frame| frame.recipe.index());
         frames
     }
+}
+
+/// 将重建供应端口的三种独立任务物品消耗投影为固定配方通道。
+///
+/// 端口不保存独立配方通道，只按统一的 10s 周期结算；每个物品缺料时显示缺料，
+/// 否则按当前周期剩余拍数展示进度。停机和断电优先于缺料诊断。
+fn rebuilding_supply_channels(
+    world: &SimWorld,
+    dev: &CompiledDevice,
+    cycle_ticks: u64,
+    quotas: &[aic_data::RebuildingSupplyQuota],
+) -> Vec<ChannelProgressFrame> {
+    let total_ticks = u32::try_from(cycle_ticks).unwrap_or(u32::MAX).max(1);
+    let remaining_ticks = total_ticks
+        .saturating_sub((world.tick() % cycle_ticks.max(1)) as u32)
+        .max(1);
+    let device_halt = if dev.disabled {
+        Some(ChannelHaltReason::Disabled)
+    } else if dev.requires_grid && (!dev.in_power_range || world.power_outage()) {
+        Some(ChannelHaltReason::Unpowered)
+    } else {
+        None
+    };
+    let mut frames: Vec<_> = quotas
+        .iter()
+        .map(|quota| {
+            let missing = world
+                .rebuilding_supply()
+                .get(&quota.item)
+                .copied()
+                .unwrap_or(0)
+                < u64::from(quota.amount);
+            let halt = device_halt.or(missing.then_some(ChannelHaltReason::MissingInputs));
+            ChannelProgressFrame {
+                recipe: quota.recipe,
+                remaining_ticks: if halt.is_some() {
+                    total_ticks
+                } else {
+                    remaining_ticks
+                },
+                total_ticks,
+                halt,
+                missing_inputs: if device_halt.is_none() && missing {
+                    vec![quota.item]
+                } else {
+                    Vec::new()
+                },
+            }
+        })
+        .collect();
+    frames.sort_by_key(|frame| frame.recipe.index());
+    frames
 }
 
 /// 单个 5×5 阵列虚拟设备的通道记忆项（按可转化输入原料归类）。

@@ -4,7 +4,9 @@ use std::collections::BTreeMap;
 
 use aic_data::{
     BuildingDef, BuildingId, BuildingMode, BuildingRole, CATALOG, ConduitFlow, FormationPolarity,
-    ItemId, ItemMatter, PortFlow, PortKind, RangeEffect, RecipeId, WarehouseRole,
+    ItemId, ItemMatter, PortFlow, PortKind, REBUILDING_SUPPLY_CYCLE_SECS,
+    REBUILDING_SUPPLY_ITEM_CAPACITY, REBUILDING_SUPPLY_QUOTAS, RangeEffect, RecipeId,
+    WarehouseRole,
 };
 
 use crate::SimError;
@@ -162,9 +164,11 @@ fn compile_device_behavior(
                 upload_interval_ticks: 0,
             }
         }
-        BuildingRole::Warehouse(WarehouseRole::RebuildingSupply) => {
-            DeviceBehavior::RebuildingSupplyPort
-        }
+        BuildingRole::RebuildingSupply => DeviceBehavior::RebuildingSupplyPort {
+            item_capacity: REBUILDING_SUPPLY_ITEM_CAPACITY,
+            cycle_ticks: u64::from(REBUILDING_SUPPLY_CYCLE_SECS) * TICKS_PER_SEC,
+            quotas: REBUILDING_SUPPLY_QUOTAS,
+        },
         BuildingRole::Warehouse(WarehouseRole::Core) => DeviceBehavior::ProtocolCore,
         BuildingRole::Infrastructure
         | BuildingRole::Extractor
@@ -307,6 +311,7 @@ fn recipes_for_device(kind: BuildingId, mode: BuildingMode) -> Vec<RecipeId> {
                 && !r.kind.is_extraction()
                 && !r.kind.is_formation()
                 && !r.kind.is_environment_maintenance()
+                && !r.kind.is_delivery()
         })
         .map(|r| r.id)
         .collect();

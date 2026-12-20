@@ -286,10 +286,23 @@ pub fn raw_device_status(
                 DeviceRunStatus::Idle
             }
         }
+        DeviceBehavior::RebuildingSupplyPort { quotas, .. } => {
+            if quotas.iter().any(|quota| {
+                world
+                    .rebuilding_supply()
+                    .get(&quota.item)
+                    .copied()
+                    .unwrap_or(0)
+                    >= u64::from(quota.amount)
+            }) {
+                DeviceRunStatus::Working
+            } else {
+                DeviceRunStatus::Idle
+            }
+        }
         DeviceBehavior::ProtocolCore
         | DeviceBehavior::WarehouseLoader
         | DeviceBehavior::ProtocolStash { .. }
-        | DeviceBehavior::RebuildingSupplyPort
         | DeviceBehavior::ConduitInlet { .. }
         | DeviceBehavior::ConduitOutlet { .. } => DeviceRunStatus::Working,
     }
@@ -436,6 +449,75 @@ mod tests {
             "动态配方启动时应立即覆盖旧配方"
         );
         assert_eq!(switched[0].halt, None, "动态配方切换后应零延迟进入运行态");
+    }
+
+    /// 重建供应端口投影共享仓库与三种交付配方，并分别报告缺料状态。
+    #[test]
+    fn rebuilding_supply_port_projects_shared_buffer_and_three_delivery_channels() {
+        use aic_data::REBUILDING_SUPPLY_QUOTAS;
+
+        let base = CATALOG.base(RegionId::Wuling, "city").unwrap();
+        let factory = BaseFactory {
+            buildings: vec![place(BuildingId::RebuildingSupplyPort, [4, 2])],
+            ..BaseFactory::default()
+        };
+        let compiled = region_compile(RegionId::Wuling, &[(base, &factory)]).unwrap();
+        let empty_world = SimWorld::new(
+            Arc::new(compiled),
+            SimOptions {
+                power_mode: PowerMode::Infinite,
+                stop_on_blackout: false,
+                ..SimOptions::default()
+            },
+        );
+        let empty_telemetry = SessionTelemetry::new(&empty_world);
+        assert_eq!(empty_telemetry.device_status(0), DeviceRunStatus::Idle);
+
+        let mut save = empty_world.capture_save(BTreeMap::from([("city".to_string(), factory)]));
+        save.runtime.as_mut().unwrap().rebuilding_supply = REBUILDING_SUPPLY_QUOTAS
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| *index != 0)
+            .map(|(_, quota)| (quota.item, u64::from(quota.amount)))
+            .collect();
+        let world = save
+            .into_world(SimOptions {
+                power_mode: PowerMode::Infinite,
+                stop_on_blackout: false,
+                ..SimOptions::default()
+            })
+            .unwrap();
+        let telemetry = SessionTelemetry::new(&world);
+        assert_eq!(telemetry.device_status(0), DeviceRunStatus::Working);
+        let detail = crate::session::projection::project_device_detail(
+            &world,
+            &telemetry,
+            RegionId::Wuling,
+            "city",
+            [4, 2],
+        )
+        .expect("应能投影重建供应端口运行详情");
+        let crate::session::protocol::DeviceRuntimeState::Device { inputs, .. } = detail.state
+        else {
+            panic!("重建供应端口应使用状态设备详情");
+        };
+        assert_eq!(inputs.len(), 2, "运行详情应直接投影共享仓库中的两种存料");
+        let channels = telemetry.device_channels(&world, 0);
+        assert_eq!(channels.len(), REBUILDING_SUPPLY_QUOTAS.len());
+        for quota in REBUILDING_SUPPLY_QUOTAS {
+            let channel = channels
+                .iter()
+                .find(|channel| channel.recipe == quota.recipe)
+                .unwrap_or_else(|| panic!("应暴露配方 {:?}", quota.recipe));
+            assert_eq!(channel.total_ticks, 20);
+            if quota.item == REBUILDING_SUPPLY_QUOTAS[0].item {
+                assert_eq!(channel.halt, Some(ChannelHaltReason::MissingInputs));
+                assert_eq!(channel.missing_inputs, vec![quota.item]);
+            } else {
+                assert_eq!(channel.halt, None);
+                assert!(channel.missing_inputs.is_empty());
+            }
+        }
     }
 
     /// 校验阵列区通道达到 100% 转化后仍保持稳定，不瞬间闪回。

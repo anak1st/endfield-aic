@@ -7,10 +7,10 @@ use super::*;
 fn connector_dual_channel_crossing_keeps_streams_isolated() {
     let base = CATALOG.base(RegionId::Wuling, "yinglongguan").unwrap();
 
-    // 纵向流（北→南）：源矿从 (10, 6) 取货口经 (10, 7)→(10, 8 桥接)→(10, 9) 送入 (9, 10) 重建供应端口；
+    // 纵向流（北→南）：辉铜能量块从 (10, 6) 取货口经 (10, 7)→(10, 8 桥接)→(10, 9) 送入 (9, 10) 重建供应端口；
     // 横向流（西→东）：赤铜矿从 (6, 8) 旋转取货口（东出）经 (9, 8)→(10, 8 桥接)→(11, 8) 送入 (12, 7) 存货口（西入）。
     let mut unloader_ns = place(BuildingId::WarehouseUnloader, [9, 6]);
-    unloader_ns.item = Some(ItemId::OriginiumOre); // 3×1，输出在 (10, 6) South
+    unloader_ns.item = Some(ItemId::CupriumBrightCube); // 3×1，输出在 (10, 6) South
 
     let mut unloader_ew = place(BuildingId::WarehouseUnloader, [8, 7]);
     unloader_ew.rot = 270; // 3×1 逆时针 90° -> 1×3，输出原 (1,0) S -> rot 270 -> (0,1) E，即 (8, 8) East
@@ -38,7 +38,10 @@ fn connector_dual_channel_crossing_keeps_streams_isolated() {
             path(Direction::West, Direction::East, vec![[9, 8]]),
             path(Direction::West, Direction::East, vec![[11, 8]]),
         ],
-        initial_warehouse: BTreeMap::from([(ItemId::OriginiumOre, 500), (ItemId::CupriumOre, 500)]),
+        initial_warehouse: BTreeMap::from([
+            (ItemId::CupriumBrightCube, 500),
+            (ItemId::CupriumOre, 500),
+        ]),
         ..BaseFactory::default()
     };
 
@@ -54,11 +57,11 @@ fn connector_dual_channel_crossing_keeps_streams_isolated() {
     )
     .expect("桥接交叉仿真应成功");
 
-    let ori = report.item_stat(ItemId::OriginiumOre).unwrap();
+    let cube = report.item_stat(ItemId::CupriumBrightCube).unwrap();
     let cup = report.item_stat(ItemId::CupriumOre).unwrap();
     assert!(
-        (ori.rebuilding_per_min - 30.0).abs() < 0.5 && ori.warehouse_in_per_min < 0.1,
-        "纵向源矿应全部进入重建供应端口，不应串入横向存货口：{ori:?}"
+        (cube.rebuilding_per_min - 30.0).abs() < 0.5 && cube.warehouse_in_per_min < 0.1,
+        "纵向辉铜能量块应全部进入重建供应端口，不应串入横向存货口：{cube:?}"
     );
     assert!(
         (cup.warehouse_in_per_min - 30.0).abs() < 0.5 && cup.rebuilding_per_min < 0.1,
@@ -72,12 +75,12 @@ fn damping_priority_shorter_converger_path_wins_over_longer_belt_path() {
     let base = CATALOG.base(RegionId::Wuling, "yinglongguan").unwrap();
 
     // 使用仓储模式协议储存箱作为中继（(10, 5), 3×3，南出口在 (10,7),(11,7),(12,7)）：
-    // - 入口 (11,5) 接取货口 (10,3) 经 (11,4) 以 30/min 匀速供给源矿；
+    // - 入口 (11,5) 接取货口 (10,3) 经 (11,4) 以 30/min 匀速供给辉铜能量块；
     // - 南左口 (10,7) 直连汇流器 (10,8) -> 重建供应端口 (9,9)（阻尼 = 1，直接到目标）；
     // - 南右口 (12,7) 接传送带 (12,8) -> 分流器 (12,9) -> 传送带 (12,10) -> 存货口 (11,11)（阻尼 = 3）。
-    // 因汇流路径阻尼 1 < 非汇流路径阻尼 3，30/min 源矿应 100% 优先走左路（重建供应端口），右路为 0。
+    // 因汇流路径阻尼 1 < 非汇流路径阻尼 3，30/min 辉铜能量块应 100% 优先走左路（重建供应端口），右路为 0。
     let mut unloader = place(BuildingId::WarehouseUnloader, [10, 7]);
-    unloader.item = Some(ItemId::OriginiumOre); // 输出 (11, 7) S
+    unloader.item = Some(ItemId::CupriumBrightCube); // 输出 (11, 7) S
 
     let mut stash = place(BuildingId::ProtocolStash, [10, 9]);
     stash.storage_mode = true; // 关闭无线上传，仅作多出口中继
@@ -98,7 +101,7 @@ fn damping_priority_shorter_converger_path_wins_over_longer_belt_path() {
             path(Direction::North, Direction::South, vec![[12, 12]]),
             path(Direction::North, Direction::South, vec![[12, 14]]),
         ],
-        initial_warehouse: BTreeMap::from([(ItemId::OriginiumOre, 500)]),
+        initial_warehouse: BTreeMap::from([(ItemId::CupriumBrightCube, 500)]),
         ..BaseFactory::default()
     };
 
@@ -114,10 +117,10 @@ fn damping_priority_shorter_converger_path_wins_over_longer_belt_path() {
     )
     .expect("阻尼优先级仿真应成功");
 
-    let ori = report.item_stat(ItemId::OriginiumOre).unwrap();
+    let cube = report.item_stat(ItemId::CupriumBrightCube).unwrap();
     assert!(
-        (ori.rebuilding_per_min - 30.0).abs() < 0.5 && ori.warehouse_in_per_min < 0.1,
-        "低阻尼汇流路径应独占 30/min 物料而不泄漏至高阻尼路径：{ori:?}"
+        (cube.rebuilding_per_min - 30.0).abs() < 0.5 && cube.warehouse_in_per_min < 0.1,
+        "低阻尼汇流路径应独占 30/min 物料而不泄漏至高阻尼路径：{cube:?}"
     );
 }
 
@@ -128,9 +131,9 @@ fn damping_priority_shorter_converger_path_wins_over_longer_belt_path() {
 fn protocol_stash_uploads_only_backlog_and_passes_through_when_disabled() {
     let base = CATALOG.base(RegionId::Wuling, "yinglongguan").unwrap();
 
-    // 场景 A：开启无线上传，但下游畅通直连重建供应端口 -> 物品直通离开，上传入仓应为 0。
+    // 场景 A：开启无线上传，但下游畅通直连重建供应端口 -> 任务物品直通离开，上传入仓应为 0。
     let mut unloader_a = place(BuildingId::WarehouseUnloader, [10, 4]);
-    unloader_a.item = Some(ItemId::OriginiumOre);
+    unloader_a.item = Some(ItemId::CupriumBrightCube);
     let layout_passthrough = BaseFactory {
         buildings: vec![
             unloader_a,
@@ -142,7 +145,7 @@ fn protocol_stash_uploads_only_backlog_and_passes_through_when_disabled() {
             path(Direction::North, Direction::South, vec![[11, 5]]),
             path(Direction::North, Direction::South, vec![[11, 9]]),
         ],
-        initial_warehouse: BTreeMap::from([(ItemId::OriginiumOre, 500)]),
+        initial_warehouse: BTreeMap::from([(ItemId::CupriumBrightCube, 500)]),
         ..BaseFactory::default()
     };
     let report_a = region_simulate(
@@ -156,10 +159,10 @@ fn protocol_stash_uploads_only_backlog_and_passes_through_when_disabled() {
         },
     )
     .unwrap();
-    let ori_a = report_a.item_stat(ItemId::OriginiumOre).unwrap();
+    let cube_a = report_a.item_stat(ItemId::CupriumBrightCube).unwrap();
     assert!(
-        (ori_a.rebuilding_per_min - 30.0).abs() < 0.5 && ori_a.warehouse_in_per_min < 0.1,
-        "下游畅通时协议储存箱应直通放行而不误上传：{ori_a:?}"
+        (cube_a.rebuilding_per_min - 30.0).abs() < 0.5 && cube_a.warehouse_in_per_min < 0.1,
+        "下游畅通时协议储存箱应直通放行而不误上传：{cube_a:?}"
     );
 
     // 场景 B：开启无线上传且无下游输出（全部积压在箱内）-> 每 10s 上传总仓，速率达 30/min。
@@ -194,7 +197,7 @@ fn protocol_stash_uploads_only_backlog_and_passes_through_when_disabled() {
 
     // 场景 C：手动关闭电源（disabled=true），依然正常进出传送带直通，且额定耗电为 0W。
     let mut unloader_c = place(BuildingId::WarehouseUnloader, [10, 4]);
-    unloader_c.item = Some(ItemId::OriginiumOre);
+    unloader_c.item = Some(ItemId::CupriumBrightCube);
     let mut disabled_stash = place(BuildingId::ProtocolStash, [10, 6]);
     disabled_stash.disabled = true;
     let layout_disabled = BaseFactory {
@@ -208,7 +211,7 @@ fn protocol_stash_uploads_only_backlog_and_passes_through_when_disabled() {
             path(Direction::North, Direction::South, vec![[11, 5]]),
             path(Direction::North, Direction::South, vec![[11, 9]]),
         ],
-        initial_warehouse: BTreeMap::from([(ItemId::OriginiumOre, 500)]),
+        initial_warehouse: BTreeMap::from([(ItemId::CupriumBrightCube, 500)]),
         ..BaseFactory::default()
     };
     let report_c = region_simulate(
@@ -223,10 +226,10 @@ fn protocol_stash_uploads_only_backlog_and_passes_through_when_disabled() {
     )
     .unwrap();
     assert_eq!(report_c.power_demand, 0, "关闭状态的协议储存箱应 0W 耗电");
-    let ori_c = report_c.item_stat(ItemId::OriginiumOre).unwrap();
+    let cube_c = report_c.item_stat(ItemId::CupriumBrightCube).unwrap();
     assert!(
-        (ori_c.rebuilding_per_min - 30.0).abs() < 0.5 && ori_c.warehouse_in_per_min < 0.1,
-        "关闭状态的协议储存箱仍应允许传送带正常进出直通：{ori_c:?}"
+        (cube_c.rebuilding_per_min - 30.0).abs() < 0.5 && cube_c.warehouse_in_per_min < 0.1,
+        "关闭状态的协议储存箱仍应允许传送带正常进出直通：{cube_c:?}"
     );
 }
 
@@ -376,6 +379,7 @@ fn conduit_transfer_does_not_drop_items_when_outlet_slots_full() {
             consecutive_blackout_ticks: 0,
             rng_state: 0,
             quotas: BTreeMap::new(),
+            rebuilding_supply: BTreeMap::new(),
             nodes: Vec::new(),
             devices: vec![
                 DeviceSnapshot {

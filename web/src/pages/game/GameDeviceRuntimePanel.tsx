@@ -53,7 +53,11 @@ function openItem(itemId: string): void {
 /** 判断设备是否有可展示的加工/发电通道。 */
 function hasChannelRole(role: BuildingRole): boolean {
   if (typeof role === 'string') {
-    return role === 'environment_emitter' || role === 'formation_emitter';
+    return (
+      role === 'environment_emitter' ||
+      role === 'formation_emitter' ||
+      role === 'rebuilding_supply'
+    );
   }
   return 'machine' in role || 'reactor' in role || 'thermal_generator' in role;
 }
@@ -79,6 +83,7 @@ function getBufferSlotCounts(building: ResolvedBuilding): {
   shared?: number;
 } {
   const role = building.def.role;
+  if (role === 'rebuilding_supply') return { input: 3 };
   if (typeof role !== 'object') return {};
   if ('machine' in role) {
     const layout = role.machine.slot_layouts.find(

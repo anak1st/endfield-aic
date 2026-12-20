@@ -7,7 +7,10 @@
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
 
-use aic_data::{BuildingId, CATALOG, ItemId, ItemMatter, PortKind};
+use aic_data::{
+    BuildingId, CATALOG, ItemId, ItemMatter, PortKind, REBUILDING_SUPPLY_ITEM_CAPACITY,
+    REBUILDING_SUPPLY_QUOTAS,
+};
 
 use crate::compiler::{
     ChannelKind, CompiledDevice, CompiledNode, DeviceBehavior, LogisticsNodeKind,
@@ -136,6 +139,7 @@ pub fn capture_world_snapshot(world: &SimWorld) -> (BTreeMap<ItemId, u64>, World
         consecutive_blackout_ticks: world.consecutive_blackout_ticks,
         rng_state: world.rng_state,
         quotas,
+        rebuilding_supply: world.rebuilding_supply.clone(),
         devices,
         nodes,
     };
@@ -147,8 +151,9 @@ pub fn capture_world_snapshot(world: &SimWorld) -> (BTreeMap<ItemId, u64>, World
 /// 恢复步骤：
 /// 1. 恢复世界时钟与电网断电状态（无限电力模式自动清除断电标记）；
 /// 2. 按物品标识恢复地区有限资源配额池，自动归并异常 `1/6` 余数并忽略非限额物品；
-/// 3. 按 `(zone, kind, pos)` 语义锚点恢复各设备缓存、配方通道、激活态与端口冷却，并逐项校验白名单与槽位容量；
-/// 4. 按 `(zone, channel, kind, start_pos, end_pos, cell_len)` 恢复各物流节点状态与在途格槽，剔除跨形态物品与溢出冷却。
+/// 3. 恢复全区共享的重建供应端口任务物品缓存，裁剪非法物品与溢出数量；
+/// 4. 按 `(zone, kind, pos)` 语义锚点恢复各设备缓存、配方通道、激活态与端口冷却，并逐项校验白名单与槽位容量；
+/// 5. 按 `(zone, channel, kind, start_pos, end_pos, cell_len)` 恢复各物流节点状态与在途格槽，剔除跨形态物品与溢出冷却。
 pub fn restore_world_snapshot(world: &mut SimWorld, snap: &WorldSnapshot) {
     // 1. 世界时钟、随机状态与电网状态
     world.tick = snap.tick;
@@ -187,10 +192,36 @@ pub fn restore_world_snapshot(world: &mut SimWorld, snap: &WorldSnapshot) {
         q.available = avail;
     }
 
-    // 3. 设备物理运行态按语义锚点匹配与清洗恢复
+    // 3. 重建供应共享仓库
+    world.rebuilding_supply.clear();
+    for (&item, &raw) in &snap.rebuilding_supply {
+        if raw == 0 {
+            continue;
+        }
+        if !REBUILDING_SUPPLY_QUOTAS
+            .iter()
+            .any(|quota| quota.item == item)
+        {
+            world.restore_warnings.push(format!(
+                "存档恢复：重建供应缓存包含不接收的物品「{}」x{raw}，已清理",
+                CATALOG.item(item).name
+            ));
+            continue;
+        }
+        let count = raw.min(u64::from(REBUILDING_SUPPLY_ITEM_CAPACITY));
+        if count < raw {
+            world.restore_warnings.push(format!(
+                "存档恢复：重建供应缓存「{}」数量 {raw} 超出独立缓存上限 {REBUILDING_SUPPLY_ITEM_CAPACITY}，已裁剪",
+                CATALOG.item(item).name
+            ));
+        }
+        world.rebuilding_supply.insert(item, count);
+    }
+
+    // 4. 设备物理运行态按语义锚点匹配与清洗恢复
     restore_devices(world, &snap.devices);
 
-    // 4. 物流节点与稀疏在途格槽按语义锚点匹配与清洗恢复
+    // 5. 物流节点与稀疏在途格槽按语义锚点匹配与清洗恢复
     restore_nodes(world, &snap.nodes);
 }
 
@@ -932,6 +963,65 @@ mod tests {
         );
     }
 
+    /// 全区共享的重建仓库随快照往返，并在读档时清理非法物品、裁剪溢出数量。
+    #[test]
+    fn shared_rebuilding_store_roundtrips_and_clamps_invalid_entries() {
+        let base = CATALOG.base(RegionId::Wuling, "city").unwrap();
+        let factory = BaseFactory {
+            buildings: vec![make_placement(BuildingId::RebuildingSupplyPort, [4, 2])],
+            ..BaseFactory::default()
+        };
+        let mut save = RegionSave::from_bases(RegionId::Wuling, &[(base, &factory)]);
+        let allowed = ItemId::CupkgLuminariteComponent;
+        let overflow = ItemId::CupriumBrightCube;
+        let rejected = ItemId::OriginiumOre;
+        save.runtime = Some(WorldSnapshot {
+            tick: 7,
+            rebuilding_supply: BTreeMap::from([
+                (allowed, 5),
+                (overflow, u64::from(REBUILDING_SUPPLY_ITEM_CAPACITY) + 7),
+                (rejected, 9),
+            ]),
+            ..WorldSnapshot::default()
+        });
+
+        let world = save
+            .into_world(SimOptions {
+                power_mode: PowerMode::Infinite,
+                ..SimOptions::default()
+            })
+            .expect("带共享重建缓存的存档应能恢复");
+        assert_eq!(world.rebuilding_supply().get(&allowed), Some(&5));
+        assert_eq!(
+            world.rebuilding_supply().get(&overflow),
+            Some(&u64::from(REBUILDING_SUPPLY_ITEM_CAPACITY))
+        );
+        assert_eq!(world.rebuilding_supply().get(&rejected), None);
+        assert!(
+            world
+                .restore_warnings
+                .iter()
+                .any(|warning| warning.contains("不接收的物品"))
+                && world
+                    .restore_warnings
+                    .iter()
+                    .any(|warning| warning.contains("超出独立缓存上限")),
+            "应分别报告非法物品与溢出数量：{:?}",
+            world.restore_warnings
+        );
+
+        let roundtrip = world.capture_save(BTreeMap::from([("city".to_string(), factory)]));
+        let snapshot = roundtrip.runtime.expect("运行态应随存档保存");
+        assert_eq!(
+            snapshot.rebuilding_supply,
+            BTreeMap::from([
+                (allowed, 5),
+                (overflow, u64::from(REBUILDING_SUPPLY_ITEM_CAPACITY)),
+            ]),
+            "共享重建缓存应完整写入下一份快照"
+        );
+    }
+
     /// 校验被手工篡改或布局变动后的脏存档能够鲁棒恢复：
     /// 裁剪溢出库存、清理跨形态非法物品与非法配方通道、保留其余合法运行态并产出清晰中文告警。
     #[test]
@@ -959,6 +1049,7 @@ mod tests {
             power_outage: false,
             consecutive_blackout_ticks: 0,
             rng_state: 0,
+            rebuilding_supply: BTreeMap::new(),
             quotas: BTreeMap::from([(
                 ItemId::OriginiumOre,
                 QuotaSnapshot {

@@ -362,6 +362,9 @@ fn validate_request(request: &PlanRequest) -> Result<(), PlanError> {
 fn build_processes(request: &PlanRequest) -> Result<BTreeMap<ProcessId, ProcessDef>, PlanError> {
     let mut processes: BTreeMap<ProcessId, ProcessDef> = BTreeMap::new();
     for recipe in CATALOG.recipes() {
+        if recipe.kind.is_delivery() {
+            continue;
+        }
         let def = ProcessDef::from_atomic(recipe);
         processes.insert(def.id.clone(), def);
     }
@@ -599,6 +602,7 @@ fn prune_allowed_atomic(
 ) -> BTreeSet<RecipeId> {
     let mut allowed: BTreeSet<RecipeId> = CATALOG
         .recipes()
+        .filter(|r| !r.kind.is_delivery())
         .filter(|r| !request.disabled_recipes.contains(&ProcessId::Atomic(r.id)))
         .filter(|r| is_recipe_allowed_in_region(r, region_def.supports_pipes))
         .map(|r| r.id)

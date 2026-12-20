@@ -40,6 +40,7 @@ fn tank_and_conduit_save_roundtrip_preserves_matter_and_conduit_cap() {
         consecutive_blackout_ticks: 0,
         rng_state: 0,
         quotas: BTreeMap::new(),
+        rebuilding_supply: BTreeMap::new(),
         nodes: Vec::new(),
         devices: vec![
             DeviceSnapshot {

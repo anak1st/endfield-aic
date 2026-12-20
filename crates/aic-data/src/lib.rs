@@ -24,6 +24,10 @@ pub mod regions;
 #[cfg(test)]
 mod tests;
 
+pub use buildings::rebuilding_supply::{
+    REBUILDING_SUPPLY_CYCLE_SECS, REBUILDING_SUPPLY_ITEM_CAPACITY, REBUILDING_SUPPLY_QUOTAS,
+    RebuildingSupplyQuota,
+};
 pub use buildings::{
     BuildingCategory, BuildingDef, BuildingId, BuildingMode, BuildingRange, BuildingRole,
     ConduitFlow, FormationPolarity, HeightRange, LocalRect, LogisticsKind, MachineSlotLayout,

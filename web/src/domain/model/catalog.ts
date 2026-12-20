@@ -81,7 +81,6 @@ export type WarehouseRole =
   | 'core'
   | 'unloader'
   | 'loader'
-  | 'rebuilding_supply'
   | 'bus_source'
   | 'bus_segment'
   | { stash: { slot_count: number; slot_cap: number; upload_interval_secs: number } }
@@ -91,6 +90,7 @@ export type BuildingRole =
   | 'infrastructure'
   | 'extractor'
   | 'virtual_formation'
+  | 'rebuilding_supply'
   | { logistics: { channel: PortKind; kind: LogisticsKind } }
   | {
       machine: {
@@ -209,6 +209,7 @@ export type RecipeKind =
   | { power_generation: { power_w: number } }
   | { environment_maintenance: { environment: EnvironmentKind } }
   | 'formation_maintenance'
+  | 'delivery'
   | 'disposal';
 
 /** 配方对周边环境的依赖描述。 */

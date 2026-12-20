@@ -146,6 +146,8 @@ pub enum RecipeKind {
     },
     /// 明晦炉的周期性维持消耗；其阵列区极性由炉体配置决定。
     FormationMaintenance,
+    /// 重建供应终端的固定周期任务物品交付消耗。
+    Delivery,
     /// 废料或废液销毁处理。
     Disposal,
 }
@@ -169,6 +171,11 @@ impl RecipeKind {
     /// 是否为明晦炉的阵列维持配方。
     pub const fn is_formation_maintenance(self) -> bool {
         matches!(self, Self::FormationMaintenance)
+    }
+
+    /// 是否为不产出物品、只按周期结算交付任务物品的配方。
+    pub const fn is_delivery(self) -> bool {
+        matches!(self, Self::Delivery)
     }
 
     /// 返回发电配方的额定发电功率（非发电配方为 0）。

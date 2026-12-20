@@ -532,6 +532,8 @@ pub struct SimWorld {
     pub(crate) rng_state: u64,
     /// 地区共享总仓库存（按 `ItemId::index()` 索引）。
     pub(crate) warehouse: Vec<u64>,
+    /// 全区所有重建供应端口共享的独立任务物品缓存（不参与地区总仓的出入仓与容量上限）。
+    pub(crate) rebuilding_supply: BTreeMap<ItemId, u64>,
     /// 各有限自然资源的 `1/6` 余数配额池（按 `ItemId::index()` 索引）。
     pub(crate) quotas: Vec<ResourceQuota>,
     /// 全局扁平物流格槽数组。
@@ -682,6 +684,7 @@ impl SimWorld {
             rng_state,
             warehouse_at_measure_start: warehouse.clone(),
             warehouse,
+            rebuilding_supply: BTreeMap::new(),
             quotas,
             cells,
             nodes,
@@ -756,6 +759,11 @@ impl SimWorld {
     /// 按 `ItemId::index()` 索引的共享总仓只读库存表。
     pub fn warehouse(&self) -> &[u64] {
         &self.warehouse
+    }
+
+    /// 全区重建供应端口共享的独立任务物品缓存。
+    pub fn rebuilding_supply(&self) -> &BTreeMap<ItemId, u64> {
+        &self.rebuilding_supply
     }
 
     /// 将共享总仓内指定物品数量设为 `count`，自动裁剪到容量上限。

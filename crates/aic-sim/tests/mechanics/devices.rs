@@ -278,6 +278,7 @@ fn blackout_termination_does_not_grant_resources_and_disabled_thermal_yields_zer
             consecutive_blackout_ticks: 0,
             rng_state: 0,
             quotas: BTreeMap::new(),
+            rebuilding_supply: BTreeMap::new(),
             nodes: Vec::new(),
             devices: vec![DeviceSnapshot {
                 zone: "yinglongguan".to_string(),
@@ -511,6 +512,7 @@ fn full_output_buffer_exact_ratio_machine_has_zero_false_blockage() {
             consecutive_blackout_ticks: 0,
             rng_state: 0,
             quotas: BTreeMap::new(),
+            rebuilding_supply: BTreeMap::new(),
             nodes: Vec::new(),
             devices: vec![DeviceSnapshot {
                 zone: "yinglongguan".to_string(),

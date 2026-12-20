@@ -73,7 +73,8 @@
 | `ThermalGenerator { slot_cap }` | — | 单燃料槽热能池 |
 | `EnvironmentEmitter` | 能力由气体环境能力表给出 | 气体散布机，提供气体环境作用 |
 | `FormationEmitter` | 能力由阵列来源能力表给出 | 明晦炉 / 分影明晦炉，产生 5×5 阵列区 |
-| `Warehouse(WarehouseRole)` | Core / Unloader / Loader / Stash / Tank / RebuildingSupply / BusSource / BusSegment | 总仓、存取口、缓冲箱罐、交付口、存取线组件 |
+| `Warehouse(WarehouseRole)` | Core / Unloader / Loader / Stash / Tank / BusSource / BusSegment | 总仓、存取口、缓冲箱罐、存取线组件 |
+| `RebuildingSupply` | 每种任务物品独立计数上限 `8000`；10s 周期配额 `5 / 5 / 10` | 重建供应终端，全区端口共享一套仓库与周期，只接收三种重建任务物品，不读写共享总仓 |
 | `Conduit { flow }` | `Inlet` / `Outlet` | 暗管端点，未配对时有边界供料或排放语义 |
 | `Extractor` | — | 矿产/流体/气体开采设备 |
 | `VirtualFormation` | — | 明/晦/衡阵列的虚拟设备占位，不是可放置的实体机器；实际占地由 5×5 阵列区决定 |
@@ -91,7 +92,7 @@
 | 字段 | 含义 |
 | :--- | :--- |
 | `id`、`name`、`introduced_in` | 标识、名称、版本记录 |
-| `kind: RecipeKind` | `Extraction` / `Crafting` / `Formation { phase }` / `PowerGeneration { power_w }` / `EnvironmentMaintenance { gas }` / `FormationMaintenance` / `Disposal` |
+| `kind: RecipeKind` | `Extraction` / `Crafting` / `Formation { phase }` / `PowerGeneration { power_w }` / `EnvironmentMaintenance { gas }` / `FormationMaintenance` / `Delivery` / `Disposal` |
 | `building_mode` | 运行模式；默认执行建筑从 `buildings.default` 读取（`RecipeDef::default_building()`） |
 | `buildings` | `RecipeBuildings { default, compatible }`；显式声明默认与兼容执行建筑 |
 | `duration_secs` | 单个加工周期（秒） |
@@ -101,13 +102,13 @@
 | `environment: Option<EnvironmentRequirement>` | 所需**气体环境**类别 `EnvironmentKind` 与每台占用单位数 `units` |
 | `formation: Option<FormationRequirement>` | 阵列配方的相位 `FormationPhase` 与每台虚拟阵列设备占用单位数 `units` |
 
-- 有产出的配方**整条只允许一个主要产物**：所有结果合计，`primary: true` 只能指向同一个物品；每个结果内部最多一条主产物。没有产出的发电/处理配方可以没有主产物。
+- 有产出的配方**整条只允许一个主要产物**：所有结果合计，`primary: true` 只能指向同一个物品；每个结果内部最多一条主产物。没有产出的发电、重建交付与处理配方可以没有主产物。
 - 每个产出结果 `weight` 为正整数，结果内 `outputs` 至少一项；随机配置按权重归一抽取。同一条结果可以含多种物品，但只能有一个主产物。
 - 规划按 `Σ weight × amount / Σ weight` 取单周期期望，仿真按权重掷骰。
 - 阵列配方按每格独立概率记录：转化的那个结果是目标物品 ×1（权重=层数转化百分比），未转化的结果是原物 ×1（权重=余下百分比）。例：明阵列 1 层为 `20% 明状息壤 / 80% 息壤`。仿真每 10 秒对每个可转化传送带格独立掷骰，不按固定配额选格。
 - 气体环境只引用 `EnvironmentKind`；具体由哪台气体散布设备提供统一查气体环境能力表，不在配方里硬编码。阵列使用独立的 `FormationRequirement` / `FormationPhase`，不进入 `environment` 字段。
 
-全量 207 条配方见 [../game/03-recipes.md](../game/03-recipes.md)。
+重建交付配方（`RecipeKind::Delivery`）只用于展示和重建供应端口的周期消耗，不参与规划器的原子工艺与原料求解。全量 210 条配方见 [../game/03-recipes.md](../game/03-recipes.md)。
 
 ---
 

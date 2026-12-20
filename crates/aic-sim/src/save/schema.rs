@@ -21,7 +21,7 @@ use crate::world::TICKS_PER_SEC;
 static ATOMIC_TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// 当前存档格式版本号。
-pub const SAVE_FORMAT_VERSION: u32 = 2;
+pub const SAVE_FORMAT_VERSION: u32 = 3;
 
 /// 辅助序列化判定：数值为 `0` 时省略以保持存档 JSON 紧凑。
 fn is_zero_u64(v: &u64) -> bool {
@@ -289,6 +289,9 @@ pub struct WorldSnapshot {
     /// 有限自然资源的 `1/6` 余数与可用配额池快照。
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub quotas: BTreeMap<ItemId, QuotaSnapshot>,
+    /// 全区重建供应端口共享的任务物品缓存；不进入地区共享总仓。
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub rebuilding_supply: BTreeMap<ItemId, u64>,
     /// 所有状态设备的物理运行态快照（仅记录非默认态设备以保持紧凑）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub devices: Vec<DeviceSnapshot>,

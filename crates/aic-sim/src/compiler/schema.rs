@@ -5,7 +5,8 @@
 use std::collections::BTreeMap;
 
 use aic_data::{
-    BuildingId, FormationPolarity, ItemId, ItemMatter, PortFlow, PortKind, RecipeId, RegionId,
+    BuildingId, FormationPolarity, ItemId, ItemMatter, PortFlow, PortKind, RebuildingSupplyQuota,
+    RecipeId, RegionId,
 };
 use serde::{Deserialize, Serialize};
 
@@ -222,8 +223,15 @@ pub enum DeviceBehavior {
         /// 无线上传结算周期（tick 数）。
         upload_interval_ticks: u64,
     },
-    /// 重建供应端口（接收终极产物并直接计入地区重建交付净产出）。
-    RebuildingSupplyPort,
+    /// 重建供应端口：只接收三种重建任务物品，入料进入全区共享的重建缓存并按固定周期结算。
+    RebuildingSupplyPort {
+        /// 每种任务物品各自的缓存上限。
+        item_capacity: u32,
+        /// 任务物品消耗结算周期（tick 数）。
+        cycle_ticks: u64,
+        /// 每个周期对三种任务物品的消耗配额。
+        quotas: &'static [RebuildingSupplyQuota],
+    },
     /// 暗管入口（配对时向对应出口直传；未配对且标记外排时销毁排放）。
     ConduitInlet {
         /// 是否作为外部排污/泄洪终点。

@@ -52,8 +52,8 @@ pub(crate) enum LedgerEvent {
     WarehouseOut { item: ItemId, count: u64 },
     /// 共享总仓满仓拒收了一件物品。
     WarehouseFullRejected { item: ItemId },
-    /// 重建供应端口收到了一件物品。
-    RebuildingDelivered { item: ItemId },
+    /// 重建供应端口在周期结算中消耗并交付了指定数量的任务物品。
+    RebuildingDelivered { item: ItemId, count: u64 },
     /// 设备本拍处于运行态。
     DeviceWorking { device: usize },
     /// 设备本拍处于输出阻塞态。
@@ -83,8 +83,8 @@ impl LedgerEvent {
             Self::WarehouseFullRejected { item } => {
                 metrics.warehouse_full_rejects[item.index()] += 1;
             }
-            Self::RebuildingDelivered { item } => {
-                metrics.rebuilding_delivered[item.index()] += 1;
+            Self::RebuildingDelivered { item, count } => {
+                metrics.rebuilding_delivered[item.index()] += count;
             }
             Self::DeviceWorking { device } => metrics.devices[device].working_ticks += 1,
             Self::DeviceBlocked { device } => metrics.devices[device].blocked_ticks += 1,
