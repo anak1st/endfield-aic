@@ -1,8 +1,7 @@
 /**
  * 游戏主舞台（`/`）：
  *
- * - 未加载存档时：呈现全屏游戏开始界面；
- * - 已加载存档时：挂载实时 2Hz 基地俯视画布、顶部 HUD、底部遥测与左侧快捷入口（仓库 / 报表 / 蓝图）；
+ * - 只承载已加载存档的实时基地舞台；未同步到会话时显示占位并回到独立首页；
  * - 单击画布任意对象（建筑 / 传送带段 / 高架管道段）展开右侧悬浮信息侧栏；
  *   同格存在多个可见对象时先弹出选择列表。
  */
@@ -16,11 +15,10 @@ import { TopDownViewport } from '@/engine/TopDownViewport';
 import { SelectionPickerDialog } from '@/features/canvas/SelectionPickerDialog';
 import { GameBottomHud } from '@/pages/game/GameBottomHud';
 import { GameDeviceSidebar } from '@/pages/game/GameDeviceSidebar';
-import { GameStartScreen } from '@/pages/game/GameStartScreen';
 import { GameTopHud } from '@/pages/game/GameTopHud';
 import { ProductionReportDialog } from '@/pages/game/ProductionReportDialog';
 import { WarehouseDialog } from '@/pages/game/WarehouseDialog';
-import { BLUEPRINTS_PATH } from '@/app/routes';
+import { BLUEPRINTS_PATH, HOME_PATH } from '@/app/routes';
 import { useGameStore } from '@/store/gameStore';
 import { useOverlayStore } from '@/store/overlayStore';
 import { cn } from '@/ui/cn';
@@ -45,6 +43,7 @@ export function GamePage() {
   const enterFromGame = useOverlayStore((s) => s.enterFromGame);
 
   const session = useGameStore((s) => s.session);
+  const sessionReady = useGameStore((s) => s.sessionReady);
   const layout = useGameStore((s) => s.layout);
   const topology = useGameStore((s) => s.topology);
   const layers = useGameStore((s) => s.layers);
@@ -75,6 +74,12 @@ export function GamePage() {
     const timer = window.setTimeout(clearNotice, 3000);
     return () => window.clearTimeout(timer);
   }, [notice, clearNotice]);
+
+  useEffect(() => {
+    if (sessionReady && !session) {
+      navigate(HOME_PATH, { replace: true });
+    }
+  }, [navigate, session, sessionReady]);
 
   // 切换存档、地区或基地后，旧的选中对象不再代表当前画布
   useEffect(() => {
@@ -236,7 +241,13 @@ export function GamePage() {
           />
         </>
       ) : (
-        <GameStartScreen />
+        <div className="flex h-full w-full flex-1 items-center justify-center bg-background">
+          {!sessionReady && (
+            <span className="font-mono text-2xs text-muted-foreground">
+              正在连接…
+            </span>
+          )}
+        </div>
       )}
 
       {/* 轻量通知与错误浮条 */}

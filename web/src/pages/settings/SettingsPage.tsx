@@ -23,7 +23,7 @@ import { ScrollArea } from '@/ui/ScrollArea';
 import { Z_LAYER } from '@/ui/layers';
 
 const RUNTIME_SPECS: KVEntry[] = [
-  { label: '游戏运行', value: '实时运行 · 切换页面不暂停' },
+  { label: '游戏运行', value: '离开游戏页面自动暂停 · 返回后恢复' },
   { label: '已收录地区', value: `${REGIONS.length} 个`, mono: true },
   { label: '设备种类', value: `${BUILDINGS.length} 种`, mono: true },
   { label: '物品种类', value: `${ITEMS.length} 种`, mono: true },

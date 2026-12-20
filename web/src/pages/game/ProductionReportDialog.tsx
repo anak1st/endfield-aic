@@ -6,7 +6,7 @@
  */
 
 import { Dialog } from 'radix-ui';
-import { ChartLine, RefreshCw, X } from 'lucide-react';
+import { ChartLine, RefreshCw, Star, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { ITEM_MAP, REGION_MAP } from '@/domain/catalog/data';
 import {
@@ -127,6 +127,8 @@ export function ProductionReportDialog({
 }: ProductionReportDialogProps) {
   const region = useGameStore((state) => state.viewRegion);
   const sessionId = useGameStore((state) => state.session?.session_id ?? null);
+  const favoriteItems = useGameStore((state) => state.favoriteItems);
+  const setFavoriteItem = useGameStore((state) => state.setFavoriteItem);
   const entityOpen = useEntityNavStore((state) => state.stack.length > 0);
   const [report, setReport] = useState<ProductionReport | null>(null);
   const [loading, setLoading] = useState(false);
@@ -181,19 +183,26 @@ export function ProductionReportDialog({
       ? report
       : null;
   const rangeDef = productionRangeDef(rangeKey);
+  const favoriteSet = useMemo(() => new Set(favoriteItems), [favoriteItems]);
   const filteredItems = useMemo(() => {
     if (!visibleReport) return [];
     const term = query.trim().toLowerCase();
-    return visibleReport.items.filter((row) => {
-      const item = ITEM_MAP.get(row.item);
-      if (category !== 'all' && item?.category !== category) return false;
-      if (!term) return true;
-      return (
-        (item?.name ?? '').toLowerCase().includes(term) ||
-        row.item.toLowerCase().includes(term)
+    return visibleReport.items
+      .filter((row) => {
+        const item = ITEM_MAP.get(row.item);
+        if (category !== 'all' && item?.category !== category) return false;
+        if (!term) return true;
+        return (
+          (item?.name ?? '').toLowerCase().includes(term) ||
+          row.item.toLowerCase().includes(term)
+        );
+      })
+      .sort(
+        (left, right) =>
+          Number(favoriteSet.has(right.item)) -
+          Number(favoriteSet.has(left.item)),
       );
-    });
-  }, [category, query, visibleReport]);
+  }, [category, favoriteSet, query, visibleReport]);
   const regionName =
     visibleReport?.region_name ??
     (region ? (REGION_MAP.get(region)?.name ?? region) : '');
@@ -339,6 +348,7 @@ export function ProductionReportDialog({
               <ScrollArea className="min-h-0 flex-1" orientation="both">
                 <table className="w-full min-w-[900px] table-fixed border-collapse">
                   <colgroup>
+                    <col className="w-[42px]" />
                     <col className="w-[220px]" />
                     <col />
                     <col className="w-[96px]" />
@@ -346,6 +356,9 @@ export function ProductionReportDialog({
                   </colgroup>
                   <thead className="sticky top-0 z-10 bg-card shadow-[inset_0_-1px_0_0_var(--border)]">
                     <tr>
+                      <th scope="col" className="h-9 px-0 text-center align-middle">
+                        <span className="sr-only">收藏</span>
+                      </th>
                       <th className="h-9 px-4 text-left align-middle text-3xs font-semibold tracking-wide text-muted-foreground">
                         物品
                       </th>
@@ -374,7 +387,7 @@ export function ProductionReportDialog({
                     {filteredItems.length === 0 ? (
                       <tr>
                         <td
-                          colSpan={4}
+                          colSpan={5}
                           className="h-40 text-center text-xs text-muted-foreground"
                         >
                           没有匹配的物品
@@ -384,11 +397,32 @@ export function ProductionReportDialog({
                       filteredItems.map((row) => {
                         const name = ITEM_MAP.get(row.item)?.name ?? row.item;
                         const series = productionSeriesFor(row, rangeKey);
+                        const favorite = favoriteSet.has(row.item);
                         return (
                           <tr
                             key={row.item}
                             className="h-[62px] border-b border-border/60 transition-colors hover:bg-accent/30"
                           >
+                            <td className="py-2 pl-3 pr-0">
+                              <button
+                                type="button"
+                                aria-pressed={favorite}
+                                aria-label={`${name}：${favorite ? '取消收藏' : '收藏'}`}
+                                title={favorite ? '取消收藏' : '收藏'}
+                                onClick={() =>
+                                  void setFavoriteItem(row.item, !favorite)
+                                }
+                                className="flex h-7 w-7 items-center justify-center rounded-[2px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+                              >
+                                <Star
+                                  className={cn(
+                                    'h-4 w-4',
+                                    favorite &&
+                                      'fill-amber-400 text-amber-500',
+                                  )}
+                                />
+                              </button>
+                            </td>
                             <td className="px-4 py-2">
                               <div className="flex min-w-0 items-center gap-2.5">
                                 <img

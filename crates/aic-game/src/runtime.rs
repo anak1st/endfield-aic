@@ -4,7 +4,7 @@
 //! HTTP、WebSocket、2Hz 时钟与自动存档通过同一队列进入它。读档、保存、删除与推进
 //! 因此只有一种顺序，失败也不会留下半更新的内存状态。
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -456,6 +456,8 @@ pub struct CapturedSessionState {
     pub regions: BTreeMap<RegionId, RegionSave>,
     /// 捕获时刻各地区的生产历史。
     pub histories: BTreeMap<RegionId, RegionHistory>,
+    /// 捕获时刻的收藏物品。
+    pub favorite_items: BTreeSet<ItemId>,
 }
 
 impl CapturedSessionState {
@@ -468,6 +470,7 @@ impl CapturedSessionState {
             active_zones: self.active_zones,
             regions: self.regions,
             histories: self.histories,
+            favorite_items: self.favorite_items,
             tick: self.tick,
         }
     }
@@ -527,6 +530,8 @@ struct ActiveSession {
     last_region: RegionId,
     /// 各地区独立运行态。
     regions: BTreeMap<RegionId, RegionRuntime>,
+    /// 当前存档收藏的物品。
+    favorite_items: BTreeSet<ItemId>,
 }
 
 impl ActiveSession {
@@ -611,6 +616,7 @@ impl ActiveSession {
             tick: self.unified_tick,
             world_secs: self.unified_tick / TICKS_PER_SEC,
             regions,
+            favorite_items: self.favorite_items.iter().copied().collect(),
         }
     }
 
@@ -633,6 +639,7 @@ impl ActiveSession {
             active_zones,
             regions,
             histories,
+            favorite_items: self.favorite_items.clone(),
         }
     }
 }
@@ -942,6 +949,7 @@ impl GameActor {
                 active_zones,
                 regions,
                 histories,
+                favorite_items: BTreeSet::new(),
                 tick: 0,
             };
             store
@@ -1238,6 +1246,24 @@ impl GameActor {
         Ok(active.layout_rev)
     }
 
+    /// 更新当前存档的物品收藏，返回按默认物品顺序排列的当前收藏列表。
+    fn set_favorite_item_inner(
+        &mut self,
+        item: ItemId,
+        favorite: bool,
+    ) -> Result<Vec<ItemId>, GameRuntimeError> {
+        let active = self
+            .active
+            .as_mut()
+            .ok_or_else(|| GameRuntimeError::InvalidInput("当前未加载游戏存档".to_string()))?;
+        if favorite {
+            active.favorite_items.insert(item);
+        } else {
+            active.favorite_items.remove(&item);
+        }
+        Ok(active.favorite_items.iter().copied().collect())
+    }
+
     /// 读取某地区总仓单物品上限。
     fn warehouse_cap_for(&self, region: RegionId) -> Result<u64, GameRuntimeError> {
         self.active
@@ -1392,6 +1418,20 @@ impl GameActor {
                     self.send_frame();
                 }
             }
+            ClientMessage::SetFavoriteItem {
+                req_id,
+                item,
+                favorite,
+            } => {
+                let layout_rev = self.active.as_ref().map_or(0, |active| active.layout_rev);
+                match self.set_favorite_item_inner(item, favorite) {
+                    Ok(items) => {
+                        self.send_ack(req_id, Ok(layout_rev));
+                        self.send_message(ServerMessage::FavoriteItems { items });
+                    }
+                    Err(err) => self.send_ack(req_id, Err(err.to_string())),
+                }
+            }
         }
     }
 
@@ -1516,6 +1556,7 @@ fn build_active_session(
         unified_tick: loaded.snapshot.tick,
         last_region,
         regions: compiled_regions,
+        favorite_items: loaded.favorite_items,
     })
 }
 

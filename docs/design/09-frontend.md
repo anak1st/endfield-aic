@@ -24,7 +24,9 @@
 
 | 路径 | 页面 |
 | :--- | :--- |
-| `/` | `GamePage`：无会话时是开始界面，有会话时是实时基地舞台 |
+| `/` | `GameStartScreen`：独立首页/开始界面，不随会话状态切换内容 |
+| `/game` | `GamePage`：已加载会话的实时基地舞台；无会话时回首页 |
+| `/menu` | `MainMenuPage`：ESC 主菜单独立页面，承载原有主菜单磁贴与存档/退出操作 |
 | `/saves` | `SavesPage`：多存档列表、时间线、重命名/保存/加载/删除 |
 | `/blueprints` | `BlueprintLibraryPage`：内置 + 用户蓝图筛选与摘要 |
 | `/blueprints/:source/:id` | `BlueprintPreviewPage`：单张蓝图 2D 只读预览、校验与来源信息 |
@@ -32,9 +34,11 @@
 | `/plan` | `PlanPage`：配方分析工作台（目标输入、四张表与依赖树） |
 | `/settings` | `SettingsPage`：画面帧率、蓝图数据恢复与数据概况 |
 
-`web/src/app/Shell.tsx` 是整个 SPA 的壳：无全局顶栏，承载 `Outlet`、全局 `EntityDialog`、`MainMenuOverlay`，负责全站键盘/Esc 规则与覆盖层层级。**Shell 挂载后会一直维持一条实时 WebSocket 连接并加载存档摘要**，切换功能页不重复握手；卸载时断开。
+`web/src/app/Shell.tsx` 是整个 SPA 的壳：无全局顶栏，承载 `Outlet` 与全局 `EntityDialog`，负责全站键盘/Esc 规则、覆盖层层级以及离开/返回游戏主舞台的自动暂停与恢复。主菜单已改为 `/menu` 路由页面，不再是常驻 Dialog 浮层。**Shell 挂载后会一直维持一条实时 WebSocket 连接并加载存档摘要**，切换功能页不重复握手；卸载时断开。
 
-页面返回用 React Router 导航；`usePageBack` 目前依据全局 `entryOrigin`（由菜单进入时设置）决定返回主舞台还是重新打开菜单，这是后续计划改为 `location.state` 的待收口处。
+页面返回用 React Router 导航；`usePageBack` 依据 `entryOrigin`（`home` / `menu` / `game`）与是否有活跃会话选择首页、主菜单或游戏，不存在的会话页返回首页。从首页调用 `enterFromHome()` 进入功能页并返回首页；从主菜单磁贴进入的页面返回 `/menu`；从游戏舞台左侧入口进入的页面返回 `/game`。
+
+离开 `/game`（进入 `/menu`、蓝图、图鉴、配方分析、设置、存档页等）时，`Shell` 在当前会话未暂停的情况下发送暂停并把该 `session_id` 记为「自动暂停」；回到 `/game` 后只恢复由它暂停的会话。若离开前本来就手动暂停，则回来后仍保持暂停。游戏主舞台上打开的仓库、报表、实体详情等 Dialog 不改路由，不触发暂停。`gameStore.sessionReady` 标记首次 `snapshot` 或 `idle` 是否到达：直接刷新 `/game` 时先显示连接占位，收到快照后显示游戏，收到 `idle` 后回 `/`，不会先闪出开始界面。
 
 ---
 
@@ -54,21 +58,22 @@
 
 | 仓库 | 职责 | 关键状态 |
 | :--- | :--- | :--- |
-| `gameStore.ts` | 实时会话骨架、帧标量、存档列表/详情与全部存档动作 | `session: SessionSnapshot?`、`viewRegion`、`viewZone`、`layout`、`topology`、`validation`、`tick/worldSecs/paused/speed`、`warehouse`、`saves`、`saveDetails`、`actionBusy`、`actionError`、`appExited` |
+| `gameStore.ts` | 实时会话骨架、帧标量、存档列表/详情与全部存档动作 | `session: SessionSnapshot?`、`sessionReady`、`viewRegion`、`viewZone`、`layout`、`topology`、`validation`、`tick/worldSecs/paused/speed`、`warehouse`、`favoriteItems`、`saves`、`saveDetails`、`actionBusy`、`actionError`、`appExited` |
 | `blueprintStore.ts` | 蓝图摘要列表、单图详情缓存、当前蓝图 2D 布局与拓扑 | `entries`、`detailCache`、`active*`、`layout/topology` |
 | `blueprintViewStore.ts` | 蓝图画布视图设置 | `layers`、`selection`、`traceEnabled`、`viewRotation`、`cameraCommand` |
 | `entityNavStore.ts` | 全局实体弹窗的历史栈 | `stack`、`push/back/close` |
 | `galleryStore.ts` | 图鉴筛选与选中项 | 类别/搜索/选中 |
 | `planStore.ts` | 规划请求与最近结果 | 目标/地区/参数/`PlanResult` |
-| `overlayStore.ts` | 主菜单开关与进入来源 | `menuOpen`、`entryOrigin` |
+| `overlayStore.ts` | 跨页面来源与返回目标判定 | `entryOrigin`（`home` / `menu` / `game`） |
 | `displayPrefsStore.ts` | 画面帧率等后端持久化设置 | `renderFps`、`loaded`、`saving`、`error` |
 
 ### gameStore 的权威状态
 
-- `session` 保存 `SessionSnapshot`：`session_id`、存档身份、`paused/speed/tick/world_secs`、全部地区静态布局与校验。
+- `session` 保存 `SessionSnapshot`：`session_id`、存档身份、`paused/speed/tick/world_secs`、全部地区静态布局与校验，以及当前存档的 `favorite_items`。`sessionReady` 在首次收到 `snapshot` 或 `idle` 后置真，用于区分刷新时的尚未同步与真正的空会话。
 - 每次 `frame` 消息先核对当前 `session_id` 与 `layout_rev`，不匹配的迟到帧直接丢弃；匹配时只把低频标量（`tick`、`worldSecs`、`paused`、`speed`、`power*`、`warehouse`、`inTransitCount`）写入 store；在途格槽/设备状态/阵列帧明细写入全局 `simFrameBuffer`，由 Pixi 渲染层按帧读取，防止每拍 React 重渲染。
 - `snapshot` 消息到来时清空旧帧缓冲并调用 `applySnapshot(snapshot, true)`：重置 `session`、`viewRegion` 为 `default_region`、`viewZone` 为该地区默认基地、重新计算布局/拓扑/校验并发送 `subscribe`。
-- `idle` 消息清空会话、视角、布局、仓库；`auto_saved` 在仍是同一存档时显示提示并刷新存档列表/详情，不更新任何版本号；`ack` 交给 `GameSessionTransport` 按 `req_id` 匹配调用方的 Promise。
+- `idle` 消息清空会话、视角、布局、仓库与收藏；`auto_saved` 在仍是同一存档时显示提示并刷新存档列表/详情，不更新任何版本号；`ack` 交给 `GameSessionTransport` 按 `req_id` 匹配调用方的 Promise。
+- 报表星标调用 `setFavoriteItem(item, favorite)`，经 WS 发送 `set_favorite_item`；服务端修改当前活跃会话并在回执后推送 `favorite_items { items }`，store 用该消息覆盖 `favoriteItems`。收藏属于当前存档并随每次快照写入顶层 `favorite_items`，读档/回档时按快照恢复，新存档初始为空。
 - 对于切档/旧会话回执，`saveCurrent` 会用响应 `session_id` 与当前 `session.session_id` 比对，不匹配就不回写。
 
 ---
@@ -88,12 +93,13 @@
 ### 1. 应用进入与游戏开始
 
 1. `Shell` 挂载 → `useGameStore.connect()` + `refreshSaves()`（GET `/api/saves`）。
-2. 无活跃会话时 `GamePage` 渲染 `GameStartScreen`：「继续游戏」始终占位，有最近有效存档时可点击，读取中或没有存档时置灰禁用并显示原因；「开始新游戏」打开 `NewGameDialog`。
+2. `/` 始终渲染独立的 `GameStartScreen`：「继续游戏」始终占位，有最近有效存档时可点击，读取中或没有存档时置灰禁用并显示原因；「开始新游戏」打开 `NewGameDialog`。即使服务端仍保留上一局的活跃会话，刷新 `/` 也不会自动跳进游戏；会话同步后首页上的活跃会话会自动暂停。
 3. `NewGameDialog` 收集存档名以及两个地区各自的开局方式（`blueprint` / `blank`），提交 `createAndOpenSave`：
    - POST `/api/saves`（`load: true`，同时带 `region_seeds`、`paused:false`）。
    - 后端建初始快照、加载会话并返回 `SessionSnapshot`。
-   - 前端 `applySnapshot` 设会话，WS 将收到 `snapshot`+`frame`；之后页面进入画布模式。
-4. 继续最近存档调用 `openSave(saveId)`：POST `/api/session/load { save_id }`，以返回的 `SessionSnapshot` 更新 store，随后 WS 推送。
+   - 前端 `applySnapshot` 设会话，WS 将收到 `snapshot`+`frame`；成功后导航到 `/game` 进入画布模式。
+4. 继续最近存档调用 `openSave(saveId)`：POST `/api/session/load { save_id }`，以返回的 `SessionSnapshot` 更新 store，成功后导航到 `/game`。
+5. 刷新 `/game` 时 `sessionReady=false` 先显示连接占位、不渲染开始界面；收到 `snapshot` 后进入游戏，若服务端返回 `idle` 则替换跳转 `/`。从 `/game` 离开到任何其他路由（包括 ESC 主菜单 `/menu`、蓝图、存档页等）会自动暂停；回 `/game` 只恢复由这次离开触发的暂停。手动暂停后离开再回来仍保持暂停，仓库/报表/物品等不改路由的浮层不会触发暂停。
 
 ### 2. 游戏主舞台
 
@@ -117,10 +123,11 @@
 
 ### 3. 生产报表 `ProductionReportDialog`
 
-- 全宽大表格不拆左右栏，一行对应一个物品；列从左到右固定为物品、历史曲线、现状、理论。表格行保持 `ItemId::ALL` 的默认目录顺序，列出当前查看地区有实际、理论或历史流量的物品；顶部用搜索框按中文名或 `snake_case` ID 筛选，用种类按钮按全部 / 自然资源 / 工业产物 / 可用道具 / 功能道具筛选，并用一组全局范围按钮统一切换整张表的 `60m / 24h / 7d`。
+- 全宽大表格不拆左右栏，一行对应一个物品；列从左到右固定为收藏星标、物品、历史曲线、现状、理论。每行第一个单元格是收藏按钮，点击即切换收藏（不弹确认）。收藏项排在表格最前，收藏项之间与其余物品都保持 `ItemId::ALL` 的默认目录顺序，不按数量排序。只列出当前查看地区有实际、理论或历史流量的物品；顶部用搜索框按中文名或 `snake_case` ID 筛选，用种类按钮按全部 / 自然资源 / 工业产物 / 可用道具 / 功能道具筛选，并用一组全局范围按钮统一切换整张表的 `60m / 24h / 7d`；不提供“只看收藏”筛选。
 - `GET /api/session/report?region=` 每秒轮询，切档、切地区或关闭面板时中止旧请求并核对 `session_id`/`region`，避免旧响应串入；加载、错误与空历史替换主体内容槽位，不改变弹窗高度。
 - 每行历史曲线来自同地区 `RegionHistory` 的 1 分钟 / 1 小时 / 12 小时桶并折算为每分钟件数；生产与消耗叠在同一数值坐标系中，从零线向上按本行峰值缩放。蓝色实心面积表示生产、黄色实心面积表示消耗；消耗高于生产时，差值区域和该段消耗折线改用橙色实心覆盖。三种填充各带细纹理，不使用渐变或数据点圆点；表格不写末点关系、副标题或图例。
 - 现状与理论两列只显示加粗的两行速率数字（上为深蓝的生产、下为深黄的消耗，单位件/分钟；消耗大于生产时该消耗数字改用深橙），不再画柱状条；现状取最近完整 1 分钟，理论取设备与供源的满载速率（未关闭设备的运行/最近配方、外部供源、资源配额和生效阵列）。
+- 收藏通过 WS `set_favorite_item` 修改当前活跃会话，服务端推送 `favorite_items` 更新界面；收藏字段随当前存档快照保存和恢复，回档会恢复该快照自己的收藏，不跨存档共享。
 - 历史采样与状态定义见 [06-session.md](./06-session.md#六历史采样与运行统计)，接口见 [08-server.md](./08-server.md#二路由表api-前缀)。
 
 ### 4. 存档页 `SavesPage`
@@ -152,7 +159,7 @@
 
 - `features/entity` 的 `EntityDialog` 依赖 `entityNavStore` 历史栈；能根据选中实体解析物品/配方/建筑/合成树视图。
 - `features/chain` 的 `ItemTreeView` 从成品向左展开合成树；遇到祖先环或自返料循环截断并标注；多配方节点可切换优先工艺。
-- `EntityDialog`、主菜单、仓库、删除确认等均基于 Radix，确保焦点圈、Esc 逐层关闭和无障碍标注。
+- 主菜单为独立路由页面；`EntityDialog`、仓库、报表、删除确认等浮层仍基于 Radix，确保焦点圈、Esc 逐层关闭和无障碍标注。
 
 ---
 

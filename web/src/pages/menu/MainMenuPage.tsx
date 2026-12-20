@@ -1,8 +1,8 @@
 /**
- * ESC 全屏主菜单：基于 Radix Dialog 实现焦点管理，工业机能磁贴框格布局。
+ * ESC 全屏主菜单独立页面：工业机能磁贴框格布局。
  *
- * 仅在游戏进行中呼出，五张主磁贴各具专属极简线框图形与大写英文编号点缀，
- * 底部对称提供刷新本地蓝图与返回开始界面；后端仿真持续运行。
+ * 由 `/menu` 路由承载，不再是游戏画布上的 Dialog 浮层；进入本页即离开游戏界面，
+ * 由 Shell 统一暂停并记录返回游戏时要恢复的运行状态。
  */
 
 import { Dialog } from 'radix-ui';
@@ -19,7 +19,7 @@ import {
   Settings,
 } from 'lucide-react';
 import { type CSSProperties, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Navigate, useNavigate } from 'react-router';
 import { buildingIconUrl, itemIconUrl } from '@/domain/view/catalogDisplay';
 import { BUILDING_MAP, ITEM_MAP } from '@/domain/catalog/data';
 import { ASSET_STAGE_STYLE } from '@/pages/gallery/AssetImage';
@@ -34,6 +34,7 @@ import {
   BLUEPRINTS_PATH,
   GALLERY_PATH,
   GAME_PATH,
+  HOME_PATH,
   PLAN_PATH,
   SAVES_PATH,
   SETTINGS_PATH,
@@ -58,12 +59,11 @@ function tileDelay(ms: number): CSSProperties {
   return { '--tile-delay': `${ms}ms` } as CSSProperties;
 }
 
-export function MainMenuOverlay() {
-  const open = useOverlayStore((s) => s.menuOpen);
-  const closeMenu = useOverlayStore((s) => s.closeMenu);
+export function MainMenuPage() {
   const enterFromMenu = useOverlayStore((s) => s.enterFromMenu);
 
   const session = useGameStore((s) => s.session);
+  const sessionReady = useGameStore((s) => s.sessionReady);
   const actionBusy = useGameStore((s) => s.actionBusy);
   const actionError = useGameStore((s) => s.actionError);
   const clearActionError = useGameStore((s) => s.clearActionError);
@@ -109,8 +109,7 @@ export function MainMenuOverlay() {
       const exited = await exitSession();
       if (exited) {
         setConfirmAction(null);
-        closeMenu();
-        navigate(GAME_PATH);
+        navigate(HOME_PATH);
       }
       return;
     }
@@ -118,28 +117,28 @@ export function MainMenuOverlay() {
     const ok = await quitApp();
     if (ok) {
       setConfirmAction(null);
-      closeMenu();
     }
   };
 
-  return (
-    <Dialog.Root
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) closeMenu();
-      }}
-    >
-      <Dialog.Portal>
-        <Dialog.Content
-          aria-describedby={undefined}
-          className={`fixed inset-0 ${Z_LAYER.MAIN_MENU} aic-menu-in flex flex-col bg-background/94 backdrop-blur-sm focus-visible:outline-none`}
-        >
-          <Dialog.Title className="sr-only">主菜单</Dialog.Title>
+  if (!sessionReady) {
+    return (
+      <div className="flex h-full w-full flex-1 items-center justify-center bg-background">
+        <span className="font-mono text-2xs text-muted-foreground">
+          正在连接…
+        </span>
+      </div>
+    );
+  }
+  if (!session) {
+    return <Navigate to={HOME_PATH} replace />;
+  }
 
+  return (
+        <div className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-background">
           <PageHeader
             backLabel="返回游戏"
             backTitle="返回游戏 (ESC)"
-            onBack={closeMenu}
+            onBack={() => navigate(GAME_PATH)}
             title="主菜单"
             subtitle="SYSTEM MENU"
             actions={
@@ -525,8 +524,6 @@ export function MainMenuOverlay() {
               </Dialog.Content>
             </Dialog.Portal>
           </Dialog.Root>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        </div>
   );
 }

@@ -85,10 +85,11 @@
 | `type` | 字段与含义 |
 | :--- | :--- |
 | `idle` | 当前无活跃会话 |
-| `snapshot` | 扁平展开的 `SessionSnapshot`：`session_id`、`save_id?`、`save_name`、`layout_rev`、`default_region`、`default_zone`、`paused`、`speed`、`tick`、`world_secs`、`regions: Map<RegionId, SessionRegionSnapshot>` |
+| `snapshot` | 扁平展开的 `SessionSnapshot`：`session_id`、`save_id?`、`save_name`、`layout_rev`、`default_region`、`default_zone`、`paused`、`speed`、`tick`、`world_secs`、`regions: Map<RegionId, SessionRegionSnapshot>`、`favorite_items: [ItemId]` |
 | `frame` | 扁平展开的 `SimFrame`（见下） |
 | `ack` | `{ req_id?, ok, error?, layout_rev? }`，响应带 `req_id` 的上行命令 |
 | `auto_saved` | `{ save_id, snapshot_id, tick }`，自动存档完成 |
+| `favorite_items` | `{ items: [ItemId] }`，当前存档收藏列表已更新（按默认物品顺序） |
 | `pong` | 心跳响应 |
 
 `SessionSnapshot.regions[*]` 含：`region`、`region_name`、`default_zone`、`ordered_zones`、`bases: Map<zone, BaseFactory>`、`validations: Vec<ValidationReport>`。它只发送静态布局，不包含运行态。
@@ -116,6 +117,7 @@
 | `playback` | `req_id?`、`paused?`、`speed?` | 设置全局暂停与倍率；回 `ack`（`layout_rev`），成功时补一帧 |
 | `step` | `req_id?`、`ticks?`（默认 1，`1..=1200`） | 同步步进；回 `ack`，成功时补一帧 |
 | `adjust_warehouse` | `req_id?`、`region?`、`item`、`set?`、`delta?` | `set` 与 `delta` 必须二选一；按地区上限夹取后修改共享总仓；回 `ack` 并补帧 |
+| `set_favorite_item` | `req_id?`、`item`、`favorite` | 修改当前活跃存档的收藏集合；回 `ack`（带 `layout_rev`）并广播 `favorite_items`；没有活跃会话时拒绝 |
 | `ping` | — | 回 `pong` |
 
 ### 单连接与所有权

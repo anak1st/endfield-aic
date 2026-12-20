@@ -1,22 +1,24 @@
 /**
- * 全局覆盖层状态：管理 ESC 全屏磁贴主菜单显隐与当前页面的入口来源。
- *
- * 从主菜单进入的功能页，点击返回或按 ESC 会回到主菜单；
- * 从游戏主舞台直接进入的页面（如右侧蓝图入口），返回则直接回到游戏。
+ * 跨页面导航来源：用于全屏功能页返回时，判断应回首页、ESC 菜单还是游戏主舞台。
  */
 
 import { create } from 'zustand';
-import type { RouteKey } from '@/app/routes';
+import {
+  GAME_PATH,
+  HOME_PATH,
+  MENU_PATH,
+  type RouteKey,
+} from '@/app/routes';
 
-export type PageEntryOrigin = 'menu' | 'game' | null;
+export type PageEntryOrigin = 'home' | 'menu' | 'game' | null;
 
-/** 判断当前路由按返回时是否应当回到 ESC 主菜单。 */
+/** 判断功能页是否来自 ESC 主菜单，或直接访问时按默认归属回到主菜单。 */
 export function shouldReturnToMenu(
   routeKey: RouteKey,
   entryOrigin: PageEntryOrigin,
 ): boolean {
   if (entryOrigin === 'menu') return true;
-  if (entryOrigin === 'game') return false;
+  if (entryOrigin === 'game' || entryOrigin === 'home') return false;
   // 直接访问 URL 时，主菜单专属页面默认回到主菜单
   return (
     routeKey === 'saves' ||
@@ -26,24 +28,28 @@ export function shouldReturnToMenu(
   );
 }
 
+/** 计算功能页的返回目标；有活跃会话时按进入来源与默认归属决定路径。 */
+export function pageReturnPath(
+  routeKey: RouteKey,
+  entryOrigin: PageEntryOrigin,
+  hasSession: boolean,
+): string {
+  if (!hasSession || entryOrigin === 'home') return HOME_PATH;
+  if (shouldReturnToMenu(routeKey, entryOrigin)) return MENU_PATH;
+  return GAME_PATH;
+}
+
 interface OverlayState {
-  /** ESC 全屏主菜单是否打开。 */
-  menuOpen: boolean;
-  /** 最近一次从主舞台/主菜单进入功能页的来源。 */
+  /** 最近一次进入全屏功能页的来源。 */
   entryOrigin: PageEntryOrigin;
-  openMenu: () => void;
-  closeMenu: () => void;
-  toggleMenu: () => void;
+  enterFromHome: () => void;
   enterFromMenu: () => void;
   enterFromGame: () => void;
 }
 
 export const useOverlayStore = create<OverlayState>((set) => ({
-  menuOpen: false,
   entryOrigin: null,
-  openMenu: () => set({ menuOpen: true }),
-  closeMenu: () => set({ menuOpen: false }),
-  toggleMenu: () => set((s) => ({ menuOpen: !s.menuOpen })),
-  enterFromMenu: () => set({ menuOpen: false, entryOrigin: 'menu' }),
-  enterFromGame: () => set({ menuOpen: false, entryOrigin: 'game' }),
+  enterFromHome: () => set({ entryOrigin: 'home' }),
+  enterFromMenu: () => set({ entryOrigin: 'menu' }),
+  enterFromGame: () => set({ entryOrigin: 'game' }),
 }));

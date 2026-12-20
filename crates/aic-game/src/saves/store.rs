@@ -7,13 +7,13 @@
 //! 快照文件一次原子替换写入；追加快照不修改槽位元信息，最新一份按快照自身时间取。
 //! 读取时严格解析整档，任一快照损坏都会使整个槽位不可用。
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::UNIX_EPOCH;
 
-use aic_data::{CATALOG, RegionId};
+use aic_data::{CATALOG, ItemId, RegionId};
 use aic_sim::{RegionSave, SAVE_FORMAT_VERSION, TICKS_PER_SEC, atomic_write_string};
 use serde::{Deserialize, Serialize};
 
@@ -37,6 +37,9 @@ struct SnapshotFile {
     regions: BTreeMap<RegionId, RegionSave>,
     /// 各地区独立的生产历史。
     histories: BTreeMap<RegionId, RegionHistory>,
+    /// 玩家在当前存档中收藏的物品。
+    #[serde(default)]
+    favorite_items: BTreeSet<ItemId>,
 }
 
 /// 面向 `<data_dir>/saves/` 的本地多存档读写器。
@@ -191,6 +194,7 @@ impl SaveStore {
             snapshot: target.meta,
             regions: target.regions,
             histories: target.histories,
+            favorite_items: target.favorite_items,
         })
     }
 
@@ -227,6 +231,7 @@ impl SaveStore {
             snapshot: snapshot.meta.clone(),
             regions: snapshot.regions.clone(),
             histories: snapshot.histories.clone(),
+            favorite_items: snapshot.favorite_items.clone(),
         };
 
         let tmp_dir = self.dir.join(format!(".{save_id}.tmp"));
@@ -286,6 +291,7 @@ impl SaveStore {
             snapshot: snapshot.meta.clone(),
             regions: snapshot.regions,
             histories: snapshot.histories,
+            favorite_items: snapshot.favorite_items,
         };
         if auto && self.prune_auto_snapshots(&dir).is_err() {
             tracing::warn!(%save_id, "自动存档裁剪失败");
@@ -470,6 +476,7 @@ impl SaveStore {
             meta,
             regions: draft.regions,
             histories: draft.histories,
+            favorite_items: draft.favorite_items,
         })
     }
 

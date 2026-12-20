@@ -7,9 +7,10 @@
  */
 
 import { AlertTriangle, Menu, Zap } from 'lucide-react';
+import { useNavigate } from 'react-router';
+import { MENU_PATH } from '@/app/routes';
 import { REGIONS } from '@/domain/catalog/data';
 import { useGameStore } from '@/store/gameStore';
-import { useOverlayStore } from '@/store/overlayStore';
 import { ControlGroup } from '@/ui/ControlGroup';
 import { Select, type SelectOption } from '@/ui/Select';
 import { cn } from '@/ui/cn';
@@ -22,7 +23,7 @@ interface GameTopHudProps {
 }
 
 export function GameTopHud({ sidebarOpen = false }: GameTopHudProps) {
-  const openMenu = useOverlayStore((s) => s.openMenu);
+  const navigate = useNavigate();
 
   const session = useGameStore((s) => s.session);
   const viewRegion = useGameStore((s) => s.viewRegion);
@@ -52,7 +53,7 @@ export function GameTopHud({ sidebarOpen = false }: GameTopHudProps) {
       <div className="pointer-events-auto flex min-w-0 items-center gap-2">
         <button
           type="button"
-          onClick={openMenu}
+          onClick={() => navigate(MENU_PATH)}
           title="打开主菜单 (ESC)"
           className="group relative flex h-7 shrink-0 items-center gap-2 rounded-[2px] border border-border bg-card/95 px-2.5 text-xs font-medium text-foreground shadow-sm backdrop-blur-xs transition-colors hover:border-foreground/60 hover:bg-card cursor-pointer"
         >

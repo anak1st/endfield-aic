@@ -18,8 +18,8 @@
 ```
 
 - 存档槽（`save_id`，`save_<unix_ms>_<进程内递增序号>`）只是归类与显示名容器；一份时间线记录是 `snapshots/` 下的单个 JSON 文件。
-- **一份快照就是一个文件**：`meta`（元信息与地区摘要）、`regions`（各地区 `RegionSave`）、`histories`（各地区 `RegionHistory`）都在同一个文档内。没有跨文件引用，不会出现“元信息已写入、地区文件只写了一半”的中间状态。
-- 文件内层结构是 `{ "meta": SnapshotMeta, "regions": {...}, "histories": {...} }`。
+- **一份快照就是一个文件**：`meta`（元信息与地区摘要）、`regions`（各地区 `RegionSave`）、`histories`（各地区 `RegionHistory`）、`favorite_items`（当前存档收藏的物品）都在同一个文档内。没有跨文件引用，不会出现“元信息已写入、地区文件只写了一半”的中间状态。
+- 文件内层结构是 `{ "meta": SnapshotMeta, "regions": {...}, "histories": {...}, "favorite_items": [...] }`。
 - `snapshot_id` 为 `<unix_ms>_<进程内递增序号>_<manual|auto>`；`label` 是玩家可见备注，与 ID 分开。
 - 前端的 `tick` / `world_secs` 属于每份快照，不放在槽位上；`created_at_ms` 是现实时间戳，两者无关。
 - 所有 JSON 经 `aic_sim::atomic_write_string` 写入：同目录隐藏临时文件 → `sync_all` → 原子重命名。
@@ -61,6 +61,7 @@
 
 - `regions` 映射的值是 `aic_sim::RegionSave`：地区、共享总仓库存、各基地工厂布局、可选 `WorldSnapshot` 运行态。正常保存时 `runtime` 是完整运行态。
 - `histories` 映射的值是 `aic_game::RegionHistory`：`buckets_1m`（60）、`buckets_1h`（24）、`buckets_12h`（14）、`pending_1h`、`pending_12h`、`ticks_since_sample`、`pending_1m_*`。每个 `HistoryBucket` 存 `end_tick` 与只含非零项的 `produced` / `consumed`。
+- `favorite_items` 是当前存档的 `BTreeSet<ItemId>`：通过生产报表行首星标即可收藏/取消，随每次快照写入；没有该字段的旧快照按空集合读取，回档到某份快照会恢复那份快照的收藏。
 - `HistoryTracker` 随保存保留半桶累计，任意拍存读档后分钟相位与历史不丢。详见 [../game/10-saved-state.md](../game/10-saved-state.md)。
 - 一份快照是整游的：全部地区各自完整的 `RegionSave` 与 `RegionHistory`。不含剪贴板、纯界面选择、相机或连接状态。
 
@@ -84,7 +85,7 @@
 1. 要求存档目录与 `save.json` 存在（已删存档不会复活目录），校验 `save.json` 版本。
 2. 构造完整快照文档，用一个 `atomic_write_string` 写入 `snapshots/<snapshot_id>.json`。**成功返回即提交成功**；不修改 `save.json`，没有第二段写入。
 3. 若 `kind=auto`，扫描所有快照，保留最新 `AUTO_SAVE_MAX_COUNT = 10` 份自动快照，删除更旧的自动快照；手动快照不受影响。裁剪失败只记录警告，不回滚已成功提交的快照。
-4. 返回 `LoadedSnapshot { slot, snapshot, regions, histories }`；其中的 `slot.updated_at_ms` 按最新快照时间调整，但磁盘上的 `save.json` 不变。
+4. 返回 `LoadedSnapshot { slot, snapshot, regions, histories, favorite_items }`；其中的 `slot.updated_at_ms` 按最新快照时间调整，但磁盘上的 `save.json` 不变。
 
 写盘期间状态所有者不推进 tick、不处理其他命令。不会发生“写完了才发现会话已经换了”的回写。
 
@@ -108,7 +109,7 @@
 
 - `list()`：扫描 `saves_dir` 的直接子目录，跳过非目录、`.` 开头或非法 ID 的目录。每个目录都完整解析并校验；单个槽位出错时仍列入 `GameSaveSummary { valid: false, error, latest: None, ... }`，不影响其他存档。按 `updated_at_ms` 倒序、`id` 升序。
 - `get_detail(save_id)`：返回槽位信息与全部快照元信息；不返回地区数据。
-- `load(save_id, snapshot_id?)`：未指定时取按时间排序的第一份；指定时取该 ID。返回 `LoadedSnapshot`，包含完整 `regions` 与 `histories`。
+- `load(save_id, snapshot_id?)`：未指定时取按时间排序的第一份；指定时取该 ID。返回 `LoadedSnapshot`，包含完整 `regions`、`histories` 与 `favorite_items`。
 - 扫描 `snapshots/` 时只接受 `<合法 snapshot_id>.json` 普通文件；其他非隐藏文件（包括旧版快照目录）会作为不支持格式报错。
 - **整档 fail-closed**：下列任一条件都使整个槽位不可用，不返回部分数据：
   - `save.json` 缺失、JSON 损坏、版本不是 4，或 `id` 与目录名不一致；

@@ -44,7 +44,7 @@ export class ErrorBoundary extends Component<
             <span>RUNTIME FAULT // 终端界面异常</span>
           </div>
           <p className="mt-3 text-xs text-muted-foreground">
-            界面出了点问题，游戏仍在后台继续运行。你可以尝试恢复，或者刷新页面重新载入。
+            界面出了点问题，服务端仍保留当前会话。你可以尝试恢复，或者刷新页面重新载入。
           </p>
           <pre className="mt-3 max-h-32 overflow-auto border border-border bg-muted/60 p-2.5 font-mono text-3xs text-foreground select-text">
             {error.message || '未知错误'}
@@ -56,9 +56,9 @@ export class ErrorBoundary extends Component<
             </Button>
             <Button
               variant="outline"
-              onClick={() => window.location.assign('/')}
+              onClick={() => window.location.assign('/game')}
             >
-              返回游戏主页
+              返回游戏
             </Button>
           </div>
         </div>

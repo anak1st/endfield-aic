@@ -297,6 +297,8 @@ pub struct SessionSnapshot {
     pub world_secs: u64,
     /// 全游戏全部地区的静态布局与校验信息（按地区独立隔离）。
     pub regions: BTreeMap<RegionId, SessionRegionSnapshot>,
+    /// 当前存档里收藏的物品。
+    pub favorite_items: Vec<ItemId>,
 }
 
 /// 服务端经 WebSocket 下行发送给客户端的有序消息。
@@ -331,6 +333,11 @@ pub enum ServerMessage {
         snapshot_id: String,
         /// 存档时刻的统一会话拍号。
         tick: u64,
+    },
+    /// 当前存档的收藏物品已更新。
+    FavoriteItems {
+        /// 按默认物品顺序排列的收藏物品。
+        items: Vec<ItemId>,
     },
     /// 心跳响应。
     Pong,
@@ -391,6 +398,16 @@ pub enum ClientMessage {
         /// 相对当前库存增减的数量。
         #[serde(default)]
         delta: Option<i64>,
+    },
+    /// 收藏或取消收藏一个物品。
+    SetFavoriteItem {
+        /// 可选请求标识。
+        #[serde(default)]
+        req_id: Option<String>,
+        /// 物品内部标识。
+        item: ItemId,
+        /// `true` 表示收藏，`false` 表示取消收藏。
+        favorite: bool,
     },
     /// 心跳保活探测。
     Ping,

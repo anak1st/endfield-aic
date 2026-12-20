@@ -5,8 +5,10 @@
 import { Suspense, lazy } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { GamePage } from '@/pages/game/GamePage';
+import { GameStartScreen } from '@/pages/game/GameStartScreen';
+import { MainMenuPage } from '@/pages/menu/MainMenuPage';
 import { Shell } from '@/app/Shell';
-import { GAME_PATH } from '@/app/routes';
+import { HOME_PATH } from '@/app/routes';
 
 const SavesPage = lazy(() =>
   import('@/pages/saves/SavesPage').then((m) => ({ default: m.SavesPage })),
@@ -48,7 +50,9 @@ export function App() {
     <Suspense fallback={<RouteLoadingFallback />}>
       <Routes>
         <Route element={<Shell />}>
-          <Route index element={<GamePage />} />
+          <Route index element={<GameStartScreen />} />
+          <Route path="game" element={<GamePage />} />
+          <Route path="menu" element={<MainMenuPage />} />
           <Route path="saves" element={<SavesPage />} />
           <Route path="blueprints" element={<BlueprintLibraryPage />} />
           <Route
@@ -58,7 +62,7 @@ export function App() {
           <Route path="gallery" element={<GalleryPage />} />
           <Route path="plan" element={<PlanPage />} />
           <Route path="settings" element={<SettingsPage />} />
-          <Route path="*" element={<Navigate to={GAME_PATH} replace />} />
+          <Route path="*" element={<Navigate to={HOME_PATH} replace />} />
         </Route>
       </Routes>
     </Suspense>

@@ -1,19 +1,24 @@
 /**
- * 应用壳层：无顶栏全屏容器、主菜单与实体弹窗宿主，以及统一键盘 / Esc 调度。
+ * 应用壳层：无顶栏全屏容器、实体弹窗宿主，以及统一键盘 / Esc 调度。
  */
 
 import { Power, RotateCcw } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { EntityDialog } from '@/features/entity/EntityDialog';
-import { MainMenuOverlay } from '@/app/MainMenuOverlay';
-import { BLUEPRINTS_PATH, GAME_PATH, resolveRouteKey } from '@/app/routes';
+import {
+  BLUEPRINTS_PATH,
+  GAME_PATH,
+  HOME_PATH,
+  MENU_PATH,
+  resolveRouteKey,
+} from '@/app/routes';
 import { useBlueprintStore } from '@/store/blueprintStore';
 import { useBlueprintViewStore } from '@/store/blueprintViewStore';
 import { useDisplayPrefs } from '@/store/displayPrefsStore';
 import { useEntityNavStore } from '@/store/entityNavStore';
 import { useGameStore } from '@/store/gameStore';
-import { shouldReturnToMenu, useOverlayStore } from '@/store/overlayStore';
+import { pageReturnPath, useOverlayStore } from '@/store/overlayStore';
 import { Button } from '@/ui/Button';
 import { TooltipProvider } from '@/ui/Tooltip';
 import { Z_LAYER } from '@/ui/layers';
@@ -60,10 +65,8 @@ export function Shell() {
   const popEntity = useEntityNavStore((s) => s.pop);
   const closeEntity = useEntityNavStore((s) => s.close);
 
-  const menuOpen = useOverlayStore((s) => s.menuOpen);
   const entryOrigin = useOverlayStore((s) => s.entryOrigin);
-  const openMenu = useOverlayStore((s) => s.openMenu);
-  const closeMenu = useOverlayStore((s) => s.closeMenu);
+  const autoPausedSession = useRef<string | null>(null);
 
   // 全站常驻实时会话连接与本地存档概览，切换存档/蓝图/图鉴页时不重复握手
   useEffect(() => {
@@ -82,20 +85,42 @@ export function Shell() {
     loadDisplayPrefs,
   ]);
 
-  // 退出游戏局后若 ESC 菜单仍开启，关闭主菜单并回到开始界面
-  useEffect(() => {
-    if (!gameSession && menuOpen) {
-      closeMenu();
-    }
-  }, [gameSession, menuOpen, closeMenu]);
-
-  // 路由变化时关闭弹窗；离开主舞台时关闭主菜单（回到主舞台时保留由返回逻辑设定的菜单态）
+  // 路由变化时关闭弹窗；离开主舞台时关闭仓库弹窗。
   useEffect(() => {
     closeEntity();
-    if (location.pathname !== GAME_PATH) {
-      closeMenu();
+    if (routeKey !== 'game') {
+      setWarehouseOpen(false);
     }
-  }, [location.pathname, closeEntity, closeMenu]);
+  }, [location.pathname, routeKey, closeEntity, setWarehouseOpen]);
+
+  // 离开游戏主舞台（菜单、蓝图等页面）自动暂停；回到主舞台时只恢复由本机制暂停的运行。
+  // 游戏主舞台上的仓库、报表、实体详情等浮层不改变路由，不会触发这里。
+  useEffect(() => {
+    if (appExited) return;
+    if (!gameSession) {
+      autoPausedSession.current = null;
+      return;
+    }
+    if (
+      autoPausedSession.current !== null &&
+      autoPausedSession.current !== gameSession.session_id
+    ) {
+      autoPausedSession.current = null;
+    }
+    if (routeKey !== 'game') {
+      if (!gamePaused) {
+        autoPausedSession.current = gameSession.session_id;
+        void setGamePlayback(true);
+      }
+      return;
+    }
+    if (autoPausedSession.current === gameSession.session_id) {
+      autoPausedSession.current = null;
+      if (gamePaused) {
+        void setGamePlayback(false);
+      }
+    }
+  }, [appExited, routeKey, gameSession, gamePaused, setGamePlayback]);
 
   // 页面级 Esc 返回、实体栈 Alt+← 与蓝图画布快捷键（Dialog / Popover 内部 Esc 由 Radix 优先消费）
   useEffect(() => {
@@ -112,8 +137,6 @@ export function Shell() {
         return;
       }
 
-      if (menuOpen) return;
-
       if (e.key === 'Escape') {
         e.preventDefault();
         if (routeKey === 'blueprint_detail') {
@@ -129,13 +152,12 @@ export function Shell() {
           if (warehouseOpen) {
             setWarehouseOpen(false);
           } else {
-            openMenu();
+            navigate(MENU_PATH);
           }
-        } else {
-          if (gameSession && shouldReturnToMenu(routeKey, entryOrigin)) {
-            openMenu();
-          }
-          navigate(GAME_PATH);
+        } else if (routeKey === 'menu') {
+          navigate(gameSession ? GAME_PATH : HOME_PATH);
+        } else if (routeKey !== 'home') {
+          navigate(pageReturnPath(routeKey, entryOrigin, Boolean(gameSession)));
         }
         return;
       }
@@ -173,9 +195,7 @@ export function Shell() {
     supportsPipes,
     overlayDepth,
     popEntity,
-    menuOpen,
     entryOrigin,
-    openMenu,
     navigate,
     selection,
     setSelection,
@@ -212,7 +232,7 @@ export function Shell() {
             className="mt-6"
             onClick={() => {
               relaunchApp();
-              navigate(GAME_PATH);
+              navigate(HOME_PATH);
             }}
           >
             <RotateCcw className="h-3.5 w-3.5" />
@@ -245,7 +265,6 @@ export function Shell() {
             </Button>
           </div>
         )}
-        <MainMenuOverlay />
         <EntityDialog />
       </div>
     </TooltipProvider>

@@ -2,7 +2,7 @@
 //! 覆盖单文件快照原子提交、最新按时间取、整档 fail-closed、单一时钟所有权、
 //! 119+1 拍历史相位跨档边界、同档加载最新幂等、连接身份校验、自动存档计时。
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -10,7 +10,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use aic_data::{CATALOG, ItemId, RegionId};
 use aic_game::{
     AUTO_SAVE_INTERVAL_SECS, AUTO_SAVE_MAX_COUNT, CreateSaveParams, GameRuntime, GameRuntimeError,
-    RegionHistory, SaveSeedMode, SaveSnapshotKind, SaveStore, SaveStoreError, SnapshotDraft,
+    RegionHistory, SaveSeedMode, SaveSnapshotKind, SaveStore, SaveStoreError, ServerMessage,
+    SnapshotDraft,
 };
 use aic_sim::RegionSave;
 use tokio::sync::{mpsc, oneshot};
@@ -55,6 +56,7 @@ fn blank_draft(kind: SaveSnapshotKind, tick: u64) -> SnapshotDraft {
         active_zones,
         regions,
         histories,
+        favorite_items: BTreeSet::new(),
         tick,
     }
 }
@@ -818,6 +820,115 @@ async fn ambiguous_warehouse_edit_is_rejected_without_mutation() {
         .copied()
         .unwrap_or(0);
     assert_eq!(after, before, "被拒绝的二义编辑不能改变总仓");
+
+    runtime.close_session().await.expect("关闭会话失败");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// 收藏物品随存档快照保存、恢复和回档，不随会话切换丢失，也不泄漏到旧快照。
+#[tokio::test]
+async fn favorite_items_follow_snapshots_and_restore_with_reload() {
+    let dir = temp_dir("favorite-items");
+    let runtime = GameRuntime::new(dir.join("saves"));
+    let created = runtime
+        .create_save(CreateSaveParams {
+            name: "收藏测试档".to_string(),
+            active_region: RegionId::ValleyIv,
+            default_seed: SaveSeedMode::Blank,
+            per_region_seed: BTreeMap::new(),
+            builtin_blueprints_dir: dir.join("blueprints/builtin"),
+            load: true,
+            paused: true,
+        })
+        .await
+        .expect("创建并加载存档失败");
+    assert!(
+        created
+            .session
+            .as_ref()
+            .expect("应立即返回会话")
+            .favorite_items
+            .is_empty()
+    );
+
+    let (out, mut rx) = mpsc::unbounded_channel();
+    let (kick, _kicked) = oneshot::channel();
+    let conn = runtime
+        .connect_ws(out, kick)
+        .await
+        .expect("注册测试连接失败");
+    while rx.try_recv().is_ok() {}
+
+    async fn wait_favorites(rx: &mut mpsc::UnboundedReceiver<ServerMessage>) -> Vec<ItemId> {
+        loop {
+            match rx.recv().await {
+                Some(ServerMessage::FavoriteItems { items }) => return items,
+                Some(_) => {}
+                None => panic!("收藏更新消息通道意外关闭"),
+            }
+        }
+    }
+
+    runtime.receive_ws_text(
+        conn,
+        serde_json::json!({
+            "type": "set_favorite_item",
+            "req_id": "fav-1",
+            "item": "water_clean",
+            "favorite": true,
+        })
+        .to_string(),
+    );
+    let favorites =
+        tokio::time::timeout(std::time::Duration::from_secs(2), wait_favorites(&mut rx))
+            .await
+            .expect("收藏更新应返回消息");
+    assert_eq!(favorites, vec![ItemId::WaterClean]);
+    assert_eq!(
+        runtime
+            .snapshot()
+            .await
+            .expect("应存在活跃会话")
+            .favorite_items,
+        vec![ItemId::WaterClean]
+    );
+
+    let saved = runtime
+        .save_active_session(Some("带收藏".to_string()))
+        .await
+        .expect("保存带收藏的会话失败");
+    let rolled_back = runtime
+        .load_save(
+            created.slot.id.clone(),
+            Some(created.snapshot.id.clone()),
+            true,
+        )
+        .await
+        .expect("回档到初始快照失败");
+    assert!(
+        rolled_back.favorite_items.is_empty(),
+        "回档到初始快照不应带入后来新增的收藏"
+    );
+    let restored = runtime
+        .load_save(created.slot.id.clone(), Some(saved.snapshot.id), true)
+        .await
+        .expect("加载带收藏的快照失败");
+    assert_eq!(restored.favorite_items, vec![ItemId::WaterClean]);
+
+    runtime.receive_ws_text(
+        conn,
+        serde_json::json!({
+            "type": "set_favorite_item",
+            "req_id": "fav-2",
+            "item": "water_clean",
+            "favorite": false,
+        })
+        .to_string(),
+    );
+    let cleared = tokio::time::timeout(std::time::Duration::from_secs(2), wait_favorites(&mut rx))
+        .await
+        .expect("取消收藏应返回消息");
+    assert!(cleared.is_empty());
 
     runtime.close_session().await.expect("关闭会话失败");
     let _ = fs::remove_dir_all(&dir);

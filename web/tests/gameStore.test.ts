@@ -29,6 +29,7 @@ function makeSnapshot(): SessionSnapshot {
     default_zone: 'hub',
     paused: false,
     speed: 1,
+    favorite_items: [],
     tick: 10,
     world_secs: 5,
     regions: {

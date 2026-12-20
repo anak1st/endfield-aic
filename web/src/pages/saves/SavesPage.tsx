@@ -26,7 +26,6 @@ import { resolveSaveListStatus } from '@/domain/game/saveList';
 import { GAME_PATH } from '@/app/routes';
 import { usePageBack } from '@/app/usePageBack';
 import { formatWorldClock, useGameStore } from '@/store/gameStore';
-import { useOverlayStore } from '@/store/overlayStore';
 import { Badge } from '@/ui/Badge';
 import { Button } from '@/ui/Button';
 import { PageHeader } from '@/ui/PageHeader';
@@ -53,7 +52,6 @@ type DeleteTarget =
 export function SavesPage() {
   const navigate = useNavigate();
   const { backLabel, onBack } = usePageBack();
-  const closeMenu = useOverlayStore((s) => s.closeMenu);
 
   const session = useGameStore((s) => s.session);
   const saves = useGameStore((s) => s.saves);
@@ -116,7 +114,6 @@ export function SavesPage() {
   const executeLoad = async (saveId: string, snapshotId?: string) => {
     const ok = await openSave(saveId, snapshotId);
     if (ok) {
-      closeMenu();
       navigate(GAME_PATH);
     }
   };

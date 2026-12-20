@@ -129,6 +129,8 @@ export interface GameState {
   // —— WebSocket 连接与实时会话骨架 ——
   wsStatus: WsConnectionStatus;
   session: SessionSnapshot | null;
+  /** 是否已完成本轮连接的首个会话同步（收到快照或空闲通知）。 */
+  sessionReady: boolean;
   viewRegion: string | null;
   viewZone: string | null;
   layout: ResolvedBaseLayout | null;
@@ -149,6 +151,8 @@ export interface GameState {
   powerOutage: boolean;
   warehouse: Record<string, number>;
   warehouseCap: number;
+  /** 当前存档收藏的物品 ID。 */
+  favoriteItems: string[];
   inTransitCount: number;
   notice: string | null;
 
@@ -208,6 +212,7 @@ export interface GameState {
     item: string,
     payload: { set?: number; delta?: number; region?: string },
   ) => Promise<void>;
+  setFavoriteItem: (item: string, favorite: boolean) => Promise<void>;
 
   // —— 画布控制 ——
   toggleLayer: (key: keyof LayerVisibility) => void;
@@ -308,6 +313,7 @@ export const useGameStore = create<GameState>((set, get) => {
       prev.viewRegion !== nextRegion;
     set((s) => ({
       session: snapshot,
+      sessionReady: true,
       viewRegion: nextRegion,
       viewZone: nextZone,
       layout,
@@ -319,6 +325,7 @@ export const useGameStore = create<GameState>((set, get) => {
       worldSecs: snapshot.world_secs,
       paused: snapshot.paused,
       speed: snapshot.speed,
+      favoriteItems: snapshot.favorite_items ?? [],
       layers: resetLayers
         ? defaultLayersFor(capabilities)
         : normalizeLayers({
@@ -368,6 +375,7 @@ export const useGameStore = create<GameState>((set, get) => {
   return {
     wsStatus: 'idle',
     session: null,
+    sessionReady: false,
     viewRegion: null,
     viewZone: null,
     layout: null,
@@ -385,6 +393,7 @@ export const useGameStore = create<GameState>((set, get) => {
     powerOutage: false,
     warehouse: {},
     warehouseCap: 0,
+    favoriteItems: [],
     inTransitCount: 0,
     notice: null,
 
@@ -837,6 +846,21 @@ export const useGameStore = create<GameState>((set, get) => {
       }
     },
 
+    setFavoriteItem: async (item, favorite) => {
+      try {
+        await transport.send({
+          type: 'set_favorite_item',
+          item,
+          favorite,
+        });
+      } catch (err) {
+        set({
+          actionError:
+            err instanceof Error ? err.message : '收藏操作失败',
+        });
+      }
+    },
+
     toggleLayer: (key) =>
       set((s) => ({ layers: toggleLayerVisibility(s.layers, key) })),
 
@@ -854,6 +878,7 @@ export const useGameStore = create<GameState>((set, get) => {
           inspectAckedSeq = 0;
           set({
             session: null,
+            sessionReady: true,
             viewRegion: null,
             viewZone: null,
             layout: null,
@@ -863,6 +888,7 @@ export const useGameStore = create<GameState>((set, get) => {
             inspection: { status: 'idle' },
             inTransitCount: 0,
             warehouse: {},
+            favoriteItems: [],
           });
           return;
         }
@@ -940,6 +966,10 @@ export const useGameStore = create<GameState>((set, get) => {
           if (get().saveDetails[msg.save_id]) {
             void get().loadSaveDetail(msg.save_id);
           }
+          return;
+        }
+        case 'favorite_items': {
+          set({ favoriteItems: msg.items });
           return;
         }
         case 'pong':

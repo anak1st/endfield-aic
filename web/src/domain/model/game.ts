@@ -311,6 +311,8 @@ export interface SessionSnapshot {
   tick: number;
   world_secs: number;
   regions: Record<string, SessionRegionSnapshot>;
+  /** 当前存档收藏的物品。 */
+  favorite_items: string[];
 }
 
 /** 服务端经 WebSocket 下行发送的有序事件消息。 */
@@ -331,6 +333,7 @@ export type ServerMessage =
       snapshot_id: string;
       tick: number;
     }
+  | { type: 'favorite_items'; items: string[] }
   | { type: 'pong' };
 
 /** 客户端经 WebSocket 上行发送的局内订阅与操作命令。 */
@@ -360,5 +363,11 @@ export type ClientMessage =
       item: string;
       set?: number;
       delta?: number;
+    }
+  | {
+      type: 'set_favorite_item';
+      req_id?: string;
+      item: string;
+      favorite: boolean;
     }
   | { type: 'ping' };

@@ -1,5 +1,5 @@
 /**
- * 游戏开始界面（未加载活跃存档时于 `/` 全屏呈现）：
+ * 开始界面（首页 `/` 的独立路由页面）：
  *
  * 标题独占上方留白区块，下方左侧为严格等距对齐的主菜单操作列
  * （继续游戏、开始新游戏、存档管理、四项工具入口与结束游戏），右侧衬以克制的抽象几何图形。
@@ -28,6 +28,7 @@ import {
 import { StartScreenArtwork } from '@/pages/game/StartScreenArtwork';
 import {
   BLUEPRINTS_PATH,
+  GAME_PATH,
   GALLERY_PATH,
   PLAN_PATH,
   SAVES_PATH,
@@ -57,7 +58,7 @@ function formatSavedTime(ms: number): string {
 
 export function GameStartScreen() {
   const navigate = useNavigate();
-  const enterFromGame = useOverlayStore((s) => s.enterFromGame);
+  const enterFromHome = useOverlayStore((s) => s.enterFromHome);
 
   const saves = useGameStore((s) => s.saves);
   const savesLoading = useGameStore((s) => s.savesLoading);
@@ -92,12 +93,12 @@ export function GameStartScreen() {
           : '存档文件已损坏，无法继续';
 
   const go = (path: string) => {
-    enterFromGame();
+    enterFromHome();
     navigate(path);
   };
 
-  const handleCreateGame = (draft: NewGameDraft) => {
-    void createAndOpenSave({
+  const handleCreateGame = async (draft: NewGameDraft) => {
+    const ok = await createAndOpenSave({
       name:
         draft.name.trim() ||
         (draft.valleySeed === 'blueprint' ? '四号谷地开局' : '空白开局'),
@@ -110,6 +111,12 @@ export function GameStartScreen() {
       load: true,
       paused: false,
     });
+    if (ok) navigate(GAME_PATH);
+  };
+
+  const handleContinue = async (saveId: string) => {
+    const ok = await openSave(saveId);
+    if (ok) navigate(GAME_PATH);
   };
 
   const openNewGameDialog = () => {
@@ -195,7 +202,7 @@ export function GameStartScreen() {
                 type="button"
                 disabled={!latestSave || actionBusy}
                 onClick={() => {
-                  if (latestSave) void openSave(latestSave.id);
+                  if (latestSave) void handleContinue(latestSave.id);
                 }}
                 className={cn(
                   'group relative flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors',

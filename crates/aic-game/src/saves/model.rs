@@ -2,10 +2,10 @@
 //!
 //! 存档槽是归类，槽位下每个时间点目录才是一份完整存档（保存点）。
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use aic_data::RegionId;
+use aic_data::{ItemId, RegionId};
 use aic_sim::RegionSave;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -108,6 +108,8 @@ pub struct SnapshotDraft {
     pub regions: BTreeMap<RegionId, RegionSave>,
     /// 各地区多级生产历史。
     pub histories: BTreeMap<RegionId, RegionHistory>,
+    /// 玩家在当前存档中收藏的物品，随快照恢复。
+    pub favorite_items: BTreeSet<ItemId>,
     /// 捕获时刻的世界拍号。
     pub tick: u64,
 }
@@ -123,6 +125,8 @@ pub struct LoadedSnapshot {
     pub regions: BTreeMap<RegionId, RegionSave>,
     /// 各地区独立多级生产历史统计。
     pub histories: BTreeMap<RegionId, RegionHistory>,
+    /// 玩家在当前存档中收藏的物品。
+    pub favorite_items: BTreeSet<ItemId>,
 }
 
 /// 存档列表条目摘要（单个损坏存档整体标记 `valid = false`，不影响列表展示其他独立存档）。

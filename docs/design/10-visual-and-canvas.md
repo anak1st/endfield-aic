@@ -44,7 +44,7 @@
 
 ### 4. 蓝图与游戏舞台共用组件
 
-`TopDownViewport` 同时用于 `/blueprints/:source/:id`（静态只读，`liveSim=false`）与 `/` 游戏主舞台（`liveSim=true`）。蓝图预览用 `resolveBaseLayout` 从蓝图 `preview_factory` 展开；实时舞台用会话下发的 `SessionRegionSnapshot.bases` 展开。同一建筑模型在两处保持相同尺寸、端口与视觉，实时状态只多出运行时叠层。
+`TopDownViewport` 同时用于 `/blueprints/:source/:id`（静态只读，`liveSim=false`）与 `/game` 游戏主舞台（`liveSim=true`）。蓝图预览用 `resolveBaseLayout` 从蓝图 `preview_factory` 展开；实时舞台用会话下发的 `SessionRegionSnapshot.bases` 展开。同一建筑模型在两处保持相同尺寸、端口与视觉，实时状态只多出运行时叠层。
 
 ---
 
@@ -52,7 +52,7 @@
 
 见 [09-frontend.md](./09-frontend.md)。所有页面覆盖在同一壳层中，**没有全局顶栏**：离开页面的返回按钮与主舞台左上角 `ESC 菜单` 在同一位置；蓝图库/图鉴/蓝图预览等右侧栏未选实体时显示统计概览。
 
-`AssetZoomOverlay` 用于图鉴大图对照；`MainMenuOverlay` 是 Esc 呼出的全屏磁贴菜单；`EntityDialog` 为全局实体弹窗；`WarehouseDialog` 为局内仓库弹窗。它们不改变路由。
+`AssetZoomOverlay` 用于图鉴大图对照；ESC 主菜单是独立路由 `/menu` 的磁贴页面，不是浮层；`EntityDialog` 为全局实体弹窗；`WarehouseDialog`、`ProductionReportDialog` 等为局内弹窗，不改变路由，也不触发自动暂停。
 
 ---
 
@@ -63,8 +63,7 @@
 ```text
 画布 HUD
 < 局部下拉/浮层
-< 局内大弹窗（仓库等）
-< 全屏主菜单
+< 局内大弹窗（仓库、报表等）
 < 全局实体弹窗
 < 弹窗内子菜单
 < 大图灯箱
@@ -83,11 +82,11 @@
 | :--- | :--- | :--- |
 | 打开了局部下拉或大图灯箱 | 关闭该弹层 | 由 Radix/组件处理 |
 | 打开了全局实体弹窗 | `entityNavStore.pop()` 回上一层；栈空时关闭 | `Alt+←` 同 pop |
-| 打开全屏主菜单 | 关闭主菜单，回主舞台 | — |
+| 处于 ESC 主菜单页 `/menu` | 回 `/game`（没有活跃会话时回首页） | — |
 | 主舞台打开了仓库弹窗 | 先关仓库 | — |
 | 蓝图预览页画布有选中项 | 先取消选中，再按一次返回蓝图库 | 仅在预览页：`F` 适配视野、`P` 切换管道专注（有管道时）、`Q`/`E` 旋转视图 ±90° |
-| 其他全屏功能页 | 退回主舞台；从主菜单进入时重新打开菜单 | — |
-| 干净的主舞台 | 打开主菜单 | — |
+| 其他全屏功能页 | 按进入来源回首页、`/menu` 或 `/game` | — |
+| 干净的主舞台 | 导航到独立主菜单页 `/menu`，游戏自动暂停 | — |
 
 局内目前的画布操作只有观察/切基地/图层/相机等，未实现 Phase 2+ 的建造快捷键；`R` 视图旋转等预览快捷键不应与未来的物体旋转键混淆。键盘处理统一在 `Shell.tsx`，页面组件不各自注册重复 Esc。
 
