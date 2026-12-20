@@ -257,7 +257,7 @@ export function WarehouseDialog() {
                                 setEditingItem(null);
                               }
                             }}
-                            className="h-7 w-24 rounded-[2px] border border-foreground/50 bg-background px-2 text-right font-mono text-sm text-foreground focus:outline-none"
+                            className="h-7 w-24 rounded-[2px] border border-foreground/50 bg-background px-2 text-left font-mono text-sm text-foreground focus:outline-none"
                           />
                         ) : (
                           <button
@@ -269,7 +269,7 @@ export function WarehouseDialog() {
                             disabled={warehouseBusy}
                             title="点击输入精确数量"
                             className={cn(
-                              'flex h-7 w-24 items-center justify-end rounded-[2px] border border-transparent px-2 text-right font-mono text-sm transition-colors hover:border-border hover:bg-muted/70 cursor-pointer',
+                              'flex h-7 w-24 items-center justify-start rounded-[2px] border border-transparent px-2 text-left font-mono text-sm transition-colors hover:border-border hover:bg-muted/70 cursor-pointer',
                               'disabled:cursor-not-allowed disabled:opacity-50',
                               count > 0
                                 ? 'font-semibold text-foreground'

@@ -132,7 +132,7 @@ export function PlanSidebar({ plan, onRegionChanged }: PlanSidebarProps) {
                       setTargetRate(idx, nextRate);
                     }}
                     aria-label="目标每分钟速率"
-                    className="font-mono h-6 w-14 rounded-[2px] border border-border bg-background/60 px-1.5 text-right text-xs text-foreground outline-none focus:border-foreground/50 focus:bg-card"
+                    className="font-mono h-6 w-14 rounded-[2px] border border-border bg-background/60 px-1.5 text-left text-xs text-foreground outline-none focus:border-foreground/50 focus:bg-card"
                   />
                   <span className="font-mono text-3xs text-muted-foreground">
                     /m

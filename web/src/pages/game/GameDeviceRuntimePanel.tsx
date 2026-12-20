@@ -6,9 +6,19 @@
  */
 
 import { Boxes, CircleSlash, TriangleAlert } from 'lucide-react';
-import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { ITEM_MAP, RECIPE_INDEX } from '@/domain/catalog/data';
-import { outputSlotLabel } from '@/domain/view/deviceConfig';
+import {
+  outputSlotLabel,
+  parseOptionalNumberInput,
+} from '@/domain/view/deviceConfig';
 import type { ResolvedBuilding } from '@/domain/layout/geometry';
 import {
   SIM_TICKS_PER_SEC,
@@ -165,7 +175,8 @@ type ConfigField =
       kind: 'number';
       key: string;
       label: string;
-      value: string;
+      /** `undefined` 表示该功能未启用。 */
+      value: number | undefined;
       placeholder?: string;
       suffix?: string;
     };
@@ -292,9 +303,9 @@ function buildConfigFields(building: ResolvedBuilding): ConfigField[] {
     fields.push({
       kind: 'number',
       key: 'rate',
-      label: '限流速率',
-      value: placement.rate !== undefined ? String(placement.rate) : '',
-      placeholder: '未设置',
+      label: '限速通行',
+      value: placement.rate,
+      placeholder: '未启用',
       suffix: '/min',
     });
   }
@@ -303,8 +314,9 @@ function buildConfigFields(building: ResolvedBuilding): ConfigField[] {
       kind: 'number',
       key: 'limit',
       label: '定量通行',
-      value: placement.limit !== undefined ? String(placement.limit) : '',
-      placeholder: '未设置',
+      value: placement.limit,
+      placeholder: '未启用',
+      suffix: '件',
     });
   }
   if (placement.source !== undefined || isConduitOutletRole(role)) {
@@ -357,55 +369,89 @@ function buildConfigFields(building: ResolvedBuilding): ConfigField[] {
 /** 选项不超过这个数量时使用分段按钮组，避免下拉框在少量选项时显得笨重。 */
 const MAX_OPTIONS_FOR_BUTTON_GROUP = 3;
 
-/** 单行配置控件：标签在左，右侧是只读的分段按钮组/下拉框/开关/数值框。 */
+/** 配置行共用两列网格，让下拉框、分段按钮与数值输入的控件区宽度一致。 */
+const CONFIG_ROW_CLASS =
+  'grid min-h-6 grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-2';
+const CONFIG_LABEL_CLASS =
+  'min-w-0 truncate text-3xs leading-none text-muted-foreground';
+
+/** 可清空的数值配置输入：空输入在控件状态中就是 `undefined`。 */
+function OptionalNumberConfigInput({
+  value,
+  placeholder,
+  suffix,
+  label,
+}: {
+  value: number | undefined;
+  placeholder?: string;
+  suffix?: string;
+  label: string;
+}) {
+  const [draft, setDraft] = useState<number | undefined>(value);
+
+  useEffect(() => {
+    setDraft(value);
+  }, [value]);
+
+  return (
+    <span className="relative block min-w-0">
+      <input
+        type="number"
+        aria-label={label}
+        value={draft ?? ''}
+        placeholder={placeholder}
+        onChange={(event) => {
+          setDraft(parseOptionalNumberInput(event.currentTarget.value));
+        }}
+        className="h-6 w-full rounded-[2px] border border-border bg-card py-0 pr-9 pl-2 text-left font-mono text-3xs text-foreground [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+      />
+      {suffix && (
+        <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-3xs text-muted-foreground">
+          {suffix}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** 单行配置控件：标签在左，右侧是只读的分段按钮组/下拉框/开关或可编辑数值框。 */
 function ConfigFieldRow({ field }: { field: ConfigField }) {
   if (field.kind === 'switch') {
     return (
-      <div className="flex min-h-6 items-center justify-between gap-2">
-        <span className="text-3xs leading-none text-muted-foreground">{field.label}</span>
-        <ReadonlySwitch
-          checked={field.checked}
-          label={`${field.label}（当前仅显示）`}
-        />
+      <div className={CONFIG_ROW_CLASS}>
+        <span className={CONFIG_LABEL_CLASS}>{field.label}</span>
+        <span className="justify-self-end">
+          <ReadonlySwitch
+            checked={field.checked}
+            label={`${field.label}（当前仅显示）`}
+          />
+        </span>
       </div>
     );
   }
   if (field.kind === 'number') {
     return (
-      <div className="flex min-h-6 items-center justify-between gap-2">
-        <span className="shrink-0 text-3xs leading-none text-muted-foreground">
-          {field.label}
-        </span>
-        <span className="flex min-w-0 items-center gap-1">
-          <input
-            type="number"
-            value={field.value}
-            placeholder={field.placeholder}
-            disabled
-            readOnly
-            className="h-6 w-24 rounded-[2px] border border-border bg-card px-2 text-right font-mono text-3xs text-foreground disabled:cursor-not-allowed disabled:opacity-70"
-          />
-          {field.suffix && (
-            <span className="shrink-0 text-3xs text-muted-foreground">
-              {field.suffix}
-            </span>
-          )}
-        </span>
+      <div className={CONFIG_ROW_CLASS}>
+        <span className={CONFIG_LABEL_CLASS}>{field.label}</span>
+        <OptionalNumberConfigInput
+          value={field.value}
+          placeholder={field.placeholder}
+          suffix={field.suffix}
+          label={field.label}
+        />
       </div>
     );
   }
   if (field.options.length <= MAX_OPTIONS_FOR_BUTTON_GROUP) {
     return (
-      <div className="flex min-h-6 items-center justify-between gap-2">
-        <span className="shrink-0 text-3xs leading-none text-muted-foreground">
-          {field.label}
-        </span>
+      <div className={CONFIG_ROW_CLASS}>
+        <span className={CONFIG_LABEL_CLASS}>{field.label}</span>
         <div
           role="radiogroup"
           aria-label={field.label}
           aria-disabled="true"
           title="控制将在后续版本开放"
-          className="inline-flex shrink-0 overflow-hidden rounded-[2px] border border-border"
+          className="inline-flex w-full min-w-0 overflow-hidden rounded-[2px] border border-border"
         >
           {field.options.map((option) => {
             const selected = option.value === field.value;
@@ -416,7 +462,7 @@ function ConfigFieldRow({ field }: { field: ConfigField }) {
                 role="radio"
                 aria-checked={selected}
                 disabled
-                className={`inline-flex h-6 items-center justify-center border-l border-border px-2 text-3xs leading-none whitespace-nowrap first:border-l-0 disabled:cursor-not-allowed ${
+                className={`inline-flex h-6 min-w-0 flex-1 items-center justify-center border-l border-border px-2 text-3xs leading-none whitespace-nowrap first:border-l-0 disabled:cursor-not-allowed ${
                   selected
                     ? 'bg-foreground font-semibold text-card'
                     : 'bg-card text-muted-foreground'
@@ -431,16 +477,14 @@ function ConfigFieldRow({ field }: { field: ConfigField }) {
     );
   }
   return (
-    <div className="flex min-h-6 items-center justify-between gap-2">
-      <span className="shrink-0 text-3xs leading-none text-muted-foreground">
-        {field.label}
-      </span>
+    <div className={CONFIG_ROW_CLASS}>
+      <span className={CONFIG_LABEL_CLASS}>{field.label}</span>
       <Select
         value={field.value}
         options={field.options}
         onValueChange={() => undefined}
         disabled
-        className="h-6 min-w-0 max-w-[190px] flex-1 text-3xs"
+        className="h-6 w-full min-w-0 text-3xs"
       />
     </div>
   );
