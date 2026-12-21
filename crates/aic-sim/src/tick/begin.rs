@@ -20,8 +20,9 @@ pub(super) fn tick_begin(world: &mut SimWorld, meter: Meter) {
         return;
     }
     supply_regional_resources(world, meter);
-    transfer_conduits(world, meter);
-    refresh_logistics_nodes(world, meter);
+    refresh_logistics_nodes(world);
+    supply_external_sources(world, meter);
+    transfer_conduits(world);
     advance_and_settle_devices(world, meter);
     apply_reactor_blockage_auto_clear(world, meter);
 }
@@ -57,6 +58,16 @@ fn supply_regional_resources(world: &mut SimWorld, meter: Meter) {
                     LedgerEvent::Produced { item, count: added },
                 );
             }
+            let rejected = grant.saturating_sub(added);
+            if rejected > 0 {
+                meter.record(
+                    &mut world.metrics,
+                    LedgerEvent::WarehouseFullRejected {
+                        item,
+                        count: rejected,
+                    },
+                );
+            }
         } else {
             q.available = (q.available + grant).min(q.per_min);
         }
@@ -87,43 +98,166 @@ fn refresh_power_grid(world: &mut SimWorld) {
     }
 }
 
-/// 执行边界外部暗管出口供料与基地内部暗管配对传输。
-fn transfer_conduits(world: &mut SimWorld, meter: Meter) {
+/// 外部供源拉取目标（单件请求单位，用于有限资源供不应求时的公平随机竞争）。
+#[derive(Clone, Copy)]
+enum ExternalSupplyTarget {
+    /// 未配对暗管出口设备索引与单槽容量上限。
+    ConduitOutlet { dev_idx: usize, capacity: u32 },
+    /// 贴边外部供料准入口节点索引。
+    AdmissionNode { nid: usize },
+}
+
+/// 统一执行暗管出口与贴边准入口的外部供料：
+/// - 无限资源直接全额满足；
+/// - 有限资源（如息壤气、惰气）在本拍总需求不超过剩余配额时直接全额满足（零随机消耗）；
+/// - 一旦供不应求，按世界可复现 RNG 对竞争同一资源的单件请求洗牌后依次发放，避免末尾入口被饿死。
+fn supply_external_sources(world: &mut SimWorld, meter: Meter) {
     let compiled = Arc::clone(&world.compiled);
+    let mut limited_requests: Vec<(ItemId, ExternalSupplyTarget)> = Vec::new();
+
     for (dev_idx, dev) in compiled.devices.iter().enumerate() {
-        if let DeviceBehavior::ConduitOutlet {
+        let DeviceBehavior::ConduitOutlet {
             source: Some(item),
             capacity,
         } = dev.behavior
+        else {
+            continue;
+        };
+        let max_in = dev.ports.len() as u32;
+        let current = world.devices[dev_idx].inputs.count(item);
+        let want = max_in.min(capacity.saturating_sub(current));
+        if want == 0
+            || !world.devices[dev_idx]
+                .inputs
+                .can_add(item, 1, capacity, SlotLimit::single())
         {
-            let max_in = dev.ports.len() as u32;
-            let current = world.devices[dev_idx].inputs.count(item);
-            let want = max_in.min(capacity.saturating_sub(current));
-            if want == 0
-                || !world.devices[dev_idx]
-                    .inputs
-                    .can_add(item, 1, capacity, SlotLimit::single())
-            {
-                continue;
-            }
-            let granted = take_external_resource(world, item, want);
-            if granted > 0 {
-                let added = world.devices[dev_idx].inputs.try_add(
+            continue;
+        }
+        if !world.quotas[item.index()].is_limited {
+            grant_to_conduit_outlet(world, dev_idx, item, want, capacity, meter);
+        } else {
+            for _ in 0..want {
+                limited_requests.push((
                     item,
-                    granted,
-                    capacity,
-                    SlotLimit::single(),
-                );
-                debug_assert!(added, "外部供料已预检容量却写入失败");
-                if added {
-                    let count = u64::from(granted);
-                    meter.record(&mut world.metrics, LedgerEvent::ExternalIn { item, count });
-                    meter.record(&mut world.metrics, LedgerEvent::Produced { item, count });
-                }
+                    ExternalSupplyTarget::ConduitOutlet { dev_idx, capacity },
+                ));
             }
         }
     }
 
+    for (nid, cnode) in compiled.nodes.iter().enumerate() {
+        let Some(src_item) = cnode.external_source else {
+            continue;
+        };
+        let head = cnode.cell_offset;
+        if world.cells[head].item.is_some() {
+            continue;
+        }
+        let within_rate = cnode.rate_limit_per_min.is_none() || world.nodes[nid].window_quota > 0;
+        let within_limit = cnode
+            .total_limit
+            .is_none_or(|lim| world.nodes[nid].total_passed < lim);
+        if !within_rate || !within_limit {
+            continue;
+        }
+        if !world.quotas[src_item.index()].is_limited {
+            grant_to_admission_node(world, &compiled, nid, src_item, meter);
+        } else {
+            limited_requests.push((src_item, ExternalSupplyTarget::AdmissionNode { nid }));
+        }
+    }
+
+    if limited_requests.is_empty() {
+        return;
+    }
+
+    // 仅在存在“总请求量大于剩余配额”的真实竞争物品时才对请求洗牌，非竞争场景不消耗 RNG。
+    let mut demand_by_item = [0u64; ItemId::COUNT];
+    for &(item, _) in &limited_requests {
+        demand_by_item[item.index()] += 1;
+    }
+    let has_contention = limited_requests
+        .iter()
+        .any(|&(item, _)| demand_by_item[item.index()] > world.quotas[item.index()].available);
+    if has_contention {
+        for i in (1..limited_requests.len()).rev() {
+            let j = world.next_weighted_roll((i + 1) as u32) as usize;
+            limited_requests.swap(i, j);
+        }
+    }
+
+    for (item, target) in limited_requests {
+        if take_external_resource(world, item, 1) == 0 {
+            continue;
+        }
+        match target {
+            ExternalSupplyTarget::ConduitOutlet { dev_idx, capacity } => {
+                grant_to_conduit_outlet(world, dev_idx, item, 1, capacity, meter);
+            }
+            ExternalSupplyTarget::AdmissionNode { nid } => {
+                grant_to_admission_node(world, &compiled, nid, item, meter);
+            }
+        }
+    }
+}
+
+/// 将已获批的外部供料写入暗管出口缓存并记账。
+fn grant_to_conduit_outlet(
+    world: &mut SimWorld,
+    dev_idx: usize,
+    item: ItemId,
+    granted: u32,
+    capacity: u32,
+    meter: Meter,
+) {
+    let added = world.devices[dev_idx]
+        .inputs
+        .try_add(item, granted, capacity, SlotLimit::single());
+    debug_assert!(added, "外部供料已预检容量却写入失败");
+    if added {
+        let count = u64::from(granted);
+        meter.record(&mut world.metrics, LedgerEvent::ExternalIn { item, count });
+        meter.record(&mut world.metrics, LedgerEvent::Produced { item, count });
+    }
+}
+
+/// 将已获批的 1 件外部供料写入贴边准入口首格并扣减窗口/定量计数。
+fn grant_to_admission_node(
+    world: &mut SimWorld,
+    compiled: &crate::compiler::CompiledRegion,
+    nid: usize,
+    src_item: ItemId,
+    meter: Meter,
+) {
+    let cnode = &compiled.nodes[nid];
+    let head = cnode.cell_offset;
+    world.cells[head].item = Some(src_item);
+    world.cells[head].cooldown = 0;
+    let st = &mut world.nodes[nid];
+    if cnode.rate_limit_per_min.is_some() {
+        st.window_quota -= 1;
+    }
+    if cnode.total_limit.is_some() {
+        st.total_passed = st.total_passed.saturating_add(1);
+    }
+    meter.record(
+        &mut world.metrics,
+        LedgerEvent::ExternalIn {
+            item: src_item,
+            count: 1,
+        },
+    );
+    meter.record(
+        &mut world.metrics,
+        LedgerEvent::Produced {
+            item: src_item,
+            count: 1,
+        },
+    );
+}
+
+/// 执行基地内部暗管配对传输。
+fn transfer_conduits(world: &mut SimWorld) {
     for link in &world.compiled.conduit_links {
         let outlet_cap = match world.compiled.devices[link.outlet_device].behavior {
             DeviceBehavior::ConduitOutlet { capacity, .. } => capacity,
@@ -161,54 +295,22 @@ fn transfer_conduits(world: &mut SimWorld, meter: Meter) {
     }
 }
 
-/// 刷新全量物流格槽冷却、准入口 10s 限流窗与边界外部供料准入口。
-fn refresh_logistics_nodes(world: &mut SimWorld, meter: Meter) {
+/// 刷新全量物流格槽冷却与准入口 10s 限流窗配额。
+fn refresh_logistics_nodes(world: &mut SimWorld) {
     for cell in &mut world.cells {
         cell.cooldown = cell.cooldown.saturating_sub(1);
     }
     let refresh_window = world.tick.is_multiple_of(PERIOD_10S_TICKS);
+    if !refresh_window {
+        return;
+    }
     let compiled = Arc::clone(&world.compiled);
     for (nid, cnode) in compiled.nodes.iter().enumerate() {
-        if refresh_window && let Some(rate) = cnode.rate_limit_per_min {
+        if let Some(rate) = cnode.rate_limit_per_min {
             let st = &mut world.nodes[nid];
             let total = st.window_rem + rate;
             st.window_quota = total / 6;
             st.window_rem = total % 6;
-        }
-        if let Some(src_item) = cnode.external_source {
-            let head = cnode.cell_offset;
-            if world.cells[head].item.is_none() {
-                let within_rate =
-                    cnode.rate_limit_per_min.is_none() || world.nodes[nid].window_quota > 0;
-                let within_limit = cnode
-                    .total_limit
-                    .is_none_or(|lim| world.nodes[nid].total_passed < lim);
-                if within_rate && within_limit && take_external_resource(world, src_item, 1) == 1 {
-                    world.cells[head].item = Some(src_item);
-                    world.cells[head].cooldown = 0;
-                    let st = &mut world.nodes[nid];
-                    if cnode.rate_limit_per_min.is_some() {
-                        st.window_quota -= 1;
-                    }
-                    if cnode.total_limit.is_some() {
-                        st.total_passed = st.total_passed.saturating_add(1);
-                    }
-                    meter.record(
-                        &mut world.metrics,
-                        LedgerEvent::ExternalIn {
-                            item: src_item,
-                            count: 1,
-                        },
-                    );
-                    meter.record(
-                        &mut world.metrics,
-                        LedgerEvent::Produced {
-                            item: src_item,
-                            count: 1,
-                        },
-                    );
-                }
-            }
         }
     }
 }

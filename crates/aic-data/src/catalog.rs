@@ -206,9 +206,10 @@ impl Catalog {
             .find(|r| r.id.as_str().eq_ignore_ascii_case(q) || r.name == q)
     }
 
-    /// 查询所有对指定物品**净产出为正**（`输出速率 > 输入速率`）的生产配方。
+    /// 查询所有对指定物品主工艺**净产出为正**（`输出速率 > 工艺输入速率`）的生产配方。
     ///
-    /// 该条件自动排除“吃 1 返 0.2”这类局部返料阵列配方，防止它们被误当作主生产路线。
+    /// 该条件用于排除“吃 1 返 0.2”这类局部返料阵列配方，防止它们被误当作主生产路线；
+    /// 激活槽位消耗属于独立通道，不与主工艺产出互相抵扣。
     pub fn recipes_producing(&self, item: ItemId) -> Vec<&'static RecipeDef> {
         self.recipes()
             .filter(|r| r.output_rate_per_min(item) > r.input_rate_per_min(item))
@@ -218,13 +219,14 @@ impl Catalog {
     /// 获取指定物品的默认有序候选配方列表。
     ///
     /// 若 `recipes::priorities` 中存在该物品的显式规则，则仅返回该规则列出的候选配方；
-    /// 否则返回其全部净产出配方。
+    /// 否则仅返回以该物品为主产物的净产出配方（纯副产物不进入默认主候选链）。
     pub fn default_recipes_for(&self, item: ItemId) -> Vec<RecipeId> {
         if let Some(rule) = recipes::DEFAULT_PRIORITIES.iter().find(|p| p.item == item) {
             return rule.recipes.to_vec();
         }
         self.recipes_producing(item)
             .into_iter()
+            .filter(|r| r.has_primary_output(item))
             .map(|r| r.id)
             .collect()
     }

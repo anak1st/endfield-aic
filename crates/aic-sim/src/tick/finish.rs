@@ -21,6 +21,7 @@ pub(super) fn tick_finish(world: &mut SimWorld, meter: Meter) {
     settle_stash(world, meter);
     settle_rebuilding_supply(world, meter);
     settle_formation(world, meter);
+    refresh_recent_recipes(world);
 }
 
 /// 物流阶段从输出槽拉走货物后，立即补结算等待输出空间的到期配方通道，消除满槽边界的 1 拍假阻塞。
@@ -128,8 +129,9 @@ fn renew_emitter_activation(
         let unit_energy = (recipe.duration_secs * TICKS_PER_SEC as f64)
             .round()
             .max(1.0) as u32;
+        let tick = world.tick;
         world.devices[dev_idx].activation_energy += unit_energy;
-        world.devices[dev_idx].last_recipe = Some(rid);
+        world.devices[dev_idx].record_single_recent_recipe(rid, tick);
         if tracks_environment {
             world.devices[dev_idx].active_environment = recipe.kind.emitted_environment();
         }
@@ -257,11 +259,27 @@ fn start_recipe(world: &mut SimWorld, dev_idx: usize, rid: RecipeId, meter: Mete
         remaining_ticks: duration_ticks,
         outcome_index,
     });
-    if !matches!(
+    let tick = world.tick;
+    if matches!(
         world.compiled.devices[dev_idx].behavior,
         DeviceBehavior::Reactor { .. }
     ) {
-        world.devices[dev_idx].last_recipe = Some(rid);
+        world.devices[dev_idx].record_reactor_recent_recipe(rid, tick);
+    } else {
+        world.devices[dev_idx].record_single_recent_recipe(rid, tick);
+    }
+}
+
+/// 每拍刷新活跃通道的近期配方时间戳，并淘汰空闲满 10 分钟的历史配方记录。
+fn refresh_recent_recipes(world: &mut SimWorld) {
+    let tick = world.tick;
+    for dev_idx in 0..world.compiled.devices.len() {
+        let emitter_active = matches!(
+            world.compiled.devices[dev_idx].behavior,
+            DeviceBehavior::EnvironmentEmitter { .. } | DeviceBehavior::FormationEmitter { .. }
+        ) && world.device_can_operate(dev_idx)
+            && world.devices[dev_idx].is_activated();
+        world.devices[dev_idx].prune_expired_recent_recipes(tick, emitter_active);
     }
 }
 
@@ -318,7 +336,10 @@ fn settle_stash(world: &mut SimWorld, meter: Meter) {
             if count > 0 {
                 meter.record(
                     &mut world.metrics,
-                    LedgerEvent::WarehouseFullRejected { item },
+                    LedgerEvent::WarehouseFullRejected {
+                        item,
+                        count: u64::from(count),
+                    },
                 );
             }
             if count > 0 {
@@ -329,23 +350,39 @@ fn settle_stash(world: &mut SimWorld, meter: Meter) {
     }
 }
 
-/// 按 10s 周期结算全区所有重建供应端口共享的任务物品仓库：每种物品独立计数，
-/// 库存达到一次配方所需时才按配额消耗；不足时本周期不交付。
+/// 按 10s 周期原子结算全区所有重建供应端口共享的任务物品仓库：
+/// 三种任务物品必须同时达到 5 : 5 : 10 配额才会一起扣除；
+/// 缺少任意一种时本周期整体跳过，其余已达标物品继续留在缓存中积压。
 fn settle_rebuilding_supply(world: &mut SimWorld, meter: Meter) {
     let cycle_ticks = u64::from(REBUILDING_SUPPLY_CYCLE_SECS) * TICKS_PER_SEC;
     if cycle_ticks == 0 || world.tick % cycle_ticks != cycle_ticks - 1 {
         return;
     }
+    let has_port = world
+        .compiled
+        .devices
+        .iter()
+        .any(|dev| matches!(dev.behavior, DeviceBehavior::RebuildingSupplyPort { .. }));
+    if !has_port {
+        return;
+    }
+    let all_ready = REBUILDING_SUPPLY_QUOTAS.iter().all(|quota| {
+        world
+            .rebuilding_supply
+            .get(&quota.item)
+            .copied()
+            .unwrap_or(0)
+            >= u64::from(quota.amount)
+    });
+    if !all_ready {
+        return;
+    }
     for &quota in REBUILDING_SUPPLY_QUOTAS {
-        let Some(stored) = world.rebuilding_supply.get_mut(&quota.item) else {
-            continue;
-        };
-        if *stored < u64::from(quota.amount) {
-            continue;
-        }
-        *stored -= u64::from(quota.amount);
-        if *stored == 0 {
-            world.rebuilding_supply.remove(&quota.item);
+        if let Some(stored) = world.rebuilding_supply.get_mut(&quota.item) {
+            *stored -= u64::from(quota.amount);
+            if *stored == 0 {
+                world.rebuilding_supply.remove(&quota.item);
+            }
         }
         meter.record(
             &mut world.metrics,
@@ -575,30 +612,35 @@ mod tests {
             );
         }
 
-        // 共享库存中某项不足一次完整配额时本周期不扣部分物品，其他项仍独立结算。
+        // 共享库存中任意一项不足一次完整配额时，本周期整套不扣除，其余两项继续留在缓存中积压。
         let insufficient = REBUILDING_SUPPLY_QUOTAS[0];
         world.rebuilding_supply.insert(insufficient.item, 3);
-        let delivered_before = world.metrics().rebuilding_delivered[insufficient.item.index()];
+        let delivered_before: Vec<_> = REBUILDING_SUPPLY_QUOTAS
+            .iter()
+            .map(|q| world.metrics().rebuilding_delivered[q.item.index()])
+            .collect();
         for _ in 0..cycle_ticks {
             assert!(world.step());
         }
         assert_eq!(
             world.rebuilding_supply.get(&insufficient.item).copied(),
             Some(3),
-            "不足 5 件时不应在当前 10s 边界扣掉 3 件"
+            "不足 5 件时不应扣掉这 3 件"
         );
-        assert_eq!(
-            world.metrics().rebuilding_delivered[insufficient.item.index()],
-            delivered_before,
-            "未满足完整配额的物品不应记为已交付"
-        );
+        for (quota, before) in REBUILDING_SUPPLY_QUOTAS.iter().zip(delivered_before) {
+            assert_eq!(
+                world.metrics().rebuilding_delivered[quota.item.index()],
+                before,
+                "任意一项不足时，{:?} 本周期也不应单独扣除交付",
+                quota.item
+            );
+        }
         for quota in &REBUILDING_SUPPLY_QUOTAS[1..] {
             assert_eq!(
                 world.rebuilding_supply.get(&quota.item).copied(),
-                Some(u64::from(
-                    REBUILDING_SUPPLY_ITEM_CAPACITY - quota.amount * 2
-                )),
-                "其他独立缓存物品仍应按完整配额继续结算"
+                Some(u64::from(REBUILDING_SUPPLY_ITEM_CAPACITY - quota.amount)),
+                "缺少第一项时，{:?} 应保持原库存继续积压",
+                quota.item
             );
         }
     }

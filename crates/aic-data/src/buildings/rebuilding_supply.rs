@@ -17,34 +17,33 @@ pub const REBUILDING_SUPPLY_ITEM_CAPACITY: u32 = 8000;
 /// 重建供应端口任务物品的结算周期（秒）。
 pub const REBUILDING_SUPPLY_CYCLE_SECS: u16 = 10;
 
-/// 重建供应端口一次结算对一种任务物品的消耗量。
+/// 重建供应端口联合交付对应的唯一配方标识。
+pub const REBUILDING_SUPPLY_RECIPE: RecipeId = RecipeId::DeliverRebuildingSupply;
+
+/// 重建供应端口一次联合结算中单项任务物品的消耗配额。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RebuildingSupplyQuota {
     /// 任务物品标识。
     pub item: ItemId,
-    /// 对应的一次交付配方标识。
-    pub recipe: RecipeId,
-    /// 每个结算周期最多消耗的件数。
+    /// 每个结算周期成套扣除该物品的件数。
     pub amount: u32,
 }
 
-/// 重建供应端口每个结算周期消耗的三种任务物品和数量。
+/// 重建供应端口每个 10s 周期成套消耗的三种任务物品与配额（5 : 5 : 10）。
 ///
-/// 三个物品各有独立缓存和独立周期判定；某项库存不足一次完整数量时本周期不交付该项。
+/// 三种物品各有独立上限 8000 的共享缓存，但周期扣除为原子联合判定：
+/// 任意一种不足单次配额时，本周期整套不扣除，其余物品继续留在缓存中积压。
 pub const REBUILDING_SUPPLY_QUOTAS: &[RebuildingSupplyQuota] = &[
     RebuildingSupplyQuota {
         item: ItemId::CupkgLuminariteComponent,
-        recipe: RecipeId::DeliverCupkgLuminariteComponent,
         amount: 5,
     },
     RebuildingSupplyQuota {
         item: ItemId::CupkgHeavyIc,
-        recipe: RecipeId::DeliverCupkgHeavyIc,
         amount: 5,
     },
     RebuildingSupplyQuota {
         item: ItemId::CupriumBrightCube,
-        recipe: RecipeId::DeliverCupriumBrightCube,
         amount: 10,
     },
 ];

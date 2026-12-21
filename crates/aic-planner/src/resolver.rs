@@ -12,7 +12,8 @@ use aic_data::{BuildingId, CATALOG, ItemId, RecipeId};
 use crate::cycle;
 use crate::environment::{self, AuxiliarySummary};
 use crate::error::PlanError;
-use crate::request::{EffectiveRules, PlanRequest, ProcessId};
+use crate::request::{EffectiveRules, PlanRequest, ProcessDef, ProcessId};
+use crate::workload::safe_ceil;
 
 const EPS: f64 = 1e-9;
 const MAX_INNER_ITERS: usize = 600;
@@ -251,22 +252,35 @@ fn single_pass(
     item_order: &[ItemId],
     current_alloc: &BTreeMap<(ItemId, ProcessId), f64>,
 ) -> PassSnapshot {
-    let (internal_demands, byproduct_supply) =
+    let (internal_demands, non_recycler_demands, byproduct_supply) =
         collect_previous_round_flows(current_alloc, extra_demands, rules);
-    let mut state = PassState::new(rules, byproduct_supply);
+    let mut state = PassState::new(
+        rules,
+        byproduct_supply,
+        target_demands,
+        &non_recycler_demands,
+    );
     for &item in item_order {
         state.allocate_item(item, target_demands, production_targets, &internal_demands);
     }
     state.finish()
 }
 
-/// 汇总上一轮活跃工艺产生的内部原料消耗与副产物供给池。
+/// 汇总上一轮活跃工艺产生的内部原料消耗、非回收直接消耗与副产物供给池。
+///
+/// 区分“普通直接需求”与“受副产池限流的回收工艺需求”，避免同一份副产既被目标/普通工艺抵扣
+/// 又被回收工艺重复计为可用额度，同时保证纯副产回收循环在不动点迭代中不会自我抵消。
 fn collect_previous_round_flows(
     current_alloc: &BTreeMap<(ItemId, ProcessId), f64>,
     extra_demands: &BTreeMap<ItemId, f64>,
     rules: &EffectiveRules,
-) -> (BTreeMap<ItemId, f64>, BTreeMap<ItemId, f64>) {
+) -> (
+    BTreeMap<ItemId, f64>,
+    BTreeMap<ItemId, f64>,
+    BTreeMap<ItemId, f64>,
+) {
     let mut internal_demands = extra_demands.clone();
+    let mut non_recycler_demands = extra_demands.clone();
     let mut byproduct_supply: BTreeMap<ItemId, f64> = BTreeMap::new();
 
     for ((primary_item, pid), &scale) in current_alloc {
@@ -274,9 +288,26 @@ fn collect_previous_round_flows(
             continue;
         }
         let proc_def = rules.process(pid);
+        let limited_byproducts: BTreeSet<ItemId> = rules
+            .candidates(*primary_item)
+            .iter()
+            .position(|cand| cand == pid)
+            .map(|cand_idx| {
+                rules
+                    .byproduct_limiting_inputs(*primary_item, cand_idx, proc_def)
+                    .into_iter()
+                    .map(|(byp_item, _)| byp_item)
+                    .collect()
+            })
+            .unwrap_or_default();
+
         for &(in_item, net_in) in &proc_def.net_inputs {
             if net_in > EPS {
-                *internal_demands.entry(in_item).or_insert(0.0) += scale * net_in;
+                let consumed = scale * net_in;
+                *internal_demands.entry(in_item).or_insert(0.0) += consumed;
+                if !limited_byproducts.contains(&in_item) {
+                    *non_recycler_demands.entry(in_item).or_insert(0.0) += consumed;
+                }
             }
         }
         for &(out_item, net_out) in &proc_def.net_outputs {
@@ -288,15 +319,20 @@ fn collect_previous_round_flows(
             }
         }
     }
-    (internal_demands, byproduct_supply)
+    (internal_demands, non_recycler_demands, byproduct_supply)
 }
 
-/// 单次分配扫描期间的剩余建筑上限、副产物池与结果表。
+/// 单次分配扫描期间的剩余整数建筑上限、副产物单一账本与结果表。
 struct PassState<'a> {
     rules: &'a EffectiveRules,
-    remaining_building_cap: BTreeMap<BuildingId, f64>,
+    /// 各受限建筑剩余可实建的整数台数。
+    remaining_building_cap: BTreeMap<BuildingId, u32>,
+    /// 本轮已分配到各原子配方的连续台数（用于按逐配方取整计算增量整数台数）。
+    allocated_recipe_machines: BTreeMap<RecipeId, f64>,
+    /// 副产物总剩余量（用于目标/内部需求抵扣与最终净盈余统计）。
     remaining_byproduct: BTreeMap<ItemId, f64>,
-    recycler_pool: BTreeMap<ItemId, f64>,
+    /// 扣除全部直接目标与非回收下游需求后，真正可供受限回收工艺消费的副产余额。
+    recycler_available: BTreeMap<ItemId, f64>,
     next_alloc: BTreeMap<(ItemId, ProcessId), f64>,
     byproduct_used: BTreeMap<ItemId, f64>,
     external_supply: BTreeMap<ItemId, f64>,
@@ -308,17 +344,29 @@ struct PassState<'a> {
 
 impl<'a> PassState<'a> {
     /// 以本轮生效的规则与副产物供给池初始化分配状态。
-    fn new(rules: &'a EffectiveRules, byproduct_supply: BTreeMap<ItemId, f64>) -> Self {
-        let remaining_building_cap = rules
-            .building_limits
-            .iter()
-            .map(|(&building, &limit)| (building, f64::from(limit)))
-            .collect();
+    fn new(
+        rules: &'a EffectiveRules,
+        byproduct_supply: BTreeMap<ItemId, f64>,
+        target_demands: &BTreeMap<ItemId, f64>,
+        non_recycler_demands: &BTreeMap<ItemId, f64>,
+    ) -> Self {
+        let remaining_building_cap = rules.building_limits.clone();
+        // 目标与非回收普通下游优先享有副产物，回收工艺只能消费扣除直接需求后的余额。
+        let mut recycler_available = BTreeMap::new();
+        for (&item, &supply) in &byproduct_supply {
+            let direct = target_demands.get(&item).copied().unwrap_or(0.0)
+                + non_recycler_demands.get(&item).copied().unwrap_or(0.0);
+            let left = (supply - direct).max(0.0);
+            if left > EPS {
+                recycler_available.insert(item, left);
+            }
+        }
         Self {
             rules,
             remaining_building_cap,
-            remaining_byproduct: byproduct_supply.clone(),
-            recycler_pool: byproduct_supply,
+            allocated_recipe_machines: BTreeMap::new(),
+            remaining_byproduct: byproduct_supply,
+            recycler_available,
             next_alloc: BTreeMap::new(),
             byproduct_used: BTreeMap::new(),
             external_supply: BTreeMap::new(),
@@ -327,6 +375,70 @@ impl<'a> PassState<'a> {
             controlled_shortfalls: BTreeMap::new(),
             truncations: Vec::new(),
         }
+    }
+
+    /// 计算在指定建筑剩余整数台数约束下，本工艺允许分配的最大连续倍率。
+    ///
+    /// 口径与最终报告一致：每条原子配方按 `safe_ceil` 单独取整，多配方共享同一受限建筑时
+    /// 增量实建台数之和不得超过剩余上限。
+    fn max_scale_for_building_cap(
+        &self,
+        proc_def: &ProcessDef,
+        building: BuildingId,
+        cap_left: u32,
+        upper_scale: f64,
+    ) -> f64 {
+        let members: Vec<(RecipeId, f64)> = proc_def
+            .members
+            .iter()
+            .copied()
+            .filter(|&(rid, ratio)| {
+                ratio > EPS && CATALOG.recipe(rid).default_building() == building
+            })
+            .collect();
+        if members.is_empty() {
+            return upper_scale;
+        }
+        let extra_machines = |scale: f64| -> u32 {
+            members
+                .iter()
+                .map(|&(rid, ratio)| {
+                    let prev = self
+                        .allocated_recipe_machines
+                        .get(&rid)
+                        .copied()
+                        .unwrap_or(0.0);
+                    let next = prev + scale * ratio;
+                    safe_ceil(next).saturating_sub(safe_ceil(prev))
+                })
+                .sum()
+        };
+        if extra_machines(upper_scale) <= cap_left {
+            return upper_scale;
+        }
+        // 单成员原子配方时可直接闭式求解，避免浮点二分误差。
+        if members.len() == 1 {
+            let (rid, ratio) = members[0];
+            let prev = self
+                .allocated_recipe_machines
+                .get(&rid)
+                .copied()
+                .unwrap_or(0.0);
+            let max_total = f64::from(safe_ceil(prev).saturating_add(cap_left));
+            return ((max_total - prev) / ratio).max(0.0).min(upper_scale);
+        }
+        // 多成员组合工艺共享同一受限建筑时，二分找到满足整数上限的最大倍率。
+        let mut lo = 0.0_f64;
+        let mut hi = upper_scale;
+        for _ in 0..48 {
+            let mid = 0.5 * (lo + hi);
+            if extra_machines(mid) <= cap_left {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        lo
     }
 
     /// 按确定性顺序展开单个物品需求：优先副产抵扣，再按工艺优先级链分配并处理上限截断。
@@ -409,22 +521,23 @@ impl<'a> PassState<'a> {
             let ideal_scale = remaining / net_out_per_unit;
             let mut alloc_scale = ideal_scale;
 
-            // 受副产物回收池限制的工艺，倍率不超过当前可用副产物池。
+            // 受副产物回收池限制的工艺，倍率不超过扣除直接需求后的可用副产余额。
             let byproduct_limits = rules.byproduct_limiting_inputs(item, cand_idx, proc_def);
             for &(byp_item, net_in_per_unit) in &byproduct_limits {
-                let avail = *self.recycler_pool.get(&byp_item).unwrap_or(&0.0);
+                let avail = *self.recycler_available.get(&byp_item).unwrap_or(&0.0);
                 let max_s = (avail / net_in_per_unit).max(0.0);
                 alloc_scale = alloc_scale.min(max_s);
             }
 
-            // 受地区建筑数量上限约束的工艺（组合工艺按所有成员涉及的受限建筑同步截断）。
+            // 受地区建筑整数台数上限约束的工艺（逐成员按实建取整台数硬约束）。
             let mut capped_building: Option<BuildingId> = None;
             for (&building, &weight) in &proc_def.building_weights {
                 if weight <= EPS {
                     continue;
                 }
                 if let Some(&cap_left) = self.remaining_building_cap.get(&building) {
-                    let max_s = (cap_left / weight).max(0.0);
+                    let max_s =
+                        self.max_scale_for_building_cap(proc_def, building, cap_left, alloc_scale);
                     if alloc_scale > max_s + EPS {
                         alloc_scale = max_s;
                         capped_building = Some(building);
@@ -435,15 +548,28 @@ impl<'a> PassState<'a> {
             if alloc_scale > EPS {
                 *self.next_alloc.entry((item, pid.clone())).or_insert(0.0) += alloc_scale;
 
-                for (&building, &weight) in &proc_def.building_weights {
+                for &(rid, ratio) in &proc_def.members {
+                    let delta = alloc_scale * ratio;
+                    if delta <= EPS {
+                        continue;
+                    }
+                    let prev = self
+                        .allocated_recipe_machines
+                        .get(&rid)
+                        .copied()
+                        .unwrap_or(0.0);
+                    let next = prev + delta;
+                    self.allocated_recipe_machines.insert(rid, next);
+                    let extra_actual = safe_ceil(next).saturating_sub(safe_ceil(prev));
+                    let building = CATALOG.recipe(rid).default_building();
                     if let Some(cap_left) = self.remaining_building_cap.get_mut(&building) {
-                        *cap_left = (*cap_left - alloc_scale * weight).max(0.0);
+                        *cap_left = cap_left.saturating_sub(extra_actual);
                     }
                 }
 
                 for &(byp_item, net_in_per_unit) in &byproduct_limits {
                     let consumed = alloc_scale * net_in_per_unit;
-                    if let Some(avail) = self.recycler_pool.get_mut(&byp_item) {
+                    if let Some(avail) = self.recycler_available.get_mut(&byp_item) {
                         *avail = (*avail - consumed).max(0.0);
                     }
                 }

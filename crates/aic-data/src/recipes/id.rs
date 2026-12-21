@@ -256,9 +256,7 @@ define_id_enum! {
         DisperseXiragen => "disperse_xiragen",
         RunForgeOfLuminance => "run_forge_of_luminance",
 
-        // 重建供应端口交付
-        DeliverCupkgLuminariteComponent => "deliver_cupkg_luminarite_component",
-        DeliverCupkgHeavyIc => "deliver_cupkg_heavy_ic",
-        DeliverCupriumBrightCube => "deliver_cuprium_bright_cube",
+        // 重建供应端口联合交付
+        DeliverRebuildingSupply => "deliver_rebuilding_supply",
     }
 }

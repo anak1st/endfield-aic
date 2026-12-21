@@ -614,30 +614,66 @@ fn machine_modes_compile_to_declared_slot_limits() {
 }
 
 /// 热能池初始物品含两种燃料时，单燃料槽只保留第一种。
+/// 校验预装物料（`initial_items`）在静态校验阶段即按统一缓冲容量模型拦截超限与多燃料抢单槽。
 #[test]
-fn thermal_bank_initialization_keeps_only_one_fuel_slot() {
+fn initial_items_validation_enforces_slot_cap_and_slot_count() {
     let wuling_city = CATALOG.base(RegionId::Wuling, "city").unwrap();
+
+    // 1. 精炼炉恰好装满 50 件合法；51 件超出单槽上限被静态校验拦截。
+    let mut ok_refining = place(BuildingId::RefiningUnit, [20, 6]);
+    ok_refining.initial_items.insert(ItemId::OriginiumOre, 50);
+    let ok_report = factory_validate(
+        wuling_city,
+        &BaseFactory {
+            buildings: vec![ok_refining],
+            ..BaseFactory::default()
+        },
+    )
+    .expect("静态校验应返回报告");
+    assert!(
+        ok_report.issues.iter().all(|e| e.code != IssueCode::Config),
+        "恰好装满单槽上限 50 件的预装物料不应报配置错误：{:?}",
+        ok_report.issues
+    );
+
+    let mut over_refining = place(BuildingId::RefiningUnit, [20, 6]);
+    over_refining.initial_items.insert(ItemId::OriginiumOre, 51);
+    let over_report = factory_validate(
+        wuling_city,
+        &BaseFactory {
+            buildings: vec![over_refining],
+            ..BaseFactory::default()
+        },
+    )
+    .expect("静态校验应返回报告");
+    assert!(
+        over_report
+            .issues
+            .iter()
+            .any(|e| e.code == IssueCode::Config && e.message.contains("超出单槽上限")),
+        "精炼炉预装 51 件应被静态校验拦截：{:?}",
+        over_report.issues
+    );
+
+    // 2. 热能池只有 1 个燃料槽，同时预装两种燃料必须在静态校验阶段报错，不得静默丢料。
     let mut thermal = place(BuildingId::ThermalBank, [26, 6]);
     thermal.initial_items.insert(ItemId::OriginiumOre, 30);
     thermal.initial_items.insert(ItemId::BatteryWulingHc, 10);
-    let compiled = std::sync::Arc::new(
-        aic_sim::region_compile(
-            RegionId::Wuling,
-            &[(
-                wuling_city,
-                &BaseFactory {
-                    buildings: vec![thermal],
-                    ..BaseFactory::default()
-                },
-            )],
-        )
-        .expect("编译热能池测试工厂应成功"),
-    );
-    let world = aic_sim::SimWorld::new(std::sync::Arc::clone(&compiled), SimOptions::default());
-    assert_eq!(
-        world.device_states()[0].inputs.slots.len(),
-        1,
-        "热能池仅有 1 个燃料槽，不能同时容纳两种燃料"
+    let thermal_report = factory_validate(
+        wuling_city,
+        &BaseFactory {
+            buildings: vec![thermal],
+            ..BaseFactory::default()
+        },
+    )
+    .expect("静态校验应返回报告");
+    assert!(
+        thermal_report
+            .issues
+            .iter()
+            .any(|e| e.code == IssueCode::Config && e.message.contains("可用槽位数")),
+        "热能池同时预装两种燃料应被静态校验拦截：{:?}",
+        thermal_report.issues
     );
 }
 

@@ -679,36 +679,12 @@ fn validate_building_config(
         );
     }
 
-    if !b.initial_items.is_empty() {
-        if !matches!(
-            def.role,
-            BuildingRole::Machine { .. }
-                | BuildingRole::Reactor { .. }
-                | BuildingRole::ThermalGenerator { .. }
-                | BuildingRole::EnvironmentEmitter
-                | BuildingRole::Warehouse(WarehouseRole::Stash { .. } | WarehouseRole::Tank { .. },)
-        ) {
-            issues.error(
-                IssueCode::Config,
-                &[[x, y]],
-                format!("{}({x},{y}) 不支持预装启动物料（initial_items）", def.name),
-            );
-        } else {
-            for (&item, &count) in &b.initial_items {
-                if count == 0 {
-                    continue;
-                }
-                if let Err(reason) =
-                    crate::compiler::devices::check_initial_item_acceptance(def, b.mode, item)
-                {
-                    issues.error(
-                        IssueCode::Config,
-                        &[[x, y]],
-                        format!("{}({x},{y}) {reason}", def.name),
-                    );
-                }
-            }
-        }
+    for reason in crate::compiler::devices::validate_initial_items(def, mode, &b.initial_items) {
+        issues.error(
+            IssueCode::Config,
+            &[[x, y]],
+            format!("{}({x},{y}) {reason}", def.name),
+        );
     }
 }
 

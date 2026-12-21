@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 
 use aic_data::{CATALOG, EnvironmentKind};
 use aic_sim::SimWorld;
-use aic_sim::compiler::{ChannelKind, CompiledDevice, DeviceBehavior};
+use aic_sim::compiler::{CompiledDevice, DeviceBehavior};
 use aic_sim::formation::FormationState;
 use aic_sim::world::{ACTIVATION_MAX_STEPS, DeviceState};
 
@@ -22,11 +22,6 @@ use crate::session::protocol::{ChannelProgressFrame, DeviceEnvironmentFrame, Dev
 use crate::session::telemetry::channels::{DeviceChannelMemory, FormationZoneTelemetry};
 use crate::session::telemetry::rate::RateWindow;
 use crate::session::telemetry::stable::{DEFAULT_HOLD_TICKS, StableState};
-
-/// 传送带 10 秒窗口物理上限（30/min = 5 件/10s）。
-const BELT_WINDOW_CAP: u32 = 5;
-/// 管道 10 秒窗口物理上限（120/min = 20 件/10s）。
-const PIPE_WINDOW_CAP: u32 = 20;
 
 /// 单台状态设备的观测态聚合。
 #[derive(Debug, Clone)]
@@ -52,8 +47,6 @@ pub struct SessionTelemetry {
     devices: Vec<DeviceTelemetry>,
     /// 按编译阵列区下标排列的阵列观测态。
     formations: Vec<FormationZoneTelemetry>,
-    /// 按编译物流节点下标排列的实时吞吐窗口。
-    node_rates: Vec<RateWindow>,
 }
 
 impl SessionTelemetry {
@@ -93,24 +86,10 @@ impl SessionTelemetry {
             .map(|zone| FormationZoneTelemetry::from_world(world, zone))
             .collect();
 
-        let node_rates = compiled
-            .nodes
-            .iter()
-            .enumerate()
-            .map(|(nid, node)| {
-                let cap = match node.channel {
-                    ChannelKind::Belt => BELT_WINDOW_CAP,
-                    ChannelKind::Pipe => PIPE_WINDOW_CAP,
-                };
-                RateWindow::new(world.node_passed_total(nid), cap)
-            })
-            .collect();
-
         Self {
             power_outage: StableState::new(world.power_outage(), DEFAULT_HOLD_TICKS),
             devices,
             formations,
-            node_rates,
         }
     }
 
@@ -157,10 +136,6 @@ impl SessionTelemetry {
             if let Some(ft) = self.formations.get_mut(zone_idx) {
                 ft.observe(world, zone);
             }
-        }
-
-        for (nid, rate) in self.node_rates.iter_mut().enumerate() {
-            rate.observe(world.node_passed_total(nid));
         }
     }
 
@@ -215,10 +190,10 @@ impl SessionTelemetry {
                 .iter()
                 .map(|device| device.channels.cached_recipes())
                 .collect(),
-            formation_inputs: self
+            formation_input_cells: self
                 .formations
                 .iter()
-                .map(FormationZoneTelemetry::cached_inputs)
+                .map(FormationZoneTelemetry::cached_input_cells)
                 .collect(),
         }
     }
@@ -247,11 +222,6 @@ impl SessionTelemetry {
         self.formations
             .get(zone_idx)
             .map_or_else(Vec::new, |f| f.project_channels(world, zone))
-    }
-
-    /// 返回指定物流节点经 `Median-3` 滤波后的实时每分钟通过量（6/min 步进）。
-    pub fn node_rate_per_min(&self, node_idx: usize) -> Option<u16> {
-        self.node_rates.get(node_idx).map(RateWindow::rate_per_min)
     }
 }
 
@@ -523,21 +493,15 @@ mod tests {
         };
         assert_eq!(inputs.len(), 2, "运行详情应直接投影共享仓库中的两种存料");
         let channels = telemetry.device_channels(&world, 0);
-        assert_eq!(channels.len(), REBUILDING_SUPPLY_QUOTAS.len());
-        for quota in REBUILDING_SUPPLY_QUOTAS {
-            let channel = channels
-                .iter()
-                .find(|channel| channel.recipe == quota.recipe)
-                .unwrap_or_else(|| panic!("应暴露配方 {:?}", quota.recipe));
-            assert_eq!(channel.total_ticks, 20);
-            if quota.item == REBUILDING_SUPPLY_QUOTAS[0].item {
-                assert_eq!(channel.halt, Some(ChannelHaltReason::MissingInputs));
-                assert_eq!(channel.missing_inputs, vec![quota.item]);
-            } else {
-                assert_eq!(channel.halt, None);
-                assert!(channel.missing_inputs.is_empty());
-            }
-        }
+        assert_eq!(channels.len(), 1, "重建供应端口应投影为单条联合交付通道");
+        assert_eq!(channels[0].recipe, aic_data::REBUILDING_SUPPLY_RECIPE);
+        assert_eq!(channels[0].total_ticks, 20);
+        assert_eq!(channels[0].halt, Some(ChannelHaltReason::MissingInputs));
+        assert_eq!(
+            channels[0].missing_inputs,
+            vec![REBUILDING_SUPPLY_QUOTAS[0].item],
+            "缺第一项任务物品时应标明缺失该项"
+        );
     }
 
     /// 校验阵列区通道达到 100% 转化后仍保持稳定，不瞬间闪回。
@@ -579,7 +543,10 @@ mod tests {
             activation_energy: 60,
             active_environment: None,
             channels: Vec::new(),
-            last_recipe: Some(RecipeId::RunForgeOfLuminance),
+            recent_recipes: vec![aic_sim::RecentRecipe {
+                recipe: RecipeId::RunForgeOfLuminance,
+                last_active_tick: 0,
+            }],
             out_cursor: 0,
             port_cooldowns: Vec::new(),
         });
@@ -620,5 +587,69 @@ mod tests {
             assert_eq!(chs[0].recipe, RecipeId::FormLuminariteT1);
             assert_eq!(chs[0].halt, None, "第 {tick} 拍短空窗内应保持运行态");
         }
+    }
+
+    /// 校验反应池与单通道设备的近期配方均随存档持久化，且空闲满 10 分钟后自动淘汰。
+    #[test]
+    fn recent_recipes_persist_for_reactor_and_expire_after_ten_minutes() {
+        use aic_sim::RECENT_RECIPE_TTL_TICKS;
+
+        let base = CATALOG.base(RegionId::Wuling, "city").unwrap();
+        let mut reactor = place(BuildingId::ReactorCrucible, [4, 4]);
+        reactor.mode = Some(aic_data::BuildingMode::Liquid);
+        reactor.initial_items.insert(ItemId::Xiranite, 1);
+        reactor.initial_items.insert(ItemId::WaterClean, 1);
+        let factory = BaseFactory {
+            buildings: vec![reactor],
+            ..BaseFactory::default()
+        };
+        let compiled = region_compile(RegionId::Wuling, &[(base, &factory)]).unwrap();
+        let mut world = SimWorld::new(
+            Arc::new(compiled),
+            SimOptions {
+                power_mode: PowerMode::Infinite,
+                stop_on_blackout: false,
+                ..SimOptions::default()
+            },
+        );
+        // 跑几拍让反应池至少启动并完成一条配方后回到空闲。
+        for _ in 0..8 {
+            assert!(world.step());
+        }
+        assert!(
+            !world.device_states()[0].recent_recipes.is_empty(),
+            "反应池运行后应记录近期配方"
+        );
+        let expected_recipe = world.device_states()[0].recent_recipes[0].recipe;
+
+        // 存档并重新加载：反应池的非活跃近期配方应完整恢复，且报表缓存仍能读到它。
+        let save = world.capture_save(BTreeMap::from([("city".to_string(), factory)]));
+        let mut reloaded = save
+            .into_world(SimOptions {
+                power_mode: PowerMode::Infinite,
+                stop_on_blackout: false,
+                ..SimOptions::default()
+            })
+            .expect("反应池存档重装应成功");
+        let mut telemetry = SessionTelemetry::new(&reloaded);
+        assert_eq!(
+            telemetry.theoretical_recipe_cache().device_recipes[0],
+            vec![expected_recipe],
+            "读档后反应池近期配方应无缝保留并参与理论折算"
+        );
+
+        // 再继续空闲满 10 分钟：物理状态与观测层均应自动淘汰该历史配方。
+        for _ in 0..=RECENT_RECIPE_TTL_TICKS {
+            assert!(reloaded.step());
+            telemetry.observe(&reloaded);
+        }
+        assert!(
+            reloaded.device_states()[0].recent_recipes.is_empty(),
+            "空闲满 10 分钟后存档级近期配方应自动淘汰"
+        );
+        assert!(
+            telemetry.theoretical_recipe_cache().device_recipes[0].is_empty(),
+            "空闲满 10 分钟后观测层与理论缓存应同步淘汰该配方"
+        );
     }
 }

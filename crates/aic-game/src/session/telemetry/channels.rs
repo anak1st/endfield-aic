@@ -10,17 +10,22 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use aic_data::{CATALOG, FormationKind, ItemId, RecipeDef, RecipeId, RecipeKind, formation_rule};
+use aic_data::{
+    CATALOG, FormationKind, ItemId, REBUILDING_SUPPLY_RECIPE, RecipeDef, RecipeId, RecipeKind,
+    formation_rule,
+};
 use aic_sim::compiler::{CompiledDevice, CompiledFormationZone, DeviceBehavior};
 use aic_sim::formation::{FormationState, active_layers, theoretical_layers};
-use aic_sim::world::{DeviceState, ItemBuffer};
+use aic_sim::world::{
+    DeviceState, ItemBuffer, REACTOR_MAX_RECENT_RECIPES, RECENT_RECIPE_TTL_TICKS,
+};
 use aic_sim::{SimWorld, TICKS_PER_SEC};
 
 use crate::session::protocol::{ChannelHaltReason, ChannelProgressFrame};
 use crate::session::telemetry::stable::{DEFAULT_HOLD_TICKS, StableState};
 
 /// 反应池活跃加最近配方缓存的上限条数。
-pub const REACTOR_MAX_STICKY_CHANNELS: usize = 6;
+pub const REACTOR_MAX_STICKY_CHANNELS: usize = REACTOR_MAX_RECENT_RECIPES;
 
 /// 单条设备或阵列的近期配方通道缓存。
 #[derive(Debug, Clone)]
@@ -40,14 +45,16 @@ pub struct StickyChannel {
 pub enum DeviceChannelMemory {
     /// 无配方通道的设备（仓储、暗管、供电桩等）。
     None,
-    /// 单通道永久锁定（含动态配方立即覆盖）。
+    /// 单通道近期配方记忆（动态切换立即覆盖，空闲满 10 分钟淘汰）。
     Single(Option<StickyChannel>),
-    /// 多通道反应池的活跃与有界最近配方（按配方定义序排列）。
+    /// 多通道反应池的活跃与有界最近配方（按配方定义序排列，空闲满 10 分钟淘汰）。
     Reactor(BTreeMap<RecipeId, StickyChannel>),
+    /// 重建供应端口的联合任务交付通道（经去抖后的停滞状态）。
+    RebuildingSupply(StableState<Option<ChannelHaltReason>>),
 }
 
 impl DeviceChannelMemory {
-    /// 从当前物理世界为单台设备初始化通道记忆（读档时直接沿用 `last_recipe` 与在运行通道）。
+    /// 从当前物理世界为单台设备初始化通道记忆（读档时直接沿用持久化 `recent_recipes` 与在运行通道）。
     pub fn from_world(world: &SimWorld, dev_idx: usize) -> Self {
         let dev = &world.compiled().devices[dev_idx];
         let st = &world.device_states()[dev_idx];
@@ -69,15 +76,22 @@ impl DeviceChannelMemory {
                         }
                     });
                 let sticky = initial.or_else(|| {
-                    st.last_recipe
-                        .filter(|&recipe| recipe_allowed_for_device(dev, recipe))
-                        .map(|recipe| {
-                            let (raw_halt, _) = raw_idle_halt(world, dev, st, recipe);
+                    st.recent_recipes
+                        .iter()
+                        .copied()
+                        .filter(|entry| {
+                            recipe_allowed_for_device(dev, entry.recipe)
+                                && tick.saturating_sub(entry.last_active_tick)
+                                    < RECENT_RECIPE_TTL_TICKS
+                        })
+                        .max_by_key(|entry| entry.last_active_tick)
+                        .map(|entry| {
+                            let (raw_halt, _) = raw_idle_halt(world, dev, st, entry.recipe);
                             StickyChannel {
-                                recipe,
-                                remaining_ticks: recipe_total_ticks(recipe),
+                                recipe: entry.recipe,
+                                remaining_ticks: recipe_total_ticks(entry.recipe),
                                 halt: StableState::new(Some(raw_halt), DEFAULT_HOLD_TICKS),
-                                last_active_tick: tick,
+                                last_active_tick: entry.last_active_tick.min(tick),
                             }
                         })
                 });
@@ -101,19 +115,47 @@ impl DeviceChannelMemory {
                         },
                     );
                 }
+                for &entry in &st.recent_recipes {
+                    if map.contains_key(&entry.recipe)
+                        || !recipe_allowed_for_device(dev, entry.recipe)
+                        || tick.saturating_sub(entry.last_active_tick) >= RECENT_RECIPE_TTL_TICKS
+                    {
+                        continue;
+                    }
+                    let (raw_halt, _) = raw_idle_halt(world, dev, st, entry.recipe);
+                    map.insert(
+                        entry.recipe,
+                        StickyChannel {
+                            recipe: entry.recipe,
+                            remaining_ticks: recipe_total_ticks(entry.recipe),
+                            halt: StableState::new(Some(raw_halt), DEFAULT_HOLD_TICKS),
+                            last_active_tick: entry.last_active_tick.min(tick),
+                        },
+                    );
+                }
                 Self::Reactor(map)
+            }
+            DeviceBehavior::RebuildingSupplyPort { quotas, .. } => {
+                let (raw_halt, _) = raw_rebuilding_halt(world, dev, quotas);
+                Self::RebuildingSupply(StableState::new(raw_halt, DEFAULT_HOLD_TICKS))
             }
             _ => Self::None,
         }
     }
 
-    /// 每拍更新设备的通道记忆与停滞状态。
+    /// 每拍更新设备的通道记忆与停滞状态（统一按 10 分钟空闲时长淘汰历史配方）。
     pub fn observe(&mut self, world: &SimWorld, dev_idx: usize) {
         let dev = &world.compiled().devices[dev_idx];
         let st = &world.device_states()[dev_idx];
         let tick = world.tick();
         match self {
             Self::None => {}
+            Self::RebuildingSupply(halt_state) => {
+                if let DeviceBehavior::RebuildingSupplyPort { quotas, .. } = &dev.behavior {
+                    let (raw_halt, immediate) = raw_rebuilding_halt(world, dev, quotas);
+                    halt_state.update(raw_halt, immediate);
+                }
+            }
             Self::Single(slot) => {
                 if let Some((recipe, remaining_ticks)) = active_single_channel(dev, st) {
                     let (raw_halt, immediate) = raw_active_halt(world, dev, remaining_ticks);
@@ -134,24 +176,32 @@ impl DeviceChannelMemory {
                         }
                     }
                 } else {
-                    // 物理通道为空时保留最近一条；当前模式不再允许的旧配方立即清除。
-                    if slot
-                        .as_ref()
-                        .is_some_and(|entry| !recipe_allowed_for_device(dev, entry.recipe))
-                    {
+                    // 物理通道为空时保留最近一条；模式不兼容或空闲满 10 分钟则自动淘汰。
+                    if slot.as_ref().is_some_and(|entry| {
+                        !recipe_allowed_for_device(dev, entry.recipe)
+                            || tick.saturating_sub(entry.last_active_tick)
+                                >= RECENT_RECIPE_TTL_TICKS
+                    }) {
                         *slot = None;
                     }
                     if slot.is_none()
-                        && let Some(recipe) = st
-                            .last_recipe
-                            .filter(|&recipe| recipe_allowed_for_device(dev, recipe))
+                        && let Some(entry) = st
+                            .recent_recipes
+                            .iter()
+                            .copied()
+                            .filter(|entry| {
+                                recipe_allowed_for_device(dev, entry.recipe)
+                                    && tick.saturating_sub(entry.last_active_tick)
+                                        < RECENT_RECIPE_TTL_TICKS
+                            })
+                            .max_by_key(|entry| entry.last_active_tick)
                     {
-                        let (raw_halt, _) = raw_idle_halt(world, dev, st, recipe);
+                        let (raw_halt, _) = raw_idle_halt(world, dev, st, entry.recipe);
                         *slot = Some(StickyChannel {
-                            recipe,
-                            remaining_ticks: recipe_total_ticks(recipe),
+                            recipe: entry.recipe,
+                            remaining_ticks: recipe_total_ticks(entry.recipe),
                             halt: StableState::new(Some(raw_halt), DEFAULT_HOLD_TICKS),
-                            last_active_tick: tick,
+                            last_active_tick: entry.last_active_tick.min(tick),
                         });
                         return;
                     }
@@ -193,9 +243,12 @@ impl DeviceChannelMemory {
                     }
                 }
 
-                // 模式或候选配方集变化后，空闲的失效配方不再占用缓存。
-                map.retain(|&recipe, _| {
-                    active_recipes.contains(&recipe) || recipe_allowed_for_device(dev, recipe)
+                // 模式变更失效或空闲满 10 分钟的非活跃配方自动淘汰。
+                map.retain(|&recipe, entry| {
+                    active_recipes.contains(&recipe)
+                        || (recipe_allowed_for_device(dev, recipe)
+                            && tick.saturating_sub(entry.last_active_tick)
+                                < RECENT_RECIPE_TTL_TICKS)
                 });
 
                 for (&recipe, entry) in map.iter_mut() {
@@ -228,7 +281,7 @@ impl DeviceChannelMemory {
     /// 返回参与理论折算的近期配方列表；单通道至多一条，反应池为活跃与有界最近集合。
     pub fn cached_recipes(&self) -> Vec<RecipeId> {
         match self {
-            Self::None => Vec::new(),
+            Self::None | Self::RebuildingSupply(_) => Vec::new(),
             Self::Single(slot) => slot.iter().map(|entry| entry.recipe).collect(),
             Self::Reactor(map) => map.keys().copied().collect(),
         }
@@ -238,16 +291,25 @@ impl DeviceChannelMemory {
     pub fn project(&self, world: &SimWorld, dev_idx: usize) -> Vec<ChannelProgressFrame> {
         let dev = &world.compiled().devices[dev_idx];
         let st = &world.device_states()[dev_idx];
-        if let DeviceBehavior::RebuildingSupplyPort {
-            cycle_ticks,
-            quotas,
-            ..
-        } = &dev.behavior
+        if let (
+            Self::RebuildingSupply(halt_state),
+            DeviceBehavior::RebuildingSupplyPort {
+                cycle_ticks,
+                quotas,
+                ..
+            },
+        ) = (self, &dev.behavior)
         {
-            return rebuilding_supply_channels(world, dev, *cycle_ticks, quotas);
+            return rebuilding_supply_channels(
+                world,
+                dev,
+                *cycle_ticks,
+                quotas,
+                *halt_state.value(),
+            );
         }
         let mut frames = match self {
-            Self::None => Vec::new(),
+            Self::None | Self::RebuildingSupply(_) => Vec::new(),
             Self::Single(slot) => slot
                 .iter()
                 .map(|entry| build_channel_frame(dev, st, entry))
@@ -262,56 +324,78 @@ impl DeviceChannelMemory {
     }
 }
 
-/// 将重建供应端口的三种独立任务物品消耗投影为固定配方通道。
+/// 判定重建供应端口联合交付通道的原始停滞原因与是否立即切换。
+fn raw_rebuilding_halt(
+    world: &SimWorld,
+    dev: &CompiledDevice,
+    quotas: &[aic_data::RebuildingSupplyQuota],
+) -> (Option<ChannelHaltReason>, bool) {
+    if dev.disabled {
+        return (Some(ChannelHaltReason::Disabled), true);
+    }
+    if dev.requires_grid && !dev.in_power_range {
+        return (Some(ChannelHaltReason::Unpowered), true);
+    }
+    if dev.requires_grid && world.power_outage() {
+        return (Some(ChannelHaltReason::Unpowered), false);
+    }
+    let any_missing = quotas.iter().any(|quota| {
+        world
+            .rebuilding_supply()
+            .get(&quota.item)
+            .copied()
+            .unwrap_or(0)
+            < u64::from(quota.amount)
+    });
+    if any_missing {
+        (Some(ChannelHaltReason::MissingInputs), false)
+    } else {
+        (None, true)
+    }
+}
+
+/// 将重建供应端口的联合任务交付投影为单条周期通道（5 : 5 : 10 成套扣除）。
 ///
-/// 端口不保存独立配方通道，只按统一的 10s 周期结算；每个物品缺料时显示缺料，
-/// 否则按当前周期剩余拍数展示进度。停机和断电优先于缺料诊断。
+/// 端口不保存独立加工通道，只按全区共享的 10s 周期联合判定：
+/// 任意一种任务物品不足单周期配额时显示缺料并列出全部缺失项，三项全齐时按周期推进进度。
 fn rebuilding_supply_channels(
     world: &SimWorld,
     dev: &CompiledDevice,
     cycle_ticks: u64,
     quotas: &[aic_data::RebuildingSupplyQuota],
+    halt: Option<ChannelHaltReason>,
 ) -> Vec<ChannelProgressFrame> {
     let total_ticks = u32::try_from(cycle_ticks).unwrap_or(u32::MAX).max(1);
     let remaining_ticks = total_ticks
         .saturating_sub((world.tick() % cycle_ticks.max(1)) as u32)
         .max(1);
-    let device_halt = if dev.disabled {
-        Some(ChannelHaltReason::Disabled)
-    } else if dev.requires_grid && (!dev.in_power_range || world.power_outage()) {
-        Some(ChannelHaltReason::Unpowered)
+    let missing_inputs = if halt == Some(ChannelHaltReason::MissingInputs) && !dev.disabled {
+        quotas
+            .iter()
+            .filter(|quota| {
+                world
+                    .rebuilding_supply()
+                    .get(&quota.item)
+                    .copied()
+                    .unwrap_or(0)
+                    < u64::from(quota.amount)
+            })
+            .map(|quota| quota.item)
+            .collect()
     } else {
-        None
+        Vec::new()
     };
-    let mut frames: Vec<_> = quotas
-        .iter()
-        .map(|quota| {
-            let missing = world
-                .rebuilding_supply()
-                .get(&quota.item)
-                .copied()
-                .unwrap_or(0)
-                < u64::from(quota.amount);
-            let halt = device_halt.or(missing.then_some(ChannelHaltReason::MissingInputs));
-            ChannelProgressFrame {
-                recipe: quota.recipe,
-                remaining_ticks: if halt.is_some() {
-                    total_ticks
-                } else {
-                    remaining_ticks
-                },
-                total_ticks,
-                halt,
-                missing_inputs: if device_halt.is_none() && missing {
-                    vec![quota.item]
-                } else {
-                    Vec::new()
-                },
-            }
-        })
-        .collect();
-    frames.sort_by_key(|frame| frame.recipe.index());
-    frames
+    vec![ChannelProgressFrame {
+        recipe: REBUILDING_SUPPLY_RECIPE,
+        remaining_ticks: if halt.is_some() {
+            total_ticks
+        } else {
+            remaining_ticks
+        },
+        total_ticks,
+        halt,
+        missing_inputs,
+    }]
 }
 
 /// 单个 5×5 阵列虚拟设备的通道记忆项（按可转化输入原料归类）。
@@ -327,13 +411,15 @@ struct StickyFormationChannel {
     frozen_remaining_ticks: u32,
 }
 
-/// 单个 5×5 阵列区的统一观测状态（实际类型阶数去抖 + 永久粘性转化通道）。
+/// 单个 5×5 阵列区的统一观测状态（实际类型阶数去抖 + 10 分钟带格归属与转化通道）。
 #[derive(Debug, Clone)]
 pub struct FormationZoneTelemetry {
     /// 经去抖后的实际阵列状态。
     actual: StableState<Option<FormationState>>,
-    /// 该阵列区出现过的可转化原料对应的运行通道。
+    /// 该阵列区最近 10 分钟出现过的可转化原料对应的运行通道。
     channels: BTreeMap<ItemId, StickyFormationChannel>,
+    /// 与 `zone.belt_cells` 一一对应的单格最近归属 `(可转化输入物品, 最近见到拍号)`（互斥、满 10 分钟淘汰）。
+    cell_owners: Vec<Option<(ItemId, u64)>>,
 }
 
 impl FormationZoneTelemetry {
@@ -343,6 +429,7 @@ impl FormationZoneTelemetry {
         let mut telemetry = Self {
             actual: StableState::new(initial_actual, DEFAULT_HOLD_TICKS),
             channels: BTreeMap::new(),
+            cell_owners: vec![None; zone.belt_cells.len()],
         };
         telemetry.observe_channels(world, zone, true);
         telemetry
@@ -406,7 +493,7 @@ impl FormationZoneTelemetry {
         frames
     }
 
-    /// 扫描阵列区内传送带格与来源设备状态，刷新粘性通道。
+    /// 扫描阵列区内传送带格与来源设备状态，刷新单格 10 分钟归属与转化通道。
     fn observe_channels(
         &mut self,
         world: &SimWorld,
@@ -417,34 +504,53 @@ impl FormationZoneTelemetry {
             (*self.actual.value()).or_else(|| theoretical_layers(zone).formation_state())
         else {
             self.channels.clear();
+            self.cell_owners.fill(None);
             return;
         };
         let rule = formation_rule(display_state.kind);
         if zone.belt_cells.is_empty() {
             self.channels.clear();
+            self.cell_owners.clear();
             return;
         }
-        self.channels
-            .retain(|input, _| rule.conversions.iter().any(|&(from, _)| from == *input));
+        if self.cell_owners.len() != zone.belt_cells.len() {
+            self.cell_owners.resize(zone.belt_cells.len(), None);
+        }
         let period_ticks = u64::from(rule.period_secs) * TICKS_PER_SEC;
         let period_u32 = (period_ticks as u32).max(1);
         let live_remaining = period_u32 - ((world.tick() % period_ticks.max(1)) as u32);
         let tick = world.tick();
 
-        // 统计阵列区内当前存在的原料（已原地转化的产物也计入对应原料在场，避免 4 阶 100% 转化当拍闪断）。
+        // 统计阵列区内当前存在的原料（已原地转化的产物也计入对应原料在场，避免 4 阶 100% 转化当拍闪断），
+        // 同时维护每格独立的 10 分钟归属，确保同区多种物品严格互斥。
         let mut present_inputs = BTreeSet::new();
-        for &cell_idx in &zone.belt_cells {
-            let Some(item) = world.cells()[cell_idx].item else {
-                continue;
-            };
-            if let Some(&(input, _)) = rule
-                .conversions
-                .iter()
-                .find(|&&(input, output)| input == item || output == item)
-            {
+        for (slot_idx, &cell_idx) in zone.belt_cells.iter().enumerate() {
+            let matched = world.cells()[cell_idx].item.and_then(|item| {
+                rule.conversions
+                    .iter()
+                    .find(|&&(input, output)| input == item || output == item)
+                    .map(|&(input, _)| input)
+            });
+            if let Some(input) = matched {
                 present_inputs.insert(input);
+                self.cell_owners[slot_idx] = Some((input, tick));
+            } else if let Some((owner_input, seen_tick)) = self.cell_owners[slot_idx]
+                && (!rule
+                    .conversions
+                    .iter()
+                    .any(|&(from, _)| from == owner_input)
+                    || tick.saturating_sub(seen_tick) >= RECENT_RECIPE_TTL_TICKS)
+            {
+                self.cell_owners[slot_idx] = None;
             }
         }
+
+        // 相位不再支持或空闲满 10 分钟的转化通道自动淘汰。
+        self.channels.retain(|input, entry| {
+            rule.conversions.iter().any(|&(from, _)| from == *input)
+                && (present_inputs.contains(input)
+                    || tick.saturating_sub(entry.last_seen_tick) < RECENT_RECIPE_TTL_TICKS)
+        });
 
         let inactive_halt = if self.actual.value().is_some() {
             None
@@ -491,9 +597,13 @@ impl FormationZoneTelemetry {
         }
     }
 
-    /// 返回参与理论折算的已记录转化输入物品。
-    pub fn cached_inputs(&self) -> Vec<ItemId> {
-        self.channels.keys().copied().collect()
+    /// 返回参与理论折算的 `(可转化输入物品, 归属带格数)` 汇总（单格只归属一种物品，严格互斥）。
+    pub fn cached_input_cells(&self) -> Vec<(ItemId, usize)> {
+        let mut counts: BTreeMap<ItemId, usize> = BTreeMap::new();
+        for &(input, _) in self.cell_owners.iter().flatten() {
+            *counts.entry(input).or_insert(0) += 1;
+        }
+        counts.into_iter().collect()
     }
 }
 

@@ -16,7 +16,7 @@ use crate::factory::{
     BuildingPlacement, WorldRect, range_matches_footprint, range_world_rect, rotate_footprint,
     rotate_point,
 };
-use crate::world::{SlotLimit, TICKS_PER_SEC};
+use crate::world::{ACTIVATION_BUFFER_CAP, ItemBuffer, SlotLimit, TICKS_PER_SEC};
 
 /// 编译单个非物流功能件建筑：展开物理端口、判定供电覆盖并生成设备行为原型。
 #[allow(clippy::too_many_arguments)]
@@ -372,6 +372,136 @@ fn input_whitelist(recipes: &[RecipeId]) -> [bool; ItemId::COUNT] {
         }
     }
     mask
+}
+
+/// 设备预装物料（`initial_items`）使用的统一缓冲容量模型。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InitialBufferModel {
+    /// 多槽共享堆叠缓冲（协议储存箱、储液/储气罐）。
+    Slotted {
+        /// 单槽堆叠上限。
+        slot_cap: u32,
+        /// 总槽位数。
+        slot_count: usize,
+    },
+    /// 每种物品独占一格的缓冲（常规生产机、反应池、热能池）。
+    Distinct {
+        /// 单格堆叠上限。
+        slot_cap: u32,
+        /// 槽位分配约束。
+        limit: SlotLimit,
+    },
+    /// 激活口专用单槽缓冲（气体散布机、明晦炉）。
+    Activation {
+        /// 激活槽容量上限。
+        cap: u32,
+    },
+}
+
+/// 返回建筑在指定运行模式下预装物料对应的统一缓冲容量模型；不支持预装时返回 `None`。
+pub fn initial_items_buffer_model(
+    def: &BuildingDef,
+    mode: BuildingMode,
+) -> Option<InitialBufferModel> {
+    match def.role {
+        BuildingRole::Warehouse(WarehouseRole::Stash {
+            slot_count,
+            slot_cap,
+            ..
+        }) => Some(InitialBufferModel::Slotted {
+            slot_cap,
+            slot_count: usize::from(slot_count),
+        }),
+        BuildingRole::Warehouse(WarehouseRole::Tank { capacity }) => {
+            Some(InitialBufferModel::Slotted {
+                slot_cap: capacity,
+                slot_count: 1,
+            })
+        }
+        BuildingRole::Machine { slot_cap, .. } => {
+            let layout = def.machine_slot_layout(mode)?;
+            Some(InitialBufferModel::Distinct {
+                slot_cap,
+                limit: SlotLimit::Separate(layout.input),
+            })
+        }
+        BuildingRole::Reactor {
+            slot_cap,
+            shared_slots,
+            ..
+        } => Some(InitialBufferModel::Distinct {
+            slot_cap,
+            limit: SlotLimit::Shared(usize::from(shared_slots)),
+        }),
+        BuildingRole::ThermalGenerator { slot_cap } => Some(InitialBufferModel::Distinct {
+            slot_cap,
+            limit: SlotLimit::single(),
+        }),
+        BuildingRole::EnvironmentEmitter | BuildingRole::FormationEmitter => {
+            Some(InitialBufferModel::Activation {
+                cap: ACTIVATION_BUFFER_CAP,
+            })
+        }
+        _ => None,
+    }
+}
+
+/// 校验整份 `initial_items` 预装物料的接收白名单、单槽容量与槽位数约束。
+///
+/// 静态校验与 `SimWorld::new` 复用同一容量模型，保证校验通过的配置不会在初始化阶段静默丢料。
+pub fn validate_initial_items(
+    def: &BuildingDef,
+    mode: BuildingMode,
+    initial_items: &BTreeMap<ItemId, u32>,
+) -> Vec<String> {
+    if initial_items.is_empty() {
+        return Vec::new();
+    }
+    let Some(model) = initial_items_buffer_model(def, mode) else {
+        return vec!["不支持预装启动物料（initial_items）".to_string()];
+    };
+    let mut errors = Vec::new();
+    let mut simulated = ItemBuffer::default();
+    for (&item, &count) in initial_items {
+        if count == 0 {
+            continue;
+        }
+        if let Err(reason) = check_initial_item_acceptance(def, Some(mode), item) {
+            errors.push(reason);
+            continue;
+        }
+        let ok = match model {
+            InitialBufferModel::Slotted {
+                slot_cap,
+                slot_count,
+            } => simulated.try_add_slotted(item, count, slot_cap, slot_count),
+            InitialBufferModel::Distinct { slot_cap, limit } => {
+                simulated.try_add(item, count, slot_cap, limit)
+            }
+            InitialBufferModel::Activation { cap } => {
+                simulated.try_add(item, count, cap, SlotLimit::single())
+            }
+        };
+        if !ok {
+            let item_name = CATALOG.item(item).name;
+            let detail = match model {
+                InitialBufferModel::Slotted {
+                    slot_cap,
+                    slot_count,
+                } => format!(
+                    "预装物料「{item_name}」x{count} 超出缓冲容量（共 {slot_count} 槽，单槽上限 {slot_cap}）"
+                ),
+                InitialBufferModel::Distinct { slot_cap, .. } => format!(
+                    "预装物料「{item_name}」x{count} 超出单槽上限（{slot_cap}）或可用槽位数"
+                ),
+                InitialBufferModel::Activation { cap } => {
+                    format!("预装激活物料「{item_name}」x{count} 超出激活槽上限（{cap}）或单槽限制")
+                }
+            };
+            errors.push(detail);
+        }
+    }
+    errors
 }
 
 /// 统一校验单条 `initial_items` 预装物料是否符合该建筑及运行模式的接收契约。

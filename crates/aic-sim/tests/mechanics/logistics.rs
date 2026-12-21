@@ -45,23 +45,31 @@ fn connector_dual_channel_crossing_keeps_streams_isolated() {
         ..BaseFactory::default()
     };
 
-    let report = region_simulate(
-        RegionId::Wuling,
-        &[(base, &layout)],
-        SimOptions {
+    let (report, next_save) = aic_sim::RegionSave::from_bases(RegionId::Wuling, &[(base, &layout)])
+        .simulate(SimOptions {
             duration_secs: 180,
             warmup_secs: 60,
             power_mode: PowerMode::Infinite,
             ..SimOptions::default()
-        },
-    )
-    .expect("桥接交叉仿真应成功");
+        })
+        .expect("桥接交叉仿真应成功");
 
     let cube = report.item_stat(ItemId::CupriumBrightCube).unwrap();
     let cup = report.item_stat(ItemId::CupriumOre).unwrap();
+    let stored_cubes = next_save
+        .runtime
+        .as_ref()
+        .and_then(|rt| {
+            rt.rebuilding_supply
+                .get(&ItemId::CupriumBrightCube)
+                .copied()
+        })
+        .unwrap_or(0);
     assert!(
-        (cube.rebuilding_per_min - 30.0).abs() < 0.5 && cube.warehouse_in_per_min < 0.1,
-        "纵向辉铜能量块应全部进入重建供应端口，不应串入横向存货口：{cube:?}"
+        (cube.warehouse_out_per_min - 30.0).abs() < 0.5
+            && cube.warehouse_in_per_min < 0.1
+            && stored_cubes >= 85,
+        "纵向辉铜能量块应全部进入重建供应端口（缓存积压 {stored_cubes}），不应串入横向存货口：{cube:?}"
     );
     assert!(
         (cup.warehouse_in_per_min - 30.0).abs() < 0.5 && cup.rebuilding_per_min < 0.1,
@@ -105,22 +113,30 @@ fn damping_priority_shorter_converger_path_wins_over_longer_belt_path() {
         ..BaseFactory::default()
     };
 
-    let report = region_simulate(
-        RegionId::Wuling,
-        &[(base, &layout)],
-        SimOptions {
+    let (report, next_save) = aic_sim::RegionSave::from_bases(RegionId::Wuling, &[(base, &layout)])
+        .simulate(SimOptions {
             duration_secs: 180,
             warmup_secs: 60,
             power_mode: PowerMode::Infinite,
             ..SimOptions::default()
-        },
-    )
-    .expect("阻尼优先级仿真应成功");
+        })
+        .expect("阻尼优先级仿真应成功");
 
     let cube = report.item_stat(ItemId::CupriumBrightCube).unwrap();
+    let stored_cubes = next_save
+        .runtime
+        .as_ref()
+        .and_then(|rt| {
+            rt.rebuilding_supply
+                .get(&ItemId::CupriumBrightCube)
+                .copied()
+        })
+        .unwrap_or(0);
     assert!(
-        (cube.rebuilding_per_min - 30.0).abs() < 0.5 && cube.warehouse_in_per_min < 0.1,
-        "低阻尼汇流路径应独占 30/min 物料而不泄漏至高阻尼路径：{cube:?}"
+        (cube.warehouse_out_per_min - 30.0).abs() < 0.5
+            && cube.warehouse_in_per_min < 0.1
+            && stored_cubes >= 85,
+        "低阻尼汇流路径应独占 30/min 物料进入重建端口（积压 {stored_cubes}）而不泄漏至高阻尼路径：{cube:?}"
     );
 }
 
@@ -148,21 +164,30 @@ fn protocol_stash_uploads_only_backlog_and_passes_through_when_disabled() {
         initial_warehouse: BTreeMap::from([(ItemId::CupriumBrightCube, 500)]),
         ..BaseFactory::default()
     };
-    let report_a = region_simulate(
-        RegionId::Wuling,
-        &[(base, &layout_passthrough)],
-        SimOptions {
-            duration_secs: 180,
-            warmup_secs: 60,
-            power_mode: PowerMode::Strict, // 5W < 200W 协议核心，严格模式满电
-            ..SimOptions::default()
-        },
-    )
-    .unwrap();
+    let (report_a, next_save_a) =
+        aic_sim::RegionSave::from_bases(RegionId::Wuling, &[(base, &layout_passthrough)])
+            .simulate(SimOptions {
+                duration_secs: 180,
+                warmup_secs: 60,
+                power_mode: PowerMode::Strict, // 5W < 200W 协议核心，严格模式满电
+                ..SimOptions::default()
+            })
+            .unwrap();
     let cube_a = report_a.item_stat(ItemId::CupriumBrightCube).unwrap();
+    let stored_cubes_a = next_save_a
+        .runtime
+        .as_ref()
+        .and_then(|rt| {
+            rt.rebuilding_supply
+                .get(&ItemId::CupriumBrightCube)
+                .copied()
+        })
+        .unwrap_or(0);
     assert!(
-        (cube_a.rebuilding_per_min - 30.0).abs() < 0.5 && cube_a.warehouse_in_per_min < 0.1,
-        "下游畅通时协议储存箱应直通放行而不误上传：{cube_a:?}"
+        (cube_a.warehouse_out_per_min - 30.0).abs() < 0.5
+            && cube_a.warehouse_in_per_min < 0.1
+            && stored_cubes_a >= 85,
+        "下游畅通时协议储存箱应直通放行至重建端口（积压 {stored_cubes_a}）而不误上传：{cube_a:?}"
     );
 
     // 场景 B：开启无线上传且无下游输出（全部积压在箱内）-> 每 10s 上传总仓，速率达 30/min。
@@ -214,22 +239,31 @@ fn protocol_stash_uploads_only_backlog_and_passes_through_when_disabled() {
         initial_warehouse: BTreeMap::from([(ItemId::CupriumBrightCube, 500)]),
         ..BaseFactory::default()
     };
-    let report_c = region_simulate(
-        RegionId::Wuling,
-        &[(base, &layout_disabled)],
-        SimOptions {
-            duration_secs: 180,
-            warmup_secs: 60,
-            power_mode: PowerMode::Strict,
-            ..SimOptions::default()
-        },
-    )
-    .unwrap();
+    let (report_c, next_save_c) =
+        aic_sim::RegionSave::from_bases(RegionId::Wuling, &[(base, &layout_disabled)])
+            .simulate(SimOptions {
+                duration_secs: 180,
+                warmup_secs: 60,
+                power_mode: PowerMode::Strict,
+                ..SimOptions::default()
+            })
+            .unwrap();
     assert_eq!(report_c.power_demand, 0, "关闭状态的协议储存箱应 0W 耗电");
     let cube_c = report_c.item_stat(ItemId::CupriumBrightCube).unwrap();
+    let stored_cubes_c = next_save_c
+        .runtime
+        .as_ref()
+        .and_then(|rt| {
+            rt.rebuilding_supply
+                .get(&ItemId::CupriumBrightCube)
+                .copied()
+        })
+        .unwrap_or(0);
     assert!(
-        (cube_c.rebuilding_per_min - 30.0).abs() < 0.5 && cube_c.warehouse_in_per_min < 0.1,
-        "关闭状态的协议储存箱仍应允许传送带正常进出直通：{cube_c:?}"
+        (cube_c.warehouse_out_per_min - 30.0).abs() < 0.5
+            && cube_c.warehouse_in_per_min < 0.1
+            && stored_cubes_c >= 85,
+        "关闭状态的协议储存箱仍应允许传送带正常进出直通至重建端口（积压 {stored_cubes_c}）：{cube_c:?}"
     );
 }
 
@@ -395,7 +429,7 @@ fn conduit_transfer_does_not_drop_items_when_outlet_slots_full() {
                     channels: Vec::new(),
                     activation_energy: 0,
                     active_environment: None,
-                    last_recipe: None,
+                    recent_recipes: Vec::new(),
                     out_cursor: 0,
                     port_cooldowns: Vec::new(),
                 },
@@ -412,7 +446,7 @@ fn conduit_transfer_does_not_drop_items_when_outlet_slots_full() {
                     channels: Vec::new(),
                     activation_energy: 0,
                     active_environment: None,
-                    last_recipe: None,
+                    recent_recipes: Vec::new(),
                     out_cursor: 0,
                     port_cooldowns: Vec::new(),
                 },
@@ -592,7 +626,7 @@ fn activation_leaky_bucket_absorbs_6_per_min_jitter_and_scales_to_18_per_min() {
                     activation_energy: 0,
                     active_environment: None,
                     channels: Vec::new(),
-                    last_recipe: None,
+                    recent_recipes: Vec::new(),
                     out_cursor: 0,
                     port_cooldowns: Vec::new(),
                 });
@@ -772,4 +806,67 @@ fn pipe_admission_replaces_pipe_cell_at_full_rate_without_speed_limit() {
         );
     }
     assert_eq!(run(Some(ItemId::AcidPrecipitation)), 0.0);
+}
+
+/// 校验多个暗管出口超额争抢同一地区有限气体配额时按可复现随机公平分配，不饿死靠后入口。
+#[test]
+fn limited_external_gas_contends_fairly_across_multiple_outlets() {
+    let base = CATALOG.base(RegionId::Wuling, "city").unwrap();
+    // 4 台多口暗管出口（每台 2 口 = 240/min，总需求 960/min）同时争抢武陵 340/min 息壤气，
+    // 每台直连外排暗管入口持续抽空缓存，保证全周期处于供不应求竞争状态。
+    let mut buildings = Vec::new();
+    let mut pipes = Vec::new();
+    for idx in 0..4u16 {
+        let y = 2 + idx * 7;
+        let mut outlet = place(BuildingId::ConduitOutletManifold, [2, y]);
+        outlet.source = Some(ItemId::Xiragen);
+        let mut sink = place(BuildingId::ConduitInletManifold, [7, y]);
+        sink.sink = true;
+        buildings.push(outlet);
+        buildings.push(sink);
+        for dy in [1, 3] {
+            pipes.push(PathSegment {
+                dir_in: Direction::West,
+                dir_out: Direction::East,
+                pts: vec![[5, y + dy], [6, y + dy]],
+            });
+        }
+    }
+    let compiled = aic_sim::region_compile(
+        RegionId::Wuling,
+        &[(
+            base,
+            &BaseFactory {
+                buildings,
+                pipes,
+                ..BaseFactory::default()
+            },
+        )],
+    )
+    .expect("有限气体竞争测试拓扑应合法");
+    let mut world = aic_sim::SimWorld::new(
+        std::sync::Arc::new(compiled),
+        SimOptions {
+            power_mode: PowerMode::Infinite,
+            stop_on_blackout: false,
+            ..SimOptions::default()
+        },
+    );
+    // 分别记录 4 台外排暗管入口收到（即对应出口拿到）的总件数。
+    let mut received = [0u64; 4];
+    for _ in 0..400 {
+        assert!(world.step());
+        for (idx, score) in received.iter_mut().enumerate() {
+            let outlet_buf = world.device_states()[idx * 2].inputs.count(ItemId::Xiragen);
+            let pipe_top = usize::from(world.cells()[idx * 4].item.is_some());
+            let pipe_bot = usize::from(world.cells()[idx * 4 + 2].item.is_some());
+            *score += u64::from(outlet_buf) + (pipe_top + pipe_bot) as u64;
+        }
+    }
+    for (idx, &score) in received.iter().enumerate() {
+        assert!(
+            score > 0,
+            "公平竞争下第 {idx} 台暗管出口不应被饿死，观测累计={received:?}"
+        );
+    }
 }

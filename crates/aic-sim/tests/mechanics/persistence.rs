@@ -62,7 +62,7 @@ fn tank_and_conduit_save_roundtrip_preserves_matter_and_conduit_cap() {
                 channels: Vec::new(),
                 activation_energy: 0,
                 active_environment: None,
-                last_recipe: None,
+                recent_recipes: Vec::new(),
                 out_cursor: 0,
                 port_cooldowns: Vec::new(),
             },
@@ -79,7 +79,7 @@ fn tank_and_conduit_save_roundtrip_preserves_matter_and_conduit_cap() {
                 channels: Vec::new(),
                 activation_energy: 0,
                 active_environment: None,
-                last_recipe: None,
+                recent_recipes: Vec::new(),
                 out_cursor: 0,
                 port_cooldowns: Vec::new(),
             },
@@ -102,7 +102,7 @@ fn tank_and_conduit_save_roundtrip_preserves_matter_and_conduit_cap() {
                 channels: Vec::new(),
                 activation_energy: 0,
                 active_environment: None,
-                last_recipe: None,
+                recent_recipes: Vec::new(),
                 out_cursor: 0,
                 port_cooldowns: Vec::new(),
             },
@@ -284,4 +284,96 @@ fn save_to_file_uses_atomic_replace_without_leaving_temp_files() {
     );
 
     std::fs::remove_dir_all(&dir).ok();
+}
+
+/// 校验携带 `runtime = Some(WorldSnapshot::default())` 时无条件以快照为准，不残留冷启动 `initial_items`。
+#[test]
+fn zero_tick_empty_runtime_snapshot_clears_cold_start_initial_items() {
+    use aic_sim::{RegionSave, WorldSnapshot};
+
+    let base = CATALOG.base(RegionId::ValleyIv, "pass").unwrap();
+    let mut refining = place(BuildingId::RefiningUnit, [4, 2]);
+    refining.initial_items.insert(ItemId::OriginiumOre, 25);
+    let mut save = RegionSave::from_bases(
+        RegionId::ValleyIv,
+        &[(
+            base,
+            &BaseFactory {
+                buildings: vec![refining],
+                ..BaseFactory::default()
+            },
+        )],
+    );
+    save.runtime = Some(WorldSnapshot::default());
+
+    let world = save
+        .into_world(SimOptions {
+            power_mode: PowerMode::Infinite,
+            ..SimOptions::default()
+        })
+        .expect("加载零拍空运行态快照应成功");
+    assert!(
+        world.device_states()[0].inputs.slots.is_empty(),
+        "携带运行态快照时必须无条件清空冷启动预装底料，不得残留 25 件源矿"
+    );
+}
+
+/// 校验篡改 `active_environment` 与当前供气种类不一致时，恢复逻辑会清除伪造环境并记录告警。
+#[test]
+fn tampered_active_environment_is_cleared_with_warning_on_restore() {
+    use aic_sim::{DeviceSnapshot, RegionSave, SlotSnapshot, WorldSnapshot};
+
+    let base = CATALOG.base(RegionId::Wuling, "city").unwrap();
+    let disperser = place(BuildingId::GasDispersingUnit, [6, 6]);
+    let mut save = RegionSave::from_bases(
+        RegionId::Wuling,
+        &[(
+            base,
+            &BaseFactory {
+                buildings: vec![disperser],
+                ..BaseFactory::default()
+            },
+        )],
+    );
+    save.runtime = Some(WorldSnapshot {
+        tick: 20,
+        devices: vec![DeviceSnapshot {
+            zone: "city".to_string(),
+            kind: BuildingId::GasDispersingUnit,
+            pos: [6, 6],
+            inputs: Vec::new(),
+            outputs: Vec::new(),
+            activation: vec![SlotSnapshot {
+                item: ItemId::Acridgen,
+                count: 2,
+            }],
+            activation_energy: 20,
+            active_environment: Some(aic_data::EnvironmentKind::InertGas),
+            channels: Vec::new(),
+            recent_recipes: Vec::new(),
+            out_cursor: 0,
+            port_cooldowns: Vec::new(),
+        }],
+        ..WorldSnapshot::default()
+    });
+
+    let world = save
+        .into_world(SimOptions {
+            power_mode: PowerMode::Infinite,
+            ..SimOptions::default()
+        })
+        .expect("容错恢复应成功");
+    assert_eq!(
+        world.device_states()[0].active_environment,
+        None,
+        "酸气供气槽伪装稳定环境必须被清除"
+    );
+    assert!(
+        world
+            .restore_warnings()
+            .iter()
+            .any(|w| w.contains("不匹配，已清除")),
+        "清除伪造环境应写入恢复告警：{:?}",
+        world.restore_warnings()
+    );
 }

@@ -15,13 +15,13 @@ use serde::{Deserialize, Serialize};
 use crate::compiler::{ChannelKind, LogisticsNodeKind};
 use crate::error::SimError;
 use crate::factory::{BaseFactory, BuildingPlacement};
-use crate::world::TICKS_PER_SEC;
+use crate::world::{RecentRecipe, TICKS_PER_SEC};
 
 /// 原子写盘临时文件递增计数器（避免同进程并发写盘文件名冲突）。
 static ATOMIC_TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// 当前存档格式版本号。
-pub const SAVE_FORMAT_VERSION: u32 = 3;
+pub const SAVE_FORMAT_VERSION: u32 = 4;
 
 /// 辅助序列化判定：数值为 `0` 时省略以保持存档 JSON 紧凑。
 fn is_zero_u64(v: &u64) -> bool {
@@ -359,9 +359,9 @@ pub struct DeviceSnapshot {
     /// 正在运行或阻塞中的配方通道列表。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub channels: Vec<ActiveChannelSnapshot>,
-    /// 单通道设备最近一次启动的配方（用于读档后保留界面停滞诊断，不影响物理演化）。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub last_recipe: Option<RecipeId>,
+    /// 近期运行过的配方记录（单通道至多 1 条，反应池至多 6 条，空闲满 10 分钟自动淘汰）。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub recent_recipes: Vec<RecentRecipe>,
     /// 多路输出轮询游标。
     #[serde(default, skip_serializing_if = "is_zero_usize")]
     pub out_cursor: usize,

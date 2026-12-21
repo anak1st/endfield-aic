@@ -321,7 +321,7 @@ fn simulate_wuling_graduation_full_warehouse_overflow_destroys_without_stall() {
             "满仓观测窗口内 {pos:?} 电池溢流热能池应参与燃烧，实际 {metrics:?}"
         );
         assert_eq!(
-            world.device_states()[index].last_recipe,
+            world.device_states()[index].last_recipe(),
             Some(recipe),
             "{pos:?} 电池溢流热能池应燃烧对应的武陵电池"
         );

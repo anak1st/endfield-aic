@@ -1163,7 +1163,13 @@ export function GameDeviceRuntimePanel({
         )}
 
         {channelRole && (
-          <Section title="CHANNEL // 运行通道">
+          <Section
+            title={
+              building.def.role === 'rebuilding_supply'
+                ? 'DELIVERY // 周期交付'
+                : 'CHANNEL // 运行通道'
+            }
+          >
             <div className="space-y-1.5">
               {detail.environments.length > 0 && (
                 <EnvironmentStatusRow environments={detail.environments} />

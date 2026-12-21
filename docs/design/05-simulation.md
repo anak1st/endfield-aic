@@ -10,7 +10,7 @@
 
 | 字段 | 含义 |
 | :--- | :--- |
-| `version` | 地区存档格式版本，当前 `SAVE_FORMAT_VERSION = 3`；读取时严格匹配该版本 |
+| `version` | 地区存档格式版本，当前 `SAVE_FORMAT_VERSION = 4`；读取时严格匹配该版本 |
 | `region` | 地区标识 |
 | `warehouse` | 该地区共享总仓当前库存（`BTreeMap<ItemId,u64>`，只存非零项） |
 | `bases` | `BTreeMap<zone, BaseFactory>`：各工业基地的实体布局与冷启动预装库存 |
@@ -27,7 +27,7 @@
 | `rng_state: u64` | 随机产出生成器状态；每次随机判定都会推进，随快照保存 |
 | `quotas: BTreeMap<ItemId, QuotaSnapshot>` | 有限自然资源配额池：`sixth_remainder`（1/6 单位余数）与 `available`（当前可用存量） |
 | `rebuilding_supply: BTreeMap<ItemId, u64>` | 全区重建供应端口共享的任务物品缓存（与地区共享总仓独立） |
-| `devices: Vec<DeviceSnapshot>` | 有状态设备：缓存槽（`inputs`/`outputs`/`activation`）、激活剩余拍/通道、当前发射环境、配方通道（配方、剩余拍、已抽中的产出结果下标）、输出游标、端口冷却 |
+| `devices: Vec<DeviceSnapshot>` | 有状态设备：缓存槽（`inputs`/`outputs`/`activation`）、激活剩余拍/通道、当前发射环境、配方通道（配方、剩余拍、已抽中的产出结果下标）、近期配方记录（`recent_recipes`）、输出游标、端口冷却 |
 | `nodes: Vec<NodeSnapshot>` | 物流节点：通道、类型、起止坐标、`cell_len`、分流/汇流游标、准入口窗口配额/余数/累计通行、稀疏在途格（offset、item、cooldown） |
 
 拍摄采用稀疏记录：全空的设备/节点/格槽不写入；`save.json` 风格的 `skip_serializing_if` 省略零值。`RegionSave` 的 JSON 写入由 `atomic_write_string` 完成（同目录临时文件 + `sync_all` + 重命名）。
@@ -142,9 +142,10 @@
 
 1. **Phase A · `tick_begin`**
    - `refresh_power_grid`：严格模式比较 `current_power_generation` 与 `total_power_demand`；发电 < 耗电置 `power_outage = true` 并累计连续断电；严格模式在“无连通热能发电站”或连续断电 ≥ `MAX_COLD_START_BLACKOUT_TICKS`（10 分钟）且 `stop_on_blackout` 为真时 `terminated_by_blackout = true`；`Infinite` 强制无断电。
-   - `supply_regional_resources`：在 `world.tick % 20 == 0` 的 10 秒边界按 `1/6` 整数余数发放资源配额；固态直接尝试入总仓（满则拒收），液/气进入配额可用池。
-   - `transfer_conduits`：未配对暗管出口按 `source` 供料、入口按 `sink` 排放；已配对入口→出口直传，单拍上限取两端物理端口数较小值，单槽 500。
-   - `refresh_logistics_nodes`：准入口 10 秒窗口配额刷新、节点/端口冷却递减；配置了 `source` 的准入口从地区配额（或无限外部供应）向自身节点首格注料，但仅限贴边且由外向内（输入口朝外、输出口朝内）并通过静态校验的准入口；暗管出口的外部供料不受此贴边限制。
+   - `supply_regional_resources`：在 `world.tick % 20 == 0` 的 10 秒边界按 `1/6` 整数余数发放资源配额；固态直接尝试入总仓（满则按件数记拒收），液/气进入配额可用池。
+   - `refresh_logistics_nodes`：格槽冷却递减、准入口 10 秒窗口配额刷新。
+   - `supply_external_sources`：统一处理未配对暗管出口与贴边由外向内准入口的外部供料；无限资源直取，有限液/气资源在供不应求的竞争拍使用可复现 RNG 洗牌公平分配，避免靠后入口饿死。
+   - `transfer_conduits`：已配对暗管入口→出口直传，单拍上限取两端物理端口数较小值，每端单槽容量取 `aic-data` 声明值（500）。
    - `advance_and_settle_devices`：设备加工倒计时递减、到期配方尝试写入输出（放不下则保持阻塞）、激活剩余拍更新等。
    - `apply_reactor_blockage_auto_clear`：扩容反应池（开启 `auto_clear`）在 Phase A 末尾、物流搬运之前，当完成但输出阻塞的通道数达到阈值（2）时清空共享缓存槽。
 2. **Phase B · `tick_transfer`**
@@ -158,8 +159,9 @@
    - `renew_activations`：气体环境发射器、明晦炉与带激活槽位的设备按激活供料续期。10s 周期及由此推导出的待结算通道数只是 2Hz 离散实现，用来表达 6~30/min 的消耗速度，不是另立的玩法常量或可见库存。
    - `start_idle_devices`：空闲设备按候选配方顺序（环境、激活、原料、设备模式）锁料并开始加工/发电；反应池空闲通道按原料激活；热能发电站消耗燃料。激活状态与气体环境均采用“开工门票”语义：仅在空闲设备启动新批次时校验，已开工的批次不会因中途激活能量耗尽或环境失效而暂停。
    - `settle_stash`：协议储存箱在 10s 边界把滞留积压件上传至地区共享总仓（需通电、未 `disabled`、未 `storage_mode`）。
-   - `settle_rebuilding_supply`：10s 边界按全区共享周期结算一次重建仓库；三项任务物品各自检查库存，达到对应交付配方数量才扣除该周期配额并计入重建交付，库存不足则本周期跳过该项。多个端口共用这一份库存，不按端口重复计时或消耗。
+   - `settle_rebuilding_supply`：10s 边界按全区共享周期原子结算一次重建仓库；三种任务物品必须同时满足 `5 / 5 / 10` 完整配额才一起扣除并计入重建交付，任意一项不足则本周期整套跳过、其余物品继续积压在缓存中。多个端口共用这一份库存，不按端口重复计时或消耗。
    - `settle_formation`：在 10s 边界按 5×5 阵列区逐格判定：每个带可转化物品的传送带格独立按**实际**叠层的转化百分比掷骰；空格、不可转化物品不参与，也不占“名额”。这是真随机，没有固定配额或余数累加器。
+   - `refresh_recent_recipes`：刷新活跃通道与激活中发射器的近期配方时间戳，并自动淘汰空闲满 10 分钟（1200 ticks）的历史配方记录。
 4. 计量本拍功率与断电，`world.tick += 1`。
 
 Tick 的阶段顺序、数据驱动的间隔和计数余数设计见 [../game/08-tick.md](../game/08-tick.md) 与 [../game/09-overflow.md](../game/09-overflow.md)。

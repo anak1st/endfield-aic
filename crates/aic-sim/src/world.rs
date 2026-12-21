@@ -53,6 +53,10 @@ pub const PERIOD_10S_TICKS: u64 = 20;
 pub const DEFAULT_STOCHASTIC_SEED: u64 = 42;
 /// 每分钟 tick 数（60 秒 = 120 ticks）。
 pub const TICKS_PER_MIN: u64 = 120;
+/// 设备近期配方记忆的空闲淘汰时长（10 分钟 = 1200 ticks）。
+pub const RECENT_RECIPE_TTL_TICKS: u64 = 10 * TICKS_PER_MIN;
+/// 多通道反应池近期配方记忆的上限条数。
+pub const REACTOR_MAX_RECENT_RECIPES: usize = 6;
 /// 严格电网模式下允许冷启动等待燃料到达热能池的最大连续断电时长（10 分钟）。
 pub const MAX_COLD_START_BLACKOUT_TICKS: u64 = 10 * 60 * TICKS_PER_SEC;
 
@@ -355,6 +359,15 @@ impl ItemBuffer {
     }
 }
 
+/// 设备近期运行过的配方记录（供通道展示、报表理论折算与跨存档恢复，空闲满 10 分钟自动淘汰）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct RecentRecipe {
+    /// 配方标识。
+    pub recipe: RecipeId,
+    /// 最近一次处于物理活跃态的世界拍号。
+    pub last_active_tick: u64,
+}
+
 /// 单个状态设备的纯物理运行态（不含窗口期统计计数，支持直接序列化进存档）。
 #[derive(Debug, Clone, Default)]
 pub struct DeviceState {
@@ -372,8 +385,8 @@ pub struct DeviceState {
     pub activation_consumed_total: u64,
     /// 正在运行或输出阻塞中的配方通道。
     pub channels: Vec<ActiveChannel>,
-    /// 单通道设备最近一次启动的配方（纯展示元数据，不参与物理推演；切换配方时立即覆盖）。
-    pub last_recipe: Option<RecipeId>,
+    /// 近期运行过的配方记录（单通道至多 1 条，反应池至多 `REACTOR_MAX_RECENT_RECIPES` 条；空闲满 10 分钟淘汰）。
+    pub recent_recipes: Vec<RecentRecipe>,
     /// 多非汇流输出口轮询游标（保证多路输出共享优先级时公平交替）。
     pub out_cursor: usize,
     /// 端口级传送带/管道冷却计时器（确保每个物理口严格遵循通道速率上限）。
@@ -384,6 +397,76 @@ impl DeviceState {
     /// 判断设备激活口当前是否处于生效状态（能量非零）。
     pub fn is_activated(&self) -> bool {
         self.activation_energy > 0
+    }
+
+    /// 返回最近一次活跃的配方标识（若有）。
+    pub fn last_recipe(&self) -> Option<RecipeId> {
+        self.recent_recipes
+            .iter()
+            .max_by_key(|entry| entry.last_active_tick)
+            .map(|entry| entry.recipe)
+    }
+
+    /// 记录单通道设备的当前/最近配方（切换配方时立即覆盖旧记录）。
+    pub fn record_single_recent_recipe(&mut self, recipe: RecipeId, tick: u64) {
+        self.recent_recipes.clear();
+        self.recent_recipes.push(RecentRecipe {
+            recipe,
+            last_active_tick: tick,
+        });
+    }
+
+    /// 记录多通道反应池的当前/最近配方（按配方去重，超出上限时按最久未活跃淘汰非活跃项）。
+    pub fn record_reactor_recent_recipe(&mut self, recipe: RecipeId, tick: u64) {
+        if let Some(entry) = self
+            .recent_recipes
+            .iter_mut()
+            .find(|entry| entry.recipe == recipe)
+        {
+            entry.last_active_tick = tick;
+        } else {
+            self.recent_recipes.push(RecentRecipe {
+                recipe,
+                last_active_tick: tick,
+            });
+            self.recent_recipes.sort_by_key(|entry| entry.recipe);
+        }
+        while self.recent_recipes.len() > REACTOR_MAX_RECENT_RECIPES {
+            let victim_idx = self
+                .recent_recipes
+                .iter()
+                .enumerate()
+                .filter(|(_, entry)| !self.channels.iter().any(|ch| ch.recipe == entry.recipe))
+                .min_by_key(|(_, entry)| entry.last_active_tick)
+                .map(|(idx, _)| idx);
+            let Some(idx) = victim_idx else {
+                break;
+            };
+            self.recent_recipes.remove(idx);
+        }
+    }
+
+    /// 淘汰已空闲满 10 分钟的过期近期配方（正在活跃运行中的通道永不淘汰）。
+    pub fn prune_expired_recent_recipes(&mut self, tick: u64, emitter_active: bool) {
+        if emitter_active {
+            for entry in &mut self.recent_recipes {
+                entry.last_active_tick = tick;
+            }
+            return;
+        }
+        for ch in &self.channels {
+            if let Some(entry) = self
+                .recent_recipes
+                .iter_mut()
+                .find(|entry| entry.recipe == ch.recipe)
+            {
+                entry.last_active_tick = tick;
+            }
+        }
+        self.recent_recipes.retain(|entry| {
+            self.channels.iter().any(|ch| ch.recipe == entry.recipe)
+                || tick.saturating_sub(entry.last_active_tick) < RECENT_RECIPE_TTL_TICKS
+        });
     }
 }
 
@@ -604,23 +687,22 @@ impl SimWorld {
                     if count == 0 {
                         continue;
                     }
-                    match &d.behavior {
+                    let _ = match &d.behavior {
                         DeviceBehavior::ProtocolStash {
                             accepted_matter,
                             slot_count,
                             slot_cap,
                             ..
-                        } if CATALOG.item(item).matter() == *accepted_matter => {
-                            st.inputs
-                                .try_add_slotted(item, count, *slot_cap, *slot_count);
-                        }
+                        } if CATALOG.item(item).matter() == *accepted_matter => st
+                            .inputs
+                            .try_add_slotted(item, count, *slot_cap, *slot_count),
                         DeviceBehavior::Machine {
                             accepted_inputs,
                             slot_cap,
                             input_slots,
                             ..
                         } if accepted_inputs[item.index()] => {
-                            st.inputs.try_add(item, count, *slot_cap, *input_slots);
+                            st.inputs.try_add(item, count, *slot_cap, *input_slots)
                         }
                         DeviceBehavior::Reactor {
                             accepted_pipe_inputs,
@@ -635,7 +717,7 @@ impl SimWorld {
                                 count,
                                 *slot_cap,
                                 SlotLimit::Shared(*shared_slots),
-                            );
+                            )
                         }
                         DeviceBehavior::ThermalGenerator {
                             accepted_fuels,
@@ -643,7 +725,7 @@ impl SimWorld {
                             ..
                         } if accepted_fuels[item.index()] => {
                             st.inputs
-                                .try_add(item, count, *slot_cap, SlotLimit::single());
+                                .try_add(item, count, *slot_cap, SlotLimit::single())
                         }
                         DeviceBehavior::EnvironmentEmitter { accepted_gases, .. }
                         | DeviceBehavior::FormationEmitter { accepted_gases, .. }
@@ -654,10 +736,10 @@ impl SimWorld {
                                 count,
                                 ACTIVATION_BUFFER_CAP,
                                 SlotLimit::single(),
-                            );
+                            )
                         }
-                        _ => {}
-                    }
+                        _ => false,
+                    };
                 }
                 st
             })
@@ -718,6 +800,11 @@ impl SimWorld {
     /// 最近一拍从连续路径段尾格离队进入下游非路径端点的物品事件列表。
     pub fn departed_items(&self) -> &[DepartedCellItem] {
         &self.departed_items
+    }
+
+    /// 存档恢复过程中记录的清洗与裁剪诊断告警列表。
+    pub fn restore_warnings(&self) -> &[String] {
+        &self.restore_warnings
     }
 
     /// 当前世界累计离散拍号。

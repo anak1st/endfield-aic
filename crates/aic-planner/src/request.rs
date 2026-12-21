@@ -605,6 +605,11 @@ fn prune_allowed_atomic(
         .filter(|r| !r.kind.is_delivery())
         .filter(|r| !request.disabled_recipes.contains(&ProcessId::Atomic(r.id)))
         .filter(|r| is_recipe_allowed_in_region(r, region_def.supports_pipes))
+        .filter(|r| {
+            r.buildings
+                .iter()
+                .any(|building| building_limits.get(&building).copied() != Some(0))
+        })
         .map(|r| r.id)
         .collect();
 

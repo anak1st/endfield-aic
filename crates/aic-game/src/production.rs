@@ -5,9 +5,9 @@
 
 use std::collections::VecDeque;
 
-use aic_data::{CATALOG, ItemId, RecipeId, RegionId};
+use aic_data::{BELT_CAPACITY_PER_MIN, CATALOG, ItemId, PIPE_CAPACITY_PER_MIN, RecipeId, RegionId};
 use aic_sim::SimWorld;
-use aic_sim::compiler::DeviceBehavior;
+use aic_sim::compiler::{ChannelKind, DeviceBehavior};
 use aic_sim::formation::theoretical_layers;
 use aic_sim::world::TICKS_PER_MIN;
 use serde::Serialize;
@@ -36,15 +36,14 @@ pub struct ProductionSeries {
 
 /// 理论折算所读取的近期配方缓存快照。
 ///
-/// 普通单通道设备每个设备至多一条配方；反应池为当前活跃通道与有界最近配方；
-/// 阵列区按其已记录的转化输入归类。缓存不保存统计值，只描述设备当前依据哪些配方
-/// 计算理论满速能力。
+/// 普通单通道设备每个设备至多一条配方；反应池为当前活跃通道与有界最近配方（空闲满 10 分钟淘汰）；
+/// 阵列区按区内每格传送带最近 10 分钟归属的可转化原料汇总独立格数（互斥、可直接相加）。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TheoreticalRecipeCache {
     /// 按编译设备下标排列的缓存配方列表。
     pub device_recipes: Vec<Vec<RecipeId>>,
-    /// 按编译阵列区下标排列的已记录转化输入物品列表。
-    pub formation_inputs: Vec<Vec<ItemId>>,
+    /// 按编译阵列区下标排列的 `(可转化输入物品, 归属带格数)` 列表（单格只归属一种物品）。
+    pub formation_input_cells: Vec<Vec<(ItemId, usize)>>,
 }
 
 /// 单个物品的现状、理论与三档历史。
@@ -270,13 +269,21 @@ fn collect_external_source_rates(world: &SimWorld, produced: &mut [f64]) {
             source_capacity[item.index()] += dev.ports.len() as f64 * TICKS_PER_MIN as f64;
         }
     }
-    for node in &world.compiled().nodes {
-        if let Some(item) = node.external_source {
-            let rate_cap = node
-                .rate_limit_per_min
-                .map_or(TICKS_PER_MIN as f64, f64::from);
-            source_capacity[item.index()] += rate_cap.min(TICKS_PER_MIN as f64);
+    for (nid, node) in world.compiled().nodes.iter().enumerate() {
+        let Some(item) = node.external_source else {
+            continue;
+        };
+        if let Some(limit) = node.total_limit
+            && world.node_state(nid).total_passed >= limit
+        {
+            continue;
         }
+        let channel_cap = match node.channel {
+            ChannelKind::Belt => BELT_CAPACITY_PER_MIN,
+            ChannelKind::Pipe => PIPE_CAPACITY_PER_MIN,
+        };
+        let rate_cap = node.rate_limit_per_min.map_or(channel_cap, f64::from);
+        source_capacity[item.index()] += rate_cap.min(channel_cap);
     }
 
     let region = CATALOG.region(world.compiled().region);
@@ -300,12 +307,10 @@ fn collect_external_source_rates(world: &SimWorld, produced: &mut [f64]) {
     }
 }
 
-/// 汇总各阵列区已记录转化通道的理论满载上限。
+/// 汇总各阵列区按带格 10 分钟归属统计的理论转化速率。
 ///
-/// 只有近期缓存过对应转化输入（或该输入产物）的阵列区才把该转化的输入消耗与产物产出
-/// 计入理论。理论相位/阶数取全部已放置来源设备，容量按区内实际铺设的传送带格数折算，
-/// 不读取带格当前物品，也不要求来源已激活。每个缓存通道各自代表“整个共享池都转化该
-/// 物品”时的单项上限，同一阵列区的多条通道不能相加。
+/// 阵列区内的每个传送带格同一时刻最多归属一种可转化原料，因此同区多种原料的理论消耗与产出
+/// 严格互斥、可直接相加；理论相位/阶数取全部已放置来源设备，单格速率为 `转化率 × 60 / 周期`。
 fn collect_theoretical_formation_rates(
     world: &SimWorld,
     recipe_cache: &TheoreticalRecipeCache,
@@ -313,10 +318,10 @@ fn collect_theoretical_formation_rates(
     consumed: &mut [f64],
 ) {
     for (zone_idx, zone) in world.compiled().formations.iter().enumerate() {
-        let Some(cached_inputs) = recipe_cache.formation_inputs.get(zone_idx) else {
+        let Some(cached_cells) = recipe_cache.formation_input_cells.get(zone_idx) else {
             continue;
         };
-        if cached_inputs.is_empty() {
+        if cached_cells.is_empty() {
             continue;
         }
         let Some(state) = theoretical_layers(zone).formation_state() else {
@@ -329,8 +334,10 @@ fn collect_theoretical_formation_rates(
         if conversions_per_cell_per_min <= 0.0 {
             continue;
         }
-        let capacity_per_min = conversions_per_cell_per_min * zone.belt_cells.len() as f64;
-        for &cached_input in cached_inputs {
+        for &(cached_input, cell_count) in cached_cells {
+            if cell_count == 0 {
+                continue;
+            }
             let Some(&(input, output)) = rule
                 .conversions
                 .iter()
@@ -338,6 +345,7 @@ fn collect_theoretical_formation_rates(
             else {
                 continue;
             };
+            let capacity_per_min = conversions_per_cell_per_min * cell_count as f64;
             consumed[input.index()] += capacity_per_min;
             produced[output.index()] += capacity_per_min;
         }
@@ -472,7 +480,7 @@ mod tests {
         );
         assert!(world.step(), "首拍应启动精炼通道");
         let recipe_id = world.device_states()[0]
-            .last_recipe
+            .last_recipe()
             .expect("启动后应保留最后运行配方");
         for _ in 0..6 {
             assert!(world.step(), "配方倒计时应正常推进");
@@ -482,9 +490,9 @@ mod tests {
             "原料耗尽后应回到空闲并清空活跃通道"
         );
         assert_eq!(
-            world.device_states()[0].last_recipe,
+            world.device_states()[0].last_recipe(),
             Some(recipe_id),
-            "空闲后仍应保留最后运行配方"
+            "空闲后 10 分钟内仍应保留最后运行配方"
         );
         let telemetry = SessionTelemetry::new(&world);
         let recipe_cache = telemetry.theoretical_recipe_cache();
@@ -595,22 +603,21 @@ mod tests {
             &RegionHistory::default(),
             &TheoreticalRecipeCache {
                 device_recipes: vec![Vec::new()],
-                formation_inputs: vec![vec![ItemId::Cuprium]],
+                formation_input_cells: vec![vec![(ItemId::Cuprium, 4), (ItemId::Xiranite, 3)]],
             },
         );
-        // 单台明晦炉为 1 阶明阵：每格每 10 秒 20% 概率转化，期望速率为 7 × 20% × 6 = 8.4/min。
-        let expected = cells as f64 * 0.2 * 6.0;
+        // 单台明晦炉为 1 阶明阵：每格每 10 秒 20% 概率转化；4 格归属赤铜（4.8/min）、3 格归属息壤（3.6/min），严格互斥可相加。
+        let expected_cuprium = 4.0 * 0.2 * 6.0;
+        let expected_xiranite = 3.0 * 0.2 * 6.0;
         let row = |item: ItemId| report.items.iter().find(|row| row.item == item);
         let cuprium_lumin = row(ItemId::CupriumLumin).expect("缓存的赤铜转化应生成产物行");
-        assert!((cuprium_lumin.theoretical.produced_per_min - expected).abs() < 1e-9);
+        assert!((cuprium_lumin.theoretical.produced_per_min - expected_cuprium).abs() < 1e-9);
         assert_eq!(cuprium_lumin.theoretical.consumed_per_min, 0.0);
         let cuprium = row(ItemId::Cuprium).expect("缓存的赤铜转化应生成原料行");
-        assert!((cuprium.theoretical.consumed_per_min - expected).abs() < 1e-9);
+        assert!((cuprium.theoretical.consumed_per_min - expected_cuprium).abs() < 1e-9);
         assert_eq!(cuprium.theoretical.produced_per_min, 0.0);
-        assert!(
-            row(ItemId::Luminarite).is_none(),
-            "未缓存的息壤转化不应进入理论折算"
-        );
+        let luminarite = row(ItemId::Luminarite).expect("归属息壤的 3 格应独立计算产物行");
+        assert!((luminarite.theoretical.produced_per_min - expected_xiranite).abs() < 1e-9);
     }
 
     /// 重建终端的固定交付只按地区共享一份配额折算，不随端口数量倍增。

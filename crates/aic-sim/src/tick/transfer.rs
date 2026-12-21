@@ -377,7 +377,7 @@ fn deliver_device(
             } else {
                 meter.record(
                     &mut world.metrics,
-                    LedgerEvent::WarehouseFullRejected { item },
+                    LedgerEvent::WarehouseFullRejected { item, count: 1 },
                 );
                 false
             }

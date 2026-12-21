@@ -998,3 +998,106 @@ fn environment_graph_node_uses_actual_fallback_emitter() {
         "依赖图节点应使用实际回退后的发射设备"
     );
 }
+
+/// 校验副产物同时作为最终目标与回收输入时共用同一余额账本，不得重复消耗破坏物料守恒。
+#[test]
+fn byproduct_target_and_recycler_share_single_ledger_conservation() {
+    let mut req = PlanRequest::new(
+        RegionId::Wuling,
+        vec![
+            PlanTarget {
+                item: ItemId::CupriumBrightGasClear,
+                rate_per_min: 60.0,
+            },
+            PlanTarget {
+                item: ItemId::CupriumBrightGasTurbid,
+                rate_per_min: 30.0,
+            },
+        ],
+    );
+    // 走原子回收+主产优先级链，验证“浊型辉铜气”不会同时被目标抵扣和提纯机回收重复消耗。
+    req.recipe_overrides.insert(
+        ItemId::CupriumBrightGasClear,
+        vec![
+            ProcessId::Atomic(RecipeId::PurifyClearBrightCupriumGas),
+            ProcessId::Atomic(RecipeId::ReactBrightCupriumGas),
+        ],
+    );
+    let res = plan(&req).expect("清/浊辉铜气联合目标规划应当成功");
+
+    let turbid = res
+        .items
+        .iter()
+        .find(|f| f.item == ItemId::CupriumBrightGasTurbid)
+        .expect("稳态表应包含浊型辉铜气");
+    let clear = res
+        .items
+        .iter()
+        .find(|f| f.item == ItemId::CupriumBrightGasClear)
+        .expect("稳态表应包含清型辉铜气");
+    assert_close(
+        clear.production_per_min - clear.internal_consumption_per_min,
+        60.0,
+        "清型辉铜气净产出守恒",
+    );
+    assert_close(
+        turbid.production_per_min - turbid.internal_consumption_per_min,
+        30.0,
+        "浊型辉铜气总产出减内部回收消耗必须恰好等于 30/min 目标，不得重复占用同一副产",
+    );
+    assert_close(
+        turbid.net_output_per_min,
+        30.0,
+        "浊型辉铜气净产出必须等于 30/min 目标",
+    );
+    assert!(
+        !res.warnings.iter().any(|w| w.message.contains("无法满足")),
+        "副产守恒求解后不应存在未满足缺口告警：{:?}",
+        res.warnings
+    );
+}
+
+/// 校验多配方共享受限建筑（天有洪炉上限 16 台）时，按逐配方取整后的整数实际台数硬约束绝不超限。
+#[test]
+fn integer_building_cap_prevents_multi_recipe_rounding_overflow() {
+    // 需求 465/min 息壤（需 15.5 → 实建 16 台天有洪炉）+ 30/min 重息壤（若用天有洪炉需 0.5 → 1 台，合计 17 > 16），
+    // 按整数实际台数硬约束时，重息壤不能再抢占残余 0.5 台小数额度，必须回退到平衡炉。
+    let mut req = PlanRequest::new(
+        RegionId::Wuling,
+        vec![
+            PlanTarget {
+                item: ItemId::Xiranite,
+                rate_per_min: 465.0,
+            },
+            PlanTarget {
+                item: ItemId::XiraniteHeavy,
+                rate_per_min: 30.0,
+            },
+        ],
+    );
+    req.recipe_overrides.insert(
+        ItemId::XiraniteHeavy,
+        vec![
+            ProcessId::Atomic(RecipeId::ForgeHeavyXiranite),
+            ProcessId::Atomic(RecipeId::BalanceHeavyXiranite),
+        ],
+    );
+    let res = plan(&req).expect("多配方共享天有洪炉上限时应成功回退");
+
+    let forge_bom = res
+        .bom
+        .iter()
+        .find(|entry| entry.building == BuildingId::ForgeOfTheSky)
+        .expect("BOM 应包含天有洪炉");
+    assert!(
+        forge_bom.actual_count <= 16,
+        "多配方共享天有洪炉的实际取整台数之和不得超过地区上限 16，实际 {}",
+        forge_bom.actual_count
+    );
+    assert!(
+        res.recipes
+            .iter()
+            .any(|r| r.recipe == RecipeId::BalanceHeavyXiranite),
+        "天有洪炉整数台数耗尽后，重息壤应自动回退到平衡炉"
+    );
+}

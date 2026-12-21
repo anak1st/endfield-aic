@@ -18,7 +18,8 @@ use crate::save::schema::{
 };
 use crate::world::{
     ACTIVATION_BUFFER_CAP, ACTIVATION_MAX_ENERGY, ActiveChannel, CellSlot, ItemBuffer, NodeState,
-    PowerMode, SimWorld, SlotLimit,
+    PowerMode, REACTOR_MAX_RECENT_RECIPES, RECENT_RECIPE_TTL_TICKS, RecentRecipe, SimWorld,
+    SlotLimit,
 };
 
 /// 将当前 `SimWorld` 的实时物理状态拍摄为可持久化的地区共享总仓与 `WorldSnapshot`。
@@ -55,7 +56,7 @@ pub fn capture_world_snapshot(world: &SimWorld) -> (BTreeMap<ItemId, u64>, World
             && st.activation_energy == 0
             && st.active_environment.is_none()
             && st.channels.is_empty()
-            && st.last_recipe.is_none()
+            && st.recent_recipes.is_empty()
             && st.out_cursor == 0
             && !has_cooldown
         {
@@ -80,7 +81,7 @@ pub fn capture_world_snapshot(world: &SimWorld) -> (BTreeMap<ItemId, u64>, World
                     outcome_index: c.outcome_index,
                 })
                 .collect(),
-            last_recipe: st.last_recipe,
+            recent_recipes: st.recent_recipes.clone(),
             out_cursor: st.out_cursor,
             port_cooldowns: if has_cooldown {
                 st.port_cooldowns.clone()
@@ -211,15 +212,13 @@ fn restore_devices(world: &mut SimWorld, snapshots: &[DeviceSnapshot]) {
             .push_back(dev_idx);
     }
 
-    // 存档已有运行态（拍号非零或带设备快照）时，实时缓存以快照为准：
-    // 先清零全部设备的运行态，再按语义锚点回填；未匹配到的设备保持零状态并计入告警。
-    if snap_has_progressed(world.tick, snapshots) {
-        for (dev_idx, dev) in world.compiled.devices.iter().enumerate() {
-            world.devices[dev_idx] = crate::world::DeviceState {
-                port_cooldowns: vec![0; dev.ports.len()],
-                ..Default::default()
-            };
-        }
+    // 只要存档携带运行态快照，实时设备缓存就完全以快照为准：
+    // 先无条件清空全部冷启动预装态，再按语义锚点回填，避免“总仓按快照清空、设备却残留预装料”的混合中间态。
+    for (dev_idx, dev) in world.compiled.devices.iter().enumerate() {
+        world.devices[dev_idx] = crate::world::DeviceState {
+            port_cooldowns: vec![0; dev.ports.len()],
+            ..Default::default()
+        };
     }
 
     let mut unmatched = 0usize;
@@ -233,6 +232,7 @@ fn restore_devices(world: &mut SimWorld, snapshots: &[DeviceSnapshot]) {
         restore_single_device(
             dev,
             ds,
+            world.tick,
             &mut world.devices[dev_idx],
             &mut world.restore_warnings,
         );
@@ -245,15 +245,11 @@ fn restore_devices(world: &mut SimWorld, snapshots: &[DeviceSnapshot]) {
     }
 }
 
-/// 判定存档运行态是否已推进（推进后设备实时缓存以运行态快照为准，不再重复注入冷启动预装底料）。
-fn snap_has_progressed(tick: u64, snapshots: &[DeviceSnapshot]) -> bool {
-    tick > 0 || !snapshots.is_empty()
-}
-
 /// 清洗并恢复单台设备的缓存、激活态、配方通道与端口冷却。
 fn restore_single_device(
     dev: &CompiledDevice,
     ds: &DeviceSnapshot,
+    world_tick: u64,
     st: &mut crate::world::DeviceState,
     warnings: &mut Vec<String>,
 ) {
@@ -271,7 +267,7 @@ fn restore_single_device(
     st.activation_energy = 0;
     st.active_environment = None;
     st.channels.clear();
-    st.last_recipe = None;
+    st.recent_recipes.clear();
     st.out_cursor = 0;
     st.port_cooldowns.resize(dev.ports.len(), 0);
     st.port_cooldowns.fill(0);
@@ -336,11 +332,14 @@ fn restore_single_device(
                 &dev_label,
                 warnings,
             );
-            st.last_recipe = st
-                .channels
-                .first()
-                .map(|ch| ch.recipe)
-                .or_else(|| ds.last_recipe.filter(|rid| candidate_recipes.contains(rid)));
+            restore_recent_recipes(
+                &mut st.recent_recipes,
+                &st.channels,
+                ds,
+                candidate_recipes,
+                1,
+                world_tick,
+            );
         }
         DeviceBehavior::Reactor {
             candidate_recipes,
@@ -378,6 +377,14 @@ fn restore_single_device(
                 &dev_label,
                 warnings,
             );
+            restore_recent_recipes(
+                &mut st.recent_recipes,
+                &st.channels,
+                ds,
+                candidate_recipes,
+                REACTOR_MAX_RECENT_RECIPES,
+                world_tick,
+            );
         }
         DeviceBehavior::ThermalGenerator {
             candidate_recipes,
@@ -402,18 +409,16 @@ fn restore_single_device(
                 &dev_label,
                 warnings,
             );
-            st.last_recipe = st
-                .channels
-                .first()
-                .map(|ch| ch.recipe)
-                .or_else(|| ds.last_recipe.filter(|rid| candidate_recipes.contains(rid)));
+            restore_recent_recipes(
+                &mut st.recent_recipes,
+                &st.channels,
+                ds,
+                candidate_recipes,
+                1,
+                world_tick,
+            );
         }
         DeviceBehavior::EnvironmentEmitter {
-            maintenance_recipes,
-            accepted_gases,
-            ..
-        }
-        | DeviceBehavior::FormationEmitter {
             maintenance_recipes,
             accepted_gases,
             ..
@@ -434,12 +439,84 @@ fn restore_single_device(
                 &dev_label,
                 warnings,
             );
+            restore_recent_recipes(
+                &mut st.recent_recipes,
+                &st.channels,
+                ds,
+                maintenance_recipes,
+                1,
+                world_tick,
+            );
+            let restored_last = st.last_recipe();
             if st.is_activated() {
-                st.active_environment = ds.active_environment;
+                if let Some(env) = ds.active_environment {
+                    let matching_recipes: Vec<_> = maintenance_recipes
+                        .iter()
+                        .copied()
+                        .filter(|&rid| CATALOG.recipe(rid).kind.emitted_environment() == Some(env))
+                        .collect();
+                    let gas_matches = st.activation.slots.is_empty()
+                        || matching_recipes.iter().any(|&rid| {
+                            CATALOG.recipe(rid).inputs.iter().any(|inp| {
+                                st.activation
+                                    .slots
+                                    .iter()
+                                    .any(|&(it, cnt)| cnt > 0 && it == inp.item)
+                            })
+                        });
+                    if matching_recipes.is_empty() || !gas_matches {
+                        warnings.push(format!(
+                            "存档恢复：{dev_label} 的活跃环境 {env:?} 与维持配方或当前供气不匹配，已清除"
+                        ));
+                    } else {
+                        st.active_environment = Some(env);
+                    }
+                } else if let Some(env) =
+                    restored_last.and_then(|rid| CATALOG.recipe(rid).kind.emitted_environment())
+                {
+                    st.active_environment = Some(env);
+                }
             }
-            st.last_recipe = ds
-                .last_recipe
-                .filter(|rid| maintenance_recipes.contains(rid));
+            if let Some(active_env) = st.active_environment {
+                st.recent_recipes.retain(|entry| {
+                    CATALOG.recipe(entry.recipe).kind.emitted_environment() == Some(active_env)
+                });
+            }
+        }
+        DeviceBehavior::FormationEmitter {
+            maintenance_recipes,
+            accepted_gases,
+            ..
+        } => {
+            fill_checked_buffer(
+                &mut st.activation,
+                &ds.activation,
+                ACTIVATION_BUFFER_CAP,
+                SlotLimit::single(),
+                |item| accepted_gases[item.index()],
+                &dev_label,
+                "供气槽",
+                warnings,
+            );
+            restore_activation_energy(
+                &mut st.activation_energy,
+                ds.activation_energy,
+                &dev_label,
+                warnings,
+            );
+            if ds.active_environment.is_some() {
+                warnings.push(format!(
+                    "存档恢复：{dev_label} 为阵列来源设备，不支持气体环境状态，已忽略"
+                ));
+            }
+            restore_recent_recipes(
+                &mut st.recent_recipes,
+                &st.channels,
+                ds,
+                maintenance_recipes,
+                1,
+                world_tick,
+            );
         }
         DeviceBehavior::ProtocolStash {
             accepted_matter,
@@ -674,6 +751,58 @@ fn restore_channels(
             outcome_index,
         });
     }
+}
+
+/// 恢复设备的近期配方记录：钳位未来拍号、剔除非法或已满 10 分钟过期的条目，并补齐当前活跃通道。
+fn restore_recent_recipes(
+    target: &mut Vec<RecentRecipe>,
+    active_channels: &[ActiveChannel],
+    ds: &DeviceSnapshot,
+    allowed_recipes: &[aic_data::RecipeId],
+    max_entries: usize,
+    world_tick: u64,
+) {
+    let fallback_tick = world_tick.saturating_sub(1);
+    let mut by_recipe: BTreeMap<aic_data::RecipeId, u64> = BTreeMap::new();
+    for &entry in &ds.recent_recipes {
+        if !allowed_recipes.contains(&entry.recipe) {
+            continue;
+        }
+        let clamped_tick = entry.last_active_tick.min(world_tick);
+        if world_tick.saturating_sub(clamped_tick) >= RECENT_RECIPE_TTL_TICKS {
+            continue;
+        }
+        by_recipe
+            .entry(entry.recipe)
+            .and_modify(|t| *t = (*t).max(clamped_tick))
+            .or_insert(clamped_tick);
+    }
+    for ch in active_channels {
+        if allowed_recipes.contains(&ch.recipe) {
+            by_recipe.entry(ch.recipe).or_insert(fallback_tick);
+        }
+    }
+
+    let mut entries: Vec<RecentRecipe> = by_recipe
+        .into_iter()
+        .map(|(recipe, last_active_tick)| RecentRecipe {
+            recipe,
+            last_active_tick,
+        })
+        .collect();
+    while entries.len() > max_entries {
+        let victim = entries
+            .iter()
+            .enumerate()
+            .filter(|(_, entry)| !active_channels.iter().any(|ch| ch.recipe == entry.recipe))
+            .min_by_key(|(_, entry)| entry.last_active_tick)
+            .map(|(idx, _)| idx);
+        let Some(idx) = victim else {
+            break;
+        };
+        entries.remove(idx);
+    }
+    *target = entries;
 }
 
 /// 按语义坐标锚点恢复物流节点控制态与稀疏在途格槽，并校验通道物理形态与冷却上限。
@@ -1035,7 +1164,7 @@ mod tests {
                         remaining_ticks: 10,
                         outcome_index: None,
                     }],
-                    last_recipe: None,
+                    recent_recipes: Vec::new(),
                     out_cursor: 99,
                     port_cooldowns: vec![99],
                 },
@@ -1050,7 +1179,7 @@ mod tests {
                     activation_energy: 0,
                     active_environment: None,
                     channels: Vec::new(),
-                    last_recipe: None,
+                    recent_recipes: Vec::new(),
                     out_cursor: 0,
                     port_cooldowns: Vec::new(),
                 },
