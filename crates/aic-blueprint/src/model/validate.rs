@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use aic_data::{BuildingRole, CATALOG, RegionId};
+use aic_data::{BuildingRole, CATALOG, PlacementScope, RegionId};
 
 use super::{Blueprint, BlueprintIcon, is_protocol_core};
 use crate::error::BlueprintError;
@@ -56,20 +56,23 @@ impl Blueprint {
                     building.placement.kind,
                 ));
             }
-            if matches!(
-                CATALOG.building(building.placement.kind).role,
-                BuildingRole::VirtualFormation
-            ) {
+            let def = CATALOG.building(building.placement.kind);
+            if matches!(def.role, BuildingRole::VirtualFormation) {
                 return Err(BlueprintError::UnplaceableBuilding(building.placement.kind));
             }
             if matches!(
-                CATALOG.building(building.placement.kind).role,
+                def.role,
                 BuildingRole::Logistics {
                     kind: aic_data::LogisticsKind::Path,
                     ..
                 }
             ) {
                 return Err(BlueprintError::PathPrototypeInPlacement(
+                    building.placement.kind,
+                ));
+            }
+            if def.placement == PlacementScope::Field {
+                return Err(BlueprintError::FieldOnlyBuildingInPlacement(
                     building.placement.kind,
                 ));
             }

@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use aic_data::{
     BaseAreaDef, BuildingDef, BuildingId, BuildingMode, BuildingRole, CATALOG, ConduitFlow,
-    Direction, HeightRange, LogisticsKind, PortFlow, PortKind, RangeEffect, WarehouseBusSpec,
-    WarehouseRole,
+    Direction, HeightRange, LogisticsKind, PlacementScope, PortFlow, PortKind, RangeEffect,
+    WarehouseBusSpec, WarehouseRole,
 };
 
 use crate::error::SimError;
@@ -120,6 +120,17 @@ pub fn factory_validate(
             );
             continue;
         }
+        if def.placement == PlacementScope::Field {
+            issues.error(
+                IssueCode::Config,
+                &[b.pos],
+                format!(
+                    "{}({},{}) 仅允许摆放在野外资源带，不能摆放在基地内",
+                    def.name, b.pos[0], b.pos[1]
+                ),
+            );
+            continue;
+        }
         *building_counts.entry(b.kind).or_insert(0) += 1;
         for range in def.ranges {
             if matches!(range.effect, RangeEffect::FormationZone { .. }) {
@@ -215,7 +226,7 @@ pub fn factory_validate(
             }
         }
 
-        if let BuildingRole::Conduit { flow } = def.role {
+        if let BuildingRole::Conduit { flow, .. } = def.role {
             conduits_by_pos.insert(b.pos, flow);
         }
 
@@ -456,6 +467,7 @@ fn validate_building_config(
             BuildingRole::Logistics {
                 channel,
                 kind: LogisticsKind::Admission,
+                ..
             } => {
                 if !channel.accepts(CATALOG.item(item).matter()) {
                     issues.error(
@@ -480,33 +492,29 @@ fn validate_building_config(
     }
 
     if let Some(rate) = b.rate {
-        match def.role {
-            BuildingRole::Logistics {
-                channel,
-                kind: LogisticsKind::Admission,
-            } => {
+        match def.admission_spec() {
+            Some(spec) => {
                 if b.item.is_none() {
                     issues.error(
                         IssueCode::Config,
                         &[[x, y]],
                         format!("{}({x},{y}) 必须先选择过滤物品才能启用限速", def.name),
                     );
-                } else if rate == 0 {
+                } else if !spec.accepts_rate(rate) {
                     issues.error(
                         IssueCode::Config,
                         &[[x, y]],
-                        format!("{}({x},{y}) 的限流速率（rate）必须大于 0", def.name),
-                    );
-                } else if channel == PortKind::Pipe && (!(6..=60).contains(&rate) || rate % 6 != 0)
-                {
-                    issues.error(
-                        IssueCode::Config,
-                        &[[x, y]],
-                        format!("{}({x},{y}) 的管道限速必须为 6~60 且为 6 的倍数", def.name),
+                        format!(
+                            "{}({x},{y}) 的限速必须为 {}~{} 且为 {} 的倍数",
+                            def.name,
+                            spec.min_rate_per_min,
+                            spec.max_rate_per_min,
+                            spec.rate_step_per_min
+                        ),
                     );
                 }
             }
-            _ => {
+            None => {
                 issues.error(
                     IssueCode::Config,
                     &[[x, y]],
@@ -517,30 +525,29 @@ fn validate_building_config(
     }
 
     if let Some(limit) = b.limit {
-        if !matches!(
-            def.role,
-            BuildingRole::Logistics {
-                channel: PortKind::Belt,
-                kind: LogisticsKind::Admission,
+        match def.admission_spec() {
+            Some(spec) if spec.supports_limit => {
+                if b.item.is_none() {
+                    issues.error(
+                        IssueCode::Config,
+                        &[[x, y]],
+                        format!("{}({x},{y}) 必须先选择过滤物品才能启用定量通行", def.name),
+                    );
+                } else if limit == 0 {
+                    issues.error(
+                        IssueCode::Config,
+                        &[[x, y]],
+                        format!("{}({x},{y}) 的定量上限（limit）必须大于 0", def.name),
+                    );
+                }
             }
-        ) {
-            issues.error(
-                IssueCode::Config,
-                &[[x, y]],
-                format!("{}({x},{y}) 不支持定量上限配置（limit）", def.name),
-            );
-        } else if b.item.is_none() {
-            issues.error(
-                IssueCode::Config,
-                &[[x, y]],
-                format!("{}({x},{y}) 必须先选择过滤物品才能启用定量通行", def.name),
-            );
-        } else if limit == 0 {
-            issues.error(
-                IssueCode::Config,
-                &[[x, y]],
-                format!("{}({x},{y}) 的定量上限（limit）必须大于 0", def.name),
-            );
+            _ => {
+                issues.error(
+                    IssueCode::Config,
+                    &[[x, y]],
+                    format!("{}({x},{y}) 不支持定量上限配置（limit）", def.name),
+                );
+            }
         }
     }
 
@@ -602,6 +609,7 @@ fn validate_building_config(
         match def.role {
             BuildingRole::Conduit {
                 flow: ConduitFlow::Outlet,
+                ..
             } => {
                 if !PortKind::Pipe.accepts(CATALOG.item(source_item).matter()) {
                     issues.error(
@@ -618,6 +626,7 @@ fn validate_building_config(
             BuildingRole::Logistics {
                 channel,
                 kind: LogisticsKind::Admission,
+                ..
             } => {
                 if !channel.accepts(CATALOG.item(source_item).matter()) {
                     issues.error(
@@ -658,7 +667,8 @@ fn validate_building_config(
         && !matches!(
             def.role,
             BuildingRole::Conduit {
-                flow: ConduitFlow::Inlet
+                flow: ConduitFlow::Inlet,
+                ..
             }
         )
     {

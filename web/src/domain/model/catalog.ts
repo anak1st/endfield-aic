@@ -75,6 +75,13 @@ export type LogisticsKind =
   | 'connector'
   | 'admission';
 
+export interface AdmissionSpec {
+  min_rate_per_min: number;
+  max_rate_per_min: number;
+  rate_step_per_min: number;
+  supports_limit: boolean;
+}
+
 export type ConduitFlow = 'inlet' | 'outlet';
 
 export type WarehouseRole =
@@ -91,7 +98,7 @@ export type BuildingRole =
   | 'extractor'
   | 'virtual_formation'
   | 'rebuilding_supply'
-  | { logistics: { channel: PortKind; kind: LogisticsKind } }
+  | { logistics: { channel: PortKind; kind: LogisticsKind; admission?: AdmissionSpec } }
   | {
       machine: {
         slot_cap: number;
@@ -113,7 +120,7 @@ export type BuildingRole =
   | 'environment_emitter'
   | 'formation_emitter'
   | { warehouse: WarehouseRole }
-  | { conduit: { flow: ConduitFlow } };
+  | { conduit: { flow: ConduitFlow; capacity: number } };
 
 export interface BuildingDef {
   id: string;

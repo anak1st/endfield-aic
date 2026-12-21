@@ -236,11 +236,15 @@ pub enum DeviceBehavior {
     ConduitInlet {
         /// 是否作为外部排污/泄洪终点。
         sink: bool,
+        /// 入口端点独立内部缓存上限（单槽单品种）。
+        capacity: u32,
     },
     /// 暗管出口（配对时从入口收料；未配对且声明外部气/液源时从基地外注料）。
     ConduitOutlet {
         /// 可选外部边界供料物品。
         source: Option<ItemId>,
+        /// 出口端点独立内部缓存上限（单槽单品种）。
+        capacity: u32,
     },
     /// 纯结构、供电或无搬运逻辑的静态设施。
     Passive,

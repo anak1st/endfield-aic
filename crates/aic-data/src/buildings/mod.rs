@@ -19,9 +19,10 @@ pub mod warehouse;
 
 pub use id::BuildingId;
 pub use schema::{
-    BuildingCategory, BuildingDef, BuildingMode, BuildingRange, BuildingRole, ConduitFlow,
-    FormationPolarity, HeightRange, LocalRect, LogisticsKind, MachineSlotLayout, PlacementScope,
-    PortDef, PortFlow, PortKind, PowerProfile, RangeEffect, RangeMatch, SlotCounts, WarehouseRole,
+    AdmissionSpec, BuildingCategory, BuildingDef, BuildingMode, BuildingRange, BuildingRole,
+    ConduitFlow, FormationPolarity, HeightRange, LocalRect, LogisticsKind, MachineSlotLayout,
+    PlacementScope, PortDef, PortFlow, PortKind, PowerProfile, RangeEffect, RangeMatch, SlotCounts,
+    WarehouseRole,
 };
 
 /// 全量建筑分组表：先按游戏内官方分类顺序，末尾单列独立的重建供应端口。

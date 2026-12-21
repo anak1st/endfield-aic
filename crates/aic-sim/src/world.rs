@@ -16,8 +16,6 @@ use crate::factory::BaseFactory;
 use crate::save::restore::capture_world_snapshot;
 use crate::save::{RegionSave, SAVE_FORMAT_VERSION};
 
-/// 暗管端点的流体/气体缓冲容量（对齐实机规则：单槽缓存 500）。
-pub const CONDUIT_BUFFER_CAP: u32 = 500;
 /// 激活槽位从最低维持速度到最高速度之间的离散档位数（`30/min ÷ 6/min = 5`）。
 pub const ACTIVATION_MAX_STEPS: u32 = ACTIVATION_RATE_MAX_PER_MIN / ACTIVATION_RATE_MIN_PER_MIN;
 /// 激活槽位内部物品缓存容量，与最大速率档位数一致。

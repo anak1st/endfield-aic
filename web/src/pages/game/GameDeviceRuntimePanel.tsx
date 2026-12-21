@@ -43,6 +43,7 @@ import { logisticsChannelItemDisplay } from '@/domain/view/logisticsDisplay';
 import { sampleSimElapsedTicks } from '@/store/simBuffer';
 import { modeZh } from '@/domain/view/palette';
 import type {
+  AdmissionSpec,
   BuildingRole,
   PortKind,
   PowerProfile,
@@ -147,6 +148,14 @@ function isUnloaderRole(role: BuildingRole): boolean {
   );
 }
 
+/** 获取物流准入口的静态配置规格。 */
+function getAdmissionSpec(role: BuildingRole): AdmissionSpec | null {
+  if (typeof role === 'object' && 'logistics' in role) {
+    return role.logistics.admission ?? null;
+  }
+  return null;
+}
+
 /** 判断建筑是否为物流准入口。 */
 function isAdmissionRole(role: BuildingRole): boolean {
   return (
@@ -174,6 +183,9 @@ type ConfigField =
       value: number | undefined;
       placeholder?: string;
       suffix?: string;
+      min?: number;
+      max?: number;
+      step?: number;
     };
 
 /** 按端口形态生成可选物品列表。 */
@@ -297,6 +309,7 @@ function buildConfigFields(
     });
   }
 
+  const admissionSpec = getAdmissionSpec(role);
   const itemSelected = admission && placement.item !== undefined;
   if (itemSelected) {
     fields.push({
@@ -306,14 +319,12 @@ function buildConfigFields(
       value: placement.rate,
       placeholder: '未启用',
       suffix: '/min',
+      min: admissionSpec?.min_rate_per_min,
+      max: admissionSpec?.max_rate_per_min,
+      step: admissionSpec?.rate_step_per_min,
     });
   }
-  if (
-    itemSelected &&
-    typeof role === 'object' &&
-    'logistics' in role &&
-    role.logistics.channel === 'belt'
-  ) {
+  if (itemSelected && admissionSpec?.supports_limit) {
     fields.push({
       kind: 'number',
       key: 'limit',
@@ -321,6 +332,8 @@ function buildConfigFields(
       value: placement.limit,
       placeholder: '未启用',
       suffix: '件',
+      min: 1,
+      step: 1,
     });
   }
   if (canConfigureExternalSupply(layout, building)) {
@@ -385,11 +398,17 @@ function OptionalNumberConfigInput({
   placeholder,
   suffix,
   label,
+  min,
+  max,
+  step,
 }: {
   value: number | undefined;
   placeholder?: string;
   suffix?: string;
   label: string;
+  min?: number;
+  max?: number;
+  step?: number;
 }) {
   const [draft, setDraft] = useState<number | undefined>(value);
 
@@ -402,6 +421,9 @@ function OptionalNumberConfigInput({
       <input
         type="number"
         aria-label={label}
+        min={min}
+        max={max}
+        step={step}
         value={draft ?? ''}
         placeholder={placeholder}
         onChange={(event) => {
@@ -442,6 +464,9 @@ function ConfigFieldRow({ field }: { field: ConfigField }) {
           placeholder={field.placeholder}
           suffix={field.suffix}
           label={field.label}
+          min={field.min}
+          max={field.max}
+          step={field.step}
         />
       </div>
     );

@@ -1,10 +1,27 @@
 use crate::buildings::PlacementScope;
 use crate::buildings::presets::{MODES_NORMAL, belt_in, belt_out, pipe_in, pipe_out};
 use crate::buildings::{
-    BuildingCategory, BuildingDef, BuildingId, BuildingRole, ConduitFlow, HeightRange,
-    LogisticsKind, PortDef, PortKind, PowerProfile,
+    AdmissionSpec, BuildingCategory, BuildingDef, BuildingId, BuildingRole, ConduitFlow,
+    HeightRange, LogisticsKind, PortDef, PortKind, PowerProfile,
 };
 use crate::common::{Direction, GameVersion};
+
+/// 暗管端点的独立内部缓存上限（出入口各自维护单槽单品种缓存）。
+const CONDUIT_BUFFER_CAPACITY: u32 = 500;
+/// 物品准入口的限速与定量通行静态规则（6~30/min 步进 6，支持定量上限）。
+const ADMISSION_BELT: AdmissionSpec = AdmissionSpec {
+    min_rate_per_min: 6,
+    max_rate_per_min: 30,
+    rate_step_per_min: 6,
+    supports_limit: true,
+};
+/// 管道准入口的限速与定量通行静态规则（6~60/min 步进 6，不支持定量上限）。
+const ADMISSION_PIPE: AdmissionSpec = AdmissionSpec {
+    min_rate_per_min: 6,
+    max_rate_per_min: 60,
+    rate_step_per_min: 6,
+    supports_limit: false,
+};
 
 const PORTS_1X1_BELT: &[PortDef] = &[
     belt_in(0, 0, Direction::North),
@@ -96,6 +113,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         role: BuildingRole::Logistics {
             channel: PortKind::Belt,
             kind: LogisticsKind::Path,
+            admission: None,
         },
         placement: PlacementScope::Base,
         ports: PORTS_1X1_BELT,
@@ -114,6 +132,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         role: BuildingRole::Logistics {
             channel: PortKind::Belt,
             kind: LogisticsKind::Splitter,
+            admission: None,
         },
         placement: PlacementScope::Base,
         ports: PORTS_1X1_BELT_SPLITTER,
@@ -132,6 +151,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         role: BuildingRole::Logistics {
             channel: PortKind::Belt,
             kind: LogisticsKind::Converger,
+            admission: None,
         },
         placement: PlacementScope::Base,
         ports: PORTS_1X1_BELT_CONVERGER,
@@ -150,6 +170,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         role: BuildingRole::Logistics {
             channel: PortKind::Belt,
             kind: LogisticsKind::Connector,
+            admission: None,
         },
         placement: PlacementScope::Base,
         ports: PORTS_1X1_BELT_CONNECTOR,
@@ -168,6 +189,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         role: BuildingRole::Logistics {
             channel: PortKind::Belt,
             kind: LogisticsKind::Admission,
+            admission: Some(ADMISSION_BELT),
         },
         placement: PlacementScope::Base,
         ports: PORTS_1X1_BELT,
@@ -186,6 +208,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         role: BuildingRole::Logistics {
             channel: PortKind::Pipe,
             kind: LogisticsKind::Path,
+            admission: None,
         },
         placement: PlacementScope::Base,
         ports: PORTS_1X1_PIPE,
@@ -204,6 +227,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         role: BuildingRole::Logistics {
             channel: PortKind::Pipe,
             kind: LogisticsKind::Splitter,
+            admission: None,
         },
         placement: PlacementScope::Base,
         ports: PORTS_1X1_PIPE_SPLITTER,
@@ -222,6 +246,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         role: BuildingRole::Logistics {
             channel: PortKind::Pipe,
             kind: LogisticsKind::Converger,
+            admission: None,
         },
         placement: PlacementScope::Base,
         ports: PORTS_1X1_PIPE_CONVERGER,
@@ -240,6 +265,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         role: BuildingRole::Logistics {
             channel: PortKind::Pipe,
             kind: LogisticsKind::Connector,
+            admission: None,
         },
         placement: PlacementScope::Base,
         ports: PORTS_1X1_PIPE_CONNECTOR,
@@ -257,6 +283,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         height_range: HeightRange::FULL,
         role: BuildingRole::Conduit {
             flow: ConduitFlow::Inlet,
+            capacity: CONDUIT_BUFFER_CAPACITY,
         },
         placement: PlacementScope::Both,
         ports: PORTS_3X3_CONDUIT_IN,
@@ -274,6 +301,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         height_range: HeightRange::FULL,
         role: BuildingRole::Conduit {
             flow: ConduitFlow::Outlet,
+            capacity: CONDUIT_BUFFER_CAPACITY,
         },
         placement: PlacementScope::Both,
         ports: PORTS_3X3_CONDUIT_OUT,
@@ -291,6 +319,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         height_range: HeightRange::FULL,
         role: BuildingRole::Conduit {
             flow: ConduitFlow::Inlet,
+            capacity: CONDUIT_BUFFER_CAPACITY,
         },
         placement: PlacementScope::Both,
         ports: PORTS_3X5_CONDUIT_IN,
@@ -308,6 +337,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         height_range: HeightRange::FULL,
         role: BuildingRole::Conduit {
             flow: ConduitFlow::Outlet,
+            capacity: CONDUIT_BUFFER_CAPACITY,
         },
         placement: PlacementScope::Both,
         ports: PORTS_3X5_CONDUIT_OUT,
@@ -326,6 +356,7 @@ pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
         role: BuildingRole::Logistics {
             channel: PortKind::Pipe,
             kind: LogisticsKind::Admission,
+            admission: Some(ADMISSION_PIPE),
         },
         placement: PlacementScope::Base,
         ports: PORTS_1X1_PIPE,

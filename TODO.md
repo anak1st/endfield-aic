@@ -1,6 +1,6 @@
 # TODO — 统一路线图与开放问题
 
-> 本文件是项目唯一的活跃进度与待办清单（当前 101 项未完成）。2026-12-18 的全仓审查及测试专项审查已经完成，原 `REVIEW_TODO.md` 与 `REVIEW_TODO_2.md` 的有效事项都已合并进本文件，审查底稿已删除，不再保留平行待办；已修复并验证的事项会从清单移出。
+> 本文件是项目唯一的活跃进度与待办清单（当前 94 项未完成）。2026-12-18 的全仓审查及测试专项审查已经完成，原 `REVIEW_TODO.md` 与 `REVIEW_TODO_2.md` 的有效事项都已合并进本文件，审查底稿已删除，不再保留平行待办；已修复并验证的事项会从清单移出。
 >
 > 2026-12-19 实测基线：Rust `cargo test --workspace` 162 条通过（0 失败、0 忽略，`sim_integration` 约 14.5 秒）；前端 Vitest 17 个文件、105 条通过（约 0.7 秒）。全部通过只说明当前正常路径可用，不代表边界充分；下面仍有多个现有测试没有覆盖到的正确性缺陷。
 >
@@ -87,18 +87,6 @@
 
 ### 仿真与数据层
 
-- [ ] **R2-P1-01 准入限速/定量规则不在数据层，也未做范围与步进校验**
-  - 原因/现状：文档写管道准入口 `6~60/min`、步进 6，并写定量通行适用于两类准入口；但 `aic-data` 的 `LogisticsKind::Admission` 是无参数单元枚举，没有上下限/步进，`factory/validate.rs` 只检查准入口 `rate>0`（1/7/61/999 都通过），而 `limit` 只允许传送带准入口，管道准入口被拒。
-  - 修复与验收：把允许范围、步进、适用字段做成按通道/建筑角色驱动的静态规则并导出；仿真校验器与规划入口统一使用。先确认管道是否支持 `limit`，再选少量边界值（0、61、不符合步进的数值、管道 `limit`）核对接受与拒绝结果，并同步文档；不需要逐个枚举所有数值。
-
-- [ ] **R2-P1-02 暗管端点容量 500 硬编码在仿真侧，未进入 `aic-data` 单一来源**
-  - 原因/现状：储罐容量已由 `aic-data` 的 `WarehouseRole::Tank { capacity }` 提供，但 `BuildingRole::Conduit { flow }` 没有容量字段，`aic-sim/src/world.rs` 另定义 `CONDUIT_BUFFER_CAP = 500`，begin/transfer/restore 多处引用，导出 JSON 也表达不出这个容量。
-  - 修复与验收：让 `Conduit` 携带容量或引用共享强类型容量配置，仿真只从建筑定义读取；现有存档往返与导出测试只要覆盖到该字段就足够，不需要另写常数相等测试。
-
-- [ ] **R2-P1-03 `PlacementScope`（Base/Field/Both）只声明不执行**
-  - 原因/现状：数据 schema/注释把 `placement` 定义为基地内/野外/两者可放，但蓝图校验、仿真编译与规划器都不读取；`docs/game/02-buildings.md` 也已承认“当前只记录属性，校验仍按基地范围”。结果是矿机/水泵可以放进基地、普通产线可放野外而无人阻止。
-  - 修复与验收：做产品决策——要么在蓝图、仿真和规划中统一使用 `placement`，并用一两个正反例核对；要么把枚举与文档改成“尚未执行的保留元数据”，明确它当前不构成约束，不新增测试。
-
 - [ ] **R2-P1-04 读取 `runtime=Some` 的零拍空设备快照时仍保留布局冷启动预装料**
   - 原因/现状：`aic-sim/src/save/restore.rs` 用 `tick > 0 || !snapshots.is_empty()` 判断运行态是否推进过，只有推进过才清设备状态。`WorldSnapshot::default()`（`tick=0`、空设备列表）属于 `runtime:Some`，仓库恢复已把它当权威并清冷启动库存，设备却仍保留布局里的 `initial_items`。
   - 修复与验收：进入 `restore_world_snapshot` 就无条件按当前规格清空所有设备运行态，再按快照回填，不再用拍号/列表非空猜语义；补带 `initial_items` 的布局加载零拍默认快照，断言预装料不重新出现。
@@ -106,10 +94,6 @@
 - [ ] **R2-P1-05 恢复的 `active_environment` 没有按配方/激活输入校验，可伪造任意环境**
   - 原因/现状：`restore.rs` 只要 `activation_energy > 0` 就直接写入存档的 `ds.active_environment`，不检查该环境是否由任何维持配方产生、是否与当前供气种类一致；后续 `environment_satisfied` 又直接信任它。改过的存档可用酸气能量伪装提供惰气/稳定环境。
   - 修复与验收：按维持配方表、已恢复的激活输入与合法 `last_recipe` 推导/校验环境，不匹配时清空或修正并写入中文告警；保留一个被篡改环境与激活输入不一致时的恢复回归用例即可，合法状态由现有测试确认不会被误伤。
-
-- [ ] **R2-P1-07 需实机确认：配方运行中激活耗尽或环境失效后是否应暂停当前批次**
-  - 原因/现状：`tick/finish.rs` 与 `tick/begin.rs` 只在没有活跃通道、准备开新通道时检查 `is_activated()` 和环境；一旦通道已建立，只检查 `device_can_operate` 就继续扣减剩余拍。因此激活能量归零或环境消失后，长配方仍可继续完成。文档把环境/息鼓气描述为运行条件但未明确是否允许已开工批次完成。
-  - 修复与验收：向作者/实机确认“持续条件”还是“开工门票”。若需持续满足，把资格检查纳入推进条件并暂停剩余拍；若允许批次完成，则在游戏与设计文档明确。确认后只保留一个能区分两种语义的短时间回归用例，例如中途断开环境；如果结论只是补充文档，就不需要测试。
 
 - [ ] **R2-P1-08 满仓策略与反应池清槽边界行为未被明确锁定**
   - 原因/现状：`FullWarehousePolicy` 有 `OutBeforeIn/MultiPassConverge/SinglePassStrict` 三条路径，现有测试几乎全部只跑默认 `OutBeforeIn`；反应池自动清槽测试只断言 `overflow_cleared` 从 0 变正和消耗总量，不验证具体哪一拍、清了多少、产物是否误计入原料消耗、同拍新料在哪一侧。
@@ -131,11 +115,6 @@
   - 原因/现状：`sewage` 有 3 条净产出为正的配方（均为副产物、`primary=false`），但 `DEFAULT_PRIORITIES` 没有 `sewage` 规则；`default_recipes_for(Sewage)` 回退到 `recipes_producing` 的生成顺序。测试注释宣称“所有多配方物品均已显式声明优先级”，实际只检查有主产物的物品，且用 `output_rate_per_min > 0` 而非净产出。
   - 修复与验收：明确副产物物品策略——要么加 `PriorityRule` 显式排序，要么让默认主候选查询跳过“仅副产物”并要求副产物逻辑接管；如果现有数据优先级测试已经检查“多候选必须显式声明”，直接复用，不要新增全表断言。
 
-- [ ] **R2-P1-52 阵列区缺少来源设备连锁与可放置性判定，静态校验/仿真只检查了单区**
-  - 背景与原因：阵列能力来自生产阵列的来源设备（明晦炉 / 分影明晦炉的 `FormationEmitter` 范围），当前 `CompiledFormationZone` 只按世界矩形聚合贡献者，`validate_formation_zones` 也只检查“两区完全重合或完全分离”以及区内地面只能有传送带。没有判定多个 5×5 区是否满足游戏要求的相邻/串接关系、单链区数上限、相邻区之间最多可连接几台分影明晦炉、明/晦两侧如何组成衡阵等布局规则。规划器的 `formation_phase_emitters` 直接把“最多 3 区斜向串链、每对相邻区最多 2 台”写成台数估算公式，蓝图校验和仿真却不验证实际摆位能否达成该链条。只逐区检查显然不够：它无法阻止为了凑公式台数而摆出的非法链，也无法判断一台双区来源设备放下的两片阵列区是否与邻区合法共享。
-  - 影响：蓝图可能校验通过、规划器按理想链给出设备数，但实际布局违反游戏规则或在放置/旋转来源设备时无法成立；反过来，未来若收紧规划台数而未同步静态校验，玩家会发现方案落不了地。该规则还直接决定设备应放在哪一侧、能否一机贡献多区以及如何旋转。
-  - 修复与验收：先向作者/实机确认完整规则，至少包括：允许的区邻接方向与距离；同相位链的最大区数；每对相邻区允许连接的来源设备类型/台数；单侧炉与分影炉能否混用以及明、晦、衡的组成条件；来源设备旋转/拆除后贡献如何变化。再让数据层显式描述规则，静态校验对非法链输出带区坐标与设备位置的 `IssueCode`，编译/仿真从同一套来源关系生成阵列贡献而非另写公式，规划器复用同一规则并移除硬编码估算。规则确认后保留 1–2 个最容易出错的合法/非法链回归用例即可，不需要枚举全部组合。
-
 ### 规划器、蓝图与 CLI
 
 - [ ] **R2-P1-13 建筑上限截断诊断只记录一个建筑，且固定宣称“下一顺位已承接”未必为真**
@@ -150,17 +129,9 @@
   - 原因/现状：`aic-cli/src/config.rs` 的 `resolve_process` 先调 `CATALOG.find_composite_recipe`（精确失败后做中文子串模糊查找），之后才查原子配方。原子配方中文名“壤晶废液”恰是内置组合名“壤晶废液（提纯闭环）”的子串，所以配置里写“壤晶废液”会命中组合工艺而非该原子配方；`recipe_overrides/disabled_recipes` 的意图可能完全反转，其他物品/建筑/配方解析也有未提示模糊回退。
   - 修复与验收：配置标识只接受唯一精确 ID 或唯一中文名，歧义/仅模糊命中时报错并列出候选；模糊搜索只保留给交互式 `aic data` 查询命令。保留一条“壤晶废液”解析到原子配方的回归用例，其余行为通过代码审查和手工核对确认。
 
-- [ ] **R2-P1-16 同相位不同阶数阵列的发射器分组规则与文档“按相位”不一致**
-  - 原因/现状：`docs/design/03-planner.md` 描述按明/晦/衡相位分开核算，`planner/formation.rs` 的 `build_formation_lanes` 实际按 `recipe.default_building()` 分组（同相位不同阶使用不同 `array_*_t?` 建筑），`collect_formation_emitters` 再逐 lane 相加，若通过覆写让同相位同时使用 3 阶和 4 阶配方会各自取整/算链并可能重复计发射器。
-  - 修复与验收：与实机/需求确认“相位×阶数/兼容性”的跨区域共享/串链规则；按同一明确键聚合 lanes 或将其写入能力表禁止混用，并同步文档。如果计算规则确实改了，保留一个能区分旧“按相位”与新手法的回归用例；如果只修改文档，则不需要测试。
-
 - [ ] **R2-P1-17 多地区 `bp check`/`bp sim` 遇到首个地区失败就中止，后续地区结果丢失**
   - 原因/现状：`aic-cli/src/commands/blueprint/mod.rs` 对每个地区调用 `run_on_save`，后者遇阻塞错误 `bail!`，外层循环立即返回，后续地区不输出；与“支持多文件/通配符/目录按地区连续运行”的定位不符，用户一次看不全问题。
   - 修复与验收：循环收集每个地区的渲染结果与错误计数，全部处理完再返回非零退出码；手工运行一次“第一地区失败、第二地区正常”的检查，确认两侧报告都输出且退出码非零即可，不必为多地区输出另外搭建集成测试。
-
-- [ ] **R2-P1-18 阵列串链/相邻发射器/容量推演规则仍硬编码在规划器算法，而非数据能力表**
-  - 原因/现状：`planner/formation.rs` 写死 `MAX_FORMATION_CHAIN_ZONES = 3`、`MAX_BIPOLAR_PER_ZONE_PAIR = 2`，`chain_emitters` 只按 `capacity` 为 1、2 或其他做分段近似，各阶公式也固定；`docs/design/01-architecture.md` 与 `07-production.md` 把阵列规则定位为数据/能力表。改规则必须改核心算法，易与 `aic-data` 的 `FORMATION_RULES` 脱节。
-  - 修复与验收：将链长上限、每区对相邻发射器上限、容量适用规则放入 `aic-data` 的阵列/能力定义，规划器按数据驱动通用 DP；以代码中不再残留相同数值的硬编码、且现有规划结果不变作为验收标准，不需要额外写“修改数据后结果如何”的测试。
 
 - [ ] **R2-P1-19 速率/台数极大有限值会饱和或溢出 u32，形成错误结果或 panic**
   - 原因/现状：`request.rs` 只校验目标速率有限且不低于 `1e-4`，没有上界；`safe_ceil` 对超大值 `as u32` 饱和到 `u32::MAX`，`report.rs` 的 BOM 合并用普通 `u32 += actual_machines`，多配方时 debug 可 panic、release 回绕；约 `2e11/min` 即可触发荒谬台数。
@@ -351,9 +322,9 @@
   - 现状与原因：`aic-data/src/regions/schema.rs` 的 `WarehouseBusSpec` 是少数无 `#[serde(rename_all="snake_case")]` 的枚举，生成 `regions.json` 为 `{"FixedPerimeter":{"edges":[...]}}`/`"BuildableComponents"`，其他枚举（BuildingMode/BuildingRole/WarehouseRole/PowerProfile/RecipeKind）都 snake_case；前端 `domain/model/catalog.ts`、`gridLayer.ts`、`blueprintStore.ts` 被迫以 `'FixedPerimeter' in bus`、`'BuildableComponents'` 特判。
   - 修复与验收：给枚举统一 `snake_case`（或改为带 `kind` 标签对象），重新生成 JSON 并同步 TS 类型、图层/store/现有测试；以生成物和类型检查作为验收，不新增命名检查测试。
 
-- [ ] **R2-P2-14 消除阵列配方中 `FormationKind` 双份权威与按数组下标的硬编码**
-  - 现状与原因：`FormationRequirement` 与 `RecipeKind::Formation { kind }` 各存一份 `FormationKind`，`formation_rule(kind)` 不按传入 `kind` 查找而是硬编码 `FORMATION_RULES[0/1/2]`，映射依赖枚举顺序与数组顺序；当前 20 条配方两处 kind 恰好一致，但没有断言保护。
-  - 修复与验收：去掉重复字段（由一类单一来源推导）或保持编译期可校验的一致性；`formation_rule` 改为按 `kind` match/查表返回命名规则，不靠切片下标；现有数据校验里保留同一配方 kind 一致的检查即可，不写按条数遍历的测试。
+- [ ] **R2-P2-14 消除阵列配方中 `FormationKind` 双份权威**
+  - 现状与原因：`FormationRequirement` 与 `RecipeKind::Formation { kind }` 各存一份 `FormationKind`（`formation_rule` 的数组下标硬编码已消除）。
+  - 修复与验收：去掉重复字段（由单一来源推导）或在现有数据校验里保留同一配方 `kind` 一致的检查，不写按条数遍历的测试。
 
 - [ ] **R2-P2-15 清洗假/脆弱断言、夸大测试名与过拟合数据快照**
   - 现状与原因：`RecipeBuildings::is_empty()` 恒为 false 让 `assert!(!r.buildings.is_empty())` 永远通过；`catalog_devices.rs` 的 `compiled_modes==40`、`aic-server` 内置蓝图数 7/3 等把目录数量写死，新增合法数据即假失败；`save_to_file_uses_atomic_replace...` 只在不存在的新路径保存一次，从未覆盖已有文件、目标只读或 rename 失败；`every_candidate_recipe_settles_its_products` 只遍历 Machine/Reactor/Thermal 且只取 `outputs.first()`，名称夸大覆盖范围；`formation_emitters_are_counted_per_phase` 实际只检查数据能力表；多处测试以中文文案子串为契约；`tests.rs` 用表下标 `[0]/[1]` 锁定发射器顺序。

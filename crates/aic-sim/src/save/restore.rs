@@ -17,8 +17,8 @@ use crate::save::schema::{
     WorldSnapshot,
 };
 use crate::world::{
-    ACTIVATION_BUFFER_CAP, ACTIVATION_MAX_ENERGY, ActiveChannel, CONDUIT_BUFFER_CAP, CellSlot,
-    ItemBuffer, NodeState, PowerMode, SimWorld, SlotLimit,
+    ACTIVATION_BUFFER_CAP, ACTIVATION_MAX_ENERGY, ActiveChannel, CellSlot, ItemBuffer, NodeState,
+    PowerMode, SimWorld, SlotLimit,
 };
 
 /// 将当前 `SimWorld` 的实时物理状态拍摄为可持久化的地区共享总仓与 `WorldSnapshot`。
@@ -502,11 +502,12 @@ fn restore_single_device(
                 }
             }
         }
-        DeviceBehavior::ConduitInlet { .. } | DeviceBehavior::ConduitOutlet { .. } => {
+        DeviceBehavior::ConduitInlet { capacity, .. }
+        | DeviceBehavior::ConduitOutlet { capacity, .. } => {
             fill_checked_buffer(
                 &mut st.inputs,
                 &ds.inputs,
-                CONDUIT_BUFFER_CAP,
+                *capacity,
                 SlotLimit::single(),
                 |item| {
                     matches!(

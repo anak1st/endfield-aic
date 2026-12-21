@@ -6,7 +6,8 @@
 use std::collections::BTreeMap;
 
 use aic_data::{
-    BELT_CAPACITY_PER_MIN, BuildingId, CATALOG, FORMATION_BELTS_PER_ZONE, FormationKind, ItemId,
+    BELT_CAPACITY_PER_MIN, BuildingId, CATALOG, FORMATION_BELTS_PER_ZONE,
+    FORMATION_PLAN_MAX_BIPOLAR_PER_PAIR, FORMATION_PLAN_MAX_CHAIN_ZONES, FormationKind, ItemId,
     RecipeId, RecipeKind,
 };
 use serde::{Deserialize, Serialize};
@@ -168,16 +169,12 @@ pub(crate) fn build_formation_lanes(
         .collect()
 }
 
-/// 同相位阵列区沿对角线串接时，单条链最多包含的 5×5 区域数。
-const MAX_FORMATION_CHAIN_ZONES: u32 = 3;
-/// 一对斜向相邻的 5×5 区域最多能同时连接的分影明晦炉数量。
-const MAX_BIPOLAR_PER_ZONE_PAIR: u32 = 2;
-
-/// 按单条斜向阵列链的几何约束，折算一种相位的来源设备台数。
+/// 按有限基地尺寸下的斜向阵列链估算模型，折算一种相位的来源设备台数。
 ///
-/// 一对斜向相邻的 5×5 区域最多允许两台分影明晦炉同时连接（每台各贡献一片阵列区）；
-/// 链内最多允许 [`MAX_FORMATION_CHAIN_ZONES`] 个区域，超出后分组计算。长链可以拆成
-/// 多条短链；这里取拆法中的最小台数。单侧明晦炉只有一片阵列区，不参与跨区复用。
+/// 一对斜向相邻的 5×5 区域最多计入 [`FORMATION_PLAN_MAX_BIPOLAR_PER_PAIR`] 台分影明晦炉
+/// （每台各贡献一片阵列区），单条斜链受基地尺寸限制最多按
+/// [`FORMATION_PLAN_MAX_CHAIN_ZONES`] 个区域分组折算；长链按动态规划拆成台数最少的多段。
+/// 单侧明晦炉只有一片阵列区，不参与跨区复用。
 pub(crate) fn formation_phase_emitters(zones: u32, layers_per_zone: u32, capacity: u32) -> u32 {
     if zones == 0 || layers_per_zone == 0 {
         return 0;
@@ -192,7 +189,7 @@ pub(crate) fn formation_phase_emitters(zones: u32, layers_per_zone: u32, capacit
     let mut best = vec![u32::MAX; zones as usize + 1];
     best[0] = 0;
     for zone_count in 1..=zones as usize {
-        for chain_len in 1..=MAX_FORMATION_CHAIN_ZONES.min(zone_count as u32) {
+        for chain_len in 1..=FORMATION_PLAN_MAX_CHAIN_ZONES.min(zone_count as u32) {
             let previous = best[zone_count - chain_len as usize];
             let candidate = previous.saturating_add(chain_emitters(chain_len, layers_per_zone));
             best[zone_count] = best[zone_count].min(candidate);
@@ -201,22 +198,23 @@ pub(crate) fn formation_phase_emitters(zones: u32, layers_per_zone: u32, capacit
     best[zones as usize]
 }
 
-/// 单条不超过三区的链，在两端最多各接两台分影明晦炉时的最少设备数。
+/// 单条不超过上限区数的斜链，在相邻区对间按分影炉复用上限折算的最少设备数。
 fn chain_emitters(zones: u32, layers_per_zone: u32) -> u32 {
+    let pair_cap = FORMATION_PLAN_MAX_BIPOLAR_PER_PAIR;
     match zones {
         0 => 0,
         1 => layers_per_zone,
         2 if layers_per_zone <= 1 => layers_per_zone,
-        2 => MAX_BIPOLAR_PER_ZONE_PAIR + 2 * (layers_per_zone - MAX_BIPOLAR_PER_ZONE_PAIR),
+        2 => pair_cap + 2 * (layers_per_zone - pair_cap),
         3 if layers_per_zone == 0 => 0,
         3 if layers_per_zone == 1 => 2,
         // 两端各有两片来自相邻区的阵列区，各缺 `layers-2` 片；中区最多得到四片。
         3 => {
-            2 * MAX_BIPOLAR_PER_ZONE_PAIR
-                + 2 * (layers_per_zone - MAX_BIPOLAR_PER_ZONE_PAIR)
-                + layers_per_zone.saturating_sub(2 * MAX_BIPOLAR_PER_ZONE_PAIR)
+            2 * pair_cap
+                + 2 * (layers_per_zone - pair_cap)
+                + layers_per_zone.saturating_sub(2 * pair_cap)
         }
-        _ => unreachable!("单条阵列链最多三区"),
+        _ => unreachable!("单条阵列链长度不超过 FORMATION_PLAN_MAX_CHAIN_ZONES"),
     }
 }
 

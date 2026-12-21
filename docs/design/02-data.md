@@ -57,7 +57,7 @@
 | `width` × `height` | 物理底座占地；视觉外延不计入占用 |
 | `power: PowerProfile` | `Passive` / `SwitchablePassive` / `Consumer { demand_w }` / `Generator` / `BaseSupply { output_w }` |
 | `height_range: HeightRange` | 设备竖直方向的碰撞高度范围（闭区间）：只占高度 1、占据 1~3 或只占高度 3；同格高度范围有交集即碰撞。`is_pipe_layer` 由 `role` 的管道物流通道推导 |
-| `placement: PlacementScope` | `Base` / `Field` / `Both`；只记录在定义里，当前静态校验按基地网格边界执行 |
+| `placement: PlacementScope` | `Base` / `Field` / `Both`；蓝图与基地静态校验会拒绝将 `Field` 建筑摆入基地布局 |
 | `role: BuildingRole` | 决定仿真行为原型 |
 | `ports` | 物理端口列表：本地坐标 `(x,y)`、外侧方向、传送带/管道、输入/激活输入/输出、可用模式、可选输出选品槽名 |
 | `ranges` | 声明式空间范围：本地矩形、命中方式（`Intersects`/`Contains`/`BeltCells`）、效果（供电/气体/阵列区） |
@@ -67,7 +67,7 @@
 | 角色 | 主要参数 | 含义 |
 | :--- | :--- | :--- |
 | `Infrastructure` | — | 纯结构或无物品逻辑设施 |
-| `Logistics { channel, kind }` | `Path` / `Splitter` / `Converger` / `Connector` / `Admission` | 1×1 物流功能件；路径连续段由折线路径编译 |
+| `Logistics { channel, kind, admission }` | `Path` / `Splitter` / `Converger` / `Connector` / `Admission`；准入口携带 `AdmissionSpec`（限速范围/步进与是否支持定量） | 1×1 物流功能件；路径连续段由折线路径编译 |
 | `Machine { slot_cap, slot_layouts }` | 每模式输入/输出 `SlotCounts`（固态与流态分开） | 常规单通道加工设备，拥有独立输入与输出缓存 |
 | `Reactor { slot_cap, shared_slots, auto_clear_blocked_channels }` | 基础反应池 5 槽；扩容 8 槽；共享固液缓存 | 可并行多条配方、可选阻塞清槽的反应设备 |
 | `ThermalGenerator { slot_cap }` | — | 单燃料槽热能池 |
@@ -75,7 +75,7 @@
 | `FormationEmitter` | 能力由阵列来源能力表给出 | 明晦炉 / 分影明晦炉，产生 5×5 阵列区 |
 | `Warehouse(WarehouseRole)` | Core / Unloader / Loader / Stash / Tank / BusSource / BusSegment | 总仓、存取口、缓冲箱罐、存取线组件 |
 | `RebuildingSupply` | 每种任务物品独立计数上限 `8000`；10s 周期配额 `5 / 5 / 10` | 重建供应终端，全区端口共享一套仓库与周期，只接收三种重建任务物品，不读写共享总仓 |
-| `Conduit { flow }` | `Inlet` / `Outlet` | 管道的特殊形式，归物流设备而非仓库存取；不接入共享总仓，未配对时可有外部供料或排放语义 |
+| `Conduit { flow, capacity }` | `Inlet` / `Outlet`；单端独立单槽容量 `500` | 管道的特殊形式，归物流设备而非仓库存取；不接入共享总仓，未配对时可有外部供料或排放语义 |
 | `Extractor` | — | 矿产/流体/气体开采设备 |
 | `VirtualFormation` | — | 明/晦/衡阵列的虚拟设备占位，不是可放置的实体机器；实际占地由 5×5 阵列区决定 |
 

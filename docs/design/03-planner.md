@@ -75,8 +75,8 @@
 - **气体环境维持**：气体环境配方的 `environment` 按 `safe_ceil(台数) × units` 得到环境单位需求，再按已解析的气体发射设备聚合：
   - 气体散布机不同气种不能由同一台同时提供，按气种分别 `ceil(units / capacity)`；气体环境维持配方为 `RecipeKind::EnvironmentMaintenance { gas }`。
   - 同一发射设备的总台数受地区上限约束，超出时产生 `EnvironmentShortfall`（不阻断其余产线）；维持配方台数进入 `recipe_machines` 与 BOM。
-- **阵列来源维持**：阵列配方使用独立的 `formation` 需求，按 `build_formation_lanes` 得到每相位阵列单位；按已解析的阵列来源设备（`FormationEmitterDef`）聚合：
-  - 明、晦、衡相位分开核算。明/晦每区每层为 1 单位，衡每区每层为明、晦各 1 单位（共 2 单位）。一对斜向相邻的 5×5 区域最多允许两台分影明晦炉同时连接；同相位最多 3 区串成一条链，更长的区段拆成多条 1～3 区链并取台数最小的拆法。按此口径，3 个 4 层明区或晦区各需 8 台，3 个 1 层衡区需 4 台；单侧明晦炉只有 1 片阵列区，不跨区复用。台数再受地区建筑上限截断；
+- **阵列来源维持**：阵列配方使用独立的 `formation` 需求，默认优先各相位最高阶（明/晦 4 阶 100%、衡 2 阶 80%），按 `build_formation_lanes`（按阵列规格，即相位×阶数）汇总阵列区与阵列单位，再按已解析的阵列来源设备（`FormationEmitterDef`，单侧与分影炉均兼容、默认优先分影炉）聚合：
+  - 明、晦、衡分开核算。明/晦每区每层为 1 单位，衡每区每层为明、晦各 1 单位（共 2 单位）。受基地尺寸限制，规划器按 `aic-data` 中的 `FORMATION_PLAN_MAX_CHAIN_ZONES`（3）与 `FORMATION_PLAN_MAX_BIPOLAR_PER_PAIR`（2）估算分影炉复用：更长的区段拆成多条 1～3 区链并取台数最小的拆法（例如 3 个 4 层明/晦区需 8 台，1 个 2 层衡区需 4 台）；单侧明晦炉只有 1 片阵列区，不跨区复用。该斜链上限仅作规划估算模型，不构成静态校验对基地内实际摆位的额外限制。台数再受地区建筑上限截断；
   - 阵列维持配方为 `RecipeKind::FormationMaintenance`（`run_forge_of_luminance` 6/min），维持配方台数进入 `recipe_machines` 与 BOM；阵列来源缺口记录为 `FormationShortfall`。
 - **阵列用量**：`RecipeWorkload` 是单一用量的统一表示：
   - `Equipment { exact_machines, actual_machines }`：实体设备理论台数与向上取整后的实际台数；

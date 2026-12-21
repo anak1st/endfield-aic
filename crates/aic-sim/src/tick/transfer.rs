@@ -5,8 +5,7 @@ use aic_data::{CATALOG, ItemId, PortFlow, PortKind};
 use crate::compiler::{ChannelKind, DeviceBehavior, Endpoint, TransferAction};
 use crate::ledger::{LedgerEvent, Meter};
 use crate::world::{
-    ACTIVATION_BUFFER_CAP, CONDUIT_BUFFER_CAP, DepartedCellItem, FullWarehousePolicy, SimWorld,
-    SlotLimit,
+    ACTIVATION_BUFFER_CAP, DepartedCellItem, FullWarehousePolicy, SimWorld, SlotLimit,
 };
 
 /// 按预编译的逆拓扑推拉分层调度表执行单拍全网物流搬运。
@@ -412,7 +411,7 @@ fn deliver_device(
                     .inputs
                     .try_add_slotted(item, 1, *slot_cap, *slot_count)
         }
-        DeviceBehavior::ConduitInlet { sink } => {
+        DeviceBehavior::ConduitInlet { sink, capacity } => {
             if *sink {
                 meter.record(
                     &mut world.metrics,
@@ -420,12 +419,9 @@ fn deliver_device(
                 );
                 true
             } else {
-                world.devices[dev_idx].inputs.try_add(
-                    item,
-                    1,
-                    CONDUIT_BUFFER_CAP,
-                    SlotLimit::single(),
-                )
+                world.devices[dev_idx]
+                    .inputs
+                    .try_add(item, 1, *capacity, SlotLimit::single())
             }
         }
         DeviceBehavior::EnvironmentEmitter {

@@ -46,7 +46,7 @@
 4. `into_world(SimOptions) -> SimWorld`：编译 + 注入库存 + 恢复运行态。
 5. `simulate(options)` / `simulate_with_progress`：从当前存档推进指定时长，返回 `SimReport` 与推演后的新 `RegionSave`。
 
-`factory_validate` 对阵列区另做几何校验：任意两个阵列区必须完全重合或完全分离；阵列区内不得有传送带以外的地面占用。高架管道允许穿过阵列区，不参与该检查。
+`factory_validate` 还会执行 `PlacementScope` 校验（拒绝将 `Field` 建筑摆入基地），并对阵列区做几何校验：任意两个阵列区必须完全重合或完全分离；阵列区内不得有传送带以外的地面占用（高架管道允许穿过）；单侧与分影明晦炉可自由混用。
 
 ### 载入顺序（`into_world`）
 
@@ -80,8 +80,8 @@
    - `ThermalGenerator`：可燃烧配方与燃料集合；
    - `EnvironmentEmitter`：气体散布机，可执行气体环境维持配方与可接受气体；
    - `FormationEmitter`：明晦炉 / 分影明晦炉，可执行阵列维持配方与可接受气体；
-   - `ProtocolCore`、`WarehouseUnloader { item }`、`WarehouseLoader`、`ProtocolStash { accepted_matter, can_upload, slots, ... }`、`RebuildingSupplyPort { item_capacity, cycle_ticks, quotas }`、`ConduitInlet { sink }`、`ConduitOutlet { source }`、`Passive`。重建供应端口只接受 `quotas` 列出的任务物品；入料写入 `SimWorld.rebuilding_supply` 这一全区共享仓库，各物品独立按 `item_capacity` 封顶，不读写地区共享总仓，其行为不归入 `WarehouseRole`。
-2. **端口展开**：每个物理端口按旋转后的世界半格坐标建立端点方向；建筑间的传送带/管道接口贴合即连线，分流 / 汇流 / 桥接 / 准入口各自占用所在格替换一段普通路径，并按类型生成输入/输出端点（分流器 1 进 3 出、汇流器 3 进 1 出、桥接器 NS/EW 两独立通道、准入口 1 进 1 出）。暗管配对按坐标建立 `CompiledConduitLink { inlet_device, outlet_device, max_per_tick }`。准入口未选过滤物品时等同普通路径；选物品只过滤，不降速；未配置限速时管道通道保持 120/min 的一拍一件通行，只有管道准入口配置 `rate` 时才进入 10 秒限流窗（校验要求 6~60 且为 6 的倍数）。`limit` 只用于传送带准入口；`rate`、`limit` 与 `source` 都必须以已选择过滤物品为前提。
+   - `ProtocolCore`、`WarehouseUnloader { item }`、`WarehouseLoader`、`ProtocolStash { accepted_matter, can_upload, slots, ... }`、`RebuildingSupplyPort { item_capacity, cycle_ticks, quotas }`、`ConduitInlet { sink, capacity }`、`ConduitOutlet { source, capacity }`、`Passive`。重建供应端口只接受 `quotas` 列出的任务物品；入料写入 `SimWorld.rebuilding_supply` 这一全区共享仓库，各物品独立按 `item_capacity` 封顶，不读写地区共享总仓，其行为不归入 `WarehouseRole`。
+2. **端口展开**：每个物理端口按旋转后的世界半格坐标建立端点方向；建筑间的传送带/管道接口贴合即连线，分流 / 汇流 / 桥接 / 准入口各自占用所在格替换一段普通路径，并按类型生成输入/输出端点（分流器 1 进 3 出、汇流器 3 进 1 出、桥接器 NS/EW 两独立通道、准入口 1 进 1 出）。暗管配对按坐标建立 `CompiledConduitLink { inlet_device, outlet_device, max_per_tick }`。准入口未选过滤物品时等同普通路径；选物品只过滤，不降速；未配置限速时管道通道保持 120/min 的一拍一件通行，配置 `rate` 后进入 10 秒限流窗，限速范围/步进与是否支持 `limit` 均由 `aic-data` 的 `AdmissionSpec` 声明（传送带 6~30 步进 6 且支持 `limit`，管道 6~60 步进 6 且不支持 `limit`）；`rate`、`limit` 与 `source` 都必须以已选择过滤物品为前提。
 3. **物流节点化**：
    - 传送带/管道折线按连续路径段建模为一个 `CompiledNode`（`cell_len` 为展开格数，内部仍逐格保存物品与冷却）；1×1 功能件各占一个节点。编译前先规范化路径：尾格沿出向贴合下一段起点且对端入向相反的相邻 `PathSegment` 合并为一条连续折线只生成一个节点（纯闭环同理），避免同一物理传送带因静态分段方式不同而改变阻尼跳数或动态存档锚点。
    - 相邻路径段与功能件按端点方向连接；桥接器拆成 `ConnectorNs`/`ConnectorEw` 两个节点。
@@ -156,7 +156,7 @@
 3. **Phase C · `tick_finish`**
    - `settle_post_transfer_devices`：物流拉走输出槽货物后，补结算等待输出空间的到期配方通道。
    - `renew_activations`：气体环境发射器、明晦炉与带激活槽位的设备按激活供料续期。10s 周期及由此推导出的待结算通道数只是 2Hz 离散实现，用来表达 6~30/min 的消耗速度，不是另立的玩法常量或可见库存。
-   - `start_idle_devices`：空闲设备按候选配方顺序（环境、原料、设备模式）锁料并开始加工/发电；反应池空闲通道按原料激活；热能发电站消耗燃料。
+   - `start_idle_devices`：空闲设备按候选配方顺序（环境、激活、原料、设备模式）锁料并开始加工/发电；反应池空闲通道按原料激活；热能发电站消耗燃料。激活状态与气体环境均采用“开工门票”语义：仅在空闲设备启动新批次时校验，已开工的批次不会因中途激活能量耗尽或环境失效而暂停。
    - `settle_stash`：协议储存箱在 10s 边界把滞留积压件上传至地区共享总仓（需通电、未 `disabled`、未 `storage_mode`）。
    - `settle_rebuilding_supply`：10s 边界按全区共享周期结算一次重建仓库；三项任务物品各自检查库存，达到对应交付配方数量才扣除该周期配额并计入重建交付，库存不足则本周期跳过该项。多个端口共用这一份库存，不按端口重复计时或消耗。
    - `settle_formation`：在 10s 边界按 5×5 阵列区逐格判定：每个带可转化物品的传送带格独立按**实际**叠层的转化百分比掷骰；空格、不可转化物品不参与，也不占“名额”。这是真随机，没有固定配额或余数累加器。

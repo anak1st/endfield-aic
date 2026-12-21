@@ -179,15 +179,23 @@ fn compile_device_behavior(
         }
         BuildingRole::Conduit {
             flow: ConduitFlow::Inlet,
+            capacity,
         } => {
             ctx.conduit_dev_by_pos.insert(b.pos, dev_idx);
-            DeviceBehavior::ConduitInlet { sink: b.sink }
+            DeviceBehavior::ConduitInlet {
+                sink: b.sink,
+                capacity,
+            }
         }
         BuildingRole::Conduit {
             flow: ConduitFlow::Outlet,
+            capacity,
         } => {
             ctx.conduit_dev_by_pos.insert(b.pos, dev_idx);
-            DeviceBehavior::ConduitOutlet { source: b.source }
+            DeviceBehavior::ConduitOutlet {
+                source: b.source,
+                capacity,
+            }
         }
         BuildingRole::EnvironmentEmitter => {
             // 气体环境发射器只登记气体环境范围。

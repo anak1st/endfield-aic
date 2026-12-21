@@ -7,8 +7,8 @@ use aic_data::{CATALOG, ItemId};
 use crate::compiler::DeviceBehavior;
 use crate::ledger::{LedgerEvent, Meter};
 use crate::world::{
-    CONDUIT_BUFFER_CAP, MAX_COLD_START_BLACKOUT_TICKS, PERIOD_10S_TICKS, PowerMode, SimWorld,
-    SlotLimit, activation_drain_per_tick,
+    MAX_COLD_START_BLACKOUT_TICKS, PERIOD_10S_TICKS, PowerMode, SimWorld, SlotLimit,
+    activation_drain_per_tick,
 };
 
 /// 执行前置结算：电网校验、资源补给、暗管传输、物流冷却刷新、配方到期结算与反应池阻塞清槽。
@@ -91,17 +91,18 @@ fn refresh_power_grid(world: &mut SimWorld) {
 fn transfer_conduits(world: &mut SimWorld, meter: Meter) {
     let compiled = Arc::clone(&world.compiled);
     for (dev_idx, dev) in compiled.devices.iter().enumerate() {
-        if let DeviceBehavior::ConduitOutlet { source: Some(item) } = dev.behavior {
+        if let DeviceBehavior::ConduitOutlet {
+            source: Some(item),
+            capacity,
+        } = dev.behavior
+        {
             let max_in = dev.ports.len() as u32;
             let current = world.devices[dev_idx].inputs.count(item);
-            let want = max_in.min(CONDUIT_BUFFER_CAP.saturating_sub(current));
+            let want = max_in.min(capacity.saturating_sub(current));
             if want == 0
-                || !world.devices[dev_idx].inputs.can_add(
-                    item,
-                    1,
-                    CONDUIT_BUFFER_CAP,
-                    SlotLimit::single(),
-                )
+                || !world.devices[dev_idx]
+                    .inputs
+                    .can_add(item, 1, capacity, SlotLimit::single())
             {
                 continue;
             }
@@ -110,7 +111,7 @@ fn transfer_conduits(world: &mut SimWorld, meter: Meter) {
                 let added = world.devices[dev_idx].inputs.try_add(
                     item,
                     granted,
-                    CONDUIT_BUFFER_CAP,
+                    capacity,
                     SlotLimit::single(),
                 );
                 debug_assert!(added, "外部供料已预检容量却写入失败");
@@ -124,6 +125,10 @@ fn transfer_conduits(world: &mut SimWorld, meter: Meter) {
     }
 
     for link in &world.compiled.conduit_links {
+        let outlet_cap = match world.compiled.devices[link.outlet_device].behavior {
+            DeviceBehavior::ConduitOutlet { capacity, .. } => capacity,
+            _ => continue,
+        };
         let mut moved = 0u32;
         while moved < link.max_per_tick {
             let candidate = world.devices[link.inlet_device]
@@ -135,7 +140,7 @@ fn transfer_conduits(world: &mut SimWorld, meter: Meter) {
                         && world.devices[link.outlet_device].inputs.can_add(
                             it,
                             1,
-                            CONDUIT_BUFFER_CAP,
+                            outlet_cap,
                             SlotLimit::single(),
                         )
                 })
@@ -144,7 +149,7 @@ fn transfer_conduits(world: &mut SimWorld, meter: Meter) {
             if world.devices[link.outlet_device].inputs.try_add(
                 item,
                 1,
-                CONDUIT_BUFFER_CAP,
+                outlet_cap,
                 SlotLimit::single(),
             ) {
                 world.devices[link.inlet_device].inputs.remove(item, 1);

@@ -90,6 +90,10 @@ pub enum BlueprintError {
     #[error("连续路径原型 {0:?} 不能作为建筑摆放，应写入 belts / pipes 路径段")]
     PathPrototypeInPlacement(BuildingId),
 
+    /// 仅限野外资源带摆放的设施出现在基地蓝图摆放中。
+    #[error("野外资源带建筑 {0:?} 不能摆放在基地蓝图中")]
+    FieldOnlyBuildingInPlacement(BuildingId),
+
     /// `requirements.core` 中的协议核心建议配置不合法。
     #[error("蓝图建议协议核心配置非法：{0}")]
     InvalidCoreRequirement(String),

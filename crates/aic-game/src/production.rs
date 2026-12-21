@@ -263,7 +263,10 @@ fn collect_rebuilding_supply_rates(world: &SimWorld, consumed: &mut [f64]) {
 fn collect_external_source_rates(world: &SimWorld, produced: &mut [f64]) {
     let mut source_capacity = vec![0.0; ItemId::COUNT];
     for dev in &world.compiled().devices {
-        if let DeviceBehavior::ConduitOutlet { source: Some(item) } = &dev.behavior {
+        if let DeviceBehavior::ConduitOutlet {
+            source: Some(item), ..
+        } = &dev.behavior
+        {
             source_capacity[item.index()] += dev.ports.len() as f64 * TICKS_PER_MIN as f64;
         }
     }

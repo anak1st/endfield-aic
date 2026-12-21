@@ -801,6 +801,19 @@ fn validate_admission_controls_require_item_and_pipe_rate_bounds() {
             report.errors()
         );
     }
+    for bad_rate in [0, 5, 13, 36] {
+        let report = check({
+            let mut b = place(BuildingId::BeltAdmission, [4, 4]);
+            b.item = Some(ItemId::OriginiumOre);
+            b.rate = Some(bad_rate);
+            b
+        });
+        assert!(
+            !report.is_valid(),
+            "传送带限速 {bad_rate} 超出 6~30 的 6 倍数范围应报错：{:?}",
+            report.errors()
+        );
+    }
     let pipe_limit = check({
         let mut b = place(BuildingId::PipeAdmission, [4, 4]);
         b.item = Some(ItemId::Xiragen);

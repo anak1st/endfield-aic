@@ -279,7 +279,7 @@ fn compile_buildings(
         let mode = resolve_building_mode(base_def.zone, b)?;
         let def = CATALOG.building(b.kind);
 
-        if let BuildingRole::Logistics { channel, kind } = def.role {
+        if let BuildingRole::Logistics { channel, kind, .. } = def.role {
             compile_logistics_fitting(
                 base_idx,
                 b,

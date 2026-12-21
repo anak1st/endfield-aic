@@ -98,14 +98,14 @@ export function BuildingDetail({
     typeof b.def.role === 'object' && 'logistics' in b.def.role
       ? b.def.role.logistics
       : null;
-  const admissionChannel =
-    logistics?.kind === 'admission' ? logistics.channel : null;
-  const admissionItemSelected = admissionChannel !== null && Boolean(b.placement.item);
+  const admissionSpec =
+    logistics?.kind === 'admission' ? (logistics.admission ?? null) : null;
+  const admissionItemSelected = admissionSpec !== null && Boolean(b.placement.item);
   if (admissionItemSelected && b.placement.rate !== undefined) {
     specEntries.push({ label: '限流速率', value: `${b.placement.rate} /min`, mono: true });
   }
   if (
-    admissionChannel === 'belt' &&
+    admissionSpec?.supports_limit &&
     admissionItemSelected &&
     b.placement.limit !== undefined
   ) {

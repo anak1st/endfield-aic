@@ -29,10 +29,10 @@ pub use buildings::rebuilding_supply::{
     RebuildingSupplyQuota,
 };
 pub use buildings::{
-    BuildingCategory, BuildingDef, BuildingId, BuildingMode, BuildingRange, BuildingRole,
-    ConduitFlow, FormationPolarity, HeightRange, LocalRect, LogisticsKind, MachineSlotLayout,
-    PlacementScope, PortDef, PortFlow, PortKind, PowerProfile, RangeEffect, RangeMatch, SlotCounts,
-    WarehouseRole,
+    AdmissionSpec, BuildingCategory, BuildingDef, BuildingId, BuildingMode, BuildingRange,
+    BuildingRole, ConduitFlow, FormationPolarity, HeightRange, LocalRect, LogisticsKind,
+    MachineSlotLayout, PlacementScope, PortDef, PortFlow, PortKind, PowerProfile, RangeEffect,
+    RangeMatch, SlotCounts, WarehouseRole,
 };
 pub use catalog::{CATALOG, Catalog};
 pub use common::{Direction, GameVersion, ItemAmount, RateAmount};
@@ -47,8 +47,9 @@ pub use items::{
 pub use recipes::{
     ACTIVATION_RATE_MAX_PER_MIN, ACTIVATION_RATE_MIN_PER_MIN, CompositeMember, CompositeRecipeDef,
     EnvironmentKind, EnvironmentRequirement, FORMATION_BELTS_PER_ZONE, FORMATION_CELLS_PER_BELT,
-    FORMATION_CELLS_PER_ZONE, FORMATION_RULES, FORMATION_ZONE_SIDE, FormationKind,
-    FormationRequirement, FormationRule, PriorityRule, RecipeBuildings, RecipeDef, RecipeId,
-    RecipeKind, RecipeOutcome, RecipeOutput, formation_rule,
+    FORMATION_CELLS_PER_ZONE, FORMATION_PLAN_MAX_BIPOLAR_PER_PAIR, FORMATION_PLAN_MAX_CHAIN_ZONES,
+    FORMATION_RULES, FORMATION_ZONE_SIDE, FormationKind, FormationRequirement, FormationRule,
+    PriorityRule, RecipeBuildings, RecipeDef, RecipeId, RecipeKind, RecipeOutcome, RecipeOutput,
+    formation_rule,
 };
 pub use regions::{BaseAreaDef, BaseKind, RegionDef, RegionId, WarehouseBusSpec};

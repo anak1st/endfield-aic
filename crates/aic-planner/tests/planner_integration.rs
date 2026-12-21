@@ -111,17 +111,17 @@ fn wuling_equiranite_self_return_and_bipolar_forge() {
     );
     let res = plan(&req).expect("高容武陵电池规划应当成功");
 
-    // 30/min 衡息壤 → 1阶阵列·衡 (2.4/min/格, 40% 转化 + 60% 返料) 需 12.5 格（2.5 带），扣除返料后净息壤需求仍为 30/min（1 台天有洪炉）。
+    // 30/min 衡息壤 → 2阶阵列·衡 (4.8/min/格, 80% 转化 + 20% 返料) 需 6.25 格（1.25 带），扣除返料后净息壤需求仍为 30/min（1 台天有洪炉）。
     let array = res
         .recipes
         .iter()
-        .find(|r| r.recipe == RecipeId::FormEquiraniteT1)
-        .expect("应使用 1阶阵列·衡");
-    assert_close(array.workload.exact(), 12.5, "1阶阵列·衡格数");
+        .find(|r| r.recipe == RecipeId::FormEquiraniteT2)
+        .expect("应默认使用 2阶阵列·衡");
+    assert_close(array.workload.exact(), 6.25, "2阶阵列·衡格数");
     assert_eq!(
         array.workload.full_belts(),
-        Some(3),
-        "12.5 格应按整带向上取整为 3 条"
+        Some(2),
+        "6.25 格应按整带向上取整为 2 条"
     );
 
     let forge = res
@@ -132,41 +132,41 @@ fn wuling_equiranite_self_return_and_bipolar_forge() {
     assert_close(
         forge.workload.exact(),
         1.0,
-        "扣除 60% 自返料后天有洪炉应恰好为 1.0 台",
+        "扣除 20% 自返料后天有洪炉应恰好为 1.0 台",
     );
 
-    // 1阶阵列·衡 1 个阵列区需要 1 明 + 1 晦；单台分影明晦炉的两片阵列无法落在同一区，
-    // 因此需要 2 台（共消耗 12/min 息壤气）。阵列本身不混入实体设备清单。
+    // 2阶阵列·衡 1 个阵列区需要 2 明 + 2 晦；单台分影明晦炉的两片阵列无法落在同一区，
+    // 因此需要 4 台（共消耗 24/min 息壤气）。阵列本身不混入实体设备清单。
     assert!(
         res.bom
             .iter()
-            .all(|b| b.building != BuildingId::ArrayEquilibriumT1),
+            .all(|b| b.building != BuildingId::ArrayEquilibriumT2),
         "阵列传送带区域不应计入实体设备清单"
     );
     assert_eq!(res.formation_lanes.len(), 1);
-    assert_close(res.formation_lanes[0].exact_cells, 12.5, "1阶衡直穿格数");
-    assert_eq!(res.formation_lanes[0].discrete_belts, 3);
+    assert_close(res.formation_lanes[0].exact_cells, 6.25, "2阶衡直穿格数");
+    assert_eq!(res.formation_lanes[0].discrete_belts, 2);
     assert_eq!(res.formation_lanes[0].min_zones, 1);
     assert_close(
         res.formation_lanes[0].continuous_belts,
-        2.5,
-        "1阶衡连续过带数",
+        1.25,
+        "2阶衡连续过带数",
     );
-    assert_eq!(res.formation_lanes[0].formation_units, 2);
+    assert_eq!(res.formation_lanes[0].formation_units, 4);
 
     let bipolar = res
         .bom
         .iter()
         .find(|b| b.building == BuildingId::ForgeOfLuminanceBipolar)
         .expect("应配置分影明晦炉");
-    assert_eq!(bipolar.actual_count, 2);
+    assert_eq!(bipolar.actual_count, 4);
 
     let xiragen = res
         .resources
         .iter()
         .find(|r| r.item == ItemId::Xiragen)
         .expect("分影明晦炉应消耗息壤气");
-    assert_close(xiragen.rate_per_min, 12.0, "息壤气维持消耗");
+    assert_close(xiragen.rate_per_min, 24.0, "息壤气维持消耗");
 
     // 单个 4 阶明阵列区有 4 层阵列，无法跨区复用，需 4 座分影明晦炉。
     let light_only = plan(&PlanRequest::new(
@@ -466,7 +466,7 @@ fn wuling_graduation_steady_state_item_flows_conserve() {
     };
     assert_eq!(emitter_count("明阵"), 8, "3 个明阵串链应计 8 台");
     assert_eq!(emitter_count("晦阵"), 8, "3 个晦阵串链应计 8 台");
-    assert_eq!(emitter_count("衡阵"), 4, "3 个衡阵串链应计 4 台");
+    assert_eq!(emitter_count("衡阵"), 4, "2 个 2 阶衡阵串链应计 4 台");
 
     // 校验关键中间产物与最终产物的稳态产出/消耗/自返料守恒。
     let find_flow = |id: ItemId| {
@@ -484,7 +484,7 @@ fn wuling_graduation_steady_state_item_flows_conserve() {
         "息壤稳态内部消耗",
     );
     assert_close(xiranite.net_output_per_min, 0.0, "息壤净产应为 0");
-    assert_close(xiranite.self_return_per_min, 135.0, "息壤 1阶衡阵列自返料");
+    assert_close(xiranite.self_return_per_min, 22.5, "息壤 2阶衡阵列自返料");
 
     let cuprium = find_flow(ItemId::Cuprium);
     assert_close(cuprium.production_per_min, 600.0, "赤铜块稳态总产出");
@@ -493,7 +493,7 @@ fn wuling_graduation_steady_state_item_flows_conserve() {
         600.0,
         "赤铜块稳态内部消耗",
     );
-    assert_close(cuprium.self_return_per_min, 90.0, "赤铜块 1阶衡阵列自返料");
+    assert_close(cuprium.self_return_per_min, 15.0, "赤铜块 2阶衡阵列自返料");
 
     let heavy_x = find_flow(ItemId::XiraniteHeavy);
     assert_close(heavy_x.production_per_min, 60.0, "重息壤总产出");
@@ -951,7 +951,7 @@ fn equilibrium_projection_zone_needs_both_sides() {
         }],
     );
     req.external_inputs.insert(ItemId::Xiranite);
-    let res = plan(&req).expect("1 个 1 阶衡区规划应当成功");
+    let res = plan(&req).expect("1 个 2 阶衡区规划应当成功");
 
     let equilibrium: Vec<_> = res
         .formation_allocations
@@ -960,8 +960,8 @@ fn equilibrium_projection_zone_needs_both_sides() {
         .collect();
     assert_eq!(equilibrium.len(), 1, "衡阵列应独立形成一条分配记录");
     assert_eq!(
-        equilibrium[0].emitter_count, 2,
-        "1 个 1 阶衡区需要 1 明 + 1 晦，单台分影炉无法独自提供同一区的两侧"
+        equilibrium[0].emitter_count, 4,
+        "1 个 2 阶衡区需要 2 明 + 2 晦，单台分影炉无法独自提供同一区的两侧"
     );
 }
 

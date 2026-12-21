@@ -723,3 +723,48 @@ fn virtual_formation_placeholder_is_rejected_as_placeable_building() {
         issue.severity == IssueSeverity::Error && issue.message.contains("配方占位")
     }));
 }
+
+/// 校验仅限野外资源带摆放的设施在蓝图结构校验与基地静态校验中都会被拦截，而 Both 建筑放行。
+#[test]
+fn field_only_building_is_rejected_in_base_blueprint_and_validation() {
+    let mut blueprint = sample_blueprint();
+    blueprint.placement.buildings.push(BlueprintBuilding {
+        id: "miner".to_string(),
+        placement: placement(BuildingId::MiningRigElectric, [20, 20], 0),
+    });
+    assert!(matches!(
+        blueprint.validate_structure(),
+        Err(BlueprintError::FieldOnlyBuildingInPlacement(
+            BuildingId::MiningRigElectric
+        ))
+    ));
+
+    let base = CATALOG
+        .base(RegionId::Wuling, "city")
+        .expect("应存在测试基地");
+    let invalid = factory_validate(
+        base,
+        &BaseFactory {
+            buildings: vec![placement(BuildingId::PumpFluid, [20, 20], 0)],
+            ..BaseFactory::default()
+        },
+    )
+    .expect("静态校验应返回问题报告");
+    assert!(invalid.issues.iter().any(|issue| {
+        issue.severity == IssueSeverity::Error && issue.message.contains("野外资源带")
+    }));
+
+    let both_ok = factory_validate(
+        base,
+        &BaseFactory {
+            buildings: vec![placement(BuildingId::RelayTower, [20, 20], 0)],
+            ..BaseFactory::default()
+        },
+    )
+    .expect("Both 范围建筑放基地内应返回报告");
+    assert!(
+        both_ok.is_valid(),
+        "Both 范围建筑（供电桩）放进基地应合法：{:?}",
+        both_ok.errors()
+    );
+}

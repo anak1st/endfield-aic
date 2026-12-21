@@ -156,7 +156,7 @@ pub const DEFAULT_PRIORITIES: &[PriorityRule] = &[
         item: ItemId::CupriumScorchedGas,
         recipes: &[RecipeId::ReactGasScorchedCuprium],
     },
-    // 明/晦阵列默认优先使用 4 阶（100% 转化无返料），需要节省投影炉时可手动降阶至 3/2/1 阶。
+    // 明/晦阵列默认优先使用 4 阶（100% 转化无返料），衡阵默认优先使用 2 阶（80% 转化），需要节省来源设备或利用边角阵列区时可手动降阶。
     PriorityRule {
         item: ItemId::Luminarite,
         recipes: &[
@@ -177,7 +177,7 @@ pub const DEFAULT_PRIORITIES: &[PriorityRule] = &[
     },
     PriorityRule {
         item: ItemId::Equiranite,
-        recipes: &[RecipeId::FormEquiraniteT1, RecipeId::FormEquiraniteT2],
+        recipes: &[RecipeId::FormEquiraniteT2, RecipeId::FormEquiraniteT1],
     },
     PriorityRule {
         item: ItemId::CupriumLumin,
@@ -199,7 +199,7 @@ pub const DEFAULT_PRIORITIES: &[PriorityRule] = &[
     },
     PriorityRule {
         item: ItemId::Equprium,
-        recipes: &[RecipeId::FormEqupriumT1, RecipeId::FormEqupriumT2],
+        recipes: &[RecipeId::FormEqupriumT2, RecipeId::FormEqupriumT1],
     },
     PriorityRule {
         item: ItemId::CupriumBrightGasClear,

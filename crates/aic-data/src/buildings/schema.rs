@@ -276,6 +276,29 @@ pub enum LogisticsKind {
     Admission,
 }
 
+/// 准入口的限速与定量通行静态规则。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct AdmissionSpec {
+    /// 允许设置的最小限流速率（个/分钟）。
+    pub min_rate_per_min: u32,
+    /// 允许设置的最大限流速率（个/分钟）。
+    pub max_rate_per_min: u32,
+    /// 限流速率的允许步进（个/分钟）。
+    pub rate_step_per_min: u32,
+    /// 是否支持配置定量通行上限（`limit`）。
+    pub supports_limit: bool,
+}
+
+impl AdmissionSpec {
+    /// 判断限流速率是否落在允许范围内且满足步进要求。
+    pub const fn accepts_rate(self, rate: u32) -> bool {
+        self.rate_step_per_min > 0
+            && rate >= self.min_rate_per_min
+            && rate <= self.max_rate_per_min
+            && (rate - self.min_rate_per_min).is_multiple_of(self.rate_step_per_min)
+    }
+}
+
 /// 暗管端点的流向角色。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -375,6 +398,9 @@ pub enum BuildingRole {
         channel: PortKind,
         /// 具体功能件类型。
         kind: LogisticsKind,
+        /// 准入口的限速范围、步进与定量通行规则（仅 `LogisticsKind::Admission` 携带）。
+        #[serde(skip_serializing_if = "Option::is_none")]
+        admission: Option<AdmissionSpec>,
     },
     /// 常规单通道生产设备，拥有独立输入与输出缓存，槽位按运行模式随建筑数据声明。
     Machine {
@@ -405,10 +431,12 @@ pub enum BuildingRole {
     Warehouse(WarehouseRole),
     /// 重建供应端口：只接收重建任务物品并使用自己的独立缓存，不接入共享总仓。
     RebuildingSupply,
-    /// 流体/气体暗管端点。
+    /// 流体/气体暗管端点（出入口各自拥有独立的单槽单品种内部缓存）。
     Conduit {
         /// 暗管端点的流向角色（入口或出口）。
         flow: ConduitFlow,
+        /// 单槽单品种内部缓存上限。
+        capacity: u32,
     },
     /// 源头资源开采设备。
     Extractor,
@@ -499,6 +527,22 @@ impl BuildingDef {
     pub const fn warehouse_role(&self) -> Option<WarehouseRole> {
         match self.role {
             BuildingRole::Warehouse(role) => Some(role),
+            _ => None,
+        }
+    }
+
+    /// 若为准入口建筑，返回其限速与定量通行静态规则。
+    pub const fn admission_spec(&self) -> Option<AdmissionSpec> {
+        match self.role {
+            BuildingRole::Logistics { admission, .. } => admission,
+            _ => None,
+        }
+    }
+
+    /// 若为暗管端点，返回该端点独立内部缓存的容量上限。
+    pub const fn conduit_capacity(&self) -> Option<u32> {
+        match self.role {
+            BuildingRole::Conduit { capacity, .. } => Some(capacity),
             _ => None,
         }
     }

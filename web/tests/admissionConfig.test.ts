@@ -75,7 +75,7 @@ describe('外部供料入口资格', () => {
     expect(admissionFacesInward(layout, left)).toBe(true);
 
     const conduitDef = makeBuilding('conduit_outlet', {
-      role: { conduit: { flow: 'outlet' } },
+      role: { conduit: { flow: 'outlet', capacity: 500 } },
     });
     const conduit = {
       def: conduitDef,

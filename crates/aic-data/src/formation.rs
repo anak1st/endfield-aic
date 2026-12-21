@@ -37,8 +37,11 @@ impl FormationDomainDef {
     }
 }
 
-/// 单极阵列（明阵 / 晦阵）共用的来源能力：优先分影明晦炉，兼容单侧明晦炉。
-const FORMATION_EMITTERS_SINGLE: &[FormationEmitterDef] = &[
+/// 全类阵列共用的来源能力：优先分影明晦炉，兼容单侧明晦炉。
+///
+/// 单侧明晦炉与分影明晦炉可在同一片 5×5 阵列区混用；衡阵需要同一片区域同时获得明、晦两侧来源，
+/// 既可由多台分影明晦炉与单侧明晦炉组合提供，也可全部由单侧明晦炉分侧叠出。
+const FORMATION_EMITTERS_ALL: &[FormationEmitterDef] = &[
     FormationEmitterDef {
         building: BuildingId::ForgeOfLuminanceBipolar,
         capacity: 2,
@@ -53,30 +56,19 @@ const FORMATION_EMITTERS_SINGLE: &[FormationEmitterDef] = &[
     },
 ];
 
-/// 衡阵来源能力：只有分影明晦炉能同时提供明、晦两侧。
-///
-/// 同一台设备的两片阵列区互不相交，不能独自给同一块 5×5 区域凑出一阶衡阵；
-/// 衡阵的阶数与台数由规划器结合相邻区串接规则核算。
-const FORMATION_EMITTERS_EQUILIBRIUM: &[FormationEmitterDef] = &[FormationEmitterDef {
-    building: BuildingId::ForgeOfLuminanceBipolar,
-    capacity: 2,
-    maintenance_recipes: &[RecipeId::RunForgeOfLuminance],
-    preferred: true,
-}];
-
 /// 全量阵列类型与来源能力表。
 pub const FORMATION_DOMAINS: &[FormationDomainDef] = &[
     FormationDomainDef {
         kind: FormationKind::Light,
-        emitters: FORMATION_EMITTERS_SINGLE,
+        emitters: FORMATION_EMITTERS_ALL,
     },
     FormationDomainDef {
         kind: FormationKind::Dark,
-        emitters: FORMATION_EMITTERS_SINGLE,
+        emitters: FORMATION_EMITTERS_ALL,
     },
     FormationDomainDef {
         kind: FormationKind::Equilibrium,
-        emitters: FORMATION_EMITTERS_EQUILIBRIUM,
+        emitters: FORMATION_EMITTERS_ALL,
     },
 ];
 

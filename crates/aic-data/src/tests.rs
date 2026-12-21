@@ -7,8 +7,8 @@ use std::collections::HashSet;
 
 use crate::{
     BuildingCategory, BuildingId, BuildingRole, CATALOG, ENVIRONMENT_DOMAINS, EnvironmentKind,
-    FORMATION_DOMAINS, FORMATION_RULES, FormationKind, HeightRange, ItemId, PortFlow,
-    RecipeBuildings, RecipeId, RecipeKind, RegionId, WarehouseBusSpec, buildings,
+    FORMATION_DOMAINS, FORMATION_RULES, FormationKind, HeightRange, ItemId, LogisticsKind,
+    PortFlow, RecipeBuildings, RecipeId, RecipeKind, RegionId, WarehouseBusSpec, buildings,
     environment_domain, formation_domain, formation_rule, recipes,
 };
 
@@ -91,13 +91,36 @@ fn all_buildings_exist_with_valid_ports() {
                 b.id
             );
         }
-        if matches!(b.role, BuildingRole::Conduit { .. }) {
+        if let BuildingRole::Conduit { capacity, .. } = b.role {
             assert_eq!(
                 b.category,
                 BuildingCategory::Logistics,
                 "暗管是管道的特殊形式，应归物流设备而非仓库存取：{:?}",
                 b.id
             );
+            assert!(capacity > 0, "暗管端点 {:?} 必须声明正数独立缓存容量", b.id);
+        }
+        if let BuildingRole::Logistics {
+            kind, admission, ..
+        } = b.role
+        {
+            assert_eq!(
+                kind == LogisticsKind::Admission,
+                admission.is_some(),
+                "仅准入口建筑应携带 AdmissionSpec：{:?}",
+                b.id
+            );
+            if let Some(spec) = admission {
+                assert!(
+                    spec.min_rate_per_min > 0
+                        && spec.max_rate_per_min >= spec.min_rate_per_min
+                        && spec.rate_step_per_min > 0
+                        && (spec.max_rate_per_min - spec.min_rate_per_min)
+                            .is_multiple_of(spec.rate_step_per_min),
+                    "准入口 {:?} 的限速规格非法：{spec:?}",
+                    b.id
+                );
+            }
         }
         for r in b.ranges {
             assert!(

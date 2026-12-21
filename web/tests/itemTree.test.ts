@@ -107,8 +107,8 @@ describe('itemTree 无环横向合成树与 Tidy Tree 布局', () => {
   });
 
   it('默认配方严格对齐 aic-data 优先级，避免衡阵列/气态灼铜原地死循环', () => {
-    expect(buildItemTree('equiranite').recipe?.id).toBe('form_equiranite_t1');
-    expect(buildItemTree('equprium').recipe?.id).toBe('form_equprium_t1');
+    expect(buildItemTree('equiranite').recipe?.id).toBe('form_equiranite_t2');
+    expect(buildItemTree('equprium').recipe?.id).toBe('form_equprium_t2');
     expect(buildItemTree('cuprium_scorched_gas').recipe?.id).toBe(
       'react_gas_scorched_cuprium',
     );
