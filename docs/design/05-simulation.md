@@ -132,7 +132,7 @@
 
 ### 统计与报告（`metrics.rs` / `ledger.rs`）
 
-`Meter` 只在 `measuring` 时把 `LedgerEvent` 累加到 `WindowMetrics`：按物品累计产出/消耗/入仓/出仓/开采/外部注入/外排/交付/满仓拒收，按设备累计工作拍/阻塞拍/自动清槽件数，以及发电与断电拍。`SimReport` 包含基地摘要、总耗电、平均发电、断电时长、是否因断电终止、`item_flows`、`machine_stats` 与 `warnings`。
+`Meter` 只在 `measuring` 时把 `LedgerEvent` 累加到 `WindowMetrics`：按物品累计产出与总消耗，以及入仓/出仓/开采/外部注入/外排/重建交付/满仓拒收这些细分项，按设备累计工作拍/阻塞拍/自动清槽件数，以及发电与断电拍。`consumed` 是实际离开可用流的总量，已包含配方输入、激活、燃烧、废料处理、反应池自动清槽（清掉的全部物品，包括此前已计产出的配方产物）、重建交付与外排；`rebuilding_delivered`、`external_sunk` 同时是总消耗的子项，不额外叠加。`produced` 的矿井注入与外部供源同理。`SimReport` 包含基地摘要、总耗电、平均发电、断电时长、是否因断电终止、`item_flows`、`machine_stats` 与 `warnings`。
 
 ---
 

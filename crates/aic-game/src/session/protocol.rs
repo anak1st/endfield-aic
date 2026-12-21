@@ -105,7 +105,7 @@ pub enum ChannelHaltReason {
 /// 设备内部单条加工或发电通道的实时进度。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChannelProgressFrame {
-    /// 当前正在执行或永久记忆的配方标识。
+    /// 当前正在执行或最近缓存中的配方标识。
     pub recipe: RecipeId,
     /// 剩余加工拍数（为 `0` 表示加工完成等待输出或短空窗收尾）。
     pub remaining_ticks: u32,
@@ -148,7 +148,7 @@ pub struct FormationFrame {
     pub actual: Option<FormationStateFrame>,
     /// 落入阵列区的地面传送带格数量。
     pub belt_cell_count: u16,
-    /// 该阵列区正在运行或永久记忆的转化通道列表。
+    /// 该阵列区当前或最近缓存过的转化通道列表。
     #[serde(default)]
     pub channels: Vec<ChannelProgressFrame>,
 }

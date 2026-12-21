@@ -1,8 +1,9 @@
 /**
  * 局内生产报表大弹窗：一张不拆栏的大表格，一行对应一个物品。
  *
- * 列从左到右为物品、历史曲线、现状、理论。历史曲线把生产和消耗叠在同一坐标系中：
- * 蓝为生产、黄为消耗、消耗大于生产的不足区域为橙。现状和理论只给数字。
+ * 列从左到右为收藏星标、物品、历史曲线、现状、理论。历史曲线把生产和消耗叠在同一坐标系中：
+ * 蓝为生产、黄为消耗、消耗大于生产的不足区域为橙。现状和理论只给数字；阵列在理论列
+ * 显示共享转化容量的单项上限，同一阵列区的多个可转化物品不可相加。
  */
 
 import { Dialog } from 'radix-ui';
@@ -373,7 +374,10 @@ export function ProductionReportDialog({
                           /min
                         </span>
                       </th>
-                      <th className="h-9 px-3 pr-4 text-left align-middle">
+                      <th
+                        className="h-9 px-3 pr-4 text-left align-middle"
+                        title="阵列转化为共享上限，不同物品不能相加"
+                      >
                         <span className="text-xs font-semibold text-foreground">
                           理论
                         </span>
@@ -446,7 +450,6 @@ export function ProductionReportDialog({
                             </td>
                             <td className="px-3 py-2">
                               <ProductionHistorySparkline
-                                currentTick={visibleReport.tick}
                                 series={series}
                                 range={rangeDef}
                                 itemName={name}

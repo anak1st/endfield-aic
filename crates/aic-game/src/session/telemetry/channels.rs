@@ -1,9 +1,12 @@
-//! 永久配方通道展示、精确停滞诊断与阵列虚拟设备通道观测。
+//! 近期配方通道展示、精确停滞诊断与阵列虚拟设备通道观测。
 //!
 //! 规则：
-//! - 单通道设备（生产机、热能池、气体散布机、明晦炉）：永久记住最后一次运行配方，切换新配方时零延迟覆盖；
-//! - 多通道反应池：有界永久（上限 `REACTOR_MAX_STICKY_CHANNELS`），按 `RecipeId` 定义序展示，满额时 LRU 淘汰非活跃记录；
-//! - 5×5 阵列虚拟设备：由后端直接观测带格与转化产物，按完整转化周期吸收稀疏来料空窗，消除前端按瞬时在途格猜测导致的闪烁。
+//! - 单通道设备（生产机、热能池、气体散布机、明晦炉）：一个槽位保存当前或最近配方，
+//!   切换新配方时立即覆盖；模式变化后不属于当前候选集的旧配方会被清除；
+//! - 多通道反应池：按 `RecipeId` 去重，上限 `REACTOR_MAX_STICKY_CHANNELS` 条；活跃通道
+//!   不淘汰，空闲后按最久未活跃顺序 LRU 淘汰，候选集变化时同步清除失效配方；
+//! - 5×5 阵列虚拟设备：按转化输入物品去重记录当前或最近出现过的通道；区内无带格、
+//!   失去理论阵列或新相位不再支持该输入时清除，不按事件次数增长。
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -16,10 +19,10 @@ use aic_sim::{SimWorld, TICKS_PER_SEC};
 use crate::session::protocol::{ChannelHaltReason, ChannelProgressFrame};
 use crate::session::telemetry::stable::{DEFAULT_HOLD_TICKS, StableState};
 
-/// 反应池有界永久模型最多记住的配方条数。
+/// 反应池活跃加最近配方缓存的上限条数。
 pub const REACTOR_MAX_STICKY_CHANNELS: usize = 6;
 
-/// 单条永久记忆的设备通道状态。
+/// 单条设备或阵列的近期配方通道缓存。
 #[derive(Debug, Clone)]
 pub struct StickyChannel {
     /// 记忆的配方标识。
@@ -39,7 +42,7 @@ pub enum DeviceChannelMemory {
     None,
     /// 单通道永久锁定（含动态配方立即覆盖）。
     Single(Option<StickyChannel>),
-    /// 多通道反应池有界永久记忆（按配方定义序排列）。
+    /// 多通道反应池的活跃与有界最近配方（按配方定义序排列）。
     Reactor(BTreeMap<RecipeId, StickyChannel>),
 }
 
@@ -54,31 +57,39 @@ impl DeviceChannelMemory {
             | DeviceBehavior::ThermalGenerator { .. }
             | DeviceBehavior::EnvironmentEmitter { .. }
             | DeviceBehavior::FormationEmitter { .. } => {
-                let initial = active_single_channel(dev, st).map(|(recipe, remaining_ticks)| {
-                    let (raw_halt, _) = raw_active_halt(world, dev, remaining_ticks);
-                    StickyChannel {
-                        recipe,
-                        remaining_ticks,
-                        halt: StableState::new(raw_halt, DEFAULT_HOLD_TICKS),
-                        last_active_tick: tick,
-                    }
-                });
-                let sticky = initial.or_else(|| {
-                    st.last_recipe.map(|recipe| {
-                        let (raw_halt, _) = raw_idle_halt(world, dev, st, recipe);
+                let initial = active_single_channel(dev, st)
+                    .filter(|&(recipe, _)| recipe_allowed_for_device(dev, recipe))
+                    .map(|(recipe, remaining_ticks)| {
+                        let (raw_halt, _) = raw_active_halt(world, dev, remaining_ticks);
                         StickyChannel {
                             recipe,
-                            remaining_ticks: recipe_total_ticks(recipe),
-                            halt: StableState::new(Some(raw_halt), DEFAULT_HOLD_TICKS),
+                            remaining_ticks,
+                            halt: StableState::new(raw_halt, DEFAULT_HOLD_TICKS),
                             last_active_tick: tick,
                         }
-                    })
+                    });
+                let sticky = initial.or_else(|| {
+                    st.last_recipe
+                        .filter(|&recipe| recipe_allowed_for_device(dev, recipe))
+                        .map(|recipe| {
+                            let (raw_halt, _) = raw_idle_halt(world, dev, st, recipe);
+                            StickyChannel {
+                                recipe,
+                                remaining_ticks: recipe_total_ticks(recipe),
+                                halt: StableState::new(Some(raw_halt), DEFAULT_HOLD_TICKS),
+                                last_active_tick: tick,
+                            }
+                        })
                 });
                 Self::Single(sticky)
             }
             DeviceBehavior::Reactor { .. } => {
                 let mut map = BTreeMap::new();
-                for ch in &st.channels {
+                for ch in st
+                    .channels
+                    .iter()
+                    .filter(|ch| recipe_allowed_for_device(dev, ch.recipe))
+                {
                     let (raw_halt, _) = raw_active_halt(world, dev, ch.remaining_ticks);
                     map.insert(
                         ch.recipe,
@@ -123,9 +134,17 @@ impl DeviceChannelMemory {
                         }
                     }
                 } else {
-                    // 物理通道为空时保留永久记录；若 `last_recipe` 与记忆不同也同步对齐。
+                    // 物理通道为空时保留最近一条；当前模式不再允许的旧配方立即清除。
+                    if slot
+                        .as_ref()
+                        .is_some_and(|entry| !recipe_allowed_for_device(dev, entry.recipe))
+                    {
+                        *slot = None;
+                    }
                     if slot.is_none()
-                        && let Some(recipe) = st.last_recipe
+                        && let Some(recipe) = st
+                            .last_recipe
+                            .filter(|&recipe| recipe_allowed_for_device(dev, recipe))
                     {
                         let (raw_halt, _) = raw_idle_halt(world, dev, st, recipe);
                         *slot = Some(StickyChannel {
@@ -149,6 +168,9 @@ impl DeviceChannelMemory {
             Self::Reactor(map) => {
                 let mut active_recipes = BTreeSet::new();
                 for ch in &st.channels {
+                    if !recipe_allowed_for_device(dev, ch.recipe) {
+                        continue;
+                    }
                     active_recipes.insert(ch.recipe);
                     let (raw_halt, immediate) = raw_active_halt(world, dev, ch.remaining_ticks);
                     match map.get_mut(&ch.recipe) {
@@ -170,6 +192,11 @@ impl DeviceChannelMemory {
                         }
                     }
                 }
+
+                // 模式或候选配方集变化后，空闲的失效配方不再占用缓存。
+                map.retain(|&recipe, _| {
+                    active_recipes.contains(&recipe) || recipe_allowed_for_device(dev, recipe)
+                });
 
                 for (&recipe, entry) in map.iter_mut() {
                     if active_recipes.contains(&recipe) {
@@ -195,6 +222,15 @@ impl DeviceChannelMemory {
                     map.remove(&rid);
                 }
             }
+        }
+    }
+
+    /// 返回参与理论折算的近期配方列表；单通道至多一条，反应池为活跃与有界最近集合。
+    pub fn cached_recipes(&self) -> Vec<RecipeId> {
+        match self {
+            Self::None => Vec::new(),
+            Self::Single(slot) => slot.iter().map(|entry| entry.recipe).collect(),
+            Self::Reactor(map) => map.keys().copied().collect(),
         }
     }
 
@@ -380,9 +416,16 @@ impl FormationZoneTelemetry {
         let Some(display_state) =
             (*self.actual.value()).or_else(|| theoretical_layers(zone).formation_state())
         else {
+            self.channels.clear();
             return;
         };
         let rule = formation_rule(display_state.kind);
+        if zone.belt_cells.is_empty() {
+            self.channels.clear();
+            return;
+        }
+        self.channels
+            .retain(|input, _| rule.conversions.iter().any(|&(from, _)| from == *input));
         let period_ticks = u64::from(rule.period_secs) * TICKS_PER_SEC;
         let period_u32 = (period_ticks as u32).max(1);
         let live_remaining = period_u32 - ((world.tick() % period_ticks.max(1)) as u32);
@@ -446,6 +489,11 @@ impl FormationZoneTelemetry {
                 entry.frozen_remaining_ticks = live_remaining;
             }
         }
+    }
+
+    /// 返回参与理论折算的已记录转化输入物品。
+    pub fn cached_inputs(&self) -> Vec<ItemId> {
+        self.channels.keys().copied().collect()
     }
 }
 
@@ -527,6 +575,30 @@ fn active_single_channel(dev: &CompiledDevice, st: &DeviceState) -> Option<(Reci
             Some((recipe, rem))
         }
         _ => None,
+    }
+}
+
+/// 判断配方是否仍属于设备当前模式或角色允许的配方集。
+fn recipe_allowed_for_device(dev: &CompiledDevice, recipe: RecipeId) -> bool {
+    match &dev.behavior {
+        DeviceBehavior::Machine {
+            candidate_recipes, ..
+        }
+        | DeviceBehavior::Reactor {
+            candidate_recipes, ..
+        }
+        | DeviceBehavior::ThermalGenerator {
+            candidate_recipes, ..
+        } => candidate_recipes.contains(&recipe),
+        DeviceBehavior::EnvironmentEmitter {
+            maintenance_recipes,
+            ..
+        }
+        | DeviceBehavior::FormationEmitter {
+            maintenance_recipes,
+            ..
+        } => maintenance_recipes.contains(&recipe),
+        _ => false,
     }
 }
 

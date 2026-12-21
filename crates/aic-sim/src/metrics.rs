@@ -15,7 +15,7 @@ pub struct ItemFlowStat {
     pub item: ItemId,
     /// 总产出速率（生产机 + 阵列转化 + 矿机 + 外部泵）。
     pub produced_per_min: f64,
-    /// 总消耗速率（生产 + 激活 + 燃烧 + 废料处理 + 阵列转化）。
+    /// 离开可用流的总消耗速率（配方、激活、燃烧、废料处理、清槽、重建交付、外排）。
     pub consumed_per_min: f64,
     /// 净入仓速率（存货口 + 协议储存箱）。
     pub warehouse_in_per_min: f64,
@@ -25,9 +25,9 @@ pub struct ItemFlowStat {
     pub mined_per_min: f64,
     /// 基地外圈泵/气矿注入速率。
     pub external_in_per_min: f64,
-    /// 未配对暗管外排速率。
+    /// 未配对暗管外排速率（包含在总消耗内）。
     pub external_sunk_per_min: f64,
-    /// 重建供应端口交付速率。
+    /// 重建供应端口交付速率（包含在总消耗内）。
     pub rebuilding_per_min: f64,
     /// 稳态净盈余速率（`warehouse_in - warehouse_out + mined + rebuilding`）。
     pub net_warehouse_per_min: f64,

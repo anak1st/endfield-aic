@@ -3,6 +3,7 @@
  *
  * 蓝是生产面积、黄是消耗面积；消耗超过生产的差值区域改用橙色实心覆盖。
  * 曲线按每个物品自身峰值为满量程，行内只负责展示形态，精确数值由数字列给出。
+ * 横轴只由当前历史序列的桶结束拍号决定，不跟随实时 tick 推进，新桶结算前曲线保持静止。
  */
 
 import type { ProductionSeries } from '@/domain/model/game';
@@ -17,8 +18,6 @@ const PAD_TOP = 3;
 const ZERO_Y = VIEW_HEIGHT - 3;
 
 interface ProductionHistorySparklineProps {
-  /** 当前统一会话拍号，作为横轴右边界。 */
-  currentTick: number;
   /** 当前报表范围的三档历史序列。 */
   series: ProductionSeries;
   /** 当前选择的时间范围。 */
@@ -127,7 +126,6 @@ function deficitLinePath(points: SparklinePoint[]): string {
 }
 
 export function ProductionHistorySparkline({
-  currentTick,
   series,
   range,
   itemName,
@@ -139,17 +137,17 @@ export function ProductionHistorySparkline({
       (maximum, value) => Math.max(maximum, Number.isFinite(value) ? value : 0),
       0,
     );
-  const domainStart = currentTick - range.spanTicks;
   const chartWidth = VIEW_WIDTH - PAD_X * 2;
   const chartHeight = ZERO_Y - PAD_TOP;
 
+  const firstTick = series.end_ticks[0];
+  const lastTick = series.end_ticks[series.end_ticks.length - 1];
   const points: SparklinePoint[] = [];
-  if (maxRate > 0) {
+  if (maxRate > 0 && firstTick !== undefined && lastTick !== undefined) {
+    const tickSpan = lastTick - firstTick;
     for (let index = 0; index < series.end_ticks.length; index += 1) {
-      const progress = Math.min(
-        1,
-        Math.max(0, (series.end_ticks[index] - domainStart) / range.spanTicks),
-      );
+      const progress =
+        tickSpan === 0 ? 1 : (series.end_ticks[index] - firstTick) / tickSpan;
       const produced = series.produced_per_min[index] ?? 0;
       const consumed = series.consumed_per_min[index] ?? 0;
       points.push({
@@ -254,8 +252,8 @@ export function ProductionHistorySparkline({
         </pattern>
       </defs>
       <line
-        x1={PAD_X}
-        x2={VIEW_WIDTH - PAD_X}
+        x1={points[0].x}
+        x2={points[points.length - 1].x}
         y1={ZERO_Y}
         y2={ZERO_Y}
         stroke="var(--border)"
@@ -284,7 +282,7 @@ export function ProductionHistorySparkline({
           strokeWidth="1.6"
           vectorEffect="non-scaling-stroke"
           strokeLinejoin="round"
-          strokeLinecap="round"
+          strokeLinecap="butt"
         />
       )}
       {deficitLine && (
@@ -295,7 +293,7 @@ export function ProductionHistorySparkline({
           strokeWidth="2"
           vectorEffect="non-scaling-stroke"
           strokeLinejoin="round"
-          strokeLinecap="round"
+          strokeLinecap="butt"
         />
       )}
       {points.length > 1 && (
@@ -306,7 +304,7 @@ export function ProductionHistorySparkline({
           strokeWidth="1.5"
           vectorEffect="non-scaling-stroke"
           strokeLinejoin="round"
-          strokeLinecap="round"
+          strokeLinecap="butt"
         />
       )}
       {points.length === 1 &&

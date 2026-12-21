@@ -174,7 +174,7 @@ export interface FormationFrame {
   actual: FormationStateFrame | null;
   /** 落入阵列区的地面传送带格数量。 */
   belt_cell_count: number;
-  /** 该阵列区正在运行或永久记忆的转化通道列表。 */
+  /** 该阵列区当前或最近缓存过的转化通道列表。 */
   channels?: ChannelProgressFrame[];
 }
 
@@ -270,7 +270,7 @@ export interface ProductionItemReport {
   item: string;
   /** 最近一个已结算的一分钟桶内的实际产耗。 */
   actual: ProductionRate;
-  /** 当前运行中的加工通道满速折算和生效阵列的转化估算。 */
+  /** 设备近期配方缓存、外部供源与配额、特殊终端及阵列共享池的满速折算。 */
   theoretical: ProductionRate;
   series_60m: ProductionSeries;
   series_24h: ProductionSeries;

@@ -20,11 +20,6 @@ impl Meter {
         Self { enabled }
     }
 
-    /// 当前是否在观测窗口内。
-    pub(crate) const fn is_enabled(self) -> bool {
-        self.enabled
-    }
-
     /// 记录一条计量事实；未开启观测时直接忽略。
     pub(crate) fn record(self, metrics: &mut WindowMetrics, event: LedgerEvent) {
         if self.enabled {
@@ -38,13 +33,13 @@ impl Meter {
 pub(crate) enum LedgerEvent {
     /// 生产、阵列转化或外部供料产生了指定数量物品。
     Produced { item: ItemId, count: u64 },
-    /// 配方原料、激活消耗、燃烧或清槽消耗了指定数量物品。
+    /// 物品被配方、激活、燃烧、清槽、重建交付或外排销毁而离开可用流。
     Consumed { item: ItemId, count: u64 },
     /// 地区矿机向共享总仓注入了指定数量物品。
     MinedIn { item: ItemId, count: u64 },
     /// 基地外圈泵或气矿注入了指定数量物品。
     ExternalIn { item: ItemId, count: u64 },
-    /// 未配对暗管外排了指定数量物品。
+    /// 未配对暗管外排了指定数量物品（同时是总消耗的子项）。
     ExternalSunk { item: ItemId, count: u64 },
     /// 指定数量物品存入了共享总仓。
     WarehouseIn { item: ItemId, count: u64 },
@@ -52,7 +47,7 @@ pub(crate) enum LedgerEvent {
     WarehouseOut { item: ItemId, count: u64 },
     /// 共享总仓满仓拒收了一件物品。
     WarehouseFullRejected { item: ItemId },
-    /// 重建供应端口在周期结算中消耗并交付了指定数量的任务物品。
+    /// 重建供应端口在周期结算中消耗并交付了指定数量的任务物品（同时是总消耗的子项）。
     RebuildingDelivered { item: ItemId, count: u64 },
     /// 设备本拍处于运行态。
     DeviceWorking { device: usize },
@@ -77,7 +72,10 @@ impl LedgerEvent {
             Self::Consumed { item, count } => metrics.consumed[item.index()] += count,
             Self::MinedIn { item, count } => metrics.mined_in[item.index()] += count,
             Self::ExternalIn { item, count } => metrics.external_in[item.index()] += count,
-            Self::ExternalSunk { item, count } => metrics.external_sunk[item.index()] += count,
+            Self::ExternalSunk { item, count } => {
+                metrics.external_sunk[item.index()] += count;
+                metrics.consumed[item.index()] += count;
+            }
             Self::WarehouseIn { item, count } => metrics.warehouse_in[item.index()] += count,
             Self::WarehouseOut { item, count } => metrics.warehouse_out[item.index()] += count,
             Self::WarehouseFullRejected { item } => {
@@ -85,6 +83,7 @@ impl LedgerEvent {
             }
             Self::RebuildingDelivered { item, count } => {
                 metrics.rebuilding_delivered[item.index()] += count;
+                metrics.consumed[item.index()] += count;
             }
             Self::DeviceWorking { device } => metrics.devices[device].working_ticks += 1,
             Self::DeviceBlocked { device } => metrics.devices[device].blocked_ticks += 1,

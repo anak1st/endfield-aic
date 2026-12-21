@@ -1295,6 +1295,7 @@ impl GameActor {
         let runtime = active.regions.get(&region).ok_or_else(|| {
             GameRuntimeError::InvalidInput(format!("当前存档不存在地区：{}", region.as_str()))
         })?;
+        let recipe_cache = runtime.telemetry.theoretical_recipe_cache();
         Ok(build_production_report(
             &active.session_id,
             region,
@@ -1302,6 +1303,7 @@ impl GameActor {
             active.paused,
             &runtime.world,
             runtime.history.history(),
+            &recipe_cache,
         ))
     }
 

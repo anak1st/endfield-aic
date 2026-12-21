@@ -24,7 +24,7 @@ pub use history::{
 pub use library::{BlueprintCache, BlueprintSource, BlueprintSummary, validate_against_intended};
 pub use production::{
     ProductionItemReport, ProductionRate, ProductionReport, ProductionSeries,
-    build_production_report,
+    TheoreticalRecipeCache, build_production_report,
 };
 pub use runtime::{
     CapturedSessionState, CreateSaveOutcome, CreateSaveParams, GameRuntime, GameRuntimeError,

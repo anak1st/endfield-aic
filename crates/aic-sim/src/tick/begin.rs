@@ -369,13 +369,12 @@ pub(super) fn settle_ready_channels(world: &mut SimWorld, dev_idx: usize, meter:
 ///
 /// 在 Phase A 末尾、Phase B 物流搬运之前执行，同拍新送入的物料不会被本次清槽误清。
 ///
-/// 清槽统计规则：
-/// - 配方自身产物在产出时已被记为 `produced`，清槽不重复扣为原料消耗；
-/// - 通过传送带送入共享槽的非配方固态物品被清槽后计入 `consumed`，准确反映净消耗。
+/// 清槽统计规则：被清掉的每件物品都作为销毁计入 `consumed`；配方产物此前已计入
+/// `produced`，两者同时存在才能如实反映“产出后又被销毁”。`overflow_cleared`
+/// 只额外记录该设备的清槽件数，供诊断清槽频率，不替代按物品的消耗计量。
 pub(super) fn apply_reactor_blockage_auto_clear(world: &mut SimWorld, meter: Meter) {
     for dev_idx in 0..world.compiled.devices.len() {
         let DeviceBehavior::Reactor {
-            candidate_recipes,
             auto_clear_blocked_channels: Some(threshold),
             ..
         } = &world.compiled.devices[dev_idx].behavior
@@ -394,20 +393,13 @@ pub(super) fn apply_reactor_blockage_auto_clear(world: &mut SimWorld, meter: Met
         let mut total_cleared = 0u64;
         for (it, cnt) in cleared {
             total_cleared += cnt as u64;
-            if meter.is_enabled() {
-                let is_recipe_output = candidate_recipes
-                    .iter()
-                    .any(|&rid| CATALOG.recipe(rid).produces_item(it));
-                if !is_recipe_output {
-                    meter.record(
-                        &mut world.metrics,
-                        LedgerEvent::Consumed {
-                            item: it,
-                            count: u64::from(cnt),
-                        },
-                    );
-                }
-            }
+            meter.record(
+                &mut world.metrics,
+                LedgerEvent::Consumed {
+                    item: it,
+                    count: u64::from(cnt),
+                },
+            );
         }
         meter.record(
             &mut world.metrics,

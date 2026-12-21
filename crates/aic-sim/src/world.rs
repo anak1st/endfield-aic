@@ -437,19 +437,20 @@ pub struct WindowMetrics {
     pub ticks: u64,
     /// 各物品由生产/阵列/外部产出的总件数。
     pub produced: Vec<u64>,
-    /// 各物品被生产/激活/燃烧/处理/清槽销毁消耗的总件数。
+    /// 各物品离开可用流的总件数：配方原料、激活、燃烧、废料处理、清槽销毁、
+    /// 重建交付与外排都计入；`mining/external/rebuilding/external_sunk` 是细分子项。
     pub consumed: Vec<u64>,
     /// 各物品存入共享总仓（存货口 + 协议储存箱）的总件数。
     pub warehouse_in: Vec<u64>,
     /// 各物品从共享总仓（取货口）取出的总件数。
     pub warehouse_out: Vec<u64>,
-    /// 各物品由地区矿机注入总仓的总件数。
+    /// 各物品由地区矿机注入总仓的总件数（`produced` 的细分子项）。
     pub mined_in: Vec<u64>,
     /// 各物品由基地外圈水泵/气泵/酸泵注入的总件数。
     pub external_in: Vec<u64>,
-    /// 各物品经未配对暗管入口排出的总件数。
+    /// 各物品经未配对暗管入口排出的总件数（同时计入 `consumed`）。
     pub external_sunk: Vec<u64>,
-    /// 各物品交付至重建供应端口的总件数。
+    /// 各物品交付至重建供应端口的总件数（同时计入 `consumed`）。
     pub rebuilding_delivered: Vec<u64>,
     /// 地区总仓满仓拒收计数。
     pub warehouse_full_rejects: Vec<u64>,

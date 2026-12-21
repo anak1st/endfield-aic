@@ -1,6 +1,6 @@
 # TODO — 统一路线图与开放问题
 
-> 本文件是项目唯一的活跃进度与待办清单（当前 99 项未完成）。2026-12-18 的全仓审查及测试专项审查已经完成，原 `REVIEW_TODO.md` 与 `REVIEW_TODO_2.md` 的有效事项都已合并进本文件，审查底稿已删除，不再保留平行待办；已修复并验证的事项会从清单移出。
+> 本文件是项目唯一的活跃进度与待办清单（当前 101 项未完成）。2026-12-18 的全仓审查及测试专项审查已经完成，原 `REVIEW_TODO.md` 与 `REVIEW_TODO_2.md` 的有效事项都已合并进本文件，审查底稿已删除，不再保留平行待办；已修复并验证的事项会从清单移出。
 >
 > 2026-12-19 实测基线：Rust `cargo test --workspace` 162 条通过（0 失败、0 忽略，`sim_integration` 约 14.5 秒）；前端 Vitest 17 个文件、105 条通过（约 0.7 秒）。全部通过只说明当前正常路径可用，不代表边界充分；下面仍有多个现有测试没有覆盖到的正确性缺陷。
 >
@@ -412,6 +412,14 @@
 - [ ] **R2-P2-28 大页面与返回来源收口**
   - 现状与原因：`SavesPage.tsx`、`BlueprintLibraryPage.tsx` 等页面仍偏大，部分子组件/命名不统一（`AssetDetailDrawer` vs 其他命名）；四张规划分析表各写列定义/样式；页面返回来源依赖全局 `entryOrigin`（`usePageBack`）而非 React Router `location.state`，文档已承认此处是待收口债务；`GamePage`/`Settings` 等状态与展示耦合继续膨胀。
   - 修复与验收：按页面功能拆子组件/钩子，统一抽屉命名；分析表列定义收拢到 `Column[]` 配置与共享样式；返回来源改为 `location.state`（或明确保留的方案），用现有 routes/返回测试或人工走直接 URL、主菜单、游戏返回核对，同步 `docs/design/09-frontend.md`；不新增页面拆分测试。
+
+- [ ] **R2-P2-36 Web 目录分层被反向 import 穿透，共享组件归属错位**
+  - 现状与原因：解析全部本地 import 后文件级没有环，但目录级 `app ↔ pages/store/features` 连成大环，文档写的 `app → pages → features → ui` 与 `engine → domain` 并不成立。`store/overlayStore.ts`、`pages/*` 与 `features/entity/*` 反向导入 `app/routes.ts` 或 `app/usePageBack.ts`；`features/chain/ItemTreeView.tsx` 与 `pages/blueprint`、`pages/menu` 导入 `pages/gallery/AssetImage.tsx`；`pages/game/GameDeviceSidebar.tsx` 直接导入 `pages/blueprint/inspector/BuildingDetail.tsx`、`PathDetail.tsx`；`engine/TopDownViewport.tsx` 直接读 `store/displayPrefsStore`，`engine/layers/simItemsLayer.ts` 直接读 `store/simBuffer`；报表、规划、设置等页面也绕过 store 直接调用 `services/http/*`。这些不是运行时报错，但每次改路由、图鉴或引擎都会被无关页面牵连，新增功能容易继续反向引用。
+  - 修复与验收：把路由路径常量/路由键等纯导航工具移出 `app/` 到共享底层（如 `web/src/routes.ts`），`usePageBack` 移到 `features/navigation/`；把 `AssetImage` 与蓝图检视的 `BuildingDetail/PathDetail` 等跨页面组件上移到 `features/`，图鉴/菜单/游戏页面只引用共享模块；`TopDownViewport` 的 `renderFps` 改由调用页传入，实时帧缓冲通过显式端口注入或明确记录为引擎例外；统一“页面局部请求可否直接调 service”的口径并同步 `docs/design/09-frontend.md`。以 import 图脚本确认下层不再依赖 `app/`、feature 不再依赖 `pages/`，并用现有 `pnpm typecheck && pnpm lint && pnpm test && pnpm build` 与浏览器走查路由/报表/蓝图/游戏画布验收；不为搬迁增加快照测试。
+
+- [ ] **R2-P2-37 Rust 模块边界仍靠双向引用和重新推导维持**
+  - 现状与原因：`aic-sim` 顶层模块存在 `world ↔ save`、`world ↔ tick`、`compiler ↔ factory` 双向依赖（`world.rs` 调 `tick::tick_step` 并读 `save::restore`，save/tick 又依赖 world 类型；`factory/validate.rs` 调用 `compiler::devices`），分层只是文件命名；`aic-game/src/production.rs` 直接读 `world.compiled().formations` 与 `belt_cells` 重算仿真规则（本轮已改成静态容量，但容量语义仍散在报表层）；`history.rs` 同时放可序列化的 `RegionHistory` 与依赖 `SimWorld` 的 `HistoryTracker`，`saves` 直接引用整个模块；`aic-sim` 的 dev-dependency 依赖上层 `aic-blueprint`，而 `aic-blueprint` 正常依赖 `aic-sim`。use 分组总体一致，仅 `crates/aic-data/src/common.rs` 把 `serde` 放在 `std` 前，`aic-planner/src/report.rs` 的 `pub use` 插在内部 `use` 组中。
+  - 修复与验收：分两步小改：先在 `aic-sim` 暴露只依赖编译拓扑/规则的阵列静态容量 API（报表不再理解 `belt_cells` 与概率公式），把 `history` 拆成 `history/schema`（持久化模型、版本、容量常量）和 `history/tracker`（采样器），让 `saves` 只依赖 schema；再把 `SimWorld` 的推进/存读实现收拢到对应模块或抽出共享状态模型，消除 `world ↔ tick/save` 双向引用，并把 `aic-sim` 测试夹具从 `aic-blueprint` 移回本 crate。顺手统一 `common.rs`/`report.rs` 的 use 分组，不新增全局 import linter。以模块 import 图为有向无环、现有 `cargo test --workspace`、严格 Clippy 与 `just check` 全部通过验收；不为纯搬迁新增测试。
 
 ### 前端交互、可访问性与传输健康
 

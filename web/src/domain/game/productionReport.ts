@@ -15,15 +15,13 @@ export interface ProductionRangeDef {
   key: ProductionRangeKey;
   /** 范围按钮标题。 */
   label: string;
-  /** 当前档位覆盖的模拟时长（拍）。 */
-  spanTicks: number;
 }
 
 /** 三档历史曲线，顺序与游戏文档的 60 分钟 / 24 小时 / 7 天一致。 */
 export const PRODUCTION_REPORT_RANGES: readonly ProductionRangeDef[] = [
-  { key: '60m', label: '60 分钟', spanTicks: 60 * 60 * 2 },
-  { key: '24h', label: '24 小时', spanTicks: 24 * 60 * 60 * 2 },
-  { key: '7d', label: '7 天', spanTicks: 7 * 24 * 60 * 60 * 2 },
+  { key: '60m', label: '60 分钟' },
+  { key: '24h', label: '24 小时' },
+  { key: '7d', label: '7 天' },
 ] as const;
 
 /** 按标识取回一档历史曲线元数据。 */

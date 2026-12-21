@@ -561,6 +561,11 @@ mod tests {
                 u64::from(quota.amount),
                 "计量口径应记录实际消耗量"
             );
+            assert_eq!(
+                world.metrics().consumed[quota.item.index()],
+                u64::from(quota.amount),
+                "重建交付应同时计入物品总消耗，供报表历史和现状汇总"
+            );
         }
         for quota in REBUILDING_SUPPLY_QUOTAS {
             assert_eq!(

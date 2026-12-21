@@ -1,12 +1,14 @@
-//! 生产报表：把地区历史桶、最近完整分钟的实际值与设备配方、外部供源、资源配额和
-//! 生效阵列的理论满载值汇总为前端一次请求即可展示的数据。
+//! 生产报表：把地区历史桶、最近完整分钟的实际值与理论满速产耗汇总为一次响应。
+//!
+//! 现状来自逐拍账本；理论来自各设备的近期配方缓存、外部供源、资源配额与特殊终端的
+//! 固定需求。两者互不约束，理论消耗高于理论产出正是原料缺口的提示。
 
 use std::collections::VecDeque;
 
-use aic_data::{CATALOG, ItemId, RegionId};
+use aic_data::{CATALOG, ItemId, RecipeId, RegionId};
 use aic_sim::SimWorld;
 use aic_sim::compiler::DeviceBehavior;
-use aic_sim::formation::active_layers;
+use aic_sim::formation::theoretical_layers;
 use aic_sim::world::TICKS_PER_MIN;
 use serde::Serialize;
 
@@ -32,6 +34,19 @@ pub struct ProductionSeries {
     pub consumed_per_min: Vec<f64>,
 }
 
+/// 理论折算所读取的近期配方缓存快照。
+///
+/// 普通单通道设备每个设备至多一条配方；反应池为当前活跃通道与有界最近配方；
+/// 阵列区按其已记录的转化输入归类。缓存不保存统计值，只描述设备当前依据哪些配方
+/// 计算理论满速能力。
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TheoreticalRecipeCache {
+    /// 按编译设备下标排列的缓存配方列表。
+    pub device_recipes: Vec<Vec<RecipeId>>,
+    /// 按编译阵列区下标排列的已记录转化输入物品列表。
+    pub formation_inputs: Vec<Vec<ItemId>>,
+}
+
 /// 单个物品的现状、理论与三档历史。
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ProductionItemReport {
@@ -39,7 +54,9 @@ pub struct ProductionItemReport {
     pub item: ItemId,
     /// 最近一个已结算的 1 分钟桶内的实际产耗速率。
     pub actual: ProductionRate,
-    /// 当前可运行设备的活跃配方通道满速折算，以及当前生效阵列的转化估算。
+    /// 未关闭设备近期配方缓存、外部供源、资源配额、重建终端与阵列共享容量的满速折算。
+    ///
+    /// 产量与消耗各自独立汇总；消耗大于产量表示理论原料需求高于本地理论供给。
     pub theoretical: ProductionRate,
     /// 最近 60 分钟逐分钟历史。
     pub series_60m: ProductionSeries,
@@ -70,8 +87,8 @@ pub struct ProductionReport {
 
 /// 汇总一个地区的生产报表。
 ///
-/// 现状取最近一个完整 1 分钟历史桶；理论汇总未关闭设备的活跃或最近运行配方通道、
-/// 外部供源与地区资源配额，阵列按当前生效阶数和区内已出现可转化物品的传送带格折算。
+/// 现状取最近一个完整 1 分钟历史桶；理论按未关闭设备的近期配方缓存、外部供源、
+/// 地区资源配额、重建终端的固定交付配额与阵列区已记录的转化输入折算满速需求。
 pub fn build_production_report(
     session_id: &str,
     region: RegionId,
@@ -79,12 +96,18 @@ pub fn build_production_report(
     paused: bool,
     world: &SimWorld,
     history: &RegionHistory,
+    recipe_cache: &TheoreticalRecipeCache,
 ) -> ProductionReport {
     debug_assert_eq!(world.compiled().region, region);
 
     let mut theoretical_produced = vec![0.0; ItemId::COUNT];
     let mut theoretical_consumed = vec![0.0; ItemId::COUNT];
-    collect_theoretical_rates(world, &mut theoretical_produced, &mut theoretical_consumed);
+    collect_theoretical_rates(
+        world,
+        recipe_cache,
+        &mut theoretical_produced,
+        &mut theoretical_consumed,
+    );
 
     let latest_actual = history.buckets_1m.back();
     let item_count = ItemId::ALL.len();
@@ -167,35 +190,72 @@ fn series_has_flow(series: &ProductionSeries) -> bool {
         .any(|value| *value > 0.0)
 }
 
-/// 汇总理论满载产耗：未关闭设备的活跃通道或保留的最后配方、外部供源与地区资源配额。
-fn collect_theoretical_rates(world: &SimWorld, produced: &mut [f64], consumed: &mut [f64]) {
+/// 汇总理论满载产耗：未关闭设备的近期配方缓存、外部供源、地区资源配额、
+/// 重建终端的固定配额与阵列区已记录的转化输入。
+///
+/// 理论产量与理论消耗分别汇总，不按另一侧截断；消耗高于产量用于提示原料供给不足。
+fn collect_theoretical_rates(
+    world: &SimWorld,
+    recipe_cache: &TheoreticalRecipeCache,
+    produced: &mut [f64],
+    consumed: &mut [f64],
+) {
     for (dev_idx, dev) in world.compiled().devices.iter().enumerate() {
         if dev.disabled {
             continue;
         }
-        let state = &world.device_states()[dev_idx];
-        if !state.channels.is_empty() {
-            for channel in &state.channels {
-                add_recipe_full_load(channel.recipe, produced, consumed);
-            }
-        } else if let Some(recipe) = state.last_recipe {
+        let Some(recipes) = recipe_cache.device_recipes.get(dev_idx) else {
+            continue;
+        };
+        for &recipe in recipes {
             add_recipe_full_load(recipe, produced, consumed);
         }
     }
 
     collect_external_source_rates(world, produced);
-    collect_active_formation_rates(world, produced, consumed);
+    collect_rebuilding_supply_rates(world, consumed);
+    collect_theoretical_formation_rates(world, recipe_cache, produced, consumed);
 }
 
 /// 把指定配方按满速周期折算后累加到产耗数组。
-fn add_recipe_full_load(recipe_id: aic_data::RecipeId, produced: &mut [f64], consumed: &mut [f64]) {
+fn add_recipe_full_load(recipe_id: RecipeId, produced: &mut [f64], consumed: &mut [f64]) {
     let recipe = CATALOG.recipe(recipe_id);
     let cycles_per_min = recipe.cycles_per_min();
     for input in recipe.inputs {
         consumed[input.item.index()] += input.amount * cycles_per_min;
     }
+    for activation in recipe.activation_inputs {
+        consumed[activation.item.index()] += activation.per_min;
+    }
     for (item, amount) in recipe.expected_outputs() {
         produced[item.index()] += amount * cycles_per_min;
+    }
+}
+
+/// 汇总重建供应端口的固定周期消耗配额。
+///
+/// 全地区端口共享一套重建缓存和同一个周期，同一时刻只结算一份配额：5 / 5 / 10 件每
+/// 10 秒，折合 30 / 30 / 60 件/分钟。只要地区存在重建供应端口就计入一次，不按端口数倍增。
+fn collect_rebuilding_supply_rates(world: &SimWorld, consumed: &mut [f64]) {
+    let Some((cycle_ticks, quotas)) = world
+        .compiled()
+        .devices
+        .iter()
+        .find_map(|dev| match &dev.behavior {
+            DeviceBehavior::RebuildingSupplyPort {
+                cycle_ticks,
+                quotas,
+                ..
+            } => Some((*cycle_ticks, *quotas)),
+            _ => None,
+        })
+        .filter(|(cycle_ticks, _)| *cycle_ticks > 0)
+    else {
+        return;
+    };
+    let cycles_per_min = TICKS_PER_MIN as f64 / cycle_ticks as f64;
+    for quota in quotas {
+        consumed[quota.item.index()] += quota.amount as f64 * cycles_per_min;
     }
 }
 
@@ -237,32 +297,46 @@ fn collect_external_source_rates(world: &SimWorld, produced: &mut [f64]) {
     }
 }
 
-/// 汇总当前生效阵列区内已承载可转化物品的传送带格满速转化速率。
-fn collect_active_formation_rates(world: &SimWorld, produced: &mut [f64], consumed: &mut [f64]) {
-    for zone in &world.compiled().formations {
-        let Some(state) = active_layers(world, zone).formation_state() else {
+/// 汇总各阵列区已记录转化通道的理论满载上限。
+///
+/// 只有近期缓存过对应转化输入（或该输入产物）的阵列区才把该转化的输入消耗与产物产出
+/// 计入理论。理论相位/阶数取全部已放置来源设备，容量按区内实际铺设的传送带格数折算，
+/// 不读取带格当前物品，也不要求来源已激活。每个缓存通道各自代表“整个共享池都转化该
+/// 物品”时的单项上限，同一阵列区的多条通道不能相加。
+fn collect_theoretical_formation_rates(
+    world: &SimWorld,
+    recipe_cache: &TheoreticalRecipeCache,
+    produced: &mut [f64],
+    consumed: &mut [f64],
+) {
+    for (zone_idx, zone) in world.compiled().formations.iter().enumerate() {
+        let Some(cached_inputs) = recipe_cache.formation_inputs.get(zone_idx) else {
+            continue;
+        };
+        if cached_inputs.is_empty() {
+            continue;
+        }
+        let Some(state) = theoretical_layers(zone).formation_state() else {
             continue;
         };
         let rule = aic_data::formation_rule(state.kind);
         let ratio = f64::from(rule.ratio_pct_for_layers(state.layers)) / 100.0;
         let period_secs = f64::from(rule.period_secs.max(1));
-        let conversions_per_min = ratio * 60.0 / period_secs;
-        if conversions_per_min <= 0.0 {
+        let conversions_per_cell_per_min = ratio * 60.0 / period_secs;
+        if conversions_per_cell_per_min <= 0.0 {
             continue;
         }
-        for &cell_idx in &zone.belt_cells {
-            let Some(item) = world.cells()[cell_idx].item else {
-                continue;
-            };
+        let capacity_per_min = conversions_per_cell_per_min * zone.belt_cells.len() as f64;
+        for &cached_input in cached_inputs {
             let Some(&(input, output)) = rule
                 .conversions
                 .iter()
-                .find(|&&(input, output)| input == item || output == item)
+                .find(|&&(from, _)| from == cached_input)
             else {
                 continue;
             };
-            consumed[input.index()] += conversions_per_min;
-            produced[output.index()] += conversions_per_min;
+            consumed[input.index()] += capacity_per_min;
+            produced[output.index()] += capacity_per_min;
         }
     }
 }
@@ -272,12 +346,14 @@ mod tests {
     use std::collections::BTreeMap;
     use std::sync::Arc;
 
-    use aic_data::{BuildingId, CATALOG, ItemId, RecipeId, RegionId};
+    use aic_data::{BuildingId, CATALOG, Direction, FormationPolarity, ItemId, RecipeId, RegionId};
     use aic_sim::{
-        BaseFactory, BuildingPlacement, PowerMode, SimOptions, SimWorld, region_compile,
+        BaseFactory, BuildingPlacement, PathSegment, PowerMode, SimOptions, SimWorld,
+        region_compile,
     };
 
     use super::*;
+    use crate::session::telemetry::SessionTelemetry;
 
     fn place(kind: BuildingId, pos: [u16; 2]) -> BuildingPlacement {
         BuildingPlacement {
@@ -341,6 +417,7 @@ mod tests {
             false,
             &world,
             &history,
+            &TheoreticalRecipeCache::default(),
         );
         let row = report
             .items
@@ -406,6 +483,8 @@ mod tests {
             Some(recipe_id),
             "空闲后仍应保留最后运行配方"
         );
+        let telemetry = SessionTelemetry::new(&world);
+        let recipe_cache = telemetry.theoretical_recipe_cache();
 
         let report = build_production_report(
             "sess-test",
@@ -414,6 +493,7 @@ mod tests {
             false,
             &world,
             &RegionHistory::default(),
+            &recipe_cache,
         );
         let recipe = CATALOG.recipe(recipe_id);
         let input = recipe.inputs[0].item;
@@ -471,6 +551,7 @@ mod tests {
             false,
             &world,
             &RegionHistory::default(),
+            &TheoreticalRecipeCache::default(),
         );
         let water = report
             .items
@@ -479,5 +560,90 @@ mod tests {
             .expect("外部供水应生成理论生产行");
         assert_eq!(water.theoretical.produced_per_min, expected);
         assert_eq!(water.actual.produced_per_min, 0.0);
+    }
+
+    /// 校验阵列理论值只取近期缓存转化通道与静态共享池容量，不按全部可能转化或带格物品算。
+    #[test]
+    fn report_uses_cached_formation_inputs_for_static_capacity() {
+        let base = CATALOG.base(RegionId::Wuling, "city").unwrap();
+        let factory = BaseFactory {
+            buildings: vec![BuildingPlacement {
+                formations: vec![FormationPolarity::Light],
+                ..place(BuildingId::ForgeOfLuminance, [2, 2])
+            }],
+            belts: vec![PathSegment {
+                dir_in: Direction::West,
+                dir_out: Direction::East,
+                pts: vec![[11, 2], [13, 2], [13, 4], [11, 4]],
+            }],
+            ..BaseFactory::default()
+        };
+        let compiled = region_compile(RegionId::Wuling, &[(base, &factory)]).unwrap();
+        let world = SimWorld::new(Arc::new(compiled), SimOptions::default());
+        let cells = world.compiled().formations[0].belt_cells.len();
+        assert_eq!(cells, 7, "示例弯折带应有 7 格落在 5×5 阵列区内");
+
+        let report = build_production_report(
+            "sess-test",
+            RegionId::Wuling,
+            1,
+            false,
+            &world,
+            &RegionHistory::default(),
+            &TheoreticalRecipeCache {
+                device_recipes: vec![Vec::new()],
+                formation_inputs: vec![vec![ItemId::Cuprium]],
+            },
+        );
+        // 单台明晦炉为 1 阶明阵：每格每 10 秒 20% 概率转化，期望速率为 7 × 20% × 6 = 8.4/min。
+        let expected = cells as f64 * 0.2 * 6.0;
+        let row = |item: ItemId| report.items.iter().find(|row| row.item == item);
+        let cuprium_lumin = row(ItemId::CupriumLumin).expect("缓存的赤铜转化应生成产物行");
+        assert!((cuprium_lumin.theoretical.produced_per_min - expected).abs() < 1e-9);
+        assert_eq!(cuprium_lumin.theoretical.consumed_per_min, 0.0);
+        let cuprium = row(ItemId::Cuprium).expect("缓存的赤铜转化应生成原料行");
+        assert!((cuprium.theoretical.consumed_per_min - expected).abs() < 1e-9);
+        assert_eq!(cuprium.theoretical.produced_per_min, 0.0);
+        assert!(
+            row(ItemId::Luminarite).is_none(),
+            "未缓存的息壤转化不应进入理论折算"
+        );
+    }
+
+    /// 重建终端的固定交付只按地区共享一份配额折算，不随端口数量倍增。
+    #[test]
+    fn report_counts_shared_rebuilding_quota_once_per_region() {
+        use aic_data::{REBUILDING_SUPPLY_CYCLE_SECS, REBUILDING_SUPPLY_QUOTAS};
+
+        let base = CATALOG.base(RegionId::Wuling, "city").unwrap();
+        let factory = BaseFactory {
+            buildings: vec![
+                place(BuildingId::RebuildingSupplyPort, [2, 2]),
+                place(BuildingId::RebuildingSupplyPort, [7, 2]),
+            ],
+            ..BaseFactory::default()
+        };
+        let compiled = region_compile(RegionId::Wuling, &[(base, &factory)]).unwrap();
+        let world = SimWorld::new(Arc::new(compiled), SimOptions::default());
+        let report = build_production_report(
+            "sess-test",
+            RegionId::Wuling,
+            1,
+            false,
+            &world,
+            &RegionHistory::default(),
+            &TheoreticalRecipeCache::default(),
+        );
+
+        for quota in REBUILDING_SUPPLY_QUOTAS {
+            let expected = f64::from(quota.amount) * 60.0 / f64::from(REBUILDING_SUPPLY_CYCLE_SECS);
+            let row = report
+                .items
+                .iter()
+                .find(|row| row.item == quota.item)
+                .expect("重建配额应生成理论消耗行");
+            assert!((row.theoretical.consumed_per_min - expected).abs() < 1e-9);
+            assert_eq!(row.theoretical.produced_per_min, 0.0);
+        }
     }
 }

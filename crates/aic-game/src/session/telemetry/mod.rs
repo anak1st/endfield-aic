@@ -2,7 +2,7 @@
 //!
 //! 纯读模型，不修改物理仿真状态，统一承接三项观测职责：
 //! 1. `StableState<T>` 全局状态去抖（设备运行状态、环境满足标记、阵列阶数、电网状态）；
-//! 2. 永久/有界永久配方展示与精确停滞原因诊断（涵盖设备与 5×5 阵列虚拟设备）；
+//! 2. 当前/准备/最近配方缓存与精确停滞原因诊断（涵盖设备与 5×5 阵列虚拟设备）；
 //! 3. `RateWindow`（20 拍环形窗 + `Median-3`）实时速率统计（激活消耗与物流节点吞吐）。
 
 pub mod channels;
@@ -17,6 +17,7 @@ use aic_sim::compiler::{ChannelKind, CompiledDevice, DeviceBehavior};
 use aic_sim::formation::FormationState;
 use aic_sim::world::{ACTIVATION_MAX_STEPS, DeviceState};
 
+use crate::production::TheoreticalRecipeCache;
 use crate::session::protocol::{ChannelProgressFrame, DeviceEnvironmentFrame, DeviceRunStatus};
 use crate::session::telemetry::channels::{DeviceChannelMemory, FormationZoneTelemetry};
 use crate::session::telemetry::rate::RateWindow;
@@ -196,11 +197,30 @@ impl SessionTelemetry {
             .collect()
     }
 
-    /// 返回指定设备的永久/有界永久配方通道列表。
+    /// 返回指定设备的当前/最近配方通道列表。
     pub fn device_channels(&self, world: &SimWorld, dev_idx: usize) -> Vec<ChannelProgressFrame> {
         self.devices
             .get(dev_idx)
             .map_or_else(Vec::new, |d| d.channels.project(world, dev_idx))
+    }
+
+    /// 汇总生产报表理论折算所用的近期配方缓存快照。
+    ///
+    /// 单通道设备取当前或最近一条；反应池取活跃通道与有界最近集合；阵列区取其
+    /// 已记录的转化输入。缓存只做分类与去重，不读取实际产耗统计。
+    pub(crate) fn theoretical_recipe_cache(&self) -> TheoreticalRecipeCache {
+        TheoreticalRecipeCache {
+            device_recipes: self
+                .devices
+                .iter()
+                .map(|device| device.channels.cached_recipes())
+                .collect(),
+            formation_inputs: self
+                .formations
+                .iter()
+                .map(FormationZoneTelemetry::cached_inputs)
+                .collect(),
+        }
     }
 
     /// 返回指定设备经 `Median-3` 滤波后的激活速度（无激活槽位为 `None`）。
@@ -374,7 +394,7 @@ mod tests {
 
     /// 校验单加工通道常驻显示当前配方，动态切换时由新配方覆盖。
     #[test]
-    fn single_channel_keeps_recipe_permanently_and_overwrites_on_dynamic_switch() {
+    fn single_channel_keeps_one_recent_recipe_and_overwrites_on_dynamic_switch() {
         let base = CATALOG.base(RegionId::ValleyIv, "pass").unwrap();
         let mut refining = place(BuildingId::RefiningUnit, [4, 2]);
         refining.initial_items.insert(ItemId::OriginiumOre, 1);
@@ -401,13 +421,13 @@ mod tests {
         assert_eq!(channels[0].recipe, RecipeId::RefineOrigocrustFromOre);
         assert_eq!(channels[0].halt, None);
 
-        // 跑超过 200 拍（远超旧的 60 秒过期上限）：配方卡片应永久保留且精确诊断原材料缺失
+        // 跑超过 200 拍：单槽最近配方继续保留且精确诊断原材料缺失，不按时间过期或累计旧配方
         for _ in 0..200 {
             assert!(world.step());
             telemetry.observe(&world);
         }
         let halted = telemetry.device_channels(&world, 0);
-        assert_eq!(halted.len(), 1, "单通道配方应永久保留不因超时消失");
+        assert_eq!(halted.len(), 1, "单通道只保留一个最近配方槽位");
         assert_eq!(halted[0].recipe, RecipeId::RefineOrigocrustFromOre);
         assert_eq!(halted[0].halt, Some(ChannelHaltReason::MissingInputs));
         assert_eq!(halted[0].missing_inputs, vec![ItemId::OriginiumOre]);
