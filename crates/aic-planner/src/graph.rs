@@ -10,6 +10,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use aic_data::{BuildingId, CATALOG, ItemId, ItemMatter, RecipeId, RecipeKind};
 use serde::{Deserialize, Serialize};
 
+use crate::error::PlanError;
 use crate::request::{EffectiveRules, ProcessId};
 use crate::resolver::SolvedFlows;
 use crate::workload::RecipeWorkload;
@@ -187,7 +188,7 @@ pub struct TreeNode {
 }
 
 /// 根据底层原子配方稳态解构建完整依赖图（含 Kahn 拓扑分层）。
-pub(crate) fn build_graph(solved: &SolvedFlows) -> DependencyGraph {
+pub(crate) fn build_graph(solved: &SolvedFlows) -> Result<DependencyGraph, PlanError> {
     let mut nodes: Vec<GraphNode> = Vec::new();
     let mut recipe_to_node: BTreeMap<RecipeId, usize> = BTreeMap::new();
     let mut external_to_node: BTreeMap<ItemId, usize> = BTreeMap::new();
@@ -221,7 +222,7 @@ pub(crate) fn build_graph(solved: &SolvedFlows) -> DependencyGraph {
             kind,
             recipe: Some(rid),
             building: Some(building),
-            workload: Some(RecipeWorkload::from_recipe(recipe, machines)),
+            workload: Some(RecipeWorkload::from_recipe(recipe, machines)?),
             topo_layer: 0,
         });
         recipe_to_node.insert(rid, id);
@@ -439,11 +440,11 @@ pub(crate) fn build_graph(solved: &SolvedFlows) -> DependencyGraph {
         topo_layers.push(remaining);
     }
 
-    DependencyGraph {
+    Ok(DependencyGraph {
         nodes,
         edges,
         topo_layers,
-    }
+    })
 }
 
 /// 构建面向无框线多列依赖树展示的统一多树根节点列表。
@@ -451,7 +452,10 @@ pub(crate) fn build_graph(solved: &SolvedFlows) -> DependencyGraph {
 /// - 顶层目标产物、环境维持与被多处共用的非叶中间产物统一作为平级根节点输出；
 /// - 原子配方与组合配方均作为统一工艺单元直接展开；
 /// - 引用共享中间产物处直接折叠为 `(*) 见下`，各共享子树按从下游到上游顺序排在下方。
-pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> Vec<TreeNode> {
+pub(crate) fn build_tree(
+    solved: &SolvedFlows,
+    rules: &EffectiveRules,
+) -> Result<Vec<TreeNode>, PlanError> {
     let analysis = analyze_item_graph(solved, rules);
     let mut expanded_items: BTreeSet<ItemId> = BTreeSet::new();
     let mut roots = Vec::new();
@@ -475,7 +479,7 @@ pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> Vec<Tr
             &mut expanded_items,
             None,
             false,
-        ));
+        )?);
         emitted_roots.insert(item);
     }
 
@@ -496,7 +500,7 @@ pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> Vec<Tr
             &mut expanded_items,
             Some("[控产]"),
             false,
-        ));
+        )?);
     }
 
     // 若存在环境发射设备，紧接目标树附加「环境覆盖与维持」，使其引用的共享产物均位于下方。
@@ -516,7 +520,7 @@ pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> Vec<Tr
                     &mut expanded_items,
                     None,
                     false,
-                ));
+                )?);
             }
             env_children.push(TreeNode {
                 kind: TreeNodeKind::EnvironmentEmitter,
@@ -531,7 +535,7 @@ pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> Vec<Tr
                 workload: Some(RecipeWorkload::from_recipe(
                     CATALOG.recipe(alloc.maintenance_recipe),
                     f64::from(alloc.emitter_count),
-                )),
+                )?),
                 combined_recipes: Vec::new(),
                 tag: TreeFoldTag::None,
                 note: Some("环境维持".to_string()),
@@ -573,7 +577,7 @@ pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> Vec<Tr
                     &mut expanded_items,
                     None,
                     false,
-                ));
+                )?);
             }
             formation_children.push(TreeNode {
                 kind: TreeNodeKind::FormationEmitter,
@@ -588,7 +592,7 @@ pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> Vec<Tr
                 workload: Some(RecipeWorkload::from_recipe(
                     CATALOG.recipe(alloc.maintenance_recipe),
                     f64::from(alloc.emitter_count),
-                )),
+                )?),
                 combined_recipes: Vec::new(),
                 tag: TreeFoldTag::None,
                 note: Some("阵列维持".to_string()),
@@ -632,7 +636,7 @@ pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> Vec<Tr
             &mut expanded_items,
             None,
             true,
-        );
+        )?;
         let summary_note = build_shared_root_note(item, solved, &analysis);
         node.note = match (summary_note, node.note) {
             (Some(a), Some(b)) => Some(format!("{a} · {b}")),
@@ -642,7 +646,7 @@ pub(crate) fn build_tree(solved: &SolvedFlows, rules: &EffectiveRules) -> Vec<Tr
         roots.push(node);
     }
 
-    roots
+    Ok(roots)
 }
 
 /// 递归展开单个物品分支，按该物品在全局解中的供给构成（副产抵扣 + 各顺位工艺 + 外部/缺口）等比分摊。
@@ -657,7 +661,7 @@ fn expand_item_node(
     expanded_items: &mut BTreeSet<ItemId>,
     prefix_label: Option<&str>,
     is_hoisted_root: bool,
-) -> TreeNode {
+) -> Result<TreeNode, PlanError> {
     let item_def = CATALOG.item(item);
     let label = match prefix_label {
         Some(prefix) => format!("{prefix} {}", item_def.name),
@@ -666,7 +670,7 @@ fn expand_item_node(
 
     // 1. 环路检测：若该物品已在当前递归祖先链上，立即折叠。
     if ancestors.contains(&item) {
-        return TreeNode {
+        return Ok(TreeNode {
             kind: TreeNodeKind::Item,
             item: Some(item),
             label,
@@ -681,12 +685,12 @@ fn expand_item_node(
             tag: TreeFoldTag::CycleRef,
             note: Some("闭环回流".to_string()),
             children: Vec::new(),
-        };
+        });
     }
 
     // 2. 独立抽取的共享中间产物：引用处直接折叠指向下方独立树。
     if !is_hoisted_root && analysis.hoisted_items.contains(&item) {
-        return TreeNode {
+        return Ok(TreeNode {
             kind: TreeNodeKind::Item,
             item: Some(item),
             label,
@@ -701,7 +705,7 @@ fn expand_item_node(
             tag: TreeFoldTag::SharedRef,
             note: Some("见下".to_string()),
             children: Vec::new(),
-        };
+        });
     }
 
     // 3. 收集该物品在全局解中的所有供给份额。
@@ -725,7 +729,7 @@ fn expand_item_node(
 
     // 4. 兜底折叠：未被抽取但已在其他位置展开的非叶节点，仍折叠避免重复展开。
     if !is_simple_leaf && !is_hoisted_root && expanded_items.contains(&item) {
-        return TreeNode {
+        return Ok(TreeNode {
             kind: TreeNodeKind::Item,
             item: Some(item),
             label,
@@ -740,7 +744,7 @@ fn expand_item_node(
             tag: TreeFoldTag::SharedRef,
             note: Some("见上".to_string()),
             children: Vec::new(),
-        };
+        });
     }
 
     if !is_simple_leaf {
@@ -755,7 +759,7 @@ fn expand_item_node(
 
     if source_count == 0 || (source_count == 1 && (ext_sup > EPS || unmet > EPS)) {
         let is_ext = ext_sup > EPS;
-        return TreeNode {
+        return Ok(TreeNode {
             kind: TreeNodeKind::ExternalOrUnmet,
             item: Some(item),
             label,
@@ -781,11 +785,11 @@ fn expand_item_node(
             },
             note: None,
             children: Vec::new(),
-        };
+        });
     }
 
     if source_count == 1 && byp_used > EPS {
-        return TreeNode {
+        return Ok(TreeNode {
             kind: TreeNodeKind::ByproductCredit,
             item: Some(item),
             label,
@@ -800,7 +804,7 @@ fn expand_item_node(
             tag: TreeFoldTag::None,
             note: None,
             children: Vec::new(),
-        };
+        });
     }
 
     if source_count == 1 && process_shares.len() == 1 {
@@ -874,7 +878,7 @@ fn expand_item_node(
             analysis,
             ancestors,
             expanded_items,
-        ));
+        )?);
     }
 
     if ext_sup > EPS {
@@ -932,7 +936,7 @@ fn expand_item_node(
 
     ancestors.pop();
 
-    TreeNode {
+    Ok(TreeNode {
         kind: TreeNodeKind::Item,
         item: Some(item),
         label,
@@ -947,7 +951,7 @@ fn expand_item_node(
         tag: TreeFoldTag::None,
         note: None,
         children,
-    }
+    })
 }
 
 /// 将单个工艺单元（原子配方或组合配方）展开为树节点。
@@ -966,7 +970,7 @@ fn build_process_tree_node(
     analysis: &ItemTreeAnalysis,
     ancestors: &mut Vec<ItemId>,
     expanded_items: &mut BTreeSet<ItemId>,
-) -> TreeNode {
+) -> Result<TreeNode, PlanError> {
     let item_def = CATALOG.item(item);
     let proc_def = rules.process(pid);
 
@@ -982,7 +986,7 @@ fn build_process_tree_node(
         analysis,
         ancestors,
         expanded_items,
-    );
+    )?;
     if push_self {
         ancestors.pop();
     }
@@ -1000,27 +1004,24 @@ fn build_process_tree_node(
                 Some(*rid),
                 Some(b),
                 Some(CATALOG.building(b).name.to_string()),
-                Some(RecipeWorkload::from_recipe(r, branch_scale)),
+                Some(RecipeWorkload::from_recipe(r, branch_scale)?),
                 Vec::new(),
                 self_return_note(r),
             )
         }
         ProcessId::Composite(_) => {
-            let parts: Vec<TreeRecipePart> = proc_def
-                .members
-                .iter()
-                .map(|&(rid, ratio)| {
-                    let r = CATALOG.recipe(rid);
-                    let b = r.default_building();
-                    TreeRecipePart {
-                        recipe: rid,
-                        recipe_name: r.name.to_string(),
-                        building: b,
-                        building_name: CATALOG.building(b).name.to_string(),
-                        workload: RecipeWorkload::from_recipe(r, branch_scale * ratio),
-                    }
-                })
-                .collect();
+            let mut parts = Vec::with_capacity(proc_def.members.len());
+            for &(rid, ratio) in &proc_def.members {
+                let r = CATALOG.recipe(rid);
+                let b = r.default_building();
+                parts.push(TreeRecipePart {
+                    recipe: rid,
+                    recipe_name: r.name.to_string(),
+                    building: b,
+                    building_name: CATALOG.building(b).name.to_string(),
+                    workload: RecipeWorkload::from_recipe(r, branch_scale * ratio)?,
+                });
+            }
             (None, None, None, None, parts, None)
         }
     };
@@ -1033,7 +1034,7 @@ fn build_process_tree_node(
         self_ret_note
     };
 
-    TreeNode {
+    Ok(TreeNode {
         kind,
         item: Some(item),
         label,
@@ -1052,7 +1053,7 @@ fn build_process_tree_node(
         },
         note,
         children,
-    }
+    })
 }
 
 /// 展开单个工艺单元（原子或组合）的外部工艺输入与独立激活输入。
@@ -1065,7 +1066,7 @@ fn expand_process_inputs(
     analysis: &ItemTreeAnalysis,
     ancestors: &mut Vec<ItemId>,
     expanded_items: &mut BTreeSet<ItemId>,
-) -> Vec<TreeNode> {
+) -> Result<Vec<TreeNode>, PlanError> {
     let proc_def = rules.process(pid);
     let mut children = Vec::new();
 
@@ -1081,7 +1082,7 @@ fn expand_process_inputs(
                 expanded_items,
                 None,
                 false,
-            ));
+            )?);
         }
     }
 
@@ -1121,12 +1122,12 @@ fn expand_process_inputs(
             expanded_items,
             Some("[激活]"),
             false,
-        );
+        )?;
         node.kind = TreeNodeKind::ActivationInput;
         children.push(node);
     }
 
-    children
+    Ok(children)
 }
 
 /// 依赖树共享节点分析结果。

@@ -4,8 +4,8 @@
 //! - `<save_id>/save.json`：槽位展示名与创建信息；
 //! - `<save_id>/snapshots/<snapshot_id>.json`：元信息、全部地区存档与历史的完整快照。
 //!
-//! 快照文件一次原子替换写入；追加快照不修改槽位元信息，最新一份按快照自身时间取。
-//! 读取时严格解析整档，任一快照损坏都会使整个槽位不可用。
+//! 快照文件一次原子替换写入；追加快照不修改槽位元信息，最新一份与自动裁剪均按槽内单调序号 `seq` 决定。
+//! 读取时严格解析并静态校验整档，任一快照损坏或存在阻塞布局错误都会使整个槽位不可用。
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -14,7 +14,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::UNIX_EPOCH;
 
 use aic_data::{CATALOG, ItemId, RegionId};
-use aic_sim::{RegionSave, SAVE_FORMAT_VERSION, TICKS_PER_SEC, atomic_write_string};
+use aic_sim::{
+    RegionSave, SAVE_FORMAT_VERSION, TICKS_PER_SEC, ValidationReport, atomic_write_string,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::file_id::is_valid_file_id;
@@ -225,7 +227,7 @@ impl SaveStore {
             created_at_ms: now,
             updated_at_ms: now,
         };
-        let snapshot = self.build_snapshot(draft, now)?;
+        let snapshot = self.build_snapshot(draft, 1, now)?;
         let loaded = LoadedSnapshot {
             slot: slot.clone(),
             snapshot: snapshot.meta.clone(),
@@ -271,8 +273,11 @@ impl SaveStore {
                 "目标存档不存在或已被删除：{save_id}"
             )));
         }
-        let mut slot = self.read_slot_meta(&dir)?;
-        let snapshot = self.build_snapshot(draft, current_unix_ms())?;
+        let (mut slot, existing) = self.read_verified_slot(save_id, &dir)?;
+        let next_seq = existing
+            .first()
+            .map_or(1, |latest| latest.meta.seq.saturating_add(1));
+        let snapshot = self.build_snapshot(draft, next_seq, current_unix_ms())?;
         let snapshot_id = snapshot.meta.id.clone();
         let path = self.snapshot_path(save_id, &snapshot_id)?;
         if path.exists() {
@@ -414,11 +419,19 @@ impl SaveStore {
             snapshots.push(validate_snapshot_file(stem, snapshot)?);
         }
 
+        let mut seen_seq = BTreeSet::new();
+        for snapshot in &snapshots {
+            if !seen_seq.insert(snapshot.meta.seq) {
+                return Err(SaveStoreError::Storage(format!(
+                    "存档包含重复的快照提交序号：{}",
+                    snapshot.meta.seq
+                )));
+            }
+        }
         snapshots.sort_by(|a, b| {
             b.meta
-                .created_at_ms
-                .cmp(&a.meta.created_at_ms)
-                .then_with(|| snapshot_sequence(&b.meta.id).cmp(&snapshot_sequence(&a.meta.id)))
+                .seq
+                .cmp(&a.meta.seq)
                 .then_with(|| b.meta.id.cmp(&a.meta.id))
         });
         Ok(snapshots)
@@ -446,6 +459,7 @@ impl SaveStore {
     fn build_snapshot(
         &self,
         draft: SnapshotDraft,
+        seq: u64,
         now: u64,
     ) -> Result<SnapshotFile, SaveStoreError> {
         if draft.regions.is_empty() {
@@ -463,6 +477,7 @@ impl SaveStore {
         let meta = SnapshotMeta {
             version: GAME_SAVE_FORMAT_VERSION,
             id: snapshot_id,
+            seq,
             kind: draft.kind,
             label: draft.label,
             created_at_ms: now,
@@ -508,6 +523,29 @@ impl SaveStore {
     }
 }
 
+/// 校验单个地区的静态布局不存在阻塞性错误，并返回各基地校验报告。
+pub(crate) fn validate_region_save_blocking(
+    region: RegionId,
+    save: &RegionSave,
+) -> Result<Vec<ValidationReport>, String> {
+    let region_name = CATALOG.region(region).name;
+    let validations = save
+        .validate()
+        .map_err(|err| format!("地区 {region_name} 静态校验失败：{err}"))?;
+    if validations.is_empty() {
+        return Err(format!("地区 {region_name} 不包含任何工业基地"));
+    }
+    for report in &validations {
+        if let Some(first_error) = report.errors().into_iter().next() {
+            return Err(format!(
+                "地区 {region_name} 基地 {} 存在阻塞布局错误：{first_error}",
+                report.zone
+            ));
+        }
+    }
+    Ok(validations)
+}
+
 /// 校验并整理从磁盘读到的快照文档。
 fn validate_snapshot_file(
     expected_id: &str,
@@ -518,6 +556,11 @@ fn validate_snapshot_file(
         return Err(SaveStoreError::Storage(format!(
             "快照标识 {} 与文件名 {expected_id} 不一致",
             snapshot.meta.id
+        )));
+    }
+    if snapshot.meta.seq == 0 {
+        return Err(SaveStoreError::Storage(format!(
+            "快照 {expected_id} 的提交序号必须为正整数"
         )));
     }
     if snapshot.meta.regions.is_empty() {
@@ -537,6 +580,14 @@ fn validate_snapshot_file(
             "快照 {expected_id} 的 active_region 不在地区清单中"
         )));
     }
+    for region_def in CATALOG.regions() {
+        if !snapshot.regions.contains_key(&region_def.id) {
+            return Err(SaveStoreError::Storage(format!(
+                "快照 {expected_id} 缺少地区：{}",
+                region_def.id.as_str()
+            )));
+        }
+    }
     for (&region, save) in &mut snapshot.regions {
         if save.version != SAVE_FORMAT_VERSION {
             return Err(SaveStoreError::Storage(format!(
@@ -550,6 +601,19 @@ fn validate_snapshot_file(
             return Err(SaveStoreError::Storage(format!(
                 "快照 {expected_id} 的地区文件键与 region 字段不一致：{}",
                 region.as_str()
+            )));
+        }
+        let validations =
+            validate_region_save_blocking(region, save).map_err(SaveStoreError::Storage)?;
+        let active_zone_valid = snapshot
+            .meta
+            .active_zones
+            .get(&region)
+            .is_some_and(|zone| validations.iter().any(|report| report.zone == *zone));
+        if !active_zone_valid {
+            return Err(SaveStoreError::Storage(format!(
+                "快照 {expected_id} 中地区 {} 的默认基地无效",
+                CATALOG.region(region).name
             )));
         }
     }
@@ -614,13 +678,4 @@ fn write_json_atomic<T: Serialize>(path: &Path, value: &T) -> Result<(), SaveSto
         .map_err(|err| SaveStoreError::Storage(format!("序列化 JSON 失败：{err}")))?;
     atomic_write_string(path, &content)
         .map_err(|err| SaveStoreError::Storage(format!("写入文件失败：{err}")))
-}
-
-/// 按快照标识中第二段的序号排序，用于同毫秒稳定决定先后。
-fn snapshot_sequence(snapshot_id: &str) -> u64 {
-    snapshot_id
-        .split('_')
-        .nth(1)
-        .and_then(|part| part.parse().ok())
-        .unwrap_or(0)
 }

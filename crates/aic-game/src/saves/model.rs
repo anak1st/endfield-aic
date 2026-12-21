@@ -13,7 +13,7 @@ use thiserror::Error;
 use crate::history::RegionHistory;
 
 /// 存档槽与单文件快照的格式版本号。
-pub const GAME_SAVE_FORMAT_VERSION: u32 = 4;
+pub const GAME_SAVE_FORMAT_VERSION: u32 = 5;
 /// 自动存档触发周期（真实时间 10 分钟）。
 pub const AUTO_SAVE_INTERVAL_SECS: u64 = 600;
 /// 单个游戏存档下自动存档的最大保留份数（超出自动清理最旧自动存档）。
@@ -72,8 +72,10 @@ pub struct SnapshotRegionSummary {
 pub struct SnapshotMeta {
     /// 快照格式版本号。
     pub version: u32,
-    /// 快照唯一标识（同时作为目录名）。
+    /// 快照唯一标识（同时作为文件名主体）。
     pub id: String,
+    /// 槽内单调递增提交序号（从 `1` 起步，用于决定最新快照、排序与自动裁剪，不受系统墙钟回拨影响）。
+    pub seq: u64,
     /// 保存来源（手动保存或自动存档）。
     pub kind: SaveSnapshotKind,
     /// 可选保存备注（如「初始建档」「手动保存」）。

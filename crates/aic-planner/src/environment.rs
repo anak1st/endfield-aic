@@ -12,9 +12,10 @@ use aic_data::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::error::PlanError;
 use crate::formation::{FormationLaneSummary, build_formation_lanes, formation_emitter_count};
 use crate::request::EffectiveRules;
-use crate::workload::{CEIL_EPS, safe_ceil};
+use crate::workload::{CEIL_EPS, checked_ceil};
 
 /// 单类环境发射设备的规划分配明细。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -125,7 +126,7 @@ impl AuxiliarySummary {
 pub(crate) fn compute_auxiliary_demands(
     recipe_machines: &BTreeMap<RecipeId, f64>,
     rules: &EffectiveRules,
-) -> AuxiliarySummary {
+) -> Result<AuxiliarySummary, PlanError> {
     let mut summary = AuxiliarySummary::default();
 
     // 1. 核算每条带 `activation_inputs` 的配方的固定激活消耗（按向上取整台数、每台一路最低维持计）。
@@ -137,10 +138,18 @@ pub(crate) fn compute_auxiliary_demands(
         if recipe.activation_inputs.is_empty() {
             continue;
         }
-        let actual_machines = safe_ceil(machines) as f64;
+        let actual_machines = f64::from(checked_ceil(
+            machines,
+            &format!("配方「{}」激活设备台数", recipe.name),
+        )?);
         let mut items = Vec::with_capacity(recipe.activation_inputs.len());
         for act in recipe.activation_inputs {
             let rate = actual_machines * act.per_min;
+            if !rate.is_finite() {
+                return Err(PlanError::NumericOverflow {
+                    reason: format!("配方「{}」激活消耗速率溢出", recipe.name),
+                });
+            }
             items.push((act.item, rate));
             *summary.extra_demands.entry(act.item).or_insert(0.0) += rate;
         }
@@ -148,9 +157,9 @@ pub(crate) fn compute_auxiliary_demands(
     }
 
     // 2. 汇总环境覆盖需求与阵列相位需求，分别折算来源设备台数。
-    let formation_lanes = build_formation_lanes(recipe_machines);
-    let environment_demands = collect_environment_emitters(recipe_machines, rules);
-    let formation_demands = collect_formation_emitters(&formation_lanes, rules);
+    let formation_lanes = build_formation_lanes(recipe_machines)?;
+    let environment_demands = collect_environment_emitters(recipe_machines, rules)?;
+    let formation_demands = collect_formation_emitters(&formation_lanes, rules)?;
     summary.formation_lanes = formation_lanes;
 
     // 3. 共享同一份地区建筑上限余量，分别应用环境与阵列来源分配。
@@ -168,14 +177,14 @@ pub(crate) fn compute_auxiliary_demands(
         &mut summary,
     );
 
-    summary
+    Ok(summary)
 }
 
 /// 按环境类别汇总所需的发射设备台数：`类别 -> 发射设备 -> 台数`。
 fn collect_environment_emitters(
     recipe_machines: &BTreeMap<RecipeId, f64>,
     rules: &EffectiveRules,
-) -> BTreeMap<EnvironmentKind, BTreeMap<BuildingId, u32>> {
+) -> Result<BTreeMap<EnvironmentKind, BTreeMap<BuildingId, u32>>, PlanError> {
     let mut units_by_kind: BTreeMap<EnvironmentKind, BTreeMap<BuildingId, u32>> = BTreeMap::new();
     for (&rid, &machines) in recipe_machines {
         if machines <= CEIL_EPS {
@@ -191,37 +200,58 @@ fn collect_environment_emitters(
         let Some(emitter) = rules.environment_emitter(env.kind) else {
             continue;
         };
-        let units = safe_ceil(machines) * u32::from(env.units);
-        *units_by_kind
+        let actual_machines =
+            checked_ceil(machines, &format!("配方「{}」环境需求台数", recipe.name))?;
+        let units = actual_machines
+            .checked_mul(u32::from(env.units))
+            .ok_or_else(|| PlanError::NumericOverflow {
+                reason: format!("配方「{}」环境覆盖单元数溢出", recipe.name),
+            })?;
+        let slot = units_by_kind
             .entry(env.kind)
             .or_default()
             .entry(emitter)
-            .or_insert(0) += units;
+            .or_insert(0);
+        *slot = slot
+            .checked_add(units)
+            .ok_or_else(|| PlanError::NumericOverflow {
+                reason: format!(
+                    "环境设备「{}」覆盖需求总单元数溢出",
+                    CATALOG.building(emitter).name
+                ),
+            })?;
     }
 
-    let mut required_by_kind = BTreeMap::new();
+    let mut required_by_kind: BTreeMap<EnvironmentKind, BTreeMap<BuildingId, u32>> =
+        BTreeMap::new();
     for (kind, emitters) in units_by_kind {
         for (emitter, units) in emitters {
             let capacity = environment_domain(kind)
                 .emitter(emitter)
                 .map_or(1, |def| u32::from(def.capacity).max(1));
-            *required_by_kind
+            let needed = units.div_ceil(capacity);
+            let slot = required_by_kind
                 .entry(kind)
-                .or_insert_with(BTreeMap::new)
+                .or_default()
                 .entry(emitter)
-                .or_insert(0) += units.div_ceil(capacity);
+                .or_insert(0);
+            *slot = slot
+                .checked_add(needed)
+                .ok_or_else(|| PlanError::NumericOverflow {
+                    reason: format!("环境设备「{}」所需台数溢出", CATALOG.building(emitter).name),
+                })?;
         }
     }
 
-    required_by_kind
+    Ok(required_by_kind)
 }
 
 /// 按阵列类型汇总所需的来源设备台数：`类型 -> 来源设备 -> 台数`。
 fn collect_formation_emitters(
     formation_lanes: &[FormationLaneSummary],
     rules: &EffectiveRules,
-) -> BTreeMap<FormationKind, BTreeMap<BuildingId, u32>> {
-    let mut required_by_kind = BTreeMap::new();
+) -> Result<BTreeMap<FormationKind, BTreeMap<BuildingId, u32>>, PlanError> {
+    let mut required_by_kind: BTreeMap<FormationKind, BTreeMap<BuildingId, u32>> = BTreeMap::new();
     for lane in formation_lanes {
         let kind = lane.formation_kind;
         let Some(emitter) = rules.formation_emitter(kind) else {
@@ -230,14 +260,19 @@ fn collect_formation_emitters(
         let capacity = formation_domain(kind)
             .emitter(emitter)
             .map_or(1, |def| u32::from(def.capacity).max(1));
-        let required = formation_emitter_count(lane, capacity);
-        *required_by_kind
+        let required = formation_emitter_count(lane, capacity)?;
+        let slot = required_by_kind
             .entry(kind)
-            .or_insert_with(BTreeMap::new)
+            .or_default()
             .entry(emitter)
-            .or_insert(0) += required;
+            .or_insert(0);
+        *slot = slot
+            .checked_add(required)
+            .ok_or_else(|| PlanError::NumericOverflow {
+                reason: format!("阵列设备「{}」所需台数溢出", CATALOG.building(emitter).name),
+            })?;
     }
-    required_by_kind
+    Ok(required_by_kind)
 }
 
 /// 按地区建筑上限扣减可用台数；若触发截断则返回 `(实际分配台数, Some(地区上限))`。

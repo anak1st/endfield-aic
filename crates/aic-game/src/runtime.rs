@@ -1482,19 +1482,9 @@ fn build_active_session(
         let history = loaded.histories.remove(&region).ok_or_else(|| {
             GameRuntimeError::Storage(format!("存档缺少地区历史：{}", region.as_str()))
         })?;
-        let validations = region_save.validate().map_err(|err| {
-            GameRuntimeError::Storage(format!(
-                "地区 {} 静态校验失败：{err}",
-                CATALOG.region(region).name
-            ))
-        })?;
+        let validations = crate::saves::store::validate_region_save_blocking(region, &region_save)
+            .map_err(GameRuntimeError::Storage)?;
         let ordered_zones: Vec<String> = validations.iter().map(|item| item.zone.clone()).collect();
-        if ordered_zones.is_empty() {
-            return Err(GameRuntimeError::Storage(format!(
-                "地区 {} 不包含任何工业基地",
-                CATALOG.region(region).name
-            )));
-        }
         let options = SimOptions {
             stop_on_blackout: false,
             ..SimOptions::default()

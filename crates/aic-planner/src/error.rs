@@ -9,9 +9,13 @@ pub enum PlanError {
     #[error("规划请求中未指定任何目标产物")]
     EmptyTargets,
 
-    /// 目标产物的需求速率非法（非正数、非有限值或低于最小有效速率）。
-    #[error("目标产物「{item}」的需求速率非法（必须为正有限数且不低于 1e-4，当前为 {rate}）")]
+    /// 目标产物的需求速率非法（非正数、非有限值、低于最小有效速率或超过允许上界）。
+    #[error("目标产物「{item}」的需求速率非法（必须为 1e-4 ~ 1e6 之间的有限数，当前为 {rate}）")]
     InvalidTargetRate { item: &'static str, rate: f64 },
+
+    /// 规划计算中出现速率、台数或功率数值溢出。
+    #[error("规划计算发生数值溢出：{reason}")]
+    NumericOverflow { reason: String },
 
     /// 用户覆写的配方并不能净产出指定目标物品。
     #[error("配方「{recipe}」无法净产出物品「{item}」，不能作为该物品的优先配方")]

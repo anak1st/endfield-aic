@@ -1,371 +1,152 @@
-# TODO — 统一路线图与开放问题
+# TODO — 活跃待办与路线图
 
-> 本文件是项目唯一的活跃进度与待办清单（当前 83 项未完成）。2026-12-18 的全仓审查及测试专项审查已经完成，原 `REVIEW_TODO.md` 与 `REVIEW_TODO_2.md` 的有效事项都已合并进本文件，审查底稿已删除，不再保留平行待办；已修复并验证的事项会从清单移出。
->
-> 2026-12-19 实测基线：Rust `cargo test --workspace` 162 条通过（0 失败、0 忽略，`sim_integration` 约 14.5 秒）；前端 Vitest 17 个文件、105 条通过（约 0.7 秒）。全部通过只说明当前正常路径可用，不代表边界充分；下面仍有多个现有测试没有覆盖到的正确性缺陷。
+> 本文件是项目唯一的活跃待办清单（当前 32 项），按性质分为三大类：**真正的 Bug**、**当前的考虑不周**（工程健壮性/契约/体验/架构债）与 **游戏内容与产品路线**，每类内部按主次排序。
 >
 > **维护约定**
-> - 每条都要写清楚背景、原因、影响与修复验收，不要压缩成只有一句口号的清单。
-> - 只保留未完成事项；完成并验证后勾选或从清单移出，不把已经完成的规格长期留在 TODO。
-> - 优先级：**P0** 为崩溃、丢档、丢料、错误结果和严重用户故障；**P1** 为高风险正确性问题或主要维护瓶颈；**P2** 为边界、可读性、可访问性、测试与清理。
-> - 代码修改后按 `AGENTS.md` 运行 `just check`。
->
-> **测试取舍**
-> 测试的作用是提供独立的行为证据，而不是把实现重新抄写成断言。只有能稳定判断对错、出错代价较高，或者涉及数据守恒、协议、存档兼容、竞态与真实故障的行为，才值得保留最小回归测试。
->
-> 常量、一目了然的简单分支、简单的取值函数、纯函数和一次性文案改动不写测试；文案、注释、文档、样式、布局、可访问性体验、命名清理、一次性迁移、重构和性能优化也不强制新增测试，依靠已有测试、类型检查、构建门禁与人工核对验收。
->
-> 测试数量要少而有重点。不要为了单个低级失误新建测试框架，也不要为每个条目补齐所有组合的测试。重复、过度依赖当前数据快照，或者维护成本高于收益的测试应当删除。各条修复说明中没有明确保留测试的，默认不新增测试。
-
-## 一、产品功能路线（未完成）
-
-### Phase 2 · 设备运行态控制（后半）
-- [ ] 接入真实运行态控制：启停开关、切模式、选品/出货配置、限流与定量通行、阵列相位配置、手动从共享总仓塞料/取料；通过 `EditTransaction`/热改路径接入，替换现在的只读假控件，避免控制逻辑继续堆在纯展示组件里。
-
-### Phase 3 · 单件建造与物流连线
-- [ ] 底部横向设备与物流快捷栏；放置模式（`R` 旋转、幽灵预览、连续放置）；传送带/管道正交拖拽铺设（`R` 切换弯折方向）、自动分流/汇流/跨桥与基础撤销/重做。
-- [ ] 地图协议核心只允许移动与旋转、不可删除；每座基地始终恰好保留一台。
-
-### Phase 5 · 批量选择与游戏内蓝图联动
-- [ ] `X` 划选进入批量选择态，长按已选组进入操控态（整体移动、`R` 旋转、`C/V` 复制粘贴、`D` 删除并保护协议核心）；支持游戏内框选生成用户蓝图与放置已有蓝图。实现时按 [04-blueprint.md](docs/design/04-blueprint.md) 的布局变换边界拆分：蓝图只保留自身局部坐标，摆放使用独立原点与旋转参数，单设备和多选刚体变换放在编辑层，不把变换重新挂到蓝图文档上。
-
-### Phase 6 · 表现、编辑地基与发布收口
-- [ ] 设备状态微动效；补全 2D 俯视建筑核心机芯矢量并让产物角标更清晰。
-- [ ] 为实体引入稳定 `EntityId`（编辑/恢复/检视/观测用同一身份）；拆分 `aic-game/src/runtime.rs` 并建立 `editor/`（`EditTransaction` / `UndoStack` / 热改与拓扑重编两档）。
-- [ ] 后端 `graph.rs`、`restore.rs`、`validate.rs` 按职责拆分，前端拆分 `gameStore`、`GameDeviceRuntimePanel`、`TopDownViewport`、`simItemsLayer`（详见 P1/P2 各条）。
-- [ ] 桌面 sidecar 跨平台验证与异常退出加固（Windows Job Object / Linux 孤儿进程回收）；配置明确 CSP；启动与端口通过人工或脚本快速验证，不新增整套自动化测试。
-- [ ] 后续玩法：把水蒸气提供的湿润环境、息壤气提供的息壤环境接入农田生长条件；武陵外围资源带与自然资源点建图（待能绘制自然地图后）。
+> - 每条只保留问题本质、影响与验收标准，不重复堆砌同类审查条目，不写过程日记。
+> - 完成并验证后直接从清单移除；代码改动按 `AGENTS.md` 执行 `just check`。
+> - 测试保持少而精：只在数据守恒、协议、存档、竞态与容易算错的边界保留最小回归测试，不为文案、样式、布局、重构或常量堆砌测试。
 
 ---
 
-## 二、P0 — 立即处理（崩溃、数据安全、错误结果、最坏兜底）
+## 一、真正的 Bug（明确出错、状态污染、界面故障）
 
-### 前端稳定性与现场已知故障
+### P0 · 核心正确性与数据安全（优先修复）
 
-- [ ] **R2-P0-01 前端最坏情况没有持久化日志，兜底后的“尝试恢复”也不可靠**
-  - 背景与原因：用户在局内报错后整页直接进入 `ErrorBoundary` 兜底。现在的 `componentDidCatch` 只有 `console.error` + `componentStack`，生产页面和 Tauri 桌面 WebView 里事后取不到；`desktop` 的 `desktop.log` 只接 Rust 日志，没有前端日志桥。全局只有一个最外层边界，任何组件异常会卸掉整个壳层（含会话/路由）；`handleReset` 只把 `error` 置空，确定性渲染错误下一次渲染会马上再抛；兜底文案无条件写“游戏仍在后台继续运行”，对开始页、无会话页面或懒加载错误并不成立。
-  - 影响：最坏情况下用户只看到错误卡片，维护者拿不到错误栈、组件栈、路由、当前会话/存档和版本号，无法复盘这类偶发问题；按“尝试恢复”可能无效。
-  - 修复与验收：增加前端持久化日志通道（经受限服务/桌面日志文件落盘），记录 message、stack、componentStack、时间、版本、路由与 session/save 标识并限频；按路由页、弹窗、画布增加边界，优先保留壳层与用户上下文；重试改为重挂子树（重置 key）或整页重载，并根据实际会话状态显示兜底文案。以实际错误页和日志写入磁盘的结果验收。如果确实需要自动检查，只保留两项最小验证：日志能够写入预期位置，以及持续错误不会让重试无限循环；不要为日志格式增加快照测试。
+- [ ] **前端实时帧未校验 `region/zone` 与订阅代次，重连或切基地可写入错地区数据**
+  - 问题：`gameStore.ts` 只检查 `session_id/layout_rev`，重连首帧或切换基地窗口期会把错地区库存、功率和设备详情写进当前视图，且 `selectView` 失败不回滚。
+  - 验收：帧入站校验当前 `region/zone` 与订阅代次，丢弃旧代次帧并在 `selectView` 失败时回滚；保留 1 条错地区帧丢弃回归测试。
 
-### 仿真与规划正确性
+- [ ] **删除存档/快照未失效在途详情请求，迟到响应回写已删对象；全局 `actionBusy` 串扰**
+  - 问题：`gameStore.ts` 删除存档或快照后未递增该资源的请求序号，也未清理 `saveDetailLoading/Errors`；所有写操作共用单个 `actionBusy`，并发动作会互相提前清零。
+  - 验收：按资源维护请求代次/`AbortController`，删除或变更时失效在途请求；写操作改为作用域级 busy/error；保留 1 条迟到详情响应不回写的回归测试。
 
-- [ ] **R2-P0-09 蓝图 `LayoutOnly` 仍受推荐 `requirements.core` 的几何影响**
-  - 背景与原因：`aic-blueprint/src/model/geometry.rs` 的 `bounds()` 把 `requirements.core` 计入包围盒，`normalize()` / `rotate_cw()` 随之平移/旋转核心；`ops/mod.rs` 的 `LayoutOnly` 盖章在非零偏移或旋转时调用这些函数，而且入口先执行会校验 `requirements` 的结构校验。结果同一 `placement` 仅因为推荐核心放在不同位置（或放了一个非法推荐核心）就会改变粘贴坐标甚至被拒绝。现有 `stamp_only_writes_geometry_and_ignores_requirements` 样本里没有 `core`，所以未覆盖。
-  - 影响：纯布局复制/旋转结果受“建议信息”污染，蓝图跨位置/跨旋转不复现，普通粘贴可能莫名失败。
-  - 修复与验收：将摆放几何包围盒及变换与推荐核心变换彻底分离；`LayoutOnly` 只读取 `placement`，不验证或读取 `requirements`。保留一个“带有推荐 core 时，`LayoutOnly` 的坐标和结果不受影响”的回归用例即可，不需要逐一覆盖各个旋转角度和非法 core。
+- [ ] **TS 路径展开对空点集与斜线静默截断，与 Rust `expand_path` 不一致**
+  - 问题：`web/src/domain/layout/geometry.ts` 对空 `pts` 返回 `[]`、对斜向线段 `continue` 跳过，而 `aic-sim/src/factory/geometry.rs` 返回 `InvalidPath`，导致前端把非法蓝图画成缺一段的合法路径。
+  - 验收：TS 几何解析显式返回错误并在预览/校验中呈现；保留 1 条斜线或空路径的 Rust/TS 对照测试。
 
-### 数据与会话安全
+### P1 · 局部逻辑与界面故障（影响明确、改动聚焦）
 
-- [ ] **R2-P0-12 存档列表的 `valid` 只代表 JSON 结构可解析，不代表可加载激活**
-  - 背景与原因：`aic-game/src/runtime.rs` 读取 `region_save.validate()` 得到包含 `issues` 的 `ValidationReport`，但只收集报告、从不检查 `is_valid()/error_count()` 就进入 `into_world`；`saves/store.rs` 的 `validate_snapshot_file` 又只查版本、文件名、地区/历史键集合等结构条件。含阻塞布局错误的存档会在列表显示 `valid:true`，读档才失败；或者被带病激活。文档却承诺静态校验错误会使整个加载失败。
-  - 影响：手工编辑/旧版本/恢复清洗异常时，列表与读档结论不一致，用户无法信任“有效”标记。
-  - 修复与验收：明确 `valid` 的语义（推荐拆“结构可解析”与“可加载激活”或列表 fail-closed），激活前检查所有基地报告的阻塞错误（区分可修复告警）；保留一条“JSON 结构合法但布局存在阻塞错误时，存档列表与读档都不放行”的回归用例；可修复告警的宽松路径由现有恢复测试覆盖。
+- [ ] **仿真报告零观测窗口误报欠压，且 1 拍断电舍成 0 秒漏报**
+  - 问题：`aic-sim/src/metrics.rs` 在 `ticks == 0` 时分母取 `max(1)` 导致平均发电 0 而误报欠压；`blackout_secs = blackout_ticks / 2` 把单拍（0.5s）断电舍成 0 秒导致告警漏报。
+  - 验收：零观测窗口跳过功率/断电诊断并标记未采样；断电判定基于 tick 数或保留 0.5s 精度；保留 `duration=0` 与 `blackout_ticks=1` 两个回归测试。
 
----
+- [ ] **规划器建筑上限截断诊断失真，且未知 `disabled_recipes` 被静默忽略**
+  - 问题：`resolver.rs` 多建筑触顶时后一个约束覆盖 `capped_building`，`report.rs` 固定宣称“已自动回退至下一顺位配方”即便无后续候选；`request.rs` 不校验 `disabled_recipes` 是否存在，拼写错误静默失效。
+  - 验收：记录全部触顶建筑并区分“后续承接 / 后续仍受限 / 形成缺口”；校验 `disabled_recipes` 中全部工艺 ID，未知项报错。
 
-## 三、P1 — 高风险正确性、状态一致性与主要维护瓶颈
+- [ ] **多地区 `bp check`/`bp sim` 遇首个地区失败即中止**
+  - 问题：`aic-cli/src/commands/blueprint/mod.rs` 循环遇到首个阻塞错误直接 `bail!`，导致后续地区结果完全不输出。
+  - 验收：处理完所有地区并全部渲染后，再根据错误汇总返回非零退出码。
 
-### 仿真与数据层
+- [ ] **存档版本错误文案与实际精确校验不符**
+  - 问题：`aic-sim/src/error.rs` 的 `UnsupportedSaveVersion` 文案仍写“当前仅支持版本 `1..={supported}`”，实际只接受精确版本号（当前为 4）。
+  - 验收：文案改为“当前仅支持版本 `{supported}`”。
 
-- [ ] **R2-P1-08 满仓策略与反应池清槽边界行为未被明确锁定**
-  - 原因/现状：`FullWarehousePolicy` 有 `OutBeforeIn/MultiPassConverge/SinglePassStrict` 三条路径，现有测试几乎全部只跑默认 `OutBeforeIn`；反应池自动清槽测试只断言 `overflow_cleared` 从 0 变正和消耗总量，不验证具体哪一拍、清了多少、产物是否误计入原料消耗、同拍新料在哪一侧。
-  - 修复与验收：用 2–3 个短时临界场景覆盖三种满仓策略的关键结果，以及反应池清槽阈值、同拍新料、产物不重复计消耗。与 R2-P0-05 的修复一起完成。重点是会算错的行为，不需要覆盖所有参数组合。
+- [ ] **设置页数据状态读取与恢复反馈失真**
+  - 问题：`SettingsPage` 获取状态失败时静默置 `null` 并显示“无内置蓝图”；恢复后忽略 `loadBlueprints(true)` 返回值，列表刷新失败仍报成功，且吞掉后端错误原因。
+  - 验收：拆为 `loading/error/ready` 三态，加载完成前禁用恢复按钮；区分“已覆盖但重载失败”，透出后端具体错误信息。
 
-- [ ] **R2-P1-09 报告对零观测窗口误报欠压，并把 1 拍断电舍成 0 秒漏报**
-  - 原因/现状：`aic-sim/src/metrics.rs` 在 `m.ticks == 0` 时用 `max(1)` 当分母、平均发电为 0，于是 `duration_secs=0` 或 `warmup_secs >= duration_secs` 会提示“平均发电低于额定耗电”；`blackout_secs = blackout_ticks / 2` 对单个 0.5 秒断电拍舍为 0，后续 `if blackout_secs > 0` 不告警。
-  - 修复与验收：未进入计量窗口时不计算功率/断电诊断并明确显示“未采样”；保留 tick 数做告警或以不超过 0.5 秒的粒度展示，不要截断后丢事件。增加 `duration=0` 与 `blackout_ticks=1` 两个回归用例即可。
+- [ ] **仓库弹窗编辑数量按 Esc 关闭整个弹窗，右上角 X 关闭残留旧草稿**
+  - 问题：Radix Dialog 在捕获阶段拦截 Esc，早于输入框冒泡处理；右上角关闭未走统一清理逻辑，重开弹窗会带回旧 `editingItem` 与 `draftValue`。
+  - 验收：抽出唯一 `closeWarehouse()` 清理编辑态；`Dialog.Content.onEscapeKeyDown` 在编辑态优先仅取消本次编辑。
 
-- [ ] **R2-P1-10 `net_warehouse_per_min` 把库存变化、开采、重建交付混成一个指标**
-  - 原因/现状：`metrics.rs` 的公式 `warehouse_in - warehouse_out + mined + rebuilding` 不是真实仓库存量净变化；重建交付物品并未入仓，源物品出仓也已计入 `warehouse_out`。另有 `stock_delta = final_stock - warehouse_at_measure_start`，两者不可对账。测试还断言重建交付 30/min 会使 `net_warehouse_per_min==30`，固化混用。
-  - 修复与验收：拆成“实际仓库净变化（可对账 `stock_delta`）”与“净交付/净产出（可含重建交付）”两个命名清楚的口径，或改名并完整写明公式；同步更新协议、CLI、前端和现有指标测试的断言，不新增测试。
+- [ ] **断线期间通道进度继续按本地 rAF 推进至虚假 100% / 0 秒**
+  - 问题：`ChannelProgressRow` 未绑定 WebSocket 连接状态与帧龄，断线或接管期间旧帧继续用 `performance.now()` 推进，重连后再跳回。
+  - 验收：仅在 `connected` 且帧未过期时插值，断线冻结进度并提示“同步中断/数据陈旧”。
 
-### 规划器、蓝图与 CLI
+- [ ] **`PlanSidebar` 目标产速无法退格清空，且 `formatTicks` 在 119.6s 显示“1 分 60 秒”**
+  - 问题：受控 number input 对空字符串直接 `return`，无法清空重输；`formatTicks` 先拆分钟再四舍五入余秒。
+  - 验收：改用字符串草稿并在 blur/Enter 校验范围与非法输入；`formatTicks` 先对总秒数取整再拆分钟与秒（保留 60 / 119.6 边界测试）。
 
-- [ ] **R2-P1-13 建筑上限截断诊断只记录一个建筑，且固定宣称“下一顺位已承接”未必为真**
-  - 原因/现状：`resolver.rs` 在循环多个受限建筑时后一个更紧约束覆盖 `capped_building`（等值约束只留先遇到的），`report.rs` 的占位文案固定说剩余量“已自动回退至下一顺位配方”，但没有验证下一候选是否存在、是否同样被上限截断；若最终进入 `unmet_demands`，警告仍可能这样写。
-  - 修复与验收：记录全部触顶建筑及各自剩余量，区分“本次被后一候选承接”“后一候选仍受限”“无候选而成为缺口”；组合工艺同时触及多个上限时完整呈现。用一两个多建筑触顶的用例核对诊断结果即可，不需要覆盖四种分支组合。
-
-- [ ] **R2-P1-14 未知的禁用组合工艺 `disabled_recipes` 被静默忽略**
-  - 原因/现状：`request.rs` 只验证 `recipe_overrides` 中引用的工艺存在且净产出目标，`disabled_recipes` 只用于集合过滤，写错 `ProcessId::Composite("typo")` 不报错也不生效，和覆写未知组合立即报 `UnknownCompositeRecipe` 不一致。
-  - 修复与验收：注册完所有组合/原子工艺后逐个校验 `disabled_recipes` ID，存在未知项统一返回未知工艺错误；通过现有 API 用例或手工方式核对一个未知 ID 会报错、合法禁用项仍然生效即可。
-
-- [ ] **R2-P1-15 配置名称解析有子串模糊回退，合法原子名会被解析成另一条组合工艺**
-  - 原因/现状：`aic-cli/src/config.rs` 的 `resolve_process` 先调 `CATALOG.find_composite_recipe`（精确失败后做中文子串模糊查找），之后才查原子配方。原子配方中文名“壤晶废液”恰是内置组合名“壤晶废液（提纯闭环）”的子串，所以配置里写“壤晶废液”会命中组合工艺而非该原子配方；`recipe_overrides/disabled_recipes` 的意图可能完全反转，其他物品/建筑/配方解析也有未提示模糊回退。
-  - 修复与验收：配置标识只接受唯一精确 ID 或唯一中文名，歧义/仅模糊命中时报错并列出候选；模糊搜索只保留给交互式 `aic data` 查询命令。保留一条“壤晶废液”解析到原子配方的回归用例，其余行为通过代码审查和手工核对确认。
-
-- [ ] **R2-P1-17 多地区 `bp check`/`bp sim` 遇到首个地区失败就中止，后续地区结果丢失**
-  - 原因/现状：`aic-cli/src/commands/blueprint/mod.rs` 对每个地区调用 `run_on_save`，后者遇阻塞错误 `bail!`，外层循环立即返回，后续地区不输出；与“支持多文件/通配符/目录按地区连续运行”的定位不符，用户一次看不全问题。
-  - 修复与验收：循环收集每个地区的渲染结果与错误计数，全部处理完再返回非零退出码；手工运行一次“第一地区失败、第二地区正常”的检查，确认两侧报告都输出且退出码非零即可，不必为多地区输出另外搭建集成测试。
-
-- [ ] **R2-P1-19 速率/台数极大有限值会饱和或溢出 u32，形成错误结果或 panic**
-  - 原因/现状：`request.rs` 只校验目标速率有限且不低于 `1e-4`，没有上界；`safe_ceil` 对超大值 `as u32` 饱和到 `u32::MAX`，`report.rs` 的 BOM 合并用普通 `u32 += actual_machines`，多配方时 debug 可 panic、release 回绕；约 `2e11/min` 即可触发荒谬台数。
-  - 修复与验收：为速率、倍率、台数定义可接受上界并做统一校验；`safe_ceil`、台数汇总、功率/数量乘法全部改 checked 运算，溢出返回中文强类型 `PlanError`，不静默饱和；保留少量边界回归用例即可，例如超大有限值、NaN 和 Inf，并核对失败时不会产生部分结果。
-
-- [ ] **R2-P1-20 环境/阵列缺口只藏在中文 warnings，缺少可供 UI/测试消费的结构化结果**
-  - 原因/现状：`PlanResult` 没有环境/阵列缺口字段，所需/分配/缺口数量只拼进 `warnings[].message`（`environment.rs`/`report.rs`）；集成测试因此只断言包含“环境设备”“缺口”等文案子串，改一句话就误报，真实数量变化反而可能漏测。
-  - 修复与验收：在 `PlanResult` 暴露结构化的环境/阵列缺口（所需、分配、地区上限、缺口、状态枚举/来源域），渲染器只负责从结构生成中文文案；把现有集成测试改为断言数量与枚举值即可，不新增超限、刚好满足、无需求等边界测试，也不保留对中文文案的测试。
-
-- [ ] **R2-P1-21 前端规划请求/报告 TS 类型缺少后端已有可选字段**
-  - 原因/现状：`web/src/domain/model/plan.ts` 的 `PlanRequest` 没列 `production_targets/custom_composites/building_limit_overrides/resource_limit_overrides`（后端已有，当前 UI 暂未用）；手写镜像没有契约检查。短期缺字段不会在现有 UI 报错，但任何新调用方/后端字段改名都可能静默 undefined。
-  - 修复与验收：主方案随 R2-P1-38 类型生成解决；在此之前补齐字段并在 HTTP 边界加 schema/运行时校验，禁止新增未校验的 `as unknown as`；不另写序列化样例测试。
-
-### 会话、存档、服务端与桌面
-
-- [ ] **R2-P1-22 `StepTicks` 在所有者异步任务里同步跑最多 1200 拍，阻塞调度且与前端超时失配**
-  - 原因/现状：`runtime.rs` 的 `step_ticks_inner` 在 Tokio actor 任务中同步循环 `step_all_regions_once`，不像磁盘 I/O 走阻塞池；前端 `web/src/services/gameTransport.ts` 固定 8 秒等待 `ack`。大存档/慢机/调试构建时可能先报“操作响应超时”，后端实际仍在跑/已完成，用户重试会叠加。
-  - 修复与验收：保留单所有者串行语义，把重计算移到阻塞线程池（临时移交所有权并归还）或分有上限的小批让出调度；让前端超时与最坏耗时匹配或增加进度/完成回执。以大存档实际响应和现有串行测试不回归为准，不写容易受机器负载影响的耗时断言。
-
-- [ ] **R2-P1-23 `CreateSaveParams` 混合存档输入、蓝图目录路径和流程开关，并接受非法 `paused=true, load=false`**
-  - 原因/现状：`runtime.rs` 中 `CreateSaveParams` 同时含 `builtin_blueprints_dir: PathBuf`、`load`、`paused`；`load=false, paused=true` 被接受后静默丢弃 paused，路径适配也混入领域参数。错组合只在运行时显形，后续换蓝图标源/持久化要改整条签名。
-  - 修复与验收：拆成 `CreateSaveInput`（名称/种子等）与 `OpenSessionOptions`（`StayIdle | Load { paused }`），蓝图目录作为种子加载器/端口注入；若保留扁平参数至少入口拒绝 `paused && !load`。通过类型检查和一个非法组合核对结果，并同步文档即可。
-
-- [ ] **R2-P1-24 活跃存档改名后不通知当前 WebSocket 连接，状态依赖前端本地打补丁**
-  - 原因/现状：`runtime.rs` 的 `RenameSave` 更新活跃会话 `active.save_name` 后不发送任何消息，`ServerMessage` 没有改名事件；前端仅因本页 `renameSave` 成功而 patch `session.save_name`。其他连接、重连或未来客户端会看到旧标题，和各处都从权威帧推导的原则冲突。
-  - 修复与验收：增加带 `save_id/name` 的权威事件或重发修订后快照；客户端按 session/save 身份过滤过期事件并删除本地补丁；如果现有 runtime/WS 测试便于扩展，可以补充一条改名后收到新名的断言，不必新建测试套件。若明确不做事件，应在协议文档写明，并在去掉本地补丁依赖之前重新评估。
-
-- [ ] **R2-P1-25 桌面端仍先绑定再释放端口探测，存在 TOCTOU 且探活无法确认自家 sidecar**
-  - 原因/现状：`desktop/src/main.rs` 的 `reserve_local_port` 先绑定端口再释放，子进程按该数字重新绑定；`wait_for_server` 只验证 TCP 可连接，可能探到其他本机程序刚抢占的端口或以错误页面就绪。频率低但属于真实启动竞态。
-  - 修复与验收：让 `aic-server` 支持 `--port 0` 自绑定并通过受控 stdout/父子 IPC 上报真实监听地址，父进程据此打开窗口并校验（PID/随机令牌/只接受本机），删除先绑后放与单纯 TCP 探测；用一次端口占用和一次异常退出进行人工快速启动验证即可，不新增桌面启动测试套件。
-
-- [ ] **R2-P1-26 自动存档裁剪删除失败被吞掉，无日志且仍返回成功**
-  - 原因/现状：`saves/store.rs` 的 `prune_auto_snapshots` 对每个旧自动快照执行 `let _ = fs::remove_file(path)`，失败完全忽略，函数仍 `Ok(())`；`07-saves.md` 却称裁剪失败只记录警告。磁盘只读/文件占用时自动存档不再受 10 份上限约束，用户与日志都看不到堆积。
-  - 修复与验收：逐份带 `snapshot_id`、路径与错误原因 `warn!`，定义部分失败返回值语义（汇总错误或明确“保留旧档并告警”），不要无条件成功；针对删除失败保留一个能被上层观察到的回归用例即可。
-
-- [ ] **R2-P1-27 槽内“最新存档”和自动裁剪依赖墙钟 `created_at_ms`，时钟回拨会删除新进度**
-  - 原因/现状：`saves/store.rs` 的排序/保留由墙钟毫秒主导，序号仅在同毫秒打破平局；系统时钟校准、虚拟机休眠后回拨会让刚保存的快照时间小于旧快照，变成“最旧”被优先裁剪，“加载最新”也回到旧进度。
-  - 修复与验收：在槽内引入持久化单调提交序号（或用不倒退的逻辑时钟并严格处理同毫秒），所有排序/最新选择/裁剪/列表使用该顺序；保留一个时钟回拨后不会误删新进度的回归用例即可，不需要补充同毫秒和跨重启情况的测试。
-
-- [ ] **R2-P1-28 历史快照解码只检查 `version`，容量/计数/相位不变量可被篡改并静默修正**
-  - 原因/现状：`aic-game/src/history.rs` 解码后不验证各 `VecDeque` 是否超过 60/24/14、`pending_1h.count < 60`、`pending_12h.count < 12`、`ticks_since_sample < 120` 及 `pending_1m_*` 与零相位一致性；`HistoryTracker::new` 用 `% 120` 静默纠正非法值，u8 计数累计也无溢出保护，debug 可能 panic。
-  - 修复与验收：解码/加载后验证全部历史结构不变量与计数，非法整档拒绝或显式列出错误，不在构造器里悄悄回退；计数使用安全宽度/checked 逻辑。保留一个会被静默修正的篡改样例（例如容量越界）作为回归用例即可。
-
-### 前端状态、领域双写、引擎与测试
-
-- [ ] **R2-P1-31 前端 `frame` 只校验 `session_id/layout_rev`，重连或切基地时可能接受错地区/错基地帧**
-  - 原因/现状：`gameStore.ts` 收到 `frame` 只要 session/layout_rev 匹配就写入 `simFrameBuffer` 并更新仓库/功率/设备详情，没有校验 `frame.region === viewRegion && frame.zone === viewZone` 或订阅请求代次。重连时服务端先发默认视角首帧，客户端 `applySnapshot` 保留旧视角再异步补发 `subscribe`，窗口期会把错误地区的库存/功率/设备状态写进来；`simItemsLayer` 自行过滤只掩盖画面，仍可能让 HUD 闪烁或停留错误状态；`selectView` 失败也只写错误不回滚。
-  - 修复与验收：帧入站同时匹配当前 region/zone 与最近一次订阅代次；为 subscribe 维护请求代次/回执，切基地失败时回滚本地视角或保持旧数据，旧代次帧丢弃；保留一个错地区帧被丢弃的 store 回归用例即可，不需要补充重连和超时情况的测试。
-
-- [ ] **R2-P1-32 TS 路径展开对空点集/斜线静默截断，和 Rust `expand_path` 返回 `InvalidPath` 不一致**
-  - 原因/现状：`web/src/domain/layout/geometry.ts:342-362` 对空 `pts` 直接返回 `[]`，斜向线段 `continue` 跳过继续拼剩余段，而 `aic-sim/src/factory/geometry.rs` 对 `pts.is_empty()` 和斜线返回 `InvalidPath`。前端预览/静态拓扑因此会把非法蓝图画成缺一段的合法路径，并可能错连；文件头却声称严格对齐 Rust。
-  - 修复与验收：TS 几何解析返回显式错误列表/结果类型，在预览与校验显示而不静默；长期由 Rust 导出解析后的权威几何/共享样例。保留一个斜线或空路径的 Rust/TS 同输入对照用例即可，不需要覆盖全部坐标类别。
-
-- [ ] **R2-P1-33 前端管道层归属仍按 `role.logistics.channel==='pipe'` 特判，与统一 `HeightRange` 空间规则分叉**
-  - 原因/现状：`web/src/domain/layout/geometry.ts` 的 `isPipeLayerBuilding/isPipeHeightBand`、`buildingLayer.ts`、`logisticsLayer.ts` 仍按角色猜管道层，只有局部再查高度；文档却主张按建筑 `height_range` 相对管道高度判断。当前数据里高度 3–3 的只有两个 `pipe_*` 定义所以巧合一致，一旦新增非物流的 3–3 设备或调整高度，就会错误进入 ground 占用表或被画到错误层，造成假冲突/错误层级。
-  - 修复与验收：占位归属与绘制带统一由 `height_range`/管道高度推导（`below/pipe/above`），仅路径本体绘制按物流通道区分；保留一个 3–3 非管道设备或 1–3 生产设备的分层对照回归用例即可，不需要覆盖全部组合。
-
-- [ ] **R2-P1-34 删除存档/快照后没有失效在途详情请求，迟到响应可回写已删对象；全局 `actionBusy` 归属不清**
-  - 原因/现状：`gameStore.ts` 的 `loadSaveDetail` 用 per-save 请求序号防乱序，但 `removeSave/removeSnapshot` 成功后只清部分字段，不递增该 save 的序号/取消请求，也不清理 `saveDetailLoading/Errors`，删除前发出的详情响应回来后仍通过序号检查写入幽灵详情；一个 `actionBusy` 服务创建/打开/保存/重命名/删除/退出等所有动作，各动作 catch/成功后直接置 false，后发动作的 busy 可被更早动作迟到响应清掉，store 本身无法识别重叠。
-  - 修复与验收：每个资源维护独立请求代次/`AbortController`，变更/删除时递增并清空关联 loading/error/detail，迟到响应一律丢弃；mutation 使用 scoped busy/error 或动作令牌，不共享一个布尔。保留一个“详情未返回时删除 save，迟到响应不再写入”的 store 回归用例即可，其余竞态按现有测试核对。
-
-- [ ] **R2-P1-35 `gameStore.ts` 仍混合五类职责，全局忙碌/错误状态串扰**
-  - 原因/现状：约 820 行同时持有 WebSocket 连接与重连、实时帧/检视/仓库、视口图层/相机、本地存档列表/详情/CRUD（含手写序号）、桌面退出能力五类状态；文件头注释仍称“权威保存版本”，该字段早已不存在。随着编辑命令增加会继续膨胀，是旧 REVIEW 的核心判断且仍成立。
-  - 修复与验收：拆成 `gameSessionStore`（连接、会话、实时帧/检视/仓库/播放）、`savesStore`（列表/详情/CRUD/各自 action 状态）、`viewportStore`（视图/图层/相机），建立 store 间单向依赖或显式服务边界；按资源分离 busy/error 并同步 `docs/design/09-frontend.md`。以现有 gameStore 测试保持通过为准，不为拆分重新复制一套等价测试。
-
-- [ ] **R2-P1-36 `TopDownViewport` 生命周期/资源所有权脆弱：`host.innerHTML`、初始化失败泄漏、销毁不完整、未拆 controller**
-  - 原因/现状：`TopDownViewport.tsx:539` 在 `app.init` 成功后直接 `host.innerHTML=''` 再 append canvas，清空 React 拥有的宿主节点（当前恰好无 React 子节点所以没立刻报错，但所有权危险）；`app.init` 抛错直接 return 不销毁可能已部分创建的 Application/WebGL 资源；清理只在 `appRef.current` 存在时 destroy，且 never 调用 `simItemsLayer.destroy()`；反复重建静态/overlay 层用 `destroy({children:true})`，无法区分共享 `GraphicsContext` 与自有上下文，Pixi 8 下部分自有资源不能被正确释放，目前靠整个 app 销毁兜底。
-  - 修复与验收：React 渲染专用子节点容器/ref 挂 canvas，不用 `innerHTML`；init 用 `try/finally` 在失败/卸载竞态销毁半成品；卸载显式清理监听、ResizeObserver、ticker、matchMedia、store 订阅及 `simItemsLayer`；明确 owned/shared 图形资源释放规则。抽出 `ViewportController`/相机与交互纯逻辑；通过人工重挂载和 init 失败进行简单检查验收，不为这一条搭建 DOM/Pixi 自动化框架。
-
-- [ ] **R2-P1-37 `simItemsLayer` 过大且混职责：硬编码颜色、双重图标加载、模块级缓存、2Hz 每帧全量重画外观**
-  - 原因/现状：`simItemsLayer.ts` 约 657 行混合在途插值/离队状态机、16 个硬编码流体物品色（`FLUID_ITEM_COLORS/CATEGORY_DOT_COLORS`）、设备状态微灯、全局纹理缓存；同一图标准备用 `Assets.load` 又 `new Image()` 再次解码采样；`redrawAppearance` 在每个新帧因外观版本变化对全部可见物品 `tile.clear()` 重画八边形等，哪怕只是冷却变化、物品外观未变；`textureCache/color` 模块级缓存跨组件驻留。
-  - 修复与验收：拆独立状态微灯层、把流体/分类色迁回 `aic-data` 或导出展示元数据；图标一次加载/复用同一纹理采样，缓存有清晰生命周期和失败重试；按 `(itemId, LOD, alpha 等)` 缓存外观，只在视觉属性变化时重画 Graphics，位置随时间只更新 transform；通过浏览器性能和画面检查验收，不强制新增渲染断言或基准测试。
-
-- [ ] **R2-P1-38 Rust→TS 协议/报告类型纯手工镜像，构建门禁不能防字段漂移**
-  - 原因/现状：`web/src/domain/model/catalog.ts`、`game.ts`、`plan.ts` 全部手写并声称严格镜像 Rust serde；规划类型已有未同步字段；`web/src/domain/catalog/data.ts` 用 `as unknown as ItemDef[]` 对生成 JSON 直接断言，没有运行时/生成期 schema 校验。`just catalog-check` 只比对 Rust 导出与 JSON 文件一致，不检查 TS 类型与 JSON/Rust 一致；测试也在手写 TS fixture 上自洽，无法发现与真实协议整体偏离。
-  - 修复与验收：用 `ts-rs` 等从 Rust 导出协议/报告/CLI 编辑命令类型，纳入 `just check` 与 `catalog` 生成校验；以生成类型和编译门禁作为验收，不再额外增加整套 golden JSON 契约测试。移除 `as unknown as` 双重断言，字段变更要让构建失败而不是靠记忆同步。
-
-- [ ] **R2-P1-39 前端测试按风险补充，不预建 DOM/Pixi/浏览器测试框架**
-  - 原因/现状：`web/vitest.config.ts` 固定 `node` + `include: ['tests/**/*.test.ts']`，已有用例集中在纯逻辑；89 个 TSX 无渲染测试，`topology.ts`、`camera.ts/tween.ts/preview.ts/blueprintStore.ts/galleryStore.ts/usePlanSolve.ts` 零直接测试；无 jsdom/RTL/Playwright。部分现有测试脆弱：`itemTree.test` 硬编码约 20 个真实配方/物品 ID，`planStore.test` 只测 reset，`formations.test` 绑定“4阶阵列”中文名，`canvasPresentation.test` 的颜色采样只有一个有效像素，`gameStore.test` 四份复制粘贴 `FakeSocket` 且不驱动 `onmessage`。
-  - 修复与验收：继续以快速的 Node 纯逻辑测试为主，只给真正容易算错且有行为价值的逻辑补充少量回归测试（优先当前改动涉及的 `topology`/`camera`/`gameTransport` 等，不为覆盖率给每个模块都写测试）；合并或删除重复、过度依赖当前数据的测试。组件、DOM、Pixi、浏览器和视觉快照不提前搭建全套框架；只有当某类交互反复回归且手工验证不可靠时，再针对具体问题引入最小工具。新增或改写的测试必须先能暴露对应实现缺陷，否则不写。
-
-- [ ] **R2-P1-40 `pnpm dev/build` 不会自动生成/校验 `catalog`，与设计文档承诺不符**
-  - 原因/现状：`docs/design/02-data.md` 称前端开发/生产构建都先跑 catalog；实际只有 `just web/web-build/web-check` 在调用 `pnpm` 前跑 `catalog`，`web/package.json` 的 `scripts.dev` 只是 `vite`、`build` 只是 `tsc -b && vite build`。直接 `pnpm dev/build` 会用旧/不存在的 `web/src/generated`，更新 `aic-data` 后可能调试或打包旧目录。
-  - 修复与验收：让 `pnpm dev/build/typecheck/test` 通过显式脚本检查生成目录哈希/自动运行 catalog（注意不要破坏纯前端可离线模式），或在文档明确只保证 `just` 入口并在直接 pnpm 时给出清晰失败提示；CI 继续保留 catalog-check，用一次干净检出核对命令提示和生成物即可，不新增测试。
-
-- [ ] **R2-P1-42 设置页数据状态读取/恢复结果不诚实，失败仍报成功且丢弃后端原因**
-  - 原因/现状：`SettingsPage` 的 `fetchDataStatus()` 失败直接 `setDataStatus(null)`，加载中/失败/确实无数据都显示“当前没有可恢复的内置蓝图”；恢复操作始终可点，`restoreBundledData` 成功后 `await loadBlueprints(true)` 的布尔结果被丢弃，即使列表刷新失败也显示“已恢复 N 份”并成功分支；渲染恢复失败只显示固定“请稍后重试”，不展示后端保存的具体 message。
-  - 修复与验收：将 status 改成 `loading/error/ready(data)` 三态，加载完成前禁用恢复，显示错误与重试；恢复后区分“服务端已覆盖但列表重载失败”，失败时保留后端错误文本并给出下一步；通过手工操作走过失败、重试和重复点击分支验收，不新增组件状态测试。
-
-- [ ] **R2-P1-43 仓库弹窗的数量编辑 Esc 会关闭整个弹窗，右上角关闭还会带回旧草稿**
-  - 原因/现状：`WarehouseDialog` 输入框 `onKeyDown` 在 Esc 时 `stopPropagation()` 并清 `editingItem`，但 Radix Dialog 的 `DismissableLayer` 在 document 捕获阶段监听 keydown，早于 React 冒泡处理；`Dialog.Content.onEscapeKeyDown` 只在 `entityOpen` 时阻止默认，没检查 `editingItem`，所以按 Esc 会直接关闭整个仓库。`onOpenChange(false)` 路径会清 editing/draft，但右上角 X 直接 `setWarehouseOpen(false)`，弹窗组件常驻不卸载，重新打开会回到旧编辑态/旧 `draftValue`，可能误提交过期草稿。
-  - 修复与验收：抽出唯一 `closeWarehouse()` 清理编辑状态与草稿，X、Esc、遮罩、外部 store 关闭全部走同一路径；在 `Dialog.Content.onEscapeKeyDown` 优先检测编辑态并只取消本次编辑；编辑态随弹窗内容卸载也可。通过手工操作 Esc、遮罩、X 和成功保存后重开进行验收，不为这一条引入 DOM 测试框架。
-
-- [ ] **R2-P1-44 断线期间通道进度仍按本地 rAF 推进，显示虚假的 100% 和 0 秒**
-  - 原因/现状：`ChannelProgressRow` 只要 `detail.status==='working'` 且无停滞原因，就持续用 `sampleSimElapsedTicks(performance.now())` 扣减剩余拍；WebSocket 进入 `reconnecting/superseded/idle` 时只更新 `wsStatus`，不清空/冻结帧缓冲，旧帧 `paused=false` 时本地时间无限增长，最终显示 100%、剩余 0 秒，重连后又跳回。
-  - 修复与验收：插值时钟绑定“connected 且帧未超过生命周期/时间阈值”，断线或超时冻结进度、停止 rAF 并显示“同步中断/数据陈旧”；恢复连接后以权威新帧重新锚定。通过断线和重连手工复现验收即可，不需要补充页面隐藏和超时情况的测试。
-
-- [ ] **R2-P1-45 `PageHeader` 左区不可收缩，长蓝图名/多标签把右侧操作挤出视口**
-  - 原因/现状：`ui/PageHeader.tsx` 左侧容器 `shrink-0`，其中 `h1.truncate` 与完整 `subtitle`（蓝图预览直接拼接 tags 或完整 ID）没有最大宽度约束；只有子元素有截断声明，父容器按 max-content 占位且不能收缩；右侧 `actions/children` 为单行。长用户名称、多个标签或长 ID 在 1024/1280 宽下会把状态标签、筛选/搜索按钮挤出可见区。
-  - 修复与验收：左区改 `min-w-0 flex-1` 并给标题/副标题/标签宽度预算与截断 `title`，窄屏按断点隐藏次要信息或允许换行；在 1024/1280 宽度下用超长名称和多标签手工确认右侧操作可见可点，不新增截图回归。
-
-- [ ] **R2-P1-46 多处必要文字对比度低于 WCAG AA**
-  - 原因/现状：`index.css` 的 `--muted-foreground:#666e7a` 在纯白约 5.15:1，但 `placeholder:text-muted-foreground/70` 在白底/灰底约 2.7–2.8:1，新游戏名称、仓库搜索等三处 placeholder 承载必要说明；`--destructive:#d92d20` 在白底约 4.83:1，在 `bg-destructive/5`/`/10` 红底上约 4.08–4.47:1，而 11–12px 错误条、Badge 多为常规字重，低于小字号 AA 4.5:1。
-  - 修复与验收：placeholder 不再降低必要文字透明度或单独定义更深 placeholder token；加深 destructive 文字或调整红底透明度使 5–10% 底上达 4.5:1；按 WCAG 公式核算并在浏览器中目视检查常用组合即可，不新增常驻对比度测试。
-
-- [ ] **R2-P1-47 计划/图鉴 Tabs 的 `aria-controls` 指向不存在的面板，游戏侧栏页签是半套手写 ARIA**
-  - 原因/现状：`PlanPage`、`GalleryPage` 只把 `Tabs.List/Tabs.Trigger` 放进 `Tabs.Root`，条件渲染的表格/列表在 Root 外，没有 `Tabs.Content`，Radix 生成的 aria-controls 指向不存在 id，也没有 tabpanel；`GameDeviceSidebar` 手写 `role=tablist/tab/aria-selected`，没有 tabpanel 关联、roving tabIndex 或左右方向键处理，三个页签都常驻 Tab 序列。
-  - 修复与验收：把实际内容纳入真正 `Tabs.Content`（外层 Root 包住触发器与内容），侧栏复用 `ui/Tabs` 或实现完整 WAI-ARIA tabs（方向键、Home/End、roving、`aria-controls/labelledby`、tabpanel）；若只是互斥按钮组则改 `aria-pressed` 控件组，不冒充 tabs。通过键盘操作和浏览器可访问性面板人工核对，不新增自动化 ARIA 测试。
-
-- [ ] **R2-P1-50 消除测试确定性与运行成本风险**
-  - 原因/现状：`aic-game/tests/runtime.rs` 用两次真实 `thread::sleep(2ms)` 强制时间排序，自动存档测试虽暂停时间却用 `spawn_blocking(sleep 10ms)` 迭代轮询最多百次，依赖慢盘/高负载时序；`aic-server/tests/game_session.rs` 原始 WS 握手循环无超时，逐字节 `read_exact` 在服务不响应时可能挂死；测试临时目录自行拼 PID/进程路径，无 RAII，断言失败留下残留；`sim_integration.rs` 8 条约 16.7s 主要长仿真，`just test` 固定承担，而快的边界单测很少。
-  - 修复与验收：用可控时钟/持久化提交序号替代真实 sleep 排序，自动存档轮询改用 fake clock/确定性 I/O 同步；原始 WS 握手/读帧统一套 `timeout`；改用 `tempfile::TempDir` RAII 与可读失败上下文；慢毕业仿真保留少量验收并单独 task，常规 test 跑快核心和短拍边界；评估 `just check` 中 `tsc --noEmit` 与 `tsc -b` 的重复耗时后优化。重点是减少慢速和不稳定测试的负担，不要借机新增更多测试。
-
-### 数据、模型与工程边界（P1）
-
-- [ ] **R2-P1-51 传输接管与连接状态命名契约仍有未统一项**
-  - 原因/现状：前端 `GameSessionTransport` 实现只按 WebSocket close code `4001` 判“被接管”，`domain/model/game.ts` 注释/旧设计还写 `reason==='superseded'`；`09-frontend.md` 与注释把连接态写为 `open`，代码实际是 `connected`；`domain/model/catalog.ts` 文档区把区域字段写成 `supports_luminance_projection` 而真实生成字段是 `supports_formations`。这些字段/状态名是文档和调试的契约，不统一会让人按错误条件实现接管或查错字段（`WarehouseBusSpec` 的 JSON 特例单列在 R2-P2-13）。
-  - 修复与验收：决定接管以关闭码 4001 为唯一权威（那就删掉 reason 分支承诺）或代码兼容 `event.reason==='superseded'`；文档与类型注释统一为 `connected`、`supports_formations` 等真实标识符，随 R2-P1-38 生成类型一起防漂移；不为此新增测试。
-- [ ] **R2-P2-21 清理重复实现/近似旧模块，避免两套口径长期共存**
-  - 现状与原因：`aic-cli/src/render/tree.rs` 重新实现 `fmt_num`，近整数阈值 `1e-4` 且去尾零，而 `render/fmt.rs` 的 `format_compact_num` 阈值 `1e-6` 且固定两位，同数值在规划树/表格与仿真/数据表显示不同；`aic-sim/factory/grid.rs` 的 `BaseGrid`/`factory_inspect` 仍按地面/高架两张表展开，但实际上只给 CLI 预览用，名称/模块注释却容易被当成校验模型；`recipes.ts` 的 `recipePrimaryOutput` 注释存在不实回退，`histories`/sprites 等旧描述也在 P2-09。重复格式化/旧展示结构继续被新代码引用会扩大“两个口径”。
-  - 修复与验收：统一使用 `render/fmt.rs` 一套数值格式化并明确精度规则，`tree.rs` 复用；阈值邻近与极大有限值在改动时人工核对即可，不新增测试。在 `factory/grid.rs`/CLI 注释明确 `BaseGrid` 仅终端展示投影、不是碰撞或校验依据，后续若能直接用 `ValidationReport`/新布局视图替代则删除重复路径；同步移除无调用或误导性的旧 helper/文案，变更前 grep 消费方确认。
+- [ ] **`PageHeader` 左区不可收缩挤出右侧按钮，图层按钮 Tooltip 与 Popover 冲突**
+  - 问题：`PageHeader` 左侧 `shrink-0` 导致长蓝图名/多标签在 1024/1280 宽下把操作区挤出视口；`LayerVisibilityPopover` 同按钮叠用 Tooltip 和 Popover，高 z-index 的 Tooltip 会盖住已打开的弹层。
+  - 验收：`PageHeader` 左区改 `min-w-0 flex-1` 并截断；Popover 打开时禁用或移除该按钮 Tooltip。
 
 ---
 
-## 四、P2 — 文档、数据卫生、架构拆分、可访问性与清理
+## 二、当前的考虑不周（工程健壮性、契约与架构债）
 
-### 文档与注释（先写当前事实，不写过程日记）
+### P1 · 运维兜底、跨端契约与运行时健壮性
 
-- [ ] **R2-P2-01 设计文档的会话/观测/帧字段仍停在旧模型**
-  - 现状与原因：`docs/design/06-session.md` 仍写 `RegionRuntime` 有 `recent_channels/recent_activations`，通道字段仍写 `blocked/stale`、单通道一槽、60 秒过期；`09-frontend.md` 也保留旧 `blocked/stale`。源码已经是 `SessionTelemetry`（`StableState`、永久单通道 + 有限 LRU 反应池、`ChannelHaltReason`、`missing_inputs`、`last_recipe` 等）与 `SimFrame.departed_items/formations[].channels`。`06-session.md` 还有部分新模型与旧段落并存。
-  - 修复与验收：以源码协议为基准重写会话帧章节，逐字段写清永久/有界永久通道、6 条 LRU、单通道 `last_recipe` 入存档而反应池非活跃记忆仅在会话内、`halt/missing_inputs`、`departed_items`、`formation.channels`；删除旧字段/60 秒描述。对照源码和生成类型核对即可，不新增文档测试。
+- [ ] **前端异常分级兜底、持久化日志与桌面 CSP**
+  - 缺口：当前仅最外层单个 `ErrorBoundary` 且只打 `console.error`，桌面端事后取不到前端崩溃栈与上下文；重试只清 `error` 对确定性报错无效；兜底文案固定称“游戏仍在后台运行”；`desktop/tauri.conf.json` 的 `csp` 为 `null`。
+  - 验收：增加经服务端/桌面落盘的限频前端错误日志桥；按路由页、弹窗、画布分级设边界并支持重挂子树/重载；根据会话态显示准确兜底文案；配置可用 CSP 并打包验证。
 
-- [ ] **R2-P2-02 全仓统一阵列术语与真实类型/字段名**
-  - 现状与原因：`docs/design/02-data.md`、`03-planner.md`、`04-blueprint.md` 和旧 TODO 中大量出现不存在的 `FormationPhase`、`RecipeKind::Formation { phase }`、`EnvironmentMaintenance { gas }`、`projections`、`supports_luminance_projection`、`formation_phase`；源码真实名是 `FormationKind/FormationPolarity`、`RecipeKind::Formation { kind }`、`EnvironmentMaintenance { environment }`、`FormationRequirement { kind, units }`、`formations`、`supports_formations`、`formation_kind` 及新增的 `FormationMaintenance` 依赖图节点/边。文档还漏列了 planner 输出新增的 `FormationMaintenance` 节点边类型。
-  - 修复与验收：统一用源码真实标识符重写受影响的类型/字段/枚举说明，中文规则统一“阵列类型/阶数（相位）”并给一次映射；删除旧名和“投影域”残留，更新 `03-planner.md` 的 GraphNodeKind/GraphEdgeKind 清单。长期减少逐字段抄结构体，改稳定契约/不变量并链接到自动生成 schema。
+- [ ] **`StepTicks` 同步阻塞 actor、前端超时失配与无界消息队列背压**
+  - 缺口：`runtime.rs` 在 Tokio 任务里同步跑最多 1200 拍，与前端 8s ack 超时失配；命令通道与 WS 下行通道无界，慢客户端会无限堆积帧；`aic-server` 与 `desktop` 存在重复日志初始化代码。
+  - 验收：保持单所有者串行语义，将重计算移至阻塞池或分片让出；WS 下行改有界队列并明确慢客户端断开重连/合并最新帧策略；抽轻量共享 `init_logging` 模块。
 
-- [ ] **R2-P2-03 激活模型与三阶段时序文档仍描述旧倒计时/旧阶段**
-  - 现状与原因：`docs/design/05-simulation.md`、`docs/game/07-production.md`、`08-tick.md`、`10-saved-state.md` 与 `aic-sim/src/world.rs` 的注释中仍有“最多 5 个待结算通道/激活倒计时归零续期/10s 周期与待结算数”等旧实现描述；当前源码是单槽能量 `activation_energy` 漏桶（`ACTIVATION_SLACK=2`、能量每拍按档位漏速扣减、续期可累计多件至上限 100，存档存 `activation_energy`/`last_recipe`）。同时 `settle_formation` 在 Phase C、`settle_post_transfer_devices` 补结算的阶段说明在文档/代码注释也不一致。
-  - 修复与验收：游戏文档只保留玩家可观察规则（6–30/min、上游供应决定实际消耗、10s 阵列转化），设计文档写清当前能量模型、漏速档位/上限/存档字段与三阶段顺序；删除不存在的“5 个待结算通道”等描述。与 R2-P1-07 完成后的最终阶段定义一起同步，不新增关键字测试。
+- [ ] **桌面 sidecar 端口绑定竞态（TOCTOU）与异常退出跨平台回收**
+  - 缺口：`desktop/src/main.rs` 先绑后放探测端口且仅凭 TCP 可连接判就绪，可能误连其他进程；Windows/Linux 异常退出缺少孤儿 sidecar 回收加固。
+  - 验收：`aic-server` 支持 `--port 0` 自绑定并经受控通道上报真实监听地址与校验令牌，删除先绑后放；补齐 Windows Job Object / Linux 父进程退出回收并手工验证。
 
-- [ ] **R2-P2-04 速率/流量口径文档前后矛盾，TODO 自身也需保持单一事实**
-  - 现状与原因：`docs/game/05-logistics.md` 先写实际流量/激活速度按最近 10s、6/min 颗粒度显示，紧接着又写管道实际流量与历史统计“本轮搁置”；旧 TODO 既把 RateWindow 当已完成又写管道实际流量未接。源码实际只把设备 `activation_speed_per_min` 投影给前端（20 拍窗+Median-3）；`node_rate_per_min` 无调用、协议无流量字段，传送带/管道实时流量和历史曲线、60m/24h/7d 展示都未接入。文档还把“60m 历史”误写成“60s 平均”。
-  - 修复与验收：分成三句写清：静态容量（数据表）；当前仅激活速度使用 10s RateWindow+Median-3 且 6/min 步进；节点速率/传送带/管道实时流量及历史曲线尚未投影/展示，未来若接入仍用 10s 规则（历史长周期另算，不能混用）。删除“60s 平均”，让 TODO 只保留未完成项，不再出现“已完成”与“暂不接入”同时存在。
+- [ ] **厘清 `net_warehouse_per_min` 指标口径（待对齐命名与公式）**
+  - 缺口：`aic-sim/src/metrics.rs` 中 `warehouse_in - warehouse_out + mined + rebuilding` 把未入仓的重建交付混进仓库净流，无法与 `stock_delta` 对账。
+  - 验收：与作者确认拆分为“真实总仓净变化（可对账 `stock_delta`）”和“净交付/净产出”两个口径，或改名写清公式，并同步 CLI、前端与现有断言。
 
-- [ ] **R2-P2-05 `docs/design/08-server.md` 的 WebSocket 章节仍是旧架构且与 06 文档矛盾**
-  - 现状与原因：`08-server.md` 仍描述 `register_ws_connection()` 连接代次、`Broadcast` 滞后、每连接独立 `ViewSubscription`/检查点、`resync_after_lag`；当前源码没有这些符号，只有一个 `GameActor` 持有 `view/connection`，连接负责收发字节并转发消息，新连接接管旧连接收 `4001 (superseded)`。`06-session.md` 的新旧段落也需一起统一。另 `08-server.md` 与 `10-visual-and-canvas.md` 各有失效锚点 `#四实时阵列与协议`（实际标题已变为“四、实时帧与协议”）。
-  - 修复与验收：重写 08 第三节为单所有者/单当前连接/旧连接被 kick/没有事件广播与重同步检查点/连接只转发；权威协议说明保留在 `06-session.md`，08 只写 HTTP/传输职责并正确链接。修复两个失效锚点并人工核对链接即可，不新增常驻链接检查。
+- [ ] **Rust→TS 协议类型自动生成与跨端模型收口**
+  - 缺口：`web/src/domain/model/{catalog,game,plan}.ts` 纯手工镜像且存在字段缺漏（如规划请求高级选项）与 `as unknown as` 断言；规划器环境/阵列缺口仅拼在中文 `warnings` 中无结构化字段；`WarehouseBusSpec` 是少数 PascalCase JSON 枚举迫使前端特判。
+  - 验收：在 `PlanResult` 暴露结构化环境/阵列缺口；统一 `WarehouseBusSpec` 为 `snake_case`；引入 `ts-rs` 等自动生成协议/报告类型并纳入 `just check`，移除 `as unknown as` 断言。
 
-- [ ] **R2-P2-06 游戏规则漏项、用户说明与已知缺陷不一致**
-  - 现状与原因：`docs/game/00-overview.md` 只写供电桩覆盖 12×12，实际 `aic-data/src/buildings/power.rs` 中 `RelayTower/RelayTowerXiranite` 为 12×12，`RelayPole/RelayPoleXiranite` 为 7×7，均为 `Intersects`（`06-power.md` 也未列全）。旧“环境实时帧闪烁”“阵列转化重影”的原因猜测也与现状不符（环境标志并不去抖；阵列旧 `spawnDepartingItems` 已删除，现用显式 `departed_items`，测试断言原地转化不发离队事件）。8 类功能件现已接入设备详情，但游戏文档仍应写清“功能件走 `DeviceRuntimeDetail`、连续路径显示在途件数/容量”，不能笼统承诺所有对象同一种运行态。
-  - 修复与验收：补全供电覆盖表与“相交即覆盖”说明；在总览/游戏文档按实际实现区分 8 类功能件设备详情与连续路径占用统计；三条用户已知故障统一写成症状/复现/当前结论/待确认点，不写未证实的旧根因。同步 `00-overview` 与 `09-frontend` 的“当前实现边界”。
+- [ ] **前端管道层归属统一改按 `HeightRange` 判定**
+  - 缺口：`web/src/domain/layout/geometry.ts` 与图层绘制仍按 `role.logistics.channel === 'pipe'` 特判管道层，当前仅因 3–3 高度恰巧只有两个 `pipe_*` 建筑而巧合一致。
+  - 验收：占位归属与绘制分层统一由建筑 `height_range` 相对管道高度推导，仅路径本体按通道区分；保留 1 条分层对照测试。
 
-- [ ] **R2-P2-07 自动存档等重复事实源过多，逐字段抄结构体造成漂移成本**
-  - 现状与原因：600 秒/暂停也计时/自动保存最多 10 份/保存失败行为至少重复在 `docs/README.md`、`01-architecture.md`、`06-session.md`、`07-saves.md`、`00-overview.md`、`10-saved-state.md` 六处，改一个值需要全改，新增观测层时已经漏同步；大量设计文档逐字段复述 Rust serde 结构体（`02-data.md`、`05-simulation.md`、`06-session.md`、`07-saves.md` 等），类型一改就过期（`FormationPhase` 即实例）。
-  - 修复与验收：自动存档完整规则只留 `07-saves.md` 为主源，其余只写玩家可见结果并链接，常量以代码为准即可；设计文档只保留稳定接口契约、不变量与流程，字段清单改为引用生成 schema 或明确“实现快照，以代码为准”，并缩到少量核心契约，减少维护面积；不新增常量测试。
+- [ ] **实时传输心跳看门狗、存档改名推送与连接/接管契约对齐**
+  - 缺口：协议定义了 `ping/pong` 但前端从未发心跳，半开连接会长期显示 `connected`；活跃存档改名不广播给当前 WS 连接，依赖前端本地补丁；代码与文档在 `connected/open`、`4001/superseded` 与 `supports_formations` 命名上未统一。
+  - 验收：定时发送应用层 `ping` 并对无响应超时主动重连（带随机抖动）；活跃存档改名推送权威事件或刷新快照并删前端本地补丁；统一连接状态与接管契约并保留 1 条心跳超时重连测试。
 
-- [ ] **R2-P2-08 子目录 README 与设计文档的安装/构建/零分配说明有误**
-  - 现状与原因：`web/README.md` 与 `desktop/README.md` 写 `just setup` 会安装依赖并下载/补齐字体；实际 `justfile` 的 `setup: install`，字体是独立可选 `just fonts`，不下载也能构建运行（根 README 已正确）。`aic-data/README.md` 宣称 `CATALOG` 是“零分配查询接口”，实际字符串查询 `to_lowercase()` 分配、`search_*`/`recipes_producing/default_recipes_for` 返回 `Vec`；`recipes/mod.rs` 注释写“24 份配方表”，实际 `machines/mod.rs` 的 `RECIPE_GROUPS` 有 27 个分组（含 arrays）。`02-data.md` 把 catalog 自动同步说成前端 dev/build 自动具备，实际只有 `just` 包装任务。
-  - 修复与验收：README 改“setup=install-web+install-desktop；字体可选另跑 just fonts”；`aic-data/README` 限定零分配仅针对按枚举 ID 的 O(1) 查询并准确说明 Vec/字符串分配；模块注释不写死 24/27，或与实际 `RECIPE_GROUPS.len()` 保持一致。`02-data` 与 R2-P1-40 保持一致，不新增测试。
+- [ ] **存档接口边界、裁剪失败可观测性与历史不变量校验**
+  - 缺口：`CreateSaveParams` 混杂目录路径与流程开关并静默接受 `load=false, paused=true`；`prune_auto_snapshots` 吞掉删除失败无日志；`history.rs` 对篡改的容量/计数/相位用 `% 120` 静默修正；直接运行 `pnpm dev/build` 不触发/提示 `catalog` 同步。
+  - 验收：拆分或校验 `CreateSaveParams` 非法组合；裁剪失败逐条 `warn!` 并暴露部分失败语义；历史快照解码严格校验结构不变量；给直接 `pnpm` 入口补齐目录同步检查或清晰提示。
 
-- [ ] **R2-P2-09 清理源码陈旧注释与不存在概念**
-  - 现状与原因：`aic-game/src/history.rs` 文件头/注释仍称保存到独立 `history/<region>.json`，实际已入统一快照；`saves/model.rs` 仍写每个时间点目录/目录名；`session/protocol.rs` 注释称 `layout_rev` “每次布局变动递增”，实际当前恒为 1（应为未来布局变更预留并解释）；`gameStore.ts`/`GamePage.tsx` 文件头仍提不存在的“权威保存版本”；`domain/production/recipes.ts` 的 `recipePrimaryOutput` 注释称无显式主产物时回退唯一产物，实现只是 `.find(output.primary)`；`engine/sprites/index.ts` 的“53 座+8 件+2 通道=63/63 覆盖”与实际 70 建筑/60 套矢量/10 虚拟/物流定义不符；`engine/layers/zoneLayer.ts`、`domain/view/palette.ts` 仍用“投影/明晦投影/明晦阵列”旧术语。
-  - 修复与验收：逐处改写成当前代码行为与真实数据计数（或删除容易失真的具体数字），术语统一为“阵列区/阵列类型/阶数/激活”，不把阵列叫环境或投影域；在相关模块拆分（P2-22..28）时一并清理同一文件内过时注释即可，不为此改测试。
+### P2 · 可访问性与状态体验
 
-- [ ] **R2-P2-10 全仓文字去掉过程辩解、黑话与过度钉死**
-- 现状与原因：代码与文档中仍残留“根治/双胞胎/止血/跑车/铁律/永远不要/绝不会”“本轮搁置/不再叠阴影/不会调用/只写数字不写文字/原…移到这里”以及 `aic-data/src/tests.rs` 的“本轮裁定/与轮次一致”、`priorities.rs` 的“枢纽 A 锁定/彻底断环/毕业方案”等表述，把阶段性讨论写成永久规则或口号；与 `AGENTS.md`“文档写当前做法+理由、可演进、少堆权威禁令”相冲突。
-  - 修复与验收：改成中性现在时描述：当前做什么、为什么、边界与验证方式；阶段性取舍用“当前/默认/建议”，真实物理/安全不变量才用“必须/禁止/不得”；把迁移历史/过去问题留给提交或评审归档，不写进玩家文档与代码注释；同步清理本轮合入后 TODO 的旧措辞，并在文档审查时做关键词巡检。
+- [ ] **可访问性补齐：对比度 AA、Tabs ARIA 与表单/通知/颜色语义**
+  - 缺口：多处 placeholder 与红色错误条对比度低于 WCAG AA 4.5:1；`PlanPage`/`GalleryPage` 的 Radix Tabs 缺少 `Tabs.Content`，`GameDeviceSidebar` 手写半套 ARIA；动态通知缺少 `role=status/alert`，多处搜索/命名输入缺 `aria-label`，损坏状态仅靠红点颜色。
+  - 验收：调深 placeholder 与 destructive 文本色达 4.5:1；补齐完整 `Tabs.Content` 或复用 `ui/Tabs`；为通知、输入、损坏态补齐语义角色、标签与文本/图标。
 
-- [ ] **R2-P2-11 统一页面加载/错误/等待文案与语言层级**
-  - 现状与原因：`App.tsx` 懒加载 `LOADING...`、`PlanPage` `SOLVING...`、蓝图预览空数据“暂无可用地区蓝图”等仅英文或答非所问；重要等待态没有 `role=status`，而界面其他部分中文为主，英文装饰点缀零散不统一。`GameBottomHud.tsx` 头注释声称“只保留物体旋转 R”，`Shell` 并无 R 键处理，文档也明确旋转快捷键尚未实现，注释描述未来而非现状。
-  - 修复与验收：加载态改成带对象的中文（如“正在加载配方分析…”）并加状态语义；装饰性英文只保留少数品牌/编码标签，信息性文案中文优先；错误提示不暴露未经翻译的内部术语或隐藏原因；修 `GameBottomHud` 注释，统一页面空态/错误态/等待态组件或文案规范；人工检查即可，不新增文案快照。
+- [ ] **统一等待/加载/规划求解中状态反馈与中文文案层级**
+  - 缺口：`App.tsx` 的 `LOADING...`、`PlanPage` 的 `SOLVING...` 等纯英文加载态与其余中文界面割裂；规划重新求解时仅给旧结果加 `opacity-60`，未标注“更新中/旧结果”且未防止叠加请求。
+  - 验收：加载/求解态改带对象的中文提示并设 `role=status` / `aria-busy`，明确旧结果状态并避免连续请求覆盖（`usePlanSolve` 保留 1 条旧响应不覆盖测试）。
 
-- [ ] **R2-P2-12 对齐规划/蓝图/CLI 文档与实现细枝，避免读者按文档写错代码**
-  - 现状与原因：`03-planner.md` 称建筑上限为 0 的配方在剪枝阶段不可用，但 `prune_allowed_atomic` 普通配方过滤不看上限，只有环境/阵列发射器可用性看上限；文档称“被需物品无候选且非外部/副产返回 NoAvailableRecipe”，实现只检查顶层目标/生产目标，上游缺口进入 `unmet_demands`；文档称 `CycleNotConverged` 带环路路径，外层不收敛实际返回固定无路径文案；资源上限实际只做占比/告警不参与截断。`04-blueprint.md` 说 `bounds()` 只由建筑/路径/暗管端点计算，实际还含 `requirements.core`；说 rotate_cw 后 requirements 原样保留，实际改写 core pos/rot；核心 kind 实际还须匹配主/副基地的 `intended`。`12-cli.md` 宣称通配符支持 `[]` 字符类，实际只实现 `*`、`?`。
-  - 修复与验收：与作者确认最终契约后同步文档或实现：写清哪些约束参与剪枝/截断、哪些只报告；NoAvailableRecipe 的精确检查范围；外层不收敛文案与实际负载；资源上限只作报告不回写需求。蓝图文档注明包围盒/旋转/核心类型规则（或随 P0-09 把布局与核心解耦后改文档）。CLI 要么实现字符类，要么删承诺；`scenario.rs` 加载目录要区分“目录无 JSON/无匹配地区/某文件解析失败/无权限”，错误带文件路径，避免无关损坏 JSON 阻断当前地区加载却被误报 `EmptyDirectory`；不为此新增测试。
+### P2 · 架构拆分、测试确定性与文档债（按需顺手还，编辑期前置优先）
 
-### 数据与测试卫生
+- [ ] **编辑期前置地基：引入稳定 `EntityId`、拆分 `runtime.rs` 并建立 `editor/`**
+  - 范围：为建筑/路径/节点建立跨编辑、恢复、检视、观测统一的 `EntityId`；将约 1500 行的 `aic-game/src/runtime.rs` 按门面/命令/存档/会话拆分，并建立 `editor/`（`EditTransaction` / `UndoStack` / 热改与拓扑重编两档）。
 
-- [ ] **R2-P2-13 统一 `WarehouseBusSpec` 的 JSON 命名，去掉前端 PascalCase 特判**
-  - 现状与原因：`aic-data/src/regions/schema.rs` 的 `WarehouseBusSpec` 是少数无 `#[serde(rename_all="snake_case")]` 的枚举，生成 `regions.json` 为 `{"FixedPerimeter":{"edges":[...]}}`/`"BuildableComponents"`，其他枚举（BuildingMode/BuildingRole/WarehouseRole/PowerProfile/RecipeKind）都 snake_case；前端 `domain/model/catalog.ts`、`gridLayer.ts`、`blueprintStore.ts` 被迫以 `'FixedPerimeter' in bus`、`'BuildableComponents'` 特判。
-  - 修复与验收：给枚举统一 `snake_case`（或改为带 `kind` 标签对象），重新生成 JSON 并同步 TS 类型、图层/store/现有测试；以生成物和类型检查作为验收，不新增命名检查测试。
+- [ ] **前端核心模块拆分与画布资源生命周期加固**
+  - 范围：拆 `gameStore.ts` 为 `gameSessionStore` / `savesStore` / `viewportStore`；拆 `GameDeviceRuntimePanel.tsx` 并与蓝图详情共享骨架；加固 `TopDownViewport.tsx`（去掉 `host.innerHTML`、init 失败与卸载完整销毁含 `simItemsLayer`、抽出 controller）；拆分 `simItemsLayer.ts`（独立状态灯、避免 2Hz 全量重画 Graphics、统一单次图标解码与流体配色数据源）；收口 `SavesPage`/`BlueprintLibraryPage`、返回来源 `location.state` 及目录反向 import（清理下层反向依赖 `app/` 与跨页直接 import）。
 
-- [ ] **R2-P2-14 消除阵列配方中 `FormationKind` 双份权威**
-  - 现状与原因：`FormationRequirement` 与 `RecipeKind::Formation { kind }` 各存一份 `FormationKind`（`formation_rule` 的数组下标硬编码已消除）。
-  - 修复与验收：去掉重复字段（由单一来源推导）或在现有数据校验里保留同一配方 `kind` 一致的检查，不写按条数遍历的测试。
+- [ ] **后端大文件拆分、模块解耦与重复规则收口**
+  - 范围：按职责拆分 `aic-planner/src/graph.rs`、`aic-sim/src/save/restore.rs`、`aic-sim/src/factory/validate.rs`；收口校验/构造/搬运/恢复四处的设备接收与容量规则；抽离环境与阵列发射器公共选型流程（保留领域类型独立）；消除 `aic-sim` 内部 `world ↔ tick/save`、`compiler ↔ factory` 双向引用，拆 `history/schema` 与 `history/tracker`，收拢阵列静态容量计算 API 与 CLI 重复数值格式化，消除 `FormationKind` 双份字段及 `aic-sim` dev-dependency 反向依赖 `aic-blueprint`。
 
-- [ ] **R2-P2-15 清洗假/脆弱断言、夸大测试名与过拟合数据快照**
-  - 现状与原因：`RecipeBuildings::is_empty()` 恒为 false 让 `assert!(!r.buildings.is_empty())` 永远通过；`catalog_devices.rs` 的 `compiled_modes==40`、`aic-server` 内置蓝图数 7/3 等把目录数量写死，新增合法数据即假失败；`save_to_file_uses_atomic_replace...` 只在不存在的新路径保存一次，从未覆盖已有文件、目标只读或 rename 失败；`every_candidate_recipe_settles_its_products` 只遍历 Machine/Reactor/Thermal 且只取 `outputs.first()`，名称夸大覆盖范围；`formation_emitters_are_counted_per_phase` 实际只检查数据能力表；多处测试以中文文案子串为契约；`tests.rs` 用表下标 `[0]/[1]` 锁定发射器顺序。
-  - 修复与验收：只清理明显无价值的现有测试：删除恒真断言、写死当前目录数量的快照、只断言中文文案的脆弱用例，以及名称大于实际断言的测试；`as unknown` 能换成具体类型就换。原子保存等关键行为若现有测试名不副实，补充一个最小失败场景即可；不扩展成所有 outcome 和分支的组合测试，也不为每条数据调优增加测试。
+- [ ] **测试确定性与去脆弱化**
+  - 范围：消除 `aic-game/tests/runtime.rs` 真实 `sleep` 排序与轮询，给 `aic-server` 原始 WS 测试加超时，测试临时目录改用 `tempfile::TempDir` RAII；清理恒真断言、硬编码目录数量/真实配方 ID 的脆弱测试与重复 `FakeSocket`；补齐 3 种 `FullWarehousePolicy` / 反应池清槽临界边界与核心静态数据不变量测试；评估常规测试与慢毕业仿真的分层执行。
 
-- [ ] **R2-P2-16 补齐数据不变量与负向断言**
-  - 现状与原因：现有 `aic-data` 19 条测试覆盖 ID 唯一、版本排序、端口/模式等，但还缺：地区 `resource_limits` 必须引用自然资源、有限非负、无重复；`warehouse_cap_per_item > 0`；`building_limits` 的 kind 合法且限额为正、无重复；每条 `EnvironmentMaintenance/FormationMaintenance` 配方与每个 `EnvironmentEmitter/FormationEmitter` 建筑双向登记；每个能力域 `preferred` 恰好一个；阵列规则 `rule.kind` 与配方声明一致；组合配方成员、`primary_output` 确由成员产生并标 primary、台数为正且对应净增产；端口坐标必须位于指定方向外边缘；同模式不得重复逻辑端点（Reactor 共享 `solid` 槽是显式例外）。
-  - 修复与验收：只保留最值得自动发现的数据错配：ID/引用存在且唯一、正数限额、环境/阵列配方与发射器双向登记、首选唯一。端口坐标、槽位组合等交给校验器或现有数据测试一并覆盖，不把全部数据规则写成测试；注释描述与实际测试分开。
+- [ ] **全仓文档与陈旧注释收口**
+  - 范围：按当前代码统一 `docs/design/{02-data,03-planner,04-blueprint,05-simulation,06-session,08-server,09-frontend,12-cli}.md` 与 `docs/game/{00-overview,05-logistics}.md`、子目录 README（修复旧帧字段/旧 WS 架构/旧激活倒计时描述/失效锚点/安装与零分配说明），收敛自动存档等重复事实源；清理源码中残留的旧术语（“投影域”“双层空间碰撞”“权威保存版本”等）与过程式口号措辞。
 
-- [ ] **R2-P2-18 修正存档版本错误文案与实际接受范围**
-  - 现状与原因：`aic-sim/src/error.rs` 的 `UnsupportedSaveVersion` 文案写“当前仅支持版本 1..={supported}”，但 `from_json_str` 要求 `save.version == SAVE_FORMAT_VERSION`（当前只接受精确版本 2），旧版本 1 实际会拒绝，用户会误判兼容性；测试只测了 999 未测 1。
-  - 修复与验收：文案改为“仅支持版本 {supported}”；核对版本 1/2/999 的实际结果即可，不保留精确消息测试。
+---
 
-- [ ] **R2-P2-19 清理“双层空间碰撞”旧命名，并显式处理调度表平局**
-  - 现状与原因：`aic-sim` 的 `factory/mod.rs`、`lib.rs`、`README.md` 仍把静态校验称“双层空间碰撞/双层网格校验”，实际已统一 `HeightRange::overlaps` 的同一格占位表；`BaseGrid` 的 ground/pipe 双表只是终端展示投影。另 `compiler/schedule.rs` 对相同 `placement_order` 的稳定排序依赖节点/设备插入顺序，隐含基地/实例次序。
-  - 修复与验收：文档/注释统一为“按建筑 `HeightRange` 的同格占位碰撞”，明确 `BaseGrid` 只是视图投影不再作为校验依据；调度 key 若修改，就显式加入基地/节点序号决胜，以代码审查确认不再依赖插入顺序，不新增顺序测试。
+## 三、游戏内容与产品路线（未开发功能）
 
-- [ ] **R2-P2-20 前端脆弱、过浅与重复测试治理**
-  - 现状与原因：详见 R2-P1-39。具体包括 `itemTree.test.ts` 硬编码约 20 个真实配方/物品 ID 并依赖真实目录（换推荐配方就失败，却没有先证明测试的是祖先环）；`planStore.test.ts` 只对导出预设字面量自证 reset，且 add/select 等中段操作没有断言生效；`formations.test.ts` 断言占位中文名“4阶阵列”；`blueprintViewStore.test` 与 `layers.test` 有重复联动；`canvasPresentation.test.ts` 只有一个有效红色像素无法验证 alpha 加权，并用 `as unknown as` 残缺布局绕过类型检查；`gameStore.test.ts` 四份复制 `FakeSocket` 且不驱动 `onmessage`，没有覆盖正常重连/退避/ack 超时；`simMotion.test.ts` 覆盖强但缺少 radius 0/负值、其他三向转弯、`sampleDepartingCellPose`/空 departed/clear 幂等边界。
-  - 修复与验收：只做删减和去脆弱化：删除重复联动用例与假断言，去掉硬编码真实目录/中文名的过拟合写法；`itemTree` 的算法测试改为固定的小型测试数据，真实目录只保留一个简单的加载检查；`planStore` 等浅测试保留一条主行为即可，不逐个方法补充；颜色等测试如果修改，就把断言改得能证明目标，否则删除；新增或改写的测试必须先能暴露对应实现缺陷。
+### 主线 · 实时操控与建造编辑
 
-- [ ] **R2-P2-35 Rust 断言/测试组织规范与分层**
-  - 现状与原因：粗略扫描约 873 个断言宏中 458 个无自定义失败说明；`aic-data/tests.rs` 已有较多中文说明但很多循环/数值边界/状态断言仍只是裸 `assert_eq!`，失败只知道数字不知道具体 recipe/phase/设备。`sim_integration.rs`/`mechanics.rs`/`planner_integration.rs`/`blueprint_model.rs` 是数百到两千行大文件，重复夹具/请求 builder 多，测试名宣称范围常大于实际断言；`sim_integration` 8 条长仿真约 16.7s，而 restore/validate 边界很少。
-  - 修复与验收：改到哪里就清理哪里：关键失败断言补充足以定位的中文上下文，优先使用结构化断言，删除恒真或重复的断言；不为“统一风格”全仓改写或拆分文件。新增测试库只进 `[dev-dependencies]`。
+- [ ] **Phase 2（后半）· 设备运行态实时控制**
+  - 内容：接入启停开关、切换运行模式、选品/出货配置、限流与定量通行、阵列相位配置、手动从共享总仓塞料/取料；通过 `EditTransaction`/热改路径替换当前只读假控件。
 
-### 架构拆分与复用（小步拆分，以现有测试与人工验收护航）
+- [ ] **Phase 3 · 单件建造、物流拖拽铺设与协议核心保护**
+  - 内容：底部横向设备与物流快捷栏；放置模式（`R` 旋转、幽灵预览、连续放置）；传送带/管道正交拖拽铺设（`R` 切换弯折方向）、自动分流/汇流/跨桥与基础撤销/重做；协议核心仅允许移动与旋转、不可删除，每座基地始终恰好保留一台。
 
-- [ ] **R2-P2-22 `aic-planner/src/graph.rs` 约 1400 行，依赖图/共享分析/多树展开/文案高度耦合**
-  - 现状与原因：同一文件含原子依赖图构建、Kahn 拓扑、多树入口、递归展开、共享节点分析、环路倍率与展示文案；展开函数约 300 行，靠 `prefix_label/is_hoisted_root` 布尔参数与可变 `expanded_items` 控制折叠/共享/多来源，多个提前返回分支，难以单独验证。
-  - 修复与验收：拆 `graph/dependency.rs`、`tree/analysis.rs`、`tree/expand.rs`（或等价模块），用显式枚举替代布尔开关，公开最少必要结果；以现有规划集成测试输出等价为验收，不为拆分另外编写分支测试。
+- [ ] **Phase 5 · 批量选择与游戏内蓝图联动**
+  - 内容：`X` 划选进入批量选择态，长按已选组整体移动、`R` 旋转、`C/V` 复制粘贴、`D` 删除（保护协议核心）；支持游戏内框选生成用户蓝图与放置已有蓝图，蓝图保持局部坐标、刚体变换放在编辑层。
 
-- [ ] **R2-P2-23 `aic-planner`: 环境与阵列发射器共享流程但保留语义类型分离，消除对称重复与重复选型**
-  - 现状与原因：`environment.rs` 与 `report.rs`/`graph.rs` 多处重复“维持配方→首选的可用发射建筑/实际发射器”“所需/分配/缺口”选型与账单逻辑；`EnvironmentAllocation/FormationAllocation` 对称。注意最新架构方向明确“环境≠阵列、不共用通用领域类型”，不能再按旧 REVIEW 把两者混成一套 `Projection` 类型。
-  - 修复与验收：保持 `EnvironmentKind` 与 `FormationKind`/阵列独立语义，只抽共享的通用流程函数/数据结构（可用性查询→候选排序→需求汇总→上限扣减→维持配方执行建筑解析），让 `report/graph` 复用已解析结果；检查未来同一建筑既生产又作发射器时生产与附加上限是否共享预算即可。以现有环境/阵列规划测试保持通过为准，不新增对称测试。
+### 次线 · 视觉表现与远期玩法
 
-- [ ] **R2-P2-24 `aic-sim`: 拆 `restore.rs`/`validate.rs` 巨型函数与重复设备规则**
-  - 现状与原因：`save/restore.rs` 约 1045 行，`restore_single_device` 约 300 行混合清空/行为分支/容量裁剪/环境激活校验/游标冷却/中文告警拼装；`factory/validate.rs` 约 969 行，`factory_validate` 约 250 行、`validate_building_config` 约 275 行混合字段/总线/空间/电容/上限。设备接收白名单、容量、槽位规则在 `world.rs`（预装）、`tick/transfer.rs`（送达）、`restore.rs`、`compiler/devices.rs`（校验）四处各写一套，已导致 R2-P0-05 等不一致。
-  - 修复与验收：先完成 R2-P0-05/06、P1-04/05/06/08 中保留的行为回归，再抽按 `DeviceBehavior` 的小规则函数/策略（可接收原因、槽位约束、可写入量），让校验/构造/搬运/恢复共用；拆分长函数为设备行为/配置/总线/空间/告警 helper；避免为了去重引入过度泛型 trait 而牺牲可读性，不为拆分另外增加测试。
+- [ ] **Phase 6 · 表现与画质补完**
+  - 内容：设备状态微动效；补全 2D 俯视建筑核心机芯矢量并提升产物角标清晰度。
 
-- [ ] **R2-P2-25 `aic-game/src/runtime.rs` 约 1492 行，仍同时承担句柄/命令/会话/连接/计时**
-  - 现状与原因：`runtime.rs` 仍包含 `GameRuntime` 门面、十余个 `Command` 及处理分支、`ActiveSession`/`RegionRuntime`/`Connection`/WS 连接、自动存档计时、帧投影入口等；旧 REVIEW 的“500 行先拆再写编辑命令”判断仍成立，后续编辑期继续加命令会失控。
-  - 修复与验收：拆为 `runtime/{mod,actor/commands,saves,session}`（或等价），保留单所有者命令队列语义；以现有 runtime 测试和对应修复条目的验收为准逐块迁移，保持外部 API 稳定。与 `desktop`/server 事务收尾公共函数协调，避免一次性整体重写。
-
-- [ ] **R2-P2-26 抽取无框架耦合的 `init_logging` 共用模块，并处理无界消息队列**
-  - 现状与原因：`aic-server/src/main.rs` 与 `desktop/src/main.rs` 各约 50 行重复日志初始化（ANSI、file appender、EnvFilter 回退细节），修轮转/过滤器容易漏一端；但 `desktop` 依赖 `aic-server` 会引入 Tauri/服务器依赖链，所以应抽轻量共享模块而非直接复用 server crate。命令通道与 WS 下行通道当前无界，慢/挂起客户端会让 `send_message` 无法感知消费端速度而无限堆积帧。
-  - 修复与验收：抽共享轻量日志初始化/格式化配置（保留两端默认过滤差异），启动后检查一次文件与终端输出即可；实时帧通道设有界队列，定义慢客户端断开→客户端重连重同步（或合并最新帧）策略，命令队列限制突发；如果队列改动容易接入现有测试，只保留一条背压回归用例。
-
-- [ ] **R2-P2-27 拆 `GameDeviceRuntimePanel.tsx` 并共享实体/设备详情骨架，消除多套模板漂移**
-  - 现状与原因：前端 `GameDeviceRuntimePanel.tsx` 约 996 行，混合角色判定、槽位计数、可启停判断、配置字段推导、物品候选生成、只读开关/下拉/分段按钮、rAF 通道进度、缓存/环境 UI；`GameFormationPanel` 反向 import 其中的 `ChannelProgressRow`，二者应是并列视图而非页面大文件依赖。蓝图 `FormationDetail` 与游戏阵列详情、`ItemView/ChainView/AssetDetailDrawer`、`RecipeView/RecipeDetailBody` 各自复制头部/规格/字段，已出现图鉴物品/合成树缺燃料信息，实体配方缺功率/维持作用等漂移。
-  - 修复与验收：把静态配置推导/角色判定移入 `domain/view/deviceConfig.ts` 等纯模块；将 `ChannelProgressRow`、`BufferSection`、`EnvironmentStatusRow`、配置控件行拆共享组件/模块，游戏设备/阵列与蓝图详情共用骨架只注入实时字段或静态态；统一物品/配方头与规格派生。以类型检查和游戏与蓝图两个入口的人工对照验收，不为拆分补充组件测试。
-
-- [ ] **R2-P2-28 大页面与返回来源收口**
-  - 现状与原因：`SavesPage.tsx`、`BlueprintLibraryPage.tsx` 等页面仍偏大，部分子组件/命名不统一（`AssetDetailDrawer` vs 其他命名）；四张规划分析表各写列定义/样式；页面返回来源依赖全局 `entryOrigin`（`usePageBack`）而非 React Router `location.state`，文档已承认此处是待收口债务；`GamePage`/`Settings` 等状态与展示耦合继续膨胀。
-  - 修复与验收：按页面功能拆子组件/钩子，统一抽屉命名；分析表列定义收拢到 `Column[]` 配置与共享样式；返回来源改为 `location.state`（或明确保留的方案），用现有 routes/返回测试或人工走直接 URL、主菜单、游戏返回核对，同步 `docs/design/09-frontend.md`；不新增页面拆分测试。
-
-- [ ] **R2-P2-36 Web 目录分层被反向 import 穿透，共享组件归属错位**
-  - 现状与原因：解析全部本地 import 后文件级没有环，但目录级 `app ↔ pages/store/features` 连成大环，文档写的 `app → pages → features → ui` 与 `engine → domain` 并不成立。`store/overlayStore.ts`、`pages/*` 与 `features/entity/*` 反向导入 `app/routes.ts` 或 `app/usePageBack.ts`；`features/chain/ItemTreeView.tsx` 与 `pages/blueprint`、`pages/menu` 导入 `pages/gallery/AssetImage.tsx`；`pages/game/GameDeviceSidebar.tsx` 直接导入 `pages/blueprint/inspector/BuildingDetail.tsx`、`PathDetail.tsx`；`engine/TopDownViewport.tsx` 直接读 `store/displayPrefsStore`，`engine/layers/simItemsLayer.ts` 直接读 `store/simBuffer`；报表、规划、设置等页面也绕过 store 直接调用 `services/http/*`。这些不是运行时报错，但每次改路由、图鉴或引擎都会被无关页面牵连，新增功能容易继续反向引用。
-  - 修复与验收：把路由路径常量/路由键等纯导航工具移出 `app/` 到共享底层（如 `web/src/routes.ts`），`usePageBack` 移到 `features/navigation/`；把 `AssetImage` 与蓝图检视的 `BuildingDetail/PathDetail` 等跨页面组件上移到 `features/`，图鉴/菜单/游戏页面只引用共享模块；`TopDownViewport` 的 `renderFps` 改由调用页传入，实时帧缓冲通过显式端口注入或明确记录为引擎例外；统一“页面局部请求可否直接调 service”的口径并同步 `docs/design/09-frontend.md`。以 import 图脚本确认下层不再依赖 `app/`、feature 不再依赖 `pages/`，并用现有 `pnpm typecheck && pnpm lint && pnpm test && pnpm build` 与浏览器走查路由/报表/蓝图/游戏画布验收；不为搬迁增加快照测试。
-
-- [ ] **R2-P2-37 Rust 模块边界仍靠双向引用和重新推导维持**
-  - 现状与原因：`aic-sim` 顶层模块存在 `world ↔ save`、`world ↔ tick`、`compiler ↔ factory` 双向依赖（`world.rs` 调 `tick::tick_step` 并读 `save::restore`，save/tick 又依赖 world 类型；`factory/validate.rs` 调用 `compiler::devices`），分层只是文件命名；`aic-game/src/production.rs` 直接读 `world.compiled().formations` 与 `belt_cells` 重算仿真规则（本轮已改成静态容量，但容量语义仍散在报表层）；`history.rs` 同时放可序列化的 `RegionHistory` 与依赖 `SimWorld` 的 `HistoryTracker`，`saves` 直接引用整个模块；`aic-sim` 的 dev-dependency 依赖上层 `aic-blueprint`，而 `aic-blueprint` 正常依赖 `aic-sim`。use 分组总体一致，仅 `crates/aic-data/src/common.rs` 把 `serde` 放在 `std` 前，`aic-planner/src/report.rs` 的 `pub use` 插在内部 `use` 组中。
-  - 修复与验收：分两步小改：先在 `aic-sim` 暴露只依赖编译拓扑/规则的阵列静态容量 API（报表不再理解 `belt_cells` 与概率公式），把 `history` 拆成 `history/schema`（持久化模型、版本、容量常量）和 `history/tracker`（采样器），让 `saves` 只依赖 schema；再把 `SimWorld` 的推进/存读实现收拢到对应模块或抽出共享状态模型，消除 `world ↔ tick/save` 双向引用，并把 `aic-sim` 测试夹具从 `aic-blueprint` 移回本 crate。顺手统一 `common.rs`/`report.rs` 的 use 分组，不新增全局 import linter。以模块 import 图为有向无环、现有 `cargo test --workspace`、严格 Clippy 与 `just check` 全部通过验收；不为纯搬迁新增测试。
-
-### 前端交互、可访问性与传输健康
-
-- [ ] **R2-P2-29 图层按钮的 Tooltip 与 Popover 共用触发器存在组合风险**
-  - 现状与原因：`LayerVisibilityPopover` 把 TooltipTrigger(asChild)→Popover.Trigger(asChild)→Button 串在一起，两者各自维护独立 open 状态；按安装的 Radix 实现，popover 打开后 pointerdown 清掉触发器“已移入”标记，指针仍在按钮上轻动可能重新调度 Tooltip，而 tooltip 层级 `z-[70]` 高于 popover 的 `z-30`，可能盖住弹层；tooltip 关闭逻辑不感知 popover 开着。
-  - 修复与验收：不要让一个按钮同时受 Tooltip/Popover 两套开放状态管理：Popover 打开时禁用或受控关闭 Tooltip，或直接去掉该按钮 Tooltip（按钮已有“图层 N”文字）；在真实浏览器中人工操作指针停留、移动、点击和 Esc 即可，不新增组件测试。
-
-- [ ] **R2-P2-30 可访问性：动态通知、输入命名、状态不只靠颜色、开关语义**
-  - 现状与原因：`GamePage` 自动保存/通知/错误浮条无 `role=status/alert` 或 `aria-live`，3 秒自动消失屏幕阅读器可能听不到；`WarehouseDialog` 搜索框、`SavesPage` 保存点名称输入只有 placeholder 没有 label/aria-label；蓝图库损坏状态只用 2×2 红色圆点+title，色觉障碍/键盘不可见；`Tooltip`/`Tabs`/`Dialog` 等基础组件缺集中可访问性测试。
-  - 修复与验收：按严重度给通知/错误使用 `role=status`/`alert` 与 `aria-live`（足够阅读时间或手动关闭），为输入补可见 label 或 `aria-label`，损坏/告警同时用文本/图标而非仅颜色；开关/切换按钮保留 aria-checked/pressed。通过键盘操作和浏览器可访问性面板人工核对即可，不新增 axe 测试套件；`TooltipProvider` 的层级/延迟与 Radix 包裹层统一规范，避免再出现自造半套 ARIA。
-
-- [ ] **R2-P2-31 数值输入与时间格式的边界体验**
-  - 现状与原因：`PlanSidebar.tsx` 目标产速是受控 number input，`onChange` 对空字符串/未完成输入直接 return，用户无法退格清空重输；`min=0.5`/`step=1` 只存在 HTML 属性且实际允许任意小数/无上界，非法值静默不更新或到求解阶段才报泛化错误；`formatTicks` 取分钟后再四舍五入余秒，119.6s 会显示“1 分 60 秒”，rAF 插值期间可能瞬间跳变。
-  - 修复与验收：数字输入采用字符串草稿，在 blur/Enter 时解析并校验有限值、范围、步进，非法保留文本并就地显示中文错误，空值行为明确；统一与后端 `1e-4`/范围约束，并人工走空、非法和合法输入验收。`formatTicks` 先把总秒数取整（向下或明确的统一规则）再拆分钟/秒；若修改这个纯函数，只保留 60 和 119.6 两个会跨分钟取整的边界用例即可，其它数值显示/占位符保持一致精度规则。
-
-- [ ] **R2-P2-32 规划求解中状态反馈与过期结果标注**
-  - 现状与原因：`PlanPage.tsx` 在 `loading && plan` 时仅给旧结果容器加 `opacity-60`，没有“正在更新/基于上次结果”文案、`aria-busy` 或禁用会叠加请求的控件；用户看不出是在求解、被阻塞还是已报错，连续切换工艺/供给会叠发多个请求；`usePlanSolve` 的取消/序列化/旧结果隔离缺测试。
-  - 修复与验收：页头/结果区显示紧凑的“求解中…”并设 `aria-busy`，明确旧结果为上次结果及何时失效，必要时暂时禁用依赖旧结果的操作；首次无结果 `SOLVING...` 改中文并加状态角色。现有 `usePlanSolve` 若修改取消/代次逻辑，只保留一条“旧响应不覆盖新请求”的回归用例即可，不需要补充覆盖全部流程的 fake timer 测试。
-
-- [ ] **R2-P2-33 传输层心跳/半开连接/接管状态契约对齐**
-  - 现状与原因：协议与 TS 类型定义 `ping/pong`，`gameStore.applyServerMessage` 只忽略 `pong`，全前端从未发送 ping，也没有帧龄/最后消息时间超时看门狗；WebSocket 半开或休眠/网络切换时可能长期显示 `connected` 却不再收帧，退避重连也是无抖动固定指数。旧文档写 `open`，代码状态实际 `connected`；关闭接管代码只检查 `event.code===4001`，文档还提 `reason==='superseded'`。
-  - 修复与验收：按固定周期发送应用层 ping，任意服务端消息更新最后活动时间，超阈值主动关闭并重连，退避加随机抖动；文档与注释只写当前状态名与真实 close 契约（若支持 reason 则代码同时处理）。在现有假 socket 测试上只保留一条心跳超时重连的回归用例即可，不需要补充全部事件场景的测试。
-
-- [ ] **R2-P2-34 桌面 CSP 与前端兜底/测试小项**
-  - 现状与原因：`desktop/tauri.conf.json` 的 `csp: null` 仍未配置明确安全策略（旧 TODO 已记录）；桌面 `request_quit` 与启动/端口/异常退出无自动化测试；全局 `ErrorBoundary` 成功后只有 console，路由/弹窗/画布没有分层恢复。`SettingsPage`、`SavesPage`、`GamePage` 的空/错/加载与自动存档通知设计可统一为共享状态组件减少重复。
-  - 修复与验收：按 Tauri/CSP 要求配置并打包后人工确认能正常加载（含内联/字体/资源策略）；随 R2-P0-01 完成分层边界、日志和重载后清理对应旧待办条目；不新增桌面测试。
+- [ ] **远期玩法扩展**
+  - 内容：将水蒸气湿润环境与息壤气环境接入农田生长条件；待自然地图绘制能力落地后，补建武陵外围资源带与自然资源点。

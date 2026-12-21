@@ -51,13 +51,24 @@ impl Blueprint {
         rot: u16,
         mode: StampMode,
     ) -> Result<(), BlueprintError> {
-        self.validate_structure()?;
         let apply_requirements = mode == StampMode::WithRequirements;
         let [ox, oy] = offset;
-        let transformed = if rot == 0 && ox == 0 && oy == 0 {
-            self.clone()
+        let (transformed_placement, transformed_requirements) = if apply_requirements {
+            self.validate_structure()?;
+            let transformed = if rot == 0 && ox == 0 && oy == 0 {
+                self.clone()
+            } else {
+                self.rotate_cw(rot)?
+            };
+            (transformed.placement, Some(transformed.requirements))
         } else {
-            self.rotate_cw(rot)?
+            self.validate_placement()?;
+            let placement = if rot == 0 && ox == 0 && oy == 0 {
+                self.placement.clone()
+            } else {
+                self.placement.rotate_cw(rot)?
+            };
+            (placement, None)
         };
 
         let add_pos = |pos: [u16; 2]| -> Result<[u16; 2], BlueprintError> {
@@ -72,33 +83,33 @@ impl Blueprint {
 
         // 先在临时集合中完成全部坐标变换与引用校验，确保任何一步出错都不污染 `target`。
         let mut new_buildings = Vec::with_capacity(
-            transformed.placement.buildings.len() + usize::from(apply_requirements),
+            transformed_placement.buildings.len() + usize::from(apply_requirements),
         );
         let mut id_to_local_idx = BTreeMap::new();
-        for (local_idx, building) in transformed.placement.buildings.iter().enumerate() {
+        for (local_idx, building) in transformed_placement.buildings.iter().enumerate() {
             let mut placement = building.placement.clone();
             placement.pos = add_pos(building.placement.pos)?;
             new_buildings.push(placement);
             id_to_local_idx.insert(building.id.as_str(), local_idx);
         }
 
-        let mut new_belts = Vec::with_capacity(transformed.placement.belts.len());
-        for seg in &transformed.placement.belts {
+        let mut new_belts = Vec::with_capacity(transformed_placement.belts.len());
+        for seg in &transformed_placement.belts {
             new_belts.push(shift_segment(seg, &add_pos)?);
         }
 
-        let mut new_pipes = Vec::with_capacity(transformed.placement.pipes.len());
-        for seg in &transformed.placement.pipes {
+        let mut new_pipes = Vec::with_capacity(transformed_placement.pipes.len());
+        for seg in &transformed_placement.pipes {
             new_pipes.push(shift_segment(seg, &add_pos)?);
         }
 
         let mut new_conduits = Vec::new();
-        for (from, to) in transformed.conduit_points() {
+        for (from, to) in transformed_placement.conduit_points() {
             new_conduits.push([add_pos(from)?, add_pos(to)?]);
         }
 
-        if apply_requirements {
-            for stash in &transformed.requirements.stash {
+        if let Some(requirements) = &transformed_requirements {
+            for stash in &requirements.stash {
                 let &local_idx = id_to_local_idx
                     .get(stash.building.as_str())
                     .ok_or_else(|| BlueprintError::DanglingReference(stash.building.clone()))?;
@@ -110,10 +121,8 @@ impl Blueprint {
                     *entry = (*entry).max(count);
                 }
             }
-        }
 
-        if apply_requirements {
-            for boundary in &transformed.requirements.boundary {
+            for boundary in &requirements.boundary {
                 let &local_idx = id_to_local_idx
                     .get(boundary.building.as_str())
                     .ok_or_else(|| BlueprintError::DanglingReference(boundary.building.clone()))?;
@@ -127,26 +136,26 @@ impl Blueprint {
                     BoundaryFlow::Output => new_buildings[local_idx].sink = true,
                 }
             }
-        }
 
-        if apply_requirements && let Some(core) = &transformed.requirements.core {
-            new_buildings.push(BuildingPlacement {
-                kind: core.kind,
-                pos: add_pos(core.pos)?,
-                rot: core.rot,
-                mode: None,
-                item: None,
-                rate: None,
-                limit: None,
-                disabled: false,
-                storage_mode: false,
-                initial_items: BTreeMap::new(),
-                formations: Vec::new(),
-                auto_clear: false,
-                outputs: core.outputs.clone(),
-                source: None,
-                sink: false,
-            });
+            if let Some(core) = &requirements.core {
+                new_buildings.push(BuildingPlacement {
+                    kind: core.kind,
+                    pos: add_pos(core.pos)?,
+                    rot: core.rot,
+                    mode: None,
+                    item: None,
+                    rate: None,
+                    limit: None,
+                    disabled: false,
+                    storage_mode: false,
+                    initial_items: BTreeMap::new(),
+                    formations: Vec::new(),
+                    auto_clear: false,
+                    outputs: core.outputs.clone(),
+                    source: None,
+                    sink: false,
+                });
+            }
         }
 
         // 所有可能失败的检查均已通过，一次性原子提交到 `target`。
@@ -154,8 +163,8 @@ impl Blueprint {
         target.belts.extend(new_belts);
         target.pipes.extend(new_pipes);
         target.conduits.extend(new_conduits);
-        if apply_requirements {
-            for (&item, &count) in &transformed.requirements.initial_stock {
+        if let Some(requirements) = &transformed_requirements {
+            for (&item, &count) in &requirements.initial_stock {
                 let entry = target.initial_warehouse.entry(item).or_insert(0);
                 *entry = (*entry).max(count);
             }

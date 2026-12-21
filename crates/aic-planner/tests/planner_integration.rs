@@ -1101,3 +1101,44 @@ fn integer_building_cap_prevents_multi_recipe_rounding_overflow() {
         "天有洪炉整数台数耗尽后，重息壤应自动回退到平衡炉"
     );
 }
+
+/// 校验超大有限速率、NaN 与 Inf 均在入口被强类型拒绝，不会饱和到 u32::MAX 或在 BOM 汇总溢出。
+#[test]
+fn extreme_or_non_finite_target_rates_are_rejected_cleanly() {
+    for bad_rate in [1e12, f64::MAX, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        let req = PlanRequest::new(
+            RegionId::Wuling,
+            vec![PlanTarget {
+                item: ItemId::Origocrust,
+                rate_per_min: bad_rate,
+            }],
+        );
+        assert!(
+            matches!(plan(&req), Err(PlanError::InvalidTargetRate { .. })),
+            "异常目标速率 {bad_rate:?} 应返回 InvalidTargetRate"
+        );
+    }
+
+    // 超大自定义组合比例也必须在入口报错，不得穿透至整数台数溢出。
+    let mut bad_comp = PlanRequest::new(
+        RegionId::ValleyIv,
+        vec![PlanTarget {
+            item: ItemId::Origocrust,
+            rate_per_min: 30.0,
+        }],
+    );
+    bad_comp
+        .custom_composites
+        .push(aic_planner::CustomCompositeRecipe {
+            id: "huge_ratio".to_string(),
+            name: "超大比例测试".to_string(),
+            members: vec![(RecipeId::ForgeHeavyXiranite, 1e12)],
+        });
+    assert!(
+        matches!(
+            plan(&bad_comp),
+            Err(PlanError::InvalidCompositeRecipe { .. })
+        ),
+        "超大组合比例应返回 InvalidCompositeRecipe"
+    );
+}

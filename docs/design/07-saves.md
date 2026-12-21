@@ -28,26 +28,27 @@
 
 ## 二、磁盘字段
 
-当前 `GAME_SAVE_FORMAT_VERSION = 4`，`version` 在槽位与快照中都是必填字段，缺失或不是当前版本即按损坏处理。
+当前 `GAME_SAVE_FORMAT_VERSION = 5`，`version` 在槽位与快照中都是必填字段，缺失或不是当前版本即按损坏处理。
 
 ### 1. 槽位 `save.json` → `SaveSlotMeta`
 
 | 字段 | 类型 | 含义 |
 | :--- | :--- | :--- |
-| `version` | `u32` | 存档格式版本，当前 4 |
+| `version` | `u32` | 存档格式版本，当前 5 |
 | `id` | `String` | 存档槽标识，与目录名一致 |
 | `name` | `String` | 玩家可读的存档槽名称 |
 | `created_at_ms` | `u64` | 建档时间 |
 | `updated_at_ms` | `u64` | 建档或改名写入的时间；列表读取时再与最新快照的 `created_at_ms` 取最大值 |
 
-追加快照不改 `save.json`。最新的时间就是 `snapshots/` 中 `created_at_ms` 最大、同毫秒时序号最大的那一份。
+追加快照不改 `save.json`。最新一份与自动裁剪顺序由快照内单调递增的提交序号 `seq` 决定，不依赖系统墙钟。
 
 ### 2. 快照 `*.json` 内嵌 `SnapshotMeta`
 
 | 字段 | 类型 | 含义 |
 | :--- | :--- | :--- |
-| `version` | `u32` | 当前 4 |
+| `version` | `u32` | 当前 5 |
 | `id` | `String` | 快照标识，与文件名主体一致 |
+| `seq` | `u64` | 槽内单调递增提交序号（从 1 开始），用于最新选择、排序与自动裁剪 |
 | `kind` | `manual` / `auto` | 手动保存或自动存档（初始建档是 `manual`） |
 | `label` | `Option<String>` | 备注名称，默认按来源填 |
 | `created_at_ms` | `u64` | 保存时间 |
@@ -112,9 +113,9 @@
 - `load(save_id, snapshot_id?)`：未指定时取按时间排序的第一份；指定时取该 ID。返回 `LoadedSnapshot`，包含完整 `regions`、`histories` 与 `favorite_items`。
 - 扫描 `snapshots/` 时只接受 `<合法 snapshot_id>.json` 普通文件；其他非隐藏文件（包括旧版快照目录）会作为不支持格式报错。
 - **整档 fail-closed**：下列任一条件都使整个槽位不可用，不返回部分数据：
-  - `save.json` 缺失、JSON 损坏、版本不是 4，或 `id` 与目录名不一致；
+  - `save.json` 缺失、JSON 损坏、版本不是 5，或 `id` 与目录名不一致；
   - `snapshots/` 为空，或任一快照 JSON 损坏；
-  - 快照的 `version` 不是 4、`id` 与文件名不一致、`regions` 为空；
+  - 快照的 `version` 不是 5、`id` 与文件名不一致、`seq` 为 0 或槽内重复、`regions` 为空或缺少当前地区、存在静态阻塞布局错误；
   - `regions` / `histories` 的键集合与 `meta.regions` 不一致，或 `active_region` 不在地区清单中；
   - 任一 `RegionSave.version` 不是 `SAVE_FORMAT_VERSION`、`region` 与键不一致，或任一 `RegionHistory.version` 不是 `HISTORY_FORMAT_VERSION`。
 - 快照解析时用实际 `regions` 重新计算地区摘要，不信任可能过期的摘要值。列表/详情也走同一份严格扫描，**不会再把内容已损坏的槽位显示为 `valid: true`**。
@@ -123,7 +124,7 @@
 
 ### 7. 排序
 
-`created_at_ms` 倒序；同毫秒时比较 ID 第二段的进程内序号；再相同则比较完整 ID。没有其他“最新”记录。
+按槽内提交序号 `seq` 倒序（不再依赖墙钟 `created_at_ms`，防止时钟回拨误删新进度）；没有其他“最新”记录。
 
 ---
 

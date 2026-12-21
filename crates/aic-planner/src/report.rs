@@ -8,6 +8,7 @@ use aic_data::{
 use serde::{Deserialize, Serialize};
 
 use crate::environment::{EnvironmentAllocation, FormationAllocation};
+use crate::error::PlanError;
 pub use crate::formation::{FormationItemLane, FormationLaneSummary};
 use crate::graph::{DependencyGraph, TreeNode};
 use crate::request::{EffectiveRules, PlanTarget};
@@ -206,7 +207,7 @@ pub(crate) fn build_report(
     rules: &EffectiveRules,
     graph: DependencyGraph,
     tree_roots: Vec<TreeNode>,
-) -> PlanResult {
+) -> Result<PlanResult, PlanError> {
     let region_def = CATALOG.region(rules.region);
 
     let targets: Vec<PlanTarget> = solved
@@ -264,7 +265,7 @@ pub(crate) fn build_report(
             kind: r.kind,
             building: b,
             building_name: CATALOG.building(b).name.to_string(),
-            workload: RecipeWorkload::from_recipe(r, machines),
+            workload: RecipeWorkload::from_recipe(r, machines)?,
             inputs,
             outputs,
             primary_output: r.primary_output(),
@@ -363,7 +364,16 @@ pub(crate) fn build_report(
         {
             let entry = bom_map.entry(rs.building).or_insert((0.0, 0));
             entry.0 += exact_machines;
-            entry.1 += actual_machines;
+            entry.1 =
+                entry
+                    .1
+                    .checked_add(actual_machines)
+                    .ok_or_else(|| PlanError::NumericOverflow {
+                        reason: format!(
+                            "建筑「{}」汇总实际台数溢出",
+                            CATALOG.building(rs.building).name
+                        ),
+                    })?;
         }
     }
 
@@ -371,8 +381,16 @@ pub(crate) fn build_report(
     let mut total_power_usage = 0u32;
     for (building, (exact_count, actual_count)) in bom_map {
         let b_def = CATALOG.building(building);
-        let power_total = actual_count.saturating_mul(b_def.power_demand());
-        total_power_usage = total_power_usage.saturating_add(power_total);
+        let power_total = actual_count
+            .checked_mul(b_def.power_demand())
+            .ok_or_else(|| PlanError::NumericOverflow {
+                reason: format!("建筑「{}」总功耗计算溢出", b_def.name),
+            })?;
+        total_power_usage = total_power_usage.checked_add(power_total).ok_or_else(|| {
+            PlanError::NumericOverflow {
+                reason: "全区总功耗累加溢出".to_string(),
+            }
+        })?;
         let region_limit = rules.building_limits.get(&building).copied();
         let at_or_over_limit = region_limit.is_some_and(|lim| actual_count >= lim);
         bom.push(BuildingBomEntry {
@@ -541,7 +559,7 @@ pub(crate) fn build_report(
         });
     }
 
-    PlanResult {
+    Ok(PlanResult {
         region: rules.region,
         region_name: region_def.name.to_string(),
         targets,
@@ -558,5 +576,5 @@ pub(crate) fn build_report(
         formation_allocations: solved.auxiliary.formation_allocations.clone(),
         power,
         warnings,
-    }
+    })
 }

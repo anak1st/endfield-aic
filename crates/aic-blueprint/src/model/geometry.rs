@@ -8,25 +8,25 @@ use aic_sim::factory::{PathSegment, rotate_footprint, rotate_point, rotate_rect}
 use super::{Blueprint, BlueprintBounds, BlueprintBuilding, Placement};
 use crate::error::BlueprintError;
 
-impl Blueprint {
-    /// 按 id 查找建筑。
+impl Placement {
+    /// 按 id 查找摆放建筑。
     pub fn building(&self, id: &str) -> Option<&BlueprintBuilding> {
-        self.placement.buildings.iter().find(|b| b.id == id)
+        self.buildings.iter().find(|b| b.id == id)
     }
 
-    /// 按 id 查找建筑坐标（锚点，即左上角）。
+    /// 按 id 查找摆放建筑左上角坐标。
     pub fn building_position(&self, id: &str) -> Option<[u16; 2]> {
         self.building(id).map(|b| b.placement.pos)
     }
 
     /// 逐条暗管配对解析为坐标。
     pub fn conduit_points(&self) -> impl Iterator<Item = ([u16; 2], [u16; 2])> + '_ {
-        self.placement.conduits.iter().filter_map(|[from, to]| {
+        self.conduits.iter().filter_map(|[from, to]| {
             Some((self.building_position(from)?, self.building_position(to)?))
         })
     }
 
-    /// 计算蓝图内所有建筑占地、路径拐点与暗管端点的最小包围盒。
+    /// 仅按摆放本体（建筑、路径拐点与暗管端点）计算最小包围盒，不受 `requirements.core` 影响。
     pub fn bounds(&self) -> BlueprintBounds {
         let mut min_x = u16::MAX;
         let mut min_y = u16::MAX;
@@ -40,18 +40,13 @@ impl Blueprint {
             max_y_excl = max_y_excl.max(y.saturating_add(h));
         };
 
-        for b in &self.placement.buildings {
+        for b in &self.buildings {
             let def = CATALOG.building(b.placement.kind);
             let (fw, fh) =
                 rotate_footprint(u16::from(def.width), u16::from(def.height), b.placement.rot);
             include_rect(b.placement.pos[0], b.placement.pos[1], fw, fh);
         }
-        for seg in self
-            .placement
-            .belts
-            .iter()
-            .chain(self.placement.pipes.iter())
-        {
+        for seg in self.belts.iter().chain(self.pipes.iter()) {
             for &[x, y] in &seg.pts {
                 include_rect(x, y, 1, 1);
             }
@@ -59,11 +54,6 @@ impl Blueprint {
         for (from, to) in self.conduit_points() {
             include_rect(from[0], from[1], 1, 1);
             include_rect(to[0], to[1], 1, 1);
-        }
-        if let Some(core) = &self.requirements.core {
-            let def = CATALOG.building(core.kind);
-            let (fw, fh) = rotate_footprint(u16::from(def.width), u16::from(def.height), core.rot);
-            include_rect(core.pos[0], core.pos[1], fw, fh);
         }
 
         if min_x == u16::MAX {
@@ -78,51 +68,46 @@ impl Blueprint {
         }
     }
 
-    /// 将蓝图左上角平移归零至 `(0, 0)`，产出归一化后的相对坐标蓝图。
+    /// 仅将摆放本体平移归零至 `(0, 0)`。
     pub fn normalize(&self) -> Self {
         let b = self.bounds();
         if b.is_empty() || (b.min_x == 0 && b.min_y == 0) {
             return self.clone();
         }
-        let dx = b.min_x;
-        let dy = b.min_y;
-        let mut requirements = self.requirements.clone();
-        if let Some(core) = &mut requirements.core {
-            core.pos = [core.pos[0] - dx, core.pos[1] - dy];
-        }
-        Self {
-            placement: Placement {
-                buildings: self
-                    .placement
-                    .buildings
-                    .iter()
-                    .map(|item| {
-                        let mut cloned = item.clone();
-                        cloned.placement.pos =
-                            [item.placement.pos[0] - dx, item.placement.pos[1] - dy];
-                        cloned
-                    })
-                    .collect(),
-                belts: shift_segments(&self.placement.belts, dx, dy),
-                pipes: shift_segments(&self.placement.pipes, dx, dy),
-                conduits: self.placement.conduits.clone(),
-            },
-            info: self.info.clone(),
-            requirements,
-        }
+        self.shift_origin(b.min_x, b.min_y)
     }
 
-    /// 围绕归一化后的自身包围盒顺时针整体旋转 `rot` 度（仅支持 `0 / 90 / 180 / 270`）。
+    /// 仅围绕摆放本体归一化后的包围盒顺时针整体旋转 `rot` 度（仅支持 `0 / 90 / 180 / 270`）。
     pub fn rotate_cw(&self, rot: u16) -> Result<Self, BlueprintError> {
         if !matches!(rot, 0 | 90 | 180 | 270) {
             return Err(BlueprintError::InvalidRotation(rot));
         }
         let norm = self.normalize();
         let bounds = norm.bounds();
-        let (bw, bh) = (bounds.width, bounds.height);
+        Ok(norm.rotate_within_box(bounds.width, bounds.height, rot))
+    }
 
-        let buildings = norm
-            .placement
+    /// 将摆放本体坐标统一减去 `(dx, dy)`。
+    fn shift_origin(&self, dx: u16, dy: u16) -> Self {
+        Self {
+            buildings: self
+                .buildings
+                .iter()
+                .map(|item| {
+                    let mut cloned = item.clone();
+                    cloned.placement.pos = [item.placement.pos[0] - dx, item.placement.pos[1] - dy];
+                    cloned
+                })
+                .collect(),
+            belts: shift_segments(&self.belts, dx, dy),
+            pipes: shift_segments(&self.pipes, dx, dy),
+            conduits: self.conduits.clone(),
+        }
+    }
+
+    /// 在给定包围盒尺寸 `(bw, bh)` 内顺时针旋转全部摆放本体。
+    fn rotate_within_box(&self, bw: u16, bh: u16, rot: u16) -> Self {
+        let buildings = self
             .buildings
             .iter()
             .map(|item| {
@@ -153,6 +138,94 @@ impl Blueprint {
                 .collect(),
         };
 
+        Self {
+            buildings,
+            belts: self.belts.iter().map(rotate_seg).collect(),
+            pipes: self.pipes.iter().map(rotate_seg).collect(),
+            conduits: self.conduits.clone(),
+        }
+    }
+}
+
+impl Blueprint {
+    /// 按 id 查找建筑。
+    pub fn building(&self, id: &str) -> Option<&BlueprintBuilding> {
+        self.placement.building(id)
+    }
+
+    /// 按 id 查找建筑坐标（锚点，即左上角）。
+    pub fn building_position(&self, id: &str) -> Option<[u16; 2]> {
+        self.placement.building_position(id)
+    }
+
+    /// 逐条暗管配对解析为坐标。
+    pub fn conduit_points(&self) -> impl Iterator<Item = ([u16; 2], [u16; 2])> + '_ {
+        self.placement.conduit_points()
+    }
+
+    /// 仅按摆放本体计算最小包围盒，不计入推荐协议核心。
+    pub fn placement_bounds(&self) -> BlueprintBounds {
+        self.placement.bounds()
+    }
+
+    /// 计算蓝图（含推荐协议核心）的整体最小包围盒。
+    pub fn bounds(&self) -> BlueprintBounds {
+        let base = self.placement.bounds();
+        let Some(core) = &self.requirements.core else {
+            return base;
+        };
+        let def = CATALOG.building(core.kind);
+        let (fw, fh) = rotate_footprint(u16::from(def.width), u16::from(def.height), core.rot);
+        let core_max_x = core.pos[0].saturating_add(fw);
+        let core_max_y = core.pos[1].saturating_add(fh);
+        if base.is_empty() {
+            return BlueprintBounds {
+                min_x: core.pos[0],
+                min_y: core.pos[1],
+                width: fw,
+                height: fh,
+            };
+        }
+        let min_x = base.min_x.min(core.pos[0]);
+        let min_y = base.min_y.min(core.pos[1]);
+        let max_x_excl = base.min_x.saturating_add(base.width).max(core_max_x);
+        let max_y_excl = base.min_y.saturating_add(base.height).max(core_max_y);
+        BlueprintBounds {
+            min_x,
+            min_y,
+            width: max_x_excl.saturating_sub(min_x),
+            height: max_y_excl.saturating_sub(min_y),
+        }
+    }
+
+    /// 将蓝图（含推荐协议核心）左上角平移归零至 `(0, 0)`，产出归一化后的相对坐标蓝图。
+    pub fn normalize(&self) -> Self {
+        let b = self.bounds();
+        if b.is_empty() || (b.min_x == 0 && b.min_y == 0) {
+            return self.clone();
+        }
+        let dx = b.min_x;
+        let dy = b.min_y;
+        let mut requirements = self.requirements.clone();
+        if let Some(core) = &mut requirements.core {
+            core.pos = [core.pos[0] - dx, core.pos[1] - dy];
+        }
+        Self {
+            placement: self.placement.shift_origin(dx, dy),
+            info: self.info.clone(),
+            requirements,
+        }
+    }
+
+    /// 围绕归一化后的整体包围盒（含推荐协议核心）顺时针整体旋转 `rot` 度（仅支持 `0 / 90 / 180 / 270`）。
+    pub fn rotate_cw(&self, rot: u16) -> Result<Self, BlueprintError> {
+        if !matches!(rot, 0 | 90 | 180 | 270) {
+            return Err(BlueprintError::InvalidRotation(rot));
+        }
+        let norm = self.normalize();
+        let bounds = norm.bounds();
+        let (bw, bh) = (bounds.width, bounds.height);
+
         let mut requirements = norm.requirements;
         if let Some(core) = &mut requirements.core {
             let def = CATALOG.building(core.kind);
@@ -163,12 +236,7 @@ impl Blueprint {
         }
 
         Ok(Self {
-            placement: Placement {
-                buildings,
-                belts: norm.placement.belts.iter().map(rotate_seg).collect(),
-                pipes: norm.placement.pipes.iter().map(rotate_seg).collect(),
-                conduits: norm.placement.conduits,
-            },
+            placement: norm.placement.rotate_within_box(bw, bh, rot),
             info: norm.info,
             requirements,
         })

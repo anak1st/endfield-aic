@@ -82,19 +82,12 @@ impl Catalog {
         recipes::COMPOSITE_RECIPES
     }
 
-    /// 按英文 ID 或中文名查找内置组合配方（精确匹配优先）。
+    /// 按英文 ID 或精确中文名查找内置组合配方。
     pub fn find_composite_recipe(&self, query: &str) -> Option<&'static CompositeRecipeDef> {
         let q = query.trim();
-        if let Some(exact) = recipes::COMPOSITE_RECIPES
-            .iter()
-            .find(|c| c.id.eq_ignore_ascii_case(q) || c.name == q)
-        {
-            return Some(exact);
-        }
-        let lower = q.to_lowercase();
         recipes::COMPOSITE_RECIPES
             .iter()
-            .find(|c| c.id.contains(&lower) || c.name.contains(q))
+            .find(|c| c.id.eq_ignore_ascii_case(q) || c.name == q)
     }
 
     /// 返回指定物品作为默认候选时对应的内置组合配方（若存在）。
@@ -144,18 +137,11 @@ impl Catalog {
             .find(|b| b.zone.eq_ignore_ascii_case(q) || b.zone_name == q)
     }
 
-    /// 按英文 ID、精确中文名或模糊子串查找单个物品（精确匹配优先）。
+    /// 按英文 ID 或精确中文名查找单个物品。
     pub fn find_item(&self, query: &str) -> Option<&'static ItemDef> {
         let q = query.trim();
-        if let Some(exact) = self
-            .items()
-            .find(|i| i.id.as_str().eq_ignore_ascii_case(q) || i.name == q)
-        {
-            return Some(exact);
-        }
-        let lower = q.to_lowercase();
         self.items()
-            .find(|i| i.id.as_str().contains(&lower) || i.name.contains(q))
+            .find(|i| i.id.as_str().eq_ignore_ascii_case(q) || i.name == q)
     }
 
     /// 按英文 ID 或中文名子串检索所有匹配的物品；关键字为空时返回全部物品。
@@ -170,32 +156,18 @@ impl Catalog {
             .collect()
     }
 
-    /// 按英文 ID、精确中文名或模糊子串查找单个建筑（精确匹配优先）。
+    /// 按英文 ID 或精确中文名查找单个建筑。
     pub fn find_building(&self, query: &str) -> Option<&'static BuildingDef> {
         let q = query.trim();
-        if let Some(exact) = self
-            .buildings()
-            .find(|b| b.id.as_str().eq_ignore_ascii_case(q) || b.name == q)
-        {
-            return Some(exact);
-        }
-        let lower = q.to_lowercase();
         self.buildings()
-            .find(|b| b.id.as_str().contains(&lower) || b.name.contains(q))
+            .find(|b| b.id.as_str().eq_ignore_ascii_case(q) || b.name == q)
     }
 
-    /// 按英文 ID、精确中文名或模糊子串查找单个配方（精确匹配优先）。
+    /// 按英文 ID 或精确中文名查找单个配方。
     pub fn find_recipe(&self, query: &str) -> Option<&'static RecipeDef> {
         let q = query.trim();
-        if let Some(exact) = self
-            .recipes()
-            .find(|r| r.id.as_str().eq_ignore_ascii_case(q) || r.name == q)
-        {
-            return Some(exact);
-        }
-        let lower = q.to_lowercase();
         self.recipes()
-            .find(|r| r.id.as_str().contains(&lower) || r.name.contains(q))
+            .find(|r| r.id.as_str().eq_ignore_ascii_case(q) || r.name == q)
     }
 
     /// 按英文 ID 或精确中文名查找地区预设。

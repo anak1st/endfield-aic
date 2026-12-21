@@ -768,3 +768,53 @@ fn field_only_building_is_rejected_in_base_blueprint_and_validation() {
         both_ok.errors()
     );
 }
+
+/// 校验带有推荐协议核心或异常启动要求时，`LayoutOnly` 落位坐标与结果不受 `requirements` 影响。
+#[test]
+fn stamp_layout_only_ignores_core_requirement_geometry_and_invalid_requirements() {
+    let mut base_bp = sample_blueprint();
+    base_bp.requirements = Default::default();
+
+    let mut with_core = base_bp.clone();
+    with_core.requirements.core = Some(aic_blueprint::CoreRequirement {
+        kind: BuildingId::ProtocolCore,
+        pos: [0, 0],
+        rot: 0,
+        outputs: std::collections::BTreeMap::new(),
+    });
+    with_core
+        .requirements
+        .stash
+        .push(aic_blueprint::StashRequirement {
+            building: "nonexistent_id".to_string(),
+            items: std::collections::BTreeMap::from([(ItemId::OriginiumOre, 10)]),
+        });
+
+    let mut target_plain = BaseFactory::default();
+    let mut target_with_core = BaseFactory::default();
+    base_bp
+        .stamp(&mut target_plain, [10, 12], 90)
+        .expect("无推荐核心的 LayoutOnly 落位应成功");
+    with_core
+        .stamp(&mut target_with_core, [10, 12], 90)
+        .expect("含推荐核心及异常 stash 的 LayoutOnly 落位不应受影响");
+
+    assert_eq!(
+        target_with_core.buildings.len(),
+        target_plain.buildings.len(),
+        "LayoutOnly 落位建筑数量不应因 requirements.core 改变"
+    );
+    for (a, b) in target_plain
+        .buildings
+        .iter()
+        .zip(target_with_core.buildings.iter())
+    {
+        assert_eq!(a.kind, b.kind);
+        assert_eq!(
+            a.pos, b.pos,
+            "LayoutOnly 旋转落位坐标不应受推荐核心包围盒影响"
+        );
+        assert_eq!(a.rot, b.rot);
+    }
+    assert_eq!(target_plain.conduits, target_with_core.conduits);
+}

@@ -239,7 +239,13 @@ pub(crate) struct EffectiveRules {
 }
 
 /// 规划请求可接受的最小正目标速率（避免低于求解精度被静默吞成空报告）。
-const MIN_TARGET_RATE: f64 = 1e-4;
+pub const MIN_TARGET_RATE: f64 = 1e-4;
+/// 规划请求可接受的最大单项目标速率（每分钟件数，防止极端数值导致台数与功率溢出）。
+pub const MAX_TARGET_RATE: f64 = 1e6;
+/// 自定义组合配方单个成员允许的最大台数比例。
+const MAX_COMPOSITE_RATIO: f64 = 1e6;
+/// 资源上限覆写允许的最大有限速率。
+const MAX_RESOURCE_LIMIT: f64 = 1e9;
 
 impl EffectiveRules {
     /// 返回当前规则下用于满足某类环境需求的发射设备。
@@ -330,7 +336,10 @@ fn validate_request(request: &PlanRequest) -> Result<(), PlanError> {
         return Err(PlanError::EmptyTargets);
     }
     for target in &request.targets {
-        if !target.rate_per_min.is_finite() || target.rate_per_min < MIN_TARGET_RATE {
+        if !target.rate_per_min.is_finite()
+            || target.rate_per_min < MIN_TARGET_RATE
+            || target.rate_per_min > MAX_TARGET_RATE
+        {
             return Err(PlanError::InvalidTargetRate {
                 item: CATALOG.item(target.item).name,
                 rate: target.rate_per_min,
@@ -338,7 +347,7 @@ fn validate_request(request: &PlanRequest) -> Result<(), PlanError> {
         }
     }
     for (&item, &rate) in &request.production_targets {
-        if !rate.is_finite() || rate < MIN_TARGET_RATE {
+        if !rate.is_finite() || !(MIN_TARGET_RATE..=MAX_TARGET_RATE).contains(&rate) {
             return Err(PlanError::InvalidTargetRate {
                 item: CATALOG.item(item).name,
                 rate,
@@ -347,7 +356,7 @@ fn validate_request(request: &PlanRequest) -> Result<(), PlanError> {
     }
     for (&item, &limit_opt) in &request.resource_limit_overrides {
         if let Some(limit) = limit_opt
-            && (!limit.is_finite() || limit < 0.0)
+            && (!limit.is_finite() || !(0.0..=MAX_RESOURCE_LIMIT).contains(&limit))
         {
             return Err(PlanError::InvalidResourceLimit {
                 item: CATALOG.item(item).name,
@@ -393,11 +402,11 @@ fn build_processes(request: &PlanRequest) -> Result<BTreeMap<ProcessId, ProcessD
             });
         }
         for &(rid, ratio) in &custom.members {
-            if !ratio.is_finite() || ratio <= 0.0 {
+            if !ratio.is_finite() || ratio <= 0.0 || ratio > MAX_COMPOSITE_RATIO {
                 return Err(PlanError::InvalidCompositeRecipe {
                     name: name.to_string(),
                     reason: format!(
-                        "成员「{}」的台数比例必须为正有限数（当前为 {ratio}）",
+                        "成员「{}」的台数比例必须为不超过 {MAX_COMPOSITE_RATIO:.0} 的正有限数（当前为 {ratio}）",
                         CATALOG.recipe(rid).name
                     ),
                 });

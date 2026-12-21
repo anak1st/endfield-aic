@@ -8,6 +8,12 @@ use super::{Blueprint, BlueprintIcon, is_protocol_core};
 use crate::error::BlueprintError;
 
 impl Blueprint {
+    /// 仅校验摆放本体（建筑旋转、ID 唯一、可建性与暗管引用），不读取也不校验 `requirements`。
+    pub fn validate_placement(&self) -> Result<(), BlueprintError> {
+        let _ = self.validate_placement_ids()?;
+        Ok(())
+    }
+
     /// 校验建筑 id 唯一、禁止不可建造核心进入摆放本体，以及暗管、启动要求与图标引用都合法。
     pub fn validate_structure(&self) -> Result<(), BlueprintError> {
         if let Some(icon) = &self.info.icon {
@@ -45,6 +51,25 @@ impl Blueprint {
             validate_rotation(core.rot)?;
         }
 
+        let seen = self.validate_placement_ids()?;
+        let require = |id: &str| {
+            if seen.contains(id) {
+                Ok(())
+            } else {
+                Err(BlueprintError::DanglingReference(id.to_string()))
+            }
+        };
+        for stash in &self.requirements.stash {
+            require(&stash.building)?;
+        }
+        for boundary in &self.requirements.boundary {
+            require(&boundary.building)?;
+        }
+        Ok(())
+    }
+
+    /// 校验摆放本体内的建筑和暗管引用，返回已登记的建筑 ID 集合。
+    fn validate_placement_ids(&self) -> Result<BTreeSet<&str>, BlueprintError> {
         let mut seen = BTreeSet::new();
         for building in &self.placement.buildings {
             validate_rotation(building.placement.rot)?;
@@ -81,24 +106,15 @@ impl Blueprint {
             }
         }
 
-        let require = |id: &str| {
-            if seen.contains(id) {
-                Ok(())
-            } else {
-                Err(BlueprintError::DanglingReference(id.to_string()))
-            }
-        };
         for [from, to] in &self.placement.conduits {
-            require(from)?;
-            require(to)?;
+            if !seen.contains(from.as_str()) {
+                return Err(BlueprintError::DanglingReference(from.clone()));
+            }
+            if !seen.contains(to.as_str()) {
+                return Err(BlueprintError::DanglingReference(to.clone()));
+            }
         }
-        for stash in &self.requirements.stash {
-            require(&stash.building)?;
-        }
-        for boundary in &self.requirements.boundary {
-            require(&boundary.building)?;
-        }
-        Ok(())
+        Ok(seen)
     }
 }
 

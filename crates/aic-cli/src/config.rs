@@ -138,51 +138,140 @@ pub fn load_plan_scenario(path: &Path) -> Result<PlanRequest> {
     Ok(req)
 }
 
-/// 解析地区英文 ID 或中文名。
+/// 最多在报错提示中列出的模糊候选条数。
+const MAX_SUGGESTIONS: usize = 5;
+
+/// 按唯一精确 ID（忽略大小写）或唯一精确中文名解析配置标识；未命中或存在歧义时报错并附候选提示。
+fn resolve_exact<'a, T, I>(kind_label: &str, input: &str, entries: I, query_hint: &str) -> Result<T>
+where
+    I: IntoIterator<Item = (T, &'a str, &'a str)>,
+{
+    let q = input.trim();
+    let lower = q.to_lowercase();
+    let mut exact_matches: Vec<(T, String)> = Vec::new();
+    let mut suggestions: Vec<String> = Vec::new();
+
+    for (val, id, name) in entries {
+        if id.eq_ignore_ascii_case(q) || name == q {
+            exact_matches.push((val, format!("{name} ({id})")));
+        } else if !q.is_empty()
+            && suggestions.len() < MAX_SUGGESTIONS
+            && (id.to_lowercase().contains(&lower) || name.contains(q))
+        {
+            suggestions.push(format!("{name} ({id})"));
+        }
+    }
+
+    match exact_matches.len() {
+        1 => Ok(exact_matches.pop().expect("已确认唯一命中").0),
+        0 => {
+            if suggestions.is_empty() {
+                Err(anyhow!(
+                    "未找到{kind_label}「{input}」（可用 `{query_hint}` 查询）"
+                ))
+            } else {
+                Err(anyhow!(
+                    "未精确匹配到{kind_label}「{input}」，候选：{}（请填写完整英文 ID 或精确中文名）",
+                    suggestions.join("、")
+                ))
+            }
+        }
+        _ => {
+            let labels: Vec<&str> = exact_matches
+                .iter()
+                .map(|(_, label)| label.as_str())
+                .collect();
+            Err(anyhow!(
+                "{kind_label}「{input}」存在多个精确匹配：{}，请改用英文 ID 指定",
+                labels.join("、")
+            ))
+        }
+    }
+}
+
+/// 解析地区英文 ID 或精确中文名。
 fn resolve_region(input: &str) -> Result<RegionId> {
     CATALOG.find_region(input).map(|r| r.id).ok_or_else(|| {
         anyhow!("未找到地区「{input}」（可选：valley_iv / 四号谷地、wuling / 武陵）")
     })
 }
 
-/// 解析物品英文 ID 或中文名。
+/// 解析物品英文 ID 或精确中文名。
 fn resolve_item(input: &str) -> Result<ItemId> {
-    CATALOG
-        .find_item(input)
-        .map(|i| i.id)
-        .ok_or_else(|| anyhow!("未找到物品「{input}」（可用 `aic data items` 查询）"))
+    resolve_exact(
+        "物品",
+        input,
+        CATALOG.items().map(|i| (i.id, i.id.as_str(), i.name)),
+        "aic data items",
+    )
 }
 
-/// 解析原子配方英文 ID 或中文名。
+/// 解析原子配方英文 ID 或精确中文名。
 fn resolve_atomic_recipe(input: &str) -> Result<RecipeId> {
-    CATALOG
-        .find_recipe(input)
-        .map(|r| r.id)
-        .ok_or_else(|| anyhow!("未找到原子配方「{input}」（可用 `aic data recipes` 查询）"))
+    resolve_exact(
+        "原子配方",
+        input,
+        CATALOG.recipes().map(|r| (r.id, r.id.as_str(), r.name)),
+        "aic data recipes",
+    )
 }
 
-/// 解析工艺单元标识（优先匹配自定义组合，其次内置组合，再匹配原子配方）。
+/// 解析工艺单元标识（仅接受自定义组合、内置组合或原子配方的唯一精确 ID / 精确中文名）。
 fn resolve_process(input: &str, custom: &[CustomCompositeRecipe]) -> Result<ProcessId> {
-    let q = input.trim();
-    if let Some(found) = custom
+    let custom_entries = custom.iter().map(|c| {
+        (
+            ProcessId::Composite(c.id.clone()),
+            c.id.as_str(),
+            c.name.as_str(),
+        )
+    });
+    let builtin_composites = CATALOG
+        .composite_recipes()
         .iter()
-        .find(|c| c.id.eq_ignore_ascii_case(q) || c.name == q)
-    {
-        return Ok(ProcessId::Composite(found.id.clone()));
-    }
-    if let Some(comp) = CATALOG.find_composite_recipe(q) {
-        return Ok(ProcessId::Composite(comp.id.to_string()));
-    }
-    CATALOG
-        .find_recipe(q)
-        .map(|r| ProcessId::Atomic(r.id))
-        .ok_or_else(|| anyhow!("未找到配方或组合配方「{input}」（可用 `aic data recipes` 查询）"))
+        .map(|c| (ProcessId::Composite(c.id.to_string()), c.id, c.name));
+    let atomic_entries = CATALOG
+        .recipes()
+        .map(|r| (ProcessId::Atomic(r.id), r.id.as_str(), r.name));
+    resolve_exact(
+        "配方或组合配方",
+        input,
+        custom_entries
+            .chain(builtin_composites)
+            .chain(atomic_entries),
+        "aic data recipes",
+    )
 }
 
-/// 解析建筑英文 ID 或中文名。
+/// 解析建筑英文 ID 或精确中文名。
 fn resolve_building(input: &str) -> Result<BuildingId> {
-    CATALOG
-        .find_building(input)
-        .map(|b| b.id)
-        .ok_or_else(|| anyhow!("未找到建筑「{input}」（可用 `aic data buildings` 查询）"))
+    resolve_exact(
+        "建筑",
+        input,
+        CATALOG.buildings().map(|b| (b.id, b.id.as_str(), b.name)),
+        "aic data buildings",
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::resolve_process;
+    use aic_data::RecipeId;
+    use aic_planner::ProcessId;
+
+    /// 校验“壤晶废液”精确命中原子配方，而不会被内置组合“壤晶废液（提纯闭环）”子串劫持。
+    #[test]
+    fn resolve_process_matches_exact_atomic_recipe_without_composite_substring_hijack() {
+        let resolved = resolve_process("壤晶废液", &[]).expect("精确原子配方名应解析成功");
+        assert_eq!(
+            resolved,
+            ProcessId::Atomic(RecipeId::MixXirconEffluent),
+            "“壤晶废液”应解析为原子配方而非组合工艺"
+        );
+
+        let err = resolve_process("壤晶废", &[]).expect_err("不完整子串不得静默模糊命中");
+        assert!(
+            err.to_string().contains("候选"),
+            "未精确命中时应提示候选列表，实际：{err}"
+        );
+    }
 }

@@ -79,7 +79,6 @@ fn latest_snapshot_is_derived_from_timestamp_and_auto_pruning_keeps_newest() {
     let first = store
         .append_snapshot(&save_id, blank_draft(SaveSnapshotKind::Manual, 100))
         .expect("追加手动存档失败");
-    std::thread::sleep(std::time::Duration::from_millis(2));
     let second = store
         .append_snapshot(&save_id, blank_draft(SaveSnapshotKind::Auto, 40))
         .expect("追加自动存档失败");
@@ -87,8 +86,9 @@ fn latest_snapshot_is_derived_from_timestamp_and_auto_pruning_keeps_newest() {
     let latest = store.load(&save_id, None).expect("默认读取最新存档失败");
     assert_eq!(
         latest.snapshot.id, second.snapshot.id,
-        "最新按保存时间取，不看状态版本"
+        "最新按槽内单调提交序号取，不依赖墙钟"
     );
+    assert_eq!(latest.snapshot.seq, 3);
     assert_eq!(latest.snapshot.tick, 40);
 
     // 最新一份也允许删除，读档时自然回到剩下的下一份（不是靠回退指针）。
@@ -100,7 +100,6 @@ fn latest_snapshot_is_derived_from_timestamp_and_auto_pruning_keeps_newest() {
 
     let mut newest_auto_id = String::new();
     for i in 0..(AUTO_SAVE_MAX_COUNT + 4) {
-        std::thread::sleep(std::time::Duration::from_millis(2));
         let saved = store
             .append_snapshot(&save_id, blank_draft(SaveSnapshotKind::Auto, i as u64 + 10))
             .expect("追加自动存档失败");
@@ -931,5 +930,129 @@ async fn favorite_items_follow_snapshots_and_restore_with_reload() {
     assert!(cleared.is_empty());
 
     runtime.close_session().await.expect("关闭会话失败");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// JSON 结构合法但基地布局存在阻塞错误时，存档列表与读档激活都不得放行。
+#[tokio::test]
+async fn blocking_layout_error_fails_both_save_list_and_load() {
+    let dir = temp_dir("blocking-layout");
+    let store = SaveStore::new(dir.join("saves"));
+    let created = store
+        .create_save(
+            "布局损坏档".to_string(),
+            blank_draft(SaveSnapshotKind::Manual, 0),
+        )
+        .expect("创建测试存档失败");
+    let save_id = created.slot.id.clone();
+
+    // 在四号谷地枢纽区塞入两台坐标完全重叠的精炼炉，保持 JSON 与版本合法，但制造静态阻塞布局错误。
+    let snap_path = dir
+        .join("saves")
+        .join(&save_id)
+        .join("snapshots")
+        .join(format!("{}.json", created.snapshot.id));
+    let mut doc: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&snap_path).expect("读取快照失败"))
+            .expect("解析快照失败");
+    let buildings = doc["regions"]["valley_iv"]["bases"]["hub"]["buildings"]
+        .as_array_mut()
+        .expect("buildings 应为数组");
+    buildings.push(serde_json::json!({ "kind": "refining_unit", "pos": [0, 0], "rot": 0 }));
+    buildings.push(serde_json::json!({ "kind": "refining_unit", "pos": [0, 0], "rot": 0 }));
+    fs::write(&snap_path, serde_json::to_string_pretty(&doc).unwrap()).expect("写回篡改快照失败");
+
+    let list = store.list().expect("读取存档列表失败");
+    let summary = list
+        .iter()
+        .find(|item| item.id == save_id)
+        .expect("列表应包含该损坏存档");
+    assert!(
+        !summary.valid,
+        "含阻塞布局错误的存档在列表不应标记为 valid=true"
+    );
+    assert!(
+        summary
+            .error
+            .as_deref()
+            .is_some_and(|msg| msg.contains("阻塞布局错误")),
+        "列表错误原因应指明阻塞布局错误：{:?}",
+        summary.error
+    );
+
+    let runtime = GameRuntime::new(dir.join("saves"));
+    assert!(
+        matches!(
+            runtime.load_save(save_id, None, true).await,
+            Err(GameRuntimeError::Storage(_))
+        ),
+        "含阻塞布局错误的存档在读档激活时也必须被拒绝"
+    );
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// 墙钟回拨导致新快照 `created_at_ms` 更小时，最新选择与自动裁剪仍严格按单调 `seq` 保留新进度。
+#[test]
+fn clock_rollback_does_not_demote_or_prune_newest_snapshot() {
+    let dir = temp_dir("clock-rollback");
+    let store = SaveStore::new(dir.join("saves"));
+    let created = store
+        .create_save(
+            "时钟回拨档".to_string(),
+            blank_draft(SaveSnapshotKind::Manual, 0),
+        )
+        .expect("创建测试存档失败");
+    let save_id = created.slot.id.clone();
+
+    // 先写入恰好 AUTO_SAVE_MAX_COUNT 份自动快照，把它们的墙钟时间统一推向未来。
+    let mut old_auto_ids = Vec::new();
+    for i in 0..AUTO_SAVE_MAX_COUNT {
+        let saved = store
+            .append_snapshot(
+                &save_id,
+                blank_draft(SaveSnapshotKind::Auto, (i + 1) as u64),
+            )
+            .expect("追加自动存档失败");
+        let path = dir
+            .join("saves")
+            .join(&save_id)
+            .join("snapshots")
+            .join(format!("{}.json", saved.snapshot.id));
+        let mut doc: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        doc["meta"]["created_at_ms"] = serde_json::json!(9_999_999_999_000u64 + i as u64);
+        fs::write(&path, serde_json::to_string_pretty(&doc).unwrap()).unwrap();
+        old_auto_ids.push(saved.snapshot.id);
+    }
+
+    // 再追加一份最新自动快照（当前系统时间远小于上面伪造的未来时间，模拟时钟大幅回拨）。
+    let newest = store
+        .append_snapshot(&save_id, blank_draft(SaveSnapshotKind::Auto, 999))
+        .expect("追加回拨后的最新自动存档失败");
+
+    let loaded = store.load(&save_id, None).expect("加载最新存档失败");
+    assert_eq!(
+        loaded.snapshot.id, newest.snapshot.id,
+        "即使墙钟大幅回拨，默认加载最新也必须选中提交序号最大的快照"
+    );
+    assert_eq!(loaded.snapshot.tick, 999);
+
+    let detail = store.get_detail(&save_id).expect("读取存档详情失败");
+    assert!(
+        detail
+            .snapshots
+            .iter()
+            .any(|snap| snap.id == newest.snapshot.id),
+        "自动裁剪不得误删墙钟更早但提交序号最新的自动快照"
+    );
+    assert!(
+        !detail
+            .snapshots
+            .iter()
+            .any(|snap| snap.id == old_auto_ids[0]),
+        "自动裁剪应淘汰提交序号最旧的自动快照"
+    );
+
     let _ = fs::remove_dir_all(&dir);
 }

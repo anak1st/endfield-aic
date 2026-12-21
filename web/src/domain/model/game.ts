@@ -39,6 +39,7 @@ export interface SnapshotRegionSummary {
 export interface SnapshotMeta {
   version: number;
   id: string;
+  seq: number;
   kind: SaveSnapshotKind;
   label?: string;
   created_at_ms: number;

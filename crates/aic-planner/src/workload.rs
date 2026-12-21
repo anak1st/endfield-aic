@@ -3,16 +3,28 @@
 use aic_data::{FORMATION_CELLS_PER_BELT, RecipeDef};
 use serde::{Deserialize, Serialize};
 
+use crate::error::PlanError;
+
 /// 浮点取整容差，防止 `1.000000000001` 误向上取整为 `2`。
 pub(crate) const CEIL_EPS: f64 = 1e-9;
 
-/// 安全的向上取整。
-pub(crate) fn safe_ceil(value: f64) -> u32 {
-    if value <= CEIL_EPS {
-        0
-    } else {
-        (value - CEIL_EPS).ceil().max(0.0) as u32
+/// 带溢出校验的向上取整；对非有限值、负值或超出 `u32::MAX` 的数值返回 `PlanError::NumericOverflow`。
+pub(crate) fn checked_ceil(value: f64, context: &str) -> Result<u32, PlanError> {
+    if !value.is_finite() || value < -CEIL_EPS {
+        return Err(PlanError::NumericOverflow {
+            reason: format!("{context}出现非法数值 {value}"),
+        });
     }
+    if value <= CEIL_EPS {
+        return Ok(0);
+    }
+    let ceiled = (value - CEIL_EPS).ceil().max(0.0);
+    if !ceiled.is_finite() || ceiled > f64::from(u32::MAX) {
+        return Err(PlanError::NumericOverflow {
+            reason: format!("{context}超出整数台数上限"),
+        });
+    }
+    Ok(ceiled as u32)
 }
 
 /// 一条配方的理论用量及其可建造数量。
@@ -36,18 +48,21 @@ pub enum RecipeWorkload {
 }
 
 impl RecipeWorkload {
-    /// 按配方类型把理论运行倍率换算为设备台数或阵列用量。
-    pub(crate) fn from_recipe(recipe: &RecipeDef, units: f64) -> Self {
+    /// 按配方类型把理论运行倍率换算为设备台数或阵列用量，并检查整数溢出。
+    pub(crate) fn from_recipe(recipe: &RecipeDef, units: f64) -> Result<Self, PlanError> {
         if recipe.kind.is_formation() {
-            Self::Array {
+            Ok(Self::Array {
                 exact_cells: units,
-                full_belts: safe_ceil(units / f64::from(FORMATION_CELLS_PER_BELT)),
-            }
+                full_belts: checked_ceil(
+                    units / f64::from(FORMATION_CELLS_PER_BELT),
+                    &format!("阵列配方「{}」整带数", recipe.name),
+                )?,
+            })
         } else {
-            Self::Equipment {
+            Ok(Self::Equipment {
                 exact_machines: units,
-                actual_machines: safe_ceil(units),
-            }
+                actual_machines: checked_ceil(units, &format!("配方「{}」设备台数", recipe.name))?,
+            })
         }
     }
 
@@ -87,19 +102,19 @@ mod tests {
     #[test]
     fn workload_type_controls_rounding_to_belts_or_machines() {
         let recipe = CATALOG.recipe(RecipeId::FormEquiraniteT1);
-        let one_cell = RecipeWorkload::from_recipe(recipe, 1.0);
+        let one_cell = RecipeWorkload::from_recipe(recipe, 1.0).expect("1 格阵列应可换算");
         assert!(matches!(
             one_cell,
             RecipeWorkload::Array { full_belts: 1, .. }
         ));
-        let one_zone = RecipeWorkload::from_recipe(recipe, 25.0);
+        let one_zone = RecipeWorkload::from_recipe(recipe, 25.0).expect("25 格阵列应可换算");
         assert!(matches!(
             one_zone,
             RecipeWorkload::Array { full_belts: 5, .. }
         ));
 
         let recipe = CATALOG.recipe(RecipeId::MixXirconEffluent);
-        let workload = RecipeWorkload::from_recipe(recipe, 1.6);
+        let workload = RecipeWorkload::from_recipe(recipe, 1.6).expect("常规配方台数应可换算");
         assert_eq!(
             workload,
             RecipeWorkload::Equipment {

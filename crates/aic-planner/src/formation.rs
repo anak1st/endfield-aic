@@ -12,7 +12,8 @@ use aic_data::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::workload::{CEIL_EPS, safe_ceil};
+use crate::error::PlanError;
+use crate::workload::{CEIL_EPS, checked_ceil};
 
 /// 单个物品在明晦阵列上的直穿过带明细。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -79,7 +80,7 @@ struct LaneAccumulator {
 /// 将各阵列配方的理论直穿格数汇总为整带、阵列区和投影片数。
 pub(crate) fn build_formation_lanes(
     recipe_units: &BTreeMap<RecipeId, f64>,
-) -> Vec<FormationLaneSummary> {
+) -> Result<Vec<FormationLaneSummary>, PlanError> {
     let mut by_building: BTreeMap<BuildingId, LaneAccumulator> = BTreeMap::new();
     for (&recipe_id, &units) in recipe_units {
         if units <= CEIL_EPS {
@@ -99,7 +100,10 @@ pub(crate) fn build_formation_lanes(
         let output_item = recipe.primary_output().unwrap_or(input_item);
         let gross_belt_rate_per_min = units * recipe.input_rate_per_min(input_item);
         let continuous_belts = gross_belt_rate_per_min / BELT_CAPACITY_PER_MIN;
-        let discrete_belts = safe_ceil(continuous_belts);
+        let discrete_belts = checked_ceil(
+            continuous_belts,
+            &format!("阵列配方「{}」整带数", recipe.name),
+        )?;
         let net_output_per_min = recipe
             .expected_outputs()
             .into_iter()
@@ -139,63 +143,128 @@ pub(crate) fn build_formation_lanes(
         accumulator.net_output_per_min += net_output_per_min;
         accumulator.gross_belt_rate_per_min += gross_belt_rate_per_min;
         accumulator.exact_cells += units;
-        accumulator.discrete_belts += discrete_belts;
+        accumulator.discrete_belts = accumulator
+            .discrete_belts
+            .checked_add(discrete_belts)
+            .ok_or_else(|| PlanError::NumericOverflow {
+                reason: format!(
+                    "阵列建筑「{}」整带总数溢出",
+                    CATALOG.building(building).name
+                ),
+            })?;
     }
 
-    by_building
-        .into_iter()
-        .map(|(building, mut accumulator)| {
-            accumulator
-                .items
-                .sort_by_key(|item| (item.input_item, item.output_item));
-            let min_zones = accumulator
-                .discrete_belts
-                .div_ceil(u32::from(FORMATION_BELTS_PER_ZONE));
-            FormationLaneSummary {
-                building,
-                building_name: CATALOG.building(building).name.to_string(),
-                formation_kind: accumulator.formation_kind,
-                formation_units_per_zone: accumulator.formation_units_per_zone,
-                items: accumulator.items,
-                net_output_per_min: accumulator.net_output_per_min,
-                gross_belt_rate_per_min: accumulator.gross_belt_rate_per_min,
-                exact_cells: accumulator.exact_cells,
-                continuous_belts: accumulator.gross_belt_rate_per_min / BELT_CAPACITY_PER_MIN,
-                discrete_belts: accumulator.discrete_belts,
-                min_zones,
-                formation_units: min_zones * accumulator.formation_units_per_zone,
-            }
-        })
-        .collect()
+    let mut lanes = Vec::with_capacity(by_building.len());
+    for (building, mut accumulator) in by_building {
+        accumulator
+            .items
+            .sort_by_key(|item| (item.input_item, item.output_item));
+        let min_zones = accumulator
+            .discrete_belts
+            .div_ceil(u32::from(FORMATION_BELTS_PER_ZONE));
+        let formation_units = min_zones
+            .checked_mul(accumulator.formation_units_per_zone)
+            .ok_or_else(|| PlanError::NumericOverflow {
+                reason: format!(
+                    "阵列建筑「{}」总阵列片数溢出",
+                    CATALOG.building(building).name
+                ),
+            })?;
+        lanes.push(FormationLaneSummary {
+            building,
+            building_name: CATALOG.building(building).name.to_string(),
+            formation_kind: accumulator.formation_kind,
+            formation_units_per_zone: accumulator.formation_units_per_zone,
+            items: accumulator.items,
+            net_output_per_min: accumulator.net_output_per_min,
+            gross_belt_rate_per_min: accumulator.gross_belt_rate_per_min,
+            exact_cells: accumulator.exact_cells,
+            continuous_belts: accumulator.gross_belt_rate_per_min / BELT_CAPACITY_PER_MIN,
+            discrete_belts: accumulator.discrete_belts,
+            min_zones,
+            formation_units,
+        });
+    }
+    Ok(lanes)
 }
 
 /// 按有限基地尺寸下的斜向阵列链估算模型，折算一种相位的来源设备台数。
 ///
 /// 一对斜向相邻的 5×5 区域最多计入 [`FORMATION_PLAN_MAX_BIPOLAR_PER_PAIR`] 台分影明晦炉
 /// （每台各贡献一片阵列区），单条斜链受基地尺寸限制最多按
-/// [`FORMATION_PLAN_MAX_CHAIN_ZONES`] 个区域分组折算；长链按动态规划拆成台数最少的多段。
+/// [`FORMATION_PLAN_MAX_CHAIN_ZONES`] 个区域分组折算；长链按恒定空间周期化拆成台数最少的多段。
 /// 单侧明晦炉只有一片阵列区，不参与跨区复用。
-pub(crate) fn formation_phase_emitters(zones: u32, layers_per_zone: u32, capacity: u32) -> u32 {
+pub(crate) fn formation_phase_emitters(
+    zones: u32,
+    layers_per_zone: u32,
+    capacity: u32,
+) -> Result<u32, PlanError> {
     if zones == 0 || layers_per_zone == 0 {
-        return 0;
+        return Ok(0);
     }
     if capacity <= 1 {
-        return zones.saturating_mul(layers_per_zone);
+        return zones
+            .checked_mul(layers_per_zone)
+            .ok_or_else(|| PlanError::NumericOverflow {
+                reason: "单侧阵列来源设备台数溢出".to_string(),
+            });
     }
     if capacity != 2 {
-        return zones.saturating_mul(layers_per_zone).div_ceil(capacity);
+        let total_layers =
+            zones
+                .checked_mul(layers_per_zone)
+                .ok_or_else(|| PlanError::NumericOverflow {
+                    reason: "阵列来源设备总层数溢出".to_string(),
+                })?;
+        return Ok(total_layers.div_ceil(capacity));
     }
 
-    let mut best = vec![u32::MAX; zones as usize + 1];
+    // 链长取值仅为 1..=3（最小公倍数 6），任意大区数均可先剥离单位区成本最低的整段，
+    // 仅对至多 11 区的余部运行常数空间动态规划，避免大数值分配巨量内存。
+    let (best_len, best_cost) = (1..=FORMATION_PLAN_MAX_CHAIN_ZONES)
+        .map(|len| (len, chain_emitters(len, layers_per_zone)))
+        .min_by(|&(len_a, cost_a), &(len_b, cost_b)| {
+            (u64::from(cost_a) * u64::from(len_b)).cmp(&(u64::from(cost_b) * u64::from(len_a)))
+        })
+        .expect("链长上限至少为 1");
+
+    const DP_TAIL_LIMIT: u32 = 12;
+    let (bulk_chunks, tail_zones) = if zones >= DP_TAIL_LIMIT {
+        let chunks = (zones - 6) / best_len;
+        (chunks, zones - chunks * best_len)
+    } else {
+        (0, zones)
+    };
+    let bulk_cost =
+        bulk_chunks
+            .checked_mul(best_cost)
+            .ok_or_else(|| PlanError::NumericOverflow {
+                reason: "阵列来源设备台数溢出".to_string(),
+            })?;
+
+    let mut best = [u32::MAX; DP_TAIL_LIMIT as usize];
     best[0] = 0;
-    for zone_count in 1..=zones as usize {
+    for zone_count in 1..=(tail_zones as usize) {
         for chain_len in 1..=FORMATION_PLAN_MAX_CHAIN_ZONES.min(zone_count as u32) {
             let previous = best[zone_count - chain_len as usize];
-            let candidate = previous.saturating_add(chain_emitters(chain_len, layers_per_zone));
-            best[zone_count] = best[zone_count].min(candidate);
+            if let Some(candidate) =
+                previous.checked_add(chain_emitters(chain_len, layers_per_zone))
+            {
+                best[zone_count] = best[zone_count].min(candidate);
+            }
         }
     }
-    best[zones as usize]
+    let tail_cost = best[tail_zones as usize];
+    if tail_cost == u32::MAX {
+        return Err(PlanError::NumericOverflow {
+            reason: "阵列来源设备台数溢出".to_string(),
+        });
+    }
+    bulk_cost
+        .checked_add(tail_cost)
+        .ok_or_else(|| PlanError::NumericOverflow {
+            reason: "阵列来源设备台数溢出".to_string(),
+        })
 }
 
 /// 单条不超过上限区数的斜链，在相邻区对间按分影炉复用上限折算的最少设备数。
@@ -219,14 +288,22 @@ fn chain_emitters(zones: u32, layers_per_zone: u32) -> u32 {
 }
 
 /// 按阵列相位折算一组阵列区所需的来源设备台数。
-pub(crate) fn formation_emitter_count(lane: &FormationLaneSummary, capacity: u32) -> u32 {
+pub(crate) fn formation_emitter_count(
+    lane: &FormationLaneSummary,
+    capacity: u32,
+) -> Result<u32, PlanError> {
     match lane.formation_kind {
         FormationKind::Light | FormationKind::Dark => {
             formation_phase_emitters(lane.min_zones, lane.formation_units_per_zone, capacity)
         }
         FormationKind::Equilibrium => {
             let layers_per_zone = lane.formation_units_per_zone / 2;
-            2 * formation_phase_emitters(lane.min_zones, layers_per_zone, capacity)
+            let per_side = formation_phase_emitters(lane.min_zones, layers_per_zone, capacity)?;
+            per_side
+                .checked_mul(2)
+                .ok_or_else(|| PlanError::NumericOverflow {
+                    reason: "衡阵列双侧来源设备台数溢出".to_string(),
+                })
         }
     }
 }
@@ -239,6 +316,7 @@ mod tests {
 
     fn lanes(entries: &[(RecipeId, f64)]) -> Vec<super::FormationLaneSummary> {
         build_formation_lanes(&entries.iter().copied().collect::<BTreeMap<_, _>>())
+            .expect("测试阵列用例不应溢出")
     }
 
     /// 校验单个阵列区的直穿格数、连续带数与实际可建造整带数换算。
@@ -299,12 +377,12 @@ mod tests {
     /// 三区四层明/晦串链需 8 台；单个四层区需 4 台。
     #[test]
     fn formation_chain_counts_follow_three_zone_limit() {
-        assert_eq!(formation_phase_emitters(1, 4, 2), 4);
-        assert_eq!(formation_phase_emitters(2, 4, 2), 6);
-        assert_eq!(formation_phase_emitters(3, 4, 2), 8);
-        assert_eq!(formation_phase_emitters(3, 1, 2), 2);
-        assert_eq!(formation_phase_emitters(6, 4, 2), 16);
+        assert_eq!(formation_phase_emitters(1, 4, 2).unwrap(), 4);
+        assert_eq!(formation_phase_emitters(2, 4, 2).unwrap(), 6);
+        assert_eq!(formation_phase_emitters(3, 4, 2).unwrap(), 8);
+        assert_eq!(formation_phase_emitters(3, 1, 2).unwrap(), 2);
+        assert_eq!(formation_phase_emitters(6, 4, 2).unwrap(), 16);
         // 容量为 1 的单侧明晦炉没有相邻区复用空间。
-        assert_eq!(formation_phase_emitters(3, 4, 1), 12);
+        assert_eq!(formation_phase_emitters(3, 4, 1).unwrap(), 12);
     }
 }

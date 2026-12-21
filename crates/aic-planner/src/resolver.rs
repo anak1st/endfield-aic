@@ -13,7 +13,7 @@ use crate::cycle;
 use crate::environment::{self, AuxiliarySummary};
 use crate::error::PlanError;
 use crate::request::{EffectiveRules, PlanRequest, ProcessDef, ProcessId};
-use crate::workload::safe_ceil;
+use crate::workload::checked_ceil;
 
 const EPS: f64 = 1e-9;
 const MAX_INNER_ITERS: usize = 600;
@@ -121,7 +121,7 @@ pub(crate) fn solve(
 
         // 将全部活跃工艺（含组合配方）展开为底层原子配方台数，统一核算激活与环境消耗。
         let prod_recipe_machines = expand_to_atomic_recipe_machines(&alloc, rules);
-        let next_aux = environment::compute_auxiliary_demands(&prod_recipe_machines, rules);
+        let next_aux = environment::compute_auxiliary_demands(&prod_recipe_machines, rules)?;
 
         if maps_close(&extra_demands, &next_aux.extra_demands, 1e-8) {
             auxiliary = next_aux;
@@ -145,7 +145,7 @@ pub(crate) fn solve(
         rules,
         &item_order,
         &alloc,
-    );
+    )?;
 
     let prod_recipe_machines = expand_to_atomic_recipe_machines(&alloc, rules);
     let mut recipe_machines = prod_recipe_machines.clone();
@@ -155,6 +155,12 @@ pub(crate) fn solve(
 
     alloc.retain(|_, v| *v > EPS);
     recipe_machines.retain(|_, v| *v > EPS);
+    for (&rid, &machines) in &recipe_machines {
+        checked_ceil(
+            machines,
+            &format!("配方「{}」设备台数", CATALOG.recipe(rid).name),
+        )?;
+    }
 
     Ok(SolvedFlows {
         target_demands,
@@ -202,7 +208,7 @@ fn converge_inner(
             rules,
             item_order,
             alloc,
-        );
+        )?;
 
         let mut max_delta = 0.0_f64;
         let mut max_val = 0.0_f64;
@@ -251,7 +257,7 @@ fn single_pass(
     rules: &EffectiveRules,
     item_order: &[ItemId],
     current_alloc: &BTreeMap<(ItemId, ProcessId), f64>,
-) -> PassSnapshot {
+) -> Result<PassSnapshot, PlanError> {
     let (internal_demands, non_recycler_demands, byproduct_supply) =
         collect_previous_round_flows(current_alloc, extra_demands, rules);
     let mut state = PassState::new(
@@ -261,9 +267,9 @@ fn single_pass(
         &non_recycler_demands,
     );
     for &item in item_order {
-        state.allocate_item(item, target_demands, production_targets, &internal_demands);
+        state.allocate_item(item, target_demands, production_targets, &internal_demands)?;
     }
-    state.finish()
+    Ok(state.finish())
 }
 
 /// 汇总上一轮活跃工艺产生的内部原料消耗、非回收直接消耗与副产物供给池。
@@ -399,21 +405,22 @@ impl<'a> PassState<'a> {
         if members.is_empty() {
             return upper_scale;
         }
-        let extra_machines = |scale: f64| -> u32 {
-            members
-                .iter()
-                .map(|&(rid, ratio)| {
-                    let prev = self
-                        .allocated_recipe_machines
-                        .get(&rid)
-                        .copied()
-                        .unwrap_or(0.0);
-                    let next = prev + scale * ratio;
-                    safe_ceil(next).saturating_sub(safe_ceil(prev))
-                })
-                .sum()
+        let extra_machines = |scale: f64| -> Option<u32> {
+            let mut total = 0u32;
+            for &(rid, ratio) in &members {
+                let prev = self
+                    .allocated_recipe_machines
+                    .get(&rid)
+                    .copied()
+                    .unwrap_or(0.0);
+                let next = prev + scale * ratio;
+                let prev_ceil = checked_ceil(prev, "已分配设备台数").ok()?;
+                let next_ceil = checked_ceil(next, "拟分配设备台数").ok()?;
+                total = total.checked_add(next_ceil.saturating_sub(prev_ceil))?;
+            }
+            Some(total)
         };
-        if extra_machines(upper_scale) <= cap_left {
+        if extra_machines(upper_scale).is_some_and(|extra| extra <= cap_left) {
             return upper_scale;
         }
         // 单成员原子配方时可直接闭式求解，避免浮点二分误差。
@@ -424,7 +431,8 @@ impl<'a> PassState<'a> {
                 .get(&rid)
                 .copied()
                 .unwrap_or(0.0);
-            let max_total = f64::from(safe_ceil(prev).saturating_add(cap_left));
+            let prev_ceil = checked_ceil(prev, "已分配设备台数").unwrap_or(u32::MAX);
+            let max_total = f64::from(prev_ceil.saturating_add(cap_left));
             return ((max_total - prev) / ratio).max(0.0).min(upper_scale);
         }
         // 多成员组合工艺共享同一受限建筑时，二分找到满足整数上限的最大倍率。
@@ -432,7 +440,7 @@ impl<'a> PassState<'a> {
         let mut hi = upper_scale;
         for _ in 0..48 {
             let mid = 0.5 * (lo + hi);
-            if extra_machines(mid) <= cap_left {
+            if extra_machines(mid).is_some_and(|extra| extra <= cap_left) {
                 lo = mid;
             } else {
                 hi = mid;
@@ -448,7 +456,7 @@ impl<'a> PassState<'a> {
         target_demands: &BTreeMap<ItemId, f64>,
         production_targets: &BTreeMap<ItemId, f64>,
         internal_demands: &BTreeMap<ItemId, f64>,
-    ) {
+    ) -> Result<(), PlanError> {
         let rules = self.rules;
         let internal = *internal_demands.get(&item).unwrap_or(&0.0);
         let net_target = *target_demands.get(&item).unwrap_or(&0.0);
@@ -476,7 +484,7 @@ impl<'a> PassState<'a> {
             None => downstream,
         };
         if demand <= EPS {
-            return;
+            return Ok(());
         }
 
         let mut remaining = demand;
@@ -484,7 +492,7 @@ impl<'a> PassState<'a> {
         // 外部直供物品直接满足，不展开上游。
         if rules.external_inputs.contains(&item) {
             self.external_supply.insert(item, remaining);
-            return;
+            return Ok(());
         }
 
         // 优先用系统内自然产生的副产物抵扣需求。
@@ -498,13 +506,13 @@ impl<'a> PassState<'a> {
         }
 
         if remaining <= EPS {
-            return;
+            return Ok(());
         }
 
         // 副产专属物品无独立主生产工艺，副产池不足时直接记录缺口。
         if rules.byproduct_only_items.contains(&item) {
             self.unmet_demands.insert(item, remaining);
-            return;
+            return Ok(());
         }
 
         // 按显式优先级链依次分配候选工艺。
@@ -560,9 +568,12 @@ impl<'a> PassState<'a> {
                         .unwrap_or(0.0);
                     let next = prev + delta;
                     self.allocated_recipe_machines.insert(rid, next);
-                    let extra_actual = safe_ceil(next).saturating_sub(safe_ceil(prev));
+                    let recipe_name = CATALOG.recipe(rid).name;
                     let building = CATALOG.recipe(rid).default_building();
                     if let Some(cap_left) = self.remaining_building_cap.get_mut(&building) {
+                        let prev_ceil = checked_ceil(prev, recipe_name)?;
+                        let next_ceil = checked_ceil(next, recipe_name)?;
+                        let extra_actual = next_ceil.saturating_sub(prev_ceil);
                         *cap_left = cap_left.saturating_sub(extra_actual);
                     }
                 }
@@ -607,6 +618,7 @@ impl<'a> PassState<'a> {
         if remaining > 1e-6 {
             self.unmet_demands.insert(item, remaining);
         }
+        Ok(())
     }
 
     /// 收束本轮结果并计算各物品未被消纳的净副产物盈余。

@@ -504,8 +504,9 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
             updated_at_ms: 2,
           },
           snapshot: {
-            version: 2,
+            version: 5,
             id: 'snap-a-2',
+            seq: 2,
             kind: 'manual',
             created_at_ms: 2,
             tick: 10,
