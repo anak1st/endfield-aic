@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use aic_data::RegionId;
 use aic_game::{
-    CreateSaveParams, GameSaveDetail, GameSaveSummary, SaveSeedMode, SaveSlotMeta, SessionSnapshot,
-    SnapshotMeta,
+    CreateSaveOutcome, CreateSaveParams, GameSaveDetail, GameSaveSummary, SaveSeedMode,
+    SaveSlotMeta,
 };
 use axum::Json;
 use axum::extract::{Path, State};
@@ -36,18 +36,6 @@ pub struct CreateSaveRequest {
     /// 当 `load = true` 时，会话初始是否处于暂停态（默认 `false`）。
     #[serde(default)]
     pub paused: bool,
-}
-
-/// `POST /api/saves` 响应体。
-#[derive(Debug, Serialize)]
-pub struct CreateSaveResponse {
-    /// 新建第一层存档槽位元信息。
-    pub slot: SaveSlotMeta,
-    /// 首条第二层初始快照元信息。
-    pub snapshot: SnapshotMeta,
-    /// 若请求指定 `load = true`，则附带已激活的整游会话快照。
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub session: Option<SessionSnapshot>,
 }
 
 /// `PATCH /api/saves/{id}` 重命名请求体。
@@ -94,18 +82,18 @@ pub async fn get_save(
 pub async fn create_save(
     State(state): State<Arc<AppState>>,
     Json(req): Json<CreateSaveRequest>,
-) -> Result<Json<CreateSaveResponse>, ApiError> {
+) -> Result<Json<CreateSaveOutcome>, ApiError> {
     let active_region = match req.active_region.as_deref() {
         Some(slug) => RegionId::from_slug(slug)
             .ok_or_else(|| ApiError::BadRequest(format!("未知地区标识：{slug}")))?,
         None => RegionId::ValleyIv,
     };
 
-    let mut per_region_seed = BTreeMap::new();
+    let mut region_seeds = BTreeMap::new();
     for (slug, mode) in &req.region_seeds {
         let rid = RegionId::from_slug(slug)
             .ok_or_else(|| ApiError::BadRequest(format!("region_seeds 中存在未知地区：{slug}")))?;
-        per_region_seed.insert(rid, *mode);
+        region_seeds.insert(rid, *mode);
     }
 
     let trimmed_name = req.name.trim().to_string();
@@ -124,19 +112,15 @@ pub async fn create_save(
         .create_save(CreateSaveParams {
             name,
             active_region,
-            default_seed: req.seed,
-            per_region_seed,
+            seed: req.seed,
+            region_seeds,
             builtin_blueprints_dir: state.builtin_blueprints_dir(),
             load: req.load,
             paused: req.paused,
         })
         .await?;
 
-    Ok(Json(CreateSaveResponse {
-        slot: outcome.slot,
-        snapshot: outcome.snapshot,
-        session: outcome.session,
-    }))
+    Ok(Json(outcome))
 }
 
 /// `PATCH /api/saves/{id}`：重命名已有第一层游戏存档槽位。

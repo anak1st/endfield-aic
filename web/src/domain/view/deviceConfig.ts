@@ -15,11 +15,3 @@ export function outputSlotLabel(slot: string): string {
       return `输出槽 ${slot}`;
   }
 }
-
-/** 将数值输入框文本转换为可选数值；清空输入即返回 `undefined`。 */
-export function parseOptionalNumberInput(raw: string): number | undefined {
-  const trimmed = raw.trim();
-  if (trimmed === '') return undefined;
-  const value = Number(trimmed);
-  return Number.isFinite(value) ? value : undefined;
-}

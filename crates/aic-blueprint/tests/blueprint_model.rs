@@ -6,7 +6,7 @@ use aic_blueprint::{
 };
 use aic_data::{BuildingId, CATALOG, Direction, ItemId, RegionId};
 use aic_sim::factory::{
-    BaseFactory, BuildingPlacement, IssueSeverity, PathSegment, factory_validate,
+    BaseFactory, BuildingPlacement, IssueSeverity, PathSegment, validate_factory,
 };
 
 fn placement(kind: BuildingId, pos: [u16; 2], rot: u16) -> BuildingPlacement {
@@ -98,9 +98,11 @@ fn stamp_only_writes_geometry_and_ignores_requirements() {
 
 /// 校验测试工厂按需求装填建筑初始物品、边界速率与总仓种子。
 #[test]
-fn to_test_factory_applies_requirements() {
+fn to_factory_with_requirements_applies_requirements() {
     let blueprint = sample_blueprint();
-    let factory = blueprint.to_test_factory().expect("装配应成功");
+    let factory = blueprint
+        .to_factory_with_requirements()
+        .expect("装配应成功");
 
     assert_eq!(
         factory.buildings[0].initial_items[&ItemId::OriginiumOre],
@@ -168,7 +170,9 @@ fn capture_moves_building_config_into_requirements() {
     assert_eq!(blueprint.requirements.stash.len(), 1);
     assert_eq!(blueprint.requirements.boundary.len(), 1);
 
-    let restored = blueprint.to_test_factory().expect("回装应成功");
+    let restored = blueprint
+        .to_factory_with_requirements()
+        .expect("回装应成功");
     assert_eq!(
         restored.buildings[0].initial_items[&ItemId::OriginiumOre],
         5
@@ -193,7 +197,9 @@ fn capture_round_trips_boundary_rate() {
         "限流配置应移入 requirements，避免与 boundary.per_min 重复"
     );
 
-    let restored = blueprint.to_test_factory().expect("回装应成功");
+    let restored = blueprint
+        .to_factory_with_requirements()
+        .expect("回装应成功");
     assert_eq!(restored.buildings[0].rate, Some(30));
 }
 
@@ -333,7 +339,7 @@ fn protocol_core_is_split_into_requirements_rotated_and_rejected_in_placement() 
     assert_eq!(stamped.buildings[0].kind, BuildingId::RefiningUnit);
 
     // 测试装配会自动还原建议协议核心
-    let test_factory = bp.to_test_factory().expect("测试装配应成功");
+    let test_factory = bp.to_factory_with_requirements().expect("测试装配应成功");
     assert_eq!(test_factory.buildings.len(), 2);
     assert!(
         test_factory
@@ -665,7 +671,7 @@ fn complete_region_saves_cover_every_base_and_keep_exactly_one_core() {
                 "{} 基地应恰好存在一台协议核心",
                 base.zone
             );
-            let report = factory_validate(base, factory).expect("完整地区种子应可执行静态校验");
+            let report = validate_factory(base, factory).expect("完整地区种子应可执行静态校验");
             assert!(
                 report.is_valid(),
                 "{} 基地蓝图落位后不应产生阻塞性错误：{:?}",
@@ -718,7 +724,7 @@ fn virtual_formation_placeholder_is_rejected_as_placeable_building() {
         buildings: vec![placement(BuildingId::ArrayLightT1, [20, 20], 0)],
         ..BaseFactory::default()
     };
-    let report = factory_validate(base, &factory).expect("静态校验应返回问题报告");
+    let report = validate_factory(base, &factory).expect("静态校验应返回问题报告");
     assert!(report.issues.iter().any(|issue| {
         issue.severity == IssueSeverity::Error && issue.message.contains("配方占位")
     }));
@@ -742,7 +748,7 @@ fn field_only_building_is_rejected_in_base_blueprint_and_validation() {
     let base = CATALOG
         .base(RegionId::Wuling, "city")
         .expect("应存在测试基地");
-    let invalid = factory_validate(
+    let invalid = validate_factory(
         base,
         &BaseFactory {
             buildings: vec![placement(BuildingId::PumpFluid, [20, 20], 0)],
@@ -754,7 +760,7 @@ fn field_only_building_is_rejected_in_base_blueprint_and_validation() {
         issue.severity == IssueSeverity::Error && issue.message.contains("野外资源带")
     }));
 
-    let both_ok = factory_validate(
+    let both_ok = validate_factory(
         base,
         &BaseFactory {
             buildings: vec![placement(BuildingId::RelayTower, [20, 20], 0)],

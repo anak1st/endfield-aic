@@ -39,10 +39,6 @@
   - 问题：`aic-cli/src/commands/blueprint/mod.rs` 循环遇到首个阻塞错误直接 `bail!`，导致后续地区结果完全不输出。
   - 验收：处理完所有地区并全部渲染后，再根据错误汇总返回非零退出码。
 
-- [ ] **存档版本错误文案与实际精确校验不符**
-  - 问题：`aic-sim/src/error.rs` 的 `UnsupportedSaveVersion` 文案仍写“当前仅支持版本 `1..={supported}`”，实际只接受精确版本号（当前为 4）。
-  - 验收：文案改为“当前仅支持版本 `{supported}`”。
-
 - [ ] **设置页数据状态读取与恢复反馈失真**
   - 问题：`SettingsPage` 获取状态失败时静默置 `null` 并显示“无内置蓝图”；恢复后忽略 `loadBlueprints(true)` 返回值，列表刷新失败仍报成功，且吞掉后端错误原因。
   - 验收：拆为 `loading/error/ready` 三态，加载完成前禁用恢复按钮；区分“已覆盖但重载失败”，透出后端具体错误信息。
@@ -96,6 +92,10 @@
 - [ ] **实时传输心跳看门狗、存档改名推送与连接/接管契约对齐**
   - 缺口：协议定义了 `ping/pong` 但前端从未发心跳，半开连接会长期显示 `connected`；活跃存档改名不广播给当前 WS 连接，依赖前端本地补丁；代码与文档在 `connected/open`、`4001/superseded` 与 `supports_formations` 命名上未统一。
   - 验收：定时发送应用层 `ping` 并对无响应超时主动重连（带随机抖动）；活跃存档改名推送权威事件或刷新快照并删前端本地补丁；统一连接状态与接管契约并保留 1 条心跳超时重连测试。
+
+- [ ] **前端全局用户行为 E2E 测试（Playwright + 真实 `aic-server`）**
+  - 缺口：当前 `web/tests/` 仅在 Node 环境覆盖纯算法与状态机，缺少真实浏览器下的路由、Radix 弹窗/快捷键、ReactFlow 合成树、PixiJS WebGL 画布及真实 Rust↔TS 协议端到端验证。
+  - 验收：`aic-server` 支持打印/上报 `--port 0` 真实监听地址并处理 Unix `SIGTERM`；新增独立 `just e2e` 入口，为每个测试隔离临时 `--data-dir` 启动真实 `aic-server` 托管 `web/dist`；用 Playwright 编写 6–7 条核心用户旅程剧本（首启建档与实时运行、局内交互与仓库/报表/实体弹窗栈、菜单自动暂停与双窗口 4001 接管、存档时间线 CRUD、蓝图库与预览、产线规划与合成树、设置持久化与内置数据恢复），全局断言零 `pageerror`/`console.error` 与无 `VIEWPORT FAULT`，常规控件优先语义定位，仅对画布与无语义读数补少量稳定钩子；保持 Vitest 仅测纯算法/竞态、不引入 jsdom 组件单测。
 
 - [ ] **存档接口边界、裁剪失败可观测性与历史不变量校验**
   - 缺口：`CreateSaveParams` 混杂目录路径与流程开关并静默接受 `load=false, paused=true`；`prune_auto_snapshots` 吞掉删除失败无日志；`history.rs` 对篡改的容量/计数/相位用 `% 120` 静默修正；直接运行 `pnpm dev/build` 不触发/提示 `catalog` 同步。

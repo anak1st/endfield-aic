@@ -23,7 +23,7 @@ use std::collections::BTreeMap;
 
 use aic_data::{BuildingId, CATALOG, Direction, ItemId, RegionId};
 use aic_sim::{
-    BaseFactory, IssueCode, IssueSeverity, PathSegment, PowerMode, SimOptions, factory_validate,
-    region_simulate,
+    BaseFactory, IssueCode, IssueSeverity, PathSegment, PowerMode, SimOptions, simulate_region,
+    validate_factory,
 };
 use common::{assert_clean, assert_issue, assert_no_issue_code, path, place};

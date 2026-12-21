@@ -1,6 +1,6 @@
 //! 本地多存档的数据模型、写入草稿与错误分类。
 //!
-//! 存档槽是归类，槽位下每个时间点目录才是一份完整存档（保存点）。
+//! 存档槽是归类，槽位下每份快照文件（`snapshots/<snapshot_id>.json`）才是一份完整存档（保存点）。
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -30,7 +30,7 @@ pub enum SaveSnapshotKind {
 }
 
 impl SaveSnapshotKind {
-    /// 返回用于快照目录后缀的简短标识。
+    /// 返回用于快照文件名后缀的简短标识。
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Manual => "manual",

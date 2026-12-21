@@ -297,15 +297,6 @@ export interface BaseFactory {
   initial_warehouse?: Record<string, number>;
 }
 
-export interface RegionSave {
-  version: number;
-  region: string;
-  warehouse?: Record<string, number>;
-  bases: Record<string, BaseFactory>;
-  /** 运行态快照（存档续跑用，静态检视阶段按不透明对象保留）。 */
-  runtime?: Record<string, unknown> | null;
-}
-
 export interface ValidationReport {
   region: string;
   zone: string;

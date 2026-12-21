@@ -20,9 +20,9 @@ import { Button } from '@/ui/Button';
 import { ControlGroup } from '@/ui/ControlGroup';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/Tooltip';
 import { Z_LAYER } from '@/ui/layers';
-import { GameDeviceDock } from './GameDeviceDock';
+import { DeviceDock } from './DeviceDock';
 
-interface GameBottomHudProps {
+interface BottomHudProps {
   /** 鼠标当前悬停格摘要。 */
   hover: HoverInfo | null;
   /** 设备侧栏是否已展开（展开时不再显示右下角悬停设备）。 */
@@ -33,12 +33,12 @@ interface GameBottomHudProps {
   onToggleTrace: () => void;
 }
 
-export function GameBottomHud({
+export function BottomHud({
   hover,
   sidebarOpen = false,
   traceEnabled,
   onToggleTrace,
-}: GameBottomHudProps) {
+}: BottomHudProps) {
   const viewRegion = useGameStore((s) => s.viewRegion);
   const layers = useGameStore((s) => s.layers);
   const layout = useGameStore((s) => s.layout);
@@ -108,7 +108,7 @@ export function GameBottomHud({
         }}
       >
         <div className="pointer-events-auto">
-          <GameDeviceDock />
+          <DeviceDock />
         </div>
       </div>
     </div>

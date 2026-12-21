@@ -5,7 +5,7 @@
 import type {
   ProductionReport,
   SaveSessionResponse,
-  SessionSnapshot,
+  SessionLayout,
 } from '@/domain/model/game';
 import { fetchJson } from './client';
 
@@ -14,8 +14,8 @@ export function loadGameSession(req: {
   save_id: string;
   snapshot_id?: string;
   paused?: boolean;
-}): Promise<SessionSnapshot> {
-  return fetchJson<SessionSnapshot>('/api/session/load', {
+}): Promise<SessionLayout> {
+  return fetchJson<SessionLayout>('/api/session/load', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(req),

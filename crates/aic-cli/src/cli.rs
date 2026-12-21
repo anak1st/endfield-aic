@@ -170,7 +170,7 @@ pub struct SimRunCommonArgs {
     pub out: Option<PathBuf>,
 }
 
-/// `aic blueprint` 子命令集合。
+/// `aic-cli blueprint` 子命令集合。
 #[derive(Debug, Subcommand)]
 pub enum BlueprintAction {
     /// 静态校验单个或多个蓝图 JSON 文件（支持通配符选择器或地区目录）
@@ -205,7 +205,7 @@ pub enum BlueprintAction {
     },
 }
 
-/// `aic sim` 子命令集合（纯游戏存档驱动，不依赖蓝图）。
+/// `aic-cli sim` 子命令集合（纯游戏存档驱动，不依赖蓝图）。
 #[derive(Debug, Subcommand)]
 pub enum SimAction {
     /// 从地区存档推进 2Hz 离散仿真，输出稳态报告并可选通过 `--save-out` 写出新存档
@@ -239,7 +239,7 @@ pub enum SimAction {
     },
 }
 
-/// `aic data` 子命令集合。
+/// `aic-cli data` 子命令集合。
 #[derive(Debug, Subcommand)]
 pub enum DataAction {
     /// 列出或按关键字检索物品
@@ -270,7 +270,7 @@ pub enum DataAction {
     },
 }
 
-/// `aic plan` 子命令参数。
+/// `aic-cli plan` 子命令参数。
 #[derive(Debug, Args)]
 pub struct PlanArgs {
     /// TOML 场景配置文件路径（如 data/plans/wuling_graduation.toml）

@@ -203,7 +203,7 @@ fn protocol_stash_uploads_only_backlog_and_passes_through_when_disabled() {
         initial_warehouse: BTreeMap::from([(ItemId::OriginiumOre, 500)]),
         ..BaseFactory::default()
     };
-    let report_b = region_simulate(
+    let report_b = simulate_region(
         RegionId::Wuling,
         &[(base, &layout_backlog)],
         SimOptions {
@@ -301,10 +301,10 @@ fn protocol_core_port_io_reads_and_writes_shared_warehouse() {
         ..BaseFactory::default()
     };
 
-    let v = factory_validate(base, &layout).unwrap();
+    let v = validate_factory(base, &layout).unwrap();
     assert_clean(&v, "协议核心蓝图应通过校验且无悬空端口告警");
 
-    let report = region_simulate(
+    let report = simulate_region(
         RegionId::ValleyIv,
         &[(base, &layout)],
         SimOptions {
@@ -346,10 +346,10 @@ fn unconfigured_warehouse_unloader_stays_idle_without_default_item() {
         ..BaseFactory::default()
     };
 
-    let v = factory_validate(base, &layout).unwrap();
+    let v = validate_factory(base, &layout).unwrap();
     assert_clean(&v, "空置取货口应合法且首尾直连传送带不产生悬空端口告警");
 
-    let report = region_simulate(
+    let report = simulate_region(
         RegionId::ValleyIv,
         &[(base, &layout)],
         SimOptions {
@@ -497,7 +497,7 @@ fn activation_port_burns_30_per_min_unthrottled_and_6_per_min_throttled() {
         }],
         ..BaseFactory::default()
     };
-    let report_unthrottled = region_simulate(
+    let report_unthrottled = simulate_region(
         RegionId::Wuling,
         &[(base, &factory_unthrottled)],
         SimOptions {
@@ -527,7 +527,7 @@ fn activation_port_burns_30_per_min_unthrottled_and_6_per_min_throttled() {
         buildings: vec![outlet_throttled, limiter, disperser],
         ..BaseFactory::default()
     };
-    let report_throttled = region_simulate(
+    let report_throttled = simulate_region(
         RegionId::Wuling,
         &[(base, &factory_throttled)],
         SimOptions {
@@ -572,7 +572,7 @@ fn activation_leaky_bucket_absorbs_6_per_min_jitter_and_scales_to_18_per_min() {
         ..BaseFactory::default()
     };
     let compiled =
-        aic_sim::region_compile(RegionId::Wuling, &[(base, &factory_jitter)]).expect("编译应成功");
+        aic_sim::compile_region(RegionId::Wuling, &[(base, &factory_jitter)]).expect("编译应成功");
     let mut world = aic_sim::SimWorld::new(
         std::sync::Arc::new(compiled),
         SimOptions {
@@ -632,7 +632,7 @@ fn activation_leaky_bucket_absorbs_6_per_min_jitter_and_scales_to_18_per_min() {
                 });
             }
             let compiled_again =
-                aic_sim::region_compile(RegionId::Wuling, &[(base, &factory_jitter)])
+                aic_sim::compile_region(RegionId::Wuling, &[(base, &factory_jitter)])
                     .expect("重编译应成功");
             world = aic_sim::SimWorld::new(
                 std::sync::Arc::new(compiled_again),
@@ -672,7 +672,7 @@ fn activation_leaky_bucket_absorbs_6_per_min_jitter_and_scales_to_18_per_min() {
         buildings: vec![outlet, limiter, disperser],
         ..BaseFactory::default()
     };
-    let report_18 = region_simulate(
+    let report_18 = simulate_region(
         RegionId::Wuling,
         &[(base, &factory_18)],
         SimOptions {
@@ -715,7 +715,7 @@ fn departed_items_tracks_path_end_delivery_and_ignores_in_place_conversion() {
         ..BaseFactory::default()
     };
     let compiled =
-        aic_sim::region_compile(RegionId::Wuling, &[(base, &factory)]).expect("编译应成功");
+        aic_sim::compile_region(RegionId::Wuling, &[(base, &factory)]).expect("编译应成功");
     let seg_nid = compiled
         .nodes
         .iter()
@@ -734,9 +734,9 @@ fn departed_items_tracks_path_end_delivery_and_ignores_in_place_conversion() {
     for _ in 0..20 {
         assert!(world.step());
         for dep in world.departed_items() {
-            assert_eq!(dep.channel, aic_sim::compiler::ChannelKind::Belt);
+            assert_eq!(dep.channel, aic_data::PortKind::Belt);
             assert_eq!([dep.x, dep.y], [2, 7]);
-            assert_eq!(dep.item_id, ItemId::OriginiumOre);
+            assert_eq!(dep.item, ItemId::OriginiumOre);
             observed_departures += 1;
         }
     }
@@ -779,7 +779,7 @@ fn pipe_admission_replaces_pipe_cell_at_full_rate_without_speed_limit() {
             ],
             ..BaseFactory::default()
         };
-        let report = region_simulate(
+        let report = simulate_region(
             RegionId::Wuling,
             &[(base, &factory)],
             SimOptions {
@@ -832,7 +832,7 @@ fn limited_external_gas_contends_fairly_across_multiple_outlets() {
             });
         }
     }
-    let compiled = aic_sim::region_compile(
+    let compiled = aic_sim::compile_region(
         RegionId::Wuling,
         &[(
             base,

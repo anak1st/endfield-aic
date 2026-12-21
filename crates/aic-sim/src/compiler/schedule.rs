@@ -287,7 +287,7 @@ mod tests {
     use aic_data::{BuildingId, PortKind};
 
     use super::*;
-    use crate::compiler::schema::{ChannelKind, CompiledPort, DeviceBehavior, LogisticsNodeKind};
+    use crate::compiler::schema::{CompiledPort, DeviceBehavior, LogisticsNodeKind};
 
     /// 构造测试用的极简物流节点（仅关心拓扑连边、类别与放置顺序）。
     fn make_node(
@@ -298,7 +298,7 @@ mod tests {
     ) -> CompiledNode {
         CompiledNode {
             base_idx: 0,
-            channel: ChannelKind::Belt,
+            channel: PortKind::Belt,
             kind,
             building_kind: None,
             start_pos: [0, 0],

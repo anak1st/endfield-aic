@@ -39,7 +39,7 @@ export function pageReturnPath(
   return GAME_PATH;
 }
 
-interface OverlayState {
+interface NavOriginState {
   /** 最近一次进入全屏功能页的来源。 */
   entryOrigin: PageEntryOrigin;
   enterFromHome: () => void;
@@ -47,7 +47,7 @@ interface OverlayState {
   enterFromGame: () => void;
 }
 
-export const useOverlayStore = create<OverlayState>((set) => ({
+export const useNavOriginStore = create<NavOriginState>((set) => ({
   entryOrigin: null,
   enterFromHome: () => set({ entryOrigin: 'home' }),
   enterFromMenu: () => set({ entryOrigin: 'menu' }),

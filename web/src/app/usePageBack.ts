@@ -9,13 +9,13 @@ import { useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { GAME_PATH, HOME_PATH, MENU_PATH, resolveRouteKey } from '@/app/routes';
 import { useGameStore } from '@/store/gameStore';
-import { pageReturnPath, useOverlayStore } from '@/store/overlayStore';
+import { pageReturnPath, useNavOriginStore } from '@/store/navOriginStore';
 
 export function usePageBack() {
   const location = useLocation();
   const navigate = useNavigate();
   const hasSession = useGameStore((s) => s.session !== null);
-  const entryOrigin = useOverlayStore((s) => s.entryOrigin);
+  const entryOrigin = useNavOriginStore((s) => s.entryOrigin);
 
   const routeKey = resolveRouteKey(location.pathname);
   const returnPath = pageReturnPath(routeKey, entryOrigin, hasSession);

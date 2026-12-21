@@ -15,13 +15,6 @@ pub const FORMATION_CELLS_PER_BELT: u8 = FORMATION_ZONE_SIDE;
 pub const FORMATION_CELLS_PER_ZONE: u16 =
     FORMATION_BELTS_PER_ZONE as u16 * FORMATION_CELLS_PER_BELT as u16;
 
-/// 规划器在有限基地尺寸下折算来源设备台数时，单条斜向串链计入的最大 5×5 阵列区数。
-///
-/// 该数值仅用于规划估算；实际基地摆放只受场地边界、建筑碰撞与 5×5 阵列区重合规则约束。
-pub const FORMATION_PLAN_MAX_CHAIN_ZONES: u32 = 3;
-/// 规划器估算斜向相邻 5×5 阵列区复用时，每对相邻区最多计入的分影明晦炉台数。
-pub const FORMATION_PLAN_MAX_BIPOLAR_PER_PAIR: u32 = 2;
-
 /// 4 阶明/晦阵列 1~4 层转化百分比。
 const RATIOS_LIGHT_DARK: &[u8] = &[20, 40, 60, 100];
 /// 平衡阵列 1~2 层转化百分比。

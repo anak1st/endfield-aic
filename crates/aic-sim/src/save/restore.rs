@@ -7,10 +7,13 @@
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
 
-use aic_data::{BuildingId, CATALOG, ItemId, ItemMatter, PortKind};
+use aic_data::{
+    BuildingId, CATALOG, ItemId, ItemMatter, PortKind, REBUILDING_SUPPLY_ITEM_CAPACITY,
+    REBUILDING_SUPPLY_QUOTAS,
+};
 
 use crate::compiler::{
-    ChannelKind, CompiledDevice, CompiledNode, DeviceBehavior, LogisticsNodeKind,
+    CompiledDevice, CompiledNode, DeviceBehavior, LogisticsNodeKind, port_period_ticks,
 };
 use crate::save::schema::{
     ActiveChannelSnapshot, CellSnapshot, DeviceSnapshot, NodeSnapshot, QuotaSnapshot, SlotSnapshot,
@@ -190,8 +193,32 @@ pub fn restore_world_snapshot(world: &mut SimWorld, snap: &WorldSnapshot) {
         q.available = avail;
     }
 
-    // 3. 恢复重建供应共享仓库
-    world.rebuilding_supply.clone_from(&snap.rebuilding_supply);
+    // 3. 恢复重建供应共享仓库（仅保留合法任务物品并按单品种容量上限钳位）
+    world.rebuilding_supply.clear();
+    let max_cap = u64::from(REBUILDING_SUPPLY_ITEM_CAPACITY);
+    for (&item, &count) in &snap.rebuilding_supply {
+        if count == 0 {
+            continue;
+        }
+        let is_quota_item = REBUILDING_SUPPLY_QUOTAS.iter().any(|q| q.item == item);
+        if !is_quota_item {
+            world.restore_warnings.push(format!(
+                "存档恢复：重建供应缓存中的物品「{}」不是重建任务物品，已忽略",
+                CATALOG.item(item).name
+            ));
+            continue;
+        }
+        let clamped = count.min(max_cap);
+        if clamped < count {
+            world.restore_warnings.push(format!(
+                "存档恢复：重建供应缓存中的「{}」数量 {} 超出上限 {}，已截断",
+                CATALOG.item(item).name,
+                count,
+                max_cap
+            ));
+        }
+        world.rebuilding_supply.insert(item, clamped);
+    }
 
     // 4. 设备物理运行态按语义锚点匹配与清洗恢复
     restore_devices(world, &snap.devices);
@@ -518,7 +545,7 @@ fn restore_single_device(
                 world_tick,
             );
         }
-        DeviceBehavior::ProtocolStash {
+        DeviceBehavior::LocalStorage {
             accepted_matter,
             slot_count,
             slot_cap,
@@ -618,7 +645,7 @@ fn restore_single_device(
             ));
             break;
         }
-        let max_cd = ChannelKind::from_port_kind(dev.ports[p_idx].kind).period_ticks();
+        let max_cd = port_period_ticks(dev.ports[p_idx].kind);
         if raw_cd > max_cd {
             warnings.push(format!(
                 "存档恢复：{dev_label} 端口 #{p_idx} 冷却 {raw_cd} 超过通道上限 {max_cd}，已裁剪"
@@ -809,7 +836,7 @@ fn restore_recent_recipes(
 fn restore_nodes(world: &mut SimWorld, snapshots: &[NodeSnapshot]) {
     type NodeAnchor<'a> = (
         &'a str,
-        ChannelKind,
+        PortKind,
         LogisticsNodeKind,
         [u16; 2],
         [u16; 2],
@@ -868,11 +895,8 @@ fn restore_nodes(world: &mut SimWorld, snapshots: &[NodeSnapshot]) {
         };
         restore_node_control(node, ns, state, &mut world.restore_warnings);
 
-        let max_cd = node.channel.period_ticks();
-        let port_kind = match node.channel {
-            ChannelKind::Belt => PortKind::Belt,
-            ChannelKind::Pipe => PortKind::Pipe,
-        };
+        let max_cd = port_period_ticks(node.channel);
+        let port_kind = node.channel;
         let mut seen_offsets = vec![false; node.cell_len];
         for &cell in &ns.cells {
             if cell.offset >= node.cell_len {
@@ -1102,6 +1126,55 @@ mod tests {
         );
     }
 
+    /// 被手工篡改的重建供应缓存应剔除非任务物品并截断超上限数量，同时输出恢复告警。
+    #[test]
+    fn dirty_rebuilding_supply_is_sanitized_with_warnings() {
+        let base = CATALOG.base(RegionId::Wuling, "city").unwrap();
+        let factory = BaseFactory {
+            buildings: vec![make_placement(BuildingId::RebuildingSupplyPort, [4, 2])],
+            ..BaseFactory::default()
+        };
+        let mut save = RegionSave::from_bases(RegionId::Wuling, &[(base, &factory)]);
+        let cap = u64::from(REBUILDING_SUPPLY_ITEM_CAPACITY);
+        save.runtime = Some(WorldSnapshot {
+            tick: 10,
+            rebuilding_supply: BTreeMap::from([
+                (ItemId::CupkgLuminariteComponent, cap + 500),
+                (ItemId::OriginiumOre, 42),
+                (ItemId::CupriumBrightCube, 0),
+            ]),
+            ..WorldSnapshot::default()
+        });
+
+        let world = save
+            .into_world(SimOptions {
+                power_mode: PowerMode::Infinite,
+                ..SimOptions::default()
+            })
+            .expect("脏重建供应快照应能清洗恢复");
+        assert_eq!(
+            world.rebuilding_supply(),
+            &BTreeMap::from([(ItemId::CupkgLuminariteComponent, cap)]),
+            "应仅保留合法任务物品并钳位到上限"
+        );
+        assert!(
+            world
+                .restore_warnings()
+                .iter()
+                .any(|w| w.contains("不是重建任务物品")),
+            "剔除非任务物品时应给出告警：{:?}",
+            world.restore_warnings()
+        );
+        assert!(
+            world
+                .restore_warnings()
+                .iter()
+                .any(|w| w.contains("超出上限")),
+            "超上限截断时应给出告警：{:?}",
+            world.restore_warnings()
+        );
+    }
+
     /// 校验被手工篡改或布局变动后的脏存档能够鲁棒恢复：
     /// 裁剪溢出库存、清理跨形态非法物品与非法配方通道、保留其余合法运行态并产出清晰中文告警。
     #[test]
@@ -1186,7 +1259,7 @@ mod tests {
             ],
             nodes: vec![NodeSnapshot {
                 zone: "pass".to_string(),
-                channel: ChannelKind::Belt,
+                channel: PortKind::Belt,
                 kind: LogisticsNodeKind::BeltSegment,
                 start_pos: [7, 3],
                 end_pos: [9, 3],
@@ -1286,7 +1359,7 @@ mod tests {
     fn restore_node_control_clamps_admission_counters_and_clears_irrelevant_fields() {
         let admission = CompiledNode {
             base_idx: 0,
-            channel: ChannelKind::Belt,
+            channel: PortKind::Belt,
             kind: LogisticsNodeKind::Admission,
             building_kind: Some(BuildingId::BeltAdmission),
             start_pos: [2, 2],
@@ -1304,7 +1377,7 @@ mod tests {
         };
         let snapshot = NodeSnapshot {
             zone: "city".to_string(),
-            channel: ChannelKind::Belt,
+            channel: PortKind::Belt,
             kind: LogisticsNodeKind::Admission,
             start_pos: [2, 2],
             end_pos: [2, 2],

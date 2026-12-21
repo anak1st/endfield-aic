@@ -2,8 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use aic_data::{BuildingId, EnvironmentKind, FormationKind, ItemId, RecipeId, RegionId};
-use aic_sim::compiler::{ChannelKind, LogisticsNodeKind};
+use aic_data::{BuildingId, EnvironmentKind, FormationKind, ItemId, PortKind, RecipeId, RegionId};
+use aic_sim::compiler::LogisticsNodeKind;
 use aic_sim::{BaseFactory, ValidationReport};
 use serde::{Deserialize, Serialize};
 
@@ -40,13 +40,13 @@ pub enum DeviceRunStatus {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CellItemFrame {
     /// 物流通道类型（传送带或管道）。
-    pub channel: ChannelKind,
+    pub channel: PortKind,
     /// 格槽 X 坐标。
     pub x: u16,
     /// 格槽 Y 坐标。
     pub y: u16,
     /// 当前格内物品内部标识。
-    pub item_id: ItemId,
+    pub item: ItemId,
     /// 距可移出本格的剩余冷却拍数。
     pub cooldown: u8,
 }
@@ -55,13 +55,13 @@ pub struct CellItemFrame {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DepartedItemFrame {
     /// 物流通道类型（传送带或管道）。
-    pub channel: ChannelKind,
+    pub channel: PortKind,
     /// 路径尾格 X 坐标。
     pub x: u16,
     /// 路径尾格 Y 坐标。
     pub y: u16,
     /// 离队物品内部标识。
-    pub item_id: ItemId,
+    pub item: ItemId,
 }
 
 /// 当前查看基地内单台设备的简明状态摘要。
@@ -205,7 +205,7 @@ pub enum DeviceRuntimeState {
     /// 1×1 物流功能件（分流、汇流、桥接或准入口）。
     Logistics {
         /// 所属物流通道类型。
-        channel: ChannelKind,
+        channel: PortKind,
         /// 该建筑包含的单格功能通道；普通功能件 1 条，桥接器 2 条。
         channels: Vec<LogisticsChannelRuntimeDetail>,
     },
@@ -254,9 +254,9 @@ pub struct SimFrame {
     pub inspected: Option<DeviceRuntimeDetail>,
 }
 
-/// 单个地区在会话静态骨架中的布局与校验视图。
+/// 单个地区在会话静态布局骨架中的布局与校验视图。
 #[derive(Debug, Clone, Serialize)]
-pub struct SessionRegionSnapshot {
+pub struct SessionRegionLayout {
     /// 地区标识。
     pub region: RegionId,
     /// 地区中文名。
@@ -271,12 +271,12 @@ pub struct SessionRegionSnapshot {
     pub validations: Vec<ValidationReport>,
 }
 
-/// 当前活跃整游会话的静态骨架（连接建立、读档或布局重编译后下发一次）。
+/// 当前活跃整游会话的静态布局骨架（连接建立、读档或布局重编译后下发一次）。
 #[derive(Debug, Clone, Serialize)]
-pub struct SessionSnapshot {
+pub struct SessionLayout {
     /// 当前会话实例标识。
     pub session_id: String,
-    /// 关联的第一层本地存档标识。
+    /// 关联的本地存档槽位标识。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub save_id: Option<String>,
     /// 存档展示名称。
@@ -296,7 +296,7 @@ pub struct SessionSnapshot {
     /// 统一会话累计运行总秒数。
     pub world_secs: u64,
     /// 全游戏全部地区的静态布局与校验信息（按地区独立隔离）。
-    pub regions: BTreeMap<RegionId, SessionRegionSnapshot>,
+    pub regions: BTreeMap<RegionId, SessionRegionLayout>,
     /// 当前存档里收藏的物品。
     pub favorite_items: Vec<ItemId>,
 }
@@ -307,8 +307,8 @@ pub struct SessionSnapshot {
 pub enum ServerMessage {
     /// 当前无活跃游戏会话（初始空闲态或本局已关闭）。
     Idle,
-    /// 整局静态骨架（连上、读档或布局变更时推送，紧随其后会推当前视角首帧）。
-    Snapshot(Box<SessionSnapshot>),
+    /// 整局静态布局骨架（连上、读档或布局变更时推送，紧随其后会推当前视角首帧）。
+    Layout(Box<SessionLayout>),
     /// 按当前视角订阅投影的 2Hz 实时动态帧。
     Frame(Box<SimFrame>),
     /// 局内实时命令的执行回执（与客户端上行 `req_id` 一一对应）。

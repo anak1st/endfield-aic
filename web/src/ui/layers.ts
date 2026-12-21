@@ -19,6 +19,4 @@ export const Z_LAYER = {
   LIGHTBOX: 'z-[60]',
   /** 轻提示浮层。 */
   TOOLTIP: 'z-[70]',
-  /** 最小视口守卫。 */
-  VIEWPORT_GUARD: 'z-[80]',
 } as const;

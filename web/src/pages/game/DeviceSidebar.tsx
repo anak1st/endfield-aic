@@ -28,12 +28,12 @@ import { BuildingIcon } from '@/ui/BuildingIcon';
 import { Button } from '@/ui/Button';
 import { SidePanel } from '@/ui/SidePanel';
 import { Z_LAYER } from '@/ui/layers';
-import { GameDeviceRuntimePanel } from './GameDeviceRuntimePanel';
-import { GameFormationPanel } from './GameFormationPanel';
-import { GamePathRuntimePanel } from './GamePathRuntimePanel';
-import { GamePlaybackControls } from './GamePlaybackControls';
+import { DeviceRuntimePanel } from './DeviceRuntimePanel';
+import { FormationPanel } from './FormationPanel';
+import { PathRuntimePanel } from './PathRuntimePanel';
+import { PlaybackControls } from './PlaybackControls';
 
-interface GameDeviceSidebarProps {
+interface DeviceSidebarProps {
   /** 当前选中的画布对象（建筑、传送带段或高架管道段）。 */
   selection: SelectionRef;
   /** 当前基地布局，用于解析选中对象的身份。 */
@@ -110,13 +110,13 @@ function resolveIdentity(
   };
 }
 
-export function GameDeviceSidebar({
+export function DeviceSidebar({
   selection,
   layout,
   topology,
   onClose,
   onSelect,
-}: GameDeviceSidebarProps) {
+}: DeviceSidebarProps) {
   const [tab, setTab] = useState<SidebarTab>('run');
   const identity = resolveIdentity(selection, layout);
   if (!identity) return null;
@@ -150,7 +150,7 @@ export function GameDeviceSidebar({
             <span className="truncate text-sm font-semibold leading-none text-foreground">
               播放控制
             </span>
-            <GamePlaybackControls className="shadow-none backdrop-blur-none" />
+            <PlaybackControls className="shadow-none backdrop-blur-none" />
           </header>
 
           {/* 中段：设备身份与页签；关闭按钮下移到设备名称右侧 */}
@@ -217,17 +217,17 @@ export function GameDeviceSidebar({
           <div className="flex min-h-0 flex-1 flex-col">
             {tab === 'run' ? (
               building ? (
-                <GameDeviceRuntimePanel building={building} layout={layout} />
+                <DeviceRuntimePanel building={building} layout={layout} />
               ) : segment ? (
-                <GamePathRuntimePanel
+                <PathRuntimePanel
                   segment={segment}
                   isPipe={selection.type === 'pipe'}
                 />
               ) : formation ? (
-                <GameFormationPanel formation={formation} mode="run" />
+                <FormationPanel formation={formation} mode="run" />
               ) : null
             ) : formation ? (
-              <GameFormationPanel formation={formation} mode="detail" />
+              <FormationPanel formation={formation} mode="detail" />
             ) : building ? (
               <div className="flex h-full min-h-0 flex-col">
                 <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border px-3 py-2">

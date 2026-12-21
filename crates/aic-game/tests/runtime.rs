@@ -342,8 +342,8 @@ async fn single_clock_ownership_and_119_plus_1_history_phase_boundary() {
         .create_save(CreateSaveParams {
             name: "相位边界档".to_string(),
             active_region: RegionId::ValleyIv,
-            default_seed: SaveSeedMode::Blank,
-            per_region_seed: BTreeMap::new(),
+            seed: SaveSeedMode::Blank,
+            region_seeds: BTreeMap::new(),
             builtin_blueprints_dir: dir.join("blueprints/builtin"),
             load: true,
             paused: true,
@@ -400,8 +400,8 @@ async fn lifecycle_guards_block_active_delete_and_switch_saves_first() {
         .create_save(CreateSaveParams {
             name: "存档A".to_string(),
             active_region: RegionId::ValleyIv,
-            default_seed: SaveSeedMode::Blank,
-            per_region_seed: BTreeMap::new(),
+            seed: SaveSeedMode::Blank,
+            region_seeds: BTreeMap::new(),
             builtin_blueprints_dir: dir.join("blueprints/builtin"),
             load: true,
             paused: true,
@@ -414,8 +414,8 @@ async fn lifecycle_guards_block_active_delete_and_switch_saves_first() {
         .create_save(CreateSaveParams {
             name: "存档B".to_string(),
             active_region: RegionId::Wuling,
-            default_seed: SaveSeedMode::Blank,
-            per_region_seed: BTreeMap::new(),
+            seed: SaveSeedMode::Blank,
+            region_seeds: BTreeMap::new(),
             builtin_blueprints_dir: dir.join("blueprints/builtin"),
             load: false,
             paused: true,
@@ -473,7 +473,7 @@ async fn lifecycle_guards_block_active_delete_and_switch_saves_first() {
         "切档前保存应包含刚修改的仓库库存"
     );
 
-    let current = runtime.snapshot().await.expect("应存在活跃会话 B");
+    let current = runtime.layout().await.expect("应存在活跃会话 B");
     assert_eq!(current.save_id.as_deref(), Some(save_b.slot.id.as_str()));
     assert_ne!(
         save_a.session.as_ref().unwrap().session_id,
@@ -495,7 +495,7 @@ async fn lifecycle_guards_block_active_delete_and_switch_saves_first() {
         .delete_snapshot(save_b.slot.id.clone(), removable_id)
         .await
         .expect("活跃存档应允许删除其中一份快照");
-    assert!(runtime.snapshot().await.is_some(), "删快照不应关闭活跃会话");
+    assert!(runtime.layout().await.is_some(), "删快照不应关闭活跃会话");
     assert_eq!(
         runtime
             .get_save_detail(save_b.slot.id.clone())
@@ -522,7 +522,7 @@ async fn lifecycle_guards_block_active_delete_and_switch_saves_first() {
         .close_session()
         .await
         .expect("退出会话应先保存当前状态");
-    assert!(runtime.snapshot().await.is_none());
+    assert!(runtime.layout().await.is_none());
     let b_after = runtime
         .get_save_detail(save_b.slot.id.clone())
         .await
@@ -560,8 +560,8 @@ async fn auto_save_timer_uses_wall_time_while_paused() {
         .create_save(CreateSaveParams {
             name: "自动存档测试档".to_string(),
             active_region: RegionId::ValleyIv,
-            default_seed: SaveSeedMode::Blank,
-            per_region_seed: BTreeMap::new(),
+            seed: SaveSeedMode::Blank,
+            region_seeds: BTreeMap::new(),
             builtin_blueprints_dir: dir.join("blueprints/builtin"),
             load: true,
             paused: true,
@@ -594,7 +594,7 @@ async fn auto_save_timer_uses_wall_time_while_paused() {
         .expect("读取自动存档详情失败");
     assert_eq!(detail.snapshots[0].kind, SaveSnapshotKind::Auto);
     assert_eq!(detail.snapshots[0].label.as_deref(), Some("自动存档"));
-    assert!(runtime.snapshot().await.is_some(), "自动存档不应关闭会话");
+    assert!(runtime.layout().await.is_some(), "自动存档不应关闭会话");
 
     runtime.close_session().await.expect("关闭会话失败");
     let _ = fs::remove_dir_all(&dir);
@@ -614,8 +614,8 @@ async fn blueprint_seed_contains_every_base_with_one_protocol_core() {
         .create_save(CreateSaveParams {
             name: "蓝图开局校验档".to_string(),
             active_region: RegionId::ValleyIv,
-            default_seed: SaveSeedMode::Blueprint,
-            per_region_seed: BTreeMap::new(),
+            seed: SaveSeedMode::Blueprint,
+            region_seeds: BTreeMap::new(),
             builtin_blueprints_dir: builtin_dir,
             load: true,
             paused: true,
@@ -671,8 +671,8 @@ async fn load_latest_of_active_save_is_idempotent_but_explicit_snapshot_rolls_ba
         .create_save(CreateSaveParams {
             name: "同档重载测试".to_string(),
             active_region: RegionId::ValleyIv,
-            default_seed: SaveSeedMode::Blank,
-            per_region_seed: BTreeMap::new(),
+            seed: SaveSeedMode::Blank,
+            region_seeds: BTreeMap::new(),
             builtin_blueprints_dir: dir.join("blueprints/builtin"),
             load: true,
             paused: true,
@@ -681,10 +681,10 @@ async fn load_latest_of_active_save_is_idempotent_but_explicit_snapshot_rolls_ba
         .expect("创建并加载存档失败");
     let save_id = created.slot.id.clone();
     let initial_snapshot = created.snapshot.id.clone();
-    let before = runtime.snapshot().await.expect("应存在活跃会话");
+    let before = runtime.layout().await.expect("应存在活跃会话");
 
     runtime.step_ticks(3).await.expect("推进 3 拍失败");
-    let advanced = runtime.snapshot().await.expect("应存在活跃会话");
+    let advanced = runtime.layout().await.expect("应存在活跃会话");
     let reloaded = runtime
         .load_save(save_id.clone(), None, false)
         .await
@@ -731,15 +731,15 @@ async fn superseded_ws_connection_commands_are_rejected() {
         .create_save(CreateSaveParams {
             name: "连接身份测试".to_string(),
             active_region: RegionId::ValleyIv,
-            default_seed: SaveSeedMode::Blank,
-            per_region_seed: BTreeMap::new(),
+            seed: SaveSeedMode::Blank,
+            region_seeds: BTreeMap::new(),
             builtin_blueprints_dir: dir.join("blueprints/builtin"),
             load: true,
             paused: true,
         })
         .await
         .expect("创建并加载存档失败");
-    let initial_tick = runtime.snapshot().await.expect("应存在活跃会话").tick;
+    let initial_tick = runtime.layout().await.expect("应存在活跃会话").tick;
 
     let (out_a, mut rx_a) = mpsc::unbounded_channel();
     let (kick_a, kicked_a) = oneshot::channel();
@@ -766,7 +766,7 @@ async fn superseded_ws_connection_commands_are_rejected() {
         })
         .to_string(),
     );
-    let after_stale = runtime.snapshot().await.expect("应存在活跃会话");
+    let after_stale = runtime.layout().await.expect("应存在活跃会话");
     assert_eq!(after_stale.tick, initial_tick, "已接管连接的命令不得生效");
 
     runtime.receive_ws_text(
@@ -778,7 +778,7 @@ async fn superseded_ws_connection_commands_are_rejected() {
         })
         .to_string(),
     );
-    let after_current = runtime.snapshot().await.expect("应存在活跃会话");
+    let after_current = runtime.layout().await.expect("应存在活跃会话");
     assert_eq!(after_current.tick, initial_tick + 2, "当前连接的命令应生效");
 
     runtime.close_session().await.expect("关闭会话失败");
@@ -794,8 +794,8 @@ async fn ambiguous_warehouse_edit_is_rejected_without_mutation() {
         .create_save(CreateSaveParams {
             name: "总仓参数校验".to_string(),
             active_region: RegionId::ValleyIv,
-            default_seed: SaveSeedMode::Blank,
-            per_region_seed: BTreeMap::new(),
+            seed: SaveSeedMode::Blank,
+            region_seeds: BTreeMap::new(),
             builtin_blueprints_dir: dir.join("blueprints/builtin"),
             load: true,
             paused: true,
@@ -833,8 +833,8 @@ async fn favorite_items_follow_snapshots_and_restore_with_reload() {
         .create_save(CreateSaveParams {
             name: "收藏测试档".to_string(),
             active_region: RegionId::ValleyIv,
-            default_seed: SaveSeedMode::Blank,
-            per_region_seed: BTreeMap::new(),
+            seed: SaveSeedMode::Blank,
+            region_seeds: BTreeMap::new(),
             builtin_blueprints_dir: dir.join("blueprints/builtin"),
             load: true,
             paused: true,
@@ -885,7 +885,7 @@ async fn favorite_items_follow_snapshots_and_restore_with_reload() {
     assert_eq!(favorites, vec![ItemId::WaterClean]);
     assert_eq!(
         runtime
-            .snapshot()
+            .layout()
             .await
             .expect("应存在活跃会话")
             .favorite_items,

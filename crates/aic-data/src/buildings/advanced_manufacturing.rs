@@ -188,7 +188,7 @@ const PORTS_5X5_GAS_IO: &[PortDef] = &[
 ];
 
 /// 官方分类：合成制造（严格按四号谷地低→高，再武陵 v1.0 → v1.7 任务引入顺序排列）。
-pub const ADVANCED_MANUFACTURING_BUILDINGS: &[BuildingDef] = &[
+pub const BUILDINGS: &[BuildingDef] = &[
     BuildingDef {
         id: BuildingId::GearAssemblyUnit,
         name: "装备原件机",

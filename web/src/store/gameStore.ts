@@ -2,7 +2,7 @@
  * 实时游戏模式状态中心（单人单连接模型）：
  *
  * - 传输生命周期委托给 `GameSessionTransport`（连接代次隔离、`4001 superseded` 停重连与命令回执）；
- * - 持有整局静态骨架（`SessionSnapshot`）与当前查看基地的几何/拓扑展开缓存；
+ * - 持有整局静态布局骨架（`SessionLayout`）与当前查看基地的几何/拓扑展开缓存；
  * - 高频在途物品数组直接写入 `simFrameBuffer`，仅将低频 HUD 标量、权威保存版本与总仓库存同步进 store；
  * - 管理本地多存档列表、时间线存档详情以及局内仓库弹窗状态。
  */
@@ -34,7 +34,7 @@ import {
   type GameSaveSummary,
   SIM_TICKS_PER_SEC,
   type ServerMessage,
-  type SessionSnapshot,
+  type SessionLayout,
   type SimFrame,
 } from '@/domain/model/game';
 import { type ResolvedBaseLayout, resolveBaseLayout } from '@/domain/layout/geometry';
@@ -48,7 +48,7 @@ import {
 import {
   clearSimFrameBuffer,
   writeSimFrameBuffer,
-} from '@/store/simBuffer';
+} from '@/engine/simBuffer';
 import { type StaticTopology, buildStaticTopology } from '@/domain/layout/topology';
 import type {
   CameraCommand,
@@ -87,9 +87,9 @@ function layerCapabilitiesFor(regionId: string): LayerCapabilities {
   };
 }
 
-/** 按指定地区与基地从 `SessionSnapshot` 展开 2D 几何、拓扑与静态校验报告。 */
+/** 按指定地区与基地从 `SessionLayout` 展开 2D 几何、拓扑与静态校验报告。 */
 function resolveViewData(
-  session: SessionSnapshot,
+  session: SessionLayout,
   regionId: string,
   zone: string,
 ): {
@@ -128,7 +128,7 @@ let cameraSeq = 0;
 export interface GameState {
   // —— WebSocket 连接与实时会话骨架 ——
   wsStatus: WsConnectionStatus;
-  session: SessionSnapshot | null;
+  session: SessionLayout | null;
   /** 是否已完成本轮连接的首个会话同步（收到快照或空闲通知）。 */
   sessionReady: boolean;
   viewRegion: string | null;
@@ -273,26 +273,26 @@ export const useGameStore = create<GameState>((set, get) => {
     set({ inspection: { status: 'error', pos, message } });
   };
 
-  /** 将来自 HTTP 加载或 WS 推送的 `SessionSnapshot` 统一落入权威会话状态。 */
-  const applySnapshot = (
-    snapshot: SessionSnapshot,
+  /** 将来自 HTTP 加载或 WS 推送的 `SessionLayout` 统一落入权威会话状态。 */
+  const applySessionLayout = (
+    sessionLayout: SessionLayout,
     syncViewOnMismatch: boolean,
   ) => {
     const prev = get();
-    // 整帧快照是新的权威状态：旧会话或旧布局的缓存的动态帧不能再参与渲染。
+    // 整局静态骨架是新的权威状态：旧会话或旧布局缓存的动态帧不能再参与渲染。
     clearSimFrameBuffer();
     const keepView =
-      prev.session?.session_id === snapshot.session_id &&
+      prev.session?.session_id === sessionLayout.session_id &&
       prev.viewRegion !== null &&
-      Boolean(snapshot.regions[prev.viewRegion]);
-    const nextRegion = keepView ? prev.viewRegion! : snapshot.default_region;
-    const regSnap = snapshot.regions[nextRegion];
+      Boolean(sessionLayout.regions[prev.viewRegion]);
+    const nextRegion = keepView ? prev.viewRegion! : sessionLayout.default_region;
+    const regLayout = sessionLayout.regions[nextRegion];
     const nextZone =
       keepView &&
       prev.viewZone &&
-      regSnap?.ordered_zones.includes(prev.viewZone)
+      regLayout?.ordered_zones.includes(prev.viewZone)
         ? prev.viewZone
-        : (regSnap?.default_zone ?? snapshot.default_zone);
+        : (regLayout?.default_zone ?? sessionLayout.default_zone);
     const keepInspect =
       keepView && nextZone === prev.viewZone ? prev.inspectPos : null;
     const keptInspection: InspectionState =
@@ -303,16 +303,16 @@ export const useGameStore = create<GameState>((set, get) => {
           : { status: 'loading', pos: keepInspect };
 
     const { layout, topology, validation } = resolveViewData(
-      snapshot,
+      sessionLayout,
       nextRegion,
       nextZone,
     );
     const capabilities = layerCapabilitiesFor(nextRegion);
     const resetLayers =
-      prev.session?.session_id !== snapshot.session_id ||
+      prev.session?.session_id !== sessionLayout.session_id ||
       prev.viewRegion !== nextRegion;
     set((s) => ({
-      session: snapshot,
+      session: sessionLayout,
       sessionReady: true,
       viewRegion: nextRegion,
       viewZone: nextZone,
@@ -321,11 +321,11 @@ export const useGameStore = create<GameState>((set, get) => {
       validation,
       inspectPos: keepInspect,
       inspection: keptInspection,
-      tick: snapshot.tick,
-      worldSecs: snapshot.world_secs,
-      paused: snapshot.paused,
-      speed: snapshot.speed,
-      favoriteItems: snapshot.favorite_items ?? [],
+      tick: sessionLayout.tick,
+      worldSecs: sessionLayout.world_secs,
+      paused: sessionLayout.paused,
+      speed: sessionLayout.speed,
+      favoriteItems: sessionLayout.favorite_items ?? [],
       layers: resetLayers
         ? defaultLayersFor(capabilities)
         : normalizeLayers({
@@ -345,8 +345,8 @@ export const useGameStore = create<GameState>((set, get) => {
       transport.isOpen() &&
       (keepInspect !== null ||
         (keepView &&
-          (nextRegion !== snapshot.default_region ||
-            nextZone !== snapshot.default_zone)))
+          (nextRegion !== sessionLayout.default_region ||
+            nextZone !== sessionLayout.default_zone)))
     ) {
       const seq = beginInspect(keepInspect);
       void transport
@@ -511,7 +511,7 @@ export const useGameStore = create<GameState>((set, get) => {
       try {
         const created = await createGameSave({ ...req, load: true });
         if (created.session) {
-          applySnapshot(created.session, false);
+          applySessionLayout(created.session, false);
         }
         await get().refreshSaves();
         set({
@@ -532,12 +532,12 @@ export const useGameStore = create<GameState>((set, get) => {
     openSave: async (saveId, snapshotId) => {
       set({ actionBusy: true, actionError: null });
       try {
-        const snapshot = await loadGameSession({
+        const sessionLayout = await loadGameSession({
           save_id: saveId,
           snapshot_id: snapshotId,
           paused: false,
         });
-        applySnapshot(snapshot, false);
+        applySessionLayout(sessionLayout, false);
         set({
           actionBusy: false,
           warehouseOpen: false,
@@ -892,8 +892,8 @@ export const useGameStore = create<GameState>((set, get) => {
           });
           return;
         }
-        case 'snapshot': {
-          applySnapshot(msg, true);
+        case 'layout': {
+          applySessionLayout(msg, true);
           return;
         }
         case 'frame': {

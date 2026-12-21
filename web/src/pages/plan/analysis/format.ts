@@ -7,7 +7,8 @@ import {
   ITEM_MAP,
   PIPE_CAPACITY_PER_MIN,
 } from '@/domain/catalog/data';
-import type { PlanItemMatter, RecipeWorkload } from '@/domain/model/plan';
+import type { ItemMatter } from '@/domain/model/catalog';
+import type { RecipeWorkload } from '@/domain/model/plan';
 
 export function formatQuantity(v: number): string {
   if (Math.abs(v - Math.round(v)) < 0.01) return String(Math.round(v));
@@ -23,7 +24,7 @@ export function workloadExact(workload: RecipeWorkload): number {
 
 export function formatLogisticsLines(
   ratePerMin: number | null,
-  matter: PlanItemMatter | null,
+  matter: ItemMatter | null,
 ): string | null {
   if (ratePerMin === null || ratePerMin <= 0 || !matter) return null;
   const isFluid = matter !== 'solid';
@@ -31,14 +32,14 @@ export function formatLogisticsLines(
   return `${formatQuantity(lines)} ${isFluid ? '管' : '带'}`;
 }
 
-export function itemMatterOf(itemId: string): PlanItemMatter {
+export function itemMatterOf(itemId: string): ItemMatter {
   const matter = ITEM_MAP.get(itemId)?.matter;
   if (matter === 'liquid') return 'liquid';
   if (matter === 'gas') return 'gas';
   return 'solid';
 }
 
-export function matterShortLabel(matter: PlanItemMatter): string {
+export function matterShortLabel(matter: ItemMatter): string {
   if (matter === 'liquid') return '液';
   if (matter === 'gas') return '气';
   return '固';

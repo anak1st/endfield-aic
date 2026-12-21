@@ -18,10 +18,10 @@ pub use geometry::{
 };
 pub use grid::{
     BaseGrid, DIR_EAST, DIR_NORTH, DIR_SOUTH, DIR_WEST, GridBuilding, GroundCell, PipeCell,
-    dir_bit, factory_inspect,
+    dir_bit, inspect_factory,
 };
 pub use schema::{
     BaseFactory, BuildingPlacement, IssueCode, IssueSeverity, PathSegment, ValidationIssue,
     ValidationReport,
 };
-pub use validate::factory_validate;
+pub use validate::validate_factory;

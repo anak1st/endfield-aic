@@ -5,7 +5,7 @@
 import { Suspense, lazy } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { GamePage } from '@/pages/game/GamePage';
-import { GameStartScreen } from '@/pages/game/GameStartScreen';
+import { StartPage } from '@/pages/home/StartPage';
 import { MainMenuPage } from '@/pages/menu/MainMenuPage';
 import { Shell } from '@/app/Shell';
 import { HOME_PATH } from '@/app/routes';
@@ -50,7 +50,7 @@ export function App() {
     <Suspense fallback={<RouteLoadingFallback />}>
       <Routes>
         <Route element={<Shell />}>
-          <Route index element={<GameStartScreen />} />
+          <Route index element={<StartPage />} />
           <Route path="game" element={<GamePage />} />
           <Route path="menu" element={<MainMenuPage />} />
           <Route path="saves" element={<SavesPage />} />

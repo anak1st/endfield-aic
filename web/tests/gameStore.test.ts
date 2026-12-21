@@ -9,17 +9,17 @@ import type {
   GameSaveSummary,
   LogisticsRuntimeDetail,
   MachineRuntimeDetail,
-  SessionSnapshot,
+  SessionLayout,
   SimFrame,
 } from '@/domain/model/game';
 import {
   clearSimFrameBuffer,
   simFrameBuffer,
-} from '@/store/simBuffer';
+} from '@/engine/simBuffer';
 import { DEFAULT_LAYERS } from '@/domain/layout/layers';
 import { useGameStore } from '@/store/gameStore';
 
-function makeSnapshot(): SessionSnapshot {
+function makeSessionLayout(): SessionLayout {
   return {
     session_id: 'sess-test',
     save_id: 'save-1',
@@ -71,7 +71,7 @@ function makeFrame(overrides: Partial<SimFrame> = {}): SimFrame {
     power_demand_w: 3960,
     power_outage: false,
     cell_items: [
-      { channel: 'belt', x: 5, y: 6, item_id: 'originium_ore', cooldown: 2 },
+      { channel: 'belt', x: 5, y: 6, item: 'originium_ore', cooldown: 2 },
     ],
     device_statuses: [],
     formations: [],
@@ -258,7 +258,7 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
   it('收到 snapshot 与 frame 后正确展开画布布局并写入高频帧缓冲', () => {
     const store = useGameStore.getState();
     const v0 = simFrameBuffer.version;
-    store.applyServerMessage({ type: 'snapshot', ...makeSnapshot() });
+    store.applyServerMessage({ type: 'layout', ...makeSessionLayout() });
 
     let state = useGameStore.getState();
     expect(state.viewRegion).toBe('valley_iv');
@@ -282,12 +282,12 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
       (item) => item.x === 5 && item.y === 6,
     );
     expect(hits).toHaveLength(1);
-    expect(hits[0].item_id).toBe('originium_ore');
+    expect(hits[0].item).toBe('originium_ore');
   });
 
   it('收到 idle 时清空会话与高频帧缓冲', () => {
     const store = useGameStore.getState();
-    store.applyServerMessage({ type: 'snapshot', ...makeSnapshot() });
+    store.applyServerMessage({ type: 'layout', ...makeSessionLayout() });
     store.applyServerMessage({ type: 'frame', ...makeFrame() });
     store.applyServerMessage({ type: 'idle' });
 
@@ -301,7 +301,7 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
   it('结束游戏请求失败时不置 appExited 并保留会话', async () => {
     const store = useGameStore.getState();
     useGameStore.setState({ canQuitApp: true });
-    store.applyServerMessage({ type: 'snapshot', ...makeSnapshot() });
+    store.applyServerMessage({ type: 'layout', ...makeSessionLayout() });
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
@@ -323,7 +323,7 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
   it('纯前端模式不允许结束应用：动作直接拒绝且不发起退出请求', async () => {
     const store = useGameStore.getState();
     useGameStore.setState({ canQuitApp: false });
-    store.applyServerMessage({ type: 'snapshot', ...makeSnapshot() });
+    store.applyServerMessage({ type: 'layout', ...makeSessionLayout() });
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
 
@@ -458,8 +458,8 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
 
   it('迟到的保存 HTTP 响应若 session_id 不匹配当前活跃会话，不得覆盖当前会话绑定', async () => {
     const store = useGameStore.getState();
-    const snapA = makeSnapshot();
-    store.applyServerMessage({ type: 'snapshot', ...snapA });
+    const snapA = makeSessionLayout();
+    store.applyServerMessage({ type: 'layout', ...snapA });
 
     let resolveSave!: (res: Response) => void;
     const savePromise = new Promise<Response>((resolve) => {
@@ -483,13 +483,13 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
     const inflight = useGameStore.getState().saveCurrent({ label: '保存A' });
 
     // 保存途中已切换到会话 B（save-2）
-    const snapB: SessionSnapshot = {
-      ...makeSnapshot(),
+    const snapB: SessionLayout = {
+      ...makeSessionLayout(),
       session_id: 'sess-b',
       save_id: 'save-2',
       save_name: '存档 B',
     };
-    useGameStore.getState().applyServerMessage({ type: 'snapshot', ...snapB });
+    useGameStore.getState().applyServerMessage({ type: 'layout', ...snapB });
 
     // A 的旧保存响应迟到返回
     resolveSave(
@@ -530,7 +530,7 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
 
   it('丢弃不匹配当前会话或布局的迟到帧，并在新快照到达时清空旧帧缓存', () => {
     const store = useGameStore.getState();
-    store.applyServerMessage({ type: 'snapshot', ...makeSnapshot() });
+    store.applyServerMessage({ type: 'layout', ...makeSessionLayout() });
     store.applyServerMessage({ type: 'frame', ...makeFrame() });
     expect(simFrameBuffer.active).toBe(true);
     expect(useGameStore.getState().tick).toBe(24);
@@ -548,8 +548,8 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
     expect(simFrameBuffer.version).toBe(version);
 
     store.applyServerMessage({
-      type: 'snapshot',
-      ...makeSnapshot(),
+      type: 'layout',
+      ...makeSessionLayout(),
       session_id: 'sess-next',
     });
     expect(useGameStore.getState().session?.session_id).toBe('sess-next');
@@ -559,7 +559,7 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
   it('切换地区会重置为当地默认模式：四号谷地关闭管道，武陵默认开启管道', () => {
     const store = useGameStore.getState();
     store.setLayers({ ...DEFAULT_LAYERS });
-    store.applyServerMessage({ type: 'snapshot', ...makeSnapshot() });
+    store.applyServerMessage({ type: 'layout', ...makeSessionLayout() });
 
     let state = useGameStore.getState();
     expect(state.viewRegion).toBe('valley_iv');
@@ -760,7 +760,7 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
   it('设备详情只按当前坐标进入 ready，错误坐标不串入且 idle 时清空', async () => {
     const { sent } = openFakeGameSocket();
     const store = useGameStore.getState();
-    store.applyServerMessage({ type: 'snapshot', ...makeSnapshot() });
+    store.applyServerMessage({ type: 'layout', ...makeSessionLayout() });
     store.setInspect([5, 6]);
     await ackLastSubscribe(sent);
 
@@ -793,7 +793,7 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
   it('8 类 1×1 物流功能件逐一选中都能顺序进入 ready，桥接器保留两条通道', async () => {
     const { sent } = openFakeGameSocket();
     const store = useGameStore.getState();
-    store.applyServerMessage({ type: 'snapshot', ...makeSnapshot() });
+    store.applyServerMessage({ type: 'layout', ...makeSessionLayout() });
 
     for (const [index, fitting] of LOGISTICS_FITTINGS.entries()) {
       const pos: [number, number] = [5 + index * 2, 6];
@@ -827,7 +827,7 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
   it('服务端确认订阅但没有详情时退出 loading，同坐标可重新订阅重试', async () => {
     const { sent } = openFakeGameSocket();
     const store = useGameStore.getState();
-    store.applyServerMessage({ type: 'snapshot', ...makeSnapshot() });
+    store.applyServerMessage({ type: 'layout', ...makeSessionLayout() });
 
     store.setInspect([5, 6]);
     await ackLastSubscribe(sent);
@@ -858,7 +858,7 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
     vi.useFakeTimers();
     const { sent } = openFakeGameSocket();
     const store = useGameStore.getState();
-    store.applyServerMessage({ type: 'snapshot', ...makeSnapshot() });
+    store.applyServerMessage({ type: 'layout', ...makeSessionLayout() });
 
     store.setInspect([5, 6]);
     await ackLastSubscribe(sent);
@@ -891,7 +891,7 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
   it('订阅失败转为 error 并保留具体原因，同坐标可重试成功', async () => {
     const { sent } = openFakeGameSocket();
     const store = useGameStore.getState();
-    store.applyServerMessage({ type: 'snapshot', ...makeSnapshot() });
+    store.applyServerMessage({ type: 'layout', ...makeSessionLayout() });
 
     store.setInspect([5, 6]);
     await ackLastSubscribe(sent, false, '检视目标非法');
@@ -916,7 +916,7 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
   it('setInspect 通过 subscribe 携带坐标，重复选择不重复发送，关闭时复位', async () => {
     const { sent } = openFakeGameSocket();
     const store = useGameStore.getState();
-    store.applyServerMessage({ type: 'snapshot', ...makeSnapshot() });
+    store.applyServerMessage({ type: 'layout', ...makeSessionLayout() });
 
     store.setInspect([5, 6]);
     const first = sent.at(-1)!;

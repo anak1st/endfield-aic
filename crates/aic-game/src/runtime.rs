@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use aic_data::{CATALOG, ItemId, RegionId};
 use aic_sim::{BaseFactory, RegionSave, SimOptions, SimWorld, TICKS_PER_SEC, ValidationReport};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::Instant;
@@ -25,8 +25,7 @@ use crate::saves::{
 };
 use crate::session::projection::{FrameHeader, project_inspected_detail, project_sim_frame};
 use crate::session::protocol::{
-    ClientMessage, ServerMessage, SessionRegionSnapshot, SessionSnapshot, SimFrame,
-    ViewSubscription,
+    ClientMessage, ServerMessage, SessionLayout, SessionRegionLayout, SimFrame, ViewSubscription,
 };
 use crate::session::telemetry::SessionTelemetry;
 
@@ -69,9 +68,9 @@ pub struct CreateSaveParams {
     /// 初始打开的地区。
     pub active_region: RegionId,
     /// 所有地区的默认初始化来源。
-    pub default_seed: SaveSeedMode,
+    pub seed: SaveSeedMode,
     /// 可选：按地区覆写初始化来源。
-    pub per_region_seed: BTreeMap<RegionId, SaveSeedMode>,
+    pub region_seeds: BTreeMap<RegionId, SaveSeedMode>,
     /// 内置蓝图目录路径（仅在 `SaveSeedMode::Blueprint` 时读取）。
     pub builtin_blueprints_dir: std::path::PathBuf,
     /// 创建完成后是否立即加载进入活跃会话。
@@ -81,18 +80,19 @@ pub struct CreateSaveParams {
 }
 
 /// 创建新存档事务的输出结果。
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct CreateSaveOutcome {
     /// 新建存档槽位元信息。
     pub slot: SaveSlotMeta,
     /// 首条初始存档元信息。
     pub snapshot: SnapshotMeta,
-    /// 若指定立即加载，则附带已激活的整游会话骨架。
-    pub session: Option<SessionSnapshot>,
+    /// 若指定立即加载，则附带已激活的整游会话静态布局骨架。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session: Option<SessionLayout>,
 }
 
 /// 手动保存活跃会话事务的输出结果。
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct SaveSessionOutcome {
     /// 提交对应的会话实例标识（用于区分实时的会话）。
     pub session_id: String,
@@ -145,7 +145,7 @@ enum Command {
         save_id: String,
         snapshot_id: Option<String>,
         paused: bool,
-        reply: Reply<SessionSnapshot>,
+        reply: Reply<SessionLayout>,
     },
     /// 保存当前会话。
     SaveActive {
@@ -169,7 +169,7 @@ enum Command {
     /// 关闭当前会话。
     CloseSession(Reply<()>),
     /// 读取当前会话静态骨架。
-    Snapshot(Reply<Option<SessionSnapshot>>),
+    Layout(Reply<Option<SessionLayout>>),
     /// 手动推进。
     StepTicks { ticks: u32, reply: Reply<u64> },
     /// 修改暂停与倍速。
@@ -289,7 +289,7 @@ impl GameRuntime {
         save_id: String,
         snapshot_id: Option<String>,
         paused: bool,
-    ) -> Result<SessionSnapshot, GameRuntimeError> {
+    ) -> Result<SessionLayout, GameRuntimeError> {
         self.dispatch(|reply| Command::LoadSave {
             save_id,
             snapshot_id,
@@ -347,9 +347,9 @@ impl GameRuntime {
         self.dispatch(Command::CloseSession).await
     }
 
-    /// 读取当前会话静态骨架。
-    pub async fn snapshot(&self) -> Option<SessionSnapshot> {
-        self.dispatch(Command::Snapshot).await.ok().flatten()
+    /// 读取当前会话静态布局骨架。
+    pub async fn layout(&self) -> Option<SessionLayout> {
+        self.dispatch(Command::Layout).await.ok().flatten()
     }
 
     /// 手动推进全部地区。
@@ -492,14 +492,14 @@ struct RegionRuntime {
     world: SimWorld,
     /// 独立生产历史采样器。
     history: HistoryTracker,
-    /// 会话级统一观测层（去抖状态、永久配方记忆与 `Median-3` 实时吞吐，不入存档）。
+    /// 会话级统一观测层（去抖状态、近期配方缓存与 `Median-3` 实时激活消耗速率，不入存档）。
     telemetry: SessionTelemetry,
 }
 
 impl RegionRuntime {
     /// 投影为前端初始化使用的地区静态摘要。
-    fn to_region_snapshot(&self) -> SessionRegionSnapshot {
-        SessionRegionSnapshot {
+    fn to_region_layout(&self) -> SessionRegionLayout {
+        SessionRegionLayout {
             region: self.region,
             region_name: CATALOG.region(self.region).name,
             default_zone: self.last_zone.clone(),
@@ -596,15 +596,15 @@ impl ActiveSession {
         )
     }
 
-    /// 投影静态骨架。
-    fn project_snapshot(&self) -> SessionSnapshot {
+    /// 投影静态布局骨架。
+    fn project_layout(&self) -> SessionLayout {
         let default = self.default_view();
         let regions = self
             .regions
             .iter()
-            .map(|(&region, runtime)| (region, runtime.to_region_snapshot()))
+            .map(|(&region, runtime)| (region, runtime.to_region_layout()))
             .collect();
-        SessionSnapshot {
+        SessionLayout {
             session_id: self.session_id.clone(),
             save_id: self.save_id.clone(),
             save_name: self.save_name.clone(),
@@ -809,11 +809,8 @@ impl GameActor {
                 let result = self.close_session().await;
                 let _ = reply.send(result);
             }
-            Command::Snapshot(reply) => {
-                let _ = reply.send(Ok(self
-                    .active
-                    .as_ref()
-                    .map(ActiveSession::project_snapshot)));
+            Command::Layout(reply) => {
+                let _ = reply.send(Ok(self.active.as_ref().map(ActiveSession::project_layout)));
             }
             Command::StepTicks { ticks, reply } => {
                 let _ = reply.send(self.step_ticks_inner(ticks));
@@ -896,8 +893,8 @@ impl GameActor {
         let CreateSaveParams {
             name,
             active_region,
-            default_seed,
-            per_region_seed,
+            seed,
+            region_seeds,
             builtin_blueprints_dir,
             load,
             paused,
@@ -916,10 +913,7 @@ impl GameActor {
             let mut active_zones = BTreeMap::new();
             for region_def in CATALOG.regions() {
                 let region = region_def.id;
-                let seed_mode = per_region_seed
-                    .get(&region)
-                    .copied()
-                    .unwrap_or(default_seed);
+                let seed_mode = region_seeds.get(&region).copied().unwrap_or(seed);
                 let save = match seed_mode {
                     SaveSeedMode::Blank => RegionSave::new_blank_region(region),
                     SaveSeedMode::Blueprint => {
@@ -978,7 +972,7 @@ impl GameActor {
         save_id: String,
         snapshot_id: Option<String>,
         paused: bool,
-    ) -> Result<SessionSnapshot, GameRuntimeError> {
+    ) -> Result<SessionLayout, GameRuntimeError> {
         if snapshot_id.is_none()
             && self
                 .active
@@ -988,7 +982,7 @@ impl GameActor {
             return self
                 .active
                 .as_ref()
-                .map(ActiveSession::project_snapshot)
+                .map(ActiveSession::project_layout)
                 .ok_or_else(|| GameRuntimeError::InvalidInput("当前未加载游戏存档".to_string()));
         }
 
@@ -1011,20 +1005,20 @@ impl GameActor {
         &mut self,
         loaded: LoadedSnapshot,
         paused: bool,
-    ) -> Result<SessionSnapshot, GameRuntimeError> {
+    ) -> Result<SessionLayout, GameRuntimeError> {
         let active = in_blocking("激活游戏会话", move || {
             build_active_session(loaded, paused)
         })
         .await?;
-        let snapshot = active.project_snapshot();
+        let layout = active.project_layout();
         self.active = Some(active);
         self.view = self.active.as_ref().map(ActiveSession::default_view);
         self.reset_timers();
         self.send_initial_state();
-        Ok(snapshot)
+        Ok(layout)
     }
 
-    /// 保存当前会话并追加一条手动快照。
+    /// 保存当前会话并按指定类型追加一条快照。
     async fn append_current_snapshot(
         &mut self,
         label: &str,
@@ -1266,20 +1260,32 @@ impl GameActor {
 
     /// 读取某地区总仓单物品上限。
     fn warehouse_cap_for(&self, region: RegionId) -> Result<u64, GameRuntimeError> {
-        self.active
+        let active = self
+            .active
             .as_ref()
-            .and_then(|active| active.regions.get(&region))
+            .ok_or_else(|| GameRuntimeError::InvalidInput("当前未加载游戏存档".to_string()))?;
+        active
+            .regions
+            .get(&region)
             .map(|runtime| runtime.world.warehouse_cap())
-            .ok_or_else(|| GameRuntimeError::InvalidInput("当前未加载游戏存档".to_string()))
+            .ok_or_else(|| {
+                GameRuntimeError::InvalidInput(format!("当前存档不存在地区：{}", region.as_str()))
+            })
     }
 
     /// 读取某地区总仓当前库存。
     fn warehouse_value(&self, region: RegionId, item: ItemId) -> Result<u64, GameRuntimeError> {
-        self.active
+        let active = self
+            .active
             .as_ref()
-            .and_then(|active| active.regions.get(&region))
+            .ok_or_else(|| GameRuntimeError::InvalidInput("当前未加载游戏存档".to_string()))?;
+        active
+            .regions
+            .get(&region)
             .map(|runtime| runtime.world.warehouse()[item.index()])
-            .ok_or_else(|| GameRuntimeError::InvalidInput("当前未加载游戏存档".to_string()))
+            .ok_or_else(|| {
+                GameRuntimeError::InvalidInput(format!("当前存档不存在地区：{}", region.as_str()))
+            })
     }
 
     /// 汇总当前会话中指定地区的生产报表；省略地区时使用会话当前查看地区。
@@ -1335,7 +1341,7 @@ impl GameActor {
                 if self.view.is_none() {
                     self.view = Some(active.default_view());
                 }
-                ServerMessage::Snapshot(Box::new(active.project_snapshot()))
+                ServerMessage::Layout(Box::new(active.project_layout()))
             }
             None => ServerMessage::Idle,
         };
@@ -1534,7 +1540,7 @@ fn build_active_session(
         ));
     }
     let session_id = format!(
-        "sess-{}-{}",
+        "sess_{}_{}",
         crate::saves::current_unix_ms(),
         SESSION_SEQ.fetch_add(1, Ordering::Relaxed)
     );

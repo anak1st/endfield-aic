@@ -74,10 +74,6 @@ pub enum BlueprintError {
     #[error("蓝图引用了不存在的建筑 id：{0}")]
     DanglingReference(String),
 
-    /// `info.icon` 引用了目录中不存在的设备或物品。
-    #[error("蓝图图标引用了不存在的设备或物品")]
-    UnknownIcon,
-
     /// 不可由蓝图建造的核心设施出现在 `placement.buildings` 中。
     #[error("不可建造的核心设施 {0:?} 不应出现在 placement.buildings，应写入 requirements.core")]
     NonBuildableInPlacement(BuildingId),

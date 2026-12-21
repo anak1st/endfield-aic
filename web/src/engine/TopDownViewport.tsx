@@ -14,7 +14,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CANVAS_PALETTE, cssHex } from '@/domain/view/palette';
 import type { CameraCommand } from '@/domain/model/catalog';
 import type { BaseViewportProps } from '@/engine/types';
-import { useDisplayPrefs } from '@/store/displayPrefsStore';
+import { useDisplayPrefsStore } from '@/store/displayPrefsStore';
 import {
   type Camera,
   MAX_SCALE,
@@ -496,7 +496,7 @@ export function TopDownViewport(props: BaseViewportProps) {
     motionQuery.addEventListener('change', onMotionPreferenceChange);
 
     // 设置页调整渲染帧率上限后立即作用到当前画布，无需重建 Pixi 应用
-    const unsubscribeDisplayPrefs = useDisplayPrefs.subscribe((state) => {
+    const unsubscribeDisplayPrefs = useDisplayPrefsStore.subscribe((state) => {
       if (appRef.current) appRef.current.ticker.maxFPS = state.renderFps;
     });
 
@@ -545,7 +545,7 @@ export function TopDownViewport(props: BaseViewportProps) {
       host.innerHTML = '';
       host.appendChild(app.canvas);
       appRef.current = app;
-      app.ticker.maxFPS = useDisplayPrefs.getState().renderFps;
+      app.ticker.maxFPS = useDisplayPrefsStore.getState().renderFps;
 
       const world = new Container();
       const rotator = new Container();

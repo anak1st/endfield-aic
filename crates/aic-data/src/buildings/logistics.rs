@@ -99,7 +99,7 @@ const PORTS_3X5_CONDUIT_OUT: &[PortDef] = &[
 ];
 
 /// 官方分类：物流设备
-pub const LOGISTICS_BUILDINGS: &[BuildingDef] = &[
+pub const BUILDINGS: &[BuildingDef] = &[
     BuildingDef {
         id: BuildingId::Belt,
         name: "传送带",

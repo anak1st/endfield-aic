@@ -22,7 +22,7 @@ const PORTS_27X3_WATER_PURIFIER_NODE: &[PortDef] = &[
 ];
 
 /// 官方分类：资源开采（按四号谷地 → 武陵与任务解锁顺序排列）。
-pub const RESOURCE_EXTRACTION_BUILDINGS: &[BuildingDef] = &[
+pub const BUILDINGS: &[BuildingDef] = &[
     BuildingDef {
         id: BuildingId::MiningRigElectric,
         name: "电驱矿机",

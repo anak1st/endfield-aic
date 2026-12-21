@@ -58,7 +58,7 @@ const PORTS_3X3_TANK_IO: &[PortDef] = &[
 ];
 
 /// 官方分类：仓库存取
-pub const WAREHOUSE_BUILDINGS: &[BuildingDef] = &[
+pub const BUILDINGS: &[BuildingDef] = &[
     BuildingDef {
         id: BuildingId::ProtocolCore,
         name: "协议核心",

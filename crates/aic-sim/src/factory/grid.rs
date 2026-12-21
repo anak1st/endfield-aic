@@ -12,7 +12,7 @@ use crate::factory::geometry::{
     is_building_unpowered, resolve_building_mode, rotate_footprint,
 };
 use crate::factory::schema::{BaseFactory, PathSegment, ValidationReport};
-use crate::factory::validate::factory_validate;
+use crate::factory::validate::validate_factory;
 
 /// 四方向连通位掩码常量：北 / 东 / 南 / 西。
 pub const DIR_NORTH: u8 = 0b0001;
@@ -316,11 +316,11 @@ impl BaseGrid {
 }
 
 /// 联合产出单座基地的 2D 双层空间快照与静态校验报告（复用同源几何与供电判定规则）。
-pub fn factory_inspect(
+pub fn inspect_factory(
     base: &BaseAreaDef,
     factory: &BaseFactory,
 ) -> Result<(BaseGrid, ValidationReport), SimError> {
-    let report = factory_validate(base, factory)?;
+    let report = validate_factory(base, factory)?;
     let grid = BaseGrid::from_base(base, factory)?;
     Ok((grid, report))
 }

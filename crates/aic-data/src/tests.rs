@@ -1068,3 +1068,30 @@ fn machinery_compatibility_and_reduced_processing_scope() {
         RecipeBuildings::new(BuildingId::PumpAcidMk2, &[])
     );
 }
+
+#[test]
+fn rebuilding_supply_constants_match_delivery_recipe() {
+    let recipe = CATALOG.recipe(RecipeId::DeliverRebuildingSupply);
+    assert_eq!(
+        recipe.duration_secs,
+        f64::from(crate::REBUILDING_SUPPLY_CYCLE_SECS),
+        "重建供应交付配方周期应与 REBUILDING_SUPPLY_CYCLE_SECS 保持一致"
+    );
+    assert_eq!(
+        recipe.inputs.len(),
+        crate::REBUILDING_SUPPLY_QUOTAS.len(),
+        "重建供应交付配方输入项数量应与 REBUILDING_SUPPLY_QUOTAS 一致"
+    );
+    for (input, quota) in recipe
+        .inputs
+        .iter()
+        .zip(crate::REBUILDING_SUPPLY_QUOTAS.iter())
+    {
+        assert_eq!(input.item, quota.item, "重建供应配方输入物品应与配额一致");
+        assert_eq!(
+            input.amount,
+            f64::from(quota.amount),
+            "重建供应配方输入数量应与配额一致"
+        );
+    }
+}

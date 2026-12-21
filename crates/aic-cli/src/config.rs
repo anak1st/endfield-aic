@@ -192,7 +192,12 @@ where
 /// 解析地区英文 ID 或精确中文名。
 fn resolve_region(input: &str) -> Result<RegionId> {
     CATALOG.find_region(input).map(|r| r.id).ok_or_else(|| {
-        anyhow!("未找到地区「{input}」（可选：valley_iv / 四号谷地、wuling / 武陵）")
+        let available: Vec<String> = CATALOG
+            .regions()
+            .iter()
+            .map(|r| format!("{} / {}", r.id.as_str(), r.name))
+            .collect();
+        anyhow!("未找到地区「{input}」（可选：{}）", available.join("、"))
     })
 }
 
@@ -202,7 +207,7 @@ fn resolve_item(input: &str) -> Result<ItemId> {
         "物品",
         input,
         CATALOG.items().map(|i| (i.id, i.id.as_str(), i.name)),
-        "aic data items",
+        "aic-cli data items",
     )
 }
 
@@ -212,7 +217,7 @@ fn resolve_atomic_recipe(input: &str) -> Result<RecipeId> {
         "原子配方",
         input,
         CATALOG.recipes().map(|r| (r.id, r.id.as_str(), r.name)),
-        "aic data recipes",
+        "aic-cli data recipes",
     )
 }
 
@@ -238,7 +243,7 @@ fn resolve_process(input: &str, custom: &[CustomCompositeRecipe]) -> Result<Proc
         custom_entries
             .chain(builtin_composites)
             .chain(atomic_entries),
-        "aic data recipes",
+        "aic-cli data recipes",
     )
 }
 
@@ -248,7 +253,7 @@ fn resolve_building(input: &str) -> Result<BuildingId> {
         "建筑",
         input,
         CATALOG.buildings().map(|b| (b.id, b.id.as_str(), b.name)),
-        "aic data buildings",
+        "aic-cli data buildings",
     )
 }
 

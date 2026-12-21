@@ -6,14 +6,20 @@
 use std::collections::BTreeMap;
 
 use aic_data::{
-    BELT_CAPACITY_PER_MIN, BuildingId, CATALOG, FORMATION_BELTS_PER_ZONE,
-    FORMATION_PLAN_MAX_BIPOLAR_PER_PAIR, FORMATION_PLAN_MAX_CHAIN_ZONES, FormationKind, ItemId,
+    BELT_CAPACITY_PER_MIN, BuildingId, CATALOG, FORMATION_BELTS_PER_ZONE, FormationKind, ItemId,
     RecipeId, RecipeKind,
 };
 use serde::{Deserialize, Serialize};
 
 use crate::error::PlanError;
 use crate::workload::{CEIL_EPS, checked_ceil};
+
+/// 规划器在有限基地尺寸下折算来源设备台数时，单条斜向串链计入的最大 5×5 阵列区数。
+///
+/// 该数值仅用于规划估算；实际基地摆放只受场地边界、建筑碰撞与 5×5 阵列区重合规则约束。
+pub const FORMATION_PLAN_MAX_CHAIN_ZONES: u32 = 3;
+/// 规划器估算斜向相邻 5×5 阵列区复用时，每对相邻区最多计入的分影明晦炉台数。
+pub const FORMATION_PLAN_MAX_BIPOLAR_PER_PAIR: u32 = 2;
 
 /// 单个物品在明晦阵列上的直穿过带明细。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -188,13 +194,13 @@ pub(crate) fn build_formation_lanes(
     Ok(lanes)
 }
 
-/// 按有限基地尺寸下的斜向阵列链估算模型，折算一种相位的来源设备台数。
+/// 按有限基地尺寸下的斜向阵列链估算模型，折算一种阵列类型的来源设备台数。
 ///
 /// 一对斜向相邻的 5×5 区域最多计入 [`FORMATION_PLAN_MAX_BIPOLAR_PER_PAIR`] 台分影明晦炉
 /// （每台各贡献一片阵列区），单条斜链受基地尺寸限制最多按
 /// [`FORMATION_PLAN_MAX_CHAIN_ZONES`] 个区域分组折算；长链按恒定空间周期化拆成台数最少的多段。
 /// 单侧明晦炉只有一片阵列区，不参与跨区复用。
-pub(crate) fn formation_phase_emitters(
+pub(crate) fn formation_emitters(
     zones: u32,
     layers_per_zone: u32,
     capacity: u32,
@@ -287,18 +293,18 @@ fn chain_emitters(zones: u32, layers_per_zone: u32) -> u32 {
     }
 }
 
-/// 按阵列相位折算一组阵列区所需的来源设备台数。
+/// 按阵列类型折算一组阵列区所需的来源设备台数。
 pub(crate) fn formation_emitter_count(
     lane: &FormationLaneSummary,
     capacity: u32,
 ) -> Result<u32, PlanError> {
     match lane.formation_kind {
         FormationKind::Light | FormationKind::Dark => {
-            formation_phase_emitters(lane.min_zones, lane.formation_units_per_zone, capacity)
+            formation_emitters(lane.min_zones, lane.formation_units_per_zone, capacity)
         }
         FormationKind::Equilibrium => {
             let layers_per_zone = lane.formation_units_per_zone / 2;
-            let per_side = formation_phase_emitters(lane.min_zones, layers_per_zone, capacity)?;
+            let per_side = formation_emitters(lane.min_zones, layers_per_zone, capacity)?;
             per_side
                 .checked_mul(2)
                 .ok_or_else(|| PlanError::NumericOverflow {
@@ -310,7 +316,7 @@ pub(crate) fn formation_emitter_count(
 
 #[cfg(test)]
 mod tests {
-    use super::{build_formation_lanes, formation_phase_emitters};
+    use super::{build_formation_lanes, formation_emitters};
     use aic_data::{CATALOG, FormationKind, RecipeId};
     use std::collections::BTreeMap;
 
@@ -377,12 +383,12 @@ mod tests {
     /// 三区四层明/晦串链需 8 台；单个四层区需 4 台。
     #[test]
     fn formation_chain_counts_follow_three_zone_limit() {
-        assert_eq!(formation_phase_emitters(1, 4, 2).unwrap(), 4);
-        assert_eq!(formation_phase_emitters(2, 4, 2).unwrap(), 6);
-        assert_eq!(formation_phase_emitters(3, 4, 2).unwrap(), 8);
-        assert_eq!(formation_phase_emitters(3, 1, 2).unwrap(), 2);
-        assert_eq!(formation_phase_emitters(6, 4, 2).unwrap(), 16);
+        assert_eq!(formation_emitters(1, 4, 2).unwrap(), 4);
+        assert_eq!(formation_emitters(2, 4, 2).unwrap(), 6);
+        assert_eq!(formation_emitters(3, 4, 2).unwrap(), 8);
+        assert_eq!(formation_emitters(3, 1, 2).unwrap(), 2);
+        assert_eq!(formation_emitters(6, 4, 2).unwrap(), 16);
         // 容量为 1 的单侧明晦炉没有相邻区复用空间。
-        assert_eq!(formation_phase_emitters(3, 4, 1).unwrap(), 12);
+        assert_eq!(formation_emitters(3, 4, 1).unwrap(), 12);
     }
 }

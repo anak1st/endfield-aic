@@ -9,8 +9,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use aic_data::{BuildingId, CATALOG, ItemId, RecipeId};
 
+use crate::auxiliary::{self, AuxiliarySummary};
 use crate::cycle;
-use crate::environment::{self, AuxiliarySummary};
 use crate::error::PlanError;
 use crate::request::{EffectiveRules, PlanRequest, ProcessDef, ProcessId};
 use crate::workload::checked_ceil;
@@ -121,7 +121,7 @@ pub(crate) fn solve(
 
         // 将全部活跃工艺（含组合配方）展开为底层原子配方台数，统一核算激活与环境消耗。
         let prod_recipe_machines = expand_to_atomic_recipe_machines(&alloc, rules);
-        let next_aux = environment::compute_auxiliary_demands(&prod_recipe_machines, rules)?;
+        let next_aux = auxiliary::compute_auxiliary_demands(&prod_recipe_machines, rules)?;
 
         if maps_close(&extra_demands, &next_aux.extra_demands, 1e-8) {
             auxiliary = next_aux;
@@ -385,7 +385,7 @@ impl<'a> PassState<'a> {
 
     /// 计算在指定建筑剩余整数台数约束下，本工艺允许分配的最大连续倍率。
     ///
-    /// 口径与最终报告一致：每条原子配方按 `safe_ceil` 单独取整，多配方共享同一受限建筑时
+    /// 口径与最终报告一致：每条原子配方按 `checked_ceil` 单独取整，多配方共享同一受限建筑时
     /// 增量实建台数之和不得超过剩余上限。
     fn max_scale_for_building_cap(
         &self,

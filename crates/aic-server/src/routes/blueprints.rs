@@ -5,7 +5,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use aic_blueprint::Blueprint;
+use aic_blueprint::{Blueprint, BlueprintBounds};
 use aic_game::{
     BlueprintSource, BlueprintSummary, current_unix_ms, is_valid_file_id, validate_against_intended,
 };
@@ -20,19 +20,6 @@ use crate::error::ApiError;
 /// 串行化用户蓝图写入与自动命名的进程内锁，避免同毫秒保存互相覆盖。
 static BLUEPRINT_WRITE_LOCK: Mutex<()> = Mutex::new(());
 
-/// 蓝图包围盒序列化结构。
-#[derive(Debug, Clone, Copy, Serialize)]
-pub struct BlueprintBoundsDto {
-    /// 左上角最小 X 坐标。
-    pub min_x: u16,
-    /// 左上角最小 Y 坐标。
-    pub min_y: u16,
-    /// 包围盒宽度（格）。
-    pub width: u16,
-    /// 包围盒高度（格）。
-    pub height: u16,
-}
-
 /// 单张蓝图完整详情响应（与具体地区存档解耦）。
 #[derive(Debug, Serialize)]
 pub struct BlueprintDetailResponse {
@@ -41,7 +28,7 @@ pub struct BlueprintDetailResponse {
     /// 蓝图文件唯一标识。
     pub id: String,
     /// 蓝图自身包围盒尺寸。
-    pub bounds: BlueprintBoundsDto,
+    pub bounds: BlueprintBounds,
     /// 完整原生蓝图文档（`placement` + `info` + `requirements`）。
     pub blueprint: Blueprint,
     /// 展开后的工厂实体视图（包含建议协议核心与端口，仅供 2D 静态预览渲染）。
@@ -132,19 +119,14 @@ pub async fn get_blueprint_detail(
                 .map_err(|err| ApiError::Internal(format!("解析蓝图失败：{err}")))?;
             let bounds = blueprint.bounds();
             let preview_factory = blueprint
-                .to_test_factory()
+                .to_factory_with_requirements()
                 .map_err(|err| ApiError::Internal(format!("展开蓝图预览失败：{err}")))?;
             let validation = validate_against_intended(&blueprint);
 
             Ok(BlueprintDetailResponse {
                 source,
                 id,
-                bounds: BlueprintBoundsDto {
-                    min_x: bounds.min_x,
-                    min_y: bounds.min_y,
-                    width: bounds.width,
-                    height: bounds.height,
-                },
+                bounds,
                 blueprint,
                 preview_factory,
                 validation,
@@ -239,6 +221,9 @@ pub async fn delete_user_blueprint(
     }
     let id_bg = id.clone();
     tokio::task::spawn_blocking(move || -> Result<(), ApiError> {
+        let _guard = BLUEPRINT_WRITE_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let path = state.user_blueprints_dir().join(format!("{id_bg}.json"));
         if !path.is_file() {
             return Err(ApiError::NotFound(format!("未找到用户蓝图：{id_bg}")));

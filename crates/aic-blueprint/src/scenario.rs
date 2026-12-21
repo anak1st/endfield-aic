@@ -32,13 +32,13 @@ impl LoadedRegionBlueprints {
             .collect()
     }
 
-    /// 在摆放本体之上应用启动要求（含建议协议核心、箱内预装、外部接口与总仓库存），供 CLI 测试与种子存档使用。
-    pub fn to_test_factories(
+    /// 在摆放本体之上应用启动要求（含建议协议核心、箱内预装、外部接口与总仓库存），供测试与种子存档使用。
+    pub fn to_factories_with_requirements(
         &self,
     ) -> Result<Vec<(&'static BaseAreaDef, BaseFactory)>, BlueprintError> {
         self.bases
             .iter()
-            .map(|(base, blueprint)| Ok((*base, blueprint.to_test_factory()?)))
+            .map(|(base, blueprint)| Ok((*base, blueprint.to_factory_with_requirements()?)))
             .collect()
     }
 
@@ -46,7 +46,7 @@ impl LoadedRegionBlueprints {
     ///
     /// 种子存档会应用蓝图声明的启动要求；游戏内单张放置则不会。
     pub fn to_save(&self) -> Result<RegionSave, BlueprintError> {
-        let factories = self.to_test_factories()?;
+        let factories = self.to_factories_with_requirements()?;
         let pairs: Vec<_> = factories
             .iter()
             .map(|(base, factory)| (*base, factory))

@@ -253,9 +253,9 @@ impl EffectiveRules {
         self.environment_emitters.get(&kind).copied()
     }
 
-    /// 返回当前规则下用于提供某阵列相位的阵列来源设备。
-    pub fn formation_emitter(&self, phase: FormationKind) -> Option<BuildingId> {
-        self.formation_emitters.get(&phase).copied()
+    /// 返回当前规则下用于提供某阵列类型的阵列来源设备。
+    pub fn formation_emitter(&self, kind: FormationKind) -> Option<BuildingId> {
+        self.formation_emitters.get(&kind).copied()
     }
 
     /// 校验请求并与 `aic-data` 默认规则合并，构建确定性规划规则上下文。
@@ -569,14 +569,14 @@ fn formation_emitter_available(
     cap_ok && pipe_ok && maint_ok
 }
 
-/// 为某阵列相位选择当前规则下可用的阵列来源设备：优先默认设备，否则取首个可用候选。
+/// 为某阵列类型选择当前规则下可用的阵列来源设备：优先默认设备，否则取首个可用候选。
 fn select_formation_emitter(
-    phase: FormationKind,
+    kind: FormationKind,
     allowed_atomic: &BTreeSet<RecipeId>,
     region_def: &RegionDef,
     building_limits: &BTreeMap<BuildingId, u32>,
 ) -> Option<&'static FormationEmitterDef> {
-    let emitters = formation_domain(phase).emitters;
+    let emitters = formation_domain(kind).emitters;
     let is_available = |emitter: &FormationEmitterDef| {
         formation_emitter_available(emitter, allowed_atomic, building_limits, region_def)
     };
@@ -586,18 +586,18 @@ fn select_formation_emitter(
         .or_else(|| emitters.iter().find(|emitter| is_available(emitter)))
 }
 
-/// 为每个阵列相位固定规划期间使用的阵列来源设备。
+/// 为每种阵列类型固定规划期间使用的阵列来源设备。
 fn resolve_formation_emitters(
     allowed_atomic: &BTreeSet<RecipeId>,
     region_def: &RegionDef,
     building_limits: &BTreeMap<BuildingId, u32>,
 ) -> BTreeMap<FormationKind, BuildingId> {
     let mut resolved = BTreeMap::new();
-    for &phase in FormationKind::ALL {
+    for &kind in FormationKind::ALL {
         if let Some(emitter) =
-            select_formation_emitter(phase, allowed_atomic, region_def, building_limits)
+            select_formation_emitter(kind, allowed_atomic, region_def, building_limits)
         {
-            resolved.insert(phase, emitter.building);
+            resolved.insert(kind, emitter.building);
         }
     }
     resolved

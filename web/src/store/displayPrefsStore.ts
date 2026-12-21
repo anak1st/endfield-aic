@@ -36,7 +36,7 @@ interface DisplayPrefsState {
   setRenderFps: (fps: RenderFps) => Promise<void>;
 }
 
-export const useDisplayPrefs = create<DisplayPrefsState>((set, get) => ({
+export const useDisplayPrefsStore = create<DisplayPrefsState>((set, get) => ({
   renderFps: DEFAULT_RENDER_FPS,
   loaded: false,
   saving: false,

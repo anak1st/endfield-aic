@@ -5,9 +5,9 @@
 
 use std::collections::VecDeque;
 
-use aic_data::{BELT_CAPACITY_PER_MIN, CATALOG, ItemId, PIPE_CAPACITY_PER_MIN, RecipeId, RegionId};
+use aic_data::{CATALOG, ItemId, RecipeId, RegionId};
 use aic_sim::SimWorld;
-use aic_sim::compiler::{ChannelKind, DeviceBehavior};
+use aic_sim::compiler::DeviceBehavior;
 use aic_sim::formation::theoretical_layers;
 use aic_sim::world::TICKS_PER_MIN;
 use serde::Serialize;
@@ -278,10 +278,7 @@ fn collect_external_source_rates(world: &SimWorld, produced: &mut [f64]) {
         {
             continue;
         }
-        let channel_cap = match node.channel {
-            ChannelKind::Belt => BELT_CAPACITY_PER_MIN,
-            ChannelKind::Pipe => PIPE_CAPACITY_PER_MIN,
-        };
+        let channel_cap = node.channel.capacity_per_min();
         let rate_cap = node.rate_limit_per_min.map_or(channel_cap, f64::from);
         source_capacity[item.index()] += rate_cap.min(channel_cap);
     }
@@ -360,7 +357,7 @@ mod tests {
     use aic_data::{BuildingId, CATALOG, Direction, FormationPolarity, ItemId, RecipeId, RegionId};
     use aic_sim::{
         BaseFactory, BuildingPlacement, PathSegment, PowerMode, SimOptions, SimWorld,
-        region_compile,
+        compile_region,
     };
 
     use super::*;
@@ -391,7 +388,7 @@ mod tests {
     fn report_converts_history_buckets_to_per_minute_rates() {
         let base = CATALOG.base(RegionId::ValleyIv, "pass").unwrap();
         let factory = BaseFactory::default();
-        let compiled = region_compile(RegionId::ValleyIv, &[(base, &factory)]).unwrap();
+        let compiled = compile_region(RegionId::ValleyIv, &[(base, &factory)]).unwrap();
         let world = SimWorld::new(Arc::new(compiled), SimOptions::default());
 
         let item = ItemId::OriginiumOre;
@@ -469,7 +466,7 @@ mod tests {
             buildings: vec![refining],
             ..BaseFactory::default()
         };
-        let compiled = region_compile(RegionId::ValleyIv, &[(base, &factory)]).unwrap();
+        let compiled = compile_region(RegionId::ValleyIv, &[(base, &factory)]).unwrap();
         let mut world = SimWorld::new(
             Arc::new(compiled),
             SimOptions {
@@ -545,7 +542,7 @@ mod tests {
             buildings: vec![outlet],
             ..BaseFactory::default()
         };
-        let compiled = region_compile(RegionId::Wuling, &[(base, &factory)]).unwrap();
+        let compiled = compile_region(RegionId::Wuling, &[(base, &factory)]).unwrap();
         let expected = compiled.devices[0].ports.len() as f64 * 120.0;
         let world = SimWorld::new(
             Arc::new(compiled),
@@ -589,7 +586,7 @@ mod tests {
             }],
             ..BaseFactory::default()
         };
-        let compiled = region_compile(RegionId::Wuling, &[(base, &factory)]).unwrap();
+        let compiled = compile_region(RegionId::Wuling, &[(base, &factory)]).unwrap();
         let world = SimWorld::new(Arc::new(compiled), SimOptions::default());
         let cells = world.compiled().formations[0].belt_cells.len();
         assert_eq!(cells, 7, "示例弯折带应有 7 格落在 5×5 阵列区内");
@@ -633,7 +630,7 @@ mod tests {
             ],
             ..BaseFactory::default()
         };
-        let compiled = region_compile(RegionId::Wuling, &[(base, &factory)]).unwrap();
+        let compiled = compile_region(RegionId::Wuling, &[(base, &factory)]).unwrap();
         let world = SimWorld::new(Arc::new(compiled), SimOptions::default());
         let report = build_production_report(
             "sess-test",

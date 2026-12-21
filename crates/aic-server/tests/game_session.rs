@@ -403,8 +403,8 @@ async fn real_ws_single_connection_takeover_sends_4001_superseded_close_frame() 
         .create_save(aic_game::CreateSaveParams {
             name: "实时 WS 测试档".to_string(),
             active_region: aic_data::RegionId::ValleyIv,
-            default_seed: aic_game::SaveSeedMode::Blank,
-            per_region_seed: Default::default(),
+            seed: aic_game::SaveSeedMode::Blank,
+            region_seeds: Default::default(),
             builtin_blueprints_dir: dir.join("blueprints/builtin"),
             load: true,
             paused: true,
@@ -440,7 +440,7 @@ async fn real_ws_single_connection_takeover_sends_4001_superseded_close_frame() 
         panic!("首包应为 snapshot 文本帧，实际：{first_msg:?}");
     };
     let snap_json: Value = serde_json::from_str(&snap_text).unwrap();
-    assert_eq!(snap_json["type"], "snapshot");
+    assert_eq!(snap_json["type"], "layout");
     assert_eq!(snap_json["session_id"], expected_session_id);
 
     let second_msg = tokio::time::timeout(Duration::from_secs(2), ws_read_frame(&mut client_a))
@@ -504,7 +504,7 @@ async fn real_ws_single_connection_takeover_sends_4001_superseded_close_frame() 
         panic!("新连接首包应为 snapshot，实际：{b_first:?}");
     };
     let b_json: Value = serde_json::from_str(&b_snap).unwrap();
-    assert_eq!(b_json["type"], "snapshot");
+    assert_eq!(b_json["type"], "layout");
     assert_eq!(b_json["tick"], 2, "新连接应继承当前权威拍号 2");
 
     server_task.abort();

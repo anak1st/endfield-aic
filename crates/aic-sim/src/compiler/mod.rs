@@ -12,8 +12,8 @@ pub mod schema;
 pub mod wiring;
 
 pub use schema::{
-    ChannelKind, CompiledBaseInfo, CompiledConduitLink, CompiledDevice, CompiledFormationZone,
-    CompiledNode, CompiledPort, CompiledRegion, DeviceBehavior, Endpoint, LogisticsNodeKind,
-    TransferAction,
+    CompiledBaseInfo, CompiledConduitLink, CompiledDevice, CompiledFormationZone, CompiledNode,
+    CompiledPort, CompiledRegion, DeviceBehavior, Endpoint, LogisticsNodeKind, TransferAction,
+    port_period_ticks,
 };
-pub use wiring::region_compile;
+pub use wiring::compile_region;

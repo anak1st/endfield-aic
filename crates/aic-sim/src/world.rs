@@ -8,10 +8,10 @@ use std::sync::Arc;
 
 use aic_data::{
     ACTIVATION_RATE_MAX_PER_MIN, ACTIVATION_RATE_MIN_PER_MIN, BuildingId, CATALOG, EnvironmentKind,
-    ItemId, RecipeId, SlotCounts,
+    ItemId, PortKind, RecipeId, SlotCounts,
 };
 
-use crate::compiler::{ChannelKind, CompiledRegion, DeviceBehavior};
+use crate::compiler::{CompiledRegion, DeviceBehavior};
 use crate::factory::BaseFactory;
 use crate::save::restore::capture_world_snapshot;
 use crate::save::{RegionSave, SAVE_FORMAT_VERSION};
@@ -476,13 +476,13 @@ pub struct DepartedCellItem {
     /// 所属基地索引。
     pub base_idx: usize,
     /// 物流通道类型（传送带或管道）。
-    pub channel: ChannelKind,
+    pub channel: PortKind,
     /// 路径尾格 X 坐标。
     pub x: u16,
     /// 路径尾格 Y 坐标。
     pub y: u16,
     /// 离队物品标识。
-    pub item_id: ItemId,
+    pub item: ItemId,
 }
 
 /// 单个设备在观测窗口内的统计计数（仅用于生成稳态报告，不影响物理演化也不写入存档）。
@@ -688,7 +688,7 @@ impl SimWorld {
                         continue;
                     }
                     let _ = match &d.behavior {
-                        DeviceBehavior::ProtocolStash {
+                        DeviceBehavior::LocalStorage {
                             accepted_matter,
                             slot_count,
                             slot_cap,

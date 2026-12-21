@@ -456,7 +456,6 @@ fn render_header_targets(result: &PlanResult) -> String {
     out
 }
 
-/// 紧凑数字格式化（整数省略 `.00`，小数保留最多两位并去尾零）。
 /// 将实体设备用量或阵列用量格式化为便于终端阅读的标签。
 fn workload_label(name: &str, workload: &aic_planner::RecipeWorkload) -> String {
     match workload {
@@ -465,11 +464,16 @@ fn workload_label(name: &str, workload: &aic_planner::RecipeWorkload) -> String 
         }
         aic_planner::RecipeWorkload::Array {
             exact_cells,
-            full_belts,
-        } => format!("{name} · {} 带（{} 格）", full_belts, fmt_num(*exact_cells)),
+            discrete_belts,
+        } => format!(
+            "{name} · {} 带（{} 格）",
+            discrete_belts,
+            fmt_num(*exact_cells)
+        ),
     }
 }
 
+/// 紧凑数字格式化（整数省略 `.00`，小数保留最多两位并去尾零）。
 fn fmt_num(v: f64) -> String {
     if (v - v.round()).abs() < 1e-4 {
         format!("{}", v.round() as i64)

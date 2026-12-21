@@ -15,10 +15,10 @@ import {
 } from '@/app/routes';
 import { useBlueprintStore } from '@/store/blueprintStore';
 import { useBlueprintViewStore } from '@/store/blueprintViewStore';
-import { useDisplayPrefs } from '@/store/displayPrefsStore';
+import { useDisplayPrefsStore } from '@/store/displayPrefsStore';
 import { useEntityNavStore } from '@/store/entityNavStore';
 import { useGameStore } from '@/store/gameStore';
-import { pageReturnPath, useOverlayStore } from '@/store/overlayStore';
+import { pageReturnPath, useNavOriginStore } from '@/store/navOriginStore';
 import { Button } from '@/ui/Button';
 import { TooltipProvider } from '@/ui/Tooltip';
 import { Z_LAYER } from '@/ui/layers';
@@ -58,14 +58,14 @@ export function Shell() {
   const disconnectGame = useGameStore((s) => s.disconnect);
   const refreshSaves = useGameStore((s) => s.refreshSaves);
   const refreshCapabilities = useGameStore((s) => s.refreshCapabilities);
-  const loadDisplayPrefs = useDisplayPrefs((s) => s.load);
+  const loadDisplayPrefs = useDisplayPrefsStore((s) => s.load);
   const relaunchApp = useGameStore((s) => s.relaunchApp);
 
   const overlayDepth = useEntityNavStore((s) => s.stack.length);
   const popEntity = useEntityNavStore((s) => s.pop);
   const closeEntity = useEntityNavStore((s) => s.close);
 
-  const entryOrigin = useOverlayStore((s) => s.entryOrigin);
+  const entryOrigin = useNavOriginStore((s) => s.entryOrigin);
   const autoPausedSession = useRef<string | null>(null);
 
   // 全站常驻实时会话连接与本地存档概览，切换存档/蓝图/图鉴页时不重复握手

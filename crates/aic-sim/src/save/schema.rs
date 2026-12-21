@@ -9,10 +9,12 @@ use std::fs;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use aic_data::{BaseAreaDef, BuildingId, CATALOG, EnvironmentKind, ItemId, RecipeId, RegionId};
+use aic_data::{
+    BaseAreaDef, BuildingId, CATALOG, EnvironmentKind, ItemId, PortKind, RecipeId, RegionId,
+};
 use serde::{Deserialize, Serialize};
 
-use crate::compiler::{ChannelKind, LogisticsNodeKind};
+use crate::compiler::LogisticsNodeKind;
 use crate::error::SimError;
 use crate::factory::{BaseFactory, BuildingPlacement};
 use crate::world::{RecentRecipe, TICKS_PER_SEC};
@@ -290,6 +292,7 @@ pub struct WorldSnapshot {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub quotas: BTreeMap<ItemId, QuotaSnapshot>,
     /// 全区重建供应端口共享的任务物品缓存；不进入地区共享总仓。
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub rebuilding_supply: BTreeMap<ItemId, u64>,
     /// 所有状态设备的物理运行态快照（仅记录非默认态设备以保持紧凑）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -389,7 +392,7 @@ pub struct NodeSnapshot {
     /// 所属基地的区域标识。
     pub zone: String,
     /// 所属通道类型（传送带或管道）。
-    pub channel: ChannelKind,
+    pub channel: PortKind,
     /// 节点功能类别。
     pub kind: LogisticsNodeKind,
     /// 起点网格坐标。

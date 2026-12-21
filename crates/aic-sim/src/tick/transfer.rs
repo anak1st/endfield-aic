@@ -2,7 +2,7 @@
 
 use aic_data::{CATALOG, ItemId, PortFlow, PortKind};
 
-use crate::compiler::{ChannelKind, DeviceBehavior, Endpoint, TransferAction};
+use crate::compiler::{DeviceBehavior, Endpoint, TransferAction, port_period_ticks};
 use crate::ledger::{LedgerEvent, Meter};
 use crate::world::{
     ACTIVATION_BUFFER_CAP, DepartedCellItem, FullWarehousePolicy, SimWorld, SlotLimit,
@@ -19,7 +19,7 @@ pub(super) fn tick_transfer(world: &mut SimWorld, meter: Meter) {
     if world.options.warehouse_policy == FullWarehousePolicy::OutBeforeIn {
         for i in 0..world.compiled.unloader_devices.len() {
             let dev_idx = world.compiled.unloader_devices[i];
-            transfer_push_device(world, dev_idx, meter);
+            push_device_outputs(world, dev_idx, meter);
         }
     }
 
@@ -48,24 +48,24 @@ pub(super) fn tick_transfer(world: &mut SimWorld, meter: Meter) {
 fn execute_transfer_action(world: &mut SimWorld, action: TransferAction, meter: Meter) {
     match action {
         TransferAction::NodeStep(nid) => {
-            transfer_step_node(world, nid, meter);
+            step_node_transfer(world, nid, meter);
         }
         TransferAction::ConvergerPull(nid) => {
-            transfer_pull_converger(world, nid, meter);
+            pull_converger(world, nid, meter);
         }
         TransferAction::DevicePush(dev_idx) => {
-            transfer_push_device(world, dev_idx, meter);
+            push_device_outputs(world, dev_idx, meter);
         }
     }
 }
 
 /// 推进单个物流节点：将尾格推送至非汇流下游，并将多格路径段内部格槽从尾向头整体顺移。
-fn transfer_step_node(world: &mut SimWorld, nid: usize, meter: Meter) -> bool {
+fn step_node_transfer(world: &mut SimWorld, nid: usize, meter: Meter) -> bool {
     let cnode = &world.compiled.nodes[nid];
     let head = cnode.cell_offset;
     let len = cnode.cell_len;
     let tail = head + len - 1;
-    let period = cnode.channel.period_ticks();
+    let period = port_period_ticks(cnode.channel);
     let mut moved = false;
 
     // 1. 尾格冷却归零时，按输出轮询游标尝试向非汇流下游推送。
@@ -113,7 +113,7 @@ fn transfer_step_node(world: &mut SimWorld, nid: usize, meter: Meter) -> bool {
 }
 
 /// 汇流器按轮询游标主动从上游输入口拉取 1 件物品进入空闲格槽。
-fn transfer_pull_converger(world: &mut SimWorld, dst_nid: usize, meter: Meter) -> bool {
+fn pull_converger(world: &mut SimWorld, dst_nid: usize, meter: Meter) -> bool {
     let dst_cell = world.compiled.nodes[dst_nid].cell_offset;
     if world.cells[dst_cell].item.is_some() {
         return false;
@@ -127,7 +127,7 @@ fn transfer_pull_converger(world: &mut SimWorld, dst_nid: usize, meter: Meter) -
     for offset in 0..n {
         let idx = (cursor + offset) % n;
         let src = world.compiled.nodes[dst_nid].inputs[idx];
-        if transfer_pull_endpoint(world, src, dst_nid, meter) {
+        if pull_endpoint(world, src, dst_nid, meter) {
             world.nodes[dst_nid].in_cursor = (idx + 1) % n;
             return true;
         }
@@ -136,13 +136,8 @@ fn transfer_pull_converger(world: &mut SimWorld, dst_nid: usize, meter: Meter) -
 }
 
 /// 尝试令汇流器从指定上游端点（物流节点尾格或设备输出口）拉取 1 件可接收物品。
-fn transfer_pull_endpoint(
-    world: &mut SimWorld,
-    src: Endpoint,
-    dst_nid: usize,
-    meter: Meter,
-) -> bool {
-    let dst_period = world.compiled.nodes[dst_nid].channel.period_ticks();
+fn pull_endpoint(world: &mut SimWorld, src: Endpoint, dst_nid: usize, meter: Meter) -> bool {
+    let dst_period = port_period_ticks(world.compiled.nodes[dst_nid].channel);
     match src {
         Endpoint::Node(src_nid) => {
             let src_node = &world.compiled.nodes[src_nid];
@@ -165,13 +160,13 @@ fn transfer_pull_endpoint(
             if world.devices[device].port_cooldowns[port] > 0 {
                 return false;
             }
-            let Some(item) = device_output_peek(world, device, port) else {
+            let Some(item) = peek_device_output(world, device, port) else {
                 return false;
             };
             if !node_can_accept(world, dst_nid, item) {
                 return false;
             }
-            device_output_take(world, device, item, meter);
+            take_device_output(world, device, item, meter);
             node_accept(world, dst_nid, item, dst_period);
             let pkind = world.compiled.devices[device].ports[port].kind;
             world.devices[device].port_cooldowns[port] = port_period_ticks(pkind);
@@ -181,7 +176,7 @@ fn transfer_pull_endpoint(
 }
 
 /// 状态设备向非汇流输出口推送物品（按 `out_cursor` 轮询起点，多口有货时同拍并行）。
-fn transfer_push_device(world: &mut SimWorld, dev_idx: usize, meter: Meter) -> bool {
+fn push_device_outputs(world: &mut SimWorld, dev_idx: usize, meter: Meter) -> bool {
     let port_len = world.compiled.devices[dev_idx].ports.len();
     if port_len == 0 {
         return false;
@@ -205,12 +200,12 @@ fn transfer_push_device(world: &mut SimWorld, dev_idx: usize, meter: Meter) -> b
         {
             continue;
         }
-        let Some(item) = device_output_peek(world, dev_idx, port_idx) else {
+        let Some(item) = peek_device_output(world, dev_idx, port_idx) else {
             continue;
         };
         let pkind = port.kind;
         if deliver_endpoint(world, target, item, meter) {
-            device_output_take(world, dev_idx, item, meter);
+            take_device_output(world, dev_idx, item, meter);
             world.devices[dev_idx].port_cooldowns[port_idx] = port_period_ticks(pkind);
             next_cursor = (port_idx + 1) % port_len;
             moved = true;
@@ -225,7 +220,7 @@ fn transfer_push_device(world: &mut SimWorld, dev_idx: usize, meter: Meter) -> b
 /// 探查设备指定输出口当前可送出的首件合法物品（不扣减库存）。
 ///
 /// 会同时检查输出口可选的 `item_filter` 以及端口物理形态约束（传送带仅固态、管道仅液/气态）。
-fn device_output_peek(world: &SimWorld, dev_idx: usize, port_idx: usize) -> Option<ItemId> {
+fn peek_device_output(world: &SimWorld, dev_idx: usize, port_idx: usize) -> Option<ItemId> {
     let dev = &world.compiled.devices[dev_idx];
     let port = &dev.ports[port_idx];
     let filter = port.item_filter;
@@ -258,8 +253,8 @@ fn device_output_peek(world: &SimWorld, dev_idx: usize, port_idx: usize) -> Opti
             let item = filter?;
             (world.devices[dev_idx].inputs.count(item) > 0 && match_matter(item)).then_some(item)
         }
-        DeviceBehavior::ProtocolStash { .. } | DeviceBehavior::ConduitOutlet { .. } => world
-            .devices[dev_idx]
+        DeviceBehavior::LocalStorage { .. } | DeviceBehavior::ConduitOutlet { .. } => world.devices
+            [dev_idx]
             .inputs
             .slots
             .iter()
@@ -270,7 +265,7 @@ fn device_output_peek(world: &SimWorld, dev_idx: usize, port_idx: usize) -> Opti
 }
 
 /// 在下游确认接收后，从设备对应缓存或地区总仓中正式扣减 1 件已送出物品。
-fn device_output_take(world: &mut SimWorld, dev_idx: usize, item: ItemId, meter: Meter) {
+fn take_device_output(world: &mut SimWorld, dev_idx: usize, item: ItemId, meter: Meter) {
     match world.compiled.devices[dev_idx].behavior {
         DeviceBehavior::WarehouseUnloader { .. } | DeviceBehavior::ProtocolCore => {
             world.warehouse[item.index()] -= 1;
@@ -283,7 +278,7 @@ fn device_output_take(world: &mut SimWorld, dev_idx: usize, item: ItemId, meter:
             world.devices[dev_idx].outputs.remove(item, 1);
         }
         DeviceBehavior::Reactor { .. }
-        | DeviceBehavior::ProtocolStash { .. }
+        | DeviceBehavior::LocalStorage { .. }
         | DeviceBehavior::ConduitOutlet { .. } => {
             world.devices[dev_idx].inputs.remove(item, 1);
         }
@@ -298,7 +293,7 @@ fn deliver_endpoint(world: &mut SimWorld, target: Endpoint, item: ItemId, meter:
             if !node_can_accept(world, nid, item) {
                 return false;
             }
-            let period = world.compiled.nodes[nid].channel.period_ticks();
+            let period = port_period_ticks(world.compiled.nodes[nid].channel);
             node_accept(world, nid, item, period);
             true
         }
@@ -400,7 +395,7 @@ fn deliver_device(
                 }
             }
         }
-        DeviceBehavior::ProtocolStash {
+        DeviceBehavior::LocalStorage {
             accepted_matter,
             slot_count,
             slot_cap,
@@ -515,7 +510,7 @@ fn deliver_device(
 }
 
 /// 记录物流节点的放行计数；若源节点是连续路径段且下游为非路径端点，则登记一条离队事件。
-fn record_node_departure(world: &mut SimWorld, src_nid: usize, target: Endpoint, item_id: ItemId) {
+fn record_node_departure(world: &mut SimWorld, src_nid: usize, target: Endpoint, item: ItemId) {
     world.node_passed_total[src_nid] += 1;
     let src_node = &world.compiled.nodes[src_nid];
     if !src_node.kind.is_segment() {
@@ -531,16 +526,8 @@ fn record_node_departure(world: &mut SimWorld, src_nid: usize, target: Endpoint,
             channel: src_node.channel,
             x: src_node.end_pos[0],
             y: src_node.end_pos[1],
-            item_id,
+            item,
         });
-    }
-}
-
-/// 返回指定物理端口类型的单件收发冷却周期（tick 数）。
-fn port_period_ticks(kind: PortKind) -> u8 {
-    match kind {
-        PortKind::Belt => ChannelKind::Belt.period_ticks(),
-        PortKind::Pipe => ChannelKind::Pipe.period_ticks(),
     }
 }
 
@@ -554,7 +541,7 @@ mod tests {
         REBUILDING_SUPPLY_ITEM_CAPACITY, REBUILDING_SUPPLY_QUOTAS, RegionId,
     };
 
-    use super::{deliver_device, device_output_peek};
+    use super::{deliver_device, peek_device_output};
     use crate::compiler::{CompiledDevice, CompiledPort, CompiledRegion, DeviceBehavior};
     use crate::ledger::Meter;
     use crate::world::{SimOptions, SimWorld, SlotLimit, TICKS_PER_SEC};
@@ -617,12 +604,12 @@ mod tests {
         );
 
         assert_eq!(
-            device_output_peek(&world, 0, 0),
+            peek_device_output(&world, 0, 0),
             None,
             "未配置选品的反应池输出口不应出料"
         );
         assert_eq!(
-            device_output_peek(&world, 0, 1),
+            peek_device_output(&world, 0, 1),
             Some(item),
             "已配置选品的反应池输出口应允许对应产物出料"
         );

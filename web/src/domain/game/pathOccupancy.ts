@@ -28,7 +28,7 @@ export function summarizePathOccupancy(
   for (const item of cellItems) {
     if (item.channel !== channel) continue;
     if (!pathCells.has(`${item.x},${item.y}`)) continue;
-    counts.set(item.item_id, (counts.get(item.item_id) ?? 0) + 1);
+    counts.set(item.item, (counts.get(item.item) ?? 0) + 1);
     current += 1;
   }
   return {

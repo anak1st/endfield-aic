@@ -35,10 +35,12 @@ define_id_enum! {
         WarehouseBusSegment => "warehouse_bus_segment",
         WarehouseLoader => "warehouse_loader",
         WarehouseUnloader => "warehouse_unloader",
+        // 暗管物流（归属物流设备，不接入共享总仓）
         ConduitInlet => "conduit_inlet",
         ConduitOutlet => "conduit_outlet",
         ConduitInletManifold => "conduit_inlet_manifold",
         ConduitOutletManifold => "conduit_outlet_manifold",
+        // 本地存储与重建供应
         TankLiquid => "tank_liquid",
         TankGas => "tank_gas",
         RebuildingSupplyPort => "rebuilding_supply_port",

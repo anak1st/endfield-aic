@@ -25,6 +25,7 @@ import type {
 import {
   ITEM_CATEGORY_LABELS,
   ITEM_CATEGORY_ORDER,
+  itemIconUrl,
 } from '@/domain/view/catalogDisplay';
 import { PRODUCTION_FLOW_COLORS } from '@/domain/view/palette';
 import { fetchProductionReport } from '@/services/http/session';
@@ -430,7 +431,7 @@ export function ProductionReportDialog({
                             <td className="px-4 py-2">
                               <div className="flex min-w-0 items-center gap-2.5">
                                 <img
-                                  src={`/assets/icons/items/${row.item}.webp`}
+                                  src={itemIconUrl(row.item)}
                                   alt=""
                                   draggable={false}
                                   className="h-8 w-8 shrink-0 object-contain"

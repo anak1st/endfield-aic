@@ -418,29 +418,29 @@ pub struct FormationZoneTelemetry {
     actual: StableState<Option<FormationState>>,
     /// 该阵列区最近 10 分钟出现过的可转化原料对应的运行通道。
     channels: BTreeMap<ItemId, StickyFormationChannel>,
-    /// 与 `zone.belt_cells` 一一对应的单格最近归属 `(可转化输入物品, 最近见到拍号)`（互斥、满 10 分钟淘汰）。
+    /// 与 `formation_zone.belt_cells` 一一对应的单格最近归属 `(可转化输入物品, 最近见到拍号)`（互斥、满 10 分钟淘汰）。
     cell_owners: Vec<Option<(ItemId, u64)>>,
 }
 
 impl FormationZoneTelemetry {
     /// 从当前物理世界初始化单个阵列区的观测态。
-    pub fn from_world(world: &SimWorld, zone: &CompiledFormationZone) -> Self {
-        let initial_actual = active_layers(world, zone).formation_state();
+    pub fn from_world(world: &SimWorld, formation_zone: &CompiledFormationZone) -> Self {
+        let initial_actual = active_layers(world, formation_zone).formation_state();
         let mut telemetry = Self {
             actual: StableState::new(initial_actual, DEFAULT_HOLD_TICKS),
             channels: BTreeMap::new(),
-            cell_owners: vec![None; zone.belt_cells.len()],
+            cell_owners: vec![None; formation_zone.belt_cells.len()],
         };
-        telemetry.observe_channels(world, zone, true);
+        telemetry.observe_channels(world, formation_zone, true);
         telemetry
     }
 
     /// 每拍更新阵列实际状态与粘性运行通道。
-    pub fn observe(&mut self, world: &SimWorld, zone: &CompiledFormationZone) {
-        let raw_actual = active_layers(world, zone).formation_state();
+    pub fn observe(&mut self, world: &SimWorld, formation_zone: &CompiledFormationZone) {
+        let raw_actual = active_layers(world, formation_zone).formation_state();
         let immediate = formation_state_is_upgrade(*self.actual.value(), raw_actual);
         self.actual.update(raw_actual, immediate);
-        self.observe_channels(world, zone, false);
+        self.observe_channels(world, formation_zone, false);
     }
 
     /// 返回经去抖后的阵列实际状态。
@@ -452,10 +452,10 @@ impl FormationZoneTelemetry {
     pub fn project_channels(
         &self,
         world: &SimWorld,
-        zone: &CompiledFormationZone,
+        formation_zone: &CompiledFormationZone,
     ) -> Vec<ChannelProgressFrame> {
         let Some(display_state) =
-            (*self.actual.value()).or_else(|| theoretical_layers(zone).formation_state())
+            (*self.actual.value()).or_else(|| theoretical_layers(formation_zone).formation_state())
         else {
             return Vec::new();
         };

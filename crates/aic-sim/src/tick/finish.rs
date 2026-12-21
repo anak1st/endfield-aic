@@ -3,10 +3,7 @@
 
 use std::sync::Arc;
 
-use aic_data::{
-    CATALOG, REBUILDING_SUPPLY_CYCLE_SECS, REBUILDING_SUPPLY_QUOTAS, RecipeDef, RecipeId,
-    formation_rule,
-};
+use aic_data::{CATALOG, RecipeDef, RecipeId, formation_rule};
 
 use crate::compiler::DeviceBehavior;
 use crate::ledger::{LedgerEvent, Meter};
@@ -42,24 +39,23 @@ fn settle_post_transfer_devices(world: &mut SimWorld, meter: Meter) {
 
 /// 环境发射器与设备激活口独立续期：单槽漏桶累加能量，直至不足以再装入单件激活能量。
 fn renew_activations(world: &mut SimWorld, meter: Meter) {
-    for dev_idx in 0..world.compiled.devices.len() {
+    let compiled = Arc::clone(&world.compiled);
+    for (dev_idx, dev) in compiled.devices.iter().enumerate() {
         if !world.device_can_operate(dev_idx) {
             continue;
         }
-        match &world.compiled.devices[dev_idx].behavior {
+        match &dev.behavior {
             DeviceBehavior::EnvironmentEmitter {
                 maintenance_recipes,
                 ..
             } => {
-                let recipes = maintenance_recipes.clone();
-                renew_emitter_activation(world, dev_idx, &recipes, true, meter);
+                renew_emitter_activation(world, dev_idx, maintenance_recipes, true, meter);
             }
             DeviceBehavior::FormationEmitter {
                 maintenance_recipes,
                 ..
             } => {
-                let recipes = maintenance_recipes.clone();
-                renew_emitter_activation(world, dev_idx, &recipes, false, meter);
+                renew_emitter_activation(world, dev_idx, maintenance_recipes, false, meter);
             }
             DeviceBehavior::Machine {
                 activation: Some((act_item, ticks)),
@@ -306,7 +302,7 @@ fn settle_stash(world: &mut SimWorld, meter: Meter) {
         return;
     }
     for dev_idx in 0..world.compiled.devices.len() {
-        let DeviceBehavior::ProtocolStash {
+        let DeviceBehavior::LocalStorage {
             can_upload,
             upload_interval_ticks,
             ..
@@ -354,19 +350,26 @@ fn settle_stash(world: &mut SimWorld, meter: Meter) {
 /// 三种任务物品必须同时达到 5 : 5 : 10 配额才会一起扣除；
 /// 缺少任意一种时本周期整体跳过，其余已达标物品继续留在缓存中积压。
 fn settle_rebuilding_supply(world: &mut SimWorld, meter: Meter) {
-    let cycle_ticks = u64::from(REBUILDING_SUPPLY_CYCLE_SECS) * TICKS_PER_SEC;
+    let Some((cycle_ticks, quotas)) =
+        world
+            .compiled
+            .devices
+            .iter()
+            .find_map(|dev| match &dev.behavior {
+                DeviceBehavior::RebuildingSupplyPort {
+                    cycle_ticks,
+                    quotas,
+                    ..
+                } => Some((*cycle_ticks, *quotas)),
+                _ => None,
+            })
+    else {
+        return;
+    };
     if cycle_ticks == 0 || world.tick % cycle_ticks != cycle_ticks - 1 {
         return;
     }
-    let has_port = world
-        .compiled
-        .devices
-        .iter()
-        .any(|dev| matches!(dev.behavior, DeviceBehavior::RebuildingSupplyPort { .. }));
-    if !has_port {
-        return;
-    }
-    let all_ready = REBUILDING_SUPPLY_QUOTAS.iter().all(|quota| {
+    let all_ready = quotas.iter().all(|quota| {
         world
             .rebuilding_supply
             .get(&quota.item)
@@ -377,7 +380,7 @@ fn settle_rebuilding_supply(world: &mut SimWorld, meter: Meter) {
     if !all_ready {
         return;
     }
-    for &quota in REBUILDING_SUPPLY_QUOTAS {
+    for &quota in quotas {
         if let Some(stored) = world.rebuilding_supply.get_mut(&quota.item) {
             *stored -= u64::from(quota.amount);
             if *stored == 0 {
@@ -457,7 +460,7 @@ mod tests {
 
     use crate::factory::BuildingPlacement;
     use crate::formation::{FormationLayers, FormationState};
-    use crate::{BaseFactory, PathSegment, PowerMode, SimOptions, SimWorld, region_compile};
+    use crate::{BaseFactory, PathSegment, PowerMode, SimOptions, SimWorld, compile_region};
 
     fn forge_at(pos: [u16; 2]) -> BuildingPlacement {
         BuildingPlacement {
@@ -497,7 +500,7 @@ mod tests {
             ..BaseFactory::default()
         };
         let compiled =
-            region_compile(RegionId::Wuling, &[(base, &factory)]).expect("阵列布局应能编译");
+            compile_region(RegionId::Wuling, &[(base, &factory)]).expect("阵列布局应能编译");
         let mut world = SimWorld::new(
             Arc::new(compiled),
             SimOptions {
@@ -555,7 +558,7 @@ mod tests {
             ..BaseFactory::default()
         };
         let compiled =
-            region_compile(RegionId::Wuling, &[(base, &factory)]).expect("重建端口应能编译");
+            compile_region(RegionId::Wuling, &[(base, &factory)]).expect("重建端口应能编译");
         let mut world = SimWorld::new(Arc::new(compiled), SimOptions::default());
         assert_eq!(world.compiled().devices.len(), 2);
         for quota in REBUILDING_SUPPLY_QUOTAS {
@@ -702,7 +705,7 @@ mod tests {
             ..BaseFactory::default()
         };
         let compiled =
-            region_compile(RegionId::Wuling, &[(base, &factory)]).expect("阵列布局应能编译");
+            compile_region(RegionId::Wuling, &[(base, &factory)]).expect("阵列布局应能编译");
         SimWorld::new(
             Arc::new(compiled),
             SimOptions {

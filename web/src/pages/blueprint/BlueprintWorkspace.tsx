@@ -13,12 +13,12 @@ import { useBlueprintViewStore } from '@/store/blueprintViewStore';
 import { Button } from '@/ui/Button';
 import { SidePanel } from '@/ui/SidePanel';
 
-interface BlueprintPageProps {
+interface BlueprintWorkspaceProps {
   /** 加载失败时的原地重试回调。 */
   onRetry?: () => void;
 }
 
-export function BlueprintPage({ onRetry }: BlueprintPageProps) {
+export function BlueprintWorkspace({ onRetry }: BlueprintWorkspaceProps) {
   const loading = useBlueprintStore((s) => s.detailLoading);
   const error = useBlueprintStore((s) => s.detailError);
   const layout = useBlueprintStore((s) => s.layout);

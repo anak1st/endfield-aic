@@ -209,8 +209,8 @@ pub fn validate_against_intended(bp: &Blueprint) -> Option<ValidationReport> {
     let scope = bp.requirements.intended.as_ref()?;
     let region = RegionId::from_slug(&scope.region)?;
     let base = CATALOG.base(region, &scope.zone)?;
-    let factory = bp.to_test_factory().ok()?;
-    aic_sim::factory_validate(base, &factory).ok()
+    let factory = bp.to_factory_with_requirements().ok()?;
+    aic_sim::validate_factory(base, &factory).ok()
 }
 
 /// 按目录下全部 `.json` 文件的名称、字节数与修改时间戳计算稳定版本指纹（FNV-1a 64 位）。

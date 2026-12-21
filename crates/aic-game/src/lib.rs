@@ -39,6 +39,5 @@ pub use session::{
     CellItemFrame, ChannelHaltReason, ChannelProgressFrame, ClientMessage, DepartedItemFrame,
     DeviceEnvironmentFrame, DeviceRunStatus, DeviceRuntimeDetail, DeviceRuntimeState,
     DeviceStatusFrame, FormationFrame, FormationStateFrame, LogisticsChannelRuntimeDetail,
-    ServerMessage, SessionRegionSnapshot, SessionSnapshot, SimFrame, SlotItemFrame,
-    ViewSubscription,
+    ServerMessage, SessionLayout, SessionRegionLayout, SimFrame, SlotItemFrame, ViewSubscription,
 };

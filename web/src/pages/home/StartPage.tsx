@@ -25,7 +25,7 @@ import {
   NewGameDialog,
   type NewGameDraft,
 } from '@/pages/game/NewGameDialog';
-import { StartScreenArtwork } from '@/pages/game/StartScreenArtwork';
+import { StartPageArtwork } from '@/pages/home/StartPageArtwork';
 import {
   BLUEPRINTS_PATH,
   GAME_PATH,
@@ -35,7 +35,7 @@ import {
   SETTINGS_PATH,
 } from '@/app/routes';
 import { useGameStore } from '@/store/gameStore';
-import { useOverlayStore } from '@/store/overlayStore';
+import { useNavOriginStore } from '@/store/navOriginStore';
 import { cn } from '@/ui/cn';
 
 /** 开始界面极简工程网格底纹。 */
@@ -56,9 +56,9 @@ function formatSavedTime(ms: number): string {
   });
 }
 
-export function GameStartScreen() {
+export function StartPage() {
   const navigate = useNavigate();
-  const enterFromHome = useOverlayStore((s) => s.enterFromHome);
+  const enterFromHome = useNavOriginStore((s) => s.enterFromHome);
 
   const saves = useGameStore((s) => s.saves);
   const savesLoading = useGameStore((s) => s.savesLoading);
@@ -433,7 +433,7 @@ export function GameStartScreen() {
           </div>
         </section>
 
-        <StartScreenArtwork />
+        <StartPageArtwork />
       </div>
 
       {newGameOpen && (

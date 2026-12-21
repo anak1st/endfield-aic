@@ -224,7 +224,7 @@ pub(super) fn building_cell_label(
 pub(super) fn single_cell_label(kind: BuildingId, ascii: bool) -> &'static str {
     if ascii {
         return match kind {
-            BuildingId::ProtocolCore | BuildingId::ProtocolCoreSub => "CO",
+            BuildingId::ProtocolCore | BuildingId::ProtocolCoreSub => "PC",
             BuildingId::WarehouseUnloader => "WU",
             BuildingId::WarehouseLoader => "WL",
             BuildingId::WarehouseBusSource => "BS",

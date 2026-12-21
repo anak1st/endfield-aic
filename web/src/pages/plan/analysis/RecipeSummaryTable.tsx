@@ -1,7 +1,8 @@
 import { GitFork, Undo2 } from 'lucide-react';
 import { itemIconUrl } from '@/domain/view/catalogDisplay';
 import { BUILDING_MAP, ITEM_MAP } from '@/domain/catalog/data';
-import type { PlanItemMatter, RecipeSummary } from '@/domain/model/plan';
+import type { ItemMatter } from '@/domain/model/catalog';
+import type { RecipeSummary } from '@/domain/model/plan';
 import { openEntity, openItemChain } from '@/store/entityNavStore';
 import { Badge } from '@/ui/Badge';
 import { BuildingIcon } from '@/ui/BuildingIcon';
@@ -26,7 +27,7 @@ import {
 export interface ExternalSupplyRow {
   itemId: string;
   ratePerMin: number;
-  matter: PlanItemMatter;
+  matter: ItemMatter;
 }
 
 /** 配方汇总表：按工艺产出、设备台数与供给方式展示当前方案。 */
@@ -268,7 +269,7 @@ export function RecipeSummaryTable({
                       <>
                         <span>{formatQuantity(rs.workload.exact_cells)}</span>
                         <span className="text-3xs text-muted-foreground">
-                          格 / {rs.workload.full_belts}带
+                          格 / {rs.workload.discrete_belts}带
                         </span>
                       </>
                     )}
@@ -283,7 +284,7 @@ export function RecipeSummaryTable({
                     actual={
                       rs.workload.kind === 'equipment'
                         ? rs.workload.actual_machines
-                        : rs.workload.full_belts * 5
+                        : rs.workload.discrete_belts * 5
                     }
                   />
                 </td>

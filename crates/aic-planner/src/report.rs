@@ -7,7 +7,7 @@ use aic_data::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::environment::{EnvironmentAllocation, FormationAllocation};
+use crate::auxiliary::{EnvironmentAllocation, FormationAllocation};
 use crate::error::PlanError;
 pub use crate::formation::{FormationItemLane, FormationLaneSummary};
 use crate::graph::{DependencyGraph, TreeNode};
@@ -192,8 +192,8 @@ pub struct PlanResult {
     /// 未被内部消纳的净副产物盈余清单。
     pub byproducts: Vec<ByproductSurplus>,
     /// 气体环境发射设备汇总。
-    pub environment: Vec<EnvironmentAllocation>,
-    /// 阵列相位来源设备汇总。
+    pub environment_allocations: Vec<EnvironmentAllocation>,
+    /// 阵列来源设备汇总。
     pub formation_allocations: Vec<FormationAllocation>,
     /// 电网耗电汇总。
     pub power: PowerSummary,
@@ -350,7 +350,7 @@ pub(crate) fn build_report(
             logistics_lines: throughput / line_cap,
         });
     }
-    // 按角色分组（最终产物 → 中间产物 → 源头资源 → 副产盈余），同组保持 ItemId 任务引入顺序。
+    // 按角色分组（最终产物 → 定向配额 → 中间产物 → 源头资源 → 副产盈余），同组保持 ItemId 任务引入顺序。
     items.sort_by_key(|entry| (entry.role, entry.item));
 
     // 2. 阵列用量由附加机制核算时统一得出；这里只汇总真实建造设备清单。
@@ -572,7 +572,7 @@ pub(crate) fn build_report(
         formation_lanes,
         resources,
         byproducts,
-        environment: solved.auxiliary.environment_allocations.clone(),
+        environment_allocations: solved.auxiliary.environment_allocations.clone(),
         formation_allocations: solved.auxiliary.formation_allocations.clone(),
         power,
         warnings,

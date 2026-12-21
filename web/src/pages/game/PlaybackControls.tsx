@@ -13,14 +13,14 @@ import { cn } from '@/ui/cn';
 
 const SPEED_OPTIONS: readonly (1 | 2 | 4)[] = [1, 2, 4];
 
-interface GamePlaybackControlsProps {
+interface PlaybackControlsProps {
   /** 传入时可覆盖外层阴影等样式。 */
   className?: string;
 }
 
-export function GamePlaybackControls({
+export function PlaybackControls({
   className,
-}: GamePlaybackControlsProps = {}) {
+}: PlaybackControlsProps = {}) {
   const paused = useGameStore((s) => s.paused);
   const speed = useGameStore((s) => s.speed);
   const setPlayback = useGameStore((s) => s.setPlayback);

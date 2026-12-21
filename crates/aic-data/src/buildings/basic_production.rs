@@ -73,7 +73,7 @@ const PORTS_5X5_PLANTING: &[PortDef] = &[
 const PORTS_3X3_PIPE_IN_WEST: &[PortDef] = &[pipe_in(0, 1, Direction::West)];
 
 /// 官方分类：基础生产（严格按四号谷地低→高、再武陵的任务节点引入顺序排列）。
-pub const BASIC_PRODUCTION_BUILDINGS: &[BuildingDef] = &[
+pub const BUILDINGS: &[BuildingDef] = &[
     BuildingDef {
         id: BuildingId::RefiningUnit,
         name: "精炼炉",

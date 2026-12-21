@@ -3,7 +3,7 @@
 //! 纯读模型，不修改物理仿真状态，统一承接三项观测职责：
 //! 1. `StableState<T>` 全局状态去抖（设备运行状态、环境满足标记、阵列阶数、电网状态）；
 //! 2. 当前/准备/最近配方缓存与精确停滞原因诊断（涵盖设备与 5×5 阵列虚拟设备）；
-//! 3. `RateWindow`（20 拍环形窗 + `Median-3`）实时速率统计（激活消耗与物流节点吞吐）。
+//! 3. `RateWindow`（20 拍环形窗 + `Median-3`）实时速率统计（激活消耗速率）。
 
 pub mod channels;
 pub mod rate;
@@ -32,7 +32,7 @@ struct DeviceTelemetry {
     activated: StableState<bool>,
     /// 各关联环境的满足标记（按 `EnvironmentKind` 稳定排序）。
     environments: BTreeMap<EnvironmentKind, StableState<bool>>,
-    /// 永久/有界永久配方通道与停滞诊断。
+    /// 近期配方通道缓存（10 分钟闲置淘汰）与停滞诊断。
     channels: DeviceChannelMemory,
     /// 激活口实时消耗速率窗口（无激活槽位为 `None`）。
     activation_rate: Option<RateWindow>,
@@ -292,7 +292,7 @@ pub fn raw_device_status(
         }
         DeviceBehavior::ProtocolCore
         | DeviceBehavior::WarehouseLoader
-        | DeviceBehavior::ProtocolStash { .. }
+        | DeviceBehavior::LocalStorage { .. }
         | DeviceBehavior::ConduitInlet { .. }
         | DeviceBehavior::ConduitOutlet { .. } => DeviceRunStatus::Working,
     }
@@ -336,7 +336,7 @@ mod tests {
     use aic_data::{BuildingId, CATALOG, Direction, FormationPolarity, ItemId, RecipeId, RegionId};
     use aic_sim::{
         BaseFactory, BuildingPlacement, PathSegment, PowerMode, SimOptions, SimWorld,
-        region_compile,
+        compile_region,
     };
 
     use super::*;
@@ -372,7 +372,7 @@ mod tests {
             buildings: vec![refining],
             ..BaseFactory::default()
         };
-        let compiled = region_compile(RegionId::ValleyIv, &[(base, &factory)]).unwrap();
+        let compiled = compile_region(RegionId::ValleyIv, &[(base, &factory)]).unwrap();
         let mut world = SimWorld::new(
             Arc::new(compiled),
             SimOptions {
@@ -451,7 +451,7 @@ mod tests {
             buildings: vec![place(BuildingId::RebuildingSupplyPort, [4, 2])],
             ..BaseFactory::default()
         };
-        let compiled = region_compile(RegionId::Wuling, &[(base, &factory)]).unwrap();
+        let compiled = compile_region(RegionId::Wuling, &[(base, &factory)]).unwrap();
         let empty_world = SimWorld::new(
             Arc::new(compiled),
             SimOptions {
@@ -520,7 +520,7 @@ mod tests {
             }],
             ..BaseFactory::default()
         };
-        let compiled = region_compile(RegionId::Wuling, &[(base, &factory)]).unwrap();
+        let compiled = compile_region(RegionId::Wuling, &[(base, &factory)]).unwrap();
         let world = SimWorld::new(
             Arc::new(compiled),
             SimOptions {
@@ -603,7 +603,7 @@ mod tests {
             buildings: vec![reactor],
             ..BaseFactory::default()
         };
-        let compiled = region_compile(RegionId::Wuling, &[(base, &factory)]).unwrap();
+        let compiled = compile_region(RegionId::Wuling, &[(base, &factory)]).unwrap();
         let mut world = SimWorld::new(
             Arc::new(compiled),
             SimOptions {

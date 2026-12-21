@@ -12,39 +12,17 @@ use serde::{Deserialize, Serialize};
 
 use crate::world::{SlotLimit, TICKS_PER_SEC};
 
-/// 物流通道类型（决定单格移动周期与所属网格层）。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ChannelKind {
-    /// 传送带通道：单格移动周期 4 tick（2.0s，即 30/min）。
-    Belt,
-    /// 管道通道：单格移动周期 1 tick（0.5s，即 120/min）。
-    Pipe,
-}
-
-impl ChannelKind {
-    /// 返回 2Hz 仿真步长下的单格移动周期（tick 数）。
-    pub fn period_ticks(self) -> u8 {
-        let ticks_per_minute = 60.0 * TICKS_PER_SEC as f64;
-        let capacity = match self {
-            Self::Belt => aic_data::BELT_CAPACITY_PER_MIN,
-            Self::Pipe => aic_data::PIPE_CAPACITY_PER_MIN,
-        };
-        let period = ticks_per_minute / capacity;
-        debug_assert!(
-            (period - period.round()).abs() < 1e-9,
-            "物流通道满载能力必须整除每分钟拍数"
-        );
-        period.round().max(1.0) as u8
-    }
-
-    /// 由建筑物理端口通道类型转换为物流通道类型。
-    pub const fn from_port_kind(kind: PortKind) -> Self {
-        match kind {
-            PortKind::Belt => Self::Belt,
-            PortKind::Pipe => Self::Pipe,
-        }
-    }
+/// 返回 2Hz 仿真步长下指定物流通道的单格移动周期（tick 数）。
+///
+/// 传送带为 4 tick（2.0s，即 30/min），管道为 1 tick（0.5s，即 120/min）。
+pub fn port_period_ticks(kind: PortKind) -> u8 {
+    let ticks_per_minute = 60.0 * TICKS_PER_SEC as f64;
+    let period = ticks_per_minute / kind.capacity_per_min();
+    debug_assert!(
+        (period - period.round()).abs() < 1e-9,
+        "物流通道满载能力必须整除每分钟拍数"
+    );
+    period.round().max(1.0) as u8
 }
 
 /// 拓扑有向边端点：物流节点或设备物理端口。
@@ -99,7 +77,7 @@ pub struct CompiledNode {
     /// 所属基地索引。
     pub base_idx: usize,
     /// 所属物流通道类型（传送带或管道）。
-    pub channel: ChannelKind,
+    pub channel: PortKind,
     /// 物流节点功能类别。
     pub kind: LogisticsNodeKind,
     /// 该节点所属的 1×1 物流功能件建筑原型；连续路径段为 `None`。
@@ -210,8 +188,8 @@ pub enum DeviceBehavior {
     },
     /// 仓库存货口（将输入的固态物品直接写入地区共享总仓）。
     WarehouseLoader,
-    /// 协议储存箱与储液/储气罐（本地多槽缓存；无线模式下按周期上传滞留积压件，按物态过滤入库）。
-    ProtocolStash {
+    /// 本地独立缓存设备（协议储存箱支持按周期无线上传至总仓；储液/储气罐仅本地缓存）。
+    LocalStorage {
         /// 允许存放的物品物态（储存箱为固态，储液罐为液态，储气罐为气态）。
         accepted_matter: ItemMatter,
         /// 是否允许按周期无线上传至总仓（需通电、未手动关闭且未启用仓储模式）。

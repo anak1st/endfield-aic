@@ -119,7 +119,7 @@ fn wuling_equiranite_self_return_and_bipolar_forge() {
         .expect("应默认使用 2阶阵列·衡");
     assert_close(array.workload.exact(), 6.25, "2阶阵列·衡格数");
     assert_eq!(
-        array.workload.full_belts(),
+        array.workload.discrete_belts(),
         Some(2),
         "6.25 格应按整带向上取整为 2 条"
     );
@@ -1051,8 +1051,8 @@ fn byproduct_target_and_recycler_share_single_ledger_conservation() {
         "浊型辉铜气净产出必须等于 30/min 目标",
     );
     assert!(
-        !res.warnings.iter().any(|w| w.message.contains("无法满足")),
-        "副产守恒求解后不应存在未满足缺口告警：{:?}",
+        !res.warnings.iter().any(|w| w.message.contains("供给缺口")),
+        "副产守恒求解后不应存在供给缺口告警：{:?}",
         res.warnings
     );
 }

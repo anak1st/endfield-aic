@@ -64,7 +64,7 @@ const RANGES_FORGE_BIPOLAR: &[BuildingRange] = &[
 ];
 
 /// 官方分类：功能设备（含环境散布、明晦炉与阵列占位定义）
-pub const FUNCTIONAL_BUILDINGS: &[BuildingDef] = &[
+pub const BUILDINGS: &[BuildingDef] = &[
     BuildingDef {
         id: BuildingId::GasDispersingUnit,
         name: "气体散布机",

@@ -9,7 +9,7 @@ import {
   sampleSimElapsedTicks,
   simFrameBuffer,
   writeSimFrameBuffer,
-} from '@/store/simBuffer';
+} from '@/engine/simBuffer';
 import {
   buildItemCellTrack,
   channelMovePeriodTicks,
@@ -241,7 +241,7 @@ describe('实时帧缓冲的视觉拍时钟', () => {
         tick: 10,
         zone: 'hub',
         departed_items: [
-          { channel: 'belt', x: 5, y: 6, item_id: 'originium_ore' },
+          { channel: 'belt', x: 5, y: 6, item: 'originium_ore' },
         ],
       }),
       1000,

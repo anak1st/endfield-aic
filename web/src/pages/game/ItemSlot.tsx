@@ -6,12 +6,12 @@ import { itemIconUrl } from '@/domain/view/catalogDisplay';
 import { ITEM_MAP } from '@/domain/catalog/data';
 import { openEntity } from '@/store/entityNavStore';
 
-interface GameItemSlotProps {
+interface ItemSlotProps {
   itemId: string;
   count: number;
 }
 
-export function GameItemSlot({ itemId, count }: GameItemSlotProps) {
+export function ItemSlot({ itemId, count }: ItemSlotProps) {
   const name = ITEM_MAP.get(itemId)?.name ?? itemId;
   return (
     <button
@@ -35,7 +35,7 @@ export function GameItemSlot({ itemId, count }: GameItemSlotProps) {
 }
 
 /** 空缓存槽：与物品槽同尺寸的虚线方格。 */
-export function GameEmptySlot() {
+export function EmptySlot() {
   return (
     <span
       aria-hidden="true"

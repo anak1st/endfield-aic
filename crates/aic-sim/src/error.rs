@@ -29,13 +29,13 @@ pub enum SimError {
     },
 
     /// 存档格式版本不受当前引擎支持。
-    #[error("存档文件 {path} 的格式版本 {found} 不受支持（当前仅支持版本 1..={supported}）")]
+    #[error("存档文件 {path} 的格式版本 {found} 不受支持（当前仅支持版本 {supported}）")]
     UnsupportedSaveVersion {
         /// 发生错误的文件路径。
         path: PathBuf,
         /// 文件中声明的格式版本号。
         found: u32,
-        /// 当前引擎支持的最高版本号。
+        /// 当前引擎支持的格式版本号。
         supported: u32,
     },
 

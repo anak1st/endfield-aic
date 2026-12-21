@@ -10,7 +10,7 @@ fn path_prototypes_are_rejected_as_building_placements() {
             buildings: vec![place(kind, [6, 6])],
             ..BaseFactory::default()
         };
-        let report = factory_validate(
+        let report = validate_factory(
             CATALOG.base(RegionId::Wuling, "yinglongguan").unwrap(),
             &factory,
         )
@@ -24,7 +24,7 @@ fn path_prototypes_are_rejected_as_building_placements() {
             report.issues
         );
         assert!(
-            aic_sim::region_compile(
+            aic_sim::compile_region(
                 RegionId::Wuling,
                 &[(
                     CATALOG.base(RegionId::Wuling, "yinglongguan").unwrap(),
@@ -43,7 +43,7 @@ fn adjacent_path_segments_are_canonicalized_as_one_topological_node() {
     use std::sync::Arc;
 
     use aic_sim::compiler::LogisticsNodeKind;
-    use aic_sim::{PowerMode, SimWorld, region_compile};
+    use aic_sim::{PowerMode, SimWorld, compile_region};
 
     let base = CATALOG.base(RegionId::Wuling, "city").unwrap();
     let mut unloader = place(BuildingId::WarehouseUnloader, [1, 5]);
@@ -75,7 +75,7 @@ fn adjacent_path_segments_are_canonicalized_as_one_topological_node() {
         ..BaseFactory::default()
     };
     for factory in [&merged_factory, &split_factory] {
-        let report = factory_validate(base, factory).expect("校验应成功返回");
+        let report = validate_factory(base, factory).expect("校验应成功返回");
         assert!(
             report.is_valid(),
             "相邻路径段应被静态校验接受：{:?}",
@@ -84,9 +84,9 @@ fn adjacent_path_segments_are_canonicalized_as_one_topological_node() {
     }
 
     let merged_compiled =
-        region_compile(RegionId::Wuling, &[(base, &merged_factory)]).expect("单段路径应可编译");
+        compile_region(RegionId::Wuling, &[(base, &merged_factory)]).expect("单段路径应可编译");
     let split_compiled =
-        region_compile(RegionId::Wuling, &[(base, &split_factory)]).expect("相邻两段应可编译");
+        compile_region(RegionId::Wuling, &[(base, &split_factory)]).expect("相邻两段应可编译");
     let split_nodes: Vec<_> = split_compiled
         .nodes
         .iter()

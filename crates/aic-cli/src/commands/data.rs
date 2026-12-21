@@ -1,4 +1,4 @@
-//! `aic data` 子命令薄调度入口。
+//! `aic-cli data` 子命令薄调度入口。
 
 use std::fs;
 use std::path::Path;
@@ -27,7 +27,7 @@ struct TransportConstants {
     pipe_capacity_per_min: f64,
 }
 
-/// 执行 `aic data` 子命令。
+/// 执行 `aic-cli data` 子命令。
 pub fn run(action: DataAction) -> Result<()> {
     match action {
         DataAction::Items { query } => print!("{}", data_tables::render_items(query.as_deref())),
@@ -41,11 +41,6 @@ pub fn run(action: DataAction) -> Result<()> {
         DataAction::Export { out, check } => export_catalog(&out, check)?,
     }
     Ok(())
-}
-
-/// 将一类定义序列化为稳定格式的 JSON 文本。
-fn render_section<T: Serialize>(values: &[T]) -> Result<String> {
-    render_value(values)
 }
 
 /// 将任意可序列化值转为带末尾换行的稳定格式 JSON 文本。
@@ -64,23 +59,23 @@ fn render_catalog_files() -> Result<Vec<CatalogFile>> {
     Ok(vec![
         CatalogFile {
             name: "items.json",
-            body: render_section(&items)?,
+            body: render_value(&items)?,
         },
         CatalogFile {
             name: "buildings.json",
-            body: render_section(&buildings)?,
+            body: render_value(&buildings)?,
         },
         CatalogFile {
             name: "recipes.json",
-            body: render_section(&recipes)?,
+            body: render_value(&recipes)?,
         },
         CatalogFile {
             name: "priorities.json",
-            body: render_section(CATALOG.priorities())?,
+            body: render_value(CATALOG.priorities())?,
         },
         CatalogFile {
             name: "regions.json",
-            body: render_section(CATALOG.regions())?,
+            body: render_value(CATALOG.regions())?,
         },
         CatalogFile {
             name: "transport.json",

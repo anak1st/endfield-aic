@@ -27,12 +27,12 @@ pub use schema::{
 
 /// 全量建筑分组表：先按游戏内官方分类顺序，末尾单列独立的重建供应端口。
 pub const BUILDING_GROUPS: &[&[BuildingDef]] = &[
-    logistics::LOGISTICS_BUILDINGS,
-    resource_extraction::RESOURCE_EXTRACTION_BUILDINGS,
-    warehouse::WAREHOUSE_BUILDINGS,
-    basic_production::BASIC_PRODUCTION_BUILDINGS,
-    advanced_manufacturing::ADVANCED_MANUFACTURING_BUILDINGS,
-    power::POWER_BUILDINGS,
-    functional::FUNCTIONAL_BUILDINGS,
-    rebuilding_supply::REBUILDING_SUPPLY_BUILDINGS,
+    logistics::BUILDINGS,
+    resource_extraction::BUILDINGS,
+    warehouse::BUILDINGS,
+    basic_production::BUILDINGS,
+    advanced_manufacturing::BUILDINGS,
+    power::BUILDINGS,
+    functional::BUILDINGS,
+    rebuilding_supply::BUILDINGS,
 ];

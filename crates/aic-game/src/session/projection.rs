@@ -55,12 +55,12 @@ pub fn project_sim_frame(
             }
             for (offset, &[x, y]) in node.cell_positions.iter().enumerate() {
                 let slot = world.cells()[node.cell_offset + offset];
-                if let Some(item_id) = slot.item {
+                if let Some(item) = slot.item {
                     cell_items.push(CellItemFrame {
                         channel: node.channel,
                         x,
                         y,
-                        item_id,
+                        item,
                         cooldown: slot.cooldown,
                     });
                 }
@@ -75,7 +75,7 @@ pub fn project_sim_frame(
                 channel: dep.channel,
                 x: dep.x,
                 y: dep.y,
-                item_id: dep.item_id,
+                item: dep.item,
             });
         }
 
@@ -90,21 +90,21 @@ pub fn project_sim_frame(
             });
         }
 
-        for (zone_idx, zone) in world.compiled().formations.iter().enumerate() {
-            if zone.base_idx != base_idx {
+        for (formation_idx, formation_zone) in world.compiled().formations.iter().enumerate() {
+            if formation_zone.base_idx != base_idx {
                 continue;
             }
-            let Some(theoretical) = theoretical_layers(zone).formation_state() else {
+            let Some(theoretical) = theoretical_layers(formation_zone).formation_state() else {
                 continue;
             };
             formations.push(FormationFrame {
-                rect: zone.rect,
+                rect: formation_zone.rect,
                 theoretical: formation_state_frame(theoretical),
                 actual: telemetry
-                    .formation_actual(zone_idx)
+                    .formation_actual(formation_idx)
                     .map(formation_state_frame),
-                belt_cell_count: zone.belt_cells.len().min(u16::MAX as usize) as u16,
-                channels: telemetry.formation_channels(world, zone_idx),
+                belt_cell_count: formation_zone.belt_cells.len().min(u16::MAX as usize) as u16,
+                channels: telemetry.formation_channels(world, formation_idx),
             });
         }
         formations
@@ -275,7 +275,7 @@ mod tests {
     use aic_data::{BuildingId, CATALOG, Direction, ItemId, RegionId};
     use aic_sim::compiler::LogisticsNodeKind;
     use aic_sim::factory::{BaseFactory, BuildingPlacement, PathSegment};
-    use aic_sim::{SimOptions, SimWorld, region_compile};
+    use aic_sim::{SimOptions, SimWorld, compile_region};
 
     use super::*;
     use crate::session::telemetry::SessionTelemetry;
@@ -370,7 +370,7 @@ mod tests {
             ..BaseFactory::default()
         };
         let compiled =
-            region_compile(RegionId::Wuling, &[(base, &factory)]).expect("8 类物流功能件应可编译");
+            compile_region(RegionId::Wuling, &[(base, &factory)]).expect("8 类物流功能件应可编译");
         let world = SimWorld::new(Arc::new(compiled), test_options());
         let telemetry = SessionTelemetry::new(&world);
 
@@ -456,7 +456,7 @@ mod tests {
             initial_warehouse: BTreeMap::from([(ItemId::OriginiumOre, 100)]),
             ..BaseFactory::default()
         };
-        let compiled = region_compile(RegionId::Wuling, &[(base, &factory)])
+        let compiled = compile_region(RegionId::Wuling, &[(base, &factory)])
             .expect("带分流器与限流准入口的基地应可编译");
         let mut world = SimWorld::new(Arc::new(compiled), test_options());
         let mut telemetry = SessionTelemetry::new(&world);

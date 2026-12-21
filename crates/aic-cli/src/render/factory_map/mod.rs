@@ -203,7 +203,7 @@ fn render_single_view(grid: &BaseGrid, report: &ValidationReport, opts: PreviewO
 mod tests {
     use super::*;
     use aic_data::{BuildingId, BuildingMode, Direction, RegionId};
-    use aic_sim::factory::{BaseFactory, BuildingPlacement, PathSegment, factory_inspect};
+    use aic_sim::factory::{BaseFactory, BuildingPlacement, PathSegment, inspect_factory};
 
     fn make_placement(
         kind: BuildingId,
@@ -246,7 +246,7 @@ mod tests {
             ..BaseFactory::default()
         };
 
-        let (grid, report) = factory_inspect(base, &factory).unwrap();
+        let (grid, report) = inspect_factory(base, &factory).unwrap();
 
         let color_out = render_base_preview(
             &grid,

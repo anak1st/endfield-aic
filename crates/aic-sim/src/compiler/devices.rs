@@ -147,7 +147,7 @@ fn compile_device_behavior(
             slot_count,
             slot_cap,
             upload_interval_secs,
-        }) => DeviceBehavior::ProtocolStash {
+        }) => DeviceBehavior::LocalStorage {
             accepted_matter: stash_accepted_matter(def).unwrap_or(ItemMatter::Solid),
             can_upload: in_power_range && !b.disabled && !b.storage_mode,
             slot_count: usize::from(slot_count),
@@ -156,7 +156,7 @@ fn compile_device_behavior(
         },
         BuildingRole::Warehouse(WarehouseRole::Tank { capacity }) => {
             let accepted_matter = stash_accepted_matter(def).unwrap_or(ItemMatter::Solid);
-            DeviceBehavior::ProtocolStash {
+            DeviceBehavior::LocalStorage {
                 accepted_matter,
                 can_upload: false,
                 slot_count: 1,

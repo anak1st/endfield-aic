@@ -59,7 +59,7 @@ impl IssueSink {
 /// 3. 逐条校验地面传送带与高架管道路径的越界、高度区间碰撞及首尾端口对接（支持连续路径段首尾互认）；
 /// 4. 校验阵列区之间必须完全重合或完全分离，且阵列区内不得有非传送带地面占用（悬空管道不影响阵列）；
 /// 5. 校验暗管配对端点、地区管道许可、管道物流上限及仓库存取线约束。
-pub fn factory_validate(
+pub fn validate_factory(
     base: &BaseAreaDef,
     factory: &BaseFactory,
 ) -> Result<ValidationReport, SimError> {
@@ -811,7 +811,7 @@ fn validate_buildable_bus(factory: &BaseFactory, issues: &mut IssueSink) {
         }
     }
 
-    // 从全部源桩出发做四邻域 BFS，收集已连通的存取线网格集合。
+    // 从全部源桩出发做四邻域 DFS，收集已连通的存取线网格集合。
     let mut connected: HashSet<(u16, u16)> = source_cells.clone();
     let mut stack: Vec<(u16, u16)> = source_cells.into_iter().collect();
     while let Some((cx, cy)) = stack.pop() {

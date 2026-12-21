@@ -1,5 +1,5 @@
 /**
- * 游戏主舞台（`/`）：
+ * 游戏主舞台（`/game`）：
  *
  * - 只承载已加载存档的实时基地舞台；未同步到会话时显示占位并回到独立首页；
  * - 单击画布任意对象（建筑 / 传送带段 / 高架管道段）展开右侧悬浮信息侧栏；
@@ -13,14 +13,14 @@ import type { ResolvedBaseLayout } from '@/domain/layout/geometry';
 import type { HoverInfo, SelectionRef } from '@/domain/model/catalog';
 import { TopDownViewport } from '@/engine/TopDownViewport';
 import { SelectionPickerDialog } from '@/features/canvas/SelectionPickerDialog';
-import { GameBottomHud } from '@/pages/game/GameBottomHud';
-import { GameDeviceSidebar } from '@/pages/game/GameDeviceSidebar';
-import { GameTopHud } from '@/pages/game/GameTopHud';
+import { BottomHud } from '@/pages/game/BottomHud';
+import { DeviceSidebar } from '@/pages/game/DeviceSidebar';
+import { TopHud } from '@/pages/game/TopHud';
 import { ProductionReportDialog } from '@/pages/game/ProductionReportDialog';
 import { WarehouseDialog } from '@/pages/game/WarehouseDialog';
 import { BLUEPRINTS_PATH, HOME_PATH } from '@/app/routes';
 import { useGameStore } from '@/store/gameStore';
-import { useOverlayStore } from '@/store/overlayStore';
+import { useNavOriginStore } from '@/store/navOriginStore';
 import { cn } from '@/ui/cn';
 import { Z_LAYER } from '@/ui/layers';
 
@@ -40,7 +40,7 @@ function selectionExists(
 
 export function GamePage() {
   const navigate = useNavigate();
-  const enterFromGame = useOverlayStore((s) => s.enterFromGame);
+  const enterFromGame = useNavOriginStore((s) => s.enterFromGame);
 
   const session = useGameStore((s) => s.session);
   const sessionReady = useGameStore((s) => s.sessionReady);
@@ -135,8 +135,8 @@ export function GamePage() {
                 onSelectCandidates={setPicker}
                 onHover={setHover}
               />
-              <GameTopHud sidebarOpen={sidebarOpen} />
-              <GameBottomHud
+              <TopHud sidebarOpen={sidebarOpen} />
+              <BottomHud
                 hover={hover}
                 sidebarOpen={sidebarOpen}
                 traceEnabled={traceEnabled}
@@ -210,7 +210,7 @@ export function GamePage() {
               </div>
 
               {sidebarOpen && selectedRef && layout && (
-                <GameDeviceSidebar
+                <DeviceSidebar
                   key={`game-device:${selectedRef.type}:${selectedRef.index}`}
                   selection={selectedRef}
                   layout={layout}

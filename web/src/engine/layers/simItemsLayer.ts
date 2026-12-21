@@ -34,7 +34,7 @@ import {
   itemExcludedCells,
 } from '@/domain/view/itemDisplay';
 import { CANVAS_PALETTE } from '@/domain/view/palette';
-import { sampleSimElapsedTicks, simFrameBuffer } from '@/store/simBuffer';
+import { sampleSimElapsedTicks, simFrameBuffer } from '@/engine/simBuffer';
 import {
   buildItemCellTrack,
   channelMovePeriodTicks,
@@ -381,7 +381,7 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
       const periodTicks = channelMovePeriodTicks(channel);
       if (!flow) {
         items.push({
-          itemId: cellItem.item_id,
+          itemId: cellItem.item,
           channel,
           alpha,
           cooldown: 0,
@@ -426,7 +426,7 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
             radius,
           );
       items.push({
-        itemId: cellItem.item_id,
+        itemId: cellItem.item,
         channel,
         alpha,
         cooldown: cellItem.cooldown,
@@ -514,7 +514,7 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
         radius,
       );
       departingItems.push({
-        itemId: dep.item_id,
+        itemId: dep.item,
         channel: dep.channel,
         alpha,
         track,

@@ -41,7 +41,7 @@ import {
 } from '@/app/routes';
 import { useBlueprintStore } from '@/store/blueprintStore';
 import { useGameStore } from '@/store/gameStore';
-import { useOverlayStore } from '@/store/overlayStore';
+import { useNavOriginStore } from '@/store/navOriginStore';
 import { PageHeader } from '@/ui/PageHeader';
 import { Button } from '@/ui/Button';
 import { cn } from '@/ui/cn';
@@ -60,7 +60,7 @@ function tileDelay(ms: number): CSSProperties {
 }
 
 export function MainMenuPage() {
-  const enterFromMenu = useOverlayStore((s) => s.enterFromMenu);
+  const enterFromMenu = useNavOriginStore((s) => s.enterFromMenu);
 
   const session = useGameStore((s) => s.session);
   const sessionReady = useGameStore((s) => s.sessionReady);

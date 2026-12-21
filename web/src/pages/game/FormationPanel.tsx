@@ -7,7 +7,7 @@ import { formationBuildingId } from '@/domain/production/formations';
 import type { ResolvedFormation } from '@/domain/layout/geometry';
 import { CATEGORY_STYLES } from '@/domain/view/palette';
 import { formationKindLabel, recipesForBuilding } from '@/domain/production/recipes';
-import { simFrameBuffer } from '@/store/simBuffer';
+import { simFrameBuffer } from '@/engine/simBuffer';
 import { RecipeList } from '@/features/recipe/RecipeList';
 import { openEntity } from '@/store/entityNavStore';
 import { useGameStore } from '@/store/gameStore';
@@ -15,18 +15,18 @@ import { Badge } from '@/ui/Badge';
 import { KVGrid, type KVEntry } from '@/ui/KVGrid';
 import { ScrollArea } from '@/ui/ScrollArea';
 import { Section } from '@/ui/Section';
-import { ChannelProgressRow } from './GameDeviceRuntimePanel';
+import { ChannelProgressRow } from './DeviceRuntimePanel';
 
-interface GameFormationPanelProps {
+interface FormationPanelProps {
   formation: ResolvedFormation;
   mode: 'run' | 'detail';
 }
 
 /** 阵列虚拟设备的运行 / 静态详情。 */
-export function GameFormationPanel({
+export function FormationPanel({
   formation,
   mode,
-}: GameFormationPanelProps) {
+}: FormationPanelProps) {
   useGameStore((state) => state.tick);
   const frame = simFrameBuffer.formations.find(
     (item) =>

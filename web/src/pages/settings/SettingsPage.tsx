@@ -12,7 +12,7 @@ import { usePageBack } from '@/app/usePageBack';
 import { useBlueprintStore } from '@/store/blueprintStore';
 import {
   RENDER_FPS_OPTIONS,
-  useDisplayPrefs,
+  useDisplayPrefsStore,
 } from '@/store/displayPrefsStore';
 import { Badge } from '@/ui/Badge';
 import { Button } from '@/ui/Button';
@@ -35,10 +35,10 @@ export function SettingsPage() {
   const { backLabel, onBack } = usePageBack();
   const loadBlueprints = useBlueprintStore((s) => s.loadBlueprints);
   const loading = useBlueprintStore((s) => s.listLoading);
-  const renderFps = useDisplayPrefs((s) => s.renderFps);
-  const setRenderFps = useDisplayPrefs((s) => s.setRenderFps);
-  const renderFpsSaving = useDisplayPrefs((s) => s.saving);
-  const renderFpsError = useDisplayPrefs((s) => s.error);
+  const renderFps = useDisplayPrefsStore((s) => s.renderFps);
+  const setRenderFps = useDisplayPrefsStore((s) => s.setRenderFps);
+  const renderFpsSaving = useDisplayPrefsStore((s) => s.saving);
+  const renderFpsError = useDisplayPrefsStore((s) => s.error);
 
   const [reloadState, setReloadState] = useState<
     { status: 'idle' } | { status: 'ok'; at: string } | { status: 'err' }

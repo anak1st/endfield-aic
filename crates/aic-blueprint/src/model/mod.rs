@@ -9,12 +9,12 @@ mod validate;
 
 use std::collections::BTreeMap;
 
-use aic_data::{BuildingId, ItemId};
+use aic_data::{BuildingId, BuildingRole, CATALOG, ItemId, WarehouseRole};
 use aic_sim::factory::{BuildingPlacement, PathSegment};
 use serde::{Deserialize, Serialize};
 
 /// 蓝图在 2D 网格上的轴对齐最小包围盒。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct BlueprintBounds {
     /// 包围盒左上角 X 坐标。
     pub min_x: u16,
@@ -180,8 +180,11 @@ pub struct CoreRequirement {
 }
 
 /// 判断建筑是否属于不可由蓝图新建的基地协议核心。
-pub const fn is_protocol_core(kind: BuildingId) -> bool {
-    matches!(kind, BuildingId::ProtocolCore | BuildingId::ProtocolCoreSub)
+pub fn is_protocol_core(kind: BuildingId) -> bool {
+    matches!(
+        CATALOG.building(kind).role,
+        BuildingRole::Warehouse(WarehouseRole::Core)
+    )
 }
 
 /// 蓝图声明的适用地区与基地。

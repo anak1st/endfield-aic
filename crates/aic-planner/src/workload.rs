@@ -43,7 +43,7 @@ pub enum RecipeWorkload {
         /// 理论直穿格数。
         exact_cells: f64,
         /// 按每条完整传送带占用五格向上取整后的整带条数。
-        full_belts: u32,
+        discrete_belts: u32,
     },
 }
 
@@ -53,7 +53,7 @@ impl RecipeWorkload {
         if recipe.kind.is_formation() {
             Ok(Self::Array {
                 exact_cells: units,
-                full_belts: checked_ceil(
+                discrete_belts: checked_ceil(
                     units / f64::from(FORMATION_CELLS_PER_BELT),
                     &format!("阵列配方「{}」整带数", recipe.name),
                 )?,
@@ -85,9 +85,9 @@ impl RecipeWorkload {
     }
 
     /// 阵列按完整传送带凑整后的条数；实体设备返回 `None`。
-    pub fn full_belts(&self) -> Option<u32> {
+    pub fn discrete_belts(&self) -> Option<u32> {
         match self {
-            Self::Array { full_belts, .. } => Some(*full_belts),
+            Self::Array { discrete_belts, .. } => Some(*discrete_belts),
             Self::Equipment { .. } => None,
         }
     }
@@ -105,12 +105,18 @@ mod tests {
         let one_cell = RecipeWorkload::from_recipe(recipe, 1.0).expect("1 格阵列应可换算");
         assert!(matches!(
             one_cell,
-            RecipeWorkload::Array { full_belts: 1, .. }
+            RecipeWorkload::Array {
+                discrete_belts: 1,
+                ..
+            }
         ));
         let one_zone = RecipeWorkload::from_recipe(recipe, 25.0).expect("25 格阵列应可换算");
         assert!(matches!(
             one_zone,
-            RecipeWorkload::Array { full_belts: 5, .. }
+            RecipeWorkload::Array {
+                discrete_belts: 5,
+                ..
+            }
         ));
 
         let recipe = CATALOG.recipe(RecipeId::MixXirconEffluent);

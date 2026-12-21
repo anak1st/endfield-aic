@@ -511,7 +511,7 @@ function TreeGroupRows({
                         <span className="text-3xs text-muted-foreground">
                           {node.workload.kind === 'equipment'
                             ? `/${node.workload.actual_machines}台`
-                            : `格 / ${node.workload.full_belts}带`}
+                            : `格 / ${node.workload.discrete_belts}带`}
                         </span>
                       </span>
                     )}

@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 use aic_blueprint::Blueprint;
 use aic_data::{BuildingId, CATALOG, ItemId, RecipeId, RegionId};
 use aic_sim::{
-    BaseFactory, FullWarehousePolicy, RegionSave, SimOptions, SimReport, factory_validate,
-    region_simulate,
+    BaseFactory, FullWarehousePolicy, RegionSave, SimOptions, SimReport, simulate_region,
+    validate_factory,
 };
 
 fn blueprint_path(region: &str, zone: &str) -> PathBuf {
@@ -26,7 +26,7 @@ fn load_factory(region: &str, zone: &str) -> BaseFactory {
     let blueprint = Blueprint::from_file(&path)
         .unwrap_or_else(|err| panic!("解析 {} 失败：{err}", path.display()));
     blueprint
-        .to_test_factory()
+        .to_factory_with_requirements()
         .unwrap_or_else(|err| panic!("装配 {} 失败：{err}", path.display()))
 }
 
@@ -38,7 +38,7 @@ fn validate_all_three_wuling_graduation_bases() {
             .base(RegionId::Wuling, zone)
             .unwrap_or_else(|| panic!("未找到武陵基地：{zone}"));
         let blueprint = load_factory("wuling", zone);
-        let report = factory_validate(base, &blueprint)
+        let report = validate_factory(base, &blueprint)
             .unwrap_or_else(|e| panic!("校验 {zone}.json 失败：{e}"));
 
         assert!(
@@ -70,7 +70,7 @@ fn simulate_wuling_graduation_meets_stochastic_achievement_target() {
     let pairs: Vec<_> = blueprints.iter().map(|(b, bp)| (*b, bp)).collect();
 
     // 预热 40min（等待上区中容电池限量启动阀与高容热能池缓冲槽完全收敛）后统计 60min 稳态
-    let report = region_simulate(
+    let report = simulate_region(
         RegionId::Wuling,
         &pairs,
         SimOptions {
@@ -353,7 +353,7 @@ fn validate_all_four_valley_iv_bases() {
             .base(RegionId::ValleyIv, zone)
             .unwrap_or_else(|| panic!("未找到四号谷地基地：{zone}"));
         let blueprint = load_factory("valley_iv", zone);
-        let report = factory_validate(base, &blueprint)
+        let report = validate_factory(base, &blueprint)
             .unwrap_or_else(|e| panic!("校验 {zone}.json 失败：{e}"));
 
         assert!(
@@ -421,7 +421,7 @@ fn simulate_valley_iv_four_bases_hits_steady_targets() {
         .collect();
     let pairs: Vec<_> = blueprints.iter().map(|(b, bp)| (*b, bp)).collect();
 
-    let report = region_simulate(
+    let report = simulate_region(
         RegionId::ValleyIv,
         &pairs,
         SimOptions {
@@ -604,7 +604,7 @@ fn simulate_wuling_graduation_stochastic_bright_cuprium_stays_stable() {
 
     // 使用真实 50% 清型×2 / 50% 浊型×2 概率分支，对不同随机序列做武陵毕业三基地联合压测。
     for seed in [7, 42, 2026] {
-        let report = region_simulate(
+        let report = simulate_region(
             RegionId::Wuling,
             &pairs,
             SimOptions {

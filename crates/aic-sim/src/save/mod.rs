@@ -12,9 +12,9 @@ use std::sync::Arc;
 
 use aic_data::CATALOG;
 
-use crate::compiler::{CompiledRegion, region_compile};
+use crate::compiler::{CompiledRegion, compile_region};
 use crate::error::SimError;
-use crate::factory::{BaseGrid, ValidationReport, factory_inspect, factory_validate};
+use crate::factory::{BaseGrid, ValidationReport, inspect_factory, validate_factory};
 use crate::metrics::SimReport;
 use crate::save::restore::restore_world_snapshot;
 use crate::tick;
@@ -32,7 +32,7 @@ impl RegionSave {
         let ordered = self.ordered_bases()?;
         let mut reports = Vec::with_capacity(ordered.len());
         for (base, factory) in ordered {
-            reports.push(factory_validate(base, factory)?);
+            reports.push(validate_factory(base, factory)?);
         }
         Ok(reports)
     }
@@ -42,7 +42,7 @@ impl RegionSave {
         let ordered = self.ordered_bases()?;
         let mut out = Vec::with_capacity(ordered.len());
         for (base, factory) in ordered {
-            out.push(factory_inspect(base, factory)?);
+            out.push(inspect_factory(base, factory)?);
         }
         Ok(out)
     }
@@ -50,7 +50,7 @@ impl RegionSave {
     /// 校验并编译存档内的全部基地，产出扁平仿真拓扑。
     pub fn compile(&self) -> Result<CompiledRegion, SimError> {
         let ordered = self.ordered_bases()?;
-        region_compile(self.region, &ordered)
+        compile_region(self.region, &ordered)
     }
 
     /// 编译存档、装填权威总仓库存并鲁棒恢复运行态快照，返回可直接推进的 `SimWorld`。

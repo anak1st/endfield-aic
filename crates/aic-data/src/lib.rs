@@ -47,9 +47,8 @@ pub use items::{
 pub use recipes::{
     ACTIVATION_RATE_MAX_PER_MIN, ACTIVATION_RATE_MIN_PER_MIN, CompositeMember, CompositeRecipeDef,
     EnvironmentKind, EnvironmentRequirement, FORMATION_BELTS_PER_ZONE, FORMATION_CELLS_PER_BELT,
-    FORMATION_CELLS_PER_ZONE, FORMATION_PLAN_MAX_BIPOLAR_PER_PAIR, FORMATION_PLAN_MAX_CHAIN_ZONES,
-    FORMATION_RULES, FORMATION_ZONE_SIDE, FormationKind, FormationRequirement, FormationRule,
-    PriorityRule, RecipeBuildings, RecipeDef, RecipeId, RecipeKind, RecipeOutcome, RecipeOutput,
-    formation_rule,
+    FORMATION_CELLS_PER_ZONE, FORMATION_RULES, FORMATION_ZONE_SIDE, FormationKind,
+    FormationRequirement, FormationRule, PriorityRule, RecipeBuildings, RecipeDef, RecipeId,
+    RecipeKind, RecipeOutcome, RecipeOutput, formation_rule,
 };
 pub use regions::{BaseAreaDef, BaseKind, RegionDef, RegionId, WarehouseBusSpec};

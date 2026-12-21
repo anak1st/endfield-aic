@@ -13,7 +13,7 @@ use aic_data::{
     BuildingId, BuildingMode, BuildingRole, CATALOG, ItemId, PlacementScope, PortFlow, PortKind,
     RegionId,
 };
-use aic_sim::compiler::{CompiledRegion, DeviceBehavior, region_compile};
+use aic_sim::compiler::{CompiledRegion, DeviceBehavior, compile_region};
 use aic_sim::world::{ActiveChannel, SlotLimit};
 use aic_sim::{BaseFactory, BuildingPlacement, PowerMode, SimOptions, SimWorld};
 use common::placement;
@@ -38,7 +38,7 @@ fn compile_placement(device: BuildingPlacement) -> Arc<CompiledRegion> {
         buildings,
         ..BaseFactory::default()
     };
-    let compiled = region_compile(RegionId::Wuling, &[(base, &factory)]).unwrap_or_else(|err| {
+    let compiled = compile_region(RegionId::Wuling, &[(base, &factory)]).unwrap_or_else(|err| {
         panic!(
             "设备 {:?} 的最小编译场景应通过静态校验：{err:?}",
             factory.buildings[0].kind

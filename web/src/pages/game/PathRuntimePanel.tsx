@@ -4,22 +4,22 @@
 
 import type { ResolvedPath } from '@/domain/layout/geometry';
 import { summarizePathOccupancy } from '@/domain/game/pathOccupancy';
-import { simFrameBuffer } from '@/store/simBuffer';
+import { simFrameBuffer } from '@/engine/simBuffer';
 import { useGameStore } from '@/store/gameStore';
 import { ScrollArea } from '@/ui/ScrollArea';
 import { Section } from '@/ui/Section';
-import { GameItemSlot } from './GameItemSlot';
+import { ItemSlot } from './ItemSlot';
 
-interface GamePathRuntimePanelProps {
+interface PathRuntimePanelProps {
   segment: ResolvedPath;
   isPipe: boolean;
 }
 
 /** 路径「运行」页签。 */
-export function GamePathRuntimePanel({
+export function PathRuntimePanel({
   segment,
   isPipe,
-}: GamePathRuntimePanelProps) {
+}: PathRuntimePanelProps) {
   // 帧拍号变化时刷新在途物品统计
   useGameStore((s) => s.tick);
 
@@ -82,7 +82,7 @@ export function GamePathRuntimePanel({
           ) : (
             <div className="flex flex-wrap gap-1">
               {items.map(([itemId, count]) => (
-                <GameItemSlot key={itemId} itemId={itemId} count={count} />
+                <ItemSlot key={itemId} itemId={itemId} count={count} />
               ))}
             </div>
           )}

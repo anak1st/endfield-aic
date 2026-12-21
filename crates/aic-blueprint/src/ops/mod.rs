@@ -2,7 +2,7 @@
 //!
 //! - `stamp`：只落摆放本体；
 //! - `to_factory`：整张蓝图落位成空白基地；
-//! - `to_test_factory`：在落位结果上应用启动要求，供 CLI 测试与种子存档；
+//! - `to_factory_with_requirements`：在落位结果上应用启动要求，供测试与种子存档装配；
 //! - `capture` / `from_factory`：从基地反向提取蓝图。
 
 mod capture;
@@ -180,10 +180,10 @@ impl Blueprint {
         Ok(factory)
     }
 
-    /// 在摆放本体之上应用启动要求（箱内预装、对外接口、总仓库存、建议核心），供 CLI 测试与种子存档使用。
+    /// 在摆放本体之上应用启动要求（箱内预装、对外接口、总仓库存、建议核心），供测试与种子存档使用。
     ///
     /// 游戏内放置蓝图只用 `stamp` / `to_factory`，不会自动落实这些要求。
-    pub fn to_test_factory(&self) -> Result<BaseFactory, BlueprintError> {
+    pub fn to_factory_with_requirements(&self) -> Result<BaseFactory, BlueprintError> {
         let mut factory = BaseFactory::default();
         self.stamp_with_mode(&mut factory, [0, 0], 0, StampMode::WithRequirements)?;
         Ok(factory)

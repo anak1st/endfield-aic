@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use aic_data::RegionId;
-use aic_game::{ProductionReport, SaveSlotMeta, ServerMessage, SessionSnapshot, SnapshotMeta};
+use aic_game::{ProductionReport, SaveSessionOutcome, ServerMessage, SessionLayout};
 use axum::Json;
 use axum::extract::Query;
 use axum::extract::State;
@@ -42,17 +42,6 @@ pub struct SaveSessionRequest {
     pub label: Option<String>,
 }
 
-/// `POST /api/session/save` 响应体。
-#[derive(Debug, Serialize)]
-pub struct SaveSessionResponse {
-    /// 本次保存对应的会话实例标识（供前端核对响应是否仍属于当前会话）。
-    pub session_id: String,
-    /// 所属第一层存档槽位元信息。
-    pub slot: SaveSlotMeta,
-    /// 新落盘的第二层快照元信息。
-    pub snapshot: SnapshotMeta,
-}
-
 /// `POST /api/session/close` 响应体。
 #[derive(Debug, Serialize)]
 pub struct CloseSessionResponse {
@@ -72,25 +61,21 @@ pub struct ProductionReportQuery {
 pub async fn load_session(
     State(state): State<Arc<AppState>>,
     Json(req): Json<LoadSessionRequest>,
-) -> Result<Json<SessionSnapshot>, ApiError> {
-    let snapshot = state
+) -> Result<Json<SessionLayout>, ApiError> {
+    let layout = state
         .game
         .load_save(req.save_id, req.snapshot_id, req.paused)
         .await?;
-    Ok(Json(snapshot))
+    Ok(Json(layout))
 }
 
 /// `POST /api/session/save`：在当前运行中的存档下追加一条新手动快照。
 pub async fn save_session(
     State(state): State<Arc<AppState>>,
     Json(req): Json<SaveSessionRequest>,
-) -> Result<Json<SaveSessionResponse>, ApiError> {
+) -> Result<Json<SaveSessionOutcome>, ApiError> {
     let outcome = state.game.save_active_session(req.label).await?;
-    Ok(Json(SaveSessionResponse {
-        session_id: outcome.session_id,
-        slot: outcome.slot,
-        snapshot: outcome.snapshot,
-    }))
+    Ok(Json(outcome))
 }
 
 /// `POST /api/session/close`：先保存当前状态，成功后再关闭会话并通知连接进入空闲态。

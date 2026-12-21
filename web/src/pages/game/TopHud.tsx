@@ -15,14 +15,14 @@ import { ControlGroup } from '@/ui/ControlGroup';
 import { Select, type SelectOption } from '@/ui/Select';
 import { cn } from '@/ui/cn';
 import { Z_LAYER } from '@/ui/layers';
-import { GamePlaybackControls } from './GamePlaybackControls';
+import { PlaybackControls } from './PlaybackControls';
 
-interface GameTopHudProps {
+interface TopHudProps {
   /** 设备侧栏是否已展开（展开时播放控制嵌入侧栏顶栏）。 */
   sidebarOpen?: boolean;
 }
 
-export function GameTopHud({ sidebarOpen = false }: GameTopHudProps) {
+export function TopHud({ sidebarOpen = false }: TopHudProps) {
   const navigate = useNavigate();
 
   const session = useGameStore((s) => s.session);
@@ -110,7 +110,7 @@ export function GameTopHud({ sidebarOpen = false }: GameTopHudProps) {
 
       {/* 右侧：播放控制在侧栏展开时移入侧栏顶栏 */}
       <div className="pointer-events-auto flex items-center justify-end justify-self-end gap-2">
-        {!sidebarOpen && <GamePlaybackControls />}
+        {!sidebarOpen && <PlaybackControls />}
       </div>
     </div>
   );

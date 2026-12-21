@@ -38,7 +38,7 @@ import { AssetZoomOverlay, type ZoomEntry } from './AssetZoomOverlay';
 import { RecipeDetailBody } from './RecipeDetailBody';
 import { VectorPreviewImage } from './VectorPreviewImage';
 
-interface AssetDetailDrawerProps {
+interface AssetDetailPanelProps {
   tab: GalleryTab;
   filteredCount: number;
   totalCount: number;
@@ -68,7 +68,7 @@ const PREVIEW_TABS: { key: PreviewTab; label: string }[] = [
   { key: 'vector', label: '结构' },
 ];
 
-export function AssetDetailDrawer({
+export function AssetDetailPanel({
   tab: galleryTab,
   filteredCount,
   totalCount,
@@ -82,7 +82,7 @@ export function AssetDetailDrawer({
   onPickItem,
   onOpenRecipe,
   onOpenBuilding,
-}: AssetDetailDrawerProps) {
+}: AssetDetailPanelProps) {
   const navigate = useNavigate();
   const seedForItem = usePlanStore((s) => s.seedForItem);
   const [previewTab, setPreviewTab] = useState<PreviewTab>('icon');

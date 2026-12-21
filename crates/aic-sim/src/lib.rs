@@ -2,7 +2,7 @@
 //!
 //! 本 crate 独立于蓝图模块，直接围绕地区存档（`RegionSave`）与基地工厂（`BaseFactory`）工作：
 //! - 维护单座基地建设状态与双层网格快照（`factory`）；
-//! - 校验双层碰撞、端口对接、供电覆盖与地区上限（`factory::factory_validate`）；
+//! - 校验双层碰撞、端口对接、供电覆盖与地区上限（`factory::validate_factory`）；
 //! - 将多座基地编译为紧凑索引拓扑（`compiler`）；
 //! - 提供「存档 → 推进 → 新存档」的确定性仿真与容错恢复（`save` / `world` / `tick` / `metrics`）。
 
@@ -18,11 +18,11 @@ pub mod world;
 
 use aic_data::{BaseAreaDef, RegionId};
 
-pub use compiler::{CompiledRegion, region_compile};
+pub use compiler::{CompiledRegion, compile_region};
 pub use error::SimError;
 pub use factory::{
     BaseFactory, BaseGrid, BuildingPlacement, GridBuilding, GroundCell, IssueCode, IssueSeverity,
-    PathSegment, PipeCell, ValidationIssue, ValidationReport, factory_inspect, factory_validate,
+    PathSegment, PipeCell, ValidationIssue, ValidationReport, inspect_factory, validate_factory,
 };
 pub use formation::{FormationLayers, FormationState, active_layers, theoretical_layers};
 pub use metrics::{BaseSummary, ItemFlowStat, MachineUtilization, SimReport};
@@ -38,16 +38,16 @@ pub use world::{
 };
 
 /// 编译并运行整套地区多基地离散仿真，返回稳态诊断报表。
-pub fn region_simulate(
+pub fn simulate_region(
     region: RegionId,
     bases: &[(&BaseAreaDef, &BaseFactory)],
     options: SimOptions,
 ) -> Result<SimReport, SimError> {
-    region_simulate_with_progress(region, bases, options, |_, _| {})
+    simulate_region_with_progress(region, bases, options, |_, _| {})
 }
 
 /// 编译并运行整套地区多基地离散仿真，并通过回调持续汇报 `(已完成步数, 总步数)`。
-pub fn region_simulate_with_progress<F>(
+pub fn simulate_region_with_progress<F>(
     region: RegionId,
     bases: &[(&BaseAreaDef, &BaseFactory)],
     options: SimOptions,

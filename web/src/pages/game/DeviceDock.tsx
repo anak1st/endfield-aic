@@ -11,7 +11,7 @@ import { useState } from 'react';
 /** 展开面板预留的槽位数量（视觉占位，无业务数据）。 */
 const RESERVED_SLOT_COUNT = 6;
 
-export function GameDeviceDock() {
+export function DeviceDock() {
   const [expanded, setExpanded] = useState(false);
 
   if (expanded) {

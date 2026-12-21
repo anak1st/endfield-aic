@@ -17,7 +17,7 @@ fn validate_checks_switches_overlaps_overhead_pipes_and_power_coverage() {
     ] {
         let mut b = place(kind, [10, 10]);
         b.disabled = true;
-        let report = factory_validate(
+        let report = validate_factory(
             base,
             &BaseFactory {
                 buildings: vec![b],
@@ -37,7 +37,7 @@ fn validate_checks_switches_overlaps_overhead_pipes_and_power_coverage() {
     ] {
         let mut b = place(kind, [10, 10]);
         b.disabled = true;
-        let report = factory_validate(
+        let report = validate_factory(
             base,
             &BaseFactory {
                 buildings: vec![b],
@@ -57,7 +57,7 @@ fn validate_checks_switches_overlaps_overhead_pipes_and_power_coverage() {
     // 2. 非协议储存箱设置 storage_mode=true 必须报错。
     let mut bad_storage = place(BuildingId::RefiningUnit, [10, 10]);
     bad_storage.storage_mode = true;
-    let report = factory_validate(
+    let report = validate_factory(
         base,
         &BaseFactory {
             buildings: vec![bad_storage],
@@ -68,7 +68,7 @@ fn validate_checks_switches_overlaps_overhead_pipes_and_power_coverage() {
     assert!(!report.is_valid(), "非协议储存箱启用仓储模式应报错");
 
     // 3. 高架管道可跨越地面传送带，但不能跨越普通不可跨越地面建筑（如精炼炉）。
-    let ok_overhead = factory_validate(
+    let ok_overhead = validate_factory(
         base,
         &BaseFactory {
             belts: vec![path(Direction::North, Direction::South, vec![[10, 10]])],
@@ -83,7 +83,7 @@ fn validate_checks_switches_overlaps_overhead_pipes_and_power_coverage() {
         ok_overhead.errors()
     );
 
-    let bad_overhead = factory_validate(
+    let bad_overhead = validate_factory(
         base,
         &BaseFactory {
             buildings: vec![place(BuildingId::RefiningUnit, [10, 10])],
@@ -95,7 +95,7 @@ fn validate_checks_switches_overlaps_overhead_pipes_and_power_coverage() {
     assert!(!bad_overhead.is_valid(), "高架管道跨越普通生产建筑应报错");
 
     // 3.1 碰撞高度范围：管道准入口只占高度 3，可跨越传送带；带支架的管道分流器占 1~3，与传送带冲突。
-    let admission_over_belt = factory_validate(
+    let admission_over_belt = validate_factory(
         base,
         &BaseFactory {
             buildings: vec![place(BuildingId::PipeAdmission, [10, 10])],
@@ -110,7 +110,7 @@ fn validate_checks_switches_overlaps_overhead_pipes_and_power_coverage() {
         admission_over_belt.errors()
     );
 
-    let fitting_over_belt = factory_validate(
+    let fitting_over_belt = validate_factory(
         base,
         &BaseFactory {
             buildings: vec![place(BuildingId::PipeSplitter, [10, 10])],
@@ -125,7 +125,7 @@ fn validate_checks_switches_overlaps_overhead_pipes_and_power_coverage() {
     );
 
     // 4. 存在供电桩时，超出供电范围的耗电生产机应报错，而协议储存箱在供电范围外合法（仅停用无线上传）。
-    let report_unpowered = factory_validate(
+    let report_unpowered = validate_factory(
         base,
         &BaseFactory {
             buildings: vec![
@@ -138,7 +138,7 @@ fn validate_checks_switches_overlaps_overhead_pipes_and_power_coverage() {
     .unwrap();
     assert!(!report_unpowered.is_valid(), "供电范围外的耗电生产机应报错");
 
-    let report_stash_unpowered = factory_validate(
+    let report_stash_unpowered = validate_factory(
         base,
         &BaseFactory {
             buildings: vec![
@@ -175,7 +175,7 @@ fn validate_enforces_port_slots_field_roles_and_region_bus_rules() {
     bad_furnace.item = Some(ItemId::OriginiumOre);
     bad_furnace.sink = true;
 
-    let v1 = factory_validate(
+    let v1 = validate_factory(
         wuling,
         &BaseFactory {
             buildings: vec![bad_core, bad_reactor, bad_furnace],
@@ -226,7 +226,7 @@ fn validate_enforces_port_slots_field_roles_and_region_bus_rules() {
 
     // 2. 四号谷地：禁止管道、禁止自建存取线、取货口须贴合北/西固定存取线
     let valley = CATALOG.base(RegionId::ValleyIv, "pass").unwrap();
-    let v2 = factory_validate(
+    let v2 = validate_factory(
         valley,
         &BaseFactory {
             buildings: vec![
@@ -265,7 +265,7 @@ fn validate_enforces_port_slots_field_roles_and_region_bus_rules() {
     );
 
     // 3. 武陵自建存取线：断链基段与未贴合取货口均应报错
-    let v3 = factory_validate(
+    let v3 = validate_factory(
         wuling,
         &BaseFactory {
             buildings: vec![
@@ -311,7 +311,7 @@ fn buildable_bus_requires_source_rooted_chain_and_back_contact() {
         ],
         ..BaseFactory::default()
     };
-    let orphan_report = factory_validate(base, &orphan).expect("校验应正常返回报告");
+    let orphan_report = validate_factory(base, &orphan).expect("校验应正常返回报告");
     assert_issue(
         &orphan_report,
         IssueSeverity::Error,
@@ -345,7 +345,7 @@ fn buildable_bus_requires_source_rooted_chain_and_back_contact() {
         ],
         ..BaseFactory::default()
     };
-    let valid_report = factory_validate(base, &valid).expect("校验应正常返回报告");
+    let valid_report = validate_factory(base, &valid).expect("校验应正常返回报告");
     assert!(
         valid_report.is_valid(),
         "逐块连回源桩的基段与背部贴合的出入口应合法：{:?}",
@@ -366,7 +366,7 @@ fn buildable_bus_requires_source_rooted_chain_and_back_contact() {
         ],
         ..BaseFactory::default()
     };
-    let diagonal_report = factory_validate(base, &diagonal).expect("校验应正常返回报告");
+    let diagonal_report = validate_factory(base, &diagonal).expect("校验应正常返回报告");
     assert_issue(
         &diagonal_report,
         IssueSeverity::Error,
@@ -394,7 +394,7 @@ fn buildable_bus_requires_source_rooted_chain_and_back_contact() {
         ],
         ..BaseFactory::default()
     };
-    let wrong_report = factory_validate(base, &wrong_sides).expect("校验应正常返回报告");
+    let wrong_report = validate_factory(base, &wrong_sides).expect("校验应正常返回报告");
     for pos in [[10, 6], [25, 20]] {
         assert_issue(
             &wrong_report,
@@ -426,7 +426,7 @@ fn initial_items_matter_validation_overflow_guard_and_save_version_check() {
         ..BaseFactory::default()
     };
 
-    let report = factory_validate(wuling_city, &factory).expect("静态校验调用应成功");
+    let report = validate_factory(wuling_city, &factory).expect("静态校验调用应成功");
     assert!(
         report
             .issues
@@ -458,7 +458,7 @@ fn initial_items_matter_validation_overflow_guard_and_save_version_check() {
         ..BaseFactory::default()
     };
     let contract_report =
-        factory_validate(wuling_city, &contract_factory).expect("统一预装契约校验不应返回 Err");
+        validate_factory(wuling_city, &contract_factory).expect("统一预装契约校验不应返回 Err");
     assert!(
         contract_report
             .issues
@@ -494,8 +494,8 @@ fn initial_items_matter_validation_overflow_guard_and_save_version_check() {
 
     // 编译入口默认执行静态校验，应直接拦截非法预装物料
     assert!(
-        aic_sim::region_compile(RegionId::Wuling, &[(wuling_city, &factory)]).is_err(),
-        "非法预装物态的工厂在 region_compile 阶段即应被拒绝"
+        aic_sim::compile_region(RegionId::Wuling, &[(wuling_city, &factory)]).is_err(),
+        "非法预装物态的工厂在 compile_region 阶段即应被拒绝"
     );
 
     // 即使绕过静态校验向已编译设备注入非法 initial_items，SimWorld::new 也必须过滤，与读档恢复保持一致
@@ -506,7 +506,7 @@ fn initial_items_matter_validation_overflow_guard_and_save_version_check() {
         ],
         ..BaseFactory::default()
     };
-    let mut compiled = aic_sim::region_compile(RegionId::Wuling, &[(wuling_city, &clean_factory)])
+    let mut compiled = aic_sim::compile_region(RegionId::Wuling, &[(wuling_city, &clean_factory)])
         .expect("合法空储罐编译应成功");
     for dev in &mut compiled.devices {
         match dev.kind {
@@ -533,7 +533,7 @@ fn initial_items_matter_validation_overflow_guard_and_save_version_check() {
         ..BaseFactory::default()
     };
     let extreme_report =
-        factory_validate(valley_hub, &extreme_factory).expect("极端坐标静态校验应平稳返回报告");
+        validate_factory(valley_hub, &extreme_factory).expect("极端坐标静态校验应平稳返回报告");
     assert!(
         !extreme_report.errors().is_empty(),
         "越界极端坐标应平稳报错而不 panic"
@@ -567,7 +567,7 @@ fn machine_modes_compile_to_declared_slot_limits() {
         ..BaseFactory::default()
     };
     let compiled = std::sync::Arc::new(
-        aic_sim::region_compile(RegionId::Wuling, &[(wuling_city, &factory)])
+        aic_sim::compile_region(RegionId::Wuling, &[(wuling_city, &factory)])
             .expect("编译测试工厂应成功"),
     );
 
@@ -622,7 +622,7 @@ fn initial_items_validation_enforces_slot_cap_and_slot_count() {
     // 1. 精炼炉恰好装满 50 件合法；51 件超出单槽上限被静态校验拦截。
     let mut ok_refining = place(BuildingId::RefiningUnit, [20, 6]);
     ok_refining.initial_items.insert(ItemId::OriginiumOre, 50);
-    let ok_report = factory_validate(
+    let ok_report = validate_factory(
         wuling_city,
         &BaseFactory {
             buildings: vec![ok_refining],
@@ -638,7 +638,7 @@ fn initial_items_validation_enforces_slot_cap_and_slot_count() {
 
     let mut over_refining = place(BuildingId::RefiningUnit, [20, 6]);
     over_refining.initial_items.insert(ItemId::OriginiumOre, 51);
-    let over_report = factory_validate(
+    let over_report = validate_factory(
         wuling_city,
         &BaseFactory {
             buildings: vec![over_refining],
@@ -659,7 +659,7 @@ fn initial_items_validation_enforces_slot_cap_and_slot_count() {
     let mut thermal = place(BuildingId::ThermalBank, [26, 6]);
     thermal.initial_items.insert(ItemId::OriginiumOre, 30);
     thermal.initial_items.insert(ItemId::BatteryWulingHc, 10);
-    let thermal_report = factory_validate(
+    let thermal_report = validate_factory(
         wuling_city,
         &BaseFactory {
             buildings: vec![thermal],
@@ -686,7 +686,7 @@ fn validate_formation_zones_require_exact_overlap_and_allow_overhead_pipes() {
     let mut second = place(BuildingId::ForgeOfLuminanceBipolar, [10, 24]);
     second.rot = 180;
     first.rot = 0;
-    let partial = factory_validate(
+    let partial = validate_factory(
         base,
         &BaseFactory {
             buildings: vec![first.clone(), second],
@@ -707,7 +707,7 @@ fn validate_formation_zones_require_exact_overlap_and_allow_overhead_pipes() {
     first.rot = 0;
     let mut second = place(BuildingId::ForgeOfLuminanceBipolar, [18, 26]);
     second.rot = 180;
-    let exact = factory_validate(
+    let exact = validate_factory(
         base,
         &BaseFactory {
             buildings: vec![first, second],
@@ -724,7 +724,7 @@ fn validate_formation_zones_require_exact_overlap_and_allow_overhead_pipes() {
         exact.errors()
     );
 
-    let pipe_through = factory_validate(
+    let pipe_through = validate_factory(
         base,
         &BaseFactory {
             buildings: vec![place(BuildingId::ForgeOfLuminanceBipolar, [10, 10])],
@@ -742,7 +742,7 @@ fn validate_formation_zones_require_exact_overlap_and_allow_overhead_pipes() {
         pipe_through.errors()
     );
 
-    let grounded_pipe_fitting = factory_validate(
+    let grounded_pipe_fitting = validate_factory(
         base,
         &BaseFactory {
             buildings: vec![
@@ -768,7 +768,7 @@ fn validate_formation_zones_require_exact_overlap_and_allow_overhead_pipes() {
 fn validate_admission_controls_require_item_and_pipe_rate_bounds() {
     let base = CATALOG.base(RegionId::Wuling, "yinglongguan").unwrap();
     let check = |b: aic_sim::BuildingPlacement| {
-        factory_validate(
+        validate_factory(
             base,
             &BaseFactory {
                 buildings: vec![b],
@@ -871,7 +871,7 @@ fn validate_admission_controls_require_item_and_pipe_rate_bounds() {
 fn validate_pipe_external_supply_requires_inward_boundary_but_conduit_is_exempt() {
     let base = CATALOG.base(RegionId::Wuling, "yinglongguan").unwrap();
     let check = |b: aic_sim::BuildingPlacement| {
-        factory_validate(
+        validate_factory(
             base,
             &BaseFactory {
                 buildings: vec![b],

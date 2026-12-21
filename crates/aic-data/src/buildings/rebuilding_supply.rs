@@ -56,7 +56,7 @@ const PORTS_3X3_SUPPLY_PORT: &[PortDef] = &[
 ];
 
 /// 官方分类仍属仓库存取，行为独立于共享总仓与仓库角色。
-pub const REBUILDING_SUPPLY_BUILDINGS: &[BuildingDef] = &[BuildingDef {
+pub const BUILDINGS: &[BuildingDef] = &[BuildingDef {
     id: BuildingId::RebuildingSupplyPort,
     name: "重建供应端口",
     category: BuildingCategory::Warehouse,

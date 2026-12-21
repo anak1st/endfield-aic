@@ -1,24 +1,14 @@
 /**
  * 游戏设备侧栏「运行」页签：状态、通道进度、激活状态与输入/输出缓存。
  *
- * 运行态来自服务端随帧下发的 `inspected_device`；静态定义用于判断设备是否需要
+ * 运行态来自服务端随帧下发的 `inspected`；静态定义用于判断设备是否需要
  * 显示共享缓存、运行通道和激活信息，避免给物流件等无加工流程的建筑展示空模块。
  */
 
 import { Boxes, CircleSlash, TriangleAlert } from 'lucide-react';
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { ITEM_MAP, RECIPE_INDEX } from '@/domain/catalog/data';
-import {
-  outputSlotLabel,
-  parseOptionalNumberInput,
-} from '@/domain/view/deviceConfig';
+import { outputSlotLabel } from '@/domain/view/deviceConfig';
 import {
   canConfigureExternalSupply,
   type ResolvedBaseLayout,
@@ -40,7 +30,7 @@ import {
   recipesForBuilding,
 } from '@/domain/production/recipes';
 import { logisticsChannelItemDisplay } from '@/domain/view/logisticsDisplay';
-import { sampleSimElapsedTicks } from '@/store/simBuffer';
+import { sampleSimElapsedTicks } from '@/engine/simBuffer';
 import { modeZh } from '@/domain/view/palette';
 import type {
   AdmissionSpec,
@@ -57,7 +47,7 @@ import { Button } from '@/ui/Button';
 import { Select, type SelectOption } from '@/ui/Select';
 import { ScrollArea } from '@/ui/ScrollArea';
 import { Section } from '@/ui/Section';
-import { GameEmptySlot, GameItemSlot } from './GameItemSlot';
+import { EmptySlot, ItemSlot } from './ItemSlot';
 
 
 /** 打开物品图鉴。 */
@@ -392,44 +382,28 @@ const CONFIG_ROW_CLASS =
 const CONFIG_LABEL_CLASS =
   'min-w-0 truncate text-3xs leading-none text-muted-foreground';
 
-/** 可清空的数值配置输入：空输入在控件状态中就是 `undefined`。 */
-function OptionalNumberConfigInput({
+/** 只读数值配置展示框（编辑能力将在后续版本开放）。 */
+function ReadonlyNumberConfigField({
   value,
   placeholder,
   suffix,
   label,
-  min,
-  max,
-  step,
 }: {
   value: number | undefined;
   placeholder?: string;
   suffix?: string;
   label: string;
-  min?: number;
-  max?: number;
-  step?: number;
 }) {
-  const [draft, setDraft] = useState<number | undefined>(value);
-
-  useEffect(() => {
-    setDraft(value);
-  }, [value]);
-
   return (
-    <span className="relative block min-w-0">
+    <span className="relative block min-w-0" title="控制将在后续版本开放">
       <input
         type="number"
         aria-label={label}
-        min={min}
-        max={max}
-        step={step}
-        value={draft ?? ''}
+        value={value ?? ''}
         placeholder={placeholder}
-        onChange={(event) => {
-          setDraft(parseOptionalNumberInput(event.currentTarget.value));
-        }}
-        className="h-6 w-full rounded-[2px] border border-border bg-card py-0 pr-9 pl-2 text-left font-mono text-3xs text-foreground [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        readOnly
+        disabled
+        className="h-6 w-full cursor-not-allowed rounded-[2px] border border-border bg-card/70 py-0 pr-9 pl-2 text-left font-mono text-3xs text-foreground opacity-80 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
       />
       {suffix && (
         <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-3xs text-muted-foreground">
@@ -440,7 +414,7 @@ function OptionalNumberConfigInput({
   );
 }
 
-/** 单行配置控件：标签在左，右侧是只读的分段按钮组/下拉框/开关或可编辑数值框。 */
+/** 单行配置控件：标签在左，右侧是只读的分段按钮组/下拉框/开关或数值框。 */
 function ConfigFieldRow({ field }: { field: ConfigField }) {
   if (field.kind === 'switch') {
     return (
@@ -459,14 +433,11 @@ function ConfigFieldRow({ field }: { field: ConfigField }) {
     return (
       <div className={CONFIG_ROW_CLASS}>
         <span className={CONFIG_LABEL_CLASS}>{field.label}</span>
-        <OptionalNumberConfigInput
+        <ReadonlyNumberConfigField
           value={field.value}
           placeholder={field.placeholder}
           suffix={field.suffix}
           label={field.label}
-          min={field.min}
-          max={field.max}
-          step={field.step}
         />
       </div>
     );
@@ -863,14 +834,14 @@ function BufferSection({
     <Section title={title}>
       <div className="flex flex-wrap gap-1.5">
         {items.map((slot) => (
-          <GameItemSlot
+          <ItemSlot
             key={slot.item}
             itemId={slot.item}
             count={slot.count}
           />
         ))}
         {Array.from({ length: emptyCount }, (_, index) => (
-          <GameEmptySlot key={`empty-${index}`} />
+          <EmptySlot key={`empty-${index}`} />
         ))}
       </div>
     </Section>
@@ -917,7 +888,7 @@ function EnvironmentStatusRow({
   );
 }
 
-interface GameDeviceRuntimePanelProps {
+interface DeviceRuntimePanelProps {
   building: ResolvedBuilding;
   /** 当前基地布局，用于判断外部供料入口是否贴边且朝向基地内。 */
   layout: ResolvedBaseLayout;
@@ -1015,9 +986,9 @@ function LogisticsRuntimeView({
                       {logisticsChannelLabel(channel.kind)}
                     </span>
                     {display.itemId ? (
-                      <GameItemSlot itemId={display.itemId} count={display.count} />
+                      <ItemSlot itemId={display.itemId} count={display.count} />
                     ) : (
-                      <GameEmptySlot />
+                      <EmptySlot />
                     )}
                   </div>
                   {showTotal && (
@@ -1037,10 +1008,10 @@ function LogisticsRuntimeView({
 }
 
 /** 设备「运行」页签。 */
-export function GameDeviceRuntimePanel({
+export function DeviceRuntimePanel({
   building,
   layout,
-}: GameDeviceRuntimePanelProps) {
+}: DeviceRuntimePanelProps) {
   const inspection = useGameStore((s) => s.inspection);
   const setInspect = useGameStore((s) => s.setInspect);
   const configFields = useMemo(

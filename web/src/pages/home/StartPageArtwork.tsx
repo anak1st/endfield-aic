@@ -5,7 +5,7 @@
  * 图形上下边缘与左侧菜单块对齐，成为开始页的静默背景重心。
  */
 
-export function StartScreenArtwork() {
+export function StartPageArtwork() {
   return (
     <aside
       aria-hidden

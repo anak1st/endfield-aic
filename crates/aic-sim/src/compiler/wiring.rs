@@ -4,20 +4,20 @@ use std::collections::{BTreeMap, HashMap};
 
 use aic_data::{
     BaseAreaDef, BuildingDef, BuildingId, BuildingMode, BuildingRole, CATALOG, Direction,
-    FormationPolarity, ItemId, LogisticsKind, PortFlow, RangeMatch, RegionId,
+    FormationPolarity, ItemId, LogisticsKind, PortFlow, PortKind, RangeMatch, RegionId,
 };
 
 use crate::compiler::devices::compile_device;
 use crate::compiler::schedule::build_transfer_schedule;
 use crate::compiler::schema::{
-    ChannelKind, CompiledBaseInfo, CompiledConduitLink, CompiledDevice, CompiledFormationZone,
-    CompiledNode, CompiledRegion, DeviceBehavior, Endpoint, LogisticsNodeKind,
+    CompiledBaseInfo, CompiledConduitLink, CompiledDevice, CompiledFormationZone, CompiledNode,
+    CompiledRegion, DeviceBehavior, Endpoint, LogisticsNodeKind,
 };
 use crate::error::SimError;
 use crate::factory::geometry::WorldRect;
 use crate::factory::{
     BaseFactory, BuildingPlacement, PathSegment, collect_power_ranges, expand_path,
-    factory_validate, range_matches_footprint, resolve_building_mode,
+    range_matches_footprint, resolve_building_mode, validate_factory,
 };
 
 /// 网格端口索引表：键为 `(世界 X, 世界 Y, 朝向)`，值为对应物流或设备端点。
@@ -30,7 +30,7 @@ struct ConnectorRecord {
     /// 桥接器所在网格坐标 `[x, y]`。
     pos: [u16; 2],
     /// 所属通道类型（传送带或管道）。
-    channel: ChannelKind,
+    channel: PortKind,
     /// 南北向通道节点索引。
     ns_node: usize,
     /// 东西向通道节点索引。
@@ -88,7 +88,7 @@ impl BaseWireContext {
 /// 1. 逐座基地执行静态校验、合并冷启动仓库配置，并编译其设备、物流节点与空间关系；
 /// 2. 在全地区节点与设备汇总完成后，构建逆拓扑推拉分层调度表与闭环回边补偿表；
 /// 3. 汇总取货口索引、热能发电站索引以及发电站连通状态。
-pub fn region_compile(
+pub fn compile_region(
     region: RegionId,
     bases: &[(&BaseAreaDef, &BaseFactory)],
 ) -> Result<CompiledRegion, SimError> {
@@ -106,7 +106,7 @@ pub fn region_compile(
 
     // 1. 逐座基地执行静态校验与局部拓扑编译。
     for (base_idx, &(base_def, factory)) in bases.iter().enumerate() {
-        let report = factory_validate(base_def, factory)?;
+        let report = validate_factory(base_def, factory)?;
         if !report.is_valid() {
             let first = report
                 .errors()
@@ -136,7 +136,7 @@ pub fn region_compile(
             *entry = (*entry).max(count);
         }
 
-        base_compile(
+        compile_base(
             base_idx,
             base_def,
             factory,
@@ -197,7 +197,7 @@ pub fn region_compile(
 
 /// 编译单座基地内的全部建筑、路径段、桥接双通道、端口连线及空间覆盖关系。
 #[allow(clippy::too_many_arguments)]
-fn base_compile(
+fn compile_base(
     base_idx: usize,
     base_def: &BaseAreaDef,
     factory: &BaseFactory,
@@ -224,7 +224,7 @@ fn base_compile(
     compile_path_segments(
         base_idx,
         base_def.zone,
-        ChannelKind::Belt,
+        PortKind::Belt,
         &factory.belts,
         total_cells,
         nodes,
@@ -233,7 +233,7 @@ fn base_compile(
     compile_path_segments(
         base_idx,
         base_def.zone,
-        ChannelKind::Pipe,
+        PortKind::Pipe,
         &factory.pipes,
         total_cells,
         nodes,
@@ -245,20 +245,20 @@ fn base_compile(
         &ctx.connectors,
         &mut ctx.belt_in,
         &mut ctx.belt_out,
-        ChannelKind::Belt,
+        PortKind::Belt,
     );
     resolve_connector_channels(
         &ctx.connectors,
         &mut ctx.pipe_in,
         &mut ctx.pipe_out,
-        ChannelKind::Pipe,
+        PortKind::Pipe,
     );
 
     // 4. 按坐标与反方向执行两层端口面贴合连线。
     wire_layer_edges(&ctx.belt_out, &ctx.belt_in, nodes, devices);
     wire_layer_edges(&ctx.pipe_out, &ctx.pipe_in, nodes, devices);
 
-    // 5. 绑定协议储存箱出料状态、暗管配对、气体环境覆盖与 5×5 阵列传送带格槽。
+    // 5. 绑定暗管配对、气体环境覆盖与 5×5 阵列传送带格槽。
     finalize_base_links(base_idx, factory, devices, conduit_links, formations, &ctx);
     Ok(())
 }
@@ -285,7 +285,7 @@ fn compile_buildings(
                 b,
                 def,
                 mode,
-                ChannelKind::from_port_kind(channel),
+                channel,
                 kind,
                 total_cells,
                 nodes,
@@ -306,13 +306,13 @@ fn compile_logistics_fitting(
     b: &BuildingPlacement,
     def: &BuildingDef,
     mode: BuildingMode,
-    channel: ChannelKind,
+    channel: PortKind,
     kind: LogisticsKind,
     total_cells: &mut usize,
     nodes: &mut Vec<CompiledNode>,
     ctx: &mut BaseWireContext,
 ) {
-    let (imap, omap) = if channel == ChannelKind::Belt {
+    let (imap, omap) = if channel == PortKind::Belt {
         (&mut ctx.belt_in, &mut ctx.belt_out)
     } else {
         (&mut ctx.pipe_in, &mut ctx.pipe_out)
@@ -334,7 +334,7 @@ fn compile_logistics_fitting(
                 None,
             );
             ctx.placement_seq += 1;
-            if channel == ChannelKind::Belt {
+            if channel == PortKind::Belt {
                 ctx.belt_cell_coords.push((b.pos, nodes[nid].cell_offset));
             }
             register_fitting_ports(def, b.pos, b.rot, mode, Endpoint::Node(nid), imap, omap);
@@ -355,7 +355,7 @@ fn compile_logistics_fitting(
                 None,
             );
             ctx.placement_seq += 1;
-            if channel == ChannelKind::Belt {
+            if channel == PortKind::Belt {
                 ctx.belt_cell_coords.push((b.pos, nodes[nid].cell_offset));
             }
             register_fitting_ports(def, b.pos, b.rot, mode, Endpoint::Node(nid), imap, omap);
@@ -376,7 +376,7 @@ fn compile_logistics_fitting(
                 b.source,
             );
             ctx.placement_seq += 1;
-            if channel == ChannelKind::Belt {
+            if channel == PortKind::Belt {
                 ctx.belt_cell_coords.push((b.pos, nodes[nid].cell_offset));
             }
             register_fitting_ports(def, b.pos, b.rot, mode, Endpoint::Node(nid), imap, omap);
@@ -413,7 +413,7 @@ fn compile_logistics_fitting(
                 None,
             );
             ctx.placement_seq += 1;
-            if channel == ChannelKind::Belt {
+            if channel == PortKind::Belt {
                 ctx.belt_cell_coords
                     .push((b.pos, nodes[ns_node].cell_offset));
                 ctx.belt_cell_coords
@@ -437,15 +437,15 @@ fn compile_logistics_fitting(
 fn compile_path_segments(
     base_idx: usize,
     zone: &str,
-    channel: ChannelKind,
+    channel: PortKind,
     segments: &[PathSegment],
     total_cells: &mut usize,
     nodes: &mut Vec<CompiledNode>,
     ctx: &mut BaseWireContext,
 ) -> Result<(), SimError> {
     let (label, kind) = match channel {
-        ChannelKind::Belt => ("传送带", LogisticsNodeKind::BeltSegment),
-        ChannelKind::Pipe => ("管道", LogisticsNodeKind::PipeSegment),
+        PortKind::Belt => ("传送带", LogisticsNodeKind::BeltSegment),
+        PortKind::Pipe => ("管道", LogisticsNodeKind::PipeSegment),
     };
     for seg in canonicalize_path_segments(zone, label, segments)? {
         let cells = expand_path(zone, label, 0, &seg.pts)?;
@@ -453,7 +453,7 @@ fn compile_path_segments(
         let cell_len = cells.len();
         *total_cells += cell_len;
 
-        if channel == ChannelKind::Belt {
+        if channel == PortKind::Belt {
             for (offset, &coord) in cells.iter().enumerate() {
                 ctx.belt_cell_coords.push((coord, cell_offset + offset));
             }
@@ -484,7 +484,7 @@ fn compile_path_segments(
 
         let [sx, sy] = start_pos;
         let [ex, ey] = end_pos;
-        let (imap, omap) = if channel == ChannelKind::Belt {
+        let (imap, omap) = if channel == PortKind::Belt {
             (&mut ctx.belt_in, &mut ctx.belt_out)
         } else {
             (&mut ctx.pipe_in, &mut ctx.pipe_out)
@@ -616,7 +616,7 @@ fn finalize_base_links(
         }
     }
 
-    // 3. 为每台常规生产机预计算空间上覆盖它的气体环境发射器索引列表。
+    // 2. 为每台常规生产机预计算空间上覆盖它的气体环境发射器索引列表。
     for &(prod_idx, pos, fw, fh) in &ctx.machine_rects {
         let mut covered_by = Vec::new();
         for &(emit_idx, world_rect, rule) in &ctx.gas_emitters {
@@ -632,7 +632,7 @@ fn finalize_base_links(
         }
     }
 
-    // 4. 为每个明晦投影区收集落入其矩形内的全部地面传送带格槽下标。
+    // 3. 为每个明晦投影区收集落入其矩形内的全部地面传送带格槽下标。
     for (&(rx, ry, rw, rh), contributors) in &ctx.projection_boxes {
         let mut belt_cells = Vec::new();
         for &([nx, ny], cell_idx) in &ctx.belt_cell_coords {
@@ -655,7 +655,7 @@ fn push_single_cell_node(
     nodes: &mut Vec<CompiledNode>,
     total_cells: &mut usize,
     base_idx: usize,
-    channel: ChannelKind,
+    channel: PortKind,
     kind: LogisticsNodeKind,
     building_kind: BuildingId,
     pos: [u16; 2],
@@ -726,7 +726,7 @@ fn resolve_connector_channels(
     connectors: &[ConnectorRecord],
     in_map: &mut PortMap,
     out_map: &mut PortMap,
-    channel: ChannelKind,
+    channel: PortKind,
 ) {
     let list: Vec<&ConnectorRecord> = connectors.iter().filter(|c| c.channel == channel).collect();
     if list.is_empty() {

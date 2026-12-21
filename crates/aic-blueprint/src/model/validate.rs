@@ -1,10 +1,10 @@
-//! 蓝图结构校验：id 唯一、引用完整、图标存在。
+//! 蓝图结构校验：id 唯一、可建性与引用完整性。
 
 use std::collections::BTreeSet;
 
 use aic_data::{BuildingRole, CATALOG, PlacementScope, RegionId};
 
-use super::{Blueprint, BlueprintIcon, is_protocol_core};
+use super::{Blueprint, is_protocol_core};
 use crate::error::BlueprintError;
 
 impl Blueprint {
@@ -14,18 +14,8 @@ impl Blueprint {
         Ok(())
     }
 
-    /// 校验建筑 id 唯一、禁止不可建造核心进入摆放本体，以及暗管、启动要求与图标引用都合法。
+    /// 校验建筑 id 唯一、禁止不可建造核心进入摆放本体，以及暗管与启动要求引用都合法。
     pub fn validate_structure(&self) -> Result<(), BlueprintError> {
-        if let Some(icon) = &self.info.icon {
-            let known = match icon {
-                BlueprintIcon::Building(id) => CATALOG.buildings().any(|def| def.id == *id),
-                BlueprintIcon::Item(id) => CATALOG.items().any(|def| def.id == *id),
-            };
-            if !known {
-                return Err(BlueprintError::UnknownIcon);
-            }
-        }
-
         if let Some(core) = &self.requirements.core {
             if !is_protocol_core(core.kind) {
                 return Err(BlueprintError::InvalidCoreRequirement(format!(

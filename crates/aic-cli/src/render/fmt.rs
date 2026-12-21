@@ -87,7 +87,7 @@ pub fn validation_status_zh(report: &ValidationReport) -> String {
     }
 }
 
-/// 将仿真累计秒数格式化为可读的中文时长字符串（如 `24h 0m`、`30m`、`45s`）。
+/// 将仿真累计秒数格式化为可读的时长字符串（如 `24h`、`1h30m`、`30m`、`45s`）。
 pub fn format_sim_duration(secs: u64) -> String {
     if secs >= 3600 {
         let h = secs / 3600;

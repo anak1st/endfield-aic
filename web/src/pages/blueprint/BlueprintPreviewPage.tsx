@@ -8,7 +8,7 @@ import { Eye } from 'lucide-react';
 import { useEffect } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import type { BlueprintSource } from '@/domain/model/catalog';
-import { BlueprintPage } from '@/pages/blueprint/BlueprintPage';
+import { BlueprintWorkspace } from '@/pages/blueprint/BlueprintWorkspace';
 import { BLUEPRINTS_PATH } from '@/app/routes';
 import { useBlueprintStore } from '@/store/blueprintStore';
 import { PageHeader } from '@/ui/PageHeader';
@@ -79,7 +79,7 @@ export function BlueprintPreviewPage() {
       />
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <BlueprintPage
+        <BlueprintWorkspace
           onRetry={() => {
             void selectBlueprint(source, id);
           }}

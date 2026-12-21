@@ -38,7 +38,7 @@ import { SearchInput } from '@/ui/SearchInput';
 import { Select, type SelectOption } from '@/ui/Select';
 import { SidePanel } from '@/ui/SidePanel';
 import { Tabs, TabsList, TabsTrigger } from '@/ui/Tabs';
-import { AssetDetailDrawer } from './AssetDetailDrawer';
+import { AssetDetailPanel } from './AssetDetailPanel';
 import { BuildingCardGrid } from './BuildingCardGrid';
 import { ItemCardGrid } from './ItemCardGrid';
 import { RecipeCardGrid } from './RecipeCardGrid';
@@ -256,7 +256,7 @@ export function GalleryPage() {
             `empty:${tab}`
           }
         >
-          <AssetDetailDrawer
+          <AssetDetailPanel
             tab={tab}
             filteredCount={filteredCount}
             totalCount={totalCount}

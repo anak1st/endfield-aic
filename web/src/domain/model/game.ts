@@ -82,7 +82,7 @@ export interface CreateSaveRequest {
 export interface CreateSaveResponse {
   slot: SaveSlotMeta;
   snapshot: SnapshotMeta;
-  session?: SessionSnapshot;
+  session?: SessionLayout;
 }
 
 /** `POST /api/session/save` 响应体。 */
@@ -106,7 +106,7 @@ export interface CellItemFrame {
   channel: 'belt' | 'pipe';
   x: number;
   y: number;
-  item_id: string;
+  item: string;
   cooldown: number;
 }
 
@@ -115,7 +115,7 @@ export interface DepartedItemFrame {
   channel: 'belt' | 'pipe';
   x: number;
   y: number;
-  item_id: string;
+  item: string;
 }
 
 /** 当前订阅基地内单台设备的简明状态摘要。 */
@@ -289,8 +289,8 @@ export interface ProductionReport {
   items: ProductionItemReport[];
 }
 
-/** 单个地区在会话静态骨架中的布局与校验视图。 */
-export interface SessionRegionSnapshot {
+/** 单个地区在会话静态布局骨架中的布局与校验视图。 */
+export interface SessionRegionLayout {
   region: string;
   region_name: string;
   default_zone: string;
@@ -299,8 +299,8 @@ export interface SessionRegionSnapshot {
   validations: ValidationReport[];
 }
 
-/** 当前活跃整游会话的静态骨架。 */
-export interface SessionSnapshot {
+/** 当前活跃整游会话的静态布局骨架。 */
+export interface SessionLayout {
   session_id: string;
   save_id?: string;
   save_name: string;
@@ -311,7 +311,7 @@ export interface SessionSnapshot {
   speed: 1 | 2 | 4;
   tick: number;
   world_secs: number;
-  regions: Record<string, SessionRegionSnapshot>;
+  regions: Record<string, SessionRegionLayout>;
   /** 当前存档收藏的物品。 */
   favorite_items: string[];
 }
@@ -319,7 +319,7 @@ export interface SessionSnapshot {
 /** 服务端经 WebSocket 下行发送的有序事件消息。 */
 export type ServerMessage =
   | { type: 'idle' }
-  | ({ type: 'snapshot' } & SessionSnapshot)
+  | ({ type: 'layout' } & SessionLayout)
   | ({ type: 'frame' } & SimFrame)
   | {
       type: 'ack';

@@ -2,9 +2,7 @@
  * 后端静态产线规划接口（`POST /api/plan`）对应的 TypeScript 领域类型定义。
  */
 
-import type { FormationKind, RecipeKind } from '@/domain/model/catalog';
-
-export type PlanItemMatter = 'solid' | 'liquid' | 'gas';
+import type { FormationKind, ItemMatter, RecipeKind } from '@/domain/model/catalog';
 
 /** 一条配方的理论用量与可建造数量：实体设备按台数，阵列按直穿格数与整带数。 */
 export type RecipeWorkload =
@@ -16,7 +14,7 @@ export type RecipeWorkload =
   | {
       kind: 'array';
       exact_cells: number;
-      full_belts: number;
+      discrete_belts: number;
     };
 
 export interface PlanTarget {
@@ -101,7 +99,7 @@ export interface TreeNode {
   item: string | null;
   label: string;
   rate_per_min: number | null;
-  matter: PlanItemMatter | null;
+  matter: ItemMatter | null;
   recipe: string | null;
   recipe_name: string | null;
   building: string | null;
@@ -168,7 +166,7 @@ export interface FormationLaneSummary {
 export interface ResourceUsage {
   item: string;
   item_name: string;
-  matter: PlanItemMatter;
+  matter: ItemMatter;
   rate_per_min: number;
   region_limit: number | null;
   utilization_pct: number | null;
@@ -178,7 +176,7 @@ export interface ResourceUsage {
 export interface ByproductSurplus {
   item: string;
   item_name: string;
-  matter: PlanItemMatter;
+  matter: ItemMatter;
   rate_per_min: number;
 }
 

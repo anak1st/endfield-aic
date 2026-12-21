@@ -66,7 +66,7 @@ fn reactor_accepts_any_solid_and_clears_only_when_two_channels_blocked() {
     let run_reactor_case = |with_second_powder: bool, auto_clear: bool| {
         let layout = overflow_reactor_factory(with_second_powder, auto_clear);
 
-        region_simulate(
+        simulate_region(
             RegionId::Wuling,
             &[(base, &layout)],
             SimOptions {
@@ -123,7 +123,7 @@ fn reactor_accepts_any_solid_and_clears_only_when_two_channels_blocked() {
 fn reactor_auto_clear_precedes_same_tick_logistics() {
     let base = CATALOG.base(RegionId::Wuling, "yinglongguan").unwrap();
     let factory = overflow_reactor_factory(true, true);
-    let compiled = aic_sim::region_compile(RegionId::Wuling, &[(base, &factory)])
+    let compiled = aic_sim::compile_region(RegionId::Wuling, &[(base, &factory)])
         .expect("扩容反应池清槽回归拓扑应可编译");
     let reactor_idx = compiled
         .devices
@@ -172,7 +172,7 @@ fn power_mode_strict_handles_blackout_termination_and_thermal_recovery() {
         ],
         ..BaseFactory::default()
     };
-    let strict_fail = region_simulate(
+    let strict_fail = simulate_region(
         RegionId::Wuling,
         &[(base, &overloaded)],
         SimOptions {
@@ -186,7 +186,7 @@ fn power_mode_strict_handles_blackout_termination_and_thermal_recovery() {
     assert!(strict_fail.terminated_by_blackout);
     assert_eq!(strict_fail.duration_secs, 0, "无热能池时应在首拍即终止");
 
-    let inf_ok = region_simulate(
+    let inf_ok = simulate_region(
         RegionId::Wuling,
         &[(base, &overloaded)],
         SimOptions {
@@ -216,7 +216,7 @@ fn power_mode_strict_handles_blackout_termination_and_thermal_recovery() {
         initial_warehouse: BTreeMap::from([(ItemId::BatteryWulingSc, 50)]),
         ..BaseFactory::default()
     };
-    let strict_ok = region_simulate(
+    let strict_ok = simulate_region(
         RegionId::Wuling,
         &[(base, &recoverable)],
         SimOptions {
@@ -376,7 +376,7 @@ fn environment_emitter_locks_active_environment_until_channels_expire() {
         ..BaseFactory::default()
     };
 
-    let compiled = aic_sim::region_compile(RegionId::Wuling, &[(base, &factory)])
+    let compiled = aic_sim::compile_region(RegionId::Wuling, &[(base, &factory)])
         .expect("气体散布机测试拓扑编译应成功");
     let mut world = aic_sim::SimWorld::new(
         std::sync::Arc::new(compiled),

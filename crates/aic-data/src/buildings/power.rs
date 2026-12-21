@@ -37,7 +37,7 @@ const RANGES_RELAY_POLE: &[BuildingRange] = &[BuildingRange {
 }];
 
 /// 官方分类：电力供应
-pub const POWER_BUILDINGS: &[BuildingDef] = &[
+pub const BUILDINGS: &[BuildingDef] = &[
     BuildingDef {
         id: BuildingId::RelayTower,
         name: "供电桩",
