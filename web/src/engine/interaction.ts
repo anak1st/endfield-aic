@@ -4,8 +4,22 @@
  * 纯相机变换（平移 / 缩放 / 视图旋转）统一见 `camera.ts`，本模块只处理已换算到网格坐标后的语义。
  */
 
-import type { ResolvedBaseLayout, ResolvedBuilding } from '@/domain/layout/geometry';
+import {
+  isConduitBuilding,
+  type ResolvedBaseLayout,
+  type ResolvedBuilding,
+} from '@/domain/layout/geometry';
 import type { HoverInfo, LayerVisibility, SelectionRef } from '@/domain/model/catalog';
+
+/** 暗管端点归管道图层控制，其余地面建筑归地面图层控制。 */
+function groundBuildingVisible(
+  layout: ResolvedBaseLayout,
+  layers: LayerVisibility,
+  buildingIndex: number,
+): boolean {
+  const def = layout.buildings[buildingIndex]?.def;
+  return def && isConduitBuilding(def) ? layers.pipe : layers.ground;
+}
 
 /** 按当前可见图层与管道专注优先级执行单元格命中检测。 */
 export function hitTestCell(
@@ -24,8 +38,10 @@ export function hitTestCell(
   if (layers.pipeFocus && layers.pipe) {
     if (pipeFit !== -1) return { type: 'building', index: pipeFit };
     if (pipeSeg !== -1) return { type: 'pipe', index: pipeSeg };
-    if (groundB !== -1) return { type: 'building', index: groundB };
-    if (beltSeg !== -1) return { type: 'belt', index: beltSeg };
+    if (groundB !== -1 && groundBuildingVisible(layout, layers, groundB)) {
+      return { type: 'building', index: groundB };
+    }
+    if (layers.ground && beltSeg !== -1) return { type: 'belt', index: beltSeg };
     const formation =
       includeFormation && layers.formation ? layout.formationAt[flat] : -1;
     if (formation !== -1) return { type: 'formation', index: formation };
@@ -35,7 +51,7 @@ export function hitTestCell(
   if (layers.pipe && pipeFit !== -1) {
     return { type: 'building', index: pipeFit };
   }
-  if (layers.ground && groundB !== -1) {
+  if (groundB !== -1 && groundBuildingVisible(layout, layers, groundB)) {
     return { type: 'building', index: groundB };
   }
   if (layers.pipe && pipeSeg !== -1) {
@@ -79,9 +95,11 @@ export function hitTestCandidates(
     const pipeSeg = layout.pipeSegmentAt[flat];
     if (pipeSeg !== -1) add({ type: 'pipe', index: pipeSeg });
   }
+  const groundB = layout.groundBuildingAt[flat];
+  if (groundB !== -1 && groundBuildingVisible(layout, layers, groundB)) {
+    add({ type: 'building', index: groundB });
+  }
   if (layers.ground) {
-    const groundB = layout.groundBuildingAt[flat];
-    if (groundB !== -1) add({ type: 'building', index: groundB });
     const beltSeg = layout.groundBeltAt[flat];
     if (beltSeg !== -1) add({ type: 'belt', index: beltSeg });
   }

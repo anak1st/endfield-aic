@@ -6,10 +6,10 @@
 use std::collections::HashSet;
 
 use crate::{
-    BuildingId, BuildingRole, CATALOG, ENVIRONMENT_DOMAINS, EnvironmentKind, FORMATION_DOMAINS,
-    FORMATION_RULES, FormationKind, HeightRange, ItemId, PortFlow, RecipeBuildings, RecipeId,
-    RecipeKind, RegionId, WarehouseBusSpec, buildings, environment_domain, formation_domain,
-    formation_rule, recipes,
+    BuildingCategory, BuildingId, BuildingRole, CATALOG, ENVIRONMENT_DOMAINS, EnvironmentKind,
+    FORMATION_DOMAINS, FORMATION_RULES, FormationKind, HeightRange, ItemId, PortFlow,
+    RecipeBuildings, RecipeId, RecipeKind, RegionId, WarehouseBusSpec, buildings,
+    environment_domain, formation_domain, formation_rule, recipes,
 };
 
 /// 校验所有 ItemId 枚举项与 ITEM_GROUPS 表一一对应且无重复。
@@ -88,6 +88,14 @@ fn all_buildings_exist_with_valid_ports() {
                     .iter()
                     .any(|domain| domain.emitters.iter().any(|e| e.building == b.id)),
                 "环境发射器 {:?} 必须登记在环境域能力表中",
+                b.id
+            );
+        }
+        if matches!(b.role, BuildingRole::Conduit { .. }) {
+            assert_eq!(
+                b.category,
+                BuildingCategory::Logistics,
+                "暗管是管道的特殊形式，应归物流设备而非仓库存取：{:?}",
                 b.id
             );
         }

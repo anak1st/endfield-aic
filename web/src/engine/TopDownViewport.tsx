@@ -112,7 +112,13 @@ function populateStaticLayers(
   }
   if (layers.ground) {
     staticRoot.addChild(buildBeltsLayer(layout, layers.pipeFocus));
-    const groundLayers = buildGroundBuildingLayers(layout, layers.pipeFocus);
+  }
+  if (layers.ground || layers.pipe) {
+    const groundLayers = buildGroundBuildingLayers(
+      layout,
+      layers.pipeFocus,
+      layers,
+    );
     passThroughRoot.addChild(groundLayers.passThrough);
     devicesRoot.addChild(groundLayers.blocking);
   }

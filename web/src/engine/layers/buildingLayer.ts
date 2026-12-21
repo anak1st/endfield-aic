@@ -7,6 +7,7 @@
 
 import { Container, Graphics, Text } from 'pixi.js';
 import {
+  isConduitBuilding,
   pipeCollisionHeight,
   pipeHeightBand,
   type ResolvedBaseLayout,
@@ -33,6 +34,7 @@ export interface GroundBuildingLayers {
 export function buildGroundBuildingLayers(
   layout: ResolvedBaseLayout,
   pipeFocus: boolean,
+  layers: Pick<LayerVisibility, 'ground' | 'pipe'>,
 ): GroundBuildingLayers {
   const passThrough = new Container();
   const blocking = new Container();
@@ -50,6 +52,7 @@ export function buildGroundBuildingLayers(
 
   for (const b of layout.buildings) {
     if (b.isPipeLayer) continue;
+    if (isConduitBuilding(b.def) ? !layers.pipe : !layers.ground) continue;
     const target =
       pipeHeightBand(b.def, pipeHeight) === 'below' ? passThrough : blocking;
     const dimmed = pipeFocus && !b.hasPipePort;
@@ -128,8 +131,9 @@ export function buildPortsLayer(
 
   for (const b of layout.buildings) {
     if (b.logisticsKind !== null) continue;
-    if (b.isPipeLayer && !layers.pipe) continue;
-    if (!b.isPipeLayer && !layers.ground) continue;
+    const pipeControlled = b.isPipeLayer || isConduitBuilding(b.def);
+    if (pipeControlled && !layers.pipe) continue;
+    if (!pipeControlled && !layers.ground) continue;
     if (layers.pipeFocus && !b.hasPipePort) continue;
 
     const connList = topology.buildingPorts.get(b.index) ?? [];

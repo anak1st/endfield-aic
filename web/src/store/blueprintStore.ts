@@ -9,7 +9,11 @@ import {
   fetchBlueprintList,
 } from '@/services/http/blueprints';
 import { BUILDING_MAP, REGION_MAP } from '@/domain/catalog/data';
-import { type ResolvedBaseLayout, resolveBaseLayout } from '@/domain/layout/geometry';
+import {
+  isConduitBuilding,
+  type ResolvedBaseLayout,
+  resolveBaseLayout,
+} from '@/domain/layout/geometry';
 import { type StaticTopology, buildStaticTopology } from '@/domain/layout/topology';
 import type {
   BaseAreaDef,
@@ -55,7 +59,11 @@ function resolvePreviewBaseDef(detail: BlueprintDetailResponse): {
   );
   const hasPipes =
     (detail.preview_factory.pipes?.length ?? 0) > 0 ||
-    (detail.preview_factory.conduits?.length ?? 0) > 0;
+    (detail.preview_factory.conduits?.length ?? 0) > 0 ||
+    detail.preview_factory.buildings.some((b) => {
+      const def = BUILDING_MAP.get(b.kind);
+      return def !== undefined && isConduitBuilding(def);
+    });
   const intendedRegion = intended
     ? REGION_MAP.get(intended.region)
     : undefined;

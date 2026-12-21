@@ -3,8 +3,8 @@ use crate::buildings::presets::{
     MODES_GAS, MODES_LIQUID, MODES_NORMAL, belt_in, belt_out, belt_out_slotted, pipe_in, pipe_out,
 };
 use crate::buildings::{
-    BuildingCategory, BuildingDef, BuildingId, BuildingRole, ConduitFlow, HeightRange, PortDef,
-    PowerProfile, WarehouseRole,
+    BuildingCategory, BuildingDef, BuildingId, BuildingRole, HeightRange, PortDef, PowerProfile,
+    WarehouseRole,
 };
 use crate::common::{Direction, GameVersion};
 
@@ -50,21 +50,6 @@ const PORTS_3X3_PROTOCOL_STASH: &[PortDef] = &[
 const PORTS_3X1_LOADER: &[PortDef] = &[belt_in(1, 0, Direction::North)];
 /// 仓库取货口（3×1）：南中 `(1, 0) S` 带出。
 const PORTS_3X1_UNLOADER: &[PortDef] = &[belt_out(1, 0, Direction::South)];
-
-/// 暗管入口（3×3）：西中 `(0, 1) W` 单管入。
-const PORTS_3X3_CONDUIT_IN: &[PortDef] = &[pipe_in(0, 1, Direction::West)];
-/// 暗管出口（3×3）：东中 `(2, 1) E` 单管出。
-const PORTS_3X3_CONDUIT_OUT: &[PortDef] = &[pipe_out(2, 1, Direction::East)];
-/// 多口暗管入口（3×5）：西侧 `(0, 1),(0, 3) W` 双管入。
-const PORTS_3X5_CONDUIT_IN: &[PortDef] = &[
-    pipe_in(0, 1, Direction::West),
-    pipe_in(0, 3, Direction::West),
-];
-/// 多口暗管出口（3×5）：东侧 `(2, 1),(2, 3) E` 双管出。
-const PORTS_3X5_CONDUIT_OUT: &[PortDef] = &[
-    pipe_out(2, 1, Direction::East),
-    pipe_out(2, 3, Direction::East),
-];
 
 /// 储液罐 / 储气罐（3×3）：西中 `(0, 1) W` 单管入、东中 `(2, 1) E` 单管出。
 const PORTS_3X3_TANK_IO: &[PortDef] = &[
@@ -181,74 +166,6 @@ pub const WAREHOUSE_BUILDINGS: &[BuildingDef] = &[
         role: BuildingRole::Warehouse(WarehouseRole::Unloader),
         placement: PlacementScope::Base,
         ports: PORTS_3X1_UNLOADER,
-        ranges: &[],
-    },
-    BuildingDef {
-        id: BuildingId::ConduitInlet,
-        name: "暗管入口",
-        category: BuildingCategory::Warehouse,
-        introduced_in: GameVersion::V1_1,
-        modes: MODES_NORMAL,
-        width: 3,
-        height: 3,
-        power: PowerProfile::Passive,
-        height_range: HeightRange::FULL,
-        role: BuildingRole::Conduit {
-            flow: ConduitFlow::Inlet,
-        },
-        placement: PlacementScope::Both,
-        ports: PORTS_3X3_CONDUIT_IN,
-        ranges: &[],
-    },
-    BuildingDef {
-        id: BuildingId::ConduitOutlet,
-        name: "暗管出口",
-        category: BuildingCategory::Warehouse,
-        introduced_in: GameVersion::V1_1,
-        modes: MODES_NORMAL,
-        width: 3,
-        height: 3,
-        power: PowerProfile::Passive,
-        height_range: HeightRange::FULL,
-        role: BuildingRole::Conduit {
-            flow: ConduitFlow::Outlet,
-        },
-        placement: PlacementScope::Both,
-        ports: PORTS_3X3_CONDUIT_OUT,
-        ranges: &[],
-    },
-    BuildingDef {
-        id: BuildingId::ConduitInletManifold,
-        name: "多口暗管入口",
-        category: BuildingCategory::Warehouse,
-        introduced_in: GameVersion::V1_1,
-        modes: MODES_NORMAL,
-        width: 3,
-        height: 5,
-        power: PowerProfile::Passive,
-        height_range: HeightRange::FULL,
-        role: BuildingRole::Conduit {
-            flow: ConduitFlow::Inlet,
-        },
-        placement: PlacementScope::Both,
-        ports: PORTS_3X5_CONDUIT_IN,
-        ranges: &[],
-    },
-    BuildingDef {
-        id: BuildingId::ConduitOutletManifold,
-        name: "多口暗管出口",
-        category: BuildingCategory::Warehouse,
-        introduced_in: GameVersion::V1_1,
-        modes: MODES_NORMAL,
-        width: 3,
-        height: 5,
-        power: PowerProfile::Passive,
-        height_range: HeightRange::FULL,
-        role: BuildingRole::Conduit {
-            flow: ConduitFlow::Outlet,
-        },
-        placement: PlacementScope::Both,
-        ports: PORTS_3X5_CONDUIT_OUT,
         ranges: &[],
     },
     BuildingDef {

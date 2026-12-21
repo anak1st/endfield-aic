@@ -10,7 +10,7 @@ import {
   mixColorWithWhite,
 } from '../src/domain/view/itemColor';
 import { itemExcludedCells } from '../src/domain/view/itemDisplay';
-import { hitTestCandidates } from '../src/engine/interaction';
+import { hitTestCandidates, hitTestCell } from '../src/engine/interaction';
 
 function cellLayer(index: number): Int32Array {
   return Int32Array.of(index);
@@ -22,6 +22,7 @@ function candidateLayout(overrides: {
   pipeFit?: Int32Array;
   pipeSeg?: Int32Array;
   formation?: Int32Array;
+  buildings?: ResolvedBaseLayout['buildings'];
 }): ResolvedBaseLayout {
   const empty = () => Int32Array.of(-1);
   return {
@@ -32,6 +33,7 @@ function candidateLayout(overrides: {
     pipeFittingAt: overrides.pipeFit ?? empty(),
     pipeSegmentAt: overrides.pipeSeg ?? empty(),
     formationAt: overrides.formation ?? empty(),
+    buildings: overrides.buildings ?? [],
   } as unknown as ResolvedBaseLayout;
 }
 
@@ -99,6 +101,36 @@ describe('同格多对象命中测试', () => {
     expect(
       hitTestCandidates(layout, { ...layers, formation: false }, 0, 0),
     ).toEqual([{ type: 'belt', index: 4 }]);
+  });
+
+  it('暗管端点随管道图层显隐，不被地面图层单独显示或命中', () => {
+    const conduit = {
+      def: { role: { conduit: { flow: 'inlet' } } },
+    } as unknown as ResolvedBaseLayout['buildings'][number];
+    const layout = candidateLayout({
+      ground: cellLayer(0),
+      buildings: [conduit],
+    });
+    const groundOnly = {
+      ground: true,
+      pipe: false,
+      ports: false,
+      power: false,
+      gas: true,
+      formation: true,
+      pipeFocus: false,
+    };
+    expect(hitTestCell(layout, groundOnly, 0, 0)).toBeNull();
+    expect(hitTestCandidates(layout, groundOnly, 0, 0)).toEqual([]);
+
+    const pipeOnly = { ...groundOnly, ground: false, pipe: true };
+    expect(hitTestCell(layout, pipeOnly, 0, 0)).toEqual({
+      type: 'building',
+      index: 0,
+    });
+    expect(hitTestCandidates(layout, pipeOnly, 0, 0)).toEqual([
+      { type: 'building', index: 0 },
+    ]);
   });
 });
 

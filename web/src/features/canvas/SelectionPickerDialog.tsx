@@ -5,7 +5,10 @@
 import { Dialog } from 'radix-ui';
 import { Boxes, GitBranch, Route, X } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { ResolvedBaseLayout } from '@/domain/layout/geometry';
+import {
+  isConduitBuilding,
+  type ResolvedBaseLayout,
+} from '@/domain/layout/geometry';
 import { formationBuildingTitle } from '@/domain/production/formations';
 import type { SelectionRef } from '@/domain/model/catalog';
 import { Button } from '@/ui/Button';
@@ -38,7 +41,11 @@ function resolveCandidateMeta(
     return {
       title: b.def.name,
       id: b.def.id,
-      layerLabel: b.isPipeLayer ? '高架层' : '地面层',
+      layerLabel: b.isPipeLayer
+        ? '高架层'
+        : isConduitBuilding(b.def)
+          ? '管道层'
+          : '地面层',
       icon: (
         <BuildingIcon
           buildingId={b.def.id}

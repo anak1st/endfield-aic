@@ -75,13 +75,15 @@
 | `FormationEmitter` | 能力由阵列来源能力表给出 | 明晦炉 / 分影明晦炉，产生 5×5 阵列区 |
 | `Warehouse(WarehouseRole)` | Core / Unloader / Loader / Stash / Tank / BusSource / BusSegment | 总仓、存取口、缓冲箱罐、存取线组件 |
 | `RebuildingSupply` | 每种任务物品独立计数上限 `8000`；10s 周期配额 `5 / 5 / 10` | 重建供应终端，全区端口共享一套仓库与周期，只接收三种重建任务物品，不读写共享总仓 |
-| `Conduit { flow }` | `Inlet` / `Outlet` | 暗管端点，未配对时有边界供料或排放语义 |
+| `Conduit { flow }` | `Inlet` / `Outlet` | 管道的特殊形式，归物流设备而非仓库存取；不接入共享总仓，未配对时可有外部供料或排放语义 |
 | `Extractor` | — | 矿产/流体/气体开采设备 |
 | `VirtualFormation` | — | 明/晦/衡阵列的虚拟设备占位，不是可放置的实体机器；实际占地由 5×5 阵列区决定 |
 
 `PowerProfile::can_disable()` 决定能否置 `disabled`；`requires_grid()` 决定是否必须处于供电覆盖。`WarehouseRole::Stash` 带槽数、单槽上限与无线上传周期；`Tank` 带单槽容量。
 
 全量 70 项建筑与每个建筑的精确端口见 [../game/02-buildings.md](../game/02-buildings.md)。
+
+暗管端点属于 `BuildingCategory::Logistics`，与高架管道共用画布管道图层，但保留独立 `Conduit` 角色处理配对与外部供排。
 
 ---
 
