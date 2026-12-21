@@ -8,7 +8,11 @@ import { ArrowDownLeft, ArrowUpRight, X } from 'lucide-react';
 import { useMemo } from 'react';
 import { itemIconUrl } from '@/domain/view/catalogDisplay';
 import { outputSlotLabel } from '@/domain/view/deviceConfig';
-import type { ResolvedBaseLayout, ResolvedBuilding } from '@/domain/layout/geometry';
+import {
+  canConfigureExternalSupply,
+  type ResolvedBaseLayout,
+  type ResolvedBuilding,
+} from '@/domain/layout/geometry';
 import { CATEGORY_STYLES, directionZh, modeZh } from '@/domain/view/palette';
 import type { RecipeIndex } from '@/domain/production/recipes';
 import {
@@ -90,13 +94,24 @@ export function BuildingDetail({
       iconSrc: itemIconUrl(b.placement.item),
     });
   }
-  if (b.placement.rate !== undefined) {
+  const logistics =
+    typeof b.def.role === 'object' && 'logistics' in b.def.role
+      ? b.def.role.logistics
+      : null;
+  const admissionChannel =
+    logistics?.kind === 'admission' ? logistics.channel : null;
+  const admissionItemSelected = admissionChannel !== null && Boolean(b.placement.item);
+  if (admissionItemSelected && b.placement.rate !== undefined) {
     specEntries.push({ label: '限流速率', value: `${b.placement.rate} /min`, mono: true });
   }
-  if (b.placement.limit !== undefined) {
+  if (
+    admissionChannel === 'belt' &&
+    admissionItemSelected &&
+    b.placement.limit !== undefined
+  ) {
     specEntries.push({ label: '定量通行', value: `${b.placement.limit}`, mono: true });
   }
-  if (b.placement.source) {
+  if (b.placement.source && canConfigureExternalSupply(layout, b)) {
     specEntries.push({
       label: '外部供料',
       value: itemMap.get(b.placement.source)?.name ?? b.placement.source,

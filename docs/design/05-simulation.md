@@ -81,7 +81,7 @@
    - `EnvironmentEmitter`：气体散布机，可执行气体环境维持配方与可接受气体；
    - `FormationEmitter`：明晦炉 / 分影明晦炉，可执行阵列维持配方与可接受气体；
    - `ProtocolCore`、`WarehouseUnloader { item }`、`WarehouseLoader`、`ProtocolStash { accepted_matter, can_upload, slots, ... }`、`RebuildingSupplyPort { item_capacity, cycle_ticks, quotas }`、`ConduitInlet { sink }`、`ConduitOutlet { source }`、`Passive`。重建供应端口只接受 `quotas` 列出的任务物品；入料写入 `SimWorld.rebuilding_supply` 这一全区共享仓库，各物品独立按 `item_capacity` 封顶，不读写地区共享总仓，其行为不归入 `WarehouseRole`。
-2. **端口展开**：每个物理端口按旋转后的世界半格坐标建立端点方向；建筑间的传送带/管道接口贴合即连线，功能件按类型生成输入/输出端点（分流器 1 进 3 出、汇流器 3 进 1 出、桥接器 NS/EW 两独立通道、准入口 1 进 1 出）。暗管配对按坐标建立 `CompiledConduitLink { inlet_device, outlet_device, max_per_tick }`。
+2. **端口展开**：每个物理端口按旋转后的世界半格坐标建立端点方向；建筑间的传送带/管道接口贴合即连线，分流 / 汇流 / 桥接 / 准入口各自占用所在格替换一段普通路径，并按类型生成输入/输出端点（分流器 1 进 3 出、汇流器 3 进 1 出、桥接器 NS/EW 两独立通道、准入口 1 进 1 出）。暗管配对按坐标建立 `CompiledConduitLink { inlet_device, outlet_device, max_per_tick }`。准入口未选过滤物品时等同普通路径；选物品只过滤，不降速；未配置限速时管道通道保持 120/min 的一拍一件通行，只有管道准入口配置 `rate` 时才进入 10 秒限流窗（校验要求 6~60 且为 6 的倍数）。`limit` 只用于传送带准入口；`rate`、`limit` 与 `source` 都必须以已选择过滤物品为前提。
 3. **物流节点化**：
    - 传送带/管道折线按连续路径段建模为一个 `CompiledNode`（`cell_len` 为展开格数，内部仍逐格保存物品与冷却）；1×1 功能件各占一个节点。编译前先规范化路径：尾格沿出向贴合下一段起点且对端入向相反的相邻 `PathSegment` 合并为一条连续折线只生成一个节点（纯闭环同理），避免同一物理传送带因静态分段方式不同而改变阻尼跳数或动态存档锚点。
    - 相邻路径段与功能件按端点方向连接；桥接器拆成 `ConnectorNs`/`ConnectorEw` 两个节点。
@@ -144,7 +144,7 @@
    - `refresh_power_grid`：严格模式比较 `current_power_generation` 与 `total_power_demand`；发电 < 耗电置 `power_outage = true` 并累计连续断电；严格模式在“无连通热能发电站”或连续断电 ≥ `MAX_COLD_START_BLACKOUT_TICKS`（10 分钟）且 `stop_on_blackout` 为真时 `terminated_by_blackout = true`；`Infinite` 强制无断电。
    - `supply_regional_resources`：在 `world.tick % 20 == 0` 的 10 秒边界按 `1/6` 整数余数发放资源配额；固态直接尝试入总仓（满则拒收），液/气进入配额可用池。
    - `transfer_conduits`：未配对暗管出口按 `source` 供料、入口按 `sink` 排放；已配对入口→出口直传，单拍上限取两端物理端口数较小值，单槽 500。
-   - `refresh_logistics_nodes`：准入口 10 秒窗口配额刷新、节点/端口冷却递减。
+   - `refresh_logistics_nodes`：准入口 10 秒窗口配额刷新、节点/端口冷却递减；配置了 `source` 的准入口从地区配额（或无限外部供应）向自身节点首格注料，但仅限贴边且由外向内（输入口朝外、输出口朝内）并通过静态校验的准入口；暗管出口的外部供料不受此贴边限制。
    - `advance_and_settle_devices`：设备加工倒计时递减、到期配方尝试写入输出（放不下则保持阻塞）、激活剩余拍更新等。
    - `apply_reactor_blockage_auto_clear`：扩容反应池（开启 `auto_clear`）在 Phase A 末尾、物流搬运之前，当完成但输出阻塞的通道数达到阈值（2）时清空共享缓存槽。
 2. **Phase B · `tick_transfer`**

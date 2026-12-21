@@ -144,6 +144,25 @@ pub fn factory_validate(
         }
 
         validate_building_config(b, def, mode, &mut issues);
+        if b.source.is_some()
+            && matches!(
+                def.role,
+                BuildingRole::Logistics {
+                    kind: LogisticsKind::Admission,
+                    ..
+                }
+            )
+            && !admission_external_source_faces_inward(bw, bh, b, def, mode)
+        {
+            issues.error(
+                IssueCode::Config,
+                &[b.pos],
+                format!(
+                    "{}({},{}) 外部供料仅允许贴边且由外向内接入",
+                    def.name, b.pos[0], b.pos[1]
+                ),
+            );
+        }
 
         let (fw, fh) = rotate_footprint(def.width as u16, def.height as u16, b.rot);
         let powered = is_building_powered(&power_ranges, b.pos, fw, fh);
@@ -326,6 +345,52 @@ pub fn factory_validate(
     })
 }
 
+/// 判断准入口的外部供料是否位于基地边缘，且输入口朝外、输出口朝内。
+fn admission_external_source_faces_inward(
+    base_width: u16,
+    base_height: u16,
+    b: &BuildingPlacement,
+    def: &BuildingDef,
+    mode: BuildingMode,
+) -> bool {
+    let (fw, fh) = rotate_footprint(def.width as u16, def.height as u16, b.rot);
+    let x0 = i32::from(b.pos[0]);
+    let y0 = i32::from(b.pos[1]);
+    let x1 = x0 + i32::from(fw);
+    let y1 = y0 + i32::from(fh);
+    let mut outward = Vec::new();
+    if y0 == 0 {
+        outward.push(Direction::North);
+    }
+    if x1 == i32::from(base_width) {
+        outward.push(Direction::East);
+    }
+    if y1 == i32::from(base_height) {
+        outward.push(Direction::South);
+    }
+    if x0 == 0 {
+        outward.push(Direction::West);
+    }
+    if outward.is_empty() {
+        return false;
+    }
+    let mut inputs = Vec::new();
+    let mut outputs = Vec::new();
+    for port in def.ports {
+        if port.mode.is_some_and(|req| req != mode) {
+            continue;
+        }
+        let dir = port.dir.rotate_cw(b.rot);
+        match port.flow {
+            PortFlow::Input | PortFlow::ActivationInput => inputs.push(dir),
+            PortFlow::Output => outputs.push(dir),
+        }
+    }
+    outward
+        .iter()
+        .any(|&dir| inputs.contains(&dir) && outputs.contains(&dir.opposite()))
+}
+
 /// 校验单个建筑实例上声明的可选配置字段是否与该建筑原型及当前模式兼容。
 fn validate_building_config(
     b: &BuildingPlacement,
@@ -415,24 +480,39 @@ fn validate_building_config(
     }
 
     if let Some(rate) = b.rate {
-        if !matches!(
-            def.role,
+        match def.role {
             BuildingRole::Logistics {
+                channel,
                 kind: LogisticsKind::Admission,
-                ..
+            } => {
+                if b.item.is_none() {
+                    issues.error(
+                        IssueCode::Config,
+                        &[[x, y]],
+                        format!("{}({x},{y}) 必须先选择过滤物品才能启用限速", def.name),
+                    );
+                } else if rate == 0 {
+                    issues.error(
+                        IssueCode::Config,
+                        &[[x, y]],
+                        format!("{}({x},{y}) 的限流速率（rate）必须大于 0", def.name),
+                    );
+                } else if channel == PortKind::Pipe && (!(6..=60).contains(&rate) || rate % 6 != 0)
+                {
+                    issues.error(
+                        IssueCode::Config,
+                        &[[x, y]],
+                        format!("{}({x},{y}) 的管道限速必须为 6~60 且为 6 的倍数", def.name),
+                    );
+                }
             }
-        ) {
-            issues.error(
-                IssueCode::Config,
-                &[[x, y]],
-                format!("{}({x},{y}) 不支持限流速率配置（rate）", def.name),
-            );
-        } else if rate == 0 {
-            issues.error(
-                IssueCode::Config,
-                &[[x, y]],
-                format!("{}({x},{y}) 的限流速率（rate）必须大于 0", def.name),
-            );
+            _ => {
+                issues.error(
+                    IssueCode::Config,
+                    &[[x, y]],
+                    format!("{}({x},{y}) 不支持限流速率配置（rate）", def.name),
+                );
+            }
         }
     }
 
@@ -448,6 +528,12 @@ fn validate_building_config(
                 IssueCode::Config,
                 &[[x, y]],
                 format!("{}({x},{y}) 不支持定量上限配置（limit）", def.name),
+            );
+        } else if b.item.is_none() {
+            issues.error(
+                IssueCode::Config,
+                &[[x, y]],
+                format!("{}({x},{y}) 必须先选择过滤物品才能启用定量通行", def.name),
             );
         } else if limit == 0 {
             issues.error(
@@ -542,6 +628,19 @@ fn validate_building_config(
                             def.name,
                             CATALOG.item(source_item).name
                         ),
+                    );
+                }
+                if b.item.is_none() {
+                    issues.error(
+                        IssueCode::Config,
+                        &[[x, y]],
+                        format!("{}({x},{y}) 必须先选择过滤物品才能配置外部供料", def.name),
+                    );
+                } else if b.item != Some(source_item) {
+                    issues.error(
+                        IssueCode::Config,
+                        &[[x, y]],
+                        format!("{}({x},{y}) 的外部供料物品必须与过滤物品一致", def.name),
                     );
                 }
             }

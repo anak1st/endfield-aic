@@ -716,3 +716,60 @@ fn departed_items_tracks_path_end_delivery_and_ignores_in_place_conversion() {
         "路径段累计放行计数应与离队事件数一致"
     );
 }
+
+/// 管道准入口替换管道中的一格：未限速时保持 120/min 满速；只选过滤物品仅过滤、不降速。
+#[test]
+fn pipe_admission_replaces_pipe_cell_at_full_rate_without_speed_limit() {
+    let base = CATALOG.base(RegionId::Wuling, "yinglongguan").unwrap();
+    let run = |filter: Option<ItemId>| {
+        let mut outlet = place(BuildingId::ConduitOutlet, [0, 0]);
+        outlet.source = Some(ItemId::WaterClean);
+        let mut admission = place(BuildingId::PipeAdmission, [4, 1]);
+        admission.rot = 270;
+        admission.item = filter;
+        let mut sink = place(BuildingId::ConduitInlet, [6, 0]);
+        sink.sink = true;
+        let factory = BaseFactory {
+            buildings: vec![outlet, admission, sink],
+            pipes: vec![
+                PathSegment {
+                    dir_in: Direction::West,
+                    dir_out: Direction::East,
+                    pts: vec![[3, 1]],
+                },
+                PathSegment {
+                    dir_in: Direction::West,
+                    dir_out: Direction::East,
+                    pts: vec![[5, 1]],
+                },
+            ],
+            ..BaseFactory::default()
+        };
+        let report = region_simulate(
+            RegionId::Wuling,
+            &[(base, &factory)],
+            SimOptions {
+                duration_secs: 300,
+                warmup_secs: 60,
+                power_mode: PowerMode::Infinite,
+                ..SimOptions::default()
+            },
+        )
+        .expect("准入口替换管格的全速仿真应成功");
+        report
+            .item_stat(ItemId::WaterClean)
+            .map_or(0.0, |s| s.external_sunk_per_min)
+    };
+
+    for (label, filter) in [
+        ("未配置准入口", None),
+        ("仅选择过滤物品", Some(ItemId::WaterClean)),
+    ] {
+        let rate = run(filter);
+        assert!(
+            (rate - 120.0).abs() < 0.2,
+            "{label} 未开启限速时应保持管道 120/min 满速，实测 {rate:.2}"
+        );
+    }
+    assert_eq!(run(Some(ItemId::AcidPrecipitation)), 0.0);
+}

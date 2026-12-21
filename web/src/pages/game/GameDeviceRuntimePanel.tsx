@@ -19,7 +19,11 @@ import {
   outputSlotLabel,
   parseOptionalNumberInput,
 } from '@/domain/view/deviceConfig';
-import type { ResolvedBuilding } from '@/domain/layout/geometry';
+import {
+  canConfigureExternalSupply,
+  type ResolvedBaseLayout,
+  type ResolvedBuilding,
+} from '@/domain/layout/geometry';
 import {
   SIM_TICKS_PER_SEC,
   type ChannelHaltReason,
@@ -152,15 +156,6 @@ function isAdmissionRole(role: BuildingRole): boolean {
   );
 }
 
-/** 判断建筑是否为暗管出口。 */
-function isConduitOutletRole(role: BuildingRole): boolean {
-  return (
-    typeof role === 'object' &&
-    'conduit' in role &&
-    role.conduit.flow === 'outlet'
-  );
-}
-
 /** 当前配置字段：可选项用下拉框，布尔项用开关，数值项用只读输入框。 */
 type ConfigField =
   | {
@@ -213,7 +208,10 @@ function isConduitInletRole(role: BuildingRole): boolean {
 }
 
 /** 把设备当前的可选配置整理为下拉框、开关与数值框字段。 */
-function buildConfigFields(building: ResolvedBuilding): ConfigField[] {
+function buildConfigFields(
+  building: ResolvedBuilding,
+  layout: ResolvedBaseLayout,
+): ConfigField[] {
   const placement = building.placement;
   const role = building.def.role;
   const fields: ConfigField[] = [];
@@ -299,7 +297,8 @@ function buildConfigFields(building: ResolvedBuilding): ConfigField[] {
     });
   }
 
-  if (admission || placement.rate !== undefined) {
+  const itemSelected = admission && placement.item !== undefined;
+  if (itemSelected) {
     fields.push({
       kind: 'number',
       key: 'rate',
@@ -309,7 +308,12 @@ function buildConfigFields(building: ResolvedBuilding): ConfigField[] {
       suffix: '/min',
     });
   }
-  if (admission || placement.limit !== undefined) {
+  if (
+    itemSelected &&
+    typeof role === 'object' &&
+    'logistics' in role &&
+    role.logistics.channel === 'belt'
+  ) {
     fields.push({
       kind: 'number',
       key: 'limit',
@@ -319,7 +323,7 @@ function buildConfigFields(building: ResolvedBuilding): ConfigField[] {
       suffix: '件',
     });
   }
-  if (placement.source !== undefined || isConduitOutletRole(role)) {
+  if (canConfigureExternalSupply(layout, building)) {
     const value = placement.source ?? '';
     const portKind: PortKind = admission
       ? (admissionChannel ?? 'belt')
@@ -890,6 +894,8 @@ function EnvironmentStatusRow({
 
 interface GameDeviceRuntimePanelProps {
   building: ResolvedBuilding;
+  /** 当前基地布局，用于判断外部供料入口是否贴边且朝向基地内。 */
+  layout: ResolvedBaseLayout;
 }
 
 /** 把物流节点类别转换为侧栏可读的通道名。 */
@@ -942,14 +948,16 @@ function InspectionNotice({
 /** 8 类 1×1 物流功能件的实时运行视图：逐通道展示当前物品与数量。 */
 function LogisticsRuntimeView({
   building,
+  layout,
   detail,
 }: {
   building: ResolvedBuilding;
+  layout: ResolvedBaseLayout;
   detail: LogisticsRuntimeDetail;
 }) {
   const configFields = useMemo(
-    () => buildConfigFields(building),
-    [building],
+    () => buildConfigFields(building, layout),
+    [building, layout],
   );
   const limit = building.placement.limit;
   const configuredItem = building.placement.item ?? building.placement.source ?? null;
@@ -1006,12 +1014,13 @@ function LogisticsRuntimeView({
 /** 设备「运行」页签。 */
 export function GameDeviceRuntimePanel({
   building,
+  layout,
 }: GameDeviceRuntimePanelProps) {
   const inspection = useGameStore((s) => s.inspection);
   const setInspect = useGameStore((s) => s.setInspect);
   const configFields = useMemo(
-    () => buildConfigFields(building),
-    [building],
+    () => buildConfigFields(building, layout),
+    [building, layout],
   );
   const target: [number, number] = [building.x, building.y];
   const sameTarget = (pos: readonly [number, number]) =>
@@ -1050,7 +1059,13 @@ export function GameDeviceRuntimePanel({
       );
     }
     if (inspection.detail.detail_kind === 'logistics') {
-      return <LogisticsRuntimeView building={building} detail={inspection.detail} />;
+      return (
+        <LogisticsRuntimeView
+          building={building}
+          layout={layout}
+          detail={inspection.detail}
+        />
+      );
     }
   }
   const detail: MachineRuntimeDetail | null =

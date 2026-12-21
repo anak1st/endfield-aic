@@ -726,3 +726,153 @@ fn validate_formation_zones_require_exact_overlap_and_allow_overhead_pipes() {
         grounded_pipe_fitting.errors()
     );
 }
+
+/// 准入口的过滤物品是限速与定量的前提；管道限速为 6~60 的 6 倍数，定量仅传送带支持。
+#[test]
+fn validate_admission_controls_require_item_and_pipe_rate_bounds() {
+    let base = CATALOG.base(RegionId::Wuling, "yinglongguan").unwrap();
+    let check = |b: aic_sim::BuildingPlacement| {
+        factory_validate(
+            base,
+            &BaseFactory {
+                buildings: vec![b],
+                ..BaseFactory::default()
+            },
+        )
+        .unwrap()
+    };
+
+    assert_clean(
+        &check({
+            let mut b = place(BuildingId::PipeAdmission, [4, 4]);
+            b.item = Some(ItemId::Xiragen);
+            b.rate = Some(60);
+            b
+        }),
+        "已选过滤物品的 60/min 管道限速应合法",
+    );
+    assert_clean(
+        &check({
+            let mut b = place(BuildingId::BeltAdmission, [4, 4]);
+            b.item = Some(ItemId::OriginiumOre);
+            b.rate = Some(12);
+            b.limit = Some(10);
+            b
+        }),
+        "已选过滤物品的传送带限速与定量应合法",
+    );
+
+    let no_item_rate = check({
+        let mut b = place(BuildingId::PipeAdmission, [4, 4]);
+        b.rate = Some(60);
+        b
+    });
+    assert_issue(
+        &no_item_rate,
+        IssueSeverity::Error,
+        IssueCode::Config,
+        [4, 4],
+        "必须先选择过滤物品才能启用限速",
+        "未选择过滤物品时不应启用限速",
+    );
+    let no_item_limit = check({
+        let mut b = place(BuildingId::BeltAdmission, [4, 4]);
+        b.limit = Some(5);
+        b
+    });
+    assert_issue(
+        &no_item_limit,
+        IssueSeverity::Error,
+        IssueCode::Config,
+        [4, 4],
+        "必须先选择过滤物品才能启用定量通行",
+        "未选择过滤物品时不应启用定量",
+    );
+    for bad_rate in [0, 4, 18 + 1, 62] {
+        let report = check({
+            let mut b = place(BuildingId::PipeAdmission, [4, 4]);
+            b.item = Some(ItemId::Xiragen);
+            b.rate = Some(bad_rate);
+            b
+        });
+        assert!(
+            !report.is_valid(),
+            "管道限速 {bad_rate} 超出 6~60 的 6 倍数范围应报错：{:?}",
+            report.errors()
+        );
+    }
+    let pipe_limit = check({
+        let mut b = place(BuildingId::PipeAdmission, [4, 4]);
+        b.item = Some(ItemId::Xiragen);
+        b.limit = Some(5);
+        b
+    });
+    assert_issue(
+        &pipe_limit,
+        IssueSeverity::Error,
+        IssueCode::Config,
+        [4, 4],
+        "不支持定量上限配置",
+        "管道准入口不应支持定量上限",
+    );
+}
+
+/// 管道外部供料须贴边且由外向内；暗管出口不要求贴边，配置外部供料本身不能省略过滤物品。
+#[test]
+fn validate_pipe_external_supply_requires_inward_boundary_but_conduit_is_exempt() {
+    let base = CATALOG.base(RegionId::Wuling, "yinglongguan").unwrap();
+    let check = |b: aic_sim::BuildingPlacement| {
+        factory_validate(
+            base,
+            &BaseFactory {
+                buildings: vec![b],
+                ..BaseFactory::default()
+            },
+        )
+        .unwrap()
+    };
+    let mut boundary_ok = place(BuildingId::PipeAdmission, [4, 0]);
+    boundary_ok.item = Some(ItemId::Xiragen);
+    boundary_ok.source = Some(ItemId::Xiragen);
+    assert_clean(&check(boundary_ok), "上边界朝外的管道准入口应可外部供料");
+
+    let mut interior = place(BuildingId::PipeAdmission, [4, 4]);
+    interior.item = Some(ItemId::Xiragen);
+    interior.source = Some(ItemId::Xiragen);
+    assert_issue(
+        &check(interior),
+        IssueSeverity::Error,
+        IssueCode::Config,
+        [4, 4],
+        "外部供料仅允许贴边且由外向内接入",
+        "场内管道准入口不应允许外部供料",
+    );
+
+    let mut reversed = place(BuildingId::PipeAdmission, [4, 0]);
+    reversed.rot = 180;
+    reversed.item = Some(ItemId::Xiragen);
+    reversed.source = Some(ItemId::Xiragen);
+    assert_issue(
+        &check(reversed),
+        IssueSeverity::Error,
+        IssueCode::Config,
+        [4, 0],
+        "外部供料仅允许贴边且由外向内接入",
+        "贴边但朝内的管道准入口不应允许外部供料",
+    );
+
+    let mut conduit = place(BuildingId::ConduitOutlet, [10, 10]);
+    conduit.source = Some(ItemId::WaterClean);
+    assert_clean(&check(conduit), "暗管出口在场内也应允许外部供料");
+
+    let mut no_item = place(BuildingId::PipeAdmission, [4, 0]);
+    no_item.source = Some(ItemId::Xiragen);
+    assert_issue(
+        &check(no_item),
+        IssueSeverity::Error,
+        IssueCode::Config,
+        [4, 0],
+        "必须先选择过滤物品才能配置外部供料",
+        "管道准入口未选择过滤物品时不应配置外部供料",
+    );
+}

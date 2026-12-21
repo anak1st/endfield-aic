@@ -217,7 +217,7 @@ export function GameDeviceSidebar({
           <div className="flex min-h-0 flex-1 flex-col">
             {tab === 'run' ? (
               building ? (
-                <GameDeviceRuntimePanel building={building} />
+                <GameDeviceRuntimePanel building={building} layout={layout} />
               ) : segment ? (
                 <GamePathRuntimePanel
                   segment={segment}

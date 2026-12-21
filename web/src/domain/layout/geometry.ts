@@ -338,6 +338,60 @@ export function isConduitBuilding(def: BuildingDef): boolean {
   return typeof def.role === 'object' && 'conduit' in def.role;
 }
 
+/**
+ * 判断准入口是否贴边且由外向内：输入口朝基地外、输出口朝基地内。
+ * 暗管出口是另一种外部供料入口，不要求贴边。
+ */
+export function admissionFacesInward(
+  layout: ResolvedBaseLayout,
+  building: ResolvedBuilding,
+): boolean {
+  const role = building.def.role;
+  if (
+    typeof role !== 'object' ||
+    !('logistics' in role) ||
+    role.logistics.kind !== 'admission'
+  ) {
+    return false;
+  }
+  const outward: Direction[] = [];
+  if (building.y === 0) outward.push('north');
+  if (building.x + building.width === layout.width) outward.push('east');
+  if (building.y + building.height === layout.height) outward.push('south');
+  if (building.x === 0) outward.push('west');
+  return outward.some(
+    (dir) =>
+      building.ports.some(
+        (port) => port.flow === 'input' && port.dir === dir,
+      ) &&
+      building.ports.some(
+        (port) =>
+          port.flow === 'output' && port.dir === oppositeDirection(dir),
+      ),
+  );
+}
+
+/**
+ * 当前摆放是否可配置外部供料：暗管出口任意位置；准入口须已选择过滤物品，
+ * 并贴边、由外向内接入。
+ */
+export function canConfigureExternalSupply(
+  layout: ResolvedBaseLayout,
+  building: ResolvedBuilding,
+): boolean {
+  const role = building.def.role;
+  if (
+    typeof role === 'object' &&
+    'conduit' in role &&
+    role.conduit.flow === 'outlet'
+  ) {
+    return true;
+  }
+  return (
+    Boolean(building.placement.item) && admissionFacesInward(layout, building)
+  );
+}
+
 /** 将正交折线拐点展开为带逐格进出方向的格序列。 */
 export function expandPathCells(seg: PathSegment): ResolvedPathCell[] {
   const pts = seg.pts;

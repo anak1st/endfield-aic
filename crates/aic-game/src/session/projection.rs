@@ -433,8 +433,10 @@ mod tests {
         unloader.item = Some(ItemId::OriginiumOre);
         let loader = place(BuildingId::WarehouseLoader, [1, 8]);
         let mut admission = place(BuildingId::BeltAdmission, [12, 2]);
+        admission.item = Some(ItemId::OriginiumOre);
         admission.rate = Some(12);
         let mut limited = place(BuildingId::BeltAdmission, [15, 2]);
+        limited.item = Some(ItemId::OriginiumOre);
         limited.limit = Some(3);
         let factory = BaseFactory {
             buildings: vec![
