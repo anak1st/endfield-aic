@@ -21,6 +21,25 @@ const MAX_OUTER_ITERS: usize = 32;
 const DIVERGE_LIMIT: f64 = 1e12;
 const RELAX_ALPHA: f64 = 0.5;
 
+/// 单条工艺触顶截断后的后续承接结果。
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum TruncationOutcome {
+    /// 剩余需求已完全由后续顺位配方承接。
+    FulfilledByFallback,
+    /// 后续顺位仅承接部分需求，最终仍形成供给缺口。
+    FallbackConstrained {
+        /// 后续顺位实际承接的速率（个/分钟）。
+        fallback_covered: f64,
+        /// 最终未能满足的缺口速率（个/分钟）。
+        unmet_rate: f64,
+    },
+    /// 无可用后续顺位承接，剩余需求直接形成供给缺口。
+    UnmetDeficit {
+        /// 最终未能满足的缺口速率（个/分钟）。
+        unmet_rate: f64,
+    },
+}
+
 /// 某条工艺因触碰地区建筑上限而发生截断回退的记录。
 #[derive(Debug, Clone)]
 pub(crate) struct CapTruncation {
@@ -28,14 +47,14 @@ pub(crate) struct CapTruncation {
     pub item: ItemId,
     /// 被截断的工艺单元标识。
     pub process: ProcessId,
-    /// 触顶的建筑。
-    pub building: BuildingId,
-    /// 建筑上限台数。
-    pub limit: u32,
+    /// 全部同时触发上限约束的建筑及对应台数上限。
+    pub capped_buildings: Vec<(BuildingId, u32)>,
     /// 该工艺最终承接的产量速率（个/分钟）。
     pub fulfilled_rate: f64,
-    /// 溢出至下一顺位工艺的剩余缺口速率（个/分钟）。
-    pub fallback_rate: f64,
+    /// 该工艺截断后留下的剩余需求速率（个/分钟）。
+    pub overflow_rate: f64,
+    /// 后续顺位工艺对剩余需求的实际承接结果。
+    pub outcome: TruncationOutcome,
 }
 
 /// 控产物料设定的稳态总产速低于下游实际总需求时的缺口记录。
@@ -515,7 +534,9 @@ impl<'a> PassState<'a> {
             return Ok(());
         }
 
-        // 按显式优先级链依次分配候选工艺。
+        // 按显式优先级链依次分配候选工艺，并记录每条截断之后的实际后续承接量。
+        let mut item_truncations: Vec<(usize, f64)> = Vec::new();
+        let mut cumulative_fulfilled = 0.0_f64;
         for (cand_idx, pid) in rules.candidates(item).iter().enumerate() {
             if remaining <= EPS {
                 break;
@@ -537,18 +558,23 @@ impl<'a> PassState<'a> {
                 alloc_scale = alloc_scale.min(max_s);
             }
 
-            // 受地区建筑整数台数上限约束的工艺（逐成员按实建取整台数硬约束）。
-            let mut capped_building: Option<BuildingId> = None;
+            // 受地区建筑整数台数上限约束的工艺：逐项记录所有触顶建筑，避免后者覆盖前者。
+            let pre_cap_scale = alloc_scale;
+            let mut capped_buildings: Vec<(BuildingId, u32)> = Vec::new();
             for (&building, &weight) in &proc_def.building_weights {
                 if weight <= EPS {
                     continue;
                 }
                 if let Some(&cap_left) = self.remaining_building_cap.get(&building) {
-                    let max_s =
-                        self.max_scale_for_building_cap(proc_def, building, cap_left, alloc_scale);
-                    if alloc_scale > max_s + EPS {
-                        alloc_scale = max_s;
-                        capped_building = Some(building);
+                    let max_s = self.max_scale_for_building_cap(
+                        proc_def,
+                        building,
+                        cap_left,
+                        pre_cap_scale,
+                    );
+                    if pre_cap_scale > max_s + EPS {
+                        capped_buildings.push((building, rules.building_limits[&building]));
+                        alloc_scale = alloc_scale.min(max_s);
                     }
                 }
             }
@@ -586,33 +612,55 @@ impl<'a> PassState<'a> {
                 }
 
                 let fulfilled = alloc_scale * net_out_per_unit;
+                cumulative_fulfilled += fulfilled;
                 remaining = (remaining - fulfilled).max(0.0);
 
-                if let Some(building) = capped_building {
+                if !capped_buildings.is_empty() {
+                    let trunc_idx = self.truncations.len();
                     self.truncations.push(CapTruncation {
                         item,
                         process: pid.clone(),
-                        building,
-                        limit: rules.building_limits[&building],
+                        capped_buildings,
                         fulfilled_rate: fulfilled,
-                        fallback_rate: remaining,
+                        overflow_rate: remaining,
+                        outcome: TruncationOutcome::FulfilledByFallback,
                     });
+                    item_truncations.push((trunc_idx, cumulative_fulfilled));
                 }
-            } else if let Some(building) = capped_building
+            } else if !capped_buildings.is_empty()
                 && !self
                     .truncations
                     .iter()
-                    .any(|t| t.item == item && t.building == building)
+                    .any(|t| t.item == item && t.process == *pid)
             {
+                let trunc_idx = self.truncations.len();
                 self.truncations.push(CapTruncation {
                     item,
                     process: pid.clone(),
-                    building,
-                    limit: rules.building_limits[&building],
+                    capped_buildings,
                     fulfilled_rate: 0.0,
-                    fallback_rate: remaining,
+                    overflow_rate: remaining,
+                    outcome: TruncationOutcome::FulfilledByFallback,
                 });
+                item_truncations.push((trunc_idx, cumulative_fulfilled));
             }
+        }
+
+        // 回填每条截断在后续顺位中的真实承接状态。
+        for (trunc_idx, fulfilled_at_trunc) in item_truncations {
+            let later_covered = (cumulative_fulfilled - fulfilled_at_trunc).max(0.0);
+            self.truncations[trunc_idx].outcome = if remaining <= 1e-6 {
+                TruncationOutcome::FulfilledByFallback
+            } else if later_covered > 1e-6 {
+                TruncationOutcome::FallbackConstrained {
+                    fallback_covered: later_covered,
+                    unmet_rate: remaining,
+                }
+            } else {
+                TruncationOutcome::UnmetDeficit {
+                    unmet_rate: remaining,
+                }
+            };
         }
 
         if remaining > 1e-6 {

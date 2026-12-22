@@ -1,6 +1,6 @@
 # TODO — 活跃待办与路线图
 
-> 本文件是项目唯一的活跃待办清单（当前 26 项），按性质分为三大类：**真正的 Bug**、**当前的考虑不周**（工程健壮性/契约/体验/架构债）与 **游戏内容与产品路线**，每类内部按主次排序。
+> 本文件是项目唯一的活跃待办清单（当前 17 项），按性质分为三大类：**真正的 Bug**、**当前的考虑不周**（工程健壮性/契约/体验/架构债）与 **游戏内容与产品路线**，每类内部按主次排序。
 >
 > **维护约定**
 > - 每条只保留问题本质、影响与验收标准，不重复堆砌同类审查条目，不写过程日记。
@@ -11,45 +11,7 @@
 
 ## 一、真正的 Bug（明确出错、状态污染、界面故障）
 
-### P0 · 核心正确性与数据安全（优先修复）
-
-- [ ] **TS 路径展开对空点集与斜线静默截断，与 Rust `expand_path` 不一致**
-  - 问题：`web/src/domain/layout/geometry.ts` 对空 `pts` 返回 `[]`、对斜向线段 `continue` 跳过，而 `aic-sim/src/factory/geometry.rs` 返回 `InvalidPath`，导致前端把非法蓝图画成缺一段的合法路径。
-  - 验收：TS 几何解析显式返回错误并在预览/校验中呈现；保留 1 条斜线或空路径的 Rust/TS 对照测试。
-
-### P1 · 局部逻辑与界面故障（影响明确、改动聚焦）
-
-- [ ] **仿真报告零观测窗口误报欠压，且 1 拍断电舍成 0 秒漏报**
-  - 问题：`aic-sim/src/metrics.rs` 在 `ticks == 0` 时分母取 `max(1)` 导致平均发电 0 而误报欠压；`blackout_secs = blackout_ticks / 2` 把单拍（0.5s）断电舍成 0 秒导致告警漏报。
-  - 验收：零观测窗口跳过功率/断电诊断并标记未采样；断电判定基于 tick 数或保留 0.5s 精度；保留 `duration=0` 与 `blackout_ticks=1` 两个回归测试。
-
-- [ ] **规划器建筑上限截断诊断失真，且未知 `disabled_recipes` 被静默忽略**
-  - 问题：`resolver.rs` 多建筑触顶时后一个约束覆盖 `capped_building`，`report.rs` 固定宣称“已自动回退至下一顺位配方”即便无后续候选；`request.rs` 不校验 `disabled_recipes` 是否存在，拼写错误静默失效。
-  - 验收：记录全部触顶建筑并区分“后续承接 / 后续仍受限 / 形成缺口”；校验 `disabled_recipes` 中全部工艺 ID，未知项报错。
-
-- [ ] **多地区 `bp check`/`bp sim` 遇首个地区失败即中止**
-  - 问题：`aic-cli/src/commands/blueprint/mod.rs` 循环遇到首个阻塞错误直接 `bail!`，导致后续地区结果完全不输出。
-  - 验收：处理完所有地区并全部渲染后，再根据错误汇总返回非零退出码。
-
-- [ ] **设置页数据状态读取与恢复反馈失真**
-  - 问题：`SettingsPage` 获取状态失败时静默置 `null` 并显示“无内置蓝图”；恢复后忽略 `loadBlueprints(true)` 返回值，列表刷新失败仍报成功，且吞掉后端错误原因。
-  - 验收：拆为 `loading/error/ready` 三态，加载完成前禁用恢复按钮；区分“已覆盖但重载失败”，透出后端具体错误信息。
-
-- [ ] **仓库弹窗编辑数量按 Esc 关闭整个弹窗，右上角 X 关闭残留旧草稿**
-  - 问题：Radix Dialog 在捕获阶段拦截 Esc，早于输入框冒泡处理；右上角关闭未走统一清理逻辑，重开弹窗会带回旧 `editingItem` 与 `draftValue`。
-  - 验收：抽出唯一 `closeWarehouse()` 清理编辑态；`Dialog.Content.onEscapeKeyDown` 在编辑态优先仅取消本次编辑。
-
-- [ ] **断线期间通道进度继续按本地 rAF 推进至虚假 100% / 0 秒**
-  - 问题：`ChannelProgressRow` 未绑定 WebSocket 连接状态与帧龄，断线或接管期间旧帧继续用 `performance.now()` 推进，重连后再跳回。
-  - 验收：仅在 `connected` 且帧未过期时插值，断线冻结进度并提示“同步中断/数据陈旧”。
-
-- [ ] **`PlanSidebar` 目标产速无法退格清空**
-  - 问题：受控 number input 对空字符串直接 `return`，无法清空重输。
-  - 验收：改用字符串草稿并在 blur/Enter 校验范围与非法输入。
-
-- [ ] **`PageHeader` 左区不可收缩挤出右侧按钮，图层按钮 Tooltip 与 Popover 冲突**
-  - 问题：`PageHeader` 左侧 `shrink-0` 导致长蓝图名/多标签在 1024/1280 宽下把操作区挤出视口；`LayerVisibilityPopover` 同按钮叠用 Tooltip 和 Popover，高 z-index 的 Tooltip 会盖住已打开的弹层。
-  - 验收：`PageHeader` 左区改 `min-w-0 flex-1` 并截断；Popover 打开时禁用或移除该按钮 Tooltip。
+> 当前无活跃待办。
 
 ---
 

@@ -446,6 +446,16 @@ fn build_processes(request: &PlanRequest) -> Result<BTreeMap<ProcessId, ProcessD
             }
         }
     }
+    for pid in &request.disabled_recipes {
+        if !processes.contains_key(pid) {
+            return Err(match pid {
+                ProcessId::Composite(id) => PlanError::UnknownCompositeRecipe { id: id.clone() },
+                ProcessId::Atomic(rid) => PlanError::InvalidDisabledRecipe {
+                    recipe: CATALOG.recipe(*rid).name.to_string(),
+                },
+            });
+        }
+    }
     Ok(processes)
 }
 

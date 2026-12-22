@@ -10,7 +10,7 @@ import { ITEM_MAP, RECIPE_INDEX } from '@/domain/catalog/data';
 import type { ChannelProgressFrame, SlotItemFrame } from '@/domain/model/game';
 import { itemIconUrl } from '@/domain/view/catalogDisplay';
 import { formatTicks } from '@/domain/view/deviceRuntime';
-import { sampleSimElapsedTicks } from '@/engine/simBuffer';
+import { isSimFrameFresh, sampleSimElapsedTicks } from '@/engine/simBuffer';
 import { openEntity } from '@/store/entityNavStore';
 import { useGameStore } from '@/store/gameStore';
 import { Section } from '@/ui/Section';
@@ -50,7 +50,9 @@ export function RebuildingCountdownSection({
     [recipe, stockByItem],
   );
 
-  const live = Boolean(channel) && !paused && wsStatus === 'connected';
+  const syncBroken = wsStatus !== 'connected';
+  const frameFreshNow = isSimFrameFresh(performance.now());
+  const live = Boolean(channel) && !paused && !syncBroken && frameFreshNow;
   const totalTicks = Math.max(1, channel?.total_ticks ?? 20);
   const initialRemaining = channel
     ? live
@@ -63,11 +65,16 @@ export function RebuildingCountdownSection({
 
   const countdownHostRef = useRef<HTMLSpanElement>(null);
 
-  // 倒计时文本由 rAF 高频改写；React 仅持有空的宿主 span，避免卸载时子节点冲突。
+  // 倒计时文本由 rAF 高频改写；断线或帧陈旧时立即冻结并提示同步中断。
   useLayoutEffect(() => {
     const host = countdownHostRef.current;
     if (!host) return;
-    const node = document.createTextNode(formatTicks(initialRemaining));
+    const frozenText = `${formatTicks(initialRemaining)} · 同步中断`;
+    const node = document.createTextNode(
+      syncBroken || (!paused && !frameFreshNow)
+        ? frozenText
+        : formatTicks(initialRemaining),
+    );
     host.replaceChildren(node);
     if (!live || !channel) {
       return () => {
@@ -77,7 +84,12 @@ export function RebuildingCountdownSection({
 
     let frame = 0;
     const update = () => {
-      const elapsed = sampleSimElapsedTicks(performance.now());
+      const now = performance.now();
+      if (!isSimFrameFresh(now)) {
+        node.data = `${node.data} · 同步中断`;
+        return;
+      }
+      const elapsed = sampleSimElapsedTicks(now);
       const remaining = Math.max(0, channel.remaining_ticks - elapsed);
       node.data = formatTicks(remaining);
       frame = requestAnimationFrame(update);
@@ -87,7 +99,7 @@ export function RebuildingCountdownSection({
       cancelAnimationFrame(frame);
       node.remove();
     };
-  }, [channel, initialRemaining, live]);
+  }, [channel, frameFreshNow, initialRemaining, live, paused, syncBroken]);
 
   return (
     <Section title="DELIVERY // 定时交付">

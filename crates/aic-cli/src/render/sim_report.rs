@@ -33,11 +33,19 @@ pub fn render_sim_report(report: &SimReport, elapsed_ms: f64) -> String {
         format_sim_duration(report.measure_secs),
         elapsed_ms
     );
-    let _ = writeln!(
-        out,
-        "全区耗电：{}W | 平均发电：{:.0}W\n",
-        report.power_demand, report.avg_power_generation
-    );
+    if report.sampled {
+        let _ = writeln!(
+            out,
+            "全区耗电：{}W | 平均发电：{:.0}W\n",
+            report.power_demand, report.avg_power_generation
+        );
+    } else {
+        let _ = writeln!(
+            out,
+            "全区耗电：{}W | 平均发电：未采样\n",
+            report.power_demand
+        );
+    }
 
     // 1. 源头自然资源消耗与地区上限占比
     let _ = writeln!(out, "【源头自然资源实测】");

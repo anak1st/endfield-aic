@@ -69,12 +69,16 @@ pub struct SimReport {
     pub measure_secs: u64,
     /// 参与本次联合仿真的各座基地摘要。
     pub bases: Vec<BaseSummary>,
+    /// 窗口内是否包含有效稳态采样（观测窗口为 0 拍时为 `false`）。
+    pub sampled: bool,
     /// 全地区设备额定耗电（W）。
     pub power_demand: u32,
-    /// 窗口内平均发电功率（W，含基础供电与热能发电）。
+    /// 窗口内平均发电功率（W，含基础供电与热能发电；未采样时为 `0.0`）。
     pub avg_power_generation: f64,
-    /// 窗口内全区断电停机时长（秒）。
-    pub blackout_secs: u64,
+    /// 窗口内全区断电停机拍数（每拍 0.5 秒）。
+    pub blackout_ticks: u64,
+    /// 窗口内全区断电停机时长（秒，保留 0.5 秒精度）。
+    pub blackout_secs: f64,
     /// 是否因无法恢复的电网断电提前终止了仿真。
     pub terminated_by_blackout: bool,
     /// 稳态活跃物品流量表（仅保留有流量的物品）。
@@ -210,9 +214,15 @@ impl SimReport {
             })
             .collect();
 
+        let sampled = m.ticks > 0;
         let power_demand = world.total_power_demand();
-        let avg_power_generation = m.total_power_gen_ticks as f64 / measure_ticks as f64;
-        let blackout_secs = m.blackout_ticks / TICKS_PER_SEC;
+        let avg_power_generation = if sampled {
+            m.total_power_gen_ticks as f64 / m.ticks as f64
+        } else {
+            0.0
+        };
+        let blackout_ticks = m.blackout_ticks;
+        let blackout_secs = blackout_ticks as f64 / TICKS_PER_SEC as f64;
         if world.terminated_by_blackout {
             warnings.push(format!(
                 "全区电网断电且无法通过热能池自恢复，仿真已在第 {}s 提前中止（额定耗电 {}W，当前发电 {}W）",
@@ -220,15 +230,17 @@ impl SimReport {
                 power_demand,
                 world.current_power_generation()
             ));
-        } else if blackout_secs > 0 {
-            warnings.push(format!(
-                "稳态窗口内全区发生 {blackout_secs}s 电网断电停机（额定耗电 {power_demand}W，平均发电 {avg_power_generation:.0}W）"
-            ));
-        } else if avg_power_generation + 1.0 < power_demand as f64 {
-            warnings.push(format!(
-                "全区平均发电 {:.0}W 低于额定总耗电 {}W（存在电网欠压风险）",
-                avg_power_generation, power_demand
-            ));
+        } else if sampled {
+            if blackout_ticks > 0 {
+                warnings.push(format!(
+                    "稳态窗口内全区发生 {blackout_secs:.1}s（{blackout_ticks} 拍）电网断电停机（额定耗电 {power_demand}W，平均发电 {avg_power_generation:.0}W）"
+                ));
+            } else if avg_power_generation + 1.0 < power_demand as f64 {
+                warnings.push(format!(
+                    "全区平均发电 {:.0}W 低于额定总耗电 {}W（存在电网欠压风险）",
+                    avg_power_generation, power_demand
+                ));
+            }
         }
 
         let bases = world
@@ -245,8 +257,10 @@ impl SimReport {
             warmup_secs,
             measure_secs: m.ticks / TICKS_PER_SEC,
             bases,
+            sampled,
             power_demand,
             avg_power_generation,
+            blackout_ticks,
             blackout_secs,
             terminated_by_blackout: world.terminated_by_blackout,
             item_flows,
@@ -273,5 +287,84 @@ impl BaseSummary {
             power_demand: info.power_demand,
             building_count: info.building_counts.values().sum(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use aic_data::{BuildingId, RegionId};
+
+    use super::*;
+    use crate::factory::schema::{BaseFactory, BuildingPlacement};
+    use crate::save::RegionSave;
+    use crate::world::{PowerMode, SimOptions, SimWorld};
+
+    /// 构造带一台高耗电精炼炉的最小基地存档。
+    fn minimal_powered_save() -> RegionSave {
+        let mut save = RegionSave::new(RegionId::ValleyIv);
+        save.bases.insert(
+            "hub".to_string(),
+            BaseFactory {
+                buildings: vec![
+                    BuildingPlacement::new(BuildingId::ProtocolCore, [10, 10]),
+                    BuildingPlacement::new(BuildingId::RefiningUnit, [2, 2]),
+                ],
+                belts: vec![],
+                pipes: vec![],
+                conduits: vec![],
+                initial_warehouse: BTreeMap::new(),
+            },
+        );
+        save
+    }
+
+    /// 零观测窗口应标记未采样，不得因平均发电 0 误报欠压。
+    #[test]
+    fn zero_observation_window_marks_unsampled_without_undervoltage_warning() {
+        let save = minimal_powered_save();
+        let (report, _) = save
+            .simulate(SimOptions {
+                duration_secs: 0,
+                warmup_secs: 0,
+                power_mode: PowerMode::Infinite,
+                ..SimOptions::default()
+            })
+            .expect("0 秒推演应正常返回报告");
+        assert!(!report.sampled, "观测窗口为 0 拍时应标记为未采样");
+        assert!(
+            !report.warnings.iter().any(|w| w.contains("欠压")),
+            "零观测窗口不应误报欠压告警：{:?}",
+            report.warnings
+        );
+    }
+
+    /// 单拍（0.5s）断电不得因整数截断成 0 秒而被漏报。
+    #[test]
+    fn single_tick_blackout_preserves_half_second_precision_and_warns() {
+        let save = minimal_powered_save();
+        let compiled = save.compile().expect("编译最小基地应成功");
+        let mut world = SimWorld::new(Arc::new(compiled), SimOptions::default());
+        world.metrics.ticks = 2;
+        world.metrics.total_power_gen_ticks = 400;
+        world.metrics.blackout_ticks = 1;
+
+        let report = SimReport::from_world(&world, 2, 0);
+        assert!(report.sampled, "包含采样拍时应标记已采样");
+        assert_eq!(report.blackout_ticks, 1, "应精确记录单拍断电");
+        assert!(
+            (report.blackout_secs - 0.5).abs() < 1e-9,
+            "单拍断电应保留 0.5 秒精度，实测 {}",
+            report.blackout_secs
+        );
+        assert!(
+            report
+                .warnings
+                .iter()
+                .any(|w| w.contains("0.5s") && w.contains("1 拍")),
+            "单拍断电必须触发断电停机告警：{:?}",
+            report.warnings
+        );
     }
 }

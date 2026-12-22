@@ -73,7 +73,23 @@ export interface ResolvedPath {
   channel: PortKind;
   segment: PathSegment;
   cells: ResolvedPathCell[];
+  /** 路径拐点非法时的错误说明；合法路径省略。 */
+  error?: string;
 }
+
+/** 路径展开失败的结构化诊断，与后端正交路径校验保持一致。 */
+export interface PathExpandError {
+  channel: PortKind;
+  index: number;
+  reason: string;
+  /** 违规线段两端坐标；空点集时为空数组。 */
+  cells: [number, number][];
+}
+
+/** 正交路径展开结果：空点集与斜线段均显式报错，不静默截断。 */
+export type ExpandPathResult =
+  | { ok: true; cells: ResolvedPathCell[] }
+  | { ok: false; reason: string; cells: [number, number][] };
 
 export interface ResolvedRange {
   buildingIndex: number;
@@ -135,8 +151,10 @@ export interface ResolvedBaseLayout {
   formations: ResolvedFormation[];
   /** 地面格到阵列虚拟设备下标的反查表。 */
   formationAt: Int32Array;
-  /** 存在碰撞、跨层违规或断电异常的网格坐标键 `"x,y"`。 */
+  /** 存在碰撞、跨层违规、断电或非法路径端点的网格坐标键 `"x,y"`。 */
   errorCells: Set<string>;
+  /** 传送带或管道展开阶段拦截到的非法路径诊断。 */
+  pathErrors: PathExpandError[];
   /** 地面层格到建筑/传送带的快速反查表。 */
   groundBuildingAt: Int32Array;
   groundBeltAt: Int32Array;
@@ -394,17 +412,32 @@ export function canConfigureExternalSupply(
   );
 }
 
-/** 将正交折线拐点展开为带逐格进出方向的格序列。 */
-export function expandPathCells(seg: PathSegment): ResolvedPathCell[] {
+/** 将正交折线拐点展开为带逐格进出方向的格序列；空点集或斜线段显式返回错误。 */
+export function expandPathCells(seg: PathSegment): ExpandPathResult {
   const pts = seg.pts;
-  if (pts.length === 0) return [];
+  if (pts.length === 0) {
+    return {
+      ok: false,
+      reason: '拐点列表不能为空',
+      cells: [],
+    };
+  }
 
   const coords: [number, number][] = [pts[0]];
   for (let i = 0; i < pts.length - 1; i++) {
     const [x0, y0] = pts[i];
     const [x1, y1] = pts[i + 1];
     if (x0 === x1 && y0 === y1) continue;
-    if (x0 !== x1 && y0 !== y1) continue;
+    if (x0 !== x1 && y0 !== y1) {
+      return {
+        ok: false,
+        reason: `线段 (${x0},${y0})→(${x1},${y1}) 不是水平或垂直正交段`,
+        cells: [
+          [x0, y0],
+          [x1, y1],
+        ],
+      };
+    }
     const dx = Math.sign(x1 - x0);
     const dy = Math.sign(y1 - y0);
     let cx = x0;
@@ -416,7 +449,7 @@ export function expandPathCells(seg: PathSegment): ResolvedPathCell[] {
     }
   }
 
-  return coords.map(([x, y], idx) => {
+  const cells = coords.map(([x, y], idx) => {
     let dirIn: Direction = seg.in;
     if (idx > 0) {
       const [px, py] = coords[idx - 1];
@@ -429,6 +462,8 @@ export function expandPathCells(seg: PathSegment): ResolvedPathCell[] {
     }
     return { x, y, dirIn, dirOut };
   });
+
+  return { ok: true, cells };
 }
 
 /** 将基地实景与建筑目录展开为完整的双层空间几何结构。 */
@@ -447,6 +482,7 @@ export function resolveBaseLayout(
   const pipeFittingAt = new Int32Array(total).fill(-1);
   const pipeSegmentAt = new Int32Array(total).fill(-1);
   const errorCells = new Set<string>();
+  const pathErrors: PathExpandError[] = [];
 
   const powerRanges: ResolvedRange[] = [];
   const environmentRanges: ResolvedRange[] = [];
@@ -640,7 +676,22 @@ export function resolveBaseLayout(
 
   // 3. 展开地面传送带
   const belts: ResolvedPath[] = (factory.belts ?? []).map((segment, index) => {
-    const cells = expandPathCells(segment);
+    const expanded = expandPathCells(segment);
+    if (!expanded.ok) {
+      pathErrors.push({
+        channel: 'belt',
+        index,
+        reason: expanded.reason,
+        cells: expanded.cells,
+      });
+      for (const [ex, ey] of expanded.cells) {
+        if (ex >= 0 && ey >= 0 && ex < width && ey < height) {
+          errorCells.add(cellKey(ex, ey));
+        }
+      }
+      return { index, channel: 'belt', segment, cells: [], error: expanded.reason };
+    }
+    const { cells } = expanded;
     for (const c of cells) {
       if (c.x < 0 || c.y < 0 || c.x >= width || c.y >= height) continue;
       const flat = c.y * width + c.x;
@@ -654,7 +705,22 @@ export function resolveBaseLayout(
 
   // 4. 展开高架管道并检查跨层禁越碰撞
   const pipes: ResolvedPath[] = (factory.pipes ?? []).map((segment, index) => {
-    const cells = expandPathCells(segment);
+    const expanded = expandPathCells(segment);
+    if (!expanded.ok) {
+      pathErrors.push({
+        channel: 'pipe',
+        index,
+        reason: expanded.reason,
+        cells: expanded.cells,
+      });
+      for (const [ex, ey] of expanded.cells) {
+        if (ex >= 0 && ey >= 0 && ex < width && ey < height) {
+          errorCells.add(cellKey(ex, ey));
+        }
+      }
+      return { index, channel: 'pipe', segment, cells: [], error: expanded.reason };
+    }
+    const { cells } = expanded;
     for (const c of cells) {
       if (c.x < 0 || c.y < 0 || c.x >= width || c.y >= height) continue;
       const flat = c.y * width + c.x;
@@ -718,6 +784,7 @@ export function resolveBaseLayout(
     formations,
     formationAt,
     errorCells,
+    pathErrors,
     groundBuildingAt,
     groundBeltAt,
     pipeFittingAt,

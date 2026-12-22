@@ -95,6 +95,19 @@ export function writeSimFrameBuffer(frame: SimFrame, nowMs = clockNow()): void {
   simFrameBuffer.formations = frame.formations;
 }
 
+/** 运行态下允许本地插值外推的最大帧龄（毫秒）；超时视为同步陈旧并冻结插值。 */
+export const SIM_FRAME_STALE_MS = 2500;
+
+/** 判断当前实时帧在运行态下是否仍处于有效新鲜窗口内。 */
+export function isSimFrameFresh(
+  nowMs: number,
+  maxAgeMs = SIM_FRAME_STALE_MS,
+): boolean {
+  if (!simFrameBuffer.active) return false;
+  if (simFrameBuffer.paused) return true;
+  return nowMs - simFrameBuffer.receivedAtMs <= maxAgeMs;
+}
+
 /**
  * 当前视觉拍相对最近一帧权威拍号已推进的拍数（可含小数）。
  *

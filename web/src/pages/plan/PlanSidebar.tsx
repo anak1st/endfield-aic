@@ -3,7 +3,7 @@
  */
 
 import { RotateCcw, X } from 'lucide-react';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { itemIconUrl } from '@/domain/view/catalogDisplay';
 import { ITEM_MAP, RECIPE_INDEX, REGIONS } from '@/domain/catalog/data';
 import type { PlanResult } from '@/domain/model/plan';
@@ -14,6 +14,62 @@ import { Button } from '@/ui/Button';
 import { ScrollArea } from '@/ui/ScrollArea';
 import { formatQuantity } from './analysis/format';
 import { TargetPicker } from './TargetPicker';
+
+const MIN_TARGET_RATE = 0.5;
+const MAX_TARGET_RATE = 1_000_000;
+
+/** 允许自由清空并重输的目标产速草稿输入框；失焦或回车时校验并提交，非法值回滚至原速率。 */
+function TargetRateInput({
+  rate,
+  onCommit,
+}: {
+  rate: number;
+  onCommit: (nextRate: number) => void;
+}) {
+  const [draft, setDraft] = useState(() => String(rate));
+
+  useEffect(() => {
+    setDraft(String(rate));
+  }, [rate]);
+
+  const commit = () => {
+    const trimmed = draft.trim();
+    const parsed = Number(trimmed);
+    if (
+      trimmed === '' ||
+      !Number.isFinite(parsed) ||
+      parsed < MIN_TARGET_RATE ||
+      parsed > MAX_TARGET_RATE
+    ) {
+      setDraft(String(rate));
+      return;
+    }
+    setDraft(String(parsed));
+    if (parsed !== rate) {
+      onCommit(parsed);
+    }
+  };
+
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.currentTarget.blur();
+        } else if (e.key === 'Escape') {
+          setDraft(String(rate));
+          e.currentTarget.blur();
+        }
+      }}
+      aria-label="目标每分钟速率"
+      className="font-mono h-6 w-14 rounded-[2px] border border-border bg-background/60 px-1.5 text-left text-xs text-foreground outline-none focus:border-foreground/50 focus:bg-card"
+    />
+  );
+}
 
 interface PlanSidebarProps {
   plan: PlanResult | null;
@@ -120,19 +176,9 @@ export function PlanSidebar({ plan, onRegionChanged }: PlanSidebarProps) {
                   >
                     {ITEM_MAP.get(t.item)?.name ?? t.item}
                   </button>
-                  <input
-                    type="number"
-                    min={0.5}
-                    step={1}
-                    value={t.rate_per_min}
-                    onChange={(e) => {
-                      const nextRate = Number(e.target.value);
-                      if (!Number.isFinite(nextRate) || nextRate <= 0)
-                        return;
-                      setTargetRate(idx, nextRate);
-                    }}
-                    aria-label="目标每分钟速率"
-                    className="font-mono h-6 w-14 rounded-[2px] border border-border bg-background/60 px-1.5 text-left text-xs text-foreground outline-none focus:border-foreground/50 focus:bg-card"
+                  <TargetRateInput
+                    rate={t.rate_per_min}
+                    onCommit={(nextRate) => setTargetRate(idx, nextRate)}
                   />
                   <span className="font-mono text-3xs text-muted-foreground">
                     /m

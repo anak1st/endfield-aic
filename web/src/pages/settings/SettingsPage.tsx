@@ -2,8 +2,8 @@
  * 设置全屏页（`/settings`）：管理本地数据刷新、随包默认数据恢复与运行概况。
  */
 
-import { RefreshCw, RotateCcw } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { AlertTriangle, RefreshCw, RotateCcw } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import { fetchDataStatus, restoreBundledData } from '@/services/http/system';
 import { BUILDINGS, ITEMS, RECIPES, REGIONS } from '@/domain/catalog/data';
 import type { BundledDataStatus } from '@/domain/model/system';
@@ -30,6 +30,11 @@ const RUNTIME_SPECS: KVEntry[] = [
   { label: '数据来源', value: '游戏内置' },
 ];
 
+type DataStatusState =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'ready'; data: BundledDataStatus };
+
 export function SettingsPage() {
   const { backLabel, onBack } = usePageBack();
   const loadBlueprints = useBlueprintStore((s) => s.loadBlueprints);
@@ -40,25 +45,55 @@ export function SettingsPage() {
   const renderFpsError = useDisplayPrefsStore((s) => s.error);
 
   const [reloadState, setReloadState] = useState<
-    { status: 'idle' } | { status: 'ok'; at: string } | { status: 'err' }
+    | { status: 'idle' }
+    | { status: 'ok'; at: string }
+    | { status: 'err'; message: string }
   >({ status: 'idle' });
-  const [dataStatus, setDataStatus] = useState<BundledDataStatus | null>(null);
+  const [dataStatusState, setDataStatusState] = useState<DataStatusState>({
+    status: 'loading',
+  });
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [restoreState, setRestoreState] = useState<
     | { status: 'idle' }
     | { status: 'ok'; files: number; directSource: boolean; at: string }
+    | {
+        status: 'partial';
+        files: number;
+        directSource: boolean;
+        message: string;
+        at: string;
+      }
     | { status: 'err'; message: string }
   >({ status: 'idle' });
+
+  const loadDataStatus = useCallback(async () => {
+    setDataStatusState({ status: 'loading' });
+    try {
+      const res = await fetchDataStatus();
+      setDataStatusState({ status: 'ready', data: res });
+    } catch (err) {
+      setDataStatusState({
+        status: 'error',
+        message: err instanceof Error ? err.message : '读取内置数据状态失败',
+      });
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
     void fetchDataStatus()
       .then((res) => {
-        if (!cancelled) setDataStatus(res);
+        if (!cancelled) setDataStatusState({ status: 'ready', data: res });
       })
-      .catch(() => {
-        if (!cancelled) setDataStatus(null);
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setDataStatusState({
+            status: 'error',
+            message:
+              err instanceof Error ? err.message : '读取内置数据状态失败',
+          });
+        }
       });
     return () => {
       cancelled = true;
@@ -73,7 +108,11 @@ export function SettingsPage() {
         at: new Date().toLocaleTimeString('zh-CN', { hour12: false }),
       });
     } else {
-      setReloadState({ status: 'err' });
+      setReloadState({
+        status: 'err',
+        message:
+          useBlueprintStore.getState().listError ?? '刷新失败，请稍后重试',
+      });
     }
   };
 
@@ -82,13 +121,24 @@ export function SettingsPage() {
     setRestoreState({ status: 'idle' });
     try {
       const res = await restoreBundledData();
-      await loadBlueprints(true);
-      setRestoreState({
-        status: 'ok',
-        files: res.files_written,
-        directSource: Boolean(res.direct_source),
-        at: new Date().toLocaleTimeString('zh-CN', { hour12: false }),
-      });
+      const reloaded = await loadBlueprints(true);
+      const at = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+      if (reloaded) {
+        setRestoreState({
+          status: 'ok',
+          files: res.files_written,
+          directSource: Boolean(res.direct_source),
+          at,
+        });
+      } else {
+        setRestoreState({
+          status: 'partial',
+          files: res.files_written,
+          directSource: Boolean(res.direct_source),
+          message: useBlueprintStore.getState().listError ?? '蓝图列表重载失败',
+          at,
+        });
+      }
       setConfirmOpen(false);
     } catch (err) {
       setRestoreState({
@@ -101,8 +151,11 @@ export function SettingsPage() {
     }
   };
 
+  const dataStatus =
+    dataStatusState.status === 'ready' ? dataStatusState.data : null;
   const availableScopes =
     dataStatus?.scopes.filter((scope) => scope.available) ?? [];
+  const restoreDisabled = restoring || dataStatusState.status !== 'ready';
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
@@ -169,7 +222,7 @@ export function SettingsPage() {
               <Button
                 size="default"
                 variant="outline"
-                disabled={restoring}
+                disabled={restoreDisabled}
                 onClick={() => setConfirmOpen(true)}
                 title="用游戏自带的最新蓝图替换内置蓝图，不影响你自建的蓝图"
               >
@@ -185,8 +238,8 @@ export function SettingsPage() {
                 </span>
               )}
               {reloadState.status === 'err' && (
-                <span className="text-2xs text-destructive select-text">
-                  刷新失败，请稍后重试
+                <span role="alert" className="text-2xs text-destructive select-text">
+                  刷新失败：{reloadState.message}
                 </span>
               )}
               {restoreState.status === 'ok' && (
@@ -196,47 +249,73 @@ export function SettingsPage() {
                     : `已恢复 ${restoreState.files} 份内置蓝图 (${restoreState.at})`}
                 </span>
               )}
+              {restoreState.status === 'partial' && (
+                <span role="alert" className="text-2xs text-amber-800 select-text">
+                  {restoreState.directSource
+                    ? `已覆盖完成，但列表刷新失败：${restoreState.message} (${restoreState.at})`
+                    : `已覆盖恢复 ${restoreState.files} 份内置蓝图，但列表刷新失败：${restoreState.message} (${restoreState.at})`}
+                </span>
+              )}
               {restoreState.status === 'err' && (
-                <span className="text-2xs text-destructive select-text">
-                  恢复失败，请稍后重试
+                <span role="alert" className="text-2xs text-destructive select-text">
+                  恢复失败：{restoreState.message}
                 </span>
               )}
             </div>
 
-            {dataStatus && (
-              <div className="mt-4 border-t border-border pt-3">
-                {dataStatus.has_bundled_source ? (
-                  <div className="space-y-1.5">
-                    <div className="text-3xs font-medium text-muted-foreground">
-                      可恢复的内置内容（不会影响你自建的蓝图）
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {dataStatus.scopes.map((scope) => (
-                        <div
-                          key={scope.id}
-                          className="flex items-center gap-1.5 rounded-[2px] border border-border bg-background px-2.5 py-1 text-2xs"
-                        >
-                          <span className="font-medium text-foreground">
-                            {scope.name}
-                          </span>
-                          <Badge
-                            variant={scope.available ? 'secondary' : 'outline'}
-                          >
-                            {scope.available
-                              ? `${scope.file_count} 份`
-                              : '未找到'}
-                          </Badge>
-                        </div>
-                      ))}
-                    </div>
+            <div className="mt-4 border-t border-border pt-3">
+              {dataStatusState.status === 'loading' ? (
+                <p role="status" className="text-2xs text-muted-foreground">
+                  正在读取内置蓝图状态…
+                </p>
+              ) : dataStatusState.status === 'error' ? (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-2 text-2xs text-destructive"
+                >
+                  <span className="inline-flex min-w-0 items-center gap-1.5 select-text">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                    <span className="break-words">
+                      读取内置蓝图状态失败：{dataStatusState.message}
+                    </span>
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void loadDataStatus()}
+                  >
+                    重试
+                  </Button>
+                </div>
+              ) : dataStatusState.data.has_bundled_source ? (
+                <div className="space-y-1.5">
+                  <div className="text-3xs font-medium text-muted-foreground">
+                    可恢复的内置内容（不会影响你自建的蓝图）
                   </div>
-                ) : (
-                  <p className="text-2xs text-muted-foreground">
-                    当前没有可恢复的内置蓝图。点击「刷新蓝图列表」可以重新载入蓝图。
-                  </p>
-                )}
-              </div>
-            )}
+                  <div className="flex flex-wrap gap-2">
+                    {dataStatusState.data.scopes.map((scope) => (
+                      <div
+                        key={scope.id}
+                        className="flex items-center gap-1.5 rounded-[2px] border border-border bg-background px-2.5 py-1 text-2xs"
+                      >
+                        <span className="font-medium text-foreground">
+                          {scope.name}
+                        </span>
+                        <Badge
+                          variant={scope.available ? 'secondary' : 'outline'}
+                        >
+                          {scope.available ? `${scope.file_count} 份` : '未找到'}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <p className="text-2xs text-muted-foreground">
+                  当前没有可恢复的内置蓝图。点击「刷新蓝图列表」可以重新载入蓝图。
+                </p>
+              )}
+            </div>
           </section>
 
           <section className="border border-border bg-card p-5">

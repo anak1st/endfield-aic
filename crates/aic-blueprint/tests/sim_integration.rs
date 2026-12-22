@@ -288,7 +288,7 @@ fn simulate_wuling_graduation_full_warehouse_overflow_destroys_without_stall() {
         "满仓压测不应因高容武陵电池不足而触发不可恢复断电"
     );
     assert_eq!(
-        report.blackout_secs, 0,
+        report.blackout_ticks, 0,
         "满仓压测的稳态窗口内不应出现电网断电停机"
     );
 

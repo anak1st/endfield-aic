@@ -11,10 +11,11 @@ import type {
 } from '@/domain/model/game';
 import { amountPerMin, environmentKindLabel } from '@/domain/production/recipes';
 import { formatTicks } from '@/domain/view/deviceRuntime';
-import { sampleSimElapsedTicks } from '@/engine/simBuffer';
+import { isSimFrameFresh, sampleSimElapsedTicks } from '@/engine/simBuffer';
 import { ItemChip } from '@/features/recipe/ItemChip';
 import { RecipeOutcomeList } from '@/features/recipe/RecipeOutcomeList';
 import { openEntity } from '@/store/entityNavStore';
+import { useGameStore } from '@/store/gameStore';
 import { Badge } from '@/ui/Badge';
 
 function openItem(itemId: string): void {
@@ -140,6 +141,8 @@ export function ChannelProgressRow({
   channel: ChannelProgressFrame;
   interpolate: boolean;
 }) {
+  const wsStatus = useGameStore((s) => s.wsStatus);
+  const paused = useGameStore((s) => s.paused);
   const recipe = RECIPE_INDEX.byId.get(channel.recipe);
   const maintenanceEnv =
     recipe &&
@@ -158,7 +161,10 @@ export function ChannelProgressRow({
   const haltMeta = halt ? HALT_META[halt] : null;
   const missingInputs = new Set(channel.missing_inputs ?? []);
   const total = Math.max(1, channel.total_ticks);
-  const live = interpolate && halt === null;
+  const syncBroken = wsStatus !== 'connected';
+  const frameFreshNow = isSimFrameFresh(performance.now());
+  const live =
+    interpolate && !paused && !syncBroken && frameFreshNow && halt === null;
   const initialRemaining = live
     ? Math.max(
         0,
@@ -174,16 +180,20 @@ export function ChannelProgressRow({
   const percentHostRef = useRef<HTMLSpanElement>(null);
   const remainingHostRef = useRef<HTMLSpanElement>(null);
 
-  // 百分比与剩余时间由 rAF 高频更新：React 只拥有空的 span 宿主，
-  // 文本节点完全由本 effect 创建和改写，避免卸载时 DOM 节点失配。
+  // 百分比与剩余时间由 rAF 高频更新：仅在已连接且帧未陈旧时插值，断线或超时即冻结。
   useLayoutEffect(() => {
     const percentHost = percentHostRef.current;
     const remainingHost = remainingHostRef.current;
     if (!percentHost || !remainingHost) return;
+    const staleText = '同步中断 · 数据陈旧';
+    const initialRemainingText =
+      syncBroken || (!paused && !frameFreshNow)
+        ? staleText
+        : haltMeta
+          ? haltMeta.detail
+          : `剩余 ${formatTicks(initialRemaining)}`;
     const percentNode = document.createTextNode(`${percent}%`);
-    const remainingNode = document.createTextNode(
-      haltMeta ? haltMeta.detail : `剩余 ${formatTicks(initialRemaining)}`,
-    );
+    const remainingNode = document.createTextNode(initialRemainingText);
     percentHost.replaceChildren(percentNode);
     remainingHost.replaceChildren(remainingNode);
     if (!live) {
@@ -195,7 +205,12 @@ export function ChannelProgressRow({
 
     let frame = 0;
     const update = () => {
-      const elapsed = sampleSimElapsedTicks(performance.now());
+      const now = performance.now();
+      if (!isSimFrameFresh(now)) {
+        remainingNode.data = staleText;
+        return;
+      }
+      const elapsed = sampleSimElapsedTicks(now);
       const remaining = Math.max(0, channel.remaining_ticks - elapsed);
       const progress = Math.min(1, Math.max(0, (total - remaining) / total));
       if (barRef.current) {
@@ -211,7 +226,17 @@ export function ChannelProgressRow({
       percentNode.remove();
       remainingNode.remove();
     };
-  }, [channel, haltMeta, initialRemaining, live, percent, total]);
+  }, [
+    channel,
+    frameFreshNow,
+    haltMeta,
+    initialRemaining,
+    live,
+    paused,
+    percent,
+    syncBroken,
+    total,
+  ]);
 
   return (
     <div className="border border-border bg-background/60 px-2 py-2">

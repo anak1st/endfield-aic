@@ -13,7 +13,7 @@ use crate::error::PlanError;
 pub use crate::formation::{FormationAllocation, FormationItemLane, FormationLaneSummary};
 use crate::graph::{DependencyGraph, TreeNode};
 use crate::request::{EffectiveRules, PlanTarget};
-use crate::resolver::SolvedFlows;
+use crate::resolver::{SolvedFlows, TruncationOutcome};
 use crate::workload::RecipeWorkload;
 
 /// 全局合并后的单条配方运行汇总。
@@ -524,16 +524,44 @@ fn build_warnings(
 ) -> Vec<PlanWarning> {
     let mut warnings = Vec::new();
     for t in &solved.truncations {
+        let caps_desc = t
+            .capped_buildings
+            .iter()
+            .map(|&(b, lim)| format!("{} ≤ {} 台", CATALOG.building(b).name, lim))
+            .collect::<Vec<_>>()
+            .join("、");
+        let (level, suffix) = match t.outcome {
+            TruncationOutcome::FulfilledByFallback => (
+                WarningLevel::Info,
+                format!("剩余 {:.2}/min 已由后续顺位配方承接", t.overflow_rate),
+            ),
+            TruncationOutcome::FallbackConstrained {
+                fallback_covered,
+                unmet_rate,
+            } => (
+                WarningLevel::Warn,
+                format!(
+                    "剩余 {:.2}/min 经后续顺位仅承接 {:.2}/min（后续仍受限），形成 {:.2}/min 缺口",
+                    t.overflow_rate, fallback_covered, unmet_rate
+                ),
+            ),
+            TruncationOutcome::UnmetDeficit { unmet_rate } => (
+                WarningLevel::Warn,
+                format!(
+                    "无可用后续顺位配方承接，形成 {:.2}/min 供给缺口",
+                    unmet_rate
+                ),
+            ),
+        };
         warnings.push(PlanWarning {
-            level: WarningLevel::Info,
+            level,
             message: format!(
-                "「{}」触碰地区上限（{} ≤ {} 台）：「{}」承接 {:.2}/min，剩余 {:.2}/min 已自动回退至下一顺位配方",
+                "「{}」触碰地区上限（{}）：「{}」承接 {:.2}/min，{}",
                 CATALOG.item(t.item).name,
-                CATALOG.building(t.building).name,
-                t.limit,
+                caps_desc,
                 rules.process(&t.process).name,
                 t.fulfilled_rate,
-                t.fallback_rate
+                suffix
             ),
         });
     }

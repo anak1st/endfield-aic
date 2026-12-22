@@ -33,14 +33,30 @@ interface Diagnostic {
   cells: [number, number][];
 }
 
-/** 把结构化校验问题整理为诊断列表。 */
-function toDiagnostics(validation: ValidationReport | undefined): Diagnostic[] {
-  if (!validation) return [];
-  return validation.issues.map((issue) => ({
+/** 把后端静态校验结果与前端路径展开错误合并为统一诊断列表。 */
+function toDiagnostics(
+  validation: ValidationReport | undefined,
+  layout: ResolvedBaseLayout,
+): Diagnostic[] {
+  const result: Diagnostic[] = (validation?.issues ?? []).map((issue) => ({
     severity: issue.severity,
     message: issue.message,
     cells: issue.cells,
   }));
+  const seen = new Set(result.map((item) => item.message));
+  for (const err of layout.pathErrors) {
+    const channelName = err.channel === 'pipe' ? '管道' : '传送带';
+    const message = `${channelName} #${err.index} 非法：${err.reason}`;
+    if (seen.has(message) || result.some((item) => item.message.includes(err.reason))) {
+      continue;
+    }
+    result.push({
+      severity: 'error',
+      message,
+      cells: err.cells,
+    });
+  }
+  return result;
 }
 
 /** 图例色块：颜色统一取自画布色板，避免与画布真实渲染结果漂移。 */
@@ -86,10 +102,11 @@ export function BaseOverview({
   const bomEntries = validation
     ? Object.entries(validation.building_counts).sort((a, b) => b[1] - a[1])
     : [];
-  const diagnostics = toDiagnostics(validation);
+  const diagnostics = toDiagnostics(validation, layout);
   const errorCount = diagnostics.filter(
     (diagnostic) => diagnostic.severity === 'error',
   ).length;
+  const showDiagnostics = Boolean(validation) || diagnostics.length > 0;
 
   return (
     <div className="flex h-full w-full flex-col">
@@ -97,7 +114,7 @@ export function BaseOverview({
         <span className="font-mono text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
           OVERVIEW // 基地概览
         </span>
-        {validation && (
+        {showDiagnostics && (
           <Badge
             variant={errorCount === 0 ? 'success' : 'destructive'}
           >
@@ -144,7 +161,7 @@ export function BaseOverview({
           )}
 
           {/* 静态校验报告 */}
-          {validation && (
+          {showDiagnostics && (
             <section>
               <span className="font-mono mb-2 block text-3xs font-semibold uppercase tracking-wider text-muted-foreground">
                 DIAGNOSTICS // 蓝图检查

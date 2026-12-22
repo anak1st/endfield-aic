@@ -608,7 +608,13 @@ impl<'a> TreeBuilder<'a> {
             };
 
         let note = if let Some(t) = trunc {
-            Some(format!("上限 {} 台截断", t.limit))
+            let limits = t
+                .capped_buildings
+                .iter()
+                .map(|&(b, lim)| format!("{} {} 台", CATALOG.building(b).name, lim))
+                .collect::<Vec<_>>()
+                .join("、");
+            Some(format!("上限 {limits} 截断"))
         } else if spec.cycle_mult > 1.0 + 1e-4 {
             Some(format!("闭环毛产 {:.0}/min", spec.effective_gross_rate))
         } else {

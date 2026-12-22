@@ -34,11 +34,13 @@ export function PageHeader({
 }: PageHeaderProps) {
   return (
     <header className="flex h-12 shrink-0 items-center gap-4 border-b border-border bg-card px-4">
-      <div className="flex min-w-0 shrink-0 items-center gap-4">
+      <div
+        className={`flex min-w-0 items-center gap-4 ${children ? 'shrink' : 'flex-1'}`}
+      >
         <Button
           size="default"
           variant="outline"
-          className="gap-1.5 px-2.5"
+          className="shrink-0 gap-1.5 px-2.5"
           onClick={onBack}
           title={backTitle ?? `${backLabel} (ESC)`}
         >
@@ -51,11 +53,14 @@ export function PageHeader({
             aria-hidden
             className="h-3.5 w-1 shrink-0 bg-signal ring-1 ring-foreground/20"
           />
-          <h1 className="truncate text-sm font-semibold leading-none text-foreground">
+          <h1
+            title={title}
+            className="truncate text-sm font-semibold leading-none text-foreground"
+          >
             {title}
           </h1>
           {subtitle && (
-            <span className="font-mono shrink-0 text-2xs leading-none text-muted-foreground">
+            <span className="font-mono hidden shrink-0 text-2xs leading-none text-muted-foreground sm:inline">
               {subtitle}
             </span>
           )}
@@ -69,9 +74,7 @@ export function PageHeader({
       )}
 
       {actions && (
-        <div
-          className={`flex shrink-0 items-center gap-2 ${children ? '' : 'ml-auto'}`}
-        >
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           {actions}
         </div>
       )}

@@ -25,9 +25,13 @@ pub enum PlanError {
     #[error("自定义组合配方「{name}」配置非法：{reason}")]
     InvalidCompositeRecipe { name: String, reason: String },
 
-    /// 配方覆写引用了未定义的组合配方标识。
+    /// 配方覆写或禁用列表引用了未定义的组合配方标识。
     #[error("未找到组合配方「{id}」")]
     UnknownCompositeRecipe { id: String },
+
+    /// 禁用配方列表引用了未注册或不可用于规划的工艺标识。
+    #[error("禁用配方列表包含不可用于规划的工艺「{recipe}」")]
+    InvalidDisabledRecipe { recipe: String },
 
     /// 用户指定的物品在当前地区与规则下没有任何可用生产路线。
     #[error("地区「{region}」中物品「{item}」没有可用生产配方（请检查地区管道限制或禁用配方设置）")]

@@ -106,11 +106,15 @@ test.describe('游戏实时会话与局内交互', () => {
       .getByRole('button', { name: '+500', exact: true })
       .first()
       .click();
-    await expect(
-      warehouseDialog.getByRole('button', { name: '点击输入精确数量' }).or(
-        warehouseDialog.getByTitle('点击输入精确数量'),
-      ).first(),
-    ).not.toHaveText('0');
+    const countBtn = warehouseDialog.getByTitle('点击输入精确数量').first();
+    await expect(countBtn).not.toHaveText('0');
+
+    // 编辑库存数量时按 Esc 仅退出编辑，不关闭整个仓库弹窗
+    await countBtn.click();
+    await expect(warehouseDialog.locator('input[type="number"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(warehouseDialog.locator('input[type="number"]')).toBeHidden();
+    await expect(warehouseDialog).toBeVisible();
 
     // 点击物品名称弹出顶层实体详情弹窗，验证 Esc 只关闭顶层弹窗而不关仓库
     await warehouseDialog.getByTitle('查看物品详情与合成树').first().click();

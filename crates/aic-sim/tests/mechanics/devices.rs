@@ -233,8 +233,8 @@ fn power_mode_strict_handles_blackout_termination_and_thermal_recovery() {
         strict_ok.warnings
     );
     assert_eq!(
-        strict_ok.blackout_secs, 0,
-        "预热后的稳态窗口应保持 0 秒断电"
+        strict_ok.blackout_ticks, 0,
+        "预热后的稳态窗口应保持 0 拍断电"
     );
     assert!(
         (strict_ok.avg_power_generation - 3400.0).abs() < 50.0,

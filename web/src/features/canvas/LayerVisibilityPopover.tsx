@@ -73,6 +73,7 @@ export function LayerVisibilityPopover({
   onToggleTrace,
 }: LayerVisibilityPopoverProps) {
   const [open, setOpen] = useState(false);
+  const [tooltipOpen, setTooltipOpen] = useState(false);
   const pipeFocus = capabilities.pipes && layers.pipeFocus;
   const isAvailable = (row: LayerRowDef) =>
     !row.capability || capabilities[row.capability];
@@ -90,8 +91,17 @@ export function LayerVisibilityPopover({
   };
 
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Tooltip>
+    <Popover.Root
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) setTooltipOpen(false);
+      }}
+    >
+      <Tooltip
+        open={open ? false : tooltipOpen}
+        onOpenChange={(next) => setTooltipOpen(!open && next)}
+      >
         <TooltipTrigger asChild>
           <Popover.Trigger asChild>
             <Button

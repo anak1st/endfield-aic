@@ -251,3 +251,65 @@ fn blueprint_and_sim_commands_complete_end_to_end_workflow() {
         "损坏蓝图 bp check 应返回非零退出码"
     );
 }
+
+/// 校验多地区 `bp check` 在首个地区存在阻塞错误时仍继续处理并渲染后续地区，最后再返回非零退出码。
+#[test]
+fn multi_region_bp_check_processes_all_regions_before_failing() {
+    let dir = TempDir::new("multi-region-check");
+    // 四号谷地故意制造两台精炼炉重叠碰撞（首个地区校验失败）
+    let bad_valley = dir.join("valley_bad.json");
+    fs::write(
+        &bad_valley,
+        serde_json::json!({
+            "placement": {
+                "buildings": [
+                    { "id": "r0", "kind": "refining_unit", "pos": [4, 4] },
+                    { "id": "r1", "kind": "refining_unit", "pos": [4, 4] }
+                ]
+            },
+            "info": { "name": "重叠错误蓝图" },
+            "requirements": {
+                "intended": { "region": "valley_iv", "zone": "hub" },
+                "core": { "kind": "protocol_core", "pos": [16, 16] }
+            }
+        })
+        .to_string(),
+    )
+    .expect("写入非法四号谷地蓝图失败");
+
+    // 武陵蓝图完全合法（后续地区应照常渲染）
+    let good_wuling = dir.join("wuling_ok.json");
+    fs::write(
+        &good_wuling,
+        serde_json::json!({
+            "placement": {
+                "buildings": [
+                    { "id": "w0", "kind": "refining_unit", "pos": [4, 4] }
+                ]
+            },
+            "info": { "name": "武陵合法蓝图" },
+            "requirements": {
+                "intended": { "region": "wuling", "zone": "city" },
+                "core": { "kind": "protocol_core", "pos": [16, 16] }
+            }
+        })
+        .to_string(),
+    )
+    .expect("写入合法武陵蓝图失败");
+
+    let out = run_cli(&[
+        "bp",
+        "check",
+        bad_valley.to_str().unwrap(),
+        good_wuling.to_str().unwrap(),
+    ]);
+    assert!(
+        !out.status.success(),
+        "存在未通过校验的地区时多地区 bp check 应返回非零退出码"
+    );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        stdout.contains("四号谷地") && stdout.contains("武陵"),
+        "首个地区失败后仍应渲染后续地区校验报告，stdout=\n{stdout}"
+    );
+}

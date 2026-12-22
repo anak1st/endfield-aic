@@ -9,7 +9,7 @@
 
 import { Dialog } from 'radix-ui';
 import { AlertTriangle, Plus, RotateCcw, Search, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   ITEM_CATEGORY_LABELS,
   ITEM_CATEGORY_ORDER,
@@ -40,6 +40,18 @@ export function WarehouseDialog() {
   const [nonZeroOnly, setNonZeroOnly] = useState(false);
   const [editingItem, setEditingItem] = useState<string | null>(null);
   const [draftValue, setDraftValue] = useState('');
+  const skipCommitRef = useRef(false);
+
+  const cancelEditing = () => {
+    skipCommitRef.current = true;
+    setEditingItem(null);
+    setDraftValue('');
+  };
+
+  const closeWarehouse = () => {
+    cancelEditing();
+    setWarehouseOpen(false);
+  };
 
   const regionDef = viewRegion ? REGION_MAP.get(viewRegion) : null;
 
@@ -60,9 +72,14 @@ export function WarehouseDialog() {
   }, [category, nonZeroOnly, query, warehouse]);
 
   const commitDraft = (itemId: string) => {
+    if (skipCommitRef.current) {
+      skipCommitRef.current = false;
+      return;
+    }
     if (warehouseBusy) return;
     const parsed = Number.parseInt(draftValue.trim(), 10);
     setEditingItem(null);
+    setDraftValue('');
     if (!Number.isFinite(parsed) || parsed < 0) return;
     void adjustWarehouse(itemId, { set: parsed });
   };
@@ -72,8 +89,7 @@ export function WarehouseDialog() {
       open={open}
       onOpenChange={(next) => {
         if (!next) {
-          setEditingItem(null);
-          setWarehouseOpen(false);
+          closeWarehouse();
         }
       }}
     >
@@ -86,6 +102,11 @@ export function WarehouseDialog() {
           onEscapeKeyDown={(event) => {
             if (entityOpen) {
               event.preventDefault();
+              return;
+            }
+            if (editingItem !== null) {
+              event.preventDefault();
+              cancelEditing();
             }
           }}
           className={`fixed left-1/2 top-1/2 ${Z_LAYER.GAME_DIALOG} aic-dialog-in flex h-[var(--overlay-height)] max-h-[calc(100vh-2rem)] w-[var(--overlay-width)] max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[2px] border border-border bg-card shadow-xl focus-visible:outline-none`}
@@ -118,7 +139,7 @@ export function WarehouseDialog() {
                 size="icon"
                 variant="ghost"
                 aria-label="关闭仓库"
-                onClick={() => setWarehouseOpen(false)}
+                onClick={closeWarehouse}
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -250,10 +271,13 @@ export function WarehouseDialog() {
                             onChange={(e) => setDraftValue(e.target.value)}
                             onBlur={() => commitDraft(item.id)}
                             onKeyDown={(e) => {
-                              if (e.key === 'Enter') commitDraft(item.id);
+                              if (e.key === 'Enter') {
+                                skipCommitRef.current = false;
+                                commitDraft(item.id);
+                              }
                               if (e.key === 'Escape') {
                                 e.stopPropagation();
-                                setEditingItem(null);
+                                cancelEditing();
                               }
                             }}
                             className="h-7 w-24 rounded-[2px] border border-foreground/50 bg-background px-2 text-left font-mono text-sm text-foreground focus:outline-none"
@@ -262,6 +286,7 @@ export function WarehouseDialog() {
                           <button
                             type="button"
                             onClick={() => {
+                              skipCommitRef.current = false;
                               setEditingItem(item.id);
                               setDraftValue(String(count));
                             }}

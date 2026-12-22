@@ -111,8 +111,14 @@ describe('碰撞高度范围', () => {
 
 describe('路径展开', () => {
   it('直线路径按端点展开为连续格', () => {
-    const cells = expandPathCells({ in: 'north', out: 'north', pts: [[3, 1], [3, 4]] });
-    expect(cells.map((c) => `${c.x},${c.y}`)).toEqual([
+    const result = expandPathCells({
+      in: 'north',
+      out: 'north',
+      pts: [[3, 1], [3, 4]],
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.cells.map((c) => `${c.x},${c.y}`)).toEqual([
       '3,1',
       '3,2',
       '3,3',
@@ -121,14 +127,56 @@ describe('路径展开', () => {
   });
 
   it('折线路径连接各段且不重复端点', () => {
-    const cells = expandPathCells({
+    const result = expandPathCells({
       in: 'north',
       out: 'east',
       pts: [[1, 1], [1, 3], [3, 3]],
     });
-    expect(cells).toHaveLength(5);
-    expect(cells[0]).toMatchObject({ x: 1, y: 1 });
-    expect(cells[cells.length - 1]).toMatchObject({ x: 3, y: 3 });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.cells).toHaveLength(5);
+    expect(result.cells[0]).toMatchObject({ x: 1, y: 1 });
+    expect(result.cells[result.cells.length - 1]).toMatchObject({ x: 3, y: 3 });
+  });
+
+  it('空点集与斜线段显式报错且不静默截断，与 Rust expand_path 规则一致', () => {
+    const emptyResult = expandPathCells({ in: 'north', out: 'south', pts: [] });
+    expect(emptyResult).toEqual({
+      ok: false,
+      reason: '拐点列表不能为空',
+      cells: [],
+    });
+
+    const diagonalResult = expandPathCells({
+      in: 'north',
+      out: 'east',
+      pts: [[0, 0], [2, 3], [5, 3]],
+    });
+    expect(diagonalResult).toEqual({
+      ok: false,
+      reason: '线段 (0,0)→(2,3) 不是水平或垂直正交段',
+      cells: [
+        [0, 0],
+        [2, 3],
+      ],
+    });
+
+    const layout = resolveBaseLayout(
+      makeBase(8, 8),
+      {
+        buildings: [],
+        belts: [{ in: 'north', out: 'east', pts: [[1, 1], [3, 3], [5, 3]] }],
+        pipes: [{ in: 'west', out: 'east', pts: [] }],
+      },
+      new Map(),
+    );
+    expect(layout.belts[0].cells).toEqual([]);
+    expect(layout.belts[0].error).toBe('线段 (1,1)→(3,3) 不是水平或垂直正交段');
+    expect(layout.pipes[0].cells).toEqual([]);
+    expect(layout.pipes[0].error).toBe('拐点列表不能为空');
+    expect(layout.pathErrors).toHaveLength(2);
+    expect(layout.errorCells.has('1,1')).toBe(true);
+    expect(layout.errorCells.has('3,3')).toBe(true);
   });
 });
 

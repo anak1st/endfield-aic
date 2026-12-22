@@ -1142,3 +1142,91 @@ fn extreme_or_non_finite_target_rates_are_rejected_cleanly() {
         "超大组合比例应返回 InvalidCompositeRecipe"
     );
 }
+
+/// 校验未知 `disabled_recipes` 在入口报错，且多建筑同时触顶及无后续候选截断均如实诊断。
+#[test]
+fn validates_unknown_disabled_recipes_and_reports_accurate_cap_truncation_outcomes() {
+    // 1. 禁用列表包含未知组合配方 ID 时应报错，不得静默忽略。
+    let mut bad_disabled = PlanRequest::new(
+        RegionId::Wuling,
+        vec![PlanTarget {
+            item: ItemId::Origocrust,
+            rate_per_min: 30.0,
+        }],
+    );
+    bad_disabled
+        .disabled_recipes
+        .insert(ProcessId::Composite("typo_unknown_composite".to_string()));
+    assert!(
+        matches!(
+            plan(&bad_disabled),
+            Err(PlanError::UnknownCompositeRecipe { .. })
+        ),
+        "未知组合禁用配方应返回 UnknownCompositeRecipe"
+    );
+
+    // 2. 自定义组合配方同时触碰两种建筑上限，且无后续候选时应列出全部触顶建筑并明确报缺口（Warn）。
+    let mut multi_cap = PlanRequest::new(
+        RegionId::Wuling,
+        vec![PlanTarget {
+            item: ItemId::CupriumScorched,
+            rate_per_min: 120.0,
+        }],
+    );
+    multi_cap.external_inputs.insert(ItemId::Cuprium);
+    multi_cap.external_inputs.insert(ItemId::Acridgen);
+    let balance_bld = aic_data::CATALOG
+        .recipe(RecipeId::BalanceRedCuprium)
+        .default_building();
+    let react_bld = aic_data::CATALOG
+        .recipe(RecipeId::ReactGasScorchedCuprium)
+        .default_building();
+    assert_ne!(balance_bld, react_bld, "测试组合应横跨两种不同受限建筑");
+
+    multi_cap
+        .custom_composites
+        .push(aic_planner::CustomCompositeRecipe {
+            id: "dual_cap_line".to_string(),
+            name: "双受限测试组合".to_string(),
+            members: vec![
+                (RecipeId::BalanceRedCuprium, 1.0),
+                (RecipeId::GasRedCupriumFromSolid, 1.0),
+                (RecipeId::ReactGasScorchedCuprium, 1.0),
+                (RecipeId::ScorchedCupriumFromGas, 1.0),
+            ],
+        });
+    multi_cap.recipe_overrides.insert(
+        ItemId::CupriumScorched,
+        vec![ProcessId::Composite("dual_cap_line".to_string())],
+    );
+    multi_cap
+        .building_limit_overrides
+        .insert(balance_bld, Some(1));
+    multi_cap
+        .building_limit_overrides
+        .insert(react_bld, Some(1));
+
+    let res = plan(&multi_cap).expect("触顶但无后续候选的规划应返回带缺口告警的结果");
+    let trunc_warn = res
+        .warnings
+        .iter()
+        .find(|w| w.message.contains("双受限测试组合") && w.message.contains("触碰地区上限"))
+        .expect("应输出触顶诊断告警");
+    assert_eq!(
+        trunc_warn.level,
+        aic_planner::WarningLevel::Warn,
+        "无后续候选承接形成缺口时告警级别应为 Warn"
+    );
+    let b1_name = aic_data::CATALOG.building(balance_bld).name;
+    let b2_name = aic_data::CATALOG.building(react_bld).name;
+    assert!(
+        trunc_warn.message.contains(b1_name) && trunc_warn.message.contains(b2_name),
+        "多建筑同时触顶时诊断必须列出全部触顶建筑（{b1_name}、{b2_name}），实际：{}",
+        trunc_warn.message
+    );
+    assert!(
+        trunc_warn.message.contains("缺口") && !trunc_warn.message.contains("已自动回退"),
+        "无后续候选时不得误报已自动回退，实际：{}",
+        trunc_warn.message
+    );
+}

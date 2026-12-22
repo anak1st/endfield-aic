@@ -6,12 +6,39 @@
 mod glob;
 
 use aic_blueprint::load_blueprints_by_region;
+use aic_data::CATALOG;
 use aic_sim::RegionSave;
 use anyhow::{Result, bail};
 
 use crate::cli::{BlueprintAction, BlueprintTargetArgs};
 use crate::commands::sim;
 use glob::expand_cli_paths;
+
+/// 对多份地区存档逐一执行操作，所有地区均处理并呈现后再统一汇总失败。
+fn run_across_regions(
+    saves: &[RegionSave],
+    action_label: &str,
+    mut f: impl FnMut(&RegionSave) -> Result<()>,
+) -> Result<()> {
+    let mut failures = Vec::new();
+    for save in saves {
+        if let Err(err) = f(save) {
+            let region_name = CATALOG.region(save.region).name;
+            failures.push(format!("{region_name}（{}）：{err}", save.region));
+        }
+    }
+    if failures.is_empty() {
+        return Ok(());
+    }
+    if saves.len() == 1 {
+        bail!("{}", failures[0]);
+    }
+    bail!(
+        "共 {} 个地区未通过{action_label}：\n  - {}",
+        failures.len(),
+        failures.join("\n  - ")
+    );
+}
 
 /// 调度执行 `aic blueprint` 子命令。
 pub fn run(action: BlueprintAction) -> Result<()> {
@@ -23,10 +50,9 @@ pub fn run(action: BlueprintAction) -> Result<()> {
                     "多地区蓝图同时校验不支持写入单一 --out 文件，请按单地区选择或直接输出至终端"
                 );
             }
-            for save in &saves {
-                sim::check::run_on_save(save, "蓝图静态校验", &common)?;
-            }
-            Ok(())
+            run_across_regions(&saves, "蓝图静态校验", |save| {
+                sim::check::run_on_save(save, "蓝图静态校验", &common)
+            })
         }
         BlueprintAction::Preview { target, common } => {
             let saves = load_blueprints_as_saves(&target)?;
@@ -35,10 +61,9 @@ pub fn run(action: BlueprintAction) -> Result<()> {
                     "多地区蓝图同时预览不支持写入单一 --out 文件，请按单地区选择或直接输出至终端"
                 );
             }
-            for save in &saves {
-                sim::preview::run_on_save(save, "蓝图终端预览", &common)?;
-            }
-            Ok(())
+            run_across_regions(&saves, "蓝图终端预览", |save| {
+                sim::preview::run_on_save(save, "蓝图终端预览", &common)
+            })
         }
         BlueprintAction::ToSave { target, out } => {
             let saves = load_blueprints_as_saves(&target)?;
@@ -64,10 +89,9 @@ pub fn run(action: BlueprintAction) -> Result<()> {
                     "多地区联合仿真不支持写入单一 --save-out / --out 文件，请按单地区选择或直接输出至终端"
                 );
             }
-            for save in &saves {
-                sim::run::run_on_save(save, &common)?;
-            }
-            Ok(())
+            run_across_regions(&saves, "多地区蓝图仿真", |save| {
+                sim::run::run_on_save(save, &common)
+            })
         }
     }
 }
