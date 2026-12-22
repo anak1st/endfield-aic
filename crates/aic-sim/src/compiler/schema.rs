@@ -10,7 +10,7 @@ use aic_data::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::world::{SlotLimit, TICKS_PER_SEC};
+use crate::primitives::{SlotLimit, TICKS_PER_SEC};
 
 /// 返回 2Hz 仿真步长下指定物流通道的单格移动周期（tick 数）。
 ///

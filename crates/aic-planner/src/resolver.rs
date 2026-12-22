@@ -9,13 +9,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use aic_data::{BuildingId, CATALOG, ItemId, RecipeId};
 
+use crate::EPS;
 use crate::auxiliary::{self, AuxiliarySummary};
 use crate::cycle;
 use crate::error::PlanError;
 use crate::request::{EffectiveRules, PlanRequest, ProcessDef, ProcessId};
 use crate::workload::checked_ceil;
 
-const EPS: f64 = 1e-9;
 const MAX_INNER_ITERS: usize = 600;
 const MAX_OUTER_ITERS: usize = 32;
 const DIVERGE_LIMIT: f64 = 1e12;

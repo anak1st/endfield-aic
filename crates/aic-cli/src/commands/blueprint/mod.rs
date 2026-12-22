@@ -3,12 +3,15 @@
 //! 职责边界：通过 `aic-blueprint` 按蓝图内部声明的 `requirements.intended` 分地区加载并装配为 `RegionSave`，
 //! 校验、终端预览与 2Hz 离散仿真统一支持单地区或多地区连续执行。
 
+mod glob;
+
 use aic_blueprint::load_blueprints_by_region;
 use aic_sim::RegionSave;
 use anyhow::{Result, bail};
 
 use crate::cli::{BlueprintAction, BlueprintTargetArgs};
 use crate::commands::sim;
+use glob::expand_cli_paths;
 
 /// 调度执行 `aic blueprint` 子命令。
 pub fn run(action: BlueprintAction) -> Result<()> {
@@ -71,7 +74,8 @@ pub fn run(action: BlueprintAction) -> Result<()> {
 
 /// 加载一个或多个蓝图文件、通配符选择器或目录，并按 `requirements.intended` 装配为有序地区存档列表。
 fn load_blueprints_as_saves(target: &BlueprintTargetArgs) -> Result<Vec<RegionSave>> {
-    let regions = load_blueprints_by_region(&target.paths)?;
+    let expanded = expand_cli_paths(&target.paths)?;
+    let regions = load_blueprints_by_region(&expanded)?;
     regions
         .into_iter()
         .map(|loaded| Ok(loaded.to_save()?))

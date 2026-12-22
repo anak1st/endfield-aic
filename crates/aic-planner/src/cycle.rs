@@ -4,9 +4,19 @@ use std::collections::BTreeMap;
 
 use aic_data::{CATALOG, ItemId};
 
+use crate::EPS;
 use crate::request::{EffectiveRules, ProcessId};
 
-const EPS: f64 = 1e-9;
+/// DFS 遍历节点访问状态。
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum VisitState {
+    /// 尚未访问。
+    Unvisited,
+    /// 位于当前递归栈中。
+    Visiting,
+    /// 已完成完整探索。
+    Visited,
+}
 
 /// 在当前活跃工艺分配图上执行 DFS，查找并格式化第一条环路描述。
 pub(crate) fn describe_active_cycle(
@@ -37,11 +47,11 @@ pub(crate) fn describe_active_cycle(
         }
     }
 
-    let mut state: BTreeMap<ItemId, u8> = BTreeMap::new();
+    let mut state: BTreeMap<ItemId, VisitState> = BTreeMap::new();
     let mut stack: Vec<(ItemId, Option<String>)> = Vec::new();
 
     for &start in adj.keys() {
-        if *state.get(&start).unwrap_or(&0) != 0 {
+        if state.get(&start).copied().unwrap_or(VisitState::Unvisited) != VisitState::Unvisited {
             continue;
         }
         if let Some(cycle_str) = dfs_cycle(start, &adj, &mut state, &mut stack) {
@@ -54,20 +64,20 @@ pub(crate) fn describe_active_cycle(
 fn dfs_cycle(
     u: ItemId,
     adj: &BTreeMap<ItemId, Vec<(String, ItemId)>>,
-    state: &mut BTreeMap<ItemId, u8>,
+    state: &mut BTreeMap<ItemId, VisitState>,
     stack: &mut Vec<(ItemId, Option<String>)>,
 ) -> Option<String> {
-    state.insert(u, 1);
+    state.insert(u, VisitState::Visiting);
     if let Some(neighbors) = adj.get(&u) {
         for (proc_name, v) in neighbors {
             stack.push((u, Some(proc_name.clone())));
-            match *state.get(v).unwrap_or(&0) {
-                0 => {
+            match state.get(v).copied().unwrap_or(VisitState::Unvisited) {
+                VisitState::Unvisited => {
                     if let Some(found) = dfs_cycle(*v, adj, state, stack) {
                         return Some(found);
                     }
                 }
-                1 => {
+                VisitState::Visiting => {
                     if let Some(pos) = stack.iter().position(|(item, _)| *item == *v) {
                         let mut parts = Vec::new();
                         for (item, name_opt) in &stack[pos..] {
@@ -80,11 +90,11 @@ fn dfs_cycle(
                         return Some(parts.join(" "));
                     }
                 }
-                _ => {}
+                VisitState::Visited => {}
             }
             stack.pop();
         }
     }
-    state.insert(u, 2);
+    state.insert(u, VisitState::Visited);
     None
 }

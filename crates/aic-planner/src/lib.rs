@@ -32,6 +32,9 @@ pub use workload::RecipeWorkload;
 
 use crate::request::EffectiveRules;
 
+/// 规划器内部统一的浮点数值容差（速率与台数判零、收敛判定共用）。
+pub(crate) const EPS: f64 = 1e-9;
+
 /// 执行确定性静态产线规划，生成依赖树、依赖图、设备 BOM、资源占比与诊断告警。
 pub fn plan(request: &PlanRequest) -> Result<PlanResult, PlanError> {
     let rules = EffectiveRules::build(request)?;

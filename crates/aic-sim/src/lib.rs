@@ -12,6 +12,7 @@ pub mod factory;
 pub mod formation;
 mod ledger;
 pub mod metrics;
+pub mod primitives;
 pub mod save;
 pub mod tick;
 pub mod world;

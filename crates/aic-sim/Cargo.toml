@@ -9,6 +9,3 @@ aic-data = { version = "0.1.0", path = "../aic-data" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
-
-[dev-dependencies]
-aic-blueprint = { version = "0.1.0", path = "../aic-blueprint" }

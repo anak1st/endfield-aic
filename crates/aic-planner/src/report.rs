@@ -7,15 +7,14 @@ use aic_data::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::auxiliary::{EnvironmentAllocation, FormationAllocation};
+use crate::EPS;
+use crate::auxiliary::{EmitterShortfall, EnvironmentAllocation, FormationAllocation};
 use crate::error::PlanError;
 pub use crate::formation::{FormationItemLane, FormationLaneSummary};
 use crate::graph::{DependencyGraph, TreeNode};
 use crate::request::{EffectiveRules, PlanTarget};
 use crate::resolver::SolvedFlows;
 use crate::workload::RecipeWorkload;
-
-const EPS: f64 = 1e-9;
 
 /// 全局合并后的单条配方运行汇总。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -209,7 +208,6 @@ pub(crate) fn build_report(
     tree_roots: Vec<TreeNode>,
 ) -> Result<PlanResult, PlanError> {
     let region_def = CATALOG.region(rules.region);
-
     let targets: Vec<PlanTarget> = solved
         .target_demands
         .iter()
@@ -221,34 +219,63 @@ pub(crate) fn build_report(
         .map(|(&item, &rate_per_min)| PlanTarget { item, rate_per_min })
         .collect();
 
-    // 1. 汇总全局配方列表。
+    let recipes = build_recipe_summaries(solved)?;
+    let items = build_item_flows(solved);
+    let (bom, power) = build_bom_and_power(&recipes, rules)?;
+    let (resources, byproducts) = build_resources_and_byproducts(&recipes, solved, rules);
+    let warnings = build_warnings(solved, rules, &resources, &byproducts, region_def.name);
+
+    Ok(PlanResult {
+        region: rules.region,
+        region_name: region_def.name.to_string(),
+        targets,
+        production_targets,
+        tree_roots,
+        graph,
+        recipes,
+        items,
+        bom,
+        formation_lanes: solved.auxiliary.formation_lanes.clone(),
+        resources,
+        byproducts,
+        environment_allocations: solved.auxiliary.environment_allocations.clone(),
+        formation_allocations: solved.auxiliary.formation_allocations.clone(),
+        power,
+        warnings,
+    })
+}
+
+/// 汇总全局合并后的活跃配方运行清单。
+fn build_recipe_summaries(solved: &SolvedFlows) -> Result<Vec<RecipeSummary>, PlanError> {
     let mut recipes = Vec::new();
     for (&rid, &machines) in &solved.recipe_machines {
         if machines <= EPS {
             continue;
         }
-        let r = CATALOG.recipe(rid);
-        let b = if r.kind.is_environment_maintenance() || r.kind.is_formation_maintenance() {
-            solved
-                .auxiliary
-                .maintenance_emitter(rid)
-                .unwrap_or_else(|| r.default_building())
-        } else {
-            r.default_building()
-        };
-        let inputs: Vec<(ItemId, f64)> = r
+        let recipe = CATALOG.recipe(rid);
+        let building =
+            if recipe.kind.is_environment_maintenance() || recipe.kind.is_formation_maintenance() {
+                solved
+                    .auxiliary
+                    .maintenance_emitter(rid)
+                    .unwrap_or_else(|| recipe.default_building())
+            } else {
+                recipe.default_building()
+            };
+        let inputs: Vec<(ItemId, f64)> = recipe
             .inputs
             .iter()
-            .filter_map(|i| {
-                let net = r.input_rate_per_min(i.item) - r.output_rate_per_min(i.item);
-                (net > EPS).then_some((i.item, machines * net))
+            .filter_map(|input| {
+                let net =
+                    recipe.input_rate_per_min(input.item) - recipe.output_rate_per_min(input.item);
+                (net > EPS).then_some((input.item, machines * net))
             })
             .collect();
-        let outputs: Vec<(ItemId, f64)> = r
+        let outputs: Vec<(ItemId, f64)> = recipe
             .expected_outputs()
             .into_iter()
             .filter_map(|(item, _)| {
-                let net = r.output_rate_per_min(item) - r.input_rate_per_min(item);
+                let net = recipe.output_rate_per_min(item) - recipe.input_rate_per_min(item);
                 (net > EPS).then_some((item, machines * net))
             })
             .collect();
@@ -261,19 +288,22 @@ pub(crate) fn build_report(
 
         recipes.push(RecipeSummary {
             recipe: rid,
-            recipe_name: r.name.to_string(),
-            kind: r.kind,
-            building: b,
-            building_name: CATALOG.building(b).name.to_string(),
-            workload: RecipeWorkload::from_recipe(r, machines)?,
+            recipe_name: recipe.name.to_string(),
+            kind: recipe.kind,
+            building,
+            building_name: CATALOG.building(building).name.to_string(),
+            workload: RecipeWorkload::from_recipe(recipe, machines)?,
             inputs,
             outputs,
-            primary_output: r.primary_output(),
+            primary_output: recipe.primary_output(),
             activation_inputs,
         });
     }
+    Ok(recipes)
+}
 
-    // 1.5. 核算全部活跃物品（最终产物、中间产物、源头资源、副产）的稳态产出/消耗/净产速率。
+/// 核算全部活跃物品的稳态产出、消耗、自返料与物流线束需求。
+fn build_item_flows(solved: &SolvedFlows) -> Vec<ItemFlowSummary> {
     let mut item_prod: BTreeMap<ItemId, f64> = BTreeMap::new();
     let mut item_cons: BTreeMap<ItemId, f64> = BTreeMap::new();
     let mut item_self_return: BTreeMap<ItemId, f64> = BTreeMap::new();
@@ -282,10 +312,10 @@ pub(crate) fn build_report(
         if machines <= EPS {
             continue;
         }
-        let r = CATALOG.recipe(rid);
-        for input in r.inputs {
-            let gross_in = r.input_rate_per_min(input.item);
-            let same_out = r.output_rate_per_min(input.item);
+        let recipe = CATALOG.recipe(rid);
+        for input in recipe.inputs {
+            let gross_in = recipe.input_rate_per_min(input.item);
+            let same_out = recipe.output_rate_per_min(input.item);
             if gross_in > same_out + EPS {
                 *item_cons.entry(input.item).or_insert(0.0) += machines * (gross_in - same_out);
                 if same_out > EPS {
@@ -293,9 +323,9 @@ pub(crate) fn build_report(
                 }
             }
         }
-        for (item, _) in r.expected_outputs() {
-            let gross_out = r.output_rate_per_min(item);
-            let same_in = r.input_rate_per_min(item);
+        for (item, _) in recipe.expected_outputs() {
+            let gross_out = recipe.output_rate_per_min(item);
+            let same_in = recipe.input_rate_per_min(item);
             if gross_out > same_in + EPS {
                 *item_prod.entry(item).or_insert(0.0) += machines * (gross_out - same_in);
             }
@@ -350,13 +380,18 @@ pub(crate) fn build_report(
             logistics_lines: throughput / line_cap,
         });
     }
-    // 按角色分组（最终产物 → 定向配额 → 中间产物 → 源头资源 → 副产盈余），同组保持 ItemId 任务引入顺序。
+    // 按角色分组（最终产物 → 定向配额 → 中间产物 → 源头资源 → 副产盈余），同组保持 ItemId 顺序。
     items.sort_by_key(|entry| (entry.role, entry.item));
+    items
+}
 
-    // 2. 阵列用量由附加机制核算时统一得出；这里只汇总真实建造设备清单。
-    let formation_lanes = solved.auxiliary.formation_lanes.clone();
+/// 汇总真实建造设备 BOM 与电网总功耗。
+fn build_bom_and_power(
+    recipes: &[RecipeSummary],
+    rules: &EffectiveRules,
+) -> Result<(Vec<BuildingBomEntry>, PowerSummary), PlanError> {
     let mut bom_map: BTreeMap<BuildingId, (f64, u32)> = BTreeMap::new();
-    for rs in &recipes {
+    for rs in recipes {
         if let RecipeWorkload::Equipment {
             exact_machines,
             actual_machines,
@@ -377,7 +412,7 @@ pub(crate) fn build_report(
         }
     }
 
-    let mut bom = Vec::new();
+    let mut bom = Vec::with_capacity(bom_map.len());
     let mut total_power_usage = 0u32;
     for (building, (exact_count, actual_count)) in bom_map {
         let b_def = CATALOG.building(building);
@@ -405,9 +440,25 @@ pub(crate) fn build_report(
         });
     }
 
-    // 3. 汇总源头自然资源消耗（取采集配方产出 + 外部直供的自然资源）与地区上限占比。
+    let protocol_core_base_output = CATALOG
+        .building(BuildingId::ProtocolCore)
+        .base_power_output();
+    let power = PowerSummary {
+        total_power_usage,
+        protocol_core_base_output,
+        net_power_required: total_power_usage.saturating_sub(protocol_core_base_output),
+    };
+    Ok((bom, power))
+}
+
+/// 汇总源头自然资源消耗占比与未被内部消纳的净副产物盈余。
+fn build_resources_and_byproducts(
+    recipes: &[RecipeSummary],
+    solved: &SolvedFlows,
+    rules: &EffectiveRules,
+) -> (Vec<ResourceUsage>, Vec<ByproductSurplus>) {
     let mut resource_rates: BTreeMap<ItemId, f64> = BTreeMap::new();
-    for rs in &recipes {
+    for rs in recipes {
         if rs.kind == RecipeKind::Extraction {
             for &(item, rate) in &rs.outputs {
                 *resource_rates.entry(item).or_insert(0.0) += rate;
@@ -446,8 +497,7 @@ pub(crate) fn build_report(
         });
     }
 
-    // 4. 汇总未被消纳的净副产物盈余。
-    let byproducts: Vec<ByproductSurplus> = solved
+    let byproducts = solved
         .byproduct_surplus
         .iter()
         .map(|(&item, &rate_per_min)| {
@@ -461,17 +511,17 @@ pub(crate) fn build_report(
         })
         .collect();
 
-    // 5. 汇总电网功耗（协议核心基础供电 200）。
-    let protocol_core_base_output = CATALOG
-        .building(BuildingId::ProtocolCore)
-        .base_power_output();
-    let power = PowerSummary {
-        total_power_usage,
-        protocol_core_base_output,
-        net_power_required: total_power_usage.saturating_sub(protocol_core_base_output),
-    };
+    (resources, byproducts)
+}
 
-    // 6. 生成清晰的中文诊断告警。
+/// 汇总全部中文诊断告警（上限截断、来源设备缺口、资源超限、控产/供给缺口与副产盈余）。
+fn build_warnings(
+    solved: &SolvedFlows,
+    rules: &EffectiveRules,
+    resources: &[ResourceUsage],
+    byproducts: &[ByproductSurplus],
+    region_name: &str,
+) -> Vec<PlanWarning> {
     let mut warnings = Vec::new();
     for t in &solved.truncations {
         warnings.push(PlanWarning {
@@ -487,42 +537,26 @@ pub(crate) fn build_report(
             ),
         });
     }
-    for sf in &solved.auxiliary.environment_shortfalls {
-        warnings.push(PlanWarning {
-            level: WarningLevel::Warn,
-            message: format!(
-                "气体环境设备「{}」（{}）需 {} 台，受地区上限 {} 台限制仅分配 {} 台，环境覆盖存在 {} 台缺口",
-                CATALOG.building(sf.emitter).name,
-                sf.label,
-                sf.required_count,
-                sf.limit,
-                sf.allocated_count,
-                sf.required_count.saturating_sub(sf.allocated_count)
-            ),
-        });
-    }
-    for sf in &solved.auxiliary.formation_shortfalls {
-        warnings.push(PlanWarning {
-            level: WarningLevel::Warn,
-            message: format!(
-                "阵列来源设备「{}」（{}）需 {} 台，受地区上限 {} 台限制仅分配 {} 台，阵列来源存在 {} 台缺口",
-                CATALOG.building(sf.emitter).name,
-                sf.label,
-                sf.required_count,
-                sf.limit,
-                sf.allocated_count,
-                sf.required_count.saturating_sub(sf.allocated_count)
-            ),
-        });
-    }
-    for res in &resources {
+    push_emitter_shortfall_warnings(
+        &mut warnings,
+        &solved.auxiliary.environment_shortfalls,
+        "气体环境设备",
+        "环境覆盖",
+    );
+    push_emitter_shortfall_warnings(
+        &mut warnings,
+        &solved.auxiliary.formation_shortfalls,
+        "阵列来源设备",
+        "阵列来源",
+    );
+    for res in resources {
         if res.exceeded {
             let lim = res.region_limit.unwrap_or(0.0);
             warnings.push(PlanWarning {
                 level: WarningLevel::Warn,
                 message: format!(
                     "源头资源「{}」需求 {:.2}/min 超过地区「{}」上限 {:.2}/min",
-                    res.item_name, res.rate_per_min, region_def.name, lim
+                    res.item_name, res.rate_per_min, region_name, lim
                 ),
             });
         }
@@ -549,7 +583,7 @@ pub(crate) fn build_report(
             ),
         });
     }
-    for byp in &byproducts {
+    for byp in byproducts {
         warnings.push(PlanWarning {
             level: WarningLevel::Warn,
             message: format!(
@@ -558,23 +592,28 @@ pub(crate) fn build_report(
             ),
         });
     }
+    warnings
+}
 
-    Ok(PlanResult {
-        region: rules.region,
-        region_name: region_def.name.to_string(),
-        targets,
-        production_targets,
-        tree_roots,
-        graph,
-        recipes,
-        items,
-        bom,
-        formation_lanes,
-        resources,
-        byproducts,
-        environment_allocations: solved.auxiliary.environment_allocations.clone(),
-        formation_allocations: solved.auxiliary.formation_allocations.clone(),
-        power,
-        warnings,
-    })
+/// 将环境或阵列来源设备的地区上限缺口追加为告警。
+fn push_emitter_shortfall_warnings(
+    warnings: &mut Vec<PlanWarning>,
+    shortfalls: &[EmitterShortfall],
+    device_role: &str,
+    coverage_label: &str,
+) {
+    for sf in shortfalls {
+        warnings.push(PlanWarning {
+            level: WarningLevel::Warn,
+            message: format!(
+                "{device_role}「{}」（{}）需 {} 台，受地区上限 {} 台限制仅分配 {} 台，{coverage_label}存在 {} 台缺口",
+                CATALOG.building(sf.emitter).name,
+                sf.label,
+                sf.required_count,
+                sf.limit,
+                sf.allocated_count,
+                sf.required_count.saturating_sub(sf.allocated_count)
+            ),
+        });
+    }
 }

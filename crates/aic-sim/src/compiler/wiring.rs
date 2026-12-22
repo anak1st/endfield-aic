@@ -318,62 +318,39 @@ fn compile_logistics_fitting(
         (&mut ctx.pipe_in, &mut ctx.pipe_out)
     };
     match kind {
-        LogisticsKind::Splitter => {
+        LogisticsKind::Splitter | LogisticsKind::Converger | LogisticsKind::Admission => {
+            let (node_kind, item_filter, rate_limit_per_min, total_limit, external_source) =
+                match kind {
+                    LogisticsKind::Splitter => {
+                        (LogisticsNodeKind::Splitter, None, None, None, None)
+                    }
+                    LogisticsKind::Converger => {
+                        (LogisticsNodeKind::Converger, None, None, None, None)
+                    }
+                    LogisticsKind::Admission => (
+                        LogisticsNodeKind::Admission,
+                        b.item,
+                        b.rate,
+                        b.limit,
+                        b.source,
+                    ),
+                    _ => unreachable!(),
+                };
             let nid = push_single_cell_node(
                 nodes,
                 total_cells,
-                base_idx,
-                channel,
-                LogisticsNodeKind::Splitter,
-                def.id,
-                b.pos,
-                ctx.placement_seq,
-                None,
-                None,
-                None,
-                None,
-            );
-            ctx.placement_seq += 1;
-            if channel == PortKind::Belt {
-                ctx.belt_cell_coords.push((b.pos, nodes[nid].cell_offset));
-            }
-            register_fitting_ports(def, b.pos, b.rot, mode, Endpoint::Node(nid), imap, omap);
-        }
-        LogisticsKind::Converger => {
-            let nid = push_single_cell_node(
-                nodes,
-                total_cells,
-                base_idx,
-                channel,
-                LogisticsNodeKind::Converger,
-                def.id,
-                b.pos,
-                ctx.placement_seq,
-                None,
-                None,
-                None,
-                None,
-            );
-            ctx.placement_seq += 1;
-            if channel == PortKind::Belt {
-                ctx.belt_cell_coords.push((b.pos, nodes[nid].cell_offset));
-            }
-            register_fitting_ports(def, b.pos, b.rot, mode, Endpoint::Node(nid), imap, omap);
-        }
-        LogisticsKind::Admission => {
-            let nid = push_single_cell_node(
-                nodes,
-                total_cells,
-                base_idx,
-                channel,
-                LogisticsNodeKind::Admission,
-                def.id,
-                b.pos,
-                ctx.placement_seq,
-                b.item,
-                b.rate,
-                b.limit,
-                b.source,
+                SingleCellNodeSpec {
+                    base_idx,
+                    channel,
+                    kind: node_kind,
+                    building_kind: def.id,
+                    pos: b.pos,
+                    placement_order: ctx.placement_seq,
+                    item_filter,
+                    rate_limit_per_min,
+                    total_limit,
+                    external_source,
+                },
             );
             ctx.placement_seq += 1;
             if channel == PortKind::Belt {
@@ -386,31 +363,27 @@ fn compile_logistics_fitting(
             let ns_node = push_single_cell_node(
                 nodes,
                 total_cells,
-                base_idx,
-                channel,
-                LogisticsNodeKind::ConnectorNs,
-                def.id,
-                b.pos,
-                ctx.placement_seq,
-                None,
-                None,
-                None,
-                None,
+                SingleCellNodeSpec::basic(
+                    base_idx,
+                    channel,
+                    LogisticsNodeKind::ConnectorNs,
+                    def.id,
+                    b.pos,
+                    ctx.placement_seq,
+                ),
             );
             ctx.placement_seq += 1;
             let ew_node = push_single_cell_node(
                 nodes,
                 total_cells,
-                base_idx,
-                channel,
-                LogisticsNodeKind::ConnectorEw,
-                def.id,
-                b.pos,
-                ctx.placement_seq,
-                None,
-                None,
-                None,
-                None,
+                SingleCellNodeSpec::basic(
+                    base_idx,
+                    channel,
+                    LogisticsNodeKind::ConnectorEw,
+                    def.id,
+                    b.pos,
+                    ctx.placement_seq,
+                ),
             );
             ctx.placement_seq += 1;
             if channel == PortKind::Belt {
@@ -428,6 +401,16 @@ fn compile_logistics_fitting(
         }
         LogisticsKind::Path => {}
     }
+}
+
+/// 合并首尾相邻折线段后的规范化连续路径（已展开为逐格坐标序列）。
+struct CanonicalPathSegment {
+    /// 起点格入向。
+    dir_in: Direction,
+    /// 终点格出向。
+    dir_out: Direction,
+    /// 已展开的逐格坐标序列（非空）。
+    cells: Vec<[u16; 2]>,
 }
 
 /// 将连续折线路径列表编译为路径段节点，并为其分配连续的全局格槽切片。
@@ -448,7 +431,7 @@ fn compile_path_segments(
         PortKind::Pipe => ("管道", LogisticsNodeKind::PipeSegment),
     };
     for seg in canonicalize_path_segments(zone, label, segments)? {
-        let cells = expand_path(zone, label, 0, &seg.pts)?;
+        let cells = seg.cells;
         let cell_offset = *total_cells;
         let cell_len = cells.len();
         *total_cells += cell_len;
@@ -495,7 +478,7 @@ fn compile_path_segments(
     Ok(())
 }
 
-/// 将首尾端口贴合的相邻折线路径合并为一条连续路径，返回规范化后的逐格拐点序列。
+/// 将首尾端口贴合的相邻折线路径合并为一条连续路径，返回规范化后的逐格坐标序列。
 ///
 /// 同一物理连续传送带无论被拆成多少个相邻 `PathSegment` 存储，都应只形成一个拓扑节点、
 /// 只贡献一跳阻尼。流程：
@@ -506,7 +489,7 @@ fn canonicalize_path_segments(
     zone: &str,
     label: &'static str,
     segments: &[PathSegment],
-) -> Result<Vec<PathSegment>, SimError> {
+) -> Result<Vec<CanonicalPathSegment>, SimError> {
     let mut expanded = Vec::with_capacity(segments.len());
     let mut by_entry = HashMap::with_capacity(segments.len());
     for (idx, seg) in segments.iter().enumerate() {
@@ -543,49 +526,55 @@ fn canonicalize_path_segments(
     let mut merged = Vec::with_capacity(segments.len());
     let mut visited = vec![false; segments.len()];
     for head in (0..segments.len()).filter(|&idx| prev[idx].is_none()) {
-        let mut cells = Vec::new();
-        let mut cursor = Some(head);
-        let mut tail_dir_out = segments[head].dir_out;
-        while let Some(idx) = cursor {
-            if visited[idx] {
-                break;
-            }
-            visited[idx] = true;
-            cells.extend_from_slice(&expanded[idx]);
-            tail_dir_out = segments[idx].dir_out;
-            cursor = next[idx];
-        }
-        merged.push(PathSegment {
-            dir_in: segments[head].dir_in,
-            dir_out: tail_dir_out,
-            pts: cells,
-        });
+        merged.push(stitch_segment_chain(
+            head,
+            segments,
+            &expanded,
+            &next,
+            &mut visited,
+        ));
     }
 
     // 剩余未访问段构成纯路径闭环，从最小下标起环拼接。
     for start in 0..segments.len() {
-        if visited[start] {
-            continue;
+        if !visited[start] {
+            merged.push(stitch_segment_chain(
+                start,
+                segments,
+                &expanded,
+                &next,
+                &mut visited,
+            ));
         }
-        let mut cells = Vec::new();
-        let mut cursor = Some(start);
-        let mut tail_dir_out = segments[start].dir_out;
-        while let Some(idx) = cursor {
-            if visited[idx] {
-                break;
-            }
-            visited[idx] = true;
-            cells.extend_from_slice(&expanded[idx]);
-            tail_dir_out = segments[idx].dir_out;
-            cursor = next[idx];
-        }
-        merged.push(PathSegment {
-            dir_in: segments[start].dir_in,
-            dir_out: tail_dir_out,
-            pts: cells,
-        });
     }
     Ok(merged)
+}
+
+/// 从给定起点段沿 `next` 指针串联一条连续路径链，并标记沿途全部段为已访问。
+fn stitch_segment_chain(
+    start: usize,
+    segments: &[PathSegment],
+    expanded: &[Vec<[u16; 2]>],
+    next: &[Option<usize>],
+    visited: &mut [bool],
+) -> CanonicalPathSegment {
+    let mut cells = Vec::new();
+    let mut cursor = Some(start);
+    let mut tail_dir_out = segments[start].dir_out;
+    while let Some(idx) = cursor {
+        if visited[idx] {
+            break;
+        }
+        visited[idx] = true;
+        cells.extend_from_slice(&expanded[idx]);
+        tail_dir_out = segments[idx].dir_out;
+        cursor = next[idx];
+    }
+    CanonicalPathSegment {
+        dir_in: segments[start].dir_in,
+        dir_out: tail_dir_out,
+        cells,
+    }
 }
 
 /// 完成单座基地连线后的二次绑定：暗管配对、气体环境覆盖与阵列投影区。
@@ -649,11 +638,8 @@ fn finalize_base_links(
     }
 }
 
-/// 追加一个占 1 格全局格槽的物流功能件节点并返回其节点索引。
-#[allow(clippy::too_many_arguments)]
-fn push_single_cell_node(
-    nodes: &mut Vec<CompiledNode>,
-    total_cells: &mut usize,
+/// 单个 1×1 物流功能件节点的构造描述。
+struct SingleCellNodeSpec {
     base_idx: usize,
     channel: PortKind,
     kind: LogisticsNodeKind,
@@ -664,25 +650,57 @@ fn push_single_cell_node(
     rate_limit_per_min: Option<u32>,
     total_limit: Option<u32>,
     external_source: Option<ItemId>,
+}
+
+impl SingleCellNodeSpec {
+    /// 构造不带过滤与限流配置的基础 1×1 物流节点描述。
+    fn basic(
+        base_idx: usize,
+        channel: PortKind,
+        kind: LogisticsNodeKind,
+        building_kind: BuildingId,
+        pos: [u16; 2],
+        placement_order: usize,
+    ) -> Self {
+        Self {
+            base_idx,
+            channel,
+            kind,
+            building_kind,
+            pos,
+            placement_order,
+            item_filter: None,
+            rate_limit_per_min: None,
+            total_limit: None,
+            external_source: None,
+        }
+    }
+}
+
+/// 追加一个占 1 格全局格槽的物流功能件节点并返回其节点索引。
+fn push_single_cell_node(
+    nodes: &mut Vec<CompiledNode>,
+    total_cells: &mut usize,
+    spec: SingleCellNodeSpec,
 ) -> usize {
     let cell_offset = *total_cells;
     *total_cells += 1;
     let nid = nodes.len();
     nodes.push(CompiledNode {
-        base_idx,
-        channel,
-        kind,
-        building_kind: Some(building_kind),
-        start_pos: pos,
-        end_pos: pos,
+        base_idx: spec.base_idx,
+        channel: spec.channel,
+        kind: spec.kind,
+        building_kind: Some(spec.building_kind),
+        start_pos: spec.pos,
+        end_pos: spec.pos,
         cell_offset,
         cell_len: 1,
-        cell_positions: vec![pos],
-        placement_order,
-        item_filter,
-        rate_limit_per_min,
-        total_limit,
-        external_source,
+        cell_positions: vec![spec.pos],
+        placement_order: spec.placement_order,
+        item_filter: spec.item_filter,
+        rate_limit_per_min: spec.rate_limit_per_min,
+        total_limit: spec.total_limit,
+        external_source: spec.external_source,
         inputs: Vec::new(),
         outputs: Vec::new(),
     });
@@ -739,55 +757,58 @@ fn resolve_connector_channels(
     for _ in 0..=list.len() {
         let mut changed = false;
         for (i, c) in list.iter().enumerate() {
-            let x = c.pos[0] as i32;
-            let y = c.pos[1] as i32;
-
-            // 推导南北通道流向：北侧有来料或南侧有接料 -> 向南；反之向北。
-            if ns_dir[i].is_none() {
-                let from_n = out_map.contains_key(&(x, y - 1, Direction::South))
-                    || in_map.contains_key(&(x, y + 1, Direction::North));
-                let from_s = out_map.contains_key(&(x, y + 1, Direction::North))
-                    || in_map.contains_key(&(x, y - 1, Direction::South));
-                let resolved = if from_n && !from_s {
-                    Some(Direction::South)
-                } else if from_s && !from_n {
-                    Some(Direction::North)
-                } else {
-                    None
-                };
-                if let Some(flow_out) = resolved {
-                    ns_dir[i] = Some(flow_out);
-                    in_map.insert((x, y, flow_out.opposite()), Endpoint::Node(c.ns_node));
-                    out_map.insert((x, y, flow_out), Endpoint::Node(c.ns_node));
-                    changed = true;
-                }
-            }
-
-            // 推导东西通道流向：西侧有来料或东侧有接料 -> 向东；反之向西。
-            if ew_dir[i].is_none() {
-                let from_w = out_map.contains_key(&(x - 1, y, Direction::East))
-                    || in_map.contains_key(&(x + 1, y, Direction::West));
-                let from_e = out_map.contains_key(&(x + 1, y, Direction::West))
-                    || in_map.contains_key(&(x - 1, y, Direction::East));
-                let resolved = if from_w && !from_e {
-                    Some(Direction::East)
-                } else if from_e && !from_w {
-                    Some(Direction::West)
-                } else {
-                    None
-                };
-                if let Some(flow_out) = resolved {
-                    ew_dir[i] = Some(flow_out);
-                    in_map.insert((x, y, flow_out.opposite()), Endpoint::Node(c.ew_node));
-                    out_map.insert((x, y, flow_out), Endpoint::Node(c.ew_node));
-                    changed = true;
-                }
-            }
+            let pos = (c.pos[0] as i32, c.pos[1] as i32);
+            changed |= resolve_connector_axis(
+                pos,
+                Direction::North,
+                c.ns_node,
+                &mut ns_dir[i],
+                in_map,
+                out_map,
+            );
+            changed |= resolve_connector_axis(
+                pos,
+                Direction::West,
+                c.ew_node,
+                &mut ew_dir[i],
+                in_map,
+                out_map,
+            );
         }
         if !changed {
             break;
         }
     }
+}
+
+/// 推导十字桥接器单条轴线（`neg_side` ↔ `neg_side.opposite()`）的实际流向并注册端口。
+fn resolve_connector_axis(
+    (x, y): (i32, i32),
+    neg_side: Direction,
+    node_id: usize,
+    resolved_dir: &mut Option<Direction>,
+    in_map: &mut PortMap,
+    out_map: &mut PortMap,
+) -> bool {
+    if resolved_dir.is_some() {
+        return false;
+    }
+    let pos_side = neg_side.opposite();
+    let (ndx, ndy) = neg_side.delta();
+    let (pdx, pdy) = pos_side.delta();
+    let from_neg = out_map.contains_key(&(x + ndx, y + ndy, pos_side))
+        || in_map.contains_key(&(x + pdx, y + pdy, neg_side));
+    let from_pos = out_map.contains_key(&(x + pdx, y + pdy, neg_side))
+        || in_map.contains_key(&(x + ndx, y + ndy, pos_side));
+    let flow_out = match (from_neg, from_pos) {
+        (true, false) => pos_side,
+        (false, true) => neg_side,
+        _ => return false,
+    };
+    *resolved_dir = Some(flow_out);
+    in_map.insert((x, y, flow_out.opposite()), Endpoint::Node(node_id));
+    out_map.insert((x, y, flow_out), Endpoint::Node(node_id));
+    true
 }
 
 /// 按确定的坐标排序遍历单层全部输出口，与相邻反方向输入口建立双向拓扑连边。

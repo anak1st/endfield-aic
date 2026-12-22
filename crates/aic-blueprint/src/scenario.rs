@@ -6,13 +6,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 use aic_data::{BaseAreaDef, CATALOG, RegionId};
 use aic_sim::{BaseFactory, RegionSave};
 
 use crate::error::BlueprintError;
-use crate::model::{Blueprint, is_protocol_core};
+use crate::model::{Blueprint, BlueprintScope, is_protocol_core};
 
 /// 已按地区内置基地顺序加载完毕的单地区蓝图集合。
 #[derive(Debug, Clone)]
@@ -90,6 +90,21 @@ impl LoadedRegionBlueprints {
     }
 }
 
+/// 校验蓝图 `requirements.intended` 中的地区与基地标识，返回对应的静态基地定义。
+fn resolve_intended_base(
+    intended: &BlueprintScope,
+) -> Result<(RegionId, &'static BaseAreaDef), BlueprintError> {
+    let region = RegionId::from_slug(&intended.region)
+        .ok_or_else(|| BlueprintError::UnknownRegion(intended.region.clone()))?;
+    let base = CATALOG
+        .base(region, &intended.zone)
+        .ok_or(BlueprintError::UnknownBase {
+            region,
+            zone: intended.zone.clone(),
+        })?;
+    Ok((region, base))
+}
+
 /// 从指定蓝图目录按 `requirements.intended` 筛选加载单个地区的蓝图集合（供新游戏蓝图开局使用）。
 ///
 /// 仅选取显式声明了 `requirements.intended.region == region` 的蓝图；不猜测文件名或目录名。
@@ -106,17 +121,10 @@ pub fn load_region_from_dir(
         let Some(intended) = &blueprint.requirements.intended else {
             continue;
         };
-        let file_region = RegionId::from_slug(&intended.region)
-            .ok_or_else(|| BlueprintError::UnknownRegion(intended.region.clone()))?;
+        let (file_region, base) = resolve_intended_base(intended)?;
         if file_region != region {
             continue;
         }
-        let base = CATALOG
-            .base(region, &intended.zone)
-            .ok_or(BlueprintError::UnknownBase {
-                region,
-                zone: intended.zone.clone(),
-            })?;
         if let Some(first) = seen_zones.insert(base.zone.to_string(), file.clone()) {
             return Err(BlueprintError::DuplicateZoneBlueprint {
                 region,
@@ -136,39 +144,30 @@ pub fn load_region_from_dir(
     Ok(LoadedRegionBlueprints { region, bases })
 }
 
-/// 从一个或多个文件路径、通配符选择器（如 `blueprints/builtin/*.json`）或目录加载蓝图，
-/// 并严格按各文件自身声明的 `requirements.intended` 分组为多地区集合（按 `CATALOG.regions()` 排序）。
+/// 从一个或多个文件路径或目录加载蓝图，并严格按各文件自身声明的 `requirements.intended`
+/// 分组为多地区集合（按 `CATALOG.regions()` 排序）。
 ///
 /// - 任何被选中的蓝图若未声明 `requirements.intended`，直接返回 `MissingIntendedScope`；
 /// - 同一地区同一基地重复声明时返回 `DuplicateZoneBlueprint`；
 /// - 不从文件名或目录名猜测目标地区与基地。
 pub fn load_blueprints_by_region(
-    specs: &[String],
+    paths: &[PathBuf],
 ) -> Result<Vec<LoadedRegionBlueprints>, BlueprintError> {
-    if specs.is_empty() {
+    if paths.is_empty() {
         return Err(BlueprintError::NoMatchingBlueprints(String::new()));
     }
 
     let mut matched_files: BTreeSet<PathBuf> = BTreeSet::new();
-    for spec in specs {
-        if has_glob_meta(spec) {
-            let expanded = expand_glob_pattern(spec)?;
-            if expanded.is_empty() {
-                return Err(BlueprintError::NoMatchingBlueprints(spec.clone()));
-            }
-            matched_files.extend(expanded);
+    for path in paths {
+        if path.is_dir() {
+            matched_files.extend(collect_json_files_in_dir(path)?);
         } else {
-            let path = PathBuf::from(spec);
-            if path.is_dir() {
-                matched_files.extend(collect_json_files_in_dir(&path)?);
-            } else {
-                matched_files.insert(path);
-            }
+            matched_files.insert(path.clone());
         }
     }
 
     if matched_files.is_empty() {
-        return Err(BlueprintError::NoMatchingBlueprints(specs.join(", ")));
+        return Err(BlueprintError::NoMatchingBlueprints(String::new()));
     }
 
     let mut by_region: BTreeMap<RegionId, Vec<(&'static BaseAreaDef, Blueprint)>> = BTreeMap::new();
@@ -181,14 +180,7 @@ pub fn load_blueprints_by_region(
             .intended
             .as_ref()
             .ok_or_else(|| BlueprintError::MissingIntendedScope(file.clone()))?;
-        let region = RegionId::from_slug(&intended.region)
-            .ok_or_else(|| BlueprintError::UnknownRegion(intended.region.clone()))?;
-        let base = CATALOG
-            .base(region, &intended.zone)
-            .ok_or(BlueprintError::UnknownBase {
-                region,
-                zone: intended.zone.clone(),
-            })?;
+        let (region, base) = resolve_intended_base(intended)?;
 
         let key = (region, base.zone.to_string());
         if let Some(first) = seen_zones.insert(key, file.clone()) {
@@ -242,127 +234,4 @@ fn sort_bases_by_region(region: RegionId, bases: &mut [(&'static BaseAreaDef, Bl
             .position(|item| item.zone == base.zone)
             .unwrap_or(usize::MAX)
     });
-}
-
-/// 判断路径模式是否包含 `*` 或 `?` 通配符。
-fn has_glob_meta(spec: &str) -> bool {
-    spec.contains('*') || spec.contains('?')
-}
-
-/// 跨平台展开包含 `*` / `?` 通配符的路径模式，仅返回匹配的普通文件路径。
-fn expand_glob_pattern(pattern: &str) -> Result<Vec<PathBuf>, BlueprintError> {
-    let normalized = pattern.replace('\\', "/");
-    let path = Path::new(&normalized);
-
-    let mut base_dir = PathBuf::new();
-    let mut segments: Vec<String> = Vec::new();
-    let mut seen_glob = false;
-
-    for comp in path.components() {
-        match comp {
-            Component::Prefix(p) => base_dir.push(p.as_os_str()),
-            Component::RootDir => base_dir.push(comp.as_os_str()),
-            Component::CurDir => {
-                if !seen_glob && base_dir.as_os_str().is_empty() {
-                    base_dir.push(".");
-                }
-            }
-            Component::ParentDir => {
-                if !seen_glob {
-                    base_dir.push("..");
-                } else {
-                    segments.push("..".to_string());
-                }
-            }
-            Component::Normal(seg) => {
-                let text = seg.to_string_lossy().into_owned();
-                if !seen_glob && !has_glob_meta(&text) {
-                    base_dir.push(seg);
-                } else {
-                    seen_glob = true;
-                    segments.push(text);
-                }
-            }
-        }
-    }
-
-    if base_dir.as_os_str().is_empty() {
-        base_dir.push(".");
-    }
-    if segments.is_empty() {
-        return Ok(if base_dir.is_file() {
-            vec![base_dir]
-        } else {
-            Vec::new()
-        });
-    }
-
-    let mut candidates = vec![base_dir];
-    for (idx, seg) in segments.iter().enumerate() {
-        let is_last = idx + 1 == segments.len();
-        let mut next = Vec::new();
-        for dir in candidates {
-            if !dir.is_dir() {
-                continue;
-            }
-            if !has_glob_meta(seg) {
-                let child = dir.join(seg);
-                if (is_last && child.is_file()) || (!is_last && child.is_dir()) {
-                    next.push(child);
-                }
-                continue;
-            }
-            let Ok(entries) = fs::read_dir(&dir) else {
-                continue;
-            };
-            for entry in entries.flatten() {
-                let name = entry.file_name().to_string_lossy().into_owned();
-                if !wildcard_match(seg, &name) {
-                    continue;
-                }
-                let child = entry.path();
-                if (is_last && child.is_file()) || (!is_last && child.is_dir()) {
-                    next.push(child);
-                }
-            }
-        }
-        next.sort();
-        candidates = next;
-        if candidates.is_empty() {
-            break;
-        }
-    }
-
-    Ok(candidates)
-}
-
-/// 单路径段通配符匹配（`*` 匹配任意长度字符，`?` 匹配任意单个字符）。
-fn wildcard_match(pattern: &str, text: &str) -> bool {
-    let p: Vec<char> = pattern.chars().collect();
-    let t: Vec<char> = text.chars().collect();
-    let (mut pi, mut ti) = (0usize, 0usize);
-    let mut star_pi: Option<usize> = None;
-    let mut star_ti = 0usize;
-
-    while ti < t.len() {
-        if pi < p.len() && (p[pi] == '?' || p[pi] == t[ti]) {
-            pi += 1;
-            ti += 1;
-        } else if pi < p.len() && p[pi] == '*' {
-            star_pi = Some(pi);
-            pi += 1;
-            star_ti = ti;
-        } else if let Some(sp) = star_pi {
-            pi = sp + 1;
-            star_ti += 1;
-            ti = star_ti;
-        } else {
-            return false;
-        }
-    }
-
-    while pi < p.len() && p[pi] == '*' {
-        pi += 1;
-    }
-    pi == p.len()
 }

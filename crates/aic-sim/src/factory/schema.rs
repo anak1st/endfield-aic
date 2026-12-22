@@ -8,16 +8,7 @@ use aic_data::{BuildingId, BuildingMode, Direction, FormationPolarity, ItemId};
 use serde::{Deserialize, Serialize};
 
 use crate::error::SimError;
-
-/// 序列化辅助判定：字段为 `0` 时跳过输出以保持 JSON 紧凑。
-fn is_zero_u16(v: &u16) -> bool {
-    *v == 0
-}
-
-/// 序列化辅助判定：布尔字段为 `false` 时跳过输出以保持 JSON 紧凑。
-fn is_false(v: &bool) -> bool {
-    !*v
-}
+use crate::primitives::{is_false, is_zero_u16};
 
 /// 单座工业基地的实体建设状态（可由手摆编辑，也可由蓝图插件粘贴落位生成）。
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -103,6 +94,29 @@ pub struct BuildingPlacement {
     /// 外部边界排污/泄洪声明（未配对暗管入口）。
     #[serde(default, skip_serializing_if = "is_false")]
     pub sink: bool,
+}
+
+impl BuildingPlacement {
+    /// 以默认配置在指定坐标构造一个建筑摆放实例（旋转 0°、无额外开关与预装物料）。
+    pub fn new(kind: BuildingId, pos: [u16; 2]) -> Self {
+        Self {
+            kind,
+            pos,
+            rot: 0,
+            mode: None,
+            item: None,
+            rate: None,
+            limit: None,
+            disabled: false,
+            storage_mode: false,
+            initial_items: BTreeMap::new(),
+            formations: Vec::new(),
+            auto_clear: false,
+            outputs: BTreeMap::new(),
+            source: None,
+            sink: false,
+        }
+    }
 }
 
 /// 传送带或管道的正交折线段。

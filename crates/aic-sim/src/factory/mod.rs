@@ -6,10 +6,16 @@
 //! - `grid`：2D 双层空间展开快照（`BaseGrid`，供终端预览与可视化渲染复用）；
 //! - `validate`：双层空间碰撞、供电覆盖、开关合法性与地区上限静态校验。
 
+pub mod device_rules;
 pub mod geometry;
 pub mod grid;
 pub mod schema;
 pub mod validate;
+
+pub use device_rules::{
+    InitialBufferModel, check_initial_item_acceptance, initial_items_buffer_model,
+    validate_initial_items,
+};
 
 pub use geometry::{
     WorldRect, building_has_pipe_port, collect_power_ranges, expand_path, is_building_powered,

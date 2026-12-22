@@ -17,38 +17,15 @@ use serde::{Deserialize, Serialize};
 use crate::compiler::LogisticsNodeKind;
 use crate::error::SimError;
 use crate::factory::{BaseFactory, BuildingPlacement};
-use crate::world::{RecentRecipe, TICKS_PER_SEC};
+use crate::primitives::{
+    RecentRecipe, TICKS_PER_SEC, is_false, is_zero_u8, is_zero_u32, is_zero_u64, is_zero_usize,
+};
 
 /// 原子写盘临时文件递增计数器（避免同进程并发写盘文件名冲突）。
 static ATOMIC_TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// 当前存档格式版本号。
 pub const SAVE_FORMAT_VERSION: u32 = 4;
-
-/// 辅助序列化判定：数值为 `0` 时省略以保持存档 JSON 紧凑。
-fn is_zero_u64(v: &u64) -> bool {
-    *v == 0
-}
-
-/// 辅助序列化判定：数值为 `0` 时省略以保持存档 JSON 紧凑。
-fn is_zero_u32(v: &u32) -> bool {
-    *v == 0
-}
-
-/// 辅助序列化判定：数值为 `0` 时省略以保持存档 JSON 紧凑。
-fn is_zero_u8(v: &u8) -> bool {
-    *v == 0
-}
-
-/// 辅助序列化判定：数值为 `0` 时省略以保持存档 JSON 紧凑。
-fn is_zero_usize(v: &usize) -> bool {
-    *v == 0
-}
-
-/// 辅助序列化判定：布尔为 `false` 时省略。
-fn is_false(v: &bool) -> bool {
-    !*v
-}
 
 /// 整区工业游戏存档：贯穿「蓝图落位 → 存档 → 仿真推演 → 新存档」的核心领域对象。
 #[derive(Debug, Clone, Serialize, Deserialize)]

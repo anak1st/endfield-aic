@@ -101,7 +101,6 @@ dependencies = [
 name = "aic-sim"
 version = "0.1.0"
 dependencies = [
- "aic-blueprint",
  "aic-data",
  "serde",
  "serde_json",

@@ -503,24 +503,16 @@ fn stamp_with_mode_aligns_requirements_on_non_empty_factory_with_offset_and_rota
     assert!(stamped_core.pos[0] >= 10 && stamped_core.pos[1] >= 5);
 }
 
-/// 校验地区蓝图目录装载支持多地区匹配并禁止用文件名猜测归属。
+/// 校验地区蓝图目录装载支持多地区分组并禁止用文件名猜测归属。
 #[test]
-fn load_blueprints_by_region_supports_multi_region_glob_and_forbids_filename_guessing() {
+fn load_blueprints_by_region_supports_multi_region_and_forbids_filename_guessing() {
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("..")
         .join("..")
         .join("data/blueprints/builtin");
 
-    // 1. 通配符选择器加载武陵全部 3 座基地（不依赖 shell 展开）
-    let pattern = format!("{}/wuling_*.json", root.display());
-    let wuling_only = aic_blueprint::load_blueprints_by_region(&[pattern])
-        .expect("通配符选择器应加载武陵 3 座基地");
-    assert_eq!(wuling_only.len(), 1);
-    assert_eq!(wuling_only[0].region, aic_data::RegionId::Wuling);
-    assert_eq!(wuling_only[0].bases.len(), 3);
-
-    // 2. 多文件与整目录支持多地区统一分组加载（先四号谷地、后武陵）
-    let all_regions = aic_blueprint::load_blueprints_by_region(&[root.display().to_string()])
+    // 1. 整目录支持多地区统一分组加载（先四号谷地、后武陵）
+    let all_regions = aic_blueprint::load_blueprints_by_region(std::slice::from_ref(&root))
         .expect("加载整个内置蓝图目录应按地区自动分组");
     assert_eq!(all_regions.len(), 2, "内置目录应分出四号谷地与武陵两个地区");
     assert_eq!(all_regions[0].region, aic_data::RegionId::ValleyIv);
@@ -528,16 +520,16 @@ fn load_blueprints_by_region_supports_multi_region_glob_and_forbids_filename_gue
     assert_eq!(all_regions[1].region, aic_data::RegionId::Wuling);
     assert_eq!(all_regions[1].bases.len(), 3);
 
-    // 3. 显式多文件自动去重并保留跨地区分组
-    let f1 = root.join("wuling_city.json").display().to_string();
-    let f2 = root.join("valley_iv_hub.json").display().to_string();
+    // 2. 显式多文件自动去重并保留跨地区分组
+    let f1 = root.join("wuling_city.json");
+    let f2 = root.join("valley_iv_hub.json");
     let multi = aic_blueprint::load_blueprints_by_region(&[f1.clone(), f2, f1])
         .expect("多文件显式加载应去重并按地区分组");
     assert_eq!(multi.len(), 2);
     assert_eq!(multi[0].bases.len(), 1);
     assert_eq!(multi[1].bases.len(), 1);
 
-    // 4. 缺少 requirements.intended 的蓝图必须直接报错，绝不从文件名猜测
+    // 3. 缺少 requirements.intended 的蓝图必须直接报错，绝不从文件名猜测
     let tmp_dir = std::env::temp_dir().join(format!(
         "aic-bp-no-intended-{}-{}",
         std::process::id(),
@@ -550,21 +542,18 @@ fn load_blueprints_by_region_supports_multi_region_glob_and_forbids_filename_gue
     bp.save_to_file(&no_intended_path)
         .expect("写入无 intended 测试蓝图失败");
 
-    let missing_err =
-        aic_blueprint::load_blueprints_by_region(&[no_intended_path.display().to_string()])
-            .expect_err("缺少 requirements.intended 的蓝图必须报错，不得靠文件名猜测");
+    let missing_err = aic_blueprint::load_blueprints_by_region(&[no_intended_path])
+        .expect_err("缺少 requirements.intended 的蓝图必须报错，不得靠文件名猜测");
     assert!(matches!(
         missing_err,
         aic_blueprint::BlueprintError::MissingIntendedScope(_)
     ));
     std::fs::remove_dir_all(&tmp_dir).ok();
 
-    // 5. 无匹配通配符必须明确报错
-    let miss_pattern = format!("{}/not_exist_*.json", root.display());
-    let miss_err = aic_blueprint::load_blueprints_by_region(&[miss_pattern])
-        .expect_err("无匹配文件的通配符必须报错");
+    // 4. 空输入列表必须明确报错
+    let empty_err = aic_blueprint::load_blueprints_by_region(&[]).expect_err("空蓝图列表必须报错");
     assert!(matches!(
-        miss_err,
+        empty_err,
         aic_blueprint::BlueprintError::NoMatchingBlueprints(_)
     ));
 }
