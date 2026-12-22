@@ -7,7 +7,7 @@
  */
 
 import { Dialog } from 'radix-ui';
-import { FolderPlus, Play, X } from 'lucide-react';
+import { Play, X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import type { SaveSeedMode } from '@/domain/model/game';
 import { Button } from '@/ui/Button';
@@ -77,7 +77,6 @@ export function NewGameDialog({
                   aria-hidden
                   className="h-3.5 w-1 shrink-0 bg-signal ring-1 ring-foreground/20"
                 />
-                <FolderPlus className="h-4 w-4 shrink-0 text-muted-foreground" />
                 <Dialog.Title className="truncate text-sm font-semibold text-foreground">
                   开始新游戏
                 </Dialog.Title>

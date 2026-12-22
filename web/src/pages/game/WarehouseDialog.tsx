@@ -8,7 +8,7 @@
  */
 
 import { Dialog } from 'radix-ui';
-import { AlertTriangle, Package, Plus, RotateCcw, Search, X } from 'lucide-react';
+import { AlertTriangle, Plus, RotateCcw, Search, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   ITEM_CATEGORY_LABELS,
@@ -97,7 +97,6 @@ export function WarehouseDialog() {
                 aria-hidden
                 className="h-3.5 w-1 shrink-0 bg-signal ring-1 ring-foreground/20"
               />
-              <Package className="h-4 w-4 shrink-0 text-muted-foreground" />
               <Dialog.Title className="truncate text-sm font-semibold text-foreground">
                 {regionDef?.name ?? '当前地区'} · 仓库
               </Dialog.Title>

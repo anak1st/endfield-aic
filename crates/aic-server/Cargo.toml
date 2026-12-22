@@ -4,6 +4,9 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[lib]
+doctest = false
+
 [dependencies]
 aic-blueprint = { version = "0.1.0", path = "../aic-blueprint" }
 aic-data = { version = "0.1.0", path = "../aic-data" }

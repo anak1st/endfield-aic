@@ -7,7 +7,7 @@
  */
 
 import { Dialog } from 'radix-ui';
-import { ChartLine, RefreshCw, Star, X } from 'lucide-react';
+import { RefreshCw, Star, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { ITEM_MAP, REGION_MAP } from '@/domain/catalog/data';
 import {
@@ -232,15 +232,12 @@ export function ProductionReportDialog({
                 aria-hidden
                 className="h-3.5 w-1 shrink-0 bg-signal ring-1 ring-foreground/20"
               />
-              <ChartLine className="h-4 w-4 shrink-0 text-muted-foreground" />
               <Dialog.Title className="truncate text-sm font-semibold text-foreground">
-                生产报表
+                {regionName || '当前地区'} · 生产报表
               </Dialog.Title>
-              {regionName && (
-                <span className="font-mono ml-1 truncate text-3xs text-muted-foreground">
-                  / {regionName}
-                </span>
-              )}
+              <span className="font-mono shrink-0 text-3xs tracking-[0.14em] text-muted-foreground/75">
+                PRODUCTION
+              </span>
             </div>
 
             <div className="flex shrink-0 items-center gap-3">
