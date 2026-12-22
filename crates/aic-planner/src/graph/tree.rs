@@ -6,7 +6,9 @@ use aic_data::{BuildingId, CATALOG, ItemId, ItemMatter, RecipeId};
 use serde::{Deserialize, Serialize};
 
 use crate::EPS;
+use crate::environment::EnvironmentAllocation;
 use crate::error::PlanError;
+use crate::formation::FormationAllocation;
 use crate::request::{EffectiveRules, ProcessId};
 use crate::resolver::SolvedFlows;
 use crate::workload::RecipeWorkload;
@@ -139,17 +141,6 @@ pub(crate) fn build_tree(
     builder.build_roots()
 }
 
-/// 来源设备（环境发射或阵列来源）维持树渲染输入。
-struct EmitterTreeEntry<'a> {
-    emitter: BuildingId,
-    emitter_name: &'a str,
-    label: &'a str,
-    maintenance_recipe: RecipeId,
-    maintenance_recipe_name: &'a str,
-    emitter_count: u32,
-    maintenance_inputs: &'a [(ItemId, f64)],
-}
-
 /// 展开单个工艺节点时的局部上下文。
 struct ProcessNodeSpec<'a> {
     kind: TreeNodeKind,
@@ -212,54 +203,16 @@ impl<'a> TreeBuilder<'a> {
             roots.push(self.expand_item(item, surplus, Some("[控产]"), false)?);
         }
 
-        // 若存在环境发射设备，紧接目标树附加「环境覆盖与维持」，使其引用的共享产物均位于下方。
-        if !self.solved.auxiliary.environment_allocations.is_empty() {
-            let entries: Vec<EmitterTreeEntry<'_>> = self
-                .solved
-                .auxiliary
-                .environment_allocations
-                .iter()
-                .map(|alloc| EmitterTreeEntry {
-                    emitter: alloc.emitter,
-                    emitter_name: &alloc.emitter_name,
-                    label: &alloc.label,
-                    maintenance_recipe: alloc.maintenance_recipe,
-                    maintenance_recipe_name: &alloc.maintenance_recipe_name,
-                    emitter_count: alloc.emitter_count,
-                    maintenance_inputs: &alloc.maintenance_inputs,
-                })
-                .collect();
-            roots.push(self.build_emitter_subtree(
-                TreeNodeKind::EnvironmentEmitter,
-                "环境覆盖与维持",
-                "环境维持",
-                &entries,
-            )?);
+        // 若存在气体环境激发设备，紧接目标树附加「环境覆盖与维持」，使其引用的共享产物均位于下方。
+        if !self.solved.auxiliary.environment.allocations.is_empty() {
+            let allocations = &self.solved.auxiliary.environment.allocations;
+            roots.push(self.build_environment_subtree(allocations)?);
         }
 
-        // 若存在阵列来源设备，单独附加「阵列来源与维持」树。
-        if !self.solved.auxiliary.formation_allocations.is_empty() {
-            let entries: Vec<EmitterTreeEntry<'_>> = self
-                .solved
-                .auxiliary
-                .formation_allocations
-                .iter()
-                .map(|alloc| EmitterTreeEntry {
-                    emitter: alloc.emitter,
-                    emitter_name: &alloc.emitter_name,
-                    label: &alloc.label,
-                    maintenance_recipe: alloc.maintenance_recipe,
-                    maintenance_recipe_name: &alloc.maintenance_recipe_name,
-                    emitter_count: alloc.emitter_count,
-                    maintenance_inputs: &alloc.maintenance_inputs,
-                })
-                .collect();
-            roots.push(self.build_emitter_subtree(
-                TreeNodeKind::FormationEmitter,
-                "阵列来源与维持",
-                "阵列维持",
-                &entries,
-            )?);
+        // 若存在明晦阵列来源设备，单独附加「阵列来源与维持」树。
+        if !self.solved.auxiliary.formation.allocations.is_empty() {
+            let allocations = &self.solved.auxiliary.formation.allocations;
+            roots.push(self.build_formation_subtree(allocations)?);
         }
 
         // 共享中间产物独立成树，按从下游到上游的依赖顺序追加在同一多树列表中。
@@ -285,45 +238,42 @@ impl<'a> TreeBuilder<'a> {
         Ok(roots)
     }
 
-    /// 组装环境发射或阵列来源设备的维持子树。
-    fn build_emitter_subtree(
+    /// 组装气体环境激发设备的维持子树。
+    fn build_environment_subtree(
         &mut self,
-        kind: TreeNodeKind,
-        group_label: &str,
-        note_label: &str,
-        entries: &[EmitterTreeEntry<'_>],
+        allocations: &[EnvironmentAllocation],
     ) -> Result<TreeNode, PlanError> {
-        let mut emitter_children = Vec::with_capacity(entries.len());
-        for entry in entries {
-            let mut input_children = Vec::with_capacity(entry.maintenance_inputs.len());
-            for &(input_item, input_rate) in entry.maintenance_inputs {
+        let mut env_children = Vec::with_capacity(allocations.len());
+        for alloc in allocations {
+            let mut input_children = Vec::with_capacity(alloc.maintenance_inputs.len());
+            for &(gas_item, gas_rate) in &alloc.maintenance_inputs {
                 self.ancestors.clear();
-                input_children.push(self.expand_item(input_item, input_rate, None, false)?);
+                input_children.push(self.expand_item(gas_item, gas_rate, None, false)?);
             }
-            emitter_children.push(TreeNode {
-                kind,
+            env_children.push(TreeNode {
+                kind: TreeNodeKind::EnvironmentEmitter,
                 item: None,
-                label: format!("{}（{}）", entry.emitter_name, entry.label),
+                label: format!("{}（{}）", alloc.emitter_name, alloc.label),
                 rate_per_min: None,
                 matter: None,
-                recipe: Some(entry.maintenance_recipe),
-                recipe_name: Some(entry.maintenance_recipe_name.to_string()),
-                building: Some(entry.emitter),
-                building_name: Some(entry.emitter_name.to_string()),
+                recipe: Some(alloc.maintenance_recipe),
+                recipe_name: Some(alloc.maintenance_recipe_name.clone()),
+                building: Some(alloc.emitter),
+                building_name: Some(alloc.emitter_name.clone()),
                 workload: Some(RecipeWorkload::from_recipe(
-                    CATALOG.recipe(entry.maintenance_recipe),
-                    f64::from(entry.emitter_count),
+                    CATALOG.recipe(alloc.maintenance_recipe),
+                    f64::from(alloc.emitter_count),
                 )?),
                 combined_recipes: Vec::new(),
                 tag: TreeFoldTag::None,
-                note: Some(note_label.to_string()),
+                note: Some("环境维持".to_string()),
                 children: input_children,
             });
         }
         Ok(TreeNode {
-            kind,
+            kind: TreeNodeKind::EnvironmentEmitter,
             item: None,
-            label: group_label.to_string(),
+            label: "环境覆盖与维持".to_string(),
             rate_per_min: None,
             matter: None,
             recipe: None,
@@ -334,7 +284,57 @@ impl<'a> TreeBuilder<'a> {
             combined_recipes: Vec::new(),
             tag: TreeFoldTag::None,
             note: None,
-            children: emitter_children,
+            children: env_children,
+        })
+    }
+
+    /// 组装明晦阵列来源设备（明晦炉）的维持子树。
+    fn build_formation_subtree(
+        &mut self,
+        allocations: &[FormationAllocation],
+    ) -> Result<TreeNode, PlanError> {
+        let mut formation_children = Vec::with_capacity(allocations.len());
+        for alloc in allocations {
+            let mut input_children = Vec::with_capacity(alloc.maintenance_inputs.len());
+            for &(input_item, input_rate) in &alloc.maintenance_inputs {
+                self.ancestors.clear();
+                input_children.push(self.expand_item(input_item, input_rate, None, false)?);
+            }
+            formation_children.push(TreeNode {
+                kind: TreeNodeKind::FormationEmitter,
+                item: None,
+                label: format!("{}（{}）", alloc.emitter_name, alloc.label),
+                rate_per_min: None,
+                matter: None,
+                recipe: Some(alloc.maintenance_recipe),
+                recipe_name: Some(alloc.maintenance_recipe_name.clone()),
+                building: Some(alloc.emitter),
+                building_name: Some(alloc.emitter_name.clone()),
+                workload: Some(RecipeWorkload::from_recipe(
+                    CATALOG.recipe(alloc.maintenance_recipe),
+                    f64::from(alloc.emitter_count),
+                )?),
+                combined_recipes: Vec::new(),
+                tag: TreeFoldTag::None,
+                note: Some("阵列维持".to_string()),
+                children: input_children,
+            });
+        }
+        Ok(TreeNode {
+            kind: TreeNodeKind::FormationEmitter,
+            item: None,
+            label: "阵列来源与维持".to_string(),
+            rate_per_min: None,
+            matter: None,
+            recipe: None,
+            recipe_name: None,
+            building: None,
+            building_name: None,
+            workload: None,
+            combined_recipes: Vec::new(),
+            tag: TreeFoldTag::None,
+            note: None,
+            children: formation_children,
         })
     }
 

@@ -493,63 +493,45 @@ fn merge_resource_limits(request: &PlanRequest, region_def: &RegionDef) -> BTree
     limits
 }
 
-/// 判断单个发射/来源设备在当前地区与规则下是否可用。
-fn emitter_available(
-    building_id: BuildingId,
-    maintenance_recipes: &[RecipeId],
+/// 判断某个气体环境激发设备在当前规则下是否真正可用。
+fn environment_emitter_available(
+    kind: EnvironmentKind,
+    emitter: &EnvironmentEmitterDef,
     allowed_atomic: &BTreeSet<RecipeId>,
     building_limits: &BTreeMap<BuildingId, u32>,
     region_def: &RegionDef,
-    matches_kind: impl Fn(&RecipeDef) -> bool,
 ) -> bool {
-    let building = CATALOG.building(building_id);
-    let cap_ok = building_limits.get(&building_id).is_none_or(|&lim| lim > 0);
+    let building = CATALOG.building(emitter.building);
+    let cap_ok = building_limits
+        .get(&emitter.building)
+        .is_none_or(|&lim| lim > 0);
     let pipe_ok = region_def.supports_pipes || building.modes.contains(&BuildingMode::Normal);
-    let maint_ok = maintenance_recipes.iter().any(|&mid| {
-        let recipe = CATALOG.recipe(mid);
+    let maint_ok = emitter.maintenance_recipes.iter().any(|&mid| {
         allowed_atomic.contains(&mid)
-            && recipe.buildings.contains(&building_id)
-            && matches_kind(recipe)
+            && CATALOG.recipe(mid).buildings.contains(&emitter.building)
+            && CATALOG.recipe(mid).kind.emitted_environment() == Some(kind)
     });
     cap_ok && pipe_ok && maint_ok
 }
 
-/// 从候选发射设备列表中选择默认优先的可用设备，若默认不可用则退回首个可用候选。
-fn select_preferred_emitter<T>(
-    emitters: &'static [T],
-    is_preferred: impl Fn(&T) -> bool,
-    is_available: impl Fn(&T) -> bool,
-) -> Option<&'static T> {
-    emitters
-        .iter()
-        .find(|emitter| is_preferred(emitter) && is_available(emitter))
-        .or_else(|| emitters.iter().find(|emitter| is_available(emitter)))
-}
-
-/// 为某类气体环境需求选择当前规则下可用的发射设备。
+/// 为某类气体环境需求选择当前规则下可用的激发设备：优先能力表标记的默认设备，否则取首个可用候选。
 fn select_environment_emitter(
     kind: EnvironmentKind,
     allowed_atomic: &BTreeSet<RecipeId>,
     region_def: &RegionDef,
     building_limits: &BTreeMap<BuildingId, u32>,
 ) -> Option<&'static EnvironmentEmitterDef> {
-    select_preferred_emitter(
-        environment_domain(kind).emitters,
-        |emitter| emitter.preferred,
-        |emitter| {
-            emitter_available(
-                emitter.building,
-                emitter.maintenance_recipes,
-                allowed_atomic,
-                building_limits,
-                region_def,
-                |recipe| recipe.kind.emitted_environment() == Some(kind),
-            )
-        },
-    )
+    let emitters = environment_domain(kind).emitters;
+    let is_available = |emitter: &EnvironmentEmitterDef| {
+        environment_emitter_available(kind, emitter, allowed_atomic, building_limits, region_def)
+    };
+    emitters
+        .iter()
+        .find(|emitter| emitter.preferred && is_available(emitter))
+        .or_else(|| emitters.iter().find(|emitter| is_available(emitter)))
 }
 
-/// 为每类气体环境需求固定规划期间使用的发射设备。
+/// 为每类气体环境需求固定规划期间使用的激发设备。
 fn resolve_environment_emitters(
     allowed_atomic: &BTreeSet<RecipeId>,
     region_def: &RegionDef,
@@ -565,27 +547,41 @@ fn resolve_environment_emitters(
         .collect()
 }
 
-/// 为某阵列类型选择当前规则下可用的阵列来源设备。
+/// 判断某个阵列来源设备（明晦炉）在当前规则下是否真正可用。
+fn formation_emitter_available(
+    emitter: &FormationEmitterDef,
+    allowed_atomic: &BTreeSet<RecipeId>,
+    building_limits: &BTreeMap<BuildingId, u32>,
+    region_def: &RegionDef,
+) -> bool {
+    let building = CATALOG.building(emitter.building);
+    let cap_ok = building_limits
+        .get(&emitter.building)
+        .is_none_or(|&lim| lim > 0);
+    let pipe_ok = region_def.supports_pipes || building.modes.contains(&BuildingMode::Normal);
+    let maint_ok = emitter.maintenance_recipes.iter().any(|&mid| {
+        allowed_atomic.contains(&mid)
+            && CATALOG.recipe(mid).buildings.contains(&emitter.building)
+            && CATALOG.recipe(mid).kind.is_formation_maintenance()
+    });
+    cap_ok && pipe_ok && maint_ok
+}
+
+/// 为某阵列类型选择当前规则下可用的阵列来源设备：优先默认设备，否则取首个可用候选。
 fn select_formation_emitter(
     kind: FormationKind,
     allowed_atomic: &BTreeSet<RecipeId>,
     region_def: &RegionDef,
     building_limits: &BTreeMap<BuildingId, u32>,
 ) -> Option<&'static FormationEmitterDef> {
-    select_preferred_emitter(
-        formation_domain(kind).emitters,
-        |emitter| emitter.preferred,
-        |emitter| {
-            emitter_available(
-                emitter.building,
-                emitter.maintenance_recipes,
-                allowed_atomic,
-                building_limits,
-                region_def,
-                |recipe| recipe.kind.is_formation_maintenance(),
-            )
-        },
-    )
+    let emitters = formation_domain(kind).emitters;
+    let is_available = |emitter: &FormationEmitterDef| {
+        formation_emitter_available(emitter, allowed_atomic, building_limits, region_def)
+    };
+    emitters
+        .iter()
+        .find(|emitter| emitter.preferred && is_available(emitter))
+        .or_else(|| emitters.iter().find(|emitter| is_available(emitter)))
 }
 
 /// 为每种阵列类型固定规划期间使用的阵列来源设备。

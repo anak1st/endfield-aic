@@ -1,157 +1,64 @@
-//! 终末地特有附加机制核算器：固定激活消耗、环境发射设备与阵列来源设备。
-//!
-//! 环境按 `RecipeDef::environment` 与环境能力表核算；
-//! 阵列按 `RecipeDef::formation`、阵列相位规则与阵列来源能力表核算。
-//! 两套规则独立处理，不针对特定配方写死特判。
+//! 外层离散附加需求汇总器：协调固定激活消耗，并分别调用独立的气体环境与明晦阵列核算模块。
 
 use std::collections::BTreeMap;
 
-use aic_data::{
-    BuildingId, CATALOG, EnvironmentKind, FormationKind, ItemId, RecipeDef, RecipeId,
-    environment_domain, formation_domain,
-};
-use serde::{Deserialize, Serialize};
+use aic_data::{BuildingId, CATALOG, ItemId, RecipeId};
 
+use crate::environment::{self, EnvironmentSummary};
 use crate::error::PlanError;
-use crate::formation::{FormationLaneSummary, build_formation_lanes, formation_emitter_count};
+use crate::formation::{self, FormationSummary};
 use crate::request::EffectiveRules;
 use crate::workload::{CEIL_EPS, checked_ceil};
 
-/// 单类环境发射设备的规划分配明细。
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct EnvironmentAllocation {
-    /// 环境发射设备标识。
-    pub emitter: BuildingId,
-    /// 环境发射设备中文名称。
-    pub emitter_name: String,
-    /// 散布的环境类别中文名。
-    pub label: String,
-    /// 该环境设备执行的周期性维持配方标识。
-    pub maintenance_recipe: RecipeId,
-    /// 维持配方中文名称。
-    pub maintenance_recipe_name: String,
-    /// 所需发射设备整数台数。
-    pub emitter_count: u32,
-    /// 维持消耗明细（物品、总每分钟速率）。
-    pub maintenance_inputs: Vec<(ItemId, f64)>,
-}
-
-/// 单类阵列相位来源设备的规划分配明细。
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct FormationAllocation {
-    /// 阵列来源设备标识。
-    pub emitter: BuildingId,
-    /// 阵列来源设备中文名称。
-    pub emitter_name: String,
-    /// 提供的阵列相位中文名。
-    pub label: String,
-    /// 该设备执行的阵列维持配方标识。
-    pub maintenance_recipe: RecipeId,
-    /// 维持配方中文名称。
-    pub maintenance_recipe_name: String,
-    /// 所需来源设备整数台数。
-    pub emitter_count: u32,
-    /// 维持消耗明细（物品、总每分钟速率）。
-    pub maintenance_inputs: Vec<(ItemId, f64)>,
-}
-
-/// 环境或阵列来源设备受地区建造上限截断后产生的台数缺口记录。
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct EmitterShortfall {
-    /// 受限的来源设备标识。
-    pub emitter: BuildingId,
-    /// 对应的环境类别或阵列相位中文名。
-    pub label: String,
-    /// 满足工艺需求理论所需设备台数。
-    pub required_count: u32,
-    /// 在地区上限内实际分配到的台数。
-    pub allocated_count: u32,
-    /// 地区允许该设备的建造上限。
-    pub limit: u32,
-}
-
-/// 公共来源设备分配中间结果，供环境与阵列两类明细分别封装。
-struct AllocatedEmitter {
-    emitter: BuildingId,
-    emitter_name: String,
-    label: String,
-    maintenance_recipe: RecipeId,
-    maintenance_recipe_name: String,
-    emitter_count: u32,
-    maintenance_inputs: Vec<(ItemId, f64)>,
-}
-
-impl From<AllocatedEmitter> for EnvironmentAllocation {
-    fn from(entry: AllocatedEmitter) -> Self {
-        Self {
-            emitter: entry.emitter,
-            emitter_name: entry.emitter_name,
-            label: entry.label,
-            maintenance_recipe: entry.maintenance_recipe,
-            maintenance_recipe_name: entry.maintenance_recipe_name,
-            emitter_count: entry.emitter_count,
-            maintenance_inputs: entry.maintenance_inputs,
-        }
-    }
-}
-
-impl From<AllocatedEmitter> for FormationAllocation {
-    fn from(entry: AllocatedEmitter) -> Self {
-        Self {
-            emitter: entry.emitter,
-            emitter_name: entry.emitter_name,
-            label: entry.label,
-            maintenance_recipe: entry.maintenance_recipe,
-            maintenance_recipe_name: entry.maintenance_recipe_name,
-            emitter_count: entry.emitter_count,
-            maintenance_inputs: entry.maintenance_inputs,
-        }
-    }
-}
-
-/// 附加机制核算总结果（激活消耗 + 环境与阵列来源维持消耗）。
+/// 外层离散附加需求总汇总（固定激活消耗 + 独立环境核算 + 独立阵列核算）。
 #[derive(Debug, Clone, Default)]
 pub(crate) struct AuxiliarySummary {
     /// 按配方记录的固定激活消耗明细（走 `ActivationInput` 独立通道）。
     pub activation_by_recipe: BTreeMap<RecipeId, Vec<(ItemId, f64)>>,
-    /// 所有环境发射设备的分配列表。
-    pub environment_allocations: Vec<EnvironmentAllocation>,
-    /// 所有阵列相位来源设备的分配列表。
-    pub formation_allocations: Vec<FormationAllocation>,
-    /// 生产侧阵列配方的整带、阵列区与阵列单位核算结果。
-    pub formation_lanes: Vec<FormationLaneSummary>,
-    /// 环境发射设备受地区建造上限截断后的缺口列表。
-    pub environment_shortfalls: Vec<EmitterShortfall>,
-    /// 阵列来源设备受地区建造上限截断后的缺口列表。
-    pub formation_shortfalls: Vec<EmitterShortfall>,
+    /// 气体环境激发设备的独立核算结果。
+    pub environment: EnvironmentSummary,
+    /// 明晦阵列与明晦炉来源设备的独立核算结果。
+    pub formation: FormationSummary,
     /// 维持配方对应的整数运行台数（用于并入 BOM、依赖图与树视图）。
     pub maintenance_recipe_machines: BTreeMap<RecipeId, f64>,
-    /// 需要回灌到上游需求链的全部附加原料需求（激活消耗 + 环境与阵列维持消耗）。
+    /// 需要回灌到上游需求链的全部附加原料需求（激活消耗 + 环境维持 + 阵列维持）。
     pub extra_demands: BTreeMap<ItemId, f64>,
 }
 
 impl AuxiliarySummary {
-    /// 返回维持配方实际使用的来源设备建筑；没有分配记录时返回 `None`。
+    /// 返回维持配方实际使用的设备建筑；按环境与阵列各自归属分别查询。
     pub fn maintenance_emitter(&self, recipe: RecipeId) -> Option<BuildingId> {
-        self.environment_allocations
-            .iter()
-            .find(|allocation| allocation.maintenance_recipe == recipe)
-            .map(|allocation| allocation.emitter)
-            .or_else(|| {
-                self.formation_allocations
-                    .iter()
-                    .find(|allocation| allocation.maintenance_recipe == recipe)
-                    .map(|allocation| allocation.emitter)
-            })
+        self.environment
+            .maintenance_emitter(recipe)
+            .or_else(|| self.formation.maintenance_emitter(recipe))
     }
 }
 
-/// 根据当前各生产配方的运行台数，核算固定激活消耗、环境发射与阵列来源设备需求。
+/// 按地区建筑上限扣减可用台数；若触发截断则返回 `(实际分配台数, Some(地区上限))`。
+pub(crate) fn allocate_within_limit(
+    building: BuildingId,
+    required: u32,
+    rules: &EffectiveRules,
+    remaining_limits: &mut BTreeMap<BuildingId, u32>,
+) -> (u32, Option<u32>) {
+    let mut allocated = required;
+    if let Some(remaining) = remaining_limits.get_mut(&building) {
+        allocated = allocated.min(*remaining);
+        *remaining = remaining.saturating_sub(allocated);
+    }
+    let capped_limit = (allocated < required)
+        .then(|| rules.building_limits.get(&building).copied())
+        .flatten();
+    (allocated, capped_limit)
+}
+
+/// 根据当前各生产配方的运行台数，分别核算固定激活消耗、气体环境覆盖与明晦阵列需求。
 pub(crate) fn compute_auxiliary_demands(
     recipe_machines: &BTreeMap<RecipeId, f64>,
     rules: &EffectiveRules,
 ) -> Result<AuxiliarySummary, PlanError> {
-    let mut summary = AuxiliarySummary::default();
+    let mut activation_by_recipe = BTreeMap::new();
+    let mut extra_demands: BTreeMap<ItemId, f64> = BTreeMap::new();
 
     // 1. 核算每条带 `activation_inputs` 的配方的固定激活消耗（按向上取整台数、每台一路最低维持计）。
     for (&rid, &machines) in recipe_machines {
@@ -175,273 +82,40 @@ pub(crate) fn compute_auxiliary_demands(
                 });
             }
             items.push((act.item, rate));
-            *summary.extra_demands.entry(act.item).or_insert(0.0) += rate;
+            *extra_demands.entry(act.item).or_insert(0.0) += rate;
         }
-        summary.activation_by_recipe.insert(rid, items);
+        activation_by_recipe.insert(rid, items);
     }
 
-    // 2. 汇总环境覆盖需求与阵列相位需求，分别折算来源设备台数。
-    let formation_lanes = build_formation_lanes(recipe_machines)?;
-    let environment_demands = collect_environment_emitters(recipe_machines, rules)?;
-    let formation_demands = collect_formation_emitters(&formation_lanes, rules)?;
-    summary.formation_lanes = formation_lanes;
-
-    // 3. 共享同一份地区建筑上限余量，分别应用环境与阵列来源分配。
+    // 2. 分别运行独立的气体环境核算与明晦阵列核算（共享同一份地区建筑上限余量）。
     let mut remaining_limits = rules.building_limits.clone();
-    let (env_allocs, env_shortfalls) = allocate_emitter_demands(
-        &environment_demands,
-        rules,
-        &mut remaining_limits,
-        &mut summary,
-        env_kind_label,
-        |kind, emitter| {
-            let emitter_def = environment_domain(kind).emitter(emitter)?;
-            find_maintenance_recipe(emitter, emitter_def.maintenance_recipes, rules, |recipe| {
-                recipe.kind.emitted_environment() == Some(kind)
-            })
-        },
-    );
-    summary.environment_allocations = env_allocs.into_iter().map(Into::into).collect();
-    summary.environment_shortfalls = env_shortfalls;
+    let environment =
+        environment::compute_environment_demands(recipe_machines, rules, &mut remaining_limits)?;
+    let formation =
+        formation::compute_formation_demands(recipe_machines, rules, &mut remaining_limits)?;
 
-    let (formation_allocs, formation_shortfalls) = allocate_emitter_demands(
-        &formation_demands,
-        rules,
-        &mut remaining_limits,
-        &mut summary,
-        formation_kind_label,
-        |kind, emitter| {
-            let emitter_def = formation_domain(kind).emitter(emitter)?;
-            find_maintenance_recipe(emitter, emitter_def.maintenance_recipes, rules, |recipe| {
-                recipe.kind.is_formation_maintenance()
-            })
-        },
-    );
-    summary.formation_allocations = formation_allocs.into_iter().map(Into::into).collect();
-    summary.formation_shortfalls = formation_shortfalls;
-
-    Ok(summary)
-}
-
-/// 按环境类别汇总所需的发射设备台数：`类别 -> 发射设备 -> 台数`。
-fn collect_environment_emitters(
-    recipe_machines: &BTreeMap<RecipeId, f64>,
-    rules: &EffectiveRules,
-) -> Result<BTreeMap<EnvironmentKind, BTreeMap<BuildingId, u32>>, PlanError> {
-    let mut units_by_kind: BTreeMap<EnvironmentKind, BTreeMap<BuildingId, u32>> = BTreeMap::new();
-    for (&rid, &machines) in recipe_machines {
-        if machines <= CEIL_EPS {
-            continue;
-        }
-        let recipe = CATALOG.recipe(rid);
-        if recipe.kind.is_formation() {
-            continue;
-        }
-        let Some(env) = recipe.environment else {
-            continue;
-        };
-        let Some(emitter) = rules.environment_emitter(env.kind) else {
-            continue;
-        };
-        let actual_machines =
-            checked_ceil(machines, &format!("配方「{}」环境需求台数", recipe.name))?;
-        let units = actual_machines
-            .checked_mul(u32::from(env.units))
-            .ok_or_else(|| PlanError::NumericOverflow {
-                reason: format!("配方「{}」环境覆盖单元数溢出", recipe.name),
-            })?;
-        let slot = units_by_kind
-            .entry(env.kind)
-            .or_default()
-            .entry(emitter)
-            .or_insert(0);
-        *slot = slot
-            .checked_add(units)
-            .ok_or_else(|| PlanError::NumericOverflow {
-                reason: format!(
-                    "环境设备「{}」覆盖需求总单元数溢出",
-                    CATALOG.building(emitter).name
-                ),
-            })?;
+    // 3. 合并外层不动点回灌所需的附加原料与维持配方运行台数。
+    let mut maintenance_recipe_machines: BTreeMap<RecipeId, f64> = BTreeMap::new();
+    for (&item, &rate) in environment
+        .extra_demands
+        .iter()
+        .chain(formation.extra_demands.iter())
+    {
+        *extra_demands.entry(item).or_insert(0.0) += rate;
     }
-
-    let mut required_by_kind: BTreeMap<EnvironmentKind, BTreeMap<BuildingId, u32>> =
-        BTreeMap::new();
-    for (kind, emitters) in units_by_kind {
-        for (emitter, units) in emitters {
-            let capacity = environment_domain(kind)
-                .emitter(emitter)
-                .map_or(1, |def| u32::from(def.capacity).max(1));
-            let needed = units.div_ceil(capacity);
-            let slot = required_by_kind
-                .entry(kind)
-                .or_default()
-                .entry(emitter)
-                .or_insert(0);
-            *slot = slot
-                .checked_add(needed)
-                .ok_or_else(|| PlanError::NumericOverflow {
-                    reason: format!("环境设备「{}」所需台数溢出", CATALOG.building(emitter).name),
-                })?;
-        }
-    }
-
-    Ok(required_by_kind)
-}
-
-/// 按阵列类型汇总所需的来源设备台数：`类型 -> 来源设备 -> 台数`。
-fn collect_formation_emitters(
-    formation_lanes: &[FormationLaneSummary],
-    rules: &EffectiveRules,
-) -> Result<BTreeMap<FormationKind, BTreeMap<BuildingId, u32>>, PlanError> {
-    let mut required_by_kind: BTreeMap<FormationKind, BTreeMap<BuildingId, u32>> = BTreeMap::new();
-    for lane in formation_lanes {
-        let kind = lane.formation_kind;
-        let Some(emitter) = rules.formation_emitter(kind) else {
-            continue;
-        };
-        let capacity = formation_domain(kind)
-            .emitter(emitter)
-            .map_or(1, |def| u32::from(def.capacity).max(1));
-        let required = formation_emitter_count(lane, capacity)?;
-        let slot = required_by_kind
-            .entry(kind)
-            .or_default()
-            .entry(emitter)
-            .or_insert(0);
-        *slot = slot
-            .checked_add(required)
-            .ok_or_else(|| PlanError::NumericOverflow {
-                reason: format!("阵列设备「{}」所需台数溢出", CATALOG.building(emitter).name),
-            })?;
-    }
-    Ok(required_by_kind)
-}
-
-/// 按地区建筑上限扣减可用台数；若触发截断则返回 `(实际分配台数, Some(地区上限))`。
-fn allocate_within_limit(
-    emitter: BuildingId,
-    required: u32,
-    rules: &EffectiveRules,
-    remaining_limits: &mut BTreeMap<BuildingId, u32>,
-) -> (u32, Option<u32>) {
-    let mut allocated = required;
-    if let Some(remaining) = remaining_limits.get_mut(&emitter) {
-        allocated = allocated.min(*remaining);
-        *remaining = remaining.saturating_sub(allocated);
-    }
-    let capped_limit = (allocated < required)
-        .then(|| rules.building_limits.get(&emitter).copied())
-        .flatten();
-    (allocated, capped_limit)
-}
-
-/// 累计维持配方台数并回灌其维持原料需求，返回 `(建筑中文名, 配方中文名, 维持原料明细)`。
-fn record_maintenance_demand(
-    summary: &mut AuxiliarySummary,
-    emitter: BuildingId,
-    maintenance_recipe: RecipeId,
-    emitter_count: u32,
-) -> (String, String, Vec<(ItemId, f64)>) {
-    let building = CATALOG.building(emitter);
-    let recipe: &RecipeDef = CATALOG.recipe(maintenance_recipe);
-    let mut maintenance_inputs = Vec::with_capacity(recipe.inputs.len());
-    for input in recipe.inputs {
-        let rate = f64::from(emitter_count) * recipe.input_rate_per_min(input.item);
-        maintenance_inputs.push((input.item, rate));
-        *summary.extra_demands.entry(input.item).or_insert(0.0) += rate;
-    }
-    *summary
+    for (&rid, &machines) in environment
         .maintenance_recipe_machines
-        .entry(maintenance_recipe)
-        .or_insert(0.0) += f64::from(emitter_count);
-    (
-        building.name.to_string(),
-        recipe.name.to_string(),
-        maintenance_inputs,
-    )
-}
+        .iter()
+        .chain(formation.maintenance_recipe_machines.iter())
+    {
+        *maintenance_recipe_machines.entry(rid).or_insert(0.0) += machines;
+    }
 
-/// 从候选维持配方列表中选取第一条当前规则允许、建筑匹配且符合类别条件的配方。
-fn find_maintenance_recipe(
-    emitter: BuildingId,
-    candidates: &[RecipeId],
-    rules: &EffectiveRules,
-    matches_kind: impl Fn(&RecipeDef) -> bool,
-) -> Option<RecipeId> {
-    candidates.iter().copied().find(|&recipe_id| {
-        let recipe = CATALOG.recipe(recipe_id);
-        rules.allowed_atomic.contains(&recipe_id)
-            && recipe.buildings.contains(&emitter)
-            && matches_kind(recipe)
+    Ok(AuxiliarySummary {
+        activation_by_recipe,
+        environment,
+        formation,
+        maintenance_recipe_machines,
+        extra_demands,
     })
-}
-
-/// 按类别应用来源设备台数、地区建造上限与维持原料回灌。
-fn allocate_emitter_demands<K: Copy>(
-    required_by_kind: &BTreeMap<K, BTreeMap<BuildingId, u32>>,
-    rules: &EffectiveRules,
-    remaining_limits: &mut BTreeMap<BuildingId, u32>,
-    summary: &mut AuxiliarySummary,
-    label_of: impl Fn(K) -> &'static str,
-    find_maintenance: impl Fn(K, BuildingId) -> Option<RecipeId>,
-) -> (Vec<AllocatedEmitter>, Vec<EmitterShortfall>) {
-    let mut allocations = Vec::new();
-    let mut shortfalls = Vec::new();
-    for (&kind, emitters) in required_by_kind {
-        let label = label_of(kind);
-        for (&emitter, &required) in emitters {
-            if required == 0 {
-                continue;
-            }
-            let Some(maint_recipe) = find_maintenance(kind, emitter) else {
-                continue;
-            };
-            let (allocated, capped_limit) =
-                allocate_within_limit(emitter, required, rules, remaining_limits);
-            if let Some(limit) = capped_limit {
-                shortfalls.push(EmitterShortfall {
-                    emitter,
-                    label: label.to_string(),
-                    required_count: required,
-                    allocated_count: allocated,
-                    limit,
-                });
-            }
-            if allocated == 0 {
-                continue;
-            }
-            let (emitter_name, maintenance_recipe_name, maintenance_inputs) =
-                record_maintenance_demand(summary, emitter, maint_recipe, allocated);
-            allocations.push(AllocatedEmitter {
-                emitter,
-                emitter_name,
-                label: label.to_string(),
-                maintenance_recipe: maint_recipe,
-                maintenance_recipe_name,
-                emitter_count: allocated,
-                maintenance_inputs,
-            });
-        }
-    }
-    (allocations, shortfalls)
-}
-
-/// 返回阵列类型对应的中文名称。
-fn formation_kind_label(kind: FormationKind) -> &'static str {
-    match kind {
-        FormationKind::Light => "明阵",
-        FormationKind::Dark => "晦阵",
-        FormationKind::Equilibrium => "衡阵",
-    }
-}
-
-/// 返回环境类别对应的中文名称。
-fn env_kind_label(kind: EnvironmentKind) -> &'static str {
-    match kind {
-        EnvironmentKind::InertGas => "稳定环境",
-        EnvironmentKind::AcidGas => "酸性环境",
-        EnvironmentKind::WaterVapor => "湿润环境",
-        EnvironmentKind::Xiragen => "息壤环境",
-    }
 }

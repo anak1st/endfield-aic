@@ -6,8 +6,9 @@
 //! - 核算固定激活消耗与区域覆盖环境发射设备的维持消耗；
 //! - 输出依赖树、依赖图、物品稳态速率、设备 BOM、资源占比与告警。
 
-pub mod auxiliary;
+mod auxiliary;
 mod cycle;
+pub mod environment;
 pub mod error;
 pub mod formation;
 pub mod graph;
@@ -16,9 +17,9 @@ pub mod request;
 mod resolver;
 pub mod workload;
 
-pub use auxiliary::{EnvironmentAllocation, FormationAllocation};
+pub use environment::EnvironmentAllocation;
 pub use error::PlanError;
-pub use formation::{FormationItemLane, FormationLaneSummary};
+pub use formation::{FormationAllocation, FormationItemLane, FormationLaneSummary};
 pub use graph::{
     DependencyGraph, GraphEdge, GraphEdgeKind, GraphNode, GraphNodeKind, TreeFoldTag, TreeNode,
     TreeNodeKind, TreeRecipePart,

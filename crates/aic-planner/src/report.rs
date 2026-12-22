@@ -8,9 +8,9 @@ use aic_data::{
 use serde::{Deserialize, Serialize};
 
 use crate::EPS;
-use crate::auxiliary::{EmitterShortfall, EnvironmentAllocation, FormationAllocation};
+use crate::environment::EnvironmentAllocation;
 use crate::error::PlanError;
-pub use crate::formation::{FormationItemLane, FormationLaneSummary};
+pub use crate::formation::{FormationAllocation, FormationItemLane, FormationLaneSummary};
 use crate::graph::{DependencyGraph, TreeNode};
 use crate::request::{EffectiveRules, PlanTarget};
 use crate::resolver::SolvedFlows;
@@ -235,11 +235,11 @@ pub(crate) fn build_report(
         recipes,
         items,
         bom,
-        formation_lanes: solved.auxiliary.formation_lanes.clone(),
+        formation_lanes: solved.auxiliary.formation.lanes.clone(),
         resources,
         byproducts,
-        environment_allocations: solved.auxiliary.environment_allocations.clone(),
-        formation_allocations: solved.auxiliary.formation_allocations.clone(),
+        environment_allocations: solved.auxiliary.environment.allocations.clone(),
+        formation_allocations: solved.auxiliary.formation.allocations.clone(),
         power,
         warnings,
     })
@@ -537,18 +537,34 @@ fn build_warnings(
             ),
         });
     }
-    push_emitter_shortfall_warnings(
-        &mut warnings,
-        &solved.auxiliary.environment_shortfalls,
-        "气体环境设备",
-        "环境覆盖",
-    );
-    push_emitter_shortfall_warnings(
-        &mut warnings,
-        &solved.auxiliary.formation_shortfalls,
-        "阵列来源设备",
-        "阵列来源",
-    );
+    for sf in &solved.auxiliary.environment.shortfalls {
+        warnings.push(PlanWarning {
+            level: WarningLevel::Warn,
+            message: format!(
+                "气体环境设备「{}」（{}）需 {} 台，受地区上限 {} 台限制仅分配 {} 台，环境覆盖存在 {} 台缺口",
+                CATALOG.building(sf.emitter).name,
+                sf.label,
+                sf.required_count,
+                sf.limit,
+                sf.allocated_count,
+                sf.required_count.saturating_sub(sf.allocated_count)
+            ),
+        });
+    }
+    for sf in &solved.auxiliary.formation.shortfalls {
+        warnings.push(PlanWarning {
+            level: WarningLevel::Warn,
+            message: format!(
+                "阵列来源设备「{}」（{}）需 {} 台，受地区上限 {} 台限制仅分配 {} 台，阵列来源存在 {} 台缺口",
+                CATALOG.building(sf.emitter).name,
+                sf.label,
+                sf.required_count,
+                sf.limit,
+                sf.allocated_count,
+                sf.required_count.saturating_sub(sf.allocated_count)
+            ),
+        });
+    }
     for res in resources {
         if res.exceeded {
             let lim = res.region_limit.unwrap_or(0.0);
@@ -593,27 +609,4 @@ fn build_warnings(
         });
     }
     warnings
-}
-
-/// 将环境或阵列来源设备的地区上限缺口追加为告警。
-fn push_emitter_shortfall_warnings(
-    warnings: &mut Vec<PlanWarning>,
-    shortfalls: &[EmitterShortfall],
-    device_role: &str,
-    coverage_label: &str,
-) {
-    for sf in shortfalls {
-        warnings.push(PlanWarning {
-            level: WarningLevel::Warn,
-            message: format!(
-                "{device_role}「{}」（{}）需 {} 台，受地区上限 {} 台限制仅分配 {} 台，{coverage_label}存在 {} 台缺口",
-                CATALOG.building(sf.emitter).name,
-                sf.label,
-                sf.required_count,
-                sf.limit,
-                sf.allocated_count,
-                sf.required_count.saturating_sub(sf.allocated_count)
-            ),
-        });
-    }
 }

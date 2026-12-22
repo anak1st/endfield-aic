@@ -1,17 +1,19 @@
-//! 阵列直穿带与投影的统一核算。
+//! 明晦阵列（5×5 虚拟生产设备区域与明晦炉来源）规划核算模块。
 //!
-//! 推荐摆法是一片 `5×5` 阵列区铺五条直线满带，每条完整穿过五格；本模块把求解得到的
-//! 理论直穿格数折算为整带、阵列区和投影片数，供环境设备核算与规划报表共同读取。
+//! 将阵列配方的理论直穿格数折算为整带、5×5 阵列区与阵列单位，
+//! 并核算对应明晦炉来源设备的整数台数、地区上限缺口与维持原料消耗。
 
 use std::collections::BTreeMap;
 
 use aic_data::{
-    BELT_CAPACITY_PER_MIN, BuildingId, CATALOG, FORMATION_BELTS_PER_ZONE, FormationKind, ItemId,
-    RecipeId, RecipeKind,
+    BELT_CAPACITY_PER_MIN, BuildingId, CATALOG, FORMATION_BELTS_PER_ZONE, FormationEmitterDef,
+    FormationKind, ItemId, RecipeDef, RecipeId, RecipeKind, formation_domain,
 };
 use serde::{Deserialize, Serialize};
 
+use crate::auxiliary::allocate_within_limit;
 use crate::error::PlanError;
+use crate::request::EffectiveRules;
 use crate::workload::{CEIL_EPS, checked_ceil};
 
 /// 规划器在有限基地尺寸下折算来源设备台数时，单条斜向串链计入的最大 5×5 阵列区数。
@@ -71,6 +73,189 @@ pub struct FormationLaneSummary {
     pub min_zones: u32,
     /// 该类阵列所需的总阵列单位数。
     pub formation_units: u32,
+}
+
+/// 单类阵列相位来源设备（明晦炉）的规划分配明细。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FormationAllocation {
+    /// 阵列来源设备标识。
+    pub emitter: BuildingId,
+    /// 阵列来源设备中文名称。
+    pub emitter_name: String,
+    /// 提供的阵列相位中文名。
+    pub label: String,
+    /// 该设备执行的阵列维持配方标识。
+    pub maintenance_recipe: RecipeId,
+    /// 维持配方中文名称。
+    pub maintenance_recipe_name: String,
+    /// 所需来源设备整数台数。
+    pub emitter_count: u32,
+    /// 维持消耗明细（物品、总每分钟速率）。
+    pub maintenance_inputs: Vec<(ItemId, f64)>,
+}
+
+/// 阵列来源设备受地区建造上限截断后产生的台数缺口记录。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct FormationShortfall {
+    /// 受限的阵列来源设备标识。
+    pub emitter: BuildingId,
+    /// 阵列相位中文名。
+    pub label: String,
+    /// 满足理论所需来源设备台数。
+    pub required_count: u32,
+    /// 在地区上限内实际分配到的台数。
+    pub allocated_count: u32,
+    /// 地区允许该设备的建造上限。
+    pub limit: u32,
+}
+
+/// 明晦阵列规划核算总结果（阵列区过带汇总 + 明晦炉来源分配 + 维持消耗）。
+#[derive(Debug, Clone, Default)]
+pub(crate) struct FormationSummary {
+    /// 生产侧阵列配方的整带、阵列区与阵列单位核算结果。
+    pub lanes: Vec<FormationLaneSummary>,
+    /// 所有阵列相位来源设备的分配列表。
+    pub allocations: Vec<FormationAllocation>,
+    /// 阵列来源设备受地区建造上限截断后的缺口列表。
+    pub shortfalls: Vec<FormationShortfall>,
+    /// 阵列维持配方对应的整数运行台数。
+    pub maintenance_recipe_machines: BTreeMap<RecipeId, f64>,
+    /// 阵列维持消耗产生的附加原料需求。
+    pub extra_demands: BTreeMap<ItemId, f64>,
+}
+
+impl FormationSummary {
+    /// 返回阵列维持配方实际使用的来源设备建筑；无对应分配时返回 `None`。
+    pub fn maintenance_emitter(&self, recipe: RecipeId) -> Option<BuildingId> {
+        self.allocations
+            .iter()
+            .find(|allocation| allocation.maintenance_recipe == recipe)
+            .map(|allocation| allocation.emitter)
+    }
+}
+
+/// 根据各生产配方的运行规模，核算阵列过带、阵列区、明晦炉台数及维持原料消耗。
+pub(crate) fn compute_formation_demands(
+    recipe_machines: &BTreeMap<RecipeId, f64>,
+    rules: &EffectiveRules,
+    remaining_limits: &mut BTreeMap<BuildingId, u32>,
+) -> Result<FormationSummary, PlanError> {
+    let lanes = build_formation_lanes(recipe_machines)?;
+    let required_by_kind = collect_formation_emitters(&lanes, rules)?;
+    let mut summary = FormationSummary {
+        lanes,
+        ..FormationSummary::default()
+    };
+
+    for (&kind, emitters) in &required_by_kind {
+        for (&emitter, &required) in emitters {
+            if required == 0 {
+                continue;
+            }
+            let Some(emitter_def) = formation_domain(kind).emitter(emitter) else {
+                continue;
+            };
+            let Some(maint_recipe) = formation_maintenance_recipe(emitter, emitter_def, rules)
+            else {
+                continue;
+            };
+            let (allocated, capped_limit) =
+                allocate_within_limit(emitter, required, rules, remaining_limits);
+            if let Some(limit) = capped_limit {
+                summary.shortfalls.push(FormationShortfall {
+                    emitter,
+                    label: formation_kind_label(kind).to_string(),
+                    required_count: required,
+                    allocated_count: allocated,
+                    limit,
+                });
+            }
+            if allocated == 0 {
+                continue;
+            }
+
+            let building = CATALOG.building(emitter);
+            let recipe: &RecipeDef = CATALOG.recipe(maint_recipe);
+            let mut maintenance_inputs = Vec::with_capacity(recipe.inputs.len());
+            for input in recipe.inputs {
+                let rate = f64::from(allocated) * recipe.input_rate_per_min(input.item);
+                maintenance_inputs.push((input.item, rate));
+                *summary.extra_demands.entry(input.item).or_insert(0.0) += rate;
+            }
+            *summary
+                .maintenance_recipe_machines
+                .entry(maint_recipe)
+                .or_insert(0.0) += f64::from(allocated);
+
+            summary.allocations.push(FormationAllocation {
+                emitter,
+                emitter_name: building.name.to_string(),
+                label: formation_kind_label(kind).to_string(),
+                maintenance_recipe: maint_recipe,
+                maintenance_recipe_name: recipe.name.to_string(),
+                emitter_count: allocated,
+                maintenance_inputs,
+            });
+        }
+    }
+
+    Ok(summary)
+}
+
+/// 按阵列类型汇总所需的明晦炉来源设备台数：`类型 -> 来源设备 -> 台数`。
+fn collect_formation_emitters(
+    formation_lanes: &[FormationLaneSummary],
+    rules: &EffectiveRules,
+) -> Result<BTreeMap<FormationKind, BTreeMap<BuildingId, u32>>, PlanError> {
+    let mut required_by_kind: BTreeMap<FormationKind, BTreeMap<BuildingId, u32>> = BTreeMap::new();
+    for lane in formation_lanes {
+        let kind = lane.formation_kind;
+        let Some(emitter) = rules.formation_emitter(kind) else {
+            continue;
+        };
+        let capacity = formation_domain(kind)
+            .emitter(emitter)
+            .map_or(1, |def| u32::from(def.capacity).max(1));
+        let required = formation_emitter_count(lane, capacity)?;
+        let slot = required_by_kind
+            .entry(kind)
+            .or_default()
+            .entry(emitter)
+            .or_insert(0);
+        *slot = slot
+            .checked_add(required)
+            .ok_or_else(|| PlanError::NumericOverflow {
+                reason: format!("阵列设备「{}」所需台数溢出", CATALOG.building(emitter).name),
+            })?;
+    }
+    Ok(required_by_kind)
+}
+
+/// 从阵列来源能力表中选择当前规则允许且为阵列维持的配方。
+fn formation_maintenance_recipe(
+    emitter: BuildingId,
+    emitter_def: &FormationEmitterDef,
+    rules: &EffectiveRules,
+) -> Option<RecipeId> {
+    emitter_def
+        .maintenance_recipes
+        .iter()
+        .copied()
+        .find(|&recipe_id| {
+            let recipe = CATALOG.recipe(recipe_id);
+            rules.allowed_atomic.contains(&recipe_id)
+                && recipe.buildings.contains(&emitter)
+                && recipe.kind.is_formation_maintenance()
+        })
+}
+
+/// 返回阵列类型对应的中文名称。
+fn formation_kind_label(kind: FormationKind) -> &'static str {
+    match kind {
+        FormationKind::Light => "明阵",
+        FormationKind::Dark => "晦阵",
+        FormationKind::Equilibrium => "衡阵",
+    }
 }
 
 struct LaneAccumulator {
