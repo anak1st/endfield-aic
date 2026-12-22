@@ -363,26 +363,6 @@ mod tests {
     use super::*;
     use crate::session::telemetry::SessionTelemetry;
 
-    fn place(kind: BuildingId, pos: [u16; 2]) -> BuildingPlacement {
-        BuildingPlacement {
-            kind,
-            pos,
-            rot: 0,
-            mode: None,
-            item: None,
-            rate: None,
-            limit: None,
-            disabled: false,
-            storage_mode: false,
-            initial_items: BTreeMap::new(),
-            formations: Vec::new(),
-            auto_clear: false,
-            outputs: BTreeMap::new(),
-            source: None,
-            sink: false,
-        }
-    }
-
     /// 校验三档历史按 1 / 60 / 720 分钟折算，现状取最近完整分钟。
     #[test]
     fn report_converts_history_buckets_to_per_minute_rates() {
@@ -460,7 +440,7 @@ mod tests {
     #[test]
     fn report_keeps_theoretical_rates_from_last_device_recipe() {
         let base = CATALOG.base(RegionId::ValleyIv, "pass").unwrap();
-        let mut refining = place(BuildingId::RefiningUnit, [4, 2]);
+        let mut refining = BuildingPlacement::new(BuildingId::RefiningUnit, [4, 2]);
         refining.initial_items.insert(ItemId::OriginiumOre, 1);
         let factory = BaseFactory {
             buildings: vec![refining],
@@ -536,7 +516,7 @@ mod tests {
     #[test]
     fn report_counts_external_source_capacity() {
         let base = CATALOG.base(RegionId::Wuling, "yinglongguan").unwrap();
-        let mut outlet = place(BuildingId::ConduitOutletManifold, [10, 10]);
+        let mut outlet = BuildingPlacement::new(BuildingId::ConduitOutletManifold, [10, 10]);
         outlet.source = Some(ItemId::WaterClean);
         let factory = BaseFactory {
             buildings: vec![outlet],
@@ -574,11 +554,10 @@ mod tests {
     #[test]
     fn report_uses_cached_formation_inputs_for_static_capacity() {
         let base = CATALOG.base(RegionId::Wuling, "city").unwrap();
+        let mut forge = BuildingPlacement::new(BuildingId::ForgeOfLuminance, [2, 2]);
+        forge.formations = vec![FormationPolarity::Light];
         let factory = BaseFactory {
-            buildings: vec![BuildingPlacement {
-                formations: vec![FormationPolarity::Light],
-                ..place(BuildingId::ForgeOfLuminance, [2, 2])
-            }],
+            buildings: vec![forge],
             belts: vec![PathSegment {
                 dir_in: Direction::West,
                 dir_out: Direction::East,
@@ -625,8 +604,8 @@ mod tests {
         let base = CATALOG.base(RegionId::Wuling, "city").unwrap();
         let factory = BaseFactory {
             buildings: vec![
-                place(BuildingId::RebuildingSupplyPort, [2, 2]),
-                place(BuildingId::RebuildingSupplyPort, [7, 2]),
+                BuildingPlacement::new(BuildingId::RebuildingSupplyPort, [2, 2]),
+                BuildingPlacement::new(BuildingId::RebuildingSupplyPort, [7, 2]),
             ],
             ..BaseFactory::default()
         };

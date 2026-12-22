@@ -258,12 +258,7 @@ fn realtime_session_mode_keeps_stepping_during_power_outage() {
 /// 校验存档原子落盘后目标文件完整可读，且同目录不残留临时文件。
 #[test]
 fn save_to_file_uses_atomic_replace_without_leaving_temp_files() {
-    let dir = std::env::temp_dir().join(format!(
-        "aic-sim-atomic-save-{}-{}",
-        std::process::id(),
-        line!()
-    ));
-    std::fs::create_dir_all(&dir).expect("创建临时测试目录失败");
+    let dir = crate::common::TempDir::new("atomic-save");
     let path = dir.join("region_save.json");
 
     let save = aic_sim::RegionSave::new_blank_region(RegionId::Wuling);
@@ -273,7 +268,7 @@ fn save_to_file_uses_atomic_replace_without_leaving_temp_files() {
     assert_eq!(reloaded.region, RegionId::Wuling);
     assert_eq!(reloaded.bases.len(), save.bases.len());
 
-    let leftover_tmp: Vec<_> = std::fs::read_dir(&dir)
+    let leftover_tmp: Vec<_> = std::fs::read_dir(&*dir)
         .expect("读取测试目录失败")
         .filter_map(|e| e.ok())
         .filter(|e| e.file_name().to_string_lossy().ends_with(".tmp"))
@@ -282,8 +277,6 @@ fn save_to_file_uses_atomic_replace_without_leaving_temp_files() {
         leftover_tmp.is_empty(),
         "原子替换完成后目录内不应残留临时文件"
     );
-
-    std::fs::remove_dir_all(&dir).ok();
 }
 
 /// 校验携带 `runtime = Some(WorldSnapshot::default())` 时无条件以快照为准，不残留冷启动 `initial_items`。

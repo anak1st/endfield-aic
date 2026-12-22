@@ -2,37 +2,63 @@
 
 #![allow(dead_code)]
 
-use std::collections::BTreeMap;
+use std::fs;
+use std::ops::Deref;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use aic_data::{BuildingId, BuildingMode, Direction};
 use aic_sim::{
     BaseFactory, BuildingPlacement, IssueCode, IssueSeverity, PathSegment, ValidationReport,
 };
 
+static TEST_DIR_SEQ: AtomicU64 = AtomicU64::new(0);
+
+/// 测试用临时目录守卫：离开作用域时自动删除整个目录。
+pub struct TempDir {
+    path: PathBuf,
+}
+
+impl TempDir {
+    /// 创建带唯一后缀的空临时目录。
+    pub fn new(tag: &str) -> Self {
+        let seq = TEST_DIR_SEQ.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "aic-sim-test-{tag}-{}-{seq}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos())
+        ));
+        fs::create_dir_all(&path).expect("创建临时测试目录失败");
+        Self { path }
+    }
+}
+
+impl Deref for TempDir {
+    type Target = Path;
+
+    fn deref(&self) -> &Self::Target {
+        &self.path
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.path);
+    }
+}
+
 /// 构造一台默认字段、指定运行模式的建筑摆放。
 pub fn placement(kind: BuildingId, pos: [u16; 2], mode: Option<BuildingMode>) -> BuildingPlacement {
-    BuildingPlacement {
-        kind,
-        pos,
-        rot: 0,
-        mode,
-        item: None,
-        rate: None,
-        limit: None,
-        disabled: false,
-        storage_mode: false,
-        initial_items: BTreeMap::new(),
-        formations: Vec::new(),
-        auto_clear: false,
-        outputs: BTreeMap::new(),
-        source: None,
-        sink: false,
-    }
+    let mut item = BuildingPlacement::new(kind, pos);
+    item.mode = mode;
+    item
 }
 
 /// 构造一台默认运行模式的建筑摆放。
 pub fn place(kind: BuildingId, pos: [u16; 2]) -> BuildingPlacement {
-    placement(kind, pos, None)
+    BuildingPlacement::new(kind, pos)
 }
 
 /// 构造正交折线路径段。

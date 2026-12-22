@@ -4,7 +4,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::PathBuf;
+use std::ops::Deref;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use aic_data::{CATALOG, ItemId, RegionId};
@@ -18,17 +19,36 @@ use tokio::sync::{mpsc, oneshot};
 
 static TEST_DIR_SEQ: AtomicU64 = AtomicU64::new(0);
 
-fn temp_dir(tag: &str) -> PathBuf {
+/// 测试用临时目录守卫：离开作用域（含断言失败 panic）时自动删除整个目录。
+struct TempDir {
+    path: PathBuf,
+}
+
+impl Deref for TempDir {
+    type Target = Path;
+
+    fn deref(&self) -> &Self::Target {
+        &self.path
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.path);
+    }
+}
+
+fn temp_dir(tag: &str) -> TempDir {
     let seq = TEST_DIR_SEQ.fetch_add(1, Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!(
+    let path = std::env::temp_dir().join(format!(
         "aic-game-test-{tag}-{}-{seq}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_nanos())
     ));
-    fs::create_dir_all(&dir).expect("创建临时测试目录失败");
-    dir
+    fs::create_dir_all(&path).expect("创建临时测试目录失败");
+    TempDir { path }
 }
 
 fn blank_draft(kind: SaveSnapshotKind, tick: u64) -> SnapshotDraft {
@@ -120,8 +140,6 @@ fn latest_snapshot_is_derived_from_timestamp_and_auto_pruning_keeps_newest() {
         Some(newest_auto_id.as_str()),
         "最新一份自动存档不能被裁掉"
     );
-
-    let _ = fs::remove_dir_all(&dir);
 }
 
 /// 整档 fail-closed：单文件快照缺少任一地区、JSON 损坏或地区清单为空，
@@ -279,7 +297,6 @@ fn whole_save_fail_closed_rejects_corrupt_snapshot_or_missing_region() {
 
     // 健康对照档始终可正常加载
     assert!(store.load(&healthy.slot.id, None).is_ok());
-    let _ = fs::remove_dir_all(&dir);
 }
 
 /// 单一时钟所有权与 119+1 拍历史边界——各地区 SimWorld 保持自身物理拍号不被回写，
@@ -386,8 +403,6 @@ async fn single_clock_ownership_and_119_plus_1_history_phase_boundary() {
     );
     assert_eq!(hist.buckets_1m[0].end_tick, 120);
     assert_eq!(hist.ticks_since_sample, 0);
-
-    let _ = fs::remove_dir_all(&dir);
 }
 
 /// 禁止删除活跃存档与唯一快照；切档前先保存当前会话，退出前保存，关闭后才可删除旧档。
@@ -547,8 +562,6 @@ async fn lifecycle_guards_block_active_delete_and_switch_saves_first() {
         store.append_snapshot(&save_a.slot.id, blank_draft(SaveSnapshotKind::Auto, 9)),
         Err(SaveStoreError::NotFound(_))
     ));
-
-    let _ = fs::remove_dir_all(&dir);
 }
 
 /// 自动存档从会话加载开始按真实时间计时：暂停也计时，且不看是否有未保存状态。
@@ -571,33 +584,24 @@ async fn auto_save_timer_uses_wall_time_while_paused() {
     let save_id = created.slot.id.clone();
     assert!(created.session.expect("应返回会话").paused);
 
-    // 让刚创建的自动存档任务先执行到 sleep，确保它会注册在下面推进的 600 秒时间点上。
+    // 先让状态机任务挂起在自动存档定时器上，推进虚拟时间后再让出调度，
+    // 使状态机先进入 auto_save().await；后续 get_save_detail 命令会串行排在落盘完成后处理。
     tokio::task::yield_now().await;
     tokio::time::advance(std::time::Duration::from_secs(AUTO_SAVE_INTERVAL_SECS)).await;
-
-    let mut snapshot_count = 0usize;
-    for _ in 0..100 {
-        tokio::task::spawn_blocking(|| std::thread::sleep(std::time::Duration::from_millis(10)))
-            .await
-            .expect("等待自动存档落盘失败");
-        if let Ok(detail) = runtime.get_save_detail(save_id.clone()).await {
-            snapshot_count = detail.snapshots.len();
-            if snapshot_count > 1 {
-                break;
-            }
-        }
+    for _ in 0..4 {
+        tokio::task::yield_now().await;
     }
-    assert_eq!(snapshot_count, 2, "暂停时到点也应自动追加一份存档");
+
     let detail = runtime
         .get_save_detail(save_id.clone())
         .await
         .expect("读取自动存档详情失败");
+    assert_eq!(detail.snapshots.len(), 2, "暂停时到点也应自动追加一份存档");
     assert_eq!(detail.snapshots[0].kind, SaveSnapshotKind::Auto);
     assert_eq!(detail.snapshots[0].label.as_deref(), Some("自动存档"));
     assert!(runtime.layout().await.is_some(), "自动存档不应关闭会话");
 
     runtime.close_session().await.expect("关闭会话失败");
-    let _ = fs::remove_dir_all(&dir);
 }
 
 /// 蓝图开局必须覆盖全部地区基地，并为每座基地保留恰好一台协议核心。
@@ -658,7 +662,6 @@ async fn blueprint_seed_contains_every_base_with_one_protocol_core() {
     }
 
     runtime.close_session().await.expect("关闭会话失败");
-    let _ = fs::remove_dir_all(&dir);
 }
 
 /// 同存档的“加载最新”是幂等操作，不会先把当前进度存成新快照再在旧快照间往返；
@@ -719,7 +722,6 @@ async fn load_latest_of_active_save_is_idempotent_but_explicit_snapshot_rolls_ba
     assert_eq!(detail.snapshots[0].label.as_deref(), Some("切换前保存"));
 
     runtime.close_session().await.expect("关闭会话失败");
-    let _ = fs::remove_dir_all(&dir);
 }
 
 /// WebSocket 连接身份只在状态所有者内判定：被接管旧连接迟到的步进命令不得修改新连接会话。
@@ -778,7 +780,6 @@ async fn superseded_ws_connection_commands_are_rejected() {
     assert_eq!(after_current.tick, initial_tick + 2, "当前连接的命令应生效");
 
     runtime.close_session().await.expect("关闭会话失败");
-    let _ = fs::remove_dir_all(&dir);
 }
 
 /// `set` 与 `delta` 同时提供时直接拒绝，不能静默忽略其中一个。
@@ -817,7 +818,6 @@ async fn ambiguous_warehouse_edit_is_rejected_without_mutation() {
     assert_eq!(after, before, "被拒绝的二义编辑不能改变总仓");
 
     runtime.close_session().await.expect("关闭会话失败");
-    let _ = fs::remove_dir_all(&dir);
 }
 
 /// 收藏物品随存档快照保存、恢复和回档，不随会话切换丢失，也不泄漏到旧快照。
@@ -922,7 +922,6 @@ async fn favorite_items_follow_snapshots_and_restore_with_reload() {
     assert!(cleared.is_empty());
 
     runtime.close_session().await.expect("关闭会话失败");
-    let _ = fs::remove_dir_all(&dir);
 }
 
 /// JSON 结构合法但基地布局存在阻塞错误时，存档列表与读档激活都不得放行。
@@ -980,8 +979,6 @@ async fn blocking_layout_error_fails_both_save_list_and_load() {
         ),
         "含阻塞布局错误的存档在读档激活时也必须被拒绝"
     );
-
-    let _ = fs::remove_dir_all(&dir);
 }
 
 /// 墙钟回拨导致新快照 `created_at_ms` 更小时，最新选择与自动裁剪仍严格按单调 `seq` 保留新进度。
@@ -1045,6 +1042,4 @@ fn clock_rollback_does_not_demote_or_prune_newest_snapshot() {
             .any(|snap| snap.id == old_auto_ids[0]),
         "自动裁剪应淘汰提交序号最旧的自动快照"
     );
-
-    let _ = fs::remove_dir_all(&dir);
 }

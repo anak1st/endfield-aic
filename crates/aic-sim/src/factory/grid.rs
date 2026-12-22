@@ -393,23 +393,7 @@ mod tests {
     fn base_grid_expands_buildings_belts_and_power() {
         let base = CATALOG.base(RegionId::Wuling, "yinglongguan").unwrap();
         let factory = BaseFactory {
-            buildings: vec![BuildingPlacement {
-                kind: BuildingId::RelayTower,
-                pos: [5, 5],
-                rot: 0,
-                mode: None,
-                item: None,
-                rate: None,
-                limit: None,
-                disabled: false,
-                storage_mode: false,
-                initial_items: Default::default(),
-                formations: Vec::new(),
-                auto_clear: false,
-                outputs: Default::default(),
-                source: None,
-                sink: false,
-            }],
+            buildings: vec![BuildingPlacement::new(BuildingId::RelayTower, [5, 5])],
             belts: vec![PathSegment {
                 dir_in: Direction::West,
                 dir_out: Direction::South,

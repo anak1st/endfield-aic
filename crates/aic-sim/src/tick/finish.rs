@@ -451,7 +451,6 @@ fn settle_formation(world: &mut SimWorld, meter: Meter) {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeMap;
     use std::sync::Arc;
 
     use aic_data::{
@@ -463,23 +462,9 @@ mod tests {
     use crate::{BaseFactory, PathSegment, PowerMode, SimOptions, SimWorld, compile_region};
 
     fn forge_at(pos: [u16; 2]) -> BuildingPlacement {
-        BuildingPlacement {
-            kind: BuildingId::ForgeOfLuminance,
-            pos,
-            rot: 0,
-            mode: None,
-            item: None,
-            rate: None,
-            limit: None,
-            disabled: false,
-            storage_mode: false,
-            initial_items: BTreeMap::new(),
-            formations: vec![FormationPolarity::Light],
-            auto_clear: false,
-            outputs: BTreeMap::new(),
-            source: None,
-            sink: false,
-        }
+        let mut placement = BuildingPlacement::new(BuildingId::ForgeOfLuminance, pos);
+        placement.formations = vec![FormationPolarity::Light];
+        placement
     }
 
     fn belt(points: Vec<[u16; 2]>) -> PathSegment {
@@ -537,23 +522,7 @@ mod tests {
         let factory = BaseFactory {
             buildings: [[2, 2], [7, 2]]
                 .into_iter()
-                .map(|pos| BuildingPlacement {
-                    kind: BuildingId::RebuildingSupplyPort,
-                    pos,
-                    rot: 0,
-                    mode: None,
-                    item: None,
-                    rate: None,
-                    limit: None,
-                    disabled: false,
-                    storage_mode: false,
-                    initial_items: BTreeMap::new(),
-                    formations: Vec::new(),
-                    auto_clear: false,
-                    outputs: BTreeMap::new(),
-                    source: None,
-                    sink: false,
-                })
+                .map(|pos| BuildingPlacement::new(BuildingId::RebuildingSupplyPort, pos))
                 .collect(),
             ..BaseFactory::default()
         };

@@ -66,23 +66,7 @@ impl RegionSave {
             let cx = base.width.saturating_sub(core_def.width as u16) / 2;
             let cy = base.height.saturating_sub(core_def.height as u16) / 2;
             let factory = BaseFactory {
-                buildings: vec![BuildingPlacement {
-                    kind: core_kind,
-                    pos: [cx, cy],
-                    rot: 0,
-                    mode: None,
-                    item: None,
-                    rate: None,
-                    limit: None,
-                    disabled: false,
-                    storage_mode: false,
-                    initial_items: BTreeMap::new(),
-                    formations: Vec::new(),
-                    auto_clear: false,
-                    outputs: BTreeMap::new(),
-                    source: None,
-                    sink: false,
-                }],
+                buildings: vec![BuildingPlacement::new(core_kind, [cx, cy])],
                 ..BaseFactory::default()
             };
             save.bases.insert(base.zone.to_string(), factory);

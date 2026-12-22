@@ -210,23 +210,9 @@ mod tests {
         pos: [u16; 2],
         mode: Option<BuildingMode>,
     ) -> BuildingPlacement {
-        BuildingPlacement {
-            kind,
-            pos,
-            rot: 0,
-            mode,
-            item: None,
-            rate: None,
-            limit: None,
-            disabled: false,
-            storage_mode: false,
-            initial_items: Default::default(),
-            formations: Vec::new(),
-            auto_clear: false,
-            outputs: Default::default(),
-            source: None,
-            sink: false,
-        }
+        let mut item = BuildingPlacement::new(kind, pos);
+        item.mode = mode;
+        item
     }
 
     /// 校验全图半块、ASCII 降级与局部裁切放大都能稳定输出且无越界或崩溃。

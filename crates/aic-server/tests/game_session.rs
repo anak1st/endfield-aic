@@ -1,74 +1,25 @@
 //! `aic-server` 真实 HTTP 生命周期与真实 TCP WebSocket 端到端集成测试。
 
-use std::fs;
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+mod common;
+
 use std::time::Duration;
 
 use aic_server::routes::session::WS_CLOSE_SUPERSEDED;
 use aic_server::{AppState, build_router};
-use axum::Router;
-use axum::body::{Body, to_bytes};
+use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tower::ServiceExt;
 
-static TEST_DIR_SEQ: AtomicU64 = AtomicU64::new(0);
+use common::{TempDir, seed_synthetic_builtin_blueprints, send_json};
 
-fn workspace_root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
-}
-
-/// 构造包含四号谷地与武陵内置蓝图的独立临时 `data_dir`。
-fn make_temp_data_dir(tag: &str) -> PathBuf {
-    let seq = TEST_DIR_SEQ.fetch_add(1, Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!(
-        "aic-server-e2e-{tag}-{}-{seq}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_nanos())
-    ));
-    let src = workspace_root().join("data/blueprints/builtin");
-    let dst = dir.join("blueprints/builtin");
-    fs::create_dir_all(&dst).expect("创建临时内置蓝图目录失败");
-    for entry in fs::read_dir(&src).expect("读取内置蓝图目录失败") {
-        let entry = entry.expect("读取目录项失败");
-        if entry.path().extension().and_then(|s| s.to_str()) == Some("json") {
-            fs::copy(entry.path(), dst.join(entry.file_name())).expect("复制内置蓝图失败");
-        }
-    }
+/// 构造包含自包含合成内置蓝图的独立临时 `data_dir`。
+fn make_temp_data_dir(tag: &str) -> TempDir {
+    let dir = TempDir::new(tag);
+    seed_synthetic_builtin_blueprints(&dir);
     dir
-}
-
-async fn send_json(
-    app: &Router,
-    method: Method,
-    uri: &str,
-    body: Option<Value>,
-) -> (StatusCode, Value) {
-    let mut builder = Request::builder().method(method).uri(uri);
-    let req_body = if let Some(payload) = body {
-        builder = builder.header("content-type", "application/json");
-        Body::from(payload.to_string())
-    } else {
-        Body::empty()
-    };
-    let resp = app
-        .clone()
-        .oneshot(builder.body(req_body).expect("构造测试请求失败"))
-        .await
-        .expect("路由调度失败");
-    let status = resp.status();
-    let bytes = to_bytes(resp.into_body(), 16 * 1024 * 1024)
-        .await
-        .expect("读取响应体失败");
-    let parsed: Value = serde_json::from_slice(&bytes).expect("响应体应为合法 JSON");
-    (status, parsed)
 }
 
 /// 极简 RFC 6455 客户端帧枚举（仅用于测试真实 TCP WebSocket 握手、文本帧与关闭码）。
@@ -207,7 +158,7 @@ async fn ws_read_frame(stream: &mut TcpStream) -> WsFrame {
 #[tokio::test]
 async fn http_saves_and_session_lifecycle_roundtrip() {
     let dir = make_temp_data_dir("http-lifecycle");
-    let app = build_router(AppState::new(dir.clone()));
+    let app = build_router(AppState::new(dir.to_path_buf()));
 
     // 1. 建档并立即加载（蓝图开局）
     let (status, created) = send_json(
@@ -315,15 +266,13 @@ async fn http_saves_and_session_lifecycle_roundtrip() {
 
     let (status, _) = send_json(&app, Method::DELETE, &format!("/api/saves/{save_id}"), None).await;
     assert_eq!(status, StatusCode::OK, "关闭会话后应允许删除存档");
-
-    let _ = fs::remove_dir_all(&dir);
 }
 
 /// 并发读取存档列表/详情，以及与手动保存同时读取，均应排队或并发完成而不是返回冲突错误。
 #[tokio::test]
 async fn concurrent_save_reads_and_manual_save_succeed_without_conflict() {
     let dir = make_temp_data_dir("concurrent-saves");
-    let app = build_router(AppState::new(dir.clone()));
+    let app = build_router(AppState::new(dir.to_path_buf()));
 
     let (status, created) = send_json(
         &app,
@@ -385,8 +334,6 @@ async fn concurrent_save_reads_and_manual_save_succeed_without_conflict() {
         Some(4),
         "初始快照加三次并发保存都应落盘"
     );
-
-    let _ = fs::remove_dir_all(&dir);
 }
 
 /// 真实 TCP WebSocket 端到端测试：
@@ -396,7 +343,7 @@ async fn concurrent_save_reads_and_manual_save_succeed_without_conflict() {
 #[tokio::test]
 async fn real_ws_single_connection_takeover_sends_4001_superseded_close_frame() {
     let dir = make_temp_data_dir("real-ws");
-    let state = AppState::new(dir.clone());
+    let state = AppState::new(dir.to_path_buf());
     // 预先创建一个暂停态空白存档并加载，便于 WS 建立后立即验证 snapshot + frame + 命令回执
     let created = state
         .game
@@ -508,5 +455,4 @@ async fn real_ws_single_connection_takeover_sends_4001_superseded_close_frame() 
     assert_eq!(b_json["tick"], 2, "新连接应继承当前权威拍号 2");
 
     server_task.abort();
-    let _ = fs::remove_dir_all(&dir);
 }

@@ -423,30 +423,45 @@ fn compute_dir_rev(dir: &Path) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::path::PathBuf;
     use std::time::{SystemTime, UNIX_EPOCH};
 
     use super::unique_automatic_id;
 
+    /// 测试用临时目录守卫：离开作用域时自动删除整个目录。
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new(tag: &str) -> Self {
+            let path = std::env::temp_dir().join(format!(
+                "aic-blueprint-id-{tag}-{}-{}",
+                std::process::id(),
+                SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map_or(0, |duration| duration.as_nanos())
+            ));
+            fs::create_dir_all(&path).expect("创建临时蓝图目录失败");
+            Self(path)
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
     /// 校验自动蓝图 ID 遇到同毫秒已有文件时继续递增避让。
     #[test]
     fn automatic_blueprint_id_skips_existing_same_millisecond_files() {
-        let dir = std::env::temp_dir().join(format!(
-            "aic-blueprint-id-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map_or(0, |duration| duration.as_nanos())
-        ));
-        fs::create_dir_all(&dir).expect("创建临时蓝图目录失败");
+        let dir = TempDir::new("same-ms");
 
-        let first = unique_automatic_id(&dir, 1_800_000_000_000);
+        let first = unique_automatic_id(&dir.0, 1_800_000_000_000);
         assert_eq!(first, "bp_1800000000000");
-        fs::write(dir.join(format!("{first}.json")), "{}").expect("写入占位蓝图失败");
+        fs::write(dir.0.join(format!("{first}.json")), "{}").expect("写入占位蓝图失败");
 
-        let second = unique_automatic_id(&dir, 1_800_000_000_000);
+        let second = unique_automatic_id(&dir.0, 1_800_000_000_000);
         assert_eq!(second, "bp_1800000000000_1");
         assert_ne!(first, second);
-
-        let _ = fs::remove_dir_all(&dir);
     }
 }

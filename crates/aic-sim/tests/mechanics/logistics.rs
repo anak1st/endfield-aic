@@ -870,3 +870,140 @@ fn limited_external_gas_contends_fairly_across_multiple_outlets() {
         );
     }
 }
+
+/// 校验满仓临界点下三种 `FullWarehousePolicy`（`OutBeforeIn` / `MultiPassConverge` / `SinglePassStrict`）的单拍进出仓语义。
+#[test]
+fn full_warehouse_policies_differ_at_capacity_boundary() {
+    use std::sync::Arc;
+
+    use aic_sim::{FullWarehousePolicy, SimWorld, compile_region};
+
+    let base = CATALOG.base(RegionId::Wuling, "yinglongguan").unwrap();
+
+    // 使用非自然资源物品（辉铜能量块），避免地区采矿周期向总仓自动补料干扰满仓边界。
+    let item = ItemId::CupriumBrightCube;
+
+    // 固定第 1 层拓扑：
+    // - 出仓线：总仓 -> 取货口 (9,6) -> 1 格带 (10,7) -> 储存箱 (9,8)（取货口在主调度第 1 层 NodeStep 之后执行 DevicePush）；
+    // - 入仓线：供料箱 (15,2) -> 1 格带 (16,5) -> 存货口 (15,6) -> 总仓（入仓带在主调度第 1 层先执行 NodeStep）。
+    // 当 `unloader_belt_initially_full = false` 时，第 1 拍总仓为空，进入第 5 拍前出仓带 (10,7) 空闲；
+    // 当 `unloader_belt_initially_full = true` 时，第 1 拍取货口即出仓占满 (10,7)，进入第 5 拍前需先等第 1 层 NodeStep 腾空。
+    // 第 4 拍末将总仓置为满仓临界（1/1），再推进第 5 拍返回 `(总仓库存, 入仓带本拍是否成功推进)`。
+    let run_tick5 = |policy: FullWarehousePolicy,
+                     unloader_belt_initially_full: bool|
+     -> (u64, bool) {
+        let mut unloader = place(BuildingId::WarehouseUnloader, [9, 6]);
+        unloader.item = Some(item);
+        let receiver = place(BuildingId::ProtocolStash, [9, 8]);
+
+        let mut feeder = place(BuildingId::ProtocolStash, [15, 2]);
+        feeder.initial_items.insert(item, 10);
+        let loader = place(BuildingId::WarehouseLoader, [15, 6]);
+
+        let mut initial_warehouse = BTreeMap::new();
+        if unloader_belt_initially_full {
+            initial_warehouse.insert(item, 1);
+        }
+
+        let layout = BaseFactory {
+            buildings: vec![
+                unloader,
+                receiver,
+                feeder,
+                loader,
+                place(BuildingId::WarehouseBusSource, [9, 2]),
+                place(BuildingId::WarehouseBusSource, [15, 7]),
+            ],
+            belts: vec![
+                path(Direction::North, Direction::South, vec![[10, 7]]),
+                path(Direction::North, Direction::South, vec![[16, 5]]),
+            ],
+            initial_warehouse,
+            ..BaseFactory::default()
+        };
+        let compiled = compile_region(RegionId::Wuling, &[(base, &layout)]).expect("编译拓扑失败");
+        let loader_belt_cell = compiled
+            .nodes
+            .iter()
+            .find(|node| {
+                node.outputs.iter().any(|ep| {
+                    matches!(
+                        ep,
+                        aic_sim::compiler::Endpoint::DevicePort { device, .. }
+                            if compiled.devices[*device].kind == BuildingId::WarehouseLoader
+                    )
+                })
+            })
+            .expect("应存在直连存货口的入仓带节点")
+            .cell_offset;
+
+        let mut world = SimWorld::new(
+            Arc::new(compiled),
+            SimOptions {
+                power_mode: PowerMode::Infinite,
+                warehouse_policy: policy,
+                warehouse_cap_override: Some(1),
+                stop_on_blackout: false,
+                ..SimOptions::default()
+            },
+        );
+
+        // 前 4 拍：供料箱将首件物品推上入仓带并在第 4 拍末冷却递减至 1。
+        for _ in 0..4 {
+            assert!(world.step());
+        }
+        assert!(
+            world.cells()[loader_belt_cell].item.is_some(),
+            "进入第 5 拍前入仓带应载有待入仓物品"
+        );
+        // 第 4 拍末置为满仓临界（1/1），观察第 5 拍同拍出仓与入仓的竞争结果。
+        world.set_warehouse_count(item, 1);
+
+        assert!(world.step());
+        let warehouse_after = world.warehouse()[item.index()];
+        // 第 5 拍若入仓成功，供料箱会同拍补发下一件（cooldown == 4）；若入仓阻塞，原件滞留且 cooldown == 0。
+        let loader_belt_advanced = world.cells()[loader_belt_cell].cooldown > 0
+            || world.cells()[loader_belt_cell].item.is_none();
+        (warehouse_after, loader_belt_advanced)
+    };
+
+    // 场景 A：拍初出仓带空闲（取货口立即可出仓）：
+    // - OutBeforeIn 拍初先出仓，主调度入仓带同拍入仓成功（总仓保持 1）；
+    // - MultiPassConverge 第一轮出仓后，第二轮重扫让入仓带同拍入仓成功（总仓保持 1）；
+    // - SinglePassStrict 单轮中先执行入仓 NodeStep 撞满仓失败，随后取货口出仓（总仓跌至 0，入仓延迟到下一拍）。
+    assert_eq!(
+        run_tick5(FullWarehousePolicy::OutBeforeIn, false),
+        (1, true),
+        "OutBeforeIn 在出仓带拍初空闲时应先出仓再同拍入仓"
+    );
+    assert_eq!(
+        run_tick5(FullWarehousePolicy::MultiPassConverge, false),
+        (1, true),
+        "MultiPassConverge 在出仓带拍初空闲时应通过重扫同拍收敛"
+    );
+    assert_eq!(
+        run_tick5(FullWarehousePolicy::SinglePassStrict, false),
+        (0, false),
+        "SinglePassStrict 单轮扫描遇到满仓时入仓应延迟至下一拍"
+    );
+
+    // 场景 B：拍初出仓带已满（需先等第 1 层 NodeStep 推进腾空才能出仓）：
+    // - MultiPassConverge 第一轮腾空并出仓，第二轮重扫吸收空位完成同拍入仓（总仓保持 1）；
+    // - OutBeforeIn 拍初预推取货口因出仓带未腾空失败，且不重扫，故本拍入仓阻塞（总仓跌至 0）；
+    // - SinglePassStrict 同样在本拍入仓阻塞（总仓跌至 0）。
+    assert_eq!(
+        run_tick5(FullWarehousePolicy::MultiPassConverge, true),
+        (1, true),
+        "MultiPassConverge 应在出仓带同拍腾空并出仓后通过第二轮重扫完成同拍入仓"
+    );
+    assert_eq!(
+        run_tick5(FullWarehousePolicy::OutBeforeIn, true),
+        (0, false),
+        "OutBeforeIn 在出仓带拍初尚未腾空时预推失败，本拍入仓阻塞"
+    );
+    assert_eq!(
+        run_tick5(FullWarehousePolicy::SinglePassStrict, true),
+        (0, false),
+        "SinglePassStrict 单轮扫描在出仓带同拍腾空场景下本拍入仓阻塞"
+    );
+}

@@ -344,31 +344,11 @@ mod tests {
     use super::*;
     use crate::session::protocol::ChannelHaltReason;
 
-    fn place(kind: BuildingId, pos: [u16; 2]) -> BuildingPlacement {
-        BuildingPlacement {
-            kind,
-            pos,
-            rot: 0,
-            mode: None,
-            item: None,
-            rate: None,
-            limit: None,
-            disabled: false,
-            storage_mode: false,
-            initial_items: BTreeMap::new(),
-            formations: Vec::new(),
-            auto_clear: false,
-            outputs: BTreeMap::new(),
-            source: None,
-            sink: false,
-        }
-    }
-
     /// 校验单加工通道常驻显示当前配方，动态切换时由新配方覆盖。
     #[test]
     fn single_channel_keeps_one_recent_recipe_and_overwrites_on_dynamic_switch() {
         let base = CATALOG.base(RegionId::ValleyIv, "pass").unwrap();
-        let mut refining = place(BuildingId::RefiningUnit, [4, 2]);
+        let mut refining = BuildingPlacement::new(BuildingId::RefiningUnit, [4, 2]);
         refining.initial_items.insert(ItemId::OriginiumOre, 1);
         let factory = BaseFactory {
             buildings: vec![refining],
@@ -450,7 +430,10 @@ mod tests {
 
         let base = CATALOG.base(RegionId::Wuling, "city").unwrap();
         let factory = BaseFactory {
-            buildings: vec![place(BuildingId::RebuildingSupplyPort, [4, 2])],
+            buildings: vec![BuildingPlacement::new(
+                BuildingId::RebuildingSupplyPort,
+                [4, 2],
+            )],
             ..BaseFactory::default()
         };
         let compiled = compile_region(RegionId::Wuling, &[(base, &factory)]).unwrap();
@@ -510,7 +493,7 @@ mod tests {
     #[test]
     fn formation_zone_channel_does_not_flicker_after_100_pct_conversion() {
         let base = CATALOG.base(RegionId::Wuling, "city").unwrap();
-        let mut forge = place(BuildingId::ForgeOfLuminance, [2, 2]);
+        let mut forge = BuildingPlacement::new(BuildingId::ForgeOfLuminance, [2, 2]);
         forge.formations = vec![FormationPolarity::Light];
         // 东侧阵列区 [11..16, 1..6] 放 1 条 5 格传送带
         let factory = BaseFactory {
@@ -597,7 +580,7 @@ mod tests {
         use aic_sim::RECENT_RECIPE_TTL_TICKS;
 
         let base = CATALOG.base(RegionId::Wuling, "city").unwrap();
-        let mut reactor = place(BuildingId::ReactorCrucible, [4, 4]);
+        let mut reactor = BuildingPlacement::new(BuildingId::ReactorCrucible, [4, 4]);
         reactor.mode = Some(aic_data::BuildingMode::Liquid);
         reactor.initial_items.insert(ItemId::Xiranite, 1);
         reactor.initial_items.insert(ItemId::WaterClean, 1);

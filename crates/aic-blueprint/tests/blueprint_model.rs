@@ -1,5 +1,9 @@
 //! 蓝图模型边界：摆放与要求分离、id 引用校验、反向提取。
 
+use std::ops::Deref;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use aic_blueprint::{
     Blueprint, BlueprintBuilding, BlueprintError, BlueprintRequirements, BlueprintScope,
     BoundaryFlow, BoundaryRequirement, Placement, StashRequirement,
@@ -9,24 +13,46 @@ use aic_sim::factory::{
     BaseFactory, BuildingPlacement, IssueSeverity, PathSegment, validate_factory,
 };
 
-fn placement(kind: BuildingId, pos: [u16; 2], rot: u16) -> BuildingPlacement {
-    BuildingPlacement {
-        kind,
-        pos,
-        rot,
-        mode: None,
-        item: None,
-        rate: None,
-        limit: None,
-        disabled: false,
-        storage_mode: false,
-        initial_items: Default::default(),
-        formations: Vec::new(),
-        auto_clear: false,
-        outputs: Default::default(),
-        source: None,
-        sink: false,
+static TEST_DIR_SEQ: AtomicU64 = AtomicU64::new(0);
+
+/// 测试用临时目录守卫：离开作用域时自动删除整个目录。
+struct TempDir {
+    path: PathBuf,
+}
+
+impl TempDir {
+    fn new(tag: &str) -> Self {
+        let seq = TEST_DIR_SEQ.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "aic-bp-test-{tag}-{}-{seq}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos())
+        ));
+        std::fs::create_dir_all(&path).expect("创建临时测试目录失败");
+        Self { path }
     }
+}
+
+impl Deref for TempDir {
+    type Target = Path;
+
+    fn deref(&self) -> &Self::Target {
+        &self.path
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.path);
+    }
+}
+
+fn placement(kind: BuildingId, pos: [u16; 2], rot: u16) -> BuildingPlacement {
+    let mut item = BuildingPlacement::new(kind, pos);
+    item.rot = rot;
+    item
 }
 
 fn sample_blueprint() -> Blueprint {
@@ -395,12 +421,7 @@ fn capture_rejects_multiple_protocol_cores() {
 /// 目录中同地区同基地出现两份蓝图必须报错，不得由后写覆盖前写。
 #[test]
 fn directory_load_rejects_duplicate_zone_blueprint() {
-    let dir = std::env::temp_dir().join(format!(
-        "aic-bp-dup-zone-{}-{}",
-        std::process::id(),
-        line!()
-    ));
-    std::fs::create_dir_all(&dir).expect("创建临时蓝图目录失败");
+    let dir = TempDir::new("dup-zone");
 
     let mut bp = sample_blueprint();
     bp.requirements.intended = Some(aic_blueprint::BlueprintScope {
@@ -425,8 +446,6 @@ fn directory_load_rejects_duplicate_zone_blueprint() {
         ),
         "应返回 DuplicateZoneBlueprint 错误，实际：{err:?}"
     );
-
-    std::fs::remove_dir_all(&dir).ok();
 }
 
 /// 校验带偏移和旋转的需求落位到已有建筑工厂时仍对齐原坐标。
@@ -530,12 +549,7 @@ fn load_blueprints_by_region_supports_multi_region_and_forbids_filename_guessing
     assert_eq!(multi[1].bases.len(), 1);
 
     // 3. 缺少 requirements.intended 的蓝图必须直接报错，绝不从文件名猜测
-    let tmp_dir = std::env::temp_dir().join(format!(
-        "aic-bp-no-intended-{}-{}",
-        std::process::id(),
-        line!()
-    ));
-    std::fs::create_dir_all(&tmp_dir).expect("创建临时目录失败");
+    let tmp_dir = TempDir::new("no-intended");
     let no_intended_path = tmp_dir.join("wuling_city.json");
     let mut bp = sample_blueprint();
     bp.requirements.intended = None;
@@ -548,7 +562,6 @@ fn load_blueprints_by_region_supports_multi_region_and_forbids_filename_guessing
         missing_err,
         aic_blueprint::BlueprintError::MissingIntendedScope(_)
     ));
-    std::fs::remove_dir_all(&tmp_dir).ok();
 
     // 4. 空输入列表必须明确报错
     let empty_err = aic_blueprint::load_blueprints_by_region(&[]).expect_err("空蓝图列表必须报错");

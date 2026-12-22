@@ -280,26 +280,6 @@ mod tests {
     use super::*;
     use crate::session::telemetry::SessionTelemetry;
 
-    fn place(kind: BuildingId, pos: [u16; 2]) -> BuildingPlacement {
-        BuildingPlacement {
-            kind,
-            pos,
-            rot: 0,
-            mode: None,
-            item: None,
-            rate: None,
-            limit: None,
-            disabled: false,
-            storage_mode: false,
-            initial_items: BTreeMap::new(),
-            formations: Vec::new(),
-            auto_clear: false,
-            outputs: BTreeMap::new(),
-            source: None,
-            sink: false,
-        }
-    }
-
     fn test_options() -> SimOptions {
         SimOptions {
             power_mode: aic_sim::PowerMode::Infinite,
@@ -365,7 +345,7 @@ mod tests {
         let factory = BaseFactory {
             buildings: cases
                 .iter()
-                .map(|&(kind, pos, ..)| place(kind, pos))
+                .map(|&(kind, pos, ..)| BuildingPlacement::new(kind, pos))
                 .collect(),
             ..BaseFactory::default()
         };
@@ -429,24 +409,24 @@ mod tests {
     #[test]
     fn fitting_details_report_current_item_and_admission_counters() {
         let base = CATALOG.base(RegionId::Wuling, "city").unwrap();
-        let mut unloader = place(BuildingId::WarehouseUnloader, [1, 5]);
+        let mut unloader = BuildingPlacement::new(BuildingId::WarehouseUnloader, [1, 5]);
         unloader.item = Some(ItemId::OriginiumOre);
-        let loader = place(BuildingId::WarehouseLoader, [1, 8]);
-        let mut admission = place(BuildingId::BeltAdmission, [12, 2]);
+        let loader = BuildingPlacement::new(BuildingId::WarehouseLoader, [1, 8]);
+        let mut admission = BuildingPlacement::new(BuildingId::BeltAdmission, [12, 2]);
         admission.item = Some(ItemId::OriginiumOre);
         admission.rate = Some(12);
-        let mut limited = place(BuildingId::BeltAdmission, [15, 2]);
+        let mut limited = BuildingPlacement::new(BuildingId::BeltAdmission, [15, 2]);
         limited.item = Some(ItemId::OriginiumOre);
         limited.limit = Some(3);
         let factory = BaseFactory {
             buildings: vec![
                 unloader,
-                place(BuildingId::BeltSplitter, [2, 6]),
+                BuildingPlacement::new(BuildingId::BeltSplitter, [2, 6]),
                 loader,
                 admission,
                 limited,
-                place(BuildingId::WarehouseBusSource, [1, 1]),
-                place(BuildingId::WarehouseBusSource, [1, 9]),
+                BuildingPlacement::new(BuildingId::WarehouseBusSource, [1, 1]),
+                BuildingPlacement::new(BuildingId::WarehouseBusSource, [1, 9]),
             ],
             belts: vec![PathSegment {
                 dir_in: Direction::North,

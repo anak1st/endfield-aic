@@ -92,28 +92,49 @@ mod tests {
     use super::*;
     use std::path::PathBuf;
 
-    fn temp_config_path(tag: &str) -> PathBuf {
-        std::env::temp_dir().join(format!(
-            "aic-config-{tag}-{}-{}.json",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |d| d.as_nanos())
-        ))
+    /// 测试用临时目录守卫：离开作用域时自动清理整个目录。
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new(tag: &str) -> Self {
+            let path = std::env::temp_dir().join(format!(
+                "aic-config-{tag}-{}-{}",
+                std::process::id(),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |d| d.as_nanos())
+            ));
+            fs::create_dir_all(&path).expect("创建临时配置目录失败");
+            Self(path)
+        }
+
+        fn config_path(&self) -> PathBuf {
+            self.0.join("config.json")
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
     }
 
     /// 校验配置文件缺失时服务端使用默认配置。
     #[test]
     fn missing_file_uses_default_config() {
-        let path = temp_config_path("missing");
-        assert_eq!(AppConfig::load_or_default(&path), AppConfig::default());
+        let dir = TempDir::new("missing");
+        assert_eq!(
+            AppConfig::load_or_default(&dir.config_path()),
+            AppConfig::default()
+        );
         assert_eq!(AppConfig::default().render_fps, 60);
     }
 
     /// 校验非法渲染帧率在保存时被拒绝。
     #[test]
     fn invalid_render_fps_is_rejected_on_save() {
-        let path = temp_config_path("invalid");
+        let dir = TempDir::new("invalid");
+        let path = dir.config_path();
         let config = AppConfig { render_fps: 45 };
         assert!(config.validate().is_err());
         assert!(config.save(&path).is_err());
@@ -123,11 +144,11 @@ mod tests {
     /// 校验损坏或非法配置回退默认值。
     #[test]
     fn malformed_or_invalid_file_falls_back_to_default() {
-        let path = temp_config_path("malformed");
+        let dir = TempDir::new("malformed");
+        let path = dir.config_path();
         fs::write(&path, "{ not json").expect("写入损坏配置失败");
         assert_eq!(AppConfig::load_or_default(&path), AppConfig::default());
         fs::write(&path, "{\"render_fps\": 45}").expect("写入非法配置失败");
         assert_eq!(AppConfig::load_or_default(&path), AppConfig::default());
-        let _ = fs::remove_file(&path);
     }
 }
