@@ -1,8 +1,8 @@
 /**
  * 重建供应端口定时清除倒计时视图：
  *
- * 重建供应端口并非加工生产设备，而是每 10 秒按 5 : 5 : 10 比例成套扣除共享缓存物品的定时器。
- * 倒计时严格随仿真时钟持续运行（仅在游戏暂停时冻结），不受库存增减影响重置或闪烁。
+ * 重建供应端口按 10 秒周期以 5 : 5 : 10 成套扣除共享缓存物品。
+ * 倒计时严格随仿真时钟运行（仅在暂停或断线时冻结），不受库存增减影响重置或闪烁。
  */
 
 import { useLayoutEffect, useMemo, useRef } from 'react';
@@ -13,7 +13,6 @@ import { formatTicks } from '@/domain/view/deviceRuntime';
 import { sampleSimElapsedTicks } from '@/engine/simBuffer';
 import { openEntity } from '@/store/entityNavStore';
 import { useGameStore } from '@/store/gameStore';
-import { Badge } from '@/ui/Badge';
 import { Section } from '@/ui/Section';
 
 interface RebuildingCountdownSectionProps {
@@ -22,7 +21,7 @@ interface RebuildingCountdownSectionProps {
   inputs: SlotItemFrame[];
 }
 
-/** 重建供应端口「定时清除」倒计时与配额核对段。 */
+/** 重建供应端口「定时交付」倒计时与本轮扣除配额段。 */
 export function RebuildingCountdownSection({
   channel,
   inputs,
@@ -43,7 +42,7 @@ export function RebuildingCountdownSection({
         return {
           itemId: input.item,
           name: ITEM_MAP.get(input.item)?.name ?? input.item,
-          stored,
+          filled: Math.min(stored, required),
           required,
           ready: stored >= required,
         };
@@ -51,7 +50,6 @@ export function RebuildingCountdownSection({
     [recipe, stockByItem],
   );
 
-  const allReady = quotas.length > 0 && quotas.every((quota) => quota.ready);
   const live = Boolean(channel) && !paused && wsStatus === 'connected';
   const totalTicks = Math.max(1, channel?.total_ticks ?? 20);
   const initialRemaining = channel
@@ -92,30 +90,15 @@ export function RebuildingCountdownSection({
   }, [channel, initialRemaining, live]);
 
   return (
-    <Section
-      title="DELIVERY // 定时交付"
-      trailing={
-        <Badge
-          variant={allReady ? 'success' : 'outline'}
-          className="px-1.5 py-0 text-3xs"
-        >
-          {allReady ? '本轮待扣除' : '等待补足'}
-        </Badge>
-      }
-    >
-      <div className="space-y-2.5 border border-border bg-background/60 px-2.5 py-2.5">
-        <div className="flex items-baseline justify-between gap-2 border-b border-border/60 pb-2">
-          <div className="min-w-0">
-            <div className="text-xs font-medium text-foreground">
-              下次清除倒计时
-            </div>
-            <div className="mt-0.5 text-3xs text-muted-foreground">
-              每 {formatTicks(totalTicks)} 成套扣除缓存物品
-            </div>
-          </div>
+    <Section title="DELIVERY // 定时交付">
+      <div className="space-y-2 border border-border bg-background/60 px-2.5 py-2">
+        <div className="flex min-h-6 items-center justify-between gap-2 border-b border-border/60 pb-1.5">
+          <span className="truncate text-xs font-medium text-foreground">
+            下次清除倒计时
+          </span>
           <span
             ref={countdownHostRef}
-            className="shrink-0 font-mono text-base font-semibold tabular-nums text-foreground"
+            className="shrink-0 font-mono text-xs font-medium tabular-nums text-foreground"
           />
         </div>
 
@@ -146,7 +129,7 @@ export function RebuildingCountdownSection({
                         : 'font-semibold text-destructive'
                     }
                   >
-                    {quota.stored}
+                    {quota.filled}
                   </span>
                   <span className="text-muted-foreground">
                     {' '}
@@ -157,12 +140,6 @@ export function RebuildingCountdownSection({
             ))}
           </div>
         )}
-
-        <p className="border-t border-border/60 pt-2 text-3xs leading-relaxed text-muted-foreground">
-          {allReady
-            ? '三项缓存均已达标，倒计时归零时自动成套扣除。'
-            : '任意一项不足时本轮跳过扣除，已达标物品留在缓存中。'}
-        </p>
       </div>
     </Section>
   );
