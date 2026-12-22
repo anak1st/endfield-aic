@@ -18,6 +18,7 @@ import {
   type Camera,
   fitCamera,
   focusCamera,
+  gridToScreen,
   shortestAngleDelta,
   worldPosition,
 } from './camera';
@@ -142,6 +143,25 @@ function collectTexts(container: Container, out: Text[]): void {
   }
 }
 
+/** 挂载在画布宿主元素上的只读坐标探针，用于将已知网格坐标映射到客户端点击坐标。 */
+export interface ViewportProbe {
+  /** 将指定网格中心换算为浏览器视口坐标；画布尚未就绪时返回 null。 */
+  gridToClient: (gx: number, gy: number) => { x: number; y: number } | null;
+  /** 返回当前布局内全部建筑的网格占位信息。 */
+  listBuildings: () => ReadonlyArray<{
+    index: number;
+    id: string;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+  }>;
+}
+
+type ViewportHostElement = HTMLDivElement & {
+  aicViewportProbe?: ViewportProbe;
+};
+
 export function TopDownViewport(props: BaseViewportProps) {
   const {
     layout,
@@ -155,7 +175,8 @@ export function TopDownViewport(props: BaseViewportProps) {
   } = props;
 
   const [initError, setInitError] = useState<string | null>(null);
-  const hostRef = useRef<HTMLDivElement | null>(null);
+  const [viewportReady, setViewportReady] = useState(false);
+  const hostRef = useRef<ViewportHostElement | null>(null);
   const appRef = useRef<Application | null>(null);
   const worldRef = useRef<Container | null>(null);
   const rotatorRef = useRef<Container | null>(null);
@@ -488,10 +509,32 @@ export function TopDownViewport(props: BaseViewportProps) {
         pendingCameraRef.current = null;
         applyCameraCommand(queued);
       }
+      host.aicViewportProbe = {
+        gridToClient: (gx: number, gy: number) => {
+          const camera = cameraRef.current;
+          if (!camera) return null;
+          const rect = host.getBoundingClientRect();
+          if (rect.width <= 0 || rect.height <= 0) return null;
+          const [x, y] = gridToScreen(gx, gy, rect, camera);
+          return { x, y };
+        },
+        listBuildings: () =>
+          propsRef.current.layout.buildings.map((building, index) => ({
+            index,
+            id: building.def.id,
+            x: building.x,
+            y: building.y,
+            w: building.width,
+            h: building.height,
+          })),
+      };
+      setViewportReady(true);
     })();
 
     return () => {
       disposed = true;
+      setViewportReady(false);
+      delete host.aicViewportProbe;
       tween.cancel();
       cameraTween.cancel();
       motionQuery.removeEventListener('change', onMotionPreferenceChange);
@@ -665,6 +708,8 @@ export function TopDownViewport(props: BaseViewportProps) {
   return (
     <div
       ref={hostRef}
+      data-viewport="topdown"
+      data-viewport-ready={viewportReady ? 'true' : 'false'}
       className="relative h-full w-full cursor-grab active:cursor-grabbing overflow-hidden"
       style={{ backgroundColor: cssHex(CANVAS_PALETTE.viewportBg) }}
     />

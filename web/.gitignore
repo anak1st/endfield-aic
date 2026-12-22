@@ -6,3 +6,5 @@ src/generated/
 .vite/
 *.tsbuildinfo
 *.local
+test-results/
+playwright-report/

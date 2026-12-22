@@ -195,6 +195,26 @@ export function screenToGrid(
   return [gx, gy];
 }
 
+/** 将基地网格中心坐标换算为浏览器视口内的客户端坐标。 */
+export function gridToScreen(
+  gx: number,
+  gy: number,
+  hostRect: DOMRect,
+  camera: Camera,
+): [number, number] {
+  const worldX = (gx + 0.5) * CELL_SIZE;
+  const worldY = (gy + 0.5) * CELL_SIZE;
+  const [rx, ry] = rotateVec(
+    worldX - camera.centerX,
+    worldY - camera.centerY,
+    camera.rotation,
+  );
+  return [
+    hostRect.left + hostRect.width / 2 + rx * camera.scale,
+    hostRect.top + hostRect.height / 2 + ry * camera.scale,
+  ];
+}
+
 /** 计算两个任意角（弧度）之间绝对角度最小的转向差。 */
 export function shortestAngleDelta(from: number, to: number): number {
   const twoPi = Math.PI * 2;

@@ -1,5 +1,8 @@
 set windows-shell := ["pwsh.exe", "-NoLogo", "-Command"]
 
+# 禁止 Playwright 自动下载自带 Chromium，统一复用本机已安装的 Google Chrome
+export PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD := "1"
+
 # 跨平台 Python 解释器名（仅维护任务使用；Windows 默认 python，类 Unix 默认 python3）
 python := if os_family() == "windows" { "python" } else { "python3" }
 
@@ -71,6 +74,11 @@ web-check: catalog
 [group('Web')]
 web-build: catalog
     cd web && pnpm build
+
+# 运行真实浏览器端到端测试（本机 Chrome + 隔离临时目录的真实 aic-server，不并入日常 check；可追加 Playwright 参数如 --headed）
+[group('Web')]
+e2e *args: web-build
+    cd web && pnpm exec playwright test {{ args }}
 
 # ==================== Desktop（desktop/） ====================
 
