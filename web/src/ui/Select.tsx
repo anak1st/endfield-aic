@@ -28,6 +28,8 @@ interface SelectProps {
   panelClassName?: string;
   /** 是否禁用选择（用于只读展示当前值）。 */
   disabled?: boolean;
+  /** 可访问标签，用于屏幕阅读器与自动化定位。 */
+  ariaLabel?: string;
 }
 
 export function Select({
@@ -40,6 +42,7 @@ export function Select({
   className,
   panelClassName,
   disabled = false,
+  ariaLabel,
 }: SelectProps) {
   const selected = options.find((opt) => opt.value === value) ?? null;
 
@@ -52,6 +55,7 @@ export function Select({
       <SelectPrimitive.Trigger asChild>
         <button
           type="button"
+          aria-label={ariaLabel}
           disabled={disabled}
           className={cn(
             'group inline-flex h-7 shrink-0 items-center justify-between gap-2 rounded-[2px] border border-border bg-card px-2.5 text-xs font-medium leading-none text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring data-[state=open]:border-foreground/45 cursor-pointer disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:bg-card',

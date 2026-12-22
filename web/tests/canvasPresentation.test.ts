@@ -54,9 +54,9 @@ describe('同格多对象命中测试', () => {
       pipeFocus: false,
     }, 0, 0);
     expect(hit).toEqual([
-      { type: 'pipe', index: 3 },
+      { type: 'pipe', index: 3, cell: [0, 0] },
       { type: 'building', index: 2 },
-      { type: 'belt', index: 4 },
+      { type: 'belt', index: 4, cell: [0, 0] },
     ]);
   });
 
@@ -95,12 +95,12 @@ describe('同格多对象命中测试', () => {
       pipeFocus: false,
     };
     expect(hitTestCandidates(layout, layers, 0, 0)).toEqual([
-      { type: 'belt', index: 4 },
+      { type: 'belt', index: 4, cell: [0, 0] },
       { type: 'formation', index: 1 },
     ]);
     expect(
       hitTestCandidates(layout, { ...layers, formation: false }, 0, 0),
-    ).toEqual([{ type: 'belt', index: 4 }]);
+    ).toEqual([{ type: 'belt', index: 4, cell: [0, 0] }]);
   });
 
   it('暗管端点随管道图层显隐，不被地面图层单独显示或命中', () => {

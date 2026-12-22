@@ -6,7 +6,7 @@
 
 mod actor;
 mod handle;
-mod session;
+pub(crate) mod session;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;

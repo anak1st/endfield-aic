@@ -6,7 +6,11 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use aic_data::{BuildingId, CATALOG, EnvironmentKind, ItemId, PortKind, RecipeId};
+use aic_data::{
+    BuildingId, CATALOG, EnvironmentKind, ItemId, ItemMatter, PortKind, REBUILDING_SUPPLY_QUOTAS,
+    RecipeId,
+};
+use serde::{Deserialize, Serialize};
 
 use crate::compiler::{CompiledRegion, DeviceBehavior};
 pub use crate::primitives::{
@@ -378,6 +382,16 @@ pub struct SimWorld {
     pub(crate) restore_warnings: Vec<String>,
 }
 
+/// 设备内部可手动存取的缓存池目标。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DeviceBufferPool {
+    /// 输入缓存（对于反应池、协议储存箱、储罐、暗管、重建供应端口亦为主共享缓存）。
+    Input,
+    /// 输出缓存（常规生产设备）。
+    Output,
+}
+
 impl SimWorld {
     /// 根据编译拓扑与运行选项初始化仿真世界（冷启动库存完全来自基地实景配置与选项覆盖）。
     ///
@@ -597,6 +611,234 @@ impl SimWorld {
     /// 将共享总仓内指定物品数量设为 `count`，自动裁剪到容量上限。
     pub fn set_warehouse_count(&mut self, item: ItemId, count: u64) {
         self.warehouse[item.index()] = count.min(self.warehouse_cap);
+    }
+
+    /// 向共享总仓安全追加固态物品数量（超出地区上限部分自动丢弃，非固态直接忽略）。
+    pub fn add_warehouse_clamped(&mut self, item: ItemId, count: u64) {
+        if count == 0 || !CATALOG.item(item).matter.is_solid() {
+            return;
+        }
+        let idx = item.index();
+        self.warehouse[idx] = self.warehouse[idx]
+            .saturating_add(count)
+            .min(self.warehouse_cap);
+    }
+
+    /// 查找指定 `(zone, pos)` 对应的已编译状态设备索引。
+    pub fn find_device_index(&self, zone: &str, pos: [u16; 2]) -> Option<usize> {
+        self.compiled
+            .devices
+            .iter()
+            .position(|dev| self.compiled.bases[dev.base_idx].zone == zone && dev.pos == pos)
+    }
+
+    /// 从地区共享总仓向指定设备的输入/共享缓存手动塞入固态物品，返回实际塞入件数。
+    pub fn deposit_to_device(
+        &mut self,
+        zone: &str,
+        pos: [u16; 2],
+        item: ItemId,
+        count: u32,
+    ) -> Result<u32, String> {
+        if count == 0 {
+            return Err("塞入数量必须大于 0".to_string());
+        }
+        if !CATALOG.item(item).matter.is_solid() {
+            return Err("仅支持从地区共享总仓向设备塞入固态物品".to_string());
+        }
+        let dev_idx = self
+            .find_device_index(zone, pos)
+            .ok_or_else(|| format!("坐标 ({},{}) 处未找到可存取缓存的设备", pos[0], pos[1]))?;
+        let available = self.warehouse[item.index()];
+        if available == 0 {
+            return Err(format!("地区共享总仓中没有「{}」", CATALOG.item(item).name));
+        }
+        let requested = u64::from(count).min(available) as u32;
+        let behavior = self.compiled.devices[dev_idx].behavior.clone();
+        let added = match behavior {
+            DeviceBehavior::Machine {
+                accepted_inputs,
+                slot_cap,
+                input_slots,
+                ..
+            } => {
+                if !accepted_inputs[item.index()] {
+                    return Err(format!(
+                        "该设备当前模式不接收「{}」",
+                        CATALOG.item(item).name
+                    ));
+                }
+                self.devices[dev_idx]
+                    .inputs
+                    .add_clamped(item, requested, slot_cap, input_slots)
+            }
+            DeviceBehavior::Reactor {
+                slot_cap,
+                shared_slots,
+                ..
+            } => self.devices[dev_idx].inputs.add_clamped(
+                item,
+                requested,
+                slot_cap,
+                SlotLimit::Shared(shared_slots),
+            ),
+            DeviceBehavior::ThermalGenerator {
+                accepted_fuels,
+                slot_cap,
+                ..
+            } => {
+                if !accepted_fuels[item.index()] {
+                    return Err(format!("热能池不接收燃料「{}」", CATALOG.item(item).name));
+                }
+                self.devices[dev_idx].inputs.add_clamped(
+                    item,
+                    requested,
+                    slot_cap,
+                    SlotLimit::single(),
+                )
+            }
+            DeviceBehavior::LocalStorage {
+                accepted_matter,
+                slot_count,
+                slot_cap,
+                ..
+            } => {
+                if accepted_matter != ItemMatter::Solid {
+                    return Err("该储罐仅存放流体或气体，不能从共享总仓塞入固态物品".to_string());
+                }
+                self.devices[dev_idx]
+                    .inputs
+                    .add_slotted_clamped(item, requested, slot_cap, slot_count)
+            }
+            DeviceBehavior::RebuildingSupplyPort { item_capacity, .. } => {
+                if !REBUILDING_SUPPLY_QUOTAS.iter().any(|q| q.item == item) {
+                    return Err(format!(
+                        "重建供应端口仅接收重建任务物品，不接收「{}」",
+                        CATALOG.item(item).name
+                    ));
+                }
+                let entry = self.rebuilding_supply.entry(item).or_insert(0);
+                let room = u64::from(item_capacity).saturating_sub(*entry);
+                let moved = u64::from(requested).min(room);
+                *entry += moved;
+                moved as u32
+            }
+            _ => {
+                return Err("该设备不支持手动塞入物料".to_string());
+            }
+        };
+        if added == 0 {
+            return Err("目标设备缓存槽已满".to_string());
+        }
+        self.warehouse[item.index()] -= u64::from(added);
+        Ok(added)
+    }
+
+    /// 从指定设备缓存槽手动取回固态物品到地区共享总仓，返回实际取回件数。
+    pub fn withdraw_from_device(
+        &mut self,
+        zone: &str,
+        pos: [u16; 2],
+        pool: DeviceBufferPool,
+        item: ItemId,
+        count: u32,
+    ) -> Result<u32, String> {
+        if count == 0 {
+            return Err("取出数量必须大于 0".to_string());
+        }
+        if !CATALOG.item(item).matter.is_solid() {
+            return Err("液态或气态物品不能存入共享总仓，请使用清空操作".to_string());
+        }
+        let dev_idx = self
+            .find_device_index(zone, pos)
+            .ok_or_else(|| format!("坐标 ({},{}) 处未找到可存取缓存的设备", pos[0], pos[1]))?;
+        let warehouse_room = self
+            .warehouse_cap
+            .saturating_sub(self.warehouse[item.index()]);
+        if warehouse_room == 0 {
+            return Err(format!(
+                "地区共享总仓中「{}」已达上限，无法继续取回",
+                CATALOG.item(item).name
+            ));
+        }
+
+        let moved = if matches!(
+            self.compiled.devices[dev_idx].behavior,
+            DeviceBehavior::RebuildingSupplyPort { .. }
+        ) {
+            if pool != DeviceBufferPool::Input {
+                return Err("重建供应端口没有独立的输出缓存".to_string());
+            }
+            let current = self.rebuilding_supply.get(&item).copied().unwrap_or(0);
+            if current == 0 {
+                return Err(format!("重建供应缓存中没有「{}」", CATALOG.item(item).name));
+            }
+            let take = u64::from(count).min(current).min(warehouse_room);
+            let next = current - take;
+            if next == 0 {
+                self.rebuilding_supply.remove(&item);
+            } else {
+                self.rebuilding_supply.insert(item, next);
+            }
+            take as u32
+        } else {
+            let buffer = match pool {
+                DeviceBufferPool::Input => &mut self.devices[dev_idx].inputs,
+                DeviceBufferPool::Output => &mut self.devices[dev_idx].outputs,
+            };
+            let current = buffer.count(item);
+            if current == 0 {
+                return Err(format!("目标缓存槽中没有「{}」", CATALOG.item(item).name));
+            }
+            let take = u64::from(count.min(current)).min(warehouse_room) as u32;
+            buffer.remove(item, take);
+            take
+        };
+
+        self.warehouse[item.index()] += u64::from(moved);
+        Ok(moved)
+    }
+
+    /// 清空指定设备缓存槽中的单个物品（固态物品按上限退回地区共享总仓，液/气态直接清空）。
+    pub fn clear_device_slot(
+        &mut self,
+        zone: &str,
+        pos: [u16; 2],
+        pool: DeviceBufferPool,
+        item: ItemId,
+    ) -> Result<u32, String> {
+        let dev_idx = self
+            .find_device_index(zone, pos)
+            .ok_or_else(|| format!("坐标 ({},{}) 处未找到可存取缓存的设备", pos[0], pos[1]))?;
+        let removed = if matches!(
+            self.compiled.devices[dev_idx].behavior,
+            DeviceBehavior::RebuildingSupplyPort { .. }
+        ) {
+            if pool != DeviceBufferPool::Input {
+                return Err("重建供应端口没有独立的输出缓存".to_string());
+            }
+            let current = self.rebuilding_supply.remove(&item).unwrap_or(0);
+            if current == 0 {
+                return Err(format!("重建供应缓存中没有「{}」", CATALOG.item(item).name));
+            }
+            current.min(u64::from(u32::MAX)) as u32
+        } else {
+            let buffer = match pool {
+                DeviceBufferPool::Input => &mut self.devices[dev_idx].inputs,
+                DeviceBufferPool::Output => &mut self.devices[dev_idx].outputs,
+            };
+            let current = buffer.count(item);
+            if current == 0 {
+                return Err(format!("目标缓存槽中没有「{}」", CATALOG.item(item).name));
+            }
+            buffer.remove(item, current);
+            current
+        };
+
+        if CATALOG.item(item).matter.is_solid() {
+            self.add_warehouse_clamped(item, u64::from(removed));
+        }
+        Ok(removed)
     }
 
     /// 只读访问全局扁平物流格槽数组。

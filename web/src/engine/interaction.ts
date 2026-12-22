@@ -41,11 +41,13 @@ export function hitTestCell(
 
   if (layers.pipeFocus && layers.pipe) {
     if (pipeFit !== -1) return { type: 'building', index: pipeFit };
-    if (pipeSeg !== -1) return { type: 'pipe', index: pipeSeg };
+    if (pipeSeg !== -1) return { type: 'pipe', index: pipeSeg, cell: [gx, gy] };
     if (groundB !== -1 && groundBuildingVisible(layout, layers, groundB)) {
       return { type: 'building', index: groundB };
     }
-    if (layers.ground && beltSeg !== -1) return { type: 'belt', index: beltSeg };
+    if (layers.ground && beltSeg !== -1) {
+      return { type: 'belt', index: beltSeg, cell: [gx, gy] };
+    }
     const formation =
       includeFormation && layers.formation ? layout.formationAt[flat] : -1;
     if (formation !== -1) return { type: 'formation', index: formation };
@@ -59,10 +61,10 @@ export function hitTestCell(
     return { type: 'building', index: groundB };
   }
   if (layers.pipe && pipeSeg !== -1) {
-    return { type: 'pipe', index: pipeSeg };
+    return { type: 'pipe', index: pipeSeg, cell: [gx, gy] };
   }
   if (layers.ground && beltSeg !== -1) {
-    return { type: 'belt', index: beltSeg };
+    return { type: 'belt', index: beltSeg, cell: [gx, gy] };
   }
   if (includeFormation && layers.formation) {
     const formation = layout.formationAt[flat];
@@ -97,7 +99,7 @@ export function hitTestCandidates(
     const pipeFit = layout.pipeFittingAt[flat];
     if (pipeFit !== -1) add({ type: 'building', index: pipeFit });
     const pipeSeg = layout.pipeSegmentAt[flat];
-    if (pipeSeg !== -1) add({ type: 'pipe', index: pipeSeg });
+    if (pipeSeg !== -1) add({ type: 'pipe', index: pipeSeg, cell: [gx, gy] });
   }
   const groundB = layout.groundBuildingAt[flat];
   if (groundB !== -1 && groundBuildingVisible(layout, layers, groundB)) {
@@ -105,7 +107,7 @@ export function hitTestCandidates(
   }
   if (layers.ground) {
     const beltSeg = layout.groundBeltAt[flat];
-    if (beltSeg !== -1) add({ type: 'belt', index: beltSeg });
+    if (beltSeg !== -1) add({ type: 'belt', index: beltSeg, cell: [gx, gy] });
   }
   if (includeFormation && layers.formation) {
     const formation = layout.formationAt[flat];

@@ -5,8 +5,9 @@ pub mod protocol;
 pub(crate) mod telemetry;
 
 pub use protocol::{
-    CellItemFrame, ChannelHaltReason, ChannelProgressFrame, ClientMessage, DepartedItemFrame,
-    DeviceEnvironmentFrame, DeviceRunStatus, DeviceRuntimeDetail, DeviceRuntimeState,
-    DeviceStatusFrame, FormationFrame, FormationStateFrame, LogisticsChannelRuntimeDetail,
-    ServerMessage, SessionLayout, SessionRegionLayout, SimFrame, SlotItemFrame, ViewSubscription,
+    BaseLayoutUpdate, CellItemFrame, ChannelHaltReason, ChannelProgressFrame, ClientMessage,
+    DepartedItemFrame, DeviceEnvironmentFrame, DeviceRunStatus, DeviceRuntimeDetail,
+    DeviceRuntimeState, DeviceStatusFrame, FormationFrame, FormationStateFrame,
+    LogisticsChannelRuntimeDetail, ServerMessage, SessionLayout, SessionRegionLayout, SimFrame,
+    SlotItemFrame, ViewSubscription,
 };

@@ -124,7 +124,7 @@ fn validate_checks_switches_overlaps_overhead_pipes_and_power_coverage() {
         "带支架的管道分流器占高度 1~3，应与地面传送带冲突"
     );
 
-    // 4. 存在供电桩时，超出供电范围的耗电生产机应报错，而协议储存箱在供电范围外合法（仅停用无线上传）。
+    // 4. 存在供电桩时，超出供电范围的耗电生产机应报供电告警（允许局内先建后补电），而协议储存箱在供电范围外无告警。
     let report_unpowered = validate_factory(
         base,
         &BaseFactory {
@@ -136,7 +136,20 @@ fn validate_checks_switches_overlaps_overhead_pipes_and_power_coverage() {
         },
     )
     .unwrap();
-    assert!(!report_unpowered.is_valid(), "供电范围外的耗电生产机应报错");
+    assert!(
+        report_unpowered.is_valid(),
+        "未覆盖供电的耗电设备不应阻断建造与编译：{:?}",
+        report_unpowered.errors()
+    );
+    assert!(
+        report_unpowered
+            .issues
+            .iter()
+            .any(|i| i.code == aic_sim::IssueCode::Power
+                && i.severity == aic_sim::IssueSeverity::Warning),
+        "供电范围外的耗电生产机应报供电告警"
+    );
+    assert_eq!(report_unpowered.power_demand, 0);
 
     let report_stash_unpowered = validate_factory(
         base,
@@ -153,6 +166,13 @@ fn validate_checks_switches_overlaps_overhead_pipes_and_power_coverage() {
         report_stash_unpowered.is_valid(),
         "协议储存箱位于供电范围外应合法：{:?}",
         report_stash_unpowered.errors()
+    );
+    assert!(
+        !report_stash_unpowered
+            .issues
+            .iter()
+            .any(|i| i.code == aic_sim::IssueCode::Power),
+        "协议储存箱位于供电范围外不应报供电告警"
     );
     assert_eq!(report_stash_unpowered.power_demand, 0);
 }

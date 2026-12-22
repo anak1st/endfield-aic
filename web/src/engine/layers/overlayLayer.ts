@@ -141,11 +141,29 @@ export function buildOverlayLayer(
       const seg = layout.belts[selection.index];
       if (seg) {
         drawPathHighlight(g, seg, 'belt', 'selected', CANVAS_PALETTE.signalYellow);
+        if (selection.cell) {
+          drawTacticalSelectionBox(
+            g,
+            selection.cell[0] * CELL_SIZE,
+            selection.cell[1] * CELL_SIZE,
+            CELL_SIZE,
+            CELL_SIZE,
+          );
+        }
       }
     } else if (selection.type === 'pipe') {
       const seg = layout.pipes[selection.index];
       if (seg) {
         drawPathHighlight(g, seg, 'pipe', 'selected', CANVAS_PALETTE.signalYellow);
+        if (selection.cell) {
+          drawTacticalSelectionBox(
+            g,
+            selection.cell[0] * CELL_SIZE,
+            selection.cell[1] * CELL_SIZE,
+            CELL_SIZE,
+            CELL_SIZE,
+          );
+        }
       }
     } else if (selection.type === 'formation') {
       const formation = layout.formations[selection.index];

@@ -5,6 +5,7 @@ use std::sync::Arc;
 use aic_data::{ItemId, RegionId};
 use tokio::sync::{mpsc, oneshot};
 
+use crate::editor::{EditOperation, EditOutcome};
 use crate::history::RegionHistory;
 use crate::library::BlueprintCache;
 use crate::production::ProductionReport;
@@ -77,6 +78,11 @@ pub(crate) enum Command {
         set: Option<u64>,
         delta: Option<i64>,
         reply: Reply<u64>,
+    },
+    /// 执行一条实时编辑操作（建造、移动、旋转、删除、配置、路径或手动塞取料）。
+    ApplyEdit {
+        op: EditOperation,
+        reply: Reply<EditOutcome>,
     },
     /// 读取某地区历史。
     RegionHistory {
@@ -280,6 +286,12 @@ impl GameRuntime {
             reply,
         })
         .await
+    }
+
+    /// 执行一条局内实时编辑操作。
+    pub async fn apply_edit(&self, op: EditOperation) -> Result<EditOutcome, GameRuntimeError> {
+        self.dispatch(|reply| Command::ApplyEdit { op, reply })
+            .await
     }
 
     /// 读取某地区当前内存中的生产历史。

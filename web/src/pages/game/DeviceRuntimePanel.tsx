@@ -3,7 +3,7 @@
  */
 
 import { Boxes, CircleSlash, TriangleAlert } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ITEM_MAP, RECIPE_INDEX } from '@/domain/catalog/data';
 import type {
   ResolvedBaseLayout,
@@ -16,11 +16,14 @@ import type {
 } from '@/domain/model/game';
 import { recipesForBuilding } from '@/domain/production/recipes';
 import {
+  buildConfigPatchForChange,
   buildDeviceConfigFields,
   canDisableDevice,
+  conduitFlowOfRole,
   getBufferSlotCounts,
   hasChannelRole,
   logisticsChannelLabel,
+  parseCoordValue,
   usesSharedBuffer,
 } from '@/domain/view/deviceRuntime';
 import { logisticsChannelItemDisplay } from '@/domain/view/logisticsDisplay';
@@ -36,7 +39,7 @@ import {
   EnvironmentStatusRow,
   RecipeIoRow,
 } from './ChannelProgressRow';
-import { DeviceConfigSection, ReadonlySwitch } from './DeviceConfigSection';
+import { ControlSwitch, DeviceConfigSection } from './DeviceConfigSection';
 import { EmptySlot, ItemSlot } from './ItemSlot';
 import { RebuildingCountdownSection } from './RebuildingCountdownSection';
 
@@ -101,10 +104,17 @@ function LogisticsRuntimeView({
   building,
   layout,
   detail,
+  editing,
+  onConfigChange,
 }: {
   building: ResolvedBuilding;
   layout: ResolvedBaseLayout;
   detail: LogisticsRuntimeDetail;
+  editing: boolean;
+  onConfigChange: (
+    key: string,
+    value: string | boolean | number | undefined,
+  ) => Promise<boolean>;
 }) {
   const configFields = useMemo(
     () => buildDeviceConfigFields(building, layout, ITEM_MAP),
@@ -117,7 +127,11 @@ function LogisticsRuntimeView({
   return (
     <ScrollArea className="min-h-0 flex-1">
       <div className="space-y-4 p-3">
-        <DeviceConfigSection fields={configFields} />
+        <DeviceConfigSection
+          fields={configFields}
+          disabled={editing}
+          onChange={onConfigChange}
+        />
 
         <Section title="LOGISTICS // 物流通道">
           <div className="space-y-2">
@@ -173,6 +187,11 @@ export function DeviceRuntimePanel({
 }: DeviceRuntimePanelProps) {
   const inspection = useGameStore((s) => s.inspection);
   const setInspect = useGameStore((s) => s.setInspect);
+  const updateBuildingConfig = useGameStore((s) => s.updateBuildingConfig);
+  const setConduitLink = useGameStore((s) => s.setConduitLink);
+  const removeConduitLink = useGameStore((s) => s.removeConduitLink);
+  const [editing, setEditing] = useState(false);
+
   const configFields = useMemo(
     () => buildDeviceConfigFields(building, layout, ITEM_MAP),
     [building, layout],
@@ -181,6 +200,54 @@ export function DeviceRuntimePanel({
   const sameTarget = (pos: readonly [number, number]) =>
     pos[0] === target[0] && pos[1] === target[1];
   const retry = () => setInspect(target);
+
+  const handleConfigChange = async (
+    key: string,
+    value: string | boolean | number | undefined,
+  ): Promise<boolean> => {
+    if (editing) return false;
+    setEditing(true);
+    try {
+      if (key === 'conduit_link') {
+        const flow = conduitFlowOfRole(building.def.role);
+        if (!flow) return false;
+        const raw = typeof value === 'string' ? value : '';
+        if (!raw) {
+          return await removeConduitLink(target);
+        }
+        const peer = parseCoordValue(raw);
+        if (!peer) return false;
+        return await setConduitLink(
+          flow === 'inlet'
+            ? { inletPos: target, outletPos: peer }
+            : { inletPos: peer, outletPos: target },
+        );
+      }
+      const patch = buildConfigPatchForChange(building, key, value);
+      if (!patch) return false;
+      return await updateBuildingConfig({
+        pos: target,
+        kind: building.def.id,
+        patch,
+      });
+    } finally {
+      setEditing(false);
+    }
+  };
+
+  const handleToggleEnabled = async (nextEnabled: boolean) => {
+    if (editing) return;
+    setEditing(true);
+    try {
+      await updateBuildingConfig({
+        pos: target,
+        kind: building.def.id,
+        patch: { disabled: !nextEnabled },
+      });
+    } finally {
+      setEditing(false);
+    }
+  };
 
   if (inspection.status === 'error' && sameTarget(inspection.pos)) {
     return (
@@ -216,6 +283,8 @@ export function DeviceRuntimePanel({
           building={building}
           layout={layout}
           detail={inspection.detail}
+          editing={editing}
+          onConfigChange={handleConfigChange}
         />
       );
     }
@@ -277,14 +346,22 @@ export function DeviceRuntimePanel({
             <span className="text-xs font-medium text-foreground">
               设备启用
             </span>
-            <ReadonlySwitch
-              checked={detail.status !== 'disabled'}
-              label="设备启用（当前仅显示）"
+            <ControlSwitch
+              checked={!building.disabled}
+              label="设备启用"
+              disabled={editing}
+              onCheckedChange={(next) => {
+                void handleToggleEnabled(next);
+              }}
             />
           </section>
         )}
 
-        <DeviceConfigSection fields={configFields} />
+        <DeviceConfigSection
+          fields={configFields}
+          disabled={editing}
+          onChange={handleConfigChange}
+        />
 
         {channelRole &&
           (building.def.role === 'rebuilding_supply' ? (

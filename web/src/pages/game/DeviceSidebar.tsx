@@ -6,8 +6,8 @@
  * 建筑提供「运行 / 设备」页签，路径提供「运行 / 路径」页签。
  */
 
-import { GitBranch, Route, X } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { GitBranch, RotateCw, Route, Scissors, Trash2, X } from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
 import {
   BELT_CAPACITY_PER_MIN,
   BUILDING_MAP,
@@ -17,12 +17,14 @@ import {
 } from '@/domain/catalog/data';
 import { formationBuildingId, formationBuildingTitle } from '@/domain/production/formations';
 import type { ResolvedBaseLayout } from '@/domain/layout/geometry';
+import { isProtocolCoreRole } from '@/domain/view/deviceRuntime';
 import { CATEGORY_STYLES, modeZh } from '@/domain/view/palette';
 import type { StaticTopology } from '@/domain/layout/topology';
 import type { SelectionRef } from '@/domain/model/viewport';
 import { BuildingDetail } from '@/features/inspector/BuildingDetail';
 import { PathDetail } from '@/features/inspector/PathDetail';
 import { openEntity } from '@/store/entityNavStore';
+import { useGameStore } from '@/store/gameStore';
 import { Badge } from '@/ui/Badge';
 import { BuildingIcon } from '@/ui/BuildingIcon';
 import { Button } from '@/ui/Button';
@@ -118,6 +120,13 @@ export function DeviceSidebar({
   onSelect,
 }: DeviceSidebarProps) {
   const [tab, setTab] = useState<SidebarTab>('run');
+  const [actionBusy, setActionBusy] = useState(false);
+  const tabPrefix = useId();
+  const moveBuilding = useGameStore((s) => s.moveBuilding);
+  const deleteBuilding = useGameStore((s) => s.deleteBuilding);
+  const deletePathCell = useGameStore((s) => s.deletePathCell);
+  const deletePathSegment = useGameStore((s) => s.deletePathSegment);
+
   const identity = resolveIdentity(selection, layout);
   if (!identity) return null;
   const { title, id, icon } = identity;
@@ -138,6 +147,31 @@ export function DeviceSidebar({
       : selection.type === 'belt'
         ? topology.beltLinks.get(selection.index)
         : undefined;
+
+  const isCore = building ? isProtocolCoreRole(building.def.role) : false;
+  const pathCell: [number, number] | null =
+    isPath && segment
+      ? (selection.cell ??
+        (segment.cells[0] ? [segment.cells[0].x, segment.cells[0].y] : null))
+      : null;
+
+  const runAction = async (fn: () => Promise<boolean>, closeOnSuccess: boolean) => {
+    if (actionBusy) return;
+    setActionBusy(true);
+    try {
+      const ok = await fn();
+      if (ok && closeOnSuccess) {
+        onClose();
+      }
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const runTabId = `${tabPrefix}-tab-run`;
+  const detailTabId = `${tabPrefix}-tab-detail`;
+  const runPanelId = `${tabPrefix}-panel-run`;
+  const detailPanelId = `${tabPrefix}-panel-detail`;
 
   return (
     <div
@@ -180,15 +214,118 @@ export function DeviceSidebar({
                 <X className="h-3.5 w-3.5" />
               </Button>
             </div>
+            {/* 建筑与路径操作条：建筑支持旋转与删除（协议核心禁删）；路径支持删单格与删整段 */}
+            {building && (
+              <div className="flex items-center gap-1.5 pb-3">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={actionBusy}
+                  title="顺时针旋转 90° (R)"
+                  onClick={() => {
+                    void runAction(
+                      () =>
+                        moveBuilding({
+                          pos: [building.x, building.y],
+                          kind: building.def.id,
+                          newPos: [building.x, building.y],
+                          newRot: (building.rot + 90) % 360,
+                        }),
+                      false,
+                    );
+                  }}
+                  className="flex-1"
+                >
+                  <RotateCw className="h-3.5 w-3.5" />
+                  <span>旋转</span>
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={actionBusy || isCore}
+                  title={
+                    isCore
+                      ? '协议核心不可删除，每座基地必须保留一台'
+                      : '删除建筑 (Delete)'
+                  }
+                  onClick={() => {
+                    void runAction(
+                      () =>
+                        deleteBuilding({
+                          pos: [building.x, building.y],
+                          kind: building.def.id,
+                        }),
+                      true,
+                    );
+                  }}
+                  className={
+                    isCore
+                      ? 'flex-1'
+                      : 'flex-1 border-destructive/35 text-destructive hover:border-destructive/60 hover:bg-destructive/10 hover:text-destructive'
+                  }
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>删除</span>
+                </Button>
+              </div>
+            )}
+
+            {isPath && segment && pathCell && (
+              <div className="flex items-center gap-1.5 pb-3">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={actionBusy}
+                  title={`仅删除坐标 (${pathCell[0]},${pathCell[1]}) 的单格路径 (Delete)`}
+                  onClick={() => {
+                    void runAction(
+                      () =>
+                        deletePathCell({
+                          channel: selection.type === 'pipe' ? 'pipe' : 'belt',
+                          cell: pathCell,
+                        }),
+                      true,
+                    );
+                  }}
+                  className="flex-1"
+                >
+                  <Scissors className="h-3.5 w-3.5" />
+                  <span>删除此格</span>
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={actionBusy}
+                  title={`删除当前整条连续路径（共 ${segment.cells.length} 格，不跨越节点）`}
+                  onClick={() => {
+                    void runAction(
+                      () =>
+                        deletePathSegment({
+                          channel: selection.type === 'pipe' ? 'pipe' : 'belt',
+                          cell: pathCell,
+                        }),
+                      true,
+                    );
+                  }}
+                  className="flex-1 border-destructive/35 text-destructive hover:border-destructive/60 hover:bg-destructive/10 hover:text-destructive"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>删除整段 ({segment.cells.length})</span>
+                </Button>
+              </div>
+            )}
+
             <div
               role="tablist"
               aria-label={isPath ? '路径信息页签' : '设备信息页签'}
               className="flex items-center gap-5 text-xs"
             >
               <button
+                id={runTabId}
                 type="button"
                 role="tab"
                 aria-selected={tab === 'run'}
+                aria-controls={runPanelId}
                 className={`border-b-2 pb-2 transition-colors cursor-pointer ${
                   tab === 'run'
                     ? 'border-foreground font-semibold text-foreground'
@@ -199,9 +336,11 @@ export function DeviceSidebar({
                 运行
               </button>
               <button
+                id={detailTabId}
                 type="button"
                 role="tab"
                 aria-selected={tab === 'detail'}
+                aria-controls={detailPanelId}
                 className={`border-b-2 pb-2 transition-colors cursor-pointer ${
                   tab === 'detail'
                     ? 'border-foreground font-semibold text-foreground'
@@ -214,7 +353,12 @@ export function DeviceSidebar({
             </div>
           </div>
 
-          <div className="flex min-h-0 flex-1 flex-col">
+          <div
+            id={tab === 'run' ? runPanelId : detailPanelId}
+            role="tabpanel"
+            aria-labelledby={tab === 'run' ? runTabId : detailTabId}
+            className="flex min-h-0 flex-1 flex-col"
+          >
             {tab === 'run' ? (
               building ? (
                 <DeviceRuntimePanel building={building} layout={layout} />

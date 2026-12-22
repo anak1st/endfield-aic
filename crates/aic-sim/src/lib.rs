@@ -33,7 +33,7 @@ pub use save::{
     atomic_write_string,
 };
 pub use world::{
-    DEFAULT_STOCHASTIC_SEED, DeviceMetrics, FullWarehousePolicy, PowerMode,
+    DEFAULT_STOCHASTIC_SEED, DeviceBufferPool, DeviceMetrics, FullWarehousePolicy, PowerMode,
     REACTOR_MAX_RECENT_RECIPES, RECENT_RECIPE_TTL_TICKS, RecentRecipe, SimOptions, SimWorld,
     TICKS_PER_SEC,
 };

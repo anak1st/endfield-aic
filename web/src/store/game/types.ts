@@ -12,9 +12,13 @@ import {
   type StaticTopology,
   buildStaticTopology,
 } from '@/domain/layout/topology';
+import type { Direction, PortKind } from '@/domain/model/catalog';
 import type { ValidationReport } from '@/domain/model/factory';
 import type {
+  BuildingConfigPatch,
   CreateSaveRequest,
+  DeviceBufferPool,
+  DeviceItemTransferOp,
   DeviceRuntimeDetail,
   GameSaveDetail,
   GameSaveSummary,
@@ -82,6 +86,50 @@ export interface GameSessionSlice {
     payload: { set?: number; delta?: number; region?: string },
   ) => Promise<void>;
   setFavoriteItem: (item: string, favorite: boolean) => Promise<void>;
+  placeBuilding: (params: {
+    kind: string;
+    pos: [number, number];
+    rot: number;
+  }) => Promise<boolean>;
+  moveBuilding: (params: {
+    pos: [number, number];
+    kind?: string;
+    newPos: [number, number];
+    newRot: number;
+  }) => Promise<boolean>;
+  deleteBuilding: (params: {
+    pos: [number, number];
+    kind?: string;
+  }) => Promise<boolean>;
+  updateBuildingConfig: (params: {
+    pos: [number, number];
+    kind?: string;
+    patch: BuildingConfigPatch;
+  }) => Promise<boolean>;
+  transferDeviceItem: (params: {
+    pos: [number, number];
+    pool: DeviceBufferPool;
+    op: DeviceItemTransferOp;
+  }) => Promise<boolean>;
+  placePath: (params: {
+    channel: PortKind;
+    dirIn: Direction;
+    dirOut: Direction;
+    pts: [number, number][];
+  }) => Promise<boolean>;
+  deletePathCell: (params: {
+    channel: PortKind;
+    cell: [number, number];
+  }) => Promise<boolean>;
+  deletePathSegment: (params: {
+    channel: PortKind;
+    cell: [number, number];
+  }) => Promise<boolean>;
+  setConduitLink: (params: {
+    inletPos: [number, number];
+    outletPos: [number, number];
+  }) => Promise<boolean>;
+  removeConduitLink: (pos: [number, number]) => Promise<boolean>;
   applyServerMessage: (msg: ServerMessage) => void;
 }
 

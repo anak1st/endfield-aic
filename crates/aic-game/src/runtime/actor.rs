@@ -9,6 +9,7 @@ use aic_sim::RegionSave;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::Instant;
 
+use crate::editor::{EditOperation, EditOutcome, apply_edit};
 use crate::history::RegionHistory;
 use crate::library::BlueprintCache;
 use crate::production::{ProductionReport, build_production_report};
@@ -209,6 +210,16 @@ impl GameActor {
                 reply,
             } => {
                 let _ = reply.send(self.adjust_warehouse_inner(region, item, set, delta));
+            }
+            Command::ApplyEdit { op, reply } => {
+                let result = self.apply_edit_inner(op);
+                if let Ok(outcome) = &result {
+                    if let Some(update) = outcome.layout_update.clone() {
+                        self.send_message(ServerMessage::LayoutUpdated(Box::new(update)));
+                    }
+                    self.send_frame();
+                }
+                let _ = reply.send(result);
             }
             Command::RegionHistory { region, reply } => {
                 let history = self
@@ -578,6 +589,32 @@ impl GameActor {
         Ok(active.layout_rev)
     }
 
+    /// 在活跃会话上执行实时编辑，并同步修正当前检视坐标。
+    fn apply_edit_inner(&mut self, op: EditOperation) -> Result<EditOutcome, GameRuntimeError> {
+        let active = self
+            .active
+            .as_mut()
+            .ok_or_else(|| GameRuntimeError::InvalidInput("当前未加载游戏存档".to_string()))?;
+        let outcome = apply_edit(active, op)?;
+        if let Some(view) = self.view.as_mut()
+            && let Some(update) = &outcome.layout_update
+            && view.region == update.region
+            && view.zone == update.zone
+        {
+            if let Some((from, to)) = outcome.inspect_moved
+                && view.inspect == Some(from)
+            {
+                view.inspect = Some(to);
+            }
+            if let Some(removed) = outcome.inspect_removed
+                && view.inspect == Some(removed)
+            {
+                view.inspect = None;
+            }
+        }
+        Ok(outcome)
+    }
+
     /// 应用共享总仓调节。
     fn adjust_warehouse_inner(
         &mut self,
@@ -812,6 +849,178 @@ impl GameActor {
                     Err(err) => self.send_ack(req_id, Err(err.to_string())),
                 }
             }
+            ClientMessage::PlaceBuilding {
+                req_id,
+                region,
+                zone,
+                kind,
+                pos,
+                rot,
+            } => self.handle_ws_edit(
+                req_id,
+                EditOperation::PlaceBuilding {
+                    region,
+                    zone,
+                    kind,
+                    pos,
+                    rot,
+                },
+            ),
+            ClientMessage::MoveBuilding {
+                req_id,
+                region,
+                zone,
+                pos,
+                kind,
+                new_pos,
+                new_rot,
+            } => self.handle_ws_edit(
+                req_id,
+                EditOperation::MoveBuilding {
+                    region,
+                    zone,
+                    pos,
+                    kind,
+                    new_pos,
+                    new_rot,
+                },
+            ),
+            ClientMessage::DeleteBuilding {
+                req_id,
+                region,
+                zone,
+                pos,
+                kind,
+            } => self.handle_ws_edit(
+                req_id,
+                EditOperation::DeleteBuilding {
+                    region,
+                    zone,
+                    pos,
+                    kind,
+                },
+            ),
+            ClientMessage::UpdateBuildingConfig {
+                req_id,
+                region,
+                zone,
+                pos,
+                kind,
+                patch,
+            } => self.handle_ws_edit(
+                req_id,
+                EditOperation::UpdateBuildingConfig {
+                    region,
+                    zone,
+                    pos,
+                    kind,
+                    patch,
+                },
+            ),
+            ClientMessage::TransferDeviceItem {
+                req_id,
+                region,
+                zone,
+                pos,
+                pool,
+                op,
+            } => self.handle_ws_edit(
+                req_id,
+                EditOperation::TransferDeviceItem {
+                    region,
+                    zone,
+                    pos,
+                    pool,
+                    op,
+                },
+            ),
+            ClientMessage::PlacePath {
+                req_id,
+                region,
+                zone,
+                channel,
+                dir_in,
+                dir_out,
+                pts,
+            } => self.handle_ws_edit(
+                req_id,
+                EditOperation::PlacePath {
+                    region,
+                    zone,
+                    channel,
+                    dir_in,
+                    dir_out,
+                    pts,
+                },
+            ),
+            ClientMessage::DeletePathCell {
+                req_id,
+                region,
+                zone,
+                channel,
+                cell,
+            } => self.handle_ws_edit(
+                req_id,
+                EditOperation::DeletePathCell {
+                    region,
+                    zone,
+                    channel,
+                    cell,
+                },
+            ),
+            ClientMessage::DeletePathSegment {
+                req_id,
+                region,
+                zone,
+                channel,
+                cell,
+            } => self.handle_ws_edit(
+                req_id,
+                EditOperation::DeletePathSegment {
+                    region,
+                    zone,
+                    channel,
+                    cell,
+                },
+            ),
+            ClientMessage::SetConduitLink {
+                req_id,
+                region,
+                zone,
+                inlet_pos,
+                outlet_pos,
+            } => self.handle_ws_edit(
+                req_id,
+                EditOperation::SetConduitLink {
+                    region,
+                    zone,
+                    inlet_pos,
+                    outlet_pos,
+                },
+            ),
+            ClientMessage::RemoveConduitLink {
+                req_id,
+                region,
+                zone,
+                pos,
+            } => self.handle_ws_edit(
+                req_id,
+                EditOperation::RemoveConduitLink { region, zone, pos },
+            ),
+        }
+    }
+
+    /// 统一处理来自 WebSocket 的编辑命令：回执 → 可选增量布局推送 → 即时动态帧。
+    fn handle_ws_edit(&mut self, req_id: Option<String>, op: EditOperation) {
+        match self.apply_edit_inner(op) {
+            Ok(outcome) => {
+                self.send_ack(req_id, Ok(outcome.layout_rev));
+                if let Some(update) = outcome.layout_update {
+                    self.send_message(ServerMessage::LayoutUpdated(Box::new(update)));
+                }
+                self.send_frame();
+            }
+            Err(err) => self.send_ack(req_id, Err(err.to_string())),
         }
     }
 

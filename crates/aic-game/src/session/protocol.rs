@@ -2,10 +2,14 @@
 
 use std::collections::BTreeMap;
 
-use aic_data::{BuildingId, EnvironmentKind, FormationKind, ItemId, PortKind, RecipeId, RegionId};
+use aic_data::{
+    BuildingId, Direction, EnvironmentKind, FormationKind, ItemId, PortKind, RecipeId, RegionId,
+};
 use aic_sim::compiler::LogisticsNodeKind;
-use aic_sim::{BaseFactory, ValidationReport};
+use aic_sim::{BaseFactory, DeviceBufferPool, ValidationReport};
 use serde::{Deserialize, Serialize};
+
+use crate::editor::{BuildingConfigPatch, DeviceItemTransferOp};
 
 /// 当前单人客户端的观看视角订阅（地区、基地及可选检视设备坐标）。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -301,14 +305,33 @@ pub struct SessionLayout {
     pub favorite_items: Vec<ItemId>,
 }
 
+/// 单座基地静态布局增量更新消息（局内编辑生效后下发，不重置视角或相机）。
+#[derive(Debug, Clone, Serialize)]
+pub struct BaseLayoutUpdate {
+    /// 当前会话实例标识。
+    pub session_id: String,
+    /// 最新静态布局版本号。
+    pub layout_rev: u64,
+    /// 发生变动的地区标识。
+    pub region: RegionId,
+    /// 发生变动的基地 `zone`。
+    pub zone: String,
+    /// 该基地最新静态实体布局。
+    pub factory: BaseFactory,
+    /// 该基地最新静态校验报告。
+    pub validation: ValidationReport,
+}
+
 /// 服务端经 WebSocket 下行发送给客户端的有序消息。
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ServerMessage {
     /// 当前无活跃游戏会话（初始空闲态或本局已关闭）。
     Idle,
-    /// 整局静态布局骨架（连上、读档或布局变更时推送，紧随其后会推当前视角首帧）。
+    /// 整局静态布局骨架（连上、读档时推送，紧随其后会推当前视角首帧）。
     Layout(Box<SessionLayout>),
+    /// 局内实时编辑后下发的单基地增量布局与校验更新。
+    LayoutUpdated(Box<BaseLayoutUpdate>),
     /// 按当前视角订阅投影的 2Hz 实时动态帧。
     Frame(Box<SimFrame>),
     /// 局内实时命令的执行回执（与客户端上行 `req_id` 一一对应）。
@@ -408,6 +431,107 @@ pub enum ClientMessage {
         item: ItemId,
         /// `true` 表示收藏，`false` 表示取消收藏。
         favorite: bool,
+    },
+    /// 摆放建筑或 1×1 物流功能件（同通道路径格上放 1×1 功能件时自动打断替换）。
+    PlaceBuilding {
+        #[serde(default)]
+        req_id: Option<String>,
+        region: RegionId,
+        zone: String,
+        kind: BuildingId,
+        pos: [u16; 2],
+        #[serde(default)]
+        rot: u16,
+    },
+    /// 移动并/或原地旋转已有建筑（含协议核心/次级核心）。
+    MoveBuilding {
+        #[serde(default)]
+        req_id: Option<String>,
+        region: RegionId,
+        zone: String,
+        pos: [u16; 2],
+        #[serde(default)]
+        kind: Option<BuildingId>,
+        new_pos: [u16; 2],
+        new_rot: u16,
+    },
+    /// 删除指定坐标处的建筑（拒绝协议核心/次级核心）。
+    DeleteBuilding {
+        #[serde(default)]
+        req_id: Option<String>,
+        region: RegionId,
+        zone: String,
+        pos: [u16; 2],
+        #[serde(default)]
+        kind: Option<BuildingId>,
+    },
+    /// 修改建筑配置参数（启停、模式、选品、限速定量、外供排污、阵列极性等）。
+    UpdateBuildingConfig {
+        #[serde(default)]
+        req_id: Option<String>,
+        region: RegionId,
+        zone: String,
+        pos: [u16; 2],
+        #[serde(default)]
+        kind: Option<BuildingId>,
+        patch: BuildingConfigPatch,
+    },
+    /// 在地区共享总仓与设备缓存槽之间手动塞料、取料或清空槽位。
+    TransferDeviceItem {
+        #[serde(default)]
+        req_id: Option<String>,
+        region: RegionId,
+        zone: String,
+        pos: [u16; 2],
+        pool: DeviceBufferPool,
+        #[serde(flatten)]
+        op: DeviceItemTransferOp,
+    },
+    /// 铺设一段正交传送带或高架管道路径。
+    PlacePath {
+        #[serde(default)]
+        req_id: Option<String>,
+        region: RegionId,
+        zone: String,
+        channel: PortKind,
+        dir_in: Direction,
+        dir_out: Direction,
+        pts: Vec<[u16; 2]>,
+    },
+    /// 删除包含指定格的路径单格（自动拆分左右残余段）。
+    DeletePathCell {
+        #[serde(default)]
+        req_id: Option<String>,
+        region: RegionId,
+        zone: String,
+        channel: PortKind,
+        cell: [u16; 2],
+    },
+    /// 删除包含指定格的整条连续路径段（不跨节点）。
+    DeletePathSegment {
+        #[serde(default)]
+        req_id: Option<String>,
+        region: RegionId,
+        zone: String,
+        channel: PortKind,
+        cell: [u16; 2],
+    },
+    /// 配对基地内一组暗管入口与出口。
+    SetConduitLink {
+        #[serde(default)]
+        req_id: Option<String>,
+        region: RegionId,
+        zone: String,
+        inlet_pos: [u16; 2],
+        outlet_pos: [u16; 2],
+    },
+    /// 解除包含指定暗管端点的配对关系。
+    RemoveConduitLink {
+        #[serde(default)]
+        req_id: Option<String>,
+        region: RegionId,
+        zone: String,
+        pos: [u16; 2],
     },
     /// 心跳保活探测。
     Ping,

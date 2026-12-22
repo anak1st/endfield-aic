@@ -10,6 +10,8 @@ import type { StateCreator } from 'zustand';
 import { defaultLayersFor, normalizeLayers } from '@/domain/layout/layers';
 import {
   SIM_TICKS_PER_SEC,
+  type BaseLayoutUpdate,
+  type ClientMessage,
   type SessionLayout,
   type SimFrame,
 } from '@/domain/model/game';
@@ -202,6 +204,83 @@ export function createSessionSlice(
               );
             }
           });
+      }
+    };
+
+    /** 将局内编辑后服务端下发的单基地布局增量更新合并进当前会话，不重置相机或图层。 */
+    const applyBaseLayoutUpdate = (update: BaseLayoutUpdate) => {
+      const prev = get();
+      const current = prev.session;
+      if (
+        !current ||
+        current.session_id !== update.session_id ||
+        update.layout_rev < current.layout_rev
+      ) {
+        return;
+      }
+      const prevReg = current.regions[update.region];
+      if (!prevReg) return;
+
+      const nextValidations = prevReg.validations.some(
+        (report) => report.zone === update.zone,
+      )
+        ? prevReg.validations.map((report) =>
+            report.zone === update.zone ? update.validation : report,
+          )
+        : [...prevReg.validations, update.validation];
+
+      const nextSession: SessionLayout = {
+        ...current,
+        layout_rev: update.layout_rev,
+        regions: {
+          ...current.regions,
+          [update.region]: {
+            ...prevReg,
+            bases: {
+              ...prevReg.bases,
+              [update.zone]: update.factory,
+            },
+            validations: nextValidations,
+          },
+        },
+      };
+
+      if (prev.viewRegion === update.region && prev.viewZone === update.zone) {
+        const { layout, topology, validation } = resolveViewData(
+          nextSession,
+          update.region,
+          update.zone,
+        );
+        set({
+          session: nextSession,
+          layout,
+          topology,
+          validation,
+        });
+      } else {
+        set({ session: nextSession });
+      }
+    };
+
+    /** 向当前活跃视角（地区 + 基地）发送一条实时编辑命令并统一处理错误提示。 */
+    const sendViewEdit = async (
+      buildMessage: (region: string, zone: string) => ClientMessage,
+      fallbackError: string,
+    ): Promise<boolean> => {
+      const state = get();
+      if (!state.viewRegion || !state.viewZone) {
+        set({ actionError: '当前未打开可编辑的基地' });
+        return false;
+      }
+      set({ actionError: null });
+      try {
+        await transport.send(buildMessage(state.viewRegion, state.viewZone));
+        return true;
+      } catch (err) {
+        set({
+          actionError: err instanceof Error ? err.message : fallbackError,
+        });
+        return false;
       }
     };
 
@@ -455,6 +534,142 @@ export function createSessionSlice(
         }
       },
 
+      placeBuilding: ({ kind, pos, rot }) =>
+        sendViewEdit(
+          (region, zone) => ({
+            type: 'place_building',
+            region,
+            zone,
+            kind,
+            pos,
+            rot,
+          }),
+          '摆放建筑失败',
+        ),
+
+      moveBuilding: async ({ pos, kind, newPos, newRot }) => {
+        const ok = await sendViewEdit(
+          (region, zone) => ({
+            type: 'move_building',
+            region,
+            zone,
+            pos,
+            kind,
+            new_pos: newPos,
+            new_rot: newRot,
+          }),
+          '移动或旋转建筑失败',
+        );
+        if (ok && samePos(get().inspectPos, pos) && !samePos(pos, newPos)) {
+          beginInspect(newPos);
+        }
+        return ok;
+      },
+
+      deleteBuilding: async ({ pos, kind }) => {
+        const ok = await sendViewEdit(
+          (region, zone) => ({
+            type: 'delete_building',
+            region,
+            zone,
+            pos,
+            kind,
+          }),
+          '删除建筑失败',
+        );
+        if (ok && samePos(get().inspectPos, pos)) {
+          beginInspect(null);
+        }
+        return ok;
+      },
+
+      updateBuildingConfig: ({ pos, kind, patch }) =>
+        sendViewEdit(
+          (region, zone) => ({
+            type: 'update_building_config',
+            region,
+            zone,
+            pos,
+            kind,
+            patch,
+          }),
+          '修改建筑配置失败',
+        ),
+
+      transferDeviceItem: ({ pos, pool, op }) =>
+        sendViewEdit(
+          (region, zone) => ({
+            type: 'transfer_device_item',
+            region,
+            zone,
+            pos,
+            pool,
+            ...op,
+          }),
+          '手动存取设备缓存失败',
+        ),
+
+      placePath: ({ channel, dirIn, dirOut, pts }) =>
+        sendViewEdit(
+          (region, zone) => ({
+            type: 'place_path',
+            region,
+            zone,
+            channel,
+            dir_in: dirIn,
+            dir_out: dirOut,
+            pts,
+          }),
+          '铺设物流路径失败',
+        ),
+
+      deletePathCell: ({ channel, cell }) =>
+        sendViewEdit(
+          (region, zone) => ({
+            type: 'delete_path_cell',
+            region,
+            zone,
+            channel,
+            cell,
+          }),
+          '删除路径单格失败',
+        ),
+
+      deletePathSegment: ({ channel, cell }) =>
+        sendViewEdit(
+          (region, zone) => ({
+            type: 'delete_path_segment',
+            region,
+            zone,
+            channel,
+            cell,
+          }),
+          '删除整段路径失败',
+        ),
+
+      setConduitLink: ({ inletPos, outletPos }) =>
+        sendViewEdit(
+          (region, zone) => ({
+            type: 'set_conduit_link',
+            region,
+            zone,
+            inlet_pos: inletPos,
+            outlet_pos: outletPos,
+          }),
+          '配对暗管失败',
+        ),
+
+      removeConduitLink: (pos) =>
+        sendViewEdit(
+          (region, zone) => ({
+            type: 'remove_conduit_link',
+            region,
+            zone,
+            pos,
+          }),
+          '解除暗管配对失败',
+        ),
+
       applyServerMessage: (msg) => {
         switch (msg.type) {
           case 'idle': {
@@ -482,6 +697,10 @@ export function createSessionSlice(
           }
           case 'layout': {
             applySessionLayout(msg, true);
+            return;
+          }
+          case 'layout_updated': {
+            applyBaseLayoutUpdate(msg);
             return;
           }
           case 'frame': {

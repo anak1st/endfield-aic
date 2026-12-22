@@ -9,12 +9,18 @@ import {
 } from '@/domain/layout/geometry';
 import type {
   AdmissionSpec,
+  BuildingMode,
   BuildingRole,
+  FormationPolarity,
   ItemDef,
   PortKind,
   PowerProfile,
 } from '@/domain/model/catalog';
-import { SIM_TICKS_PER_SEC, type LogisticsNodeKind } from '@/domain/model/game';
+import {
+  SIM_TICKS_PER_SEC,
+  type BuildingConfigPatch,
+  type LogisticsNodeKind,
+} from '@/domain/model/game';
 import { outputSlotLabel } from '@/domain/view/deviceConfig';
 import { modeZh } from '@/domain/view/palette';
 
@@ -110,6 +116,96 @@ export function getBufferSlotCounts(building: ResolvedBuilding): {
     return { shared: 1 };
   }
   return {};
+}
+
+/** 判断设备是否为受保护的协议核心或次级协议核心（不可删除，允许移动与旋转）。 */
+export function isProtocolCoreRole(role: BuildingRole): boolean {
+  return (
+    typeof role === 'object' && 'warehouse' in role && role.warehouse === 'core'
+  );
+}
+
+/** 返回暗管端点的流向角色；非暗管返回 `null`。 */
+export function conduitFlowOfRole(
+  role: BuildingRole,
+): 'inlet' | 'outlet' | null {
+  if (typeof role === 'object' && 'conduit' in role) {
+    return role.conduit.flow;
+  }
+  return null;
+}
+
+/** 根据配置项键与新值构造提交给后端的增量配置补丁；暗管配对由独立命令处理，返回 `null`。 */
+export function buildConfigPatchForChange(
+  building: ResolvedBuilding,
+  key: string,
+  value: string | boolean | number | undefined,
+): BuildingConfigPatch | null {
+  if (key === 'conduit_link') return null;
+  if (key === 'mode') {
+    return { mode: (value as BuildingMode) || null };
+  }
+  if (key === 'item') {
+    const next = typeof value === 'string' && value.length > 0 ? value : null;
+    return { item: next };
+  }
+  if (key.startsWith('output-')) {
+    const slot = key.slice('output-'.length);
+    const next = typeof value === 'string' && value.length > 0 ? value : null;
+    return { outputs: { [slot]: next } };
+  }
+  if (key === 'auto_clear') {
+    return { auto_clear: Boolean(value) };
+  }
+  if (key === 'storage_mode') {
+    return { storage_mode: Boolean(value) };
+  }
+  if (key === 'rate') {
+    return { rate: typeof value === 'number' ? value : null };
+  }
+  if (key === 'limit') {
+    return { limit: typeof value === 'number' ? value : null };
+  }
+  if (key === 'source') {
+    const next = typeof value === 'string' && value.length > 0 ? value : null;
+    return { source: next };
+  }
+  if (key === 'sink') {
+    return { sink: Boolean(value) };
+  }
+  if (key.startsWith('formation-')) {
+    const slot = Number(key.slice('formation-'.length));
+    const slotCount = new Set(
+      building.def.ranges.flatMap((range) =>
+        typeof range.effect === 'object' && 'formation_zone' in range.effect
+          ? [range.effect.formation_zone.slot]
+          : [],
+      ),
+    ).size;
+    const nextFormations: FormationPolarity[] = Array.from(
+      { length: Math.max(slotCount, slot + 1) },
+      (_, index) => building.placement.formations?.[index] ?? 'light',
+    );
+    nextFormations[slot] = value === 'dark' ? 'dark' : 'light';
+    return { formations: nextFormations };
+  }
+  return null;
+}
+
+/** 将坐标格式化为暗管配对选项键值 `"x,y"`。 */
+export function formatCoordValue(pos: readonly [number, number]): string {
+  return `${pos[0]},${pos[1]}`;
+}
+
+/** 将 `"x,y"` 解析为网格坐标；非法或空串返回 `null`。 */
+export function parseCoordValue(raw: string): [number, number] | null {
+  if (!raw) return null;
+  const parts = raw.split(',');
+  if (parts.length !== 2) return null;
+  const x = Number(parts[0]);
+  const y = Number(parts[1]);
+  if (!Number.isInteger(x) || !Number.isInteger(y)) return null;
+  return [x, y];
 }
 
 /** 判断该设备是否有可显示的启停开关。 */
@@ -358,6 +454,47 @@ export function buildDeviceConfigFields(
       key: 'sink',
       label: '外部排污',
       checked: Boolean(placement.sink),
+    });
+  }
+
+  const conduitFlow = conduitFlowOfRole(role);
+  if (conduitFlow !== null) {
+    const peerFlow = conduitFlow === 'inlet' ? 'outlet' : 'inlet';
+    const currentPair = layout.conduits.find((pair) =>
+      conduitFlow === 'inlet'
+        ? pair.from[0] === building.x && pair.from[1] === building.y
+        : pair.to[0] === building.x && pair.to[1] === building.y,
+    );
+    const currentPeer = currentPair
+      ? conduitFlow === 'inlet'
+        ? currentPair.to
+        : currentPair.from
+      : null;
+    const currentValue = currentPeer ? formatCoordValue(currentPeer) : '';
+    const options: DeviceConfigOption[] = [{ value: '', label: '未配对' }];
+    for (const candidate of layout.buildings) {
+      if (conduitFlowOfRole(candidate.def.role) !== peerFlow) continue;
+      const val = formatCoordValue([candidate.x, candidate.y]);
+      const busyElsewhere = layout.conduits.some((pair) => {
+        const peer = peerFlow === 'outlet' ? pair.to : pair.from;
+        const self = peerFlow === 'outlet' ? pair.from : pair.to;
+        return (
+          peer[0] === candidate.x &&
+          peer[1] === candidate.y &&
+          (self[0] !== building.x || self[1] !== building.y)
+        );
+      });
+      options.push({
+        value: val,
+        label: `${candidate.def.name} (${candidate.x},${candidate.y})${busyElsewhere ? ' · 已配对' : ''}`,
+      });
+    }
+    fields.push({
+      kind: 'select',
+      key: 'conduit_link',
+      label: conduitFlow === 'inlet' ? '配对出口' : '配对入口',
+      value: currentValue,
+      options,
     });
   }
 

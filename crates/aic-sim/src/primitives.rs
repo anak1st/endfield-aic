@@ -322,6 +322,33 @@ impl ItemBuffer {
         }
     }
 
+    /// 按“每格最多堆叠 `cap_per_item`、槽位约束由 `limit` 给出、每种物品独占 1 格”尽量存入至多 `amount` 件，返回实际存入件数。
+    pub fn add_clamped(
+        &mut self,
+        item: ItemId,
+        amount: u32,
+        cap_per_item: u32,
+        limit: SlotLimit,
+    ) -> u32 {
+        if amount == 0 || cap_per_item == 0 {
+            return 0;
+        }
+        if let Some((_, c)) = self.slots.iter_mut().find(|(id, _)| *id == item) {
+            let room = cap_per_item.saturating_sub(*c);
+            let added = amount.min(room);
+            *c += added;
+            added
+        } else if limit.has_room_for_new(self, &[item]) {
+            let added = amount.min(cap_per_item);
+            if added > 0 {
+                self.slots.push((item, added));
+            }
+            added
+        } else {
+            0
+        }
+    }
+
     /// 扣除 `amount` 件物品（调用前需确保数量充足）。
     pub fn remove(&mut self, item: ItemId, amount: u32) -> bool {
         if let Some(pos) = self.slots.iter().position(|(id, _)| *id == item) {

@@ -203,7 +203,7 @@ pub fn validate_factory(
             power_demand += def.power_demand();
         }
         if is_building_unpowered(b, def, &power_ranges, powered) {
-            issues.error(
+            issues.warning(
                 IssueCode::Power,
                 &[b.pos],
                 format!(

@@ -2,7 +2,14 @@
  * 实时游戏模式跨边界类型定义（对应 `aic-server` 多存档与正交 WS 协议）。
  */
 
-import type { EnvironmentKind, FormationKind } from '@/domain/model/catalog';
+import type {
+  BuildingMode,
+  Direction,
+  EnvironmentKind,
+  FormationKind,
+  FormationPolarity,
+  PortKind,
+} from '@/domain/model/catalog';
 import type { BaseFactory, ValidationReport } from '@/domain/model/factory';
 
 /** 仿真引擎固定步长（每拍 0.5 秒，对应 `aic_sim::TICKS_PER_SEC`）。 */
@@ -312,10 +319,45 @@ export interface SessionLayout {
   favorite_items: string[];
 }
 
+/** 单基地静态布局增量更新消息（局内实时编辑后推送，不重置视角与相机）。 */
+export interface BaseLayoutUpdate {
+  session_id: string;
+  layout_rev: number;
+  region: string;
+  zone: string;
+  factory: BaseFactory;
+  validation: ValidationReport;
+}
+
+/** 设备内部可手动存取的缓存池目标。 */
+export type DeviceBufferPool = 'input' | 'output';
+
+/** 单台建筑配置增量补丁（省略字段不变，`null` 表示清空）。 */
+export interface BuildingConfigPatch {
+  disabled?: boolean;
+  mode?: BuildingMode | null;
+  item?: string | null;
+  rate?: number | null;
+  limit?: number | null;
+  storage_mode?: boolean;
+  auto_clear?: boolean;
+  outputs?: Record<string, string | null>;
+  source?: string | null;
+  sink?: boolean;
+  formations?: FormationPolarity[];
+}
+
+/** 在地区共享总仓与设备缓存槽之间手动塞料、取料或清空槽位的操作载荷。 */
+export type DeviceItemTransferOp =
+  | { action: 'deposit'; item: string; count: number }
+  | { action: 'withdraw'; item: string; count: number }
+  | { action: 'clear'; item: string };
+
 /** 服务端经 WebSocket 下行发送的有序事件消息。 */
 export type ServerMessage =
   | { type: 'idle' }
   | ({ type: 'layout' } & SessionLayout)
+  | ({ type: 'layout_updated' } & BaseLayoutUpdate)
   | ({ type: 'frame' } & SimFrame)
   | {
       type: 'ack';
@@ -366,5 +408,90 @@ export type ClientMessage =
       req_id?: string;
       item: string;
       favorite: boolean;
+    }
+  | {
+      type: 'place_building';
+      req_id?: string;
+      region: string;
+      zone: string;
+      kind: string;
+      pos: [number, number];
+      rot: number;
+    }
+  | {
+      type: 'move_building';
+      req_id?: string;
+      region: string;
+      zone: string;
+      pos: [number, number];
+      kind?: string;
+      new_pos: [number, number];
+      new_rot: number;
+    }
+  | {
+      type: 'delete_building';
+      req_id?: string;
+      region: string;
+      zone: string;
+      pos: [number, number];
+      kind?: string;
+    }
+  | {
+      type: 'update_building_config';
+      req_id?: string;
+      region: string;
+      zone: string;
+      pos: [number, number];
+      kind?: string;
+      patch: BuildingConfigPatch;
+    }
+  | ({
+      type: 'transfer_device_item';
+      req_id?: string;
+      region: string;
+      zone: string;
+      pos: [number, number];
+      pool: DeviceBufferPool;
+    } & DeviceItemTransferOp)
+  | {
+      type: 'place_path';
+      req_id?: string;
+      region: string;
+      zone: string;
+      channel: PortKind;
+      dir_in: Direction;
+      dir_out: Direction;
+      pts: [number, number][];
+    }
+  | {
+      type: 'delete_path_cell';
+      req_id?: string;
+      region: string;
+      zone: string;
+      channel: PortKind;
+      cell: [number, number];
+    }
+  | {
+      type: 'delete_path_segment';
+      req_id?: string;
+      region: string;
+      zone: string;
+      channel: PortKind;
+      cell: [number, number];
+    }
+  | {
+      type: 'set_conduit_link';
+      req_id?: string;
+      region: string;
+      zone: string;
+      inlet_pos: [number, number];
+      outlet_pos: [number, number];
+    }
+  | {
+      type: 'remove_conduit_link';
+      req_id?: string;
+      region: string;
+      zone: string;
+      pos: [number, number];
     }
   | { type: 'ping' };

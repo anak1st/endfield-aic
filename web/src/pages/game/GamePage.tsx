@@ -7,10 +7,11 @@
  */
 
 import { ChartLine, Layers, Package, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { ResolvedBaseLayout } from '@/domain/layout/geometry';
 import type { HoverInfo, SelectionRef } from '@/domain/model/viewport';
+import { isProtocolCoreRole } from '@/domain/view/deviceRuntime';
 import { TopDownViewport } from '@/engine/TopDownViewport';
 import { SelectionPickerDialog } from '@/features/canvas/SelectionPickerDialog';
 import { BottomHud } from '@/pages/game/BottomHud';
@@ -25,18 +26,97 @@ import { useNavOriginStore } from '@/store/navOriginStore';
 import { cn } from '@/ui/cn';
 import { Z_LAYER } from '@/ui/layers';
 
-/** 判断当前选中引用是否仍对应当前布局中的对象。 */
-function selectionExists(
+/** 跨实时布局增量编辑不漂移的语义选中锚点。 */
+type SelectionAnchor =
+  | { type: 'building'; pos: [number, number]; kind: string }
+  | { type: 'belt'; cell: [number, number] }
+  | { type: 'pipe'; cell: [number, number] }
+  | { type: 'formation'; rect: [number, number, number, number] };
+
+/** 将画布选中引用转换为与数组下标无关的语义锚点。 */
+function selectionToAnchor(
   layout: ResolvedBaseLayout,
   selection: SelectionRef | null,
-): selection is SelectionRef {
-  if (!selection) return false;
+): SelectionAnchor | null {
+  if (!selection) return null;
   if (selection.type === 'building') {
-    return Boolean(layout.buildings[selection.index]);
+    const building = layout.buildings[selection.index];
+    return building
+      ? { type: 'building', pos: [building.x, building.y], kind: building.def.id }
+      : null;
   }
-  if (selection.type === 'belt') return Boolean(layout.belts[selection.index]);
-  if (selection.type === 'pipe') return Boolean(layout.pipes[selection.index]);
-  return Boolean(layout.formations[selection.index]);
+  if (selection.type === 'belt') {
+    const seg = layout.belts[selection.index];
+    const cell =
+      selection.cell ??
+      (seg?.cells[0] ? ([seg.cells[0].x, seg.cells[0].y] as [number, number]) : null);
+    return seg && cell ? { type: 'belt', cell } : null;
+  }
+  if (selection.type === 'pipe') {
+    const seg = layout.pipes[selection.index];
+    const cell =
+      selection.cell ??
+      (seg?.cells[0] ? ([seg.cells[0].x, seg.cells[0].y] as [number, number]) : null);
+    return seg && cell ? { type: 'pipe', cell } : null;
+  }
+  const formation = layout.formations[selection.index];
+  return formation
+    ? {
+        type: 'formation',
+        rect: [
+          formation.rect.x,
+          formation.rect.y,
+          formation.rect.width,
+          formation.rect.height,
+        ],
+      }
+    : null;
+}
+
+/** 在最新布局中按语义锚点重新解析画布选中引用（删除或拆分后返回 `null`）。 */
+function resolveAnchor(
+  layout: ResolvedBaseLayout,
+  anchor: SelectionAnchor | null,
+): SelectionRef | null {
+  if (!anchor) return null;
+  if (anchor.type === 'building') {
+    const index = layout.buildings.findIndex(
+      (b) =>
+        b.x === anchor.pos[0] &&
+        b.y === anchor.pos[1] &&
+        b.def.id === anchor.kind,
+    );
+    return index >= 0 ? { type: 'building', index } : null;
+  }
+  if (anchor.type === 'belt' || anchor.type === 'pipe') {
+    const [x, y] = anchor.cell;
+    if (x < 0 || y < 0 || x >= layout.width || y >= layout.height) return null;
+    const flat = y * layout.width + x;
+    const index =
+      anchor.type === 'belt'
+        ? layout.groundBeltAt[flat]
+        : layout.pipeSegmentAt[flat];
+    return index >= 0 ? { type: anchor.type, index, cell: anchor.cell } : null;
+  }
+  const index = layout.formations.findIndex(
+    (f) =>
+      f.rect.x === anchor.rect[0] &&
+      f.rect.y === anchor.rect[1] &&
+      f.rect.width === anchor.rect[2] &&
+      f.rect.height === anchor.rect[3],
+  );
+  return index >= 0 ? { type: 'formation', index } : null;
+}
+
+/** 判断键盘事件是否落在可输入控件内。 */
+function isEditableElement(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement ||
+    target.isContentEditable
+  );
 }
 
 export function GamePage() {
@@ -59,11 +139,16 @@ export function GamePage() {
   const clearNotice = useGameStore((s) => s.clearNotice);
   const clearActionError = useGameStore((s) => s.clearActionError);
   const setInspect = useGameStore((s) => s.setInspect);
+  const moveBuilding = useGameStore((s) => s.moveBuilding);
+  const deleteBuilding = useGameStore((s) => s.deleteBuilding);
+  const deletePathCell = useGameStore((s) => s.deletePathCell);
 
   const [hover, setHover] = useState<HoverInfo | null>(null);
   const renderFps = useDisplayPrefsStore((s) => s.renderFps);
-  /** 当前单击选中的画布对象（建筑、传送带段或高架管道段）。 */
-  const [inspected, setInspected] = useState<SelectionRef | null>(null);
+  /** 当前单击选中的画布对象语义锚点（增删建筑或拆分路径后不会因下标变化串台）。 */
+  const [selectedAnchor, setSelectedAnchor] = useState<SelectionAnchor | null>(
+    null,
+  );
   /** 同格多对象时的候选列表；非空时展示选择弹窗。 */
   const [picker, setPicker] = useState<SelectionRef[] | null>(null);
   /** 是否在画布上同时高亮当前选中设备的上下游链路（默认开启）。 */
@@ -86,7 +171,7 @@ export function GamePage() {
   // 切换存档、地区或基地后，旧的选中对象不再代表当前画布
   useEffect(() => {
     setHover(null);
-    setInspected(null);
+    setSelectedAnchor(null);
     setPicker(null);
     setInspect(null);
   }, [session?.session_id, viewRegion, viewZone, setInspect]);
@@ -99,22 +184,97 @@ export function GamePage() {
     setReportOpen(false);
   }, [session?.session_id]);
 
-  /** 统一处理画布选中：同步本地选中对象与服务端设备检视坐标。 */
-  const applySelection = (next: SelectionRef | null) => {
-    setPicker(null);
-    setInspected(next);
-    if (next?.type === 'building' && layout) {
-      const building = layout.buildings[next.index];
-      setInspect(building ? [building.x, building.y] : null);
-    } else {
-      setInspect(null);
-    }
-  };
+  /** 统一处理画布选中：同步本地语义锚点与服务端设备检视坐标。 */
+  const applySelection = useCallback(
+    (next: SelectionRef | null) => {
+      setPicker(null);
+      const anchor = layout ? selectionToAnchor(layout, next) : null;
+      setSelectedAnchor(anchor);
+      if (anchor?.type === 'building') {
+        setInspect(anchor.pos);
+      } else {
+        setInspect(null);
+      }
+    },
+    [layout, setInspect],
+  );
 
   const inGame = Boolean(session && layout && topology);
-  const selectedRef =
-    inGame && layout && selectionExists(layout, inspected) ? inspected : null;
+  const selectedRef = useMemo(
+    () => (inGame && layout ? resolveAnchor(layout, selectedAnchor) : null),
+    [inGame, layout, selectedAnchor],
+  );
   const sidebarOpen = selectedRef !== null;
+
+  // 选中建筑时支持 R 原地旋转与 Delete/Backspace 删除；选中路径格时支持 Delete/Backspace 删除此格。
+  useEffect(() => {
+    if (!inGame || !layout || !selectedRef || warehouseOpen || reportOpen || picker) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        isEditableElement(event.target)
+      ) {
+        return;
+      }
+      if (
+        (event.key === 'r' || event.key === 'R') &&
+        selectedRef.type === 'building'
+      ) {
+        const building = layout.buildings[selectedRef.index];
+        if (!building) return;
+        event.preventDefault();
+        void moveBuilding({
+          pos: [building.x, building.y],
+          kind: building.def.id,
+          newPos: [building.x, building.y],
+          newRot: (building.rot + 90) % 360,
+        });
+        return;
+      }
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        if (selectedRef.type === 'building') {
+          const building = layout.buildings[selectedRef.index];
+          if (!building || isProtocolCoreRole(building.def.role)) return;
+          event.preventDefault();
+          void deleteBuilding({
+            pos: [building.x, building.y],
+            kind: building.def.id,
+          }).then((ok) => {
+            if (ok) applySelection(null);
+          });
+        } else if (
+          (selectedRef.type === 'belt' || selectedRef.type === 'pipe') &&
+          selectedRef.cell
+        ) {
+          event.preventDefault();
+          void deletePathCell({
+            channel: selectedRef.type === 'pipe' ? 'pipe' : 'belt',
+            cell: selectedRef.cell,
+          }).then((ok) => {
+            if (ok) applySelection(null);
+          });
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    inGame,
+    layout,
+    selectedRef,
+    warehouseOpen,
+    reportOpen,
+    picker,
+    moveBuilding,
+    deleteBuilding,
+    deletePathCell,
+    applySelection,
+  ]);
 
   return (
     <div className="relative flex h-full w-full flex-1 overflow-hidden bg-background">
@@ -126,7 +286,7 @@ export function GamePage() {
                 layout={layout}
                 topology={topology}
                 layers={layers}
-                selection={inspected}
+                selection={selectedRef}
                 traceEnabled={traceEnabled}
                 viewRotation={0}
                 liveSim
@@ -214,7 +374,14 @@ export function GamePage() {
 
               {sidebarOpen && selectedRef && layout && (
                 <DeviceSidebar
-                  key={`game-device:${selectedRef.type}:${selectedRef.index}`}
+                  key={`game-device:${selectedAnchor?.type}:${
+                    selectedAnchor?.type === 'building'
+                      ? `${selectedAnchor.kind}:${selectedAnchor.pos[0]},${selectedAnchor.pos[1]}`
+                      : selectedAnchor?.type === 'belt' ||
+                          selectedAnchor?.type === 'pipe'
+                        ? `${selectedAnchor.cell[0]},${selectedAnchor.cell[1]}`
+                        : selectedRef.index
+                  }`}
                   selection={selectedRef}
                   layout={layout}
                   topology={topology}
@@ -256,6 +423,7 @@ export function GamePage() {
       {/* 轻量通知与错误浮条 */}
       {(notice || actionError) && (
         <div
+          role={actionError ? 'alert' : 'status'}
           className={`fixed left-1/2 top-12 -translate-x-1/2 ${Z_LAYER.POPOVER} flex items-center gap-2 rounded-[2px] border px-3 py-1.5 text-xs shadow-md backdrop-blur-xs ${
             actionError
               ? 'border-destructive/50 bg-card text-destructive'

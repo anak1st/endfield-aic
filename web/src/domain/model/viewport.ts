@@ -5,8 +5,8 @@
 /** 选中的画布实体标识（统一用于 2D 俯视、未来 3D 及检视面板）。 */
 export type SelectionRef =
   | { type: 'building'; index: number }
-  | { type: 'belt'; index: number }
-  | { type: 'pipe'; index: number }
+  | { type: 'belt'; index: number; cell?: [number, number] }
+  | { type: 'pipe'; index: number; cell?: [number, number] }
   | { type: 'formation'; index: number };
 
 /** 画布各图层的显示开关配置。 */
