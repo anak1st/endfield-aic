@@ -2,12 +2,8 @@
  * 实时游戏模式跨边界类型定义（对应 `aic-server` 多存档与正交 WS 协议）。
  */
 
-import type {
-  BaseFactory,
-  EnvironmentKind,
-  FormationKind,
-  ValidationReport,
-} from '@/domain/model/catalog';
+import type { EnvironmentKind, FormationKind } from '@/domain/model/catalog';
+import type { BaseFactory, ValidationReport } from '@/domain/model/factory';
 
 /** 仿真引擎固定步长（每拍 0.5 秒，对应 `aic_sim::TICKS_PER_SEC`）。 */
 export const SIM_TICKS_PER_SEC = 2;

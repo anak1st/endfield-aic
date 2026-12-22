@@ -5,7 +5,7 @@
 import { ITEM_CATEGORY_LABELS, itemIconUrl } from '@/domain/view/catalogDisplay';
 import type { ItemDef } from '@/domain/model/catalog';
 import { Badge } from '@/ui/Badge';
-import { ASSET_STAGE_STYLE, AssetImage } from './AssetImage';
+import { ASSET_STAGE_STYLE, AssetImage } from '@/ui/AssetImage';
 import {
   GALLERY_CARD_HEIGHT_CLASS,
   ITEM_CATEGORY_ACCENT,

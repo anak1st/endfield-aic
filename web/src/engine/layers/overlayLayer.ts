@@ -10,7 +10,7 @@ import {
   type StaticTopology,
   traceConnectedChain,
 } from '@/domain/layout/topology';
-import type { SelectionRef } from '@/domain/model/catalog';
+import type { SelectionRef } from '@/domain/model/viewport';
 import { CELL_SIZE, drawPathHighlight } from './primitives';
 
 /** 在矩形外围绘制精密 L 形四角瞄准角标（炭黑衬底 + 信号黄前景，不遮盖建筑本体）。 */

@@ -2,19 +2,17 @@
  * 蓝图画布视图状态：图层显隐、选中对象、链路高亮、视角旋转与相机指令。
  */
 
-import { create } from 'zustand';
+import {
+  create } from 'zustand';
 import {
   DEFAULT_LAYERS,
   defaultLayersFor,
   type LayerCapabilities,
   normalizeLayers,
   toggleLayerVisibility,
-} from '@/domain/layout/layers';
-import type {
-  CameraCommand,
-  LayerVisibility,
-  SelectionRef,
-} from '@/domain/model/catalog';
+  } from '@/domain/layout/layers';
+import type { CameraCommand } from '@/domain/model/viewport';
+import { LayerVisibility, SelectionRef } from '@/domain/model/viewport';
 
 export type { CameraCommand, LayerVisibility };
 

@@ -10,7 +10,7 @@ import {
 import type { ResolvedBaseLayout, ResolvedPath } from '@/domain/layout/geometry';
 import { directionZh } from '@/domain/view/palette';
 import type { PathConnectionInfo } from '@/domain/layout/topology';
-import type { SelectionRef } from '@/domain/model/catalog';
+import type { SelectionRef } from '@/domain/model/viewport';
 import { Button } from '@/ui/Button';
 import { KVGrid, type KVEntry } from '@/ui/KVGrid';
 import { ScrollArea } from '@/ui/ScrollArea';

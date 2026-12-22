@@ -17,8 +17,14 @@ export function fetchGameSaves(): Promise<GameSaveSummary[]> {
 }
 
 /** 读取指定存档槽位及其全部第二层时间线快照列表。 */
-export function fetchGameSaveDetail(saveId: string): Promise<GameSaveDetail> {
-  return fetchJson<GameSaveDetail>(`/api/saves/${encodeURIComponent(saveId)}`);
+export function fetchGameSaveDetail(
+  saveId: string,
+  signal?: AbortSignal,
+): Promise<GameSaveDetail> {
+  return fetchJson<GameSaveDetail>(
+    `/api/saves/${encodeURIComponent(saveId)}`,
+    signal ? { signal } : undefined,
+  );
 }
 
 /** 创建涵盖全游戏全部地区的新本地存档，并可选立即加载。 */

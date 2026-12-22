@@ -10,7 +10,7 @@ import {
   type ResolvedBaseLayout,
 } from '@/domain/layout/geometry';
 import { formationBuildingTitle } from '@/domain/production/formations';
-import type { SelectionRef } from '@/domain/model/catalog';
+import type { SelectionRef } from '@/domain/model/viewport';
 import { Button } from '@/ui/Button';
 import { BuildingIcon } from '@/ui/BuildingIcon';
 import { Z_LAYER } from '@/ui/layers';

@@ -19,7 +19,7 @@ import {
 import type { BuildingDef, ItemDef, RecipeDef } from '@/domain/model/catalog';
 import { formatAmount, formatPerMin } from '@/features/recipe/format';
 import { Badge } from '@/ui/Badge';
-import { AssetImage } from './AssetImage';
+import { AssetImage } from '@/ui/AssetImage';
 import {
   GALLERY_CARD_HEIGHT_CLASS,
   RECIPE_KIND_ACCENT,

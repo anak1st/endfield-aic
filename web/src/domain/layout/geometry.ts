@@ -7,20 +7,22 @@
 
 import type {
   BaseAreaDef,
-  BaseFactory,
   BuildingDef,
   BuildingMode,
-  BuildingPlacement,
   Direction,
   FormationKind,
   FormationPolarity,
   LocalRect,
   LogisticsKind,
-  PathSegment,
   PortFlow,
   PortKind,
   RangeMatch,
 } from '@/domain/model/catalog';
+import type {
+  BaseFactory,
+  BuildingPlacement,
+  PathSegment,
+} from '@/domain/model/factory';
 import { BUILDING_MAP } from '@/domain/catalog/data';
 
 export interface WorldRect {

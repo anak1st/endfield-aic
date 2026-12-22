@@ -4,7 +4,7 @@
 
 import { formationBuildingTitle } from '@/domain/production/formations';
 import type { ResolvedBaseLayout } from '@/domain/layout/geometry';
-import type { SelectionRef } from '@/domain/model/catalog';
+import type { SelectionRef } from '@/domain/model/viewport';
 
 /** 计算选中引用对应的基地聚焦格坐标。 */
 export function getSelectionFocusCell(

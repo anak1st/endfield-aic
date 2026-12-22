@@ -33,7 +33,7 @@ import { KVGrid, type KVEntry } from '@/ui/KVGrid';
 import { PanelEmptyState } from '@/ui/PanelEmptyState';
 import { ScrollArea } from '@/ui/ScrollArea';
 import { Section } from '@/ui/Section';
-import { ASSET_STAGE_STYLE, AssetImage } from './AssetImage';
+import { ASSET_STAGE_STYLE, AssetImage } from '@/ui/AssetImage';
 import { AssetZoomOverlay, type ZoomEntry } from './AssetZoomOverlay';
 import { RecipeDetailBody } from './RecipeDetailBody';
 import { VectorPreviewImage } from './VectorPreviewImage';

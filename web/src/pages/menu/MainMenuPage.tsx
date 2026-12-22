@@ -5,7 +5,6 @@
  * 由 Shell 统一暂停并记录返回游戏时要恢复的运行状态。
  */
 
-import { Dialog } from 'radix-ui';
 import {
   Archive,
   ArrowUpRight,
@@ -22,14 +21,6 @@ import { type CSSProperties, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { buildingIconUrl, itemIconUrl } from '@/domain/view/catalogDisplay';
 import { BUILDING_MAP, ITEM_MAP } from '@/domain/catalog/data';
-import { ASSET_STAGE_STYLE } from '@/pages/gallery/AssetImage';
-import {
-  ArchiveTimelineDecor,
-  BLUEPRINT_GRID_DECOR_STYLE,
-  BlueprintSchematicDecor,
-  PlannerFlowDecor,
-  SettingsDialDecor,
-} from '@/app/MenuTileArt';
 import {
   BLUEPRINTS_PATH,
   GALLERY_PATH,
@@ -42,10 +33,17 @@ import {
 import { useBlueprintStore } from '@/store/blueprintStore';
 import { useGameStore } from '@/store/gameStore';
 import { useNavOriginStore } from '@/store/navOriginStore';
+import { ASSET_STAGE_STYLE } from '@/ui/AssetImage';
+import { ConfirmDialog } from '@/ui/ConfirmDialog';
 import { PageHeader } from '@/ui/PageHeader';
-import { Button } from '@/ui/Button';
 import { cn } from '@/ui/cn';
-import { Z_LAYER } from '@/ui/layers';
+import {
+  ArchiveTimelineDecor,
+  BLUEPRINT_GRID_DECOR_STYLE,
+  BlueprintSchematicDecor,
+  PlannerFlowDecor,
+  SettingsDialDecor,
+} from './MenuTileArt';
 
 /** 图鉴磁贴中段展示的代表性设备与物品图标。 */
 const GALLERY_SHOWCASE = [
@@ -451,79 +449,36 @@ export function MainMenuPage() {
             </nav>
           </div>
 
-          {/* 返回开始界面 / 结束游戏二次确认弹窗（保存失败时留在弹窗内展示错误） */}
-          <Dialog.Root
+          <ConfirmDialog
             open={confirmAction !== null}
             onOpenChange={(next) => {
-              if (!next && !actionBusy) {
+              if (!next) {
                 clearActionError();
                 setConfirmAction(null);
               }
             }}
+            title={
+              confirmAction === 'exit_to_start' ? '返回开始界面' : '结束游戏'
+            }
+            description={
+              confirmAction === 'exit_to_start'
+                ? '退出前会自动保存当前进度，然后返回开始界面。'
+                : '结束前会自动保存当前进度，然后结束游戏。'
+            }
+            confirmLabel={
+              confirmAction === 'exit_to_start' ? '保存并返回' : '保存并结束'
+            }
+            confirmIcon={<Save className="h-3.5 w-3.5" />}
+            tone="destructive"
+            busy={actionBusy}
+            onConfirm={() => void handleConfirmAction()}
           >
-            <Dialog.Portal>
-              <Dialog.Overlay
-                className={`fixed inset-0 ${Z_LAYER.ENTITY_DIALOG} bg-foreground/25 backdrop-blur-[1px]`}
-              />
-              <Dialog.Content
-                aria-describedby={undefined}
-                className={`fixed left-1/2 top-1/2 ${Z_LAYER.ENTITY_DIALOG} w-full max-w-sm -translate-x-1/2 -translate-y-1/2 border border-border bg-card p-5 shadow-lg focus-visible:outline-none`}
-              >
-                <div className="flex items-center gap-2 text-foreground">
-                  {confirmAction === 'exit_to_start' ? (
-                    <LogOut className="h-4 w-4 shrink-0 text-foreground" />
-                  ) : (
-                    <Power className="h-4 w-4 shrink-0 text-destructive" />
-                  )}
-                  <Dialog.Title className="text-sm font-semibold">
-                    {confirmAction === 'exit_to_start'
-                      ? '返回开始界面'
-                      : '结束游戏'}
-                  </Dialog.Title>
-                </div>
-
-                <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-                  {confirmAction === 'exit_to_start'
-                    ? '退出前会自动保存当前进度，然后返回开始界面。'
-                    : '结束前会自动保存当前进度，然后结束游戏。'}
-                </p>
-
-                {actionError && (
-                  <div className="mt-3 border border-destructive/35 bg-destructive/5 px-3 py-2 text-xs text-destructive">
-                    {actionError}
-                  </div>
-                )}
-
-                <div className="mt-5 flex justify-end gap-2">
-                  <Button
-                    size="default"
-                    variant="outline"
-                    disabled={actionBusy}
-                    onClick={() => {
-                      clearActionError();
-                      setConfirmAction(null);
-                    }}
-                  >
-                    取消
-                  </Button>
-                  <Button
-                    size="default"
-                    variant="default"
-                    disabled={actionBusy}
-                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                    onClick={() => void handleConfirmAction()}
-                  >
-                    <Save className="h-3.5 w-3.5" />
-                    <span>
-                      {confirmAction === 'exit_to_start'
-                        ? '保存并返回'
-                        : '保存并结束'}
-                    </span>
-                  </Button>
-                </div>
-              </Dialog.Content>
-            </Dialog.Portal>
-          </Dialog.Root>
+            {actionError && (
+              <div className="mt-3 border border-destructive/35 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+                {actionError}
+              </div>
+            )}
+          </ConfirmDialog>
         </div>
   );
 }

@@ -5,7 +5,7 @@
  * 不按地区做结构性分组。
  */
 
-import type { BlueprintSource, BlueprintSummary } from '@/domain/model/catalog';
+import type { BlueprintSource, BlueprintSummary } from '@/domain/model/factory';
 
 /** 蓝图来源筛选条件。 */
 export type BlueprintSourceFilter = 'all' | BlueprintSource;

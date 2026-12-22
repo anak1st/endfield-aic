@@ -19,9 +19,9 @@ import { formationBuildingId, formationBuildingTitle } from '@/domain/production
 import type { ResolvedBaseLayout } from '@/domain/layout/geometry';
 import { CATEGORY_STYLES, modeZh } from '@/domain/view/palette';
 import type { StaticTopology } from '@/domain/layout/topology';
-import type { SelectionRef } from '@/domain/model/catalog';
-import { BuildingDetail } from '@/pages/blueprint/inspector/BuildingDetail';
-import { PathDetail } from '@/pages/blueprint/inspector/PathDetail';
+import type { SelectionRef } from '@/domain/model/viewport';
+import { BuildingDetail } from '@/features/inspector/BuildingDetail';
+import { PathDetail } from '@/features/inspector/PathDetail';
 import { openEntity } from '@/store/entityNavStore';
 import { Badge } from '@/ui/Badge';
 import { BuildingIcon } from '@/ui/BuildingIcon';

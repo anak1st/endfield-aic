@@ -2,25 +2,30 @@
  * 蓝图数据状态：平铺双来源蓝图摘要列表、单图详情缓存与当前展开的 2D 几何布局和静态拓扑。
  */
 
-import { create } from 'zustand';
+import {
+  create } from 'zustand';
 import {
   deleteUserBlueprint,
   fetchBlueprintDetail,
   fetchBlueprintList,
-} from '@/services/http/blueprints';
-import { BUILDING_MAP, REGION_MAP } from '@/domain/catalog/data';
+  } from '@/services/http/blueprints';
+import { BUILDING_MAP,
+  REGION_MAP } from '@/domain/catalog/data';
 import {
   isConduitBuilding,
   type ResolvedBaseLayout,
   resolveBaseLayout,
-} from '@/domain/layout/geometry';
-import { type StaticTopology, buildStaticTopology } from '@/domain/layout/topology';
+  } from '@/domain/layout/geometry';
+import { type StaticTopology,
+  buildStaticTopology } from '@/domain/layout/topology';
 import type {
   BaseAreaDef,
+} from '@/domain/model/catalog';
+import {
   BlueprintDetailResponse,
   BlueprintSource,
   BlueprintSummary,
-} from '@/domain/model/catalog';
+} from '@/domain/model/factory';
 import { useBlueprintViewStore } from './blueprintViewStore';
 
 /** 构造单张蓝图缓存键。 */

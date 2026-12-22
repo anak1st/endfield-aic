@@ -9,7 +9,11 @@ import {
   type ResolvedBaseLayout,
   type ResolvedBuilding,
 } from '@/domain/layout/geometry';
-import type { HoverInfo, LayerVisibility, SelectionRef } from '@/domain/model/catalog';
+import type {
+  HoverInfo,
+  LayerVisibility,
+  SelectionRef,
+} from '@/domain/model/viewport';
 
 /** 暗管端点归管道图层控制，其余地面建筑归地面图层控制。 */
 function groundBuildingVisible(

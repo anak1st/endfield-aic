@@ -4,17 +4,17 @@
 
 import { Map as MapIcon } from 'lucide-react';
 import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalog/data';
-import type { SelectionRef } from '@/domain/model/catalog';
+import type { SelectionRef } from '@/domain/model/viewport';
 import { useBlueprintStore } from '@/store/blueprintStore';
 import { useBlueprintViewStore } from '@/store/blueprintViewStore';
 import { openEntity } from '@/store/entityNavStore';
 import { PanelEmptyState } from '@/ui/PanelEmptyState';
 import { Section } from '@/ui/Section';
+import { BuildingDetail } from '@/features/inspector/BuildingDetail';
+import { PathDetail } from '@/features/inspector/PathDetail';
+import { getSelectionFocusCell } from '@/features/inspector/Shared';
 import { BaseOverview } from './BaseOverview';
-import { BuildingDetail } from './BuildingDetail';
 import { FormationDetail } from './FormationDetail';
-import { PathDetail } from './PathDetail';
-import { getSelectionFocusCell } from './Shared';
 
 export function InspectorPanel() {
   const activeDetail = useBlueprintStore((s) => s.activeDetail);

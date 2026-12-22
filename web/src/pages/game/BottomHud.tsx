@@ -11,7 +11,7 @@ import { Crosshair, WifiOff } from 'lucide-react';
 import { REGION_MAP } from '@/domain/catalog/data';
 import type { WsConnectionStatus } from '@/services/gameTransport';
 import type { LayerCapabilities } from '@/domain/layout/layers';
-import type { HoverInfo } from '@/domain/model/catalog';
+import type { HoverInfo } from '@/domain/model/viewport';
 import { hoveredBuilding } from '@/engine/interaction';
 import { HoveredBuildingBadge } from '@/features/canvas/HoveredBuildingBadge';
 import { LayerVisibilityPopover } from '@/features/canvas/LayerVisibilityPopover';

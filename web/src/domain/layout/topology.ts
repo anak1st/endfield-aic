@@ -14,8 +14,11 @@ import {
   type ResolvedBuilding,
   directionDelta,
   oppositeDirection,
-} from '@/domain/layout/geometry';
-import type { Direction, PortKind, SelectionRef } from '@/domain/model/catalog';
+  } from '@/domain/layout/geometry';
+import type { Direction,
+  PortKind,
+} from '@/domain/model/catalog';
+import { SelectionRef } from '@/domain/model/viewport';
 
 export type NodeRefKey = string;
 

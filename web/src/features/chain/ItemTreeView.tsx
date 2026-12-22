@@ -40,7 +40,7 @@ import {
   layoutItemTree,
 } from '@/domain/production/itemTree';
 import { environmentKindLabel, recipeKindLabel } from '@/domain/production/recipes';
-import { ASSET_STAGE_STYLE } from '@/pages/gallery/AssetImage';
+import { ASSET_STAGE_STYLE } from '@/ui/AssetImage';
 import { pushEntity } from '@/store/entityNavStore';
 import { Badge } from '@/ui/Badge';
 import { BuildingIcon } from '@/ui/BuildingIcon';

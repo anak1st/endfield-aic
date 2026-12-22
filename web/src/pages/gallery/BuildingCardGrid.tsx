@@ -9,7 +9,7 @@ import {
 } from '@/domain/view/catalogDisplay';
 import { CATEGORY_STYLES, modeZh } from '@/domain/view/palette';
 import type { BuildingDef } from '@/domain/model/catalog';
-import { ASSET_STAGE_STYLE, AssetImage } from './AssetImage';
+import { ASSET_STAGE_STYLE, AssetImage } from '@/ui/AssetImage';
 import { GALLERY_CARD_HEIGHT_CLASS } from './galleryCardStyle';
 import { VectorPreviewImage } from './VectorPreviewImage';
 

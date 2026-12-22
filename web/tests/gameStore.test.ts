@@ -168,19 +168,21 @@ function makeSaveSummary(id: string, name: string): GameSaveSummary {
   };
 }
 
-/** 建立可手动回执/推送的假 WebSocket 连接，供检视状态机测试驱动。 */
-function openFakeGameSocket() {
+/** 统一测试用假 WebSocket 连接与桩环境安装器。 */
+interface FakeSocketInstance {
+  readyState: number;
+  onopen: (() => void) | null;
+  onmessage: ((ev: { data: string }) => void) | null;
+  onclose: ((ev?: { code?: number; reason?: string }) => void) | null;
+  onerror: (() => void) | null;
+  send(data: string): void;
+  close(): void;
+}
+
+function installFakeWebSocket() {
   const sent: Array<Record<string, unknown>> = [];
-  const sockets: Array<{
-    readyState: number;
-    onopen: (() => void) | null;
-    onmessage: ((ev: { data: string }) => void) | null;
-    onclose: ((ev: { code?: number }) => void) | null;
-    onerror: (() => void) | null;
-    send(data: string): void;
-    close(): void;
-  }> = [];
-  class FakeSocket {
+  const sockets: FakeSocketInstance[] = [];
+  class FakeSocket implements FakeSocketInstance {
     static CONNECTING = 0;
     static OPEN = 1;
     static CLOSING = 2;
@@ -188,7 +190,7 @@ function openFakeGameSocket() {
     readyState = FakeSocket.CONNECTING;
     onopen: (() => void) | null = null;
     onmessage: ((ev: { data: string }) => void) | null = null;
-    onclose: ((ev: { code?: number }) => void) | null = null;
+    onclose: ((ev?: { code?: number; reason?: string }) => void) | null = null;
     onerror: (() => void) | null = null;
     constructor() {
       sockets.push(this);
@@ -205,10 +207,19 @@ function openFakeGameSocket() {
     close: vi.fn(),
   });
   vi.stubGlobal('WebSocket', FakeSocket);
+  const openSocket = (socket: FakeSocketInstance) => {
+    socket.readyState = FakeSocket.OPEN;
+    socket.onopen?.();
+  };
+  return { sent, sockets, openSocket };
+}
+
+/** 建立并打开一条可手动回执/推送的假 WebSocket 连接。 */
+function openFakeGameSocket() {
+  const env = installFakeWebSocket();
   useGameStore.getState().connect();
-  sockets[0].readyState = FakeSocket.OPEN;
-  sockets[0].onopen?.();
-  return { sent, sockets };
+  env.openSocket(env.sockets[0]);
+  return env;
 }
 
 /** 为当前检视订阅返回回执，并等待 Promise 回调落定。 */
@@ -355,46 +366,19 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
   });
 
   it('旧 WebSocket 的延迟 onclose 不会污染新连接的已连接状态', () => {
-    const sockets: FakeSocket[] = [];
-    class FakeSocket {
-      static CONNECTING = 0;
-      static OPEN = 1;
-      static CLOSING = 2;
-      static CLOSED = 3;
-      readyState = FakeSocket.CONNECTING;
-      onopen: (() => void) | null = null;
-      onmessage: ((ev: { data: string }) => void) | null = null;
-      onclose: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      constructor() {
-        sockets.push(this);
-      }
-      send() {}
-      close() {
-        this.readyState = FakeSocket.CLOSED;
-      }
-    }
-
-    vi.stubGlobal('window', {
-      location: { protocol: 'http:', host: '127.0.0.1:3001' },
-      close: vi.fn(),
-    });
-    vi.stubGlobal('WebSocket', FakeSocket);
+    const { sockets, openSocket } = installFakeWebSocket();
 
     useGameStore.getState().connect();
     expect(sockets).toHaveLength(1);
     const first = sockets[0];
-    first.readyState = FakeSocket.OPEN;
-    first.onopen?.();
+    openSocket(first);
     expect(useGameStore.getState().wsStatus).toBe('connected');
 
     // 断开并立即重新建立新连接；旧 socket 的 onclose 随后才迟到触发
     useGameStore.getState().disconnect();
     useGameStore.getState().connect();
     expect(sockets).toHaveLength(2);
-    const second = sockets[1];
-    second.readyState = FakeSocket.OPEN;
-    second.onopen?.();
+    openSocket(sockets[1]);
     expect(useGameStore.getState().wsStatus).toBe('connected');
 
     first.onclose?.();
@@ -403,38 +387,12 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
 
   it('收到 4001 (superseded) 关闭码后进入接管态并停止自动重连，手动 connect 可重新接管', () => {
     vi.useFakeTimers();
-    const sockets: FakeSocket[] = [];
-    class FakeSocket {
-      static CONNECTING = 0;
-      static OPEN = 1;
-      static CLOSING = 2;
-      static CLOSED = 3;
-      readyState = FakeSocket.CONNECTING;
-      onopen: (() => void) | null = null;
-      onmessage: ((ev: { data: string }) => void) | null = null;
-      onclose: ((ev?: { code?: number; reason?: string }) => void) | null =
-        null;
-      onerror: (() => void) | null = null;
-      constructor() {
-        sockets.push(this);
-      }
-      send() {}
-      close() {
-        this.readyState = FakeSocket.CLOSED;
-      }
-    }
-
-    vi.stubGlobal('window', {
-      location: { protocol: 'http:', host: '127.0.0.1:3001' },
-      close: vi.fn(),
-    });
-    vi.stubGlobal('WebSocket', FakeSocket);
+    const { sockets, openSocket } = installFakeWebSocket();
 
     useGameStore.getState().connect();
     expect(sockets).toHaveLength(1);
     const first = sockets[0];
-    first.readyState = FakeSocket.OPEN;
-    first.onopen?.();
+    openSocket(first);
     expect(useGameStore.getState().wsStatus).toBe('connected');
 
     // 模拟被另一标签页接管，服务端下发 4001 关闭码
@@ -449,8 +407,7 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
     // 用户点击「重新接管」后建立新连接
     useGameStore.getState().connect();
     expect(sockets).toHaveLength(2);
-    sockets[1].readyState = FakeSocket.OPEN;
-    sockets[1].onopen?.();
+    openSocket(sockets[1]);
     expect(useGameStore.getState().wsStatus).toBe('connected');
 
     vi.useRealTimers();
@@ -700,38 +657,7 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
   });
 
   it('仓库调节失败进入弹窗内错误态，打开弹窗时清空；回执前保持 busy', async () => {
-    const sent: Array<Record<string, unknown>> = [];
-    const sockets: FakeSocket[] = [];
-    class FakeSocket {
-      static CONNECTING = 0;
-      static OPEN = 1;
-      static CLOSING = 2;
-      static CLOSED = 3;
-      readyState = FakeSocket.CONNECTING;
-      onopen: (() => void) | null = null;
-      onmessage: ((ev: { data: string }) => void) | null = null;
-      onclose: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      constructor() {
-        sockets.push(this);
-      }
-      send(data: string) {
-        sent.push(JSON.parse(data) as Record<string, unknown>);
-      }
-      close() {
-        this.readyState = FakeSocket.CLOSED;
-      }
-    }
-    vi.stubGlobal('window', {
-      location: { protocol: 'http:', host: '127.0.0.1:3001' },
-      close: vi.fn(),
-    });
-    vi.stubGlobal('WebSocket', FakeSocket);
-
-    useGameStore.getState().connect();
-    expect(sockets).toHaveLength(1);
-    sockets[0].readyState = FakeSocket.OPEN;
-    sockets[0].onopen?.();
+    const { sent } = openFakeGameSocket();
 
     const pending = useGameStore
       .getState()
@@ -940,6 +866,171 @@ describe('gameStore 实时消息状态机与 simFrameBuffer', () => {
     await ackLastSubscribe(sent);
     expect(useGameStore.getState().inspectPos).toBeNull();
     expect(useGameStore.getState().inspection).toEqual({ status: 'idle' });
+  });
+
+  it('丢弃错地区/错基地与切换订阅窗口期内的帧，且 selectView 被拒时回滚至原视角', async () => {
+    const { sent } = openFakeGameSocket();
+    const store = useGameStore.getState();
+    store.applyServerMessage({ type: 'layout', ...makeSessionLayout() });
+    store.applyServerMessage({
+      type: 'frame',
+      ...makeFrame({
+        region: 'valley_iv',
+        zone: 'hub',
+        tick: 24,
+        warehouse: { originium_ore: 1200 },
+      }),
+    });
+    expect(useGameStore.getState().warehouse.originium_ore).toBe(1200);
+
+    // 错地区帧必须直接丢弃，不污染当前地区总仓与帧缓冲。
+    const versionBeforeWrong = simFrameBuffer.version;
+    store.applyServerMessage({
+      type: 'frame',
+      ...makeFrame({
+        region: 'wuling',
+        zone: 'city',
+        tick: 99,
+        warehouse: { originium_ore: 9999 },
+      }),
+    });
+    expect(useGameStore.getState().tick).toBe(24);
+    expect(useGameStore.getState().warehouse.originium_ore).toBe(1200);
+    expect(simFrameBuffer.version).toBe(versionBeforeWrong);
+
+    // 切换至武陵城：未收到 subscribe ack 前，窗口期内到达的帧均不得写入。
+    store.selectView('wuling', 'city');
+    expect(useGameStore.getState().viewRegion).toBe('wuling');
+    expect(simFrameBuffer.active).toBe(false);
+    const versionWhilePending = simFrameBuffer.version;
+    store.applyServerMessage({
+      type: 'frame',
+      ...makeFrame({
+        region: 'wuling',
+        zone: 'city',
+        tick: 25,
+        warehouse: { originium_ore: 555 },
+      }),
+    });
+    expect(simFrameBuffer.version).toBe(versionWhilePending);
+    expect(useGameStore.getState().warehouse.originium_ore).toBe(1200);
+
+    // 若本次视角切换被服务端拒绝，视角应回滚回原四号谷地枢纽区并记录错误。
+    await ackLastSubscribe(sent, false, '目标基地不可用');
+    let state = useGameStore.getState();
+    expect(state.viewRegion).toBe('valley_iv');
+    expect(state.viewZone).toBe('hub');
+    expect(state.actionError).toBe('目标基地不可用');
+
+    // 重新切换并确认 ack 后，武陵帧正常生效。
+    store.selectView('wuling', 'city');
+    await ackLastSubscribe(sent, true);
+    store.applyServerMessage({
+      type: 'frame',
+      ...makeFrame({
+        region: 'wuling',
+        zone: 'city',
+        tick: 30,
+        warehouse: { originium_ore: 777 },
+      }),
+    });
+    state = useGameStore.getState();
+    expect(state.viewRegion).toBe('wuling');
+    expect(state.tick).toBe(30);
+    expect(state.warehouse.originium_ore).toBe(777);
+  });
+
+  it('删除存档立即失效在途详情请求，迟到响应不回写；并发写操作不互相提前清零 busy', async () => {
+    let resolveDetail!: (res: Response) => void;
+    let resolveRename!: (res: Response) => void;
+    let resolveSave!: (res: Response) => void;
+    const detailPromise = new Promise<Response>((resolve) => {
+      resolveDetail = resolve;
+    });
+    const renamePromise = new Promise<Response>((resolve) => {
+      resolveRename = resolve;
+    });
+    const savePromise = new Promise<Response>((resolve) => {
+      resolveSave = resolve;
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => {
+        if (url === '/api/saves/save-del' && (!init?.method || init.method === 'GET')) {
+          return detailPromise;
+        }
+        if (url === '/api/saves/save-del' && init?.method === 'DELETE') {
+          return Promise.resolve(
+            new Response(JSON.stringify({ deleted_id: 'save-del' }), {
+              status: 200,
+              headers: { 'content-type': 'application/json' },
+            }),
+          );
+        }
+        if (url === '/api/saves/save-keep' && init?.method === 'PATCH') {
+          return renamePromise;
+        }
+        if (url === '/api/session/save' && init?.method === 'POST') {
+          return savePromise;
+        }
+        return Promise.resolve(
+          new Response(JSON.stringify([]), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          }),
+        );
+      }),
+    );
+
+    // 1. 先发起详情请求，请求未完成时删除该存档，随后旧详情响应迟到不得回写。
+    const inflightDetail = useGameStore.getState().loadSaveDetail('save-del');
+    expect(useGameStore.getState().saveDetailLoading['save-del']).toBe(true);
+    await useGameStore.getState().removeSave('save-del');
+    expect(useGameStore.getState().saveDetailLoading['save-del']).toBeUndefined();
+    expect(useGameStore.getState().saveDetailErrors['save-del']).toBeUndefined();
+
+    resolveDetail(
+      new Response(JSON.stringify(makeSaveDetail('save-del', '已删存档')), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+    expect(await inflightDetail).toBeNull();
+    expect(useGameStore.getState().saveDetails['save-del']).toBeUndefined();
+    expect(useGameStore.getState().saveDetailLoading['save-del']).toBeUndefined();
+
+    // 2. 并发执行 session 与 saves 两个写操作：先结束一个时 actionBusy 仍应保持 true。
+    const pSave = useGameStore.getState().saveCurrent({ label: '手动' });
+    const pRename = useGameStore.getState().renameSave('save-keep', '新名字');
+    expect(useGameStore.getState().busyScopes).toEqual({ session: true, saves: true });
+    expect(useGameStore.getState().actionBusy).toBe(true);
+
+    resolveRename(
+      new Response(
+        JSON.stringify({
+          version: 4,
+          id: 'save-keep',
+          name: '新名字',
+          created_at_ms: 1,
+          updated_at_ms: 2,
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ),
+    );
+    await pRename;
+    expect(useGameStore.getState().busyScopes).toEqual({ session: true, saves: false });
+    expect(useGameStore.getState().actionBusy).toBe(true);
+
+    resolveSave(
+      new Response(JSON.stringify({ error: '测试中断' }), {
+        status: 500,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+    await pSave;
+    expect(useGameStore.getState().busyScopes).toEqual({ session: false, saves: false });
+    expect(useGameStore.getState().actionBusy).toBe(false);
   });
 
 });

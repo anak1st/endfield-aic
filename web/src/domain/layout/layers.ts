@@ -4,7 +4,7 @@
  * 预设只描述「一次点击打开了哪些层」，不限制用户之后单独开关。
  */
 
-import type { LayerVisibility } from '@/domain/model/catalog';
+import type { LayerVisibility } from '@/domain/model/viewport';
 
 /** 当前地区或蓝图预览是否具备对应的环境图层能力。 */
 export interface LayerCapabilities {

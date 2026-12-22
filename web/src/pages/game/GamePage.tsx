@@ -10,7 +10,7 @@ import { ChartLine, Layers, Package, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { ResolvedBaseLayout } from '@/domain/layout/geometry';
-import type { HoverInfo, SelectionRef } from '@/domain/model/catalog';
+import type { HoverInfo, SelectionRef } from '@/domain/model/viewport';
 import { TopDownViewport } from '@/engine/TopDownViewport';
 import { SelectionPickerDialog } from '@/features/canvas/SelectionPickerDialog';
 import { BottomHud } from '@/pages/game/BottomHud';
@@ -19,6 +19,7 @@ import { TopHud } from '@/pages/game/TopHud';
 import { ProductionReportDialog } from '@/pages/game/ProductionReportDialog';
 import { WarehouseDialog } from '@/pages/game/WarehouseDialog';
 import { BLUEPRINTS_PATH, HOME_PATH } from '@/app/routes';
+import { useDisplayPrefsStore } from '@/store/displayPrefsStore';
 import { useGameStore } from '@/store/gameStore';
 import { useNavOriginStore } from '@/store/navOriginStore';
 import { cn } from '@/ui/cn';
@@ -60,6 +61,7 @@ export function GamePage() {
   const setInspect = useGameStore((s) => s.setInspect);
 
   const [hover, setHover] = useState<HoverInfo | null>(null);
+  const renderFps = useDisplayPrefsStore((s) => s.renderFps);
   /** 当前单击选中的画布对象（建筑、传送带段或高架管道段）。 */
   const [inspected, setInspected] = useState<SelectionRef | null>(null);
   /** 同格多对象时的候选列表；非空时展示选择弹窗。 */
@@ -128,6 +130,7 @@ export function GamePage() {
                 traceEnabled={traceEnabled}
                 viewRotation={0}
                 liveSim
+                maxFps={renderFps}
                 cameraCommand={cameraCommand}
                 onSelect={(selection) => {
                   applySelection(selection);

@@ -2,12 +2,11 @@
  * 设置全屏页（`/settings`）：管理本地数据刷新、随包默认数据恢复与运行概况。
  */
 
-import { AlertTriangle, RefreshCw, RotateCcw } from 'lucide-react';
-import { Dialog } from 'radix-ui';
+import { RefreshCw, RotateCcw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { fetchDataStatus, restoreBundledData } from '@/services/http/system';
 import { BUILDINGS, ITEMS, RECIPES, REGIONS } from '@/domain/catalog/data';
-import type { BundledDataStatus } from '@/domain/model/catalog';
+import type { BundledDataStatus } from '@/domain/model/system';
 import { usePageBack } from '@/app/usePageBack';
 import { useBlueprintStore } from '@/store/blueprintStore';
 import {
@@ -16,11 +15,11 @@ import {
 } from '@/store/displayPrefsStore';
 import { Badge } from '@/ui/Badge';
 import { Button } from '@/ui/Button';
+import { ConfirmDialog } from '@/ui/ConfirmDialog';
 import { ControlGroup } from '@/ui/ControlGroup';
 import { KVGrid, type KVEntry } from '@/ui/KVGrid';
 import { PageHeader } from '@/ui/PageHeader';
 import { ScrollArea } from '@/ui/ScrollArea';
-import { Z_LAYER } from '@/ui/layers';
 
 const RUNTIME_SPECS: KVEntry[] = [
   { label: '游戏运行', value: '离开游戏页面自动暂停 · 返回后恢复' },
@@ -249,64 +248,32 @@ export function SettingsPage() {
         </div>
       </ScrollArea>
 
-      <Dialog.Root open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <Dialog.Portal>
-          <Dialog.Overlay
-            className={`fixed inset-0 ${Z_LAYER.ENTITY_DIALOG} aic-backdrop-in bg-foreground/50 backdrop-blur-[1px]`}
-          />
-          <Dialog.Content
-            className={`fixed left-1/2 top-1/2 ${Z_LAYER.DIALOG_POPOVER} w-[420px] max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-[2px] border border-foreground/25 bg-card p-5 shadow-xl outline-none`}
-          >
-            <div className="flex items-start gap-3">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-              <div className="min-w-0 flex-1">
-                <Dialog.Title className="text-sm font-semibold text-foreground">
-                  恢复内置蓝图
-                </Dialog.Title>
-                <Dialog.Description className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                  {dataStatus?.has_bundled_source
-                    ? '将用游戏自带的最新蓝图替换内置蓝图，并重新载入蓝图列表。你自建的蓝图不会受到影响。'
-                    : '当前没有可恢复的内置蓝图；确认后会重新载入蓝图列表。'}
-                </Dialog.Description>
-                {availableScopes.length > 0 && (
-                  <ul className="mt-3 space-y-1 border-t border-border pt-2.5 text-2xs text-foreground">
-                    {availableScopes.map((scope) => (
-                      <li
-                        key={scope.id}
-                        className="flex items-center justify-between"
-                      >
-                        <span>{scope.name}</span>
-                        <span className="font-mono text-muted-foreground">
-                          {scope.file_count} 份
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </div>
-
-            <div className="mt-5 flex items-center justify-end gap-2">
-              <Button
-                size="default"
-                variant="outline"
-                disabled={restoring}
-                onClick={() => setConfirmOpen(false)}
-              >
-                取消
-              </Button>
-              <Button
-                size="default"
-                variant="default"
-                disabled={restoring}
-                onClick={() => void handleRestore()}
-              >
-                {restoring ? '正在恢复...' : '确认恢复'}
-              </Button>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title="恢复内置蓝图"
+        description={
+          dataStatus?.has_bundled_source
+            ? '将用游戏自带的最新蓝图替换内置蓝图，并重新载入蓝图列表。你自建的蓝图不会受到影响。'
+            : '当前没有可恢复的内置蓝图；确认后会重新载入蓝图列表。'
+        }
+        confirmLabel={restoring ? '正在恢复...' : '确认恢复'}
+        busy={restoring}
+        onConfirm={() => void handleRestore()}
+      >
+        {availableScopes.length > 0 && (
+          <ul className="mt-3 space-y-1 border-t border-border pt-2.5 text-2xs text-foreground">
+            {availableScopes.map((scope) => (
+              <li key={scope.id} className="flex items-center justify-between">
+                <span>{scope.name}</span>
+                <span className="font-mono text-muted-foreground">
+                  {scope.file_count} 份
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </ConfirmDialog>
     </div>
   );
 }

@@ -22,7 +22,7 @@ import {
   powerFocusLayers,
   type LayerCapabilities,
 } from '@/domain/layout/layers';
-import type { LayerVisibility } from '@/domain/model/catalog';
+import type { LayerVisibility } from '@/domain/model/viewport';
 import { Button } from '@/ui/Button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/Tooltip';
 import { cn } from '@/ui/cn';

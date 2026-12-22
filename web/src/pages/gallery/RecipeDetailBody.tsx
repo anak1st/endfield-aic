@@ -25,7 +25,7 @@ import { RecipeOutcomeList } from '@/features/recipe/RecipeOutcomeList';
 import { Button } from '@/ui/Button';
 import { KVGrid, type KVEntry } from '@/ui/KVGrid';
 import { Section } from '@/ui/Section';
-import { AssetImage } from './AssetImage';
+import { AssetImage } from '@/ui/AssetImage';
 
 interface RecipeDetailBodyProps {
   recipe: RecipeDef;

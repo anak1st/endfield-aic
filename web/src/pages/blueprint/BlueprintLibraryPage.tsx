@@ -5,17 +5,17 @@
  * 右侧栏常驻展示基础规格、标签与建议项并进入单图预览。
  */
 
-import { Dialog } from 'radix-ui';
 import {
-  AlertTriangle,
   Eye,
   Layers,
   Map as MapIcon,
   RefreshCw,
   Trash2,
   X,
-} from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+  } from 'lucide-react';
+import { useEffect,
+  useMemo,
+  useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
   type BlueprintSort,
@@ -23,22 +23,21 @@ import {
   blueprintDisplayName,
   collectBlueprintTags,
   filterAndSortBlueprints,
-} from '@/domain/view/blueprintLibrary';
+  } from '@/domain/view/blueprintLibrary';
 import { itemIconUrl } from '@/domain/view/catalogDisplay';
-import { BUILDING_MAP, ITEM_MAP, REGION_MAP } from '@/domain/catalog/data';
-import type {
-  BlueprintIcon,
-  BlueprintSource,
-  BlueprintSummary,
-} from '@/domain/model/catalog';
-import { ASSET_STAGE_STYLE } from '@/pages/gallery/AssetImage';
+import { BUILDING_MAP,
+  ITEM_MAP,
+  REGION_MAP } from '@/domain/catalog/data';
+import type { BlueprintIcon } from '@/domain/model/factory';
+import { BlueprintSource, BlueprintSummary } from '@/domain/model/factory';
 import { blueprintDetailPath } from '@/app/routes';
 import { usePageBack } from '@/app/usePageBack';
-import { Z_LAYER } from '@/ui/layers';
 import { blueprintKey, useBlueprintStore } from '@/store/blueprintStore';
+import { ASSET_STAGE_STYLE } from '@/ui/AssetImage';
 import { Badge } from '@/ui/Badge';
 import { BuildingIcon } from '@/ui/BuildingIcon';
 import { Button } from '@/ui/Button';
+import { ConfirmDialog } from '@/ui/ConfirmDialog';
 import { KVGrid, type KVEntry } from '@/ui/KVGrid';
 import { PageHeader } from '@/ui/PageHeader';
 import { PanelEmptyState } from '@/ui/PanelEmptyState';
@@ -566,55 +565,19 @@ export function BlueprintLibraryPage() {
         </SidePanel>
       </div>
 
-      {/* 删除用户蓝图二次确认弹窗 */}
-      <Dialog.Root
+      <ConfirmDialog
         open={deleteTarget !== null}
         onOpenChange={(open) => {
-          if (!open && !deleting) setDeleteTarget(null);
+          if (!open) setDeleteTarget(null);
         }}
-      >
-        <Dialog.Portal>
-          <Dialog.Overlay
-            className={`fixed inset-0 ${Z_LAYER.ENTITY_DIALOG} bg-foreground/25 backdrop-blur-[1px]`}
-          />
-          <Dialog.Content
-            aria-describedby={undefined}
-            className={`fixed left-1/2 top-1/2 ${Z_LAYER.ENTITY_DIALOG} w-full max-w-sm -translate-x-1/2 -translate-y-1/2 border border-border bg-card p-5 shadow-lg focus-visible:outline-none`}
-          >
-            <div className="flex items-center gap-2 text-destructive">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              <Dialog.Title className="text-sm font-semibold text-foreground">
-                删除用户蓝图
-              </Dialog.Title>
-            </div>
-
-            <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-              确认永久删除用户蓝图「{deleteTarget?.name ?? ''}」？删除后无法恢复。
-            </p>
-
-            <div className="mt-5 flex justify-end gap-2">
-              <Button
-                size="default"
-                variant="outline"
-                disabled={deleting}
-                onClick={() => setDeleteTarget(null)}
-              >
-                取消
-              </Button>
-              <Button
-                size="default"
-                variant="default"
-                disabled={deleting}
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                onClick={() => void handleConfirmDelete()}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>确认删除</span>
-              </Button>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+        title="删除用户蓝图"
+        description={`确认永久删除用户蓝图「${deleteTarget?.name ?? ''}」？删除后无法恢复。`}
+        confirmLabel="确认删除"
+        confirmIcon={<Trash2 className="h-3.5 w-3.5" />}
+        tone="destructive"
+        busy={deleting}
+        onConfirm={() => void handleConfirmDelete()}
+      />
     </div>
   );
 }

@@ -5,7 +5,12 @@
  * 视觉原则：高克制亮灰纸底 + 锐利直角结构线 + 极细职能色条 + 工业信号黄聚焦点缀。
  */
 
-import type { BuildingCategory, BuildingMode, Direction } from '@/domain/model/catalog';
+import type {
+  BuildingCategory,
+  BuildingMode,
+  Direction,
+  ItemCategory,
+} from '@/domain/model/catalog';
 
 export const CANVAS_PALETTE = {
   /** 画布外围工作台背景（冷静浅灰纸白）。 */
@@ -98,6 +103,45 @@ export const CANVAS_PALETTE = {
   errorRed: 0xdc2626,
   disabledFill: 0xe5e7eb,
 } as const;
+
+/** 管道流体介质色板（供管道流点与图标采样未就绪时的兜底色使用）。 */
+export const FLUID_ITEM_COLORS: Record<string, number> = {
+  water_clean: 0x38bdf8,
+  water_polluted: 0x64748b,
+  acid_precipitation: 0xf59e0b,
+  xiranite_liquid: 0x10b981,
+  xiranite_heavy_liquid: 0x059669,
+  xircon_effluent: 0xa78bfa,
+  cuprium_solution: 0xef4444,
+  cuprium_red_solution: 0xdc2626,
+  inergen: 0x67e8f9,
+  xiragen: 0x34d399,
+  xiragen_heavy: 0x0d9488,
+  cuprium_gas: 0xf97316,
+  cuprium_red_gas: 0xea580c,
+  cuprium_scorched_gas: 0xb91c1c,
+  cuprium_bright_gas_clear: 0xfacc15,
+  cuprium_bright_gas_turbid: 0xca8a04,
+};
+
+/** 固态物品按官方 4 大分类映射的兜底色。 */
+export const CATEGORY_DOT_COLORS: Record<ItemCategory, number> = {
+  natural_resource: 0xd97706,
+  industrial_product: 0x3b82f6,
+  usable_item: 0x16a34a,
+  functional_item: 0xeab308,
+};
+
+/** 推导任意物品的兜底色（流体按介质色，固体按官方分类色）。 */
+export function resolveItemDotColor(
+  itemId: string,
+  category?: ItemCategory,
+): number {
+  const fluid = FLUID_ITEM_COLORS[itemId];
+  if (fluid !== undefined) return fluid;
+  if (category) return CATEGORY_DOT_COLORS[category];
+  return CANVAS_PALETTE.signalYellow;
+}
 
 /**
  * 生产报表的统一三色：生产用蓝、消耗用黄、消耗超过生产（不足）用橙。

@@ -1,0 +1,206 @@
+/**
+ * 画布原生指针与滚轮交互控制器：拖拽平移、以指针为锚点缩放、悬停命中与单选/多选分发。
+ */
+
+import type { BaseViewportProps } from '@/engine/types';
+import {
+  type Camera,
+  MAX_SCALE,
+  MIN_SCALE,
+  panCamera,
+  screenToGrid,
+  zoomCameraAt,
+} from './camera';
+import { buildHoverInfo, hitTestCandidates, hitTestCell } from './interaction';
+
+export interface ViewportInputHooks {
+  /** 返回当前最新的视口 props。 */
+  getProps: () => BaseViewportProps;
+  /** 当前是否处于动画锁定态（如旋转过渡中）。 */
+  isLocked: () => boolean;
+  /** 读取当前相机态。 */
+  readCamera: () => Camera;
+  /** 写入并应用新的相机态。 */
+  applyCamera: (camera: Camera, notifyZoom: boolean) => void;
+  /** 取消正在进行的相机补间。 */
+  cancelCameraTween: () => void;
+  /** 标记用户已手动移动/缩放相机。 */
+  markUserMovedCamera: () => void;
+  /** 读取当前悬停格坐标。 */
+  getHoverCell: () => [number, number] | null;
+  /** 更新悬停格坐标并刷新悬停描边。 */
+  setHoverCell: (cell: [number, number] | null) => void;
+}
+
+/** 绑定宿主 DOM 元素的全部指针与滚轮事件，返回解绑函数。 */
+export function attachViewportInput(
+  host: HTMLElement,
+  hooks: ViewportInputHooks,
+): () => void {
+  let dragging = false;
+  let moved = false;
+  let startX = 0;
+  let startY = 0;
+  let dragStartCamera: Camera | null = null;
+
+  const clearHover = () => {
+    if (hooks.getHoverCell() !== null) {
+      hooks.setHoverCell(null);
+      hooks.getProps().onHover?.(null);
+    }
+  };
+
+  const onPointerDown = (e: PointerEvent) => {
+    if (hooks.isLocked()) return;
+    if (e.button !== 0 && e.button !== 1) return;
+    dragging = true;
+    moved = false;
+    startX = e.clientX;
+    startY = e.clientY;
+    dragStartCamera = hooks.readCamera();
+    host.setPointerCapture(e.pointerId);
+  };
+
+  const onPointerMove = (e: PointerEvent) => {
+    if (hooks.isLocked()) return;
+
+    if (dragging) {
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+        moved = true;
+        hooks.markUserMovedCamera();
+      }
+      if (dragStartCamera) {
+        hooks.cancelCameraTween();
+        hooks.applyCamera(panCamera(dragStartCamera, dx, dy), false);
+      }
+      return;
+    }
+
+    const props = hooks.getProps();
+    const cell = screenToGrid(
+      e.clientX,
+      e.clientY,
+      host.getBoundingClientRect(),
+      hooks.readCamera(),
+      props.layout,
+    );
+    const prev = hooks.getHoverCell();
+    if (
+      (cell === null && prev === null) ||
+      (cell !== null &&
+        prev !== null &&
+        cell[0] === prev[0] &&
+        cell[1] === prev[1])
+    ) {
+      return;
+    }
+    hooks.setHoverCell(cell);
+    props.onHover?.(cell ? buildHoverInfo(props.layout, cell[0], cell[1]) : null);
+  };
+
+  const onPointerUp = (e: PointerEvent) => {
+    if (!dragging) return;
+    dragging = false;
+    dragStartCamera = null;
+    if (host.hasPointerCapture(e.pointerId)) {
+      host.releasePointerCapture(e.pointerId);
+    }
+    if (moved || hooks.isLocked() || e.button !== 0) return;
+
+    const props = hooks.getProps();
+    const cell = screenToGrid(
+      e.clientX,
+      e.clientY,
+      host.getBoundingClientRect(),
+      hooks.readCamera(),
+      props.layout,
+    );
+    const includeFormation = props.enableFormationSelection !== false;
+    if (cell) {
+      const candidates = hitTestCandidates(
+        props.layout,
+        props.layers,
+        cell[0],
+        cell[1],
+        includeFormation,
+      );
+      if (candidates.length > 1 && props.onSelectCandidates) {
+        props.onSelectCandidates(candidates, cell);
+        return;
+      }
+    }
+    props.onSelect(
+      cell
+        ? hitTestCell(
+            props.layout,
+            props.layers,
+            cell[0],
+            cell[1],
+            includeFormation,
+          )
+        : null,
+    );
+  };
+
+  // 指针捕获可能被系统中断而不产生 pointerup；中断时清理拖动状态与悬停高亮。
+  const interruptDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    dragStartCamera = null;
+    clearHover();
+  };
+
+  const onWheel = (e: WheelEvent) => {
+    if (hooks.isLocked()) return;
+    e.preventDefault();
+    const rect = host.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const current = hooks.readCamera();
+
+    let dy = e.deltaY;
+    if (e.deltaMode === 1) dy *= 16;
+    else if (e.deltaMode === 2) dy *= 100;
+    dy = Math.max(-100, Math.min(100, dy));
+    const sensitivity = e.ctrlKey ? 0.0075 : 0.0016;
+    const nextScale = Math.max(
+      MIN_SCALE,
+      Math.min(MAX_SCALE, current.scale * Math.exp(-dy * sensitivity)),
+    );
+    if (Math.abs(nextScale - current.scale) < 1e-5) return;
+
+    hooks.cancelCameraTween();
+    hooks.applyCamera(
+      zoomCameraAt(
+        current,
+        e.clientX - rect.left,
+        e.clientY - rect.top,
+        rect.width,
+        rect.height,
+        nextScale,
+      ),
+      false,
+    );
+    hooks.markUserMovedCamera();
+    hooks.getProps().onZoomChange?.(Math.round(nextScale * 100));
+  };
+
+  host.addEventListener('pointerdown', onPointerDown);
+  host.addEventListener('pointermove', onPointerMove);
+  host.addEventListener('pointerup', onPointerUp);
+  host.addEventListener('pointerleave', clearHover);
+  host.addEventListener('pointercancel', interruptDrag);
+  host.addEventListener('lostpointercapture', interruptDrag);
+  host.addEventListener('wheel', onWheel, { passive: false });
+
+  return () => {
+    host.removeEventListener('pointerdown', onPointerDown);
+    host.removeEventListener('pointermove', onPointerMove);
+    host.removeEventListener('pointerup', onPointerUp);
+    host.removeEventListener('pointerleave', clearHover);
+    host.removeEventListener('pointercancel', interruptDrag);
+    host.removeEventListener('lostpointercapture', interruptDrag);
+    host.removeEventListener('wheel', onWheel);
+  };
+}

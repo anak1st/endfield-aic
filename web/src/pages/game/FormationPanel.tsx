@@ -15,7 +15,7 @@ import { Badge } from '@/ui/Badge';
 import { KVGrid, type KVEntry } from '@/ui/KVGrid';
 import { ScrollArea } from '@/ui/ScrollArea';
 import { Section } from '@/ui/Section';
-import { ChannelProgressRow } from './DeviceRuntimePanel';
+import { ChannelProgressRow } from './ChannelProgressRow';
 
 interface FormationPanelProps {
   formation: ResolvedFormation;

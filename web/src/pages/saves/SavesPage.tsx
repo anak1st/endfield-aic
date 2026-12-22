@@ -6,7 +6,6 @@
  * - 右栏：顶部支持编辑名称、加载最新进度与删除存档（需确认）；下方展示该存档的全部保存点记录并支持加载或删除（需确认）。
  */
 
-import { Dialog } from 'radix-ui';
 import {
   AlertTriangle,
   Archive,
@@ -28,6 +27,7 @@ import { usePageBack } from '@/app/usePageBack';
 import { formatWorldClock, useGameStore } from '@/store/gameStore';
 import { Badge } from '@/ui/Badge';
 import { Button } from '@/ui/Button';
+import { ConfirmDialog } from '@/ui/ConfirmDialog';
 import { PageHeader } from '@/ui/PageHeader';
 import { ScrollArea } from '@/ui/ScrollArea';
 import { cn } from '@/ui/cn';
@@ -576,56 +576,23 @@ export function SavesPage() {
         </div>
       )}
 
-      {/* 删除二次确认弹窗 */}
-      <Dialog.Root
+      <ConfirmDialog
         open={deleteTarget !== null}
         onOpenChange={(open) => {
           if (!open) setDeleteTarget(null);
         }}
-      >
-        <Dialog.Portal>
-          <Dialog.Overlay
-            className={`fixed inset-0 ${Z_LAYER.ENTITY_DIALOG} bg-foreground/25 backdrop-blur-[1px]`}
-          />
-          <Dialog.Content
-            aria-describedby={undefined}
-            className={`fixed left-1/2 top-1/2 ${Z_LAYER.ENTITY_DIALOG} w-full max-w-sm -translate-x-1/2 -translate-y-1/2 border border-border bg-card p-5 shadow-lg focus-visible:outline-none`}
-          >
-            <div className="flex items-center gap-2 text-destructive">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              <Dialog.Title className="text-sm font-semibold text-foreground">
-                {deleteTarget?.kind === 'save' ? '删除存档' : '删除保存记录'}
-              </Dialog.Title>
-            </div>
-
-            <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-              {deleteTarget?.kind === 'save'
-                ? `确认删除存档「${deleteTarget.title}」及其全部保存记录？删除后无法恢复。`
-                : `确认删除记录「${deleteTarget?.title ?? ''}」？删除后无法恢复。`}
-            </p>
-
-            <div className="mt-5 flex justify-end gap-2">
-              <Button
-                size="default"
-                variant="outline"
-                onClick={() => setDeleteTarget(null)}
-              >
-                取消
-              </Button>
-              <Button
-                size="default"
-                variant="default"
-                disabled={actionBusy}
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                onClick={() => void handleConfirmDelete()}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>确认删除</span>
-              </Button>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+        title={deleteTarget?.kind === 'save' ? '删除存档' : '删除保存记录'}
+        description={
+          deleteTarget?.kind === 'save'
+            ? `确认删除存档「${deleteTarget.title}」及其全部保存记录？删除后无法恢复。`
+            : `确认删除记录「${deleteTarget?.title ?? ''}」？删除后无法恢复。`
+        }
+        confirmLabel="确认删除"
+        confirmIcon={<Trash2 className="h-3.5 w-3.5" />}
+        tone="destructive"
+        busy={actionBusy}
+        onConfirm={() => void handleConfirmDelete()}
+      />
 
     </div>
   );

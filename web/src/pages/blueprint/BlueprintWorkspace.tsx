@@ -3,13 +3,14 @@
  */
 
 import { useEffect, useState } from 'react';
-import type { HoverInfo, SelectionRef } from '@/domain/model/catalog';
+import type { HoverInfo, SelectionRef } from '@/domain/model/viewport';
 import { TopDownViewport } from '@/engine/TopDownViewport';
 import { SelectionPickerDialog } from '@/features/canvas/SelectionPickerDialog';
 import { ViewportHud } from '@/pages/blueprint/ViewportHud';
 import { InspectorPanel } from '@/pages/blueprint/inspector/InspectorPanel';
 import { useBlueprintStore } from '@/store/blueprintStore';
 import { useBlueprintViewStore } from '@/store/blueprintViewStore';
+import { useDisplayPrefsStore } from '@/store/displayPrefsStore';
 import { Button } from '@/ui/Button';
 import { SidePanel } from '@/ui/SidePanel';
 
@@ -30,6 +31,7 @@ export function BlueprintWorkspace({ onRetry }: BlueprintWorkspaceProps) {
   const viewRotation = useBlueprintViewStore((s) => s.viewRotation);
   const cameraCommand = useBlueprintViewStore((s) => s.cameraCommand);
   const setSelection = useBlueprintViewStore((s) => s.setSelection);
+  const renderFps = useDisplayPrefsStore((s) => s.renderFps);
 
   const [hover, setHover] = useState<HoverInfo | null>(null);
   const [picker, setPicker] = useState<SelectionRef[] | null>(null);
@@ -73,6 +75,7 @@ export function BlueprintWorkspace({ onRetry }: BlueprintWorkspaceProps) {
               selection={selection}
               traceEnabled={traceEnabled}
               viewRotation={viewRotation}
+              maxFps={renderFps}
               cameraCommand={cameraCommand}
               onSelect={(next) => {
                 setPicker(null);

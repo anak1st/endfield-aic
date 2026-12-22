@@ -7,7 +7,7 @@
 import { Eye } from 'lucide-react';
 import { useEffect } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
-import type { BlueprintSource } from '@/domain/model/catalog';
+import type { BlueprintSource } from '@/domain/model/factory';
 import { BlueprintWorkspace } from '@/pages/blueprint/BlueprintWorkspace';
 import { BLUEPRINTS_PATH } from '@/app/routes';
 import { useBlueprintStore } from '@/store/blueprintStore';

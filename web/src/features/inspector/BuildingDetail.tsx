@@ -4,7 +4,10 @@
  * 面板尺寸原则：图片只做识别（40px），长列表一律折叠；完整配方与全局链路不在侧栏展开。
  */
 
-import { ArrowDownLeft, ArrowUpRight, X } from 'lucide-react';
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  X } from 'lucide-react';
 import { useMemo } from 'react';
 import { itemIconUrl } from '@/domain/view/catalogDisplay';
 import { outputSlotLabel } from '@/domain/view/deviceConfig';
@@ -12,15 +15,20 @@ import {
   canConfigureExternalSupply,
   type ResolvedBaseLayout,
   type ResolvedBuilding,
-} from '@/domain/layout/geometry';
-import { CATEGORY_STYLES, directionZh, modeZh } from '@/domain/view/palette';
+  } from '@/domain/layout/geometry';
+import { CATEGORY_STYLES,
+  directionZh,
+  modeZh } from '@/domain/view/palette';
 import type { RecipeIndex } from '@/domain/production/recipes';
 import {
   type StaticTopology,
   parseSelectionKey,
   traceConnectedChain,
-} from '@/domain/layout/topology';
-import type { BuildingDef, ItemDef, SelectionRef } from '@/domain/model/catalog';
+  } from '@/domain/layout/topology';
+import type { BuildingDef,
+  ItemDef,
+} from '@/domain/model/catalog';
+import { SelectionRef } from '@/domain/model/viewport';
 import { Badge } from '@/ui/Badge';
 import { BuildingIcon } from '@/ui/BuildingIcon';
 import { Button } from '@/ui/Button';

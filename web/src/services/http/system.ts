@@ -6,7 +6,7 @@ import type {
   AppConfig,
   BundledDataStatus,
   RestoreDataResponse,
-} from '@/domain/model/catalog';
+} from '@/domain/model/system';
 import { fetchJson } from './client';
 
 /** 当前服务进程声明的宿主能力。 */

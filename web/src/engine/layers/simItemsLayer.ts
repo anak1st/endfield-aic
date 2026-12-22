@@ -1,40 +1,18 @@
 /**
- * 2Hz 实时仿真的在途物品与设备异常状态渲染层。
+ * 2Hz 实时仿真的在途物品与离场尾段渲染层。
  *
- * 在途物品的显示整体延后一个移动周期：冷却为整周期时位于上一格锚点，冷却为 0 时停在
- * 当前格锚点（直行格即格心）。物品沿中心线行进，转弯格沿圆角转向、整个物品（底托与图标）
- * 朝向跟随切线旋转；
- * 首格从上游设备中心滑出，末格离开后再走完一段离场尾段滑入下游设备中心。
- * 暂停时冻结、倍速时按倍率加快。
- * 传送带物品按缩放 LOD 显示：
- * - 物品底托是切掉四角的小八边形，外沿为黑色与物品基础色叠加的描边；
- * - 近景（缩放 >= 80%）：官方物品图标叠在八边形底托上；
- * - 远景（缩放 < 80%）：只显示同一八边形底托，填充为物品基础色；
- * - 近景底色为 50% 白 + 50% 基础色，描边统一为 50% 黑 + 50% 基础色；
- * - 分流 / 汇流 / 桥接 / 准入四组 1×1 物流组件（传送带与管道两通道）均视为独立设备，
- *   其格内不绘制任何在途物品，也不保留占位。
- * 管道在途物仍以介质色圆形流点表示，并位于高架管道层之下。
+ * 在途物品显示整体延后一个移动周期：冷却为整周期时位于上一格锚点，冷却为 0 时停在
+ * 当前格锚点，沿路径中心线滑行并在转弯格沿圆角切线转向；首格从上游设备中心滑出，
+ * 末格离开后走完离场尾段滑入下游设备中心。
+ * 传送带物品按缩放 LOD 切换八边形色块与官方物品图标；管道在途物以介质色流点表示。
  */
 
-import { Assets, Container, Graphics, Sprite, type Texture } from 'pixi.js';
-import { itemIconUrl } from '@/domain/view/catalogDisplay';
-import { ITEM_MAP } from '@/domain/catalog/data';
+import { Container, Graphics, Sprite } from 'pixi.js';
 import {
   directionDelta,
   oppositeDirection,
   type ResolvedBaseLayout,
 } from '@/domain/layout/geometry';
-import {
-  averageSampledColor,
-  mixColorWithBlack,
-  mixColorWithWhite,
-} from '@/domain/view/itemColor';
-import {
-  itemCellFlows,
-  itemExcludedCells,
-} from '@/domain/view/itemDisplay';
-import { CANVAS_PALETTE } from '@/domain/view/palette';
-import { sampleSimElapsedTicks, simFrameBuffer } from '@/engine/simBuffer';
 import {
   buildItemCellTrack,
   channelMovePeriodTicks,
@@ -43,12 +21,21 @@ import {
   sampleLaggedCellPose,
   type ItemCellTrack,
 } from '@/domain/layout/simMotion';
-import type { ItemCategory, LayerVisibility } from '@/domain/model/catalog';
+import type { LayerVisibility } from '@/domain/model/viewport';
+import { itemCellFlows, itemExcludedCells } from '@/domain/view/itemDisplay';
+import { sampleSimElapsedTicks, simFrameBuffer } from '@/engine/simBuffer';
+import {
+  acquireItemTexture,
+  getItemSampleRevision,
+  getItemTextureRevision,
+  resolveCatalogItemDotColor,
+  resolveItemTileColors,
+} from './itemTextures';
 import {
   BELT_CORNER_RADIUS,
   CELL_SIZE,
   PIPE_CORNER_RADIUS,
-} from '@/engine/layers/primitives';
+} from './primitives';
 
 /** 切换到官方物品图标显示的最小相机缩放比例。 */
 export const ICON_LOD_MIN_SCALE = 0.8;
@@ -64,138 +51,7 @@ const BELT_ITEM_FOCUS_ALPHA = 0.14;
 const PIPE_DOT_RADIUS = 3.4;
 const PIPE_DOT_BORDER = 0.9;
 
-/** 近景底色与描边的混合比例：各 50% 白 / 黑 + 50% 基础色。 */
-const ITEM_SURFACE_WHITE_RATIO = 0.5;
-const ITEM_BORDER_BLACK_RATIO = 0.5;
-
-/** 管道介质色板（供管道流点与采样未就绪时的兜底使用）。 */
-const FLUID_ITEM_COLORS: Record<string, number> = {
-  water_clean: 0x38bdf8,
-  water_polluted: 0x64748b,
-  acid_precipitation: 0xf59e0b,
-  xiranite_liquid: 0x10b981,
-  xiranite_heavy_liquid: 0x059669,
-  xircon_effluent: 0xa78bfa,
-  cuprium_solution: 0xef4444,
-  cuprium_red_solution: 0xdc2626,
-  inergen: 0x67e8f9,
-  xiragen: 0x34d399,
-  xiragen_heavy: 0x0d9488,
-  cuprium_gas: 0xf97316,
-  cuprium_red_gas: 0xea580c,
-  cuprium_scorched_gas: 0xb91c1c,
-  cuprium_bright_gas_clear: 0xfacc15,
-  cuprium_bright_gas_turbid: 0xca8a04,
-};
-
-/** 固态物品按官方 4 大分类映射的兜底色。 */
-const CATEGORY_DOT_COLORS: Record<ItemCategory, number> = {
-  natural_resource: 0xd97706,
-  industrial_product: 0x3b82f6,
-  usable_item: 0x16a34a,
-  functional_item: 0xeab308,
-};
-
-/** 推导任意物品的兜底色（流体按介质色，固体按官方分类色）。 */
-export function resolveItemDotColor(itemId: string): number {
-  const fluid = FLUID_ITEM_COLORS[itemId];
-  if (fluid !== undefined) return fluid;
-  const cat = ITEM_MAP.get(itemId)?.category;
-  if (cat) return CATEGORY_DOT_COLORS[cat];
-  return CANVAS_PALETTE.signalYellow;
-}
-
-type TextureCacheEntry = Texture | 'loading' | 'failed';
-const textureCache = new Map<string, TextureCacheEntry>();
-let textureRevision = 0;
-
-/** 异步按需预加载物品图标纹理；尚未就绪时返回 `null` 由调用方回退色块。 */
-function acquireItemTexture(itemId: string): Texture | null {
-  const entry = textureCache.get(itemId);
-  if (entry === 'loading' || entry === 'failed') return null;
-  if (entry) return entry;
-
-  textureCache.set(itemId, 'loading');
-  void Assets.load<Texture>(itemIconUrl(itemId))
-    .then((tex) => {
-      textureCache.set(itemId, tex);
-      textureRevision += 1;
-    })
-    .catch(() => {
-      textureCache.set(itemId, 'failed');
-    });
-  return null;
-}
-
-const sampledItemColors = new Map<string, number>();
-const sampledItemFailed = new Set<string>();
-const samplingItem = new Set<string>();
-let sampleRevision = 0;
-
-/** 将已加载的物品图标压到 32×32 后采样 alpha 加权平均色。 */
-function beginItemColorSample(itemId: string): void {
-  if (
-    sampledItemColors.has(itemId) ||
-    sampledItemFailed.has(itemId) ||
-    samplingItem.has(itemId) ||
-    typeof Image === 'undefined'
-  ) {
-    return;
-  }
-  samplingItem.add(itemId);
-  const image = new Image();
-  image.decoding = 'async';
-  image.onload = () => {
-    try {
-      const size = 32;
-      const canvas = document.createElement('canvas');
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      if (!ctx) throw new Error('无法创建采样画布');
-      ctx.drawImage(image, 0, 0, size, size);
-      const pixels = ctx.getImageData(0, 0, size, size).data;
-      const color = averageSampledColor(pixels);
-      if (color === null) sampledItemFailed.add(itemId);
-      else sampledItemColors.set(itemId, color);
-    } catch {
-      sampledItemFailed.add(itemId);
-    } finally {
-      samplingItem.delete(itemId);
-      sampleRevision += 1;
-    }
-  };
-  image.onerror = () => {
-    samplingItem.delete(itemId);
-    sampledItemFailed.add(itemId);
-    sampleRevision += 1;
-  };
-  image.src = itemIconUrl(itemId);
-}
-
-/** 取物品图标采样色；尚未完成采样时先回退兜底色并异步启动采样。 */
-function itemSampleColor(itemId: string): number {
-  const sampled = sampledItemColors.get(itemId);
-  if (sampled !== undefined) return sampled;
-  beginItemColorSample(itemId);
-  return resolveItemDotColor(itemId);
-}
-
-/** 取物品八边形底托的远景 / 近景填充色与统一描边色。 */
-function itemTileColors(itemId: string): {
-  farFill: number;
-  nearFill: number;
-  border: number;
-} {
-  const base = itemSampleColor(itemId);
-  return {
-    farFill: base,
-    nearFill: mixColorWithWhite(base, ITEM_SURFACE_WHITE_RATIO),
-    border: mixColorWithBlack(base, ITEM_BORDER_BLACK_RATIO),
-  };
-}
-
-/** 绘制切去四角的小八边形底托（外框尺寸在描边后仍严格等于 ITEM_SIZE）。 */
+/** 绘制切去四角的小八边形底托（外框尺寸在描边后严格等于 ITEM_SIZE）。 */
 function drawItemTile(
   g: Graphics,
   cx: number,
@@ -225,38 +81,28 @@ function drawItemTile(
     });
 }
 
-/** 绘制一个在途物品外观所需的字段。 */
 interface ItemAppearance {
   itemId: string;
   channel: 'belt' | 'pipe';
-  /** 传送带物品在管道专注时的透明度。 */
   alpha: number;
 }
 
-/** 单条在途物品在本帧的绘制数据。 */
 interface RenderItem extends ItemAppearance {
   cooldown: number;
-  /** 当前格中心坐标。 */
   centerX: number;
   centerY: number;
-  /** 当前格中心线轨迹；找不到路径方向的异常帧为 `null`，退回格心显示。 */
   track: ItemCellTrack | null;
-  /** 上一格中心线轨迹；显示延后一拍时走它的后半段。 */
   previousTrack: ItemCellTrack | null;
-  /** 单格移动周期（拍）。 */
   periodTicks: number;
 }
 
-/** 已离开路径末格、仍在走完延后一拍尾段的物品。 */
 interface DepartingItem extends ItemAppearance {
   track: ItemCellTrack;
   nextTrack: ItemCellTrack;
   periodTicks: number;
-  /** 首次发现其离开时的帧拍号。 */
   startTick: number;
 }
 
-/** 在途物品渲染节点：底托与图标共用一个可移动、可整体旋转的容器。 */
 interface ItemNode {
   root: Container;
   tile: Graphics;
@@ -266,8 +112,6 @@ interface ItemNode {
 export interface SimItemsLayerHandle {
   /** 挂载到画布 `rotator` 的在途物品容器（位于传送带之上、地面设备之下）。 */
   container: Container;
-  /** 挂载到设备层之上的状态微灯容器。 */
-  statusContainer: Container;
   /** 每渲染帧调用；按帧版本、纹理版本、缩放与图层可见性增量重绘，并按冷却插值物品位置。 */
   sync: (
     enabled: boolean,
@@ -278,23 +122,21 @@ export interface SimItemsLayerHandle {
     nowMs: number,
     animate: boolean,
   ) => void;
-  /** 销毁图层与内部对象池。 */
+  /** 销毁图层与内部对象池（重复调用安全）。 */
   destroy: () => void;
 }
 
-/** 创建 2Hz 实时在途物品与设备状态微灯渲染层。 */
+/** 创建 2Hz 实时在途物品渲染层。 */
 export function createSimItemsLayer(): SimItemsLayerHandle {
   const container = new Container();
   const itemContainer = new Container();
   container.addChild(itemContainer);
-  const statusContainer = new Container();
-  const statusGraphics = new Graphics();
-  statusContainer.addChild(statusGraphics);
 
   const nodes: ItemNode[] = [];
   let renderItems: RenderItem[] = [];
   let departingItems: DepartingItem[] = [];
 
+  let destroyed = false;
   let lastEnabled = false;
   let lastVersion = -1;
   let lastTexRev = -1;
@@ -332,7 +174,7 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
     node.icon.visible = false;
 
     if (item.channel === 'pipe') {
-      const dotColor = resolveItemDotColor(item.itemId);
+      const dotColor = resolveCatalogItemDotColor(item.itemId);
       node.tile
         .circle(0, 0, PIPE_DOT_RADIUS)
         .fill({ color: dotColor, alpha: 0.9 })
@@ -340,7 +182,7 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
       return;
     }
 
-    const tile = itemTileColors(item.itemId);
+    const tile = resolveItemTileColors(item.itemId);
     const texture = useIcons ? acquireItemTexture(item.itemId) : null;
     drawItemTile(
       node.tile,
@@ -440,43 +282,6 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
     return items;
   };
 
-  const drawDeviceStatuses = (
-    layout: ResolvedBaseLayout,
-    layers: LayerVisibility,
-  ): void => {
-    statusGraphics.clear();
-    if (!layers.ground || simFrameBuffer.deviceStatuses.length === 0) return;
-
-    const buildingFootprintByPos = new Map<string, [number, number]>();
-    for (const b of layout.buildings) {
-      buildingFootprintByPos.set(`${b.x},${b.y}`, [b.width, b.height]);
-    }
-
-    for (const st of simFrameBuffer.deviceStatuses) {
-      if (
-        st.status === 'working' ||
-        st.status === 'idle' ||
-        st.status === 'passive'
-      ) {
-        continue;
-      }
-      const fp = buildingFootprintByPos.get(`${st.pos[0]},${st.pos[1]}`);
-      const bw = fp ? fp[0] : 1;
-      const dx = (st.pos[0] + bw) * CELL_SIZE - 5.5;
-      const dy = st.pos[1] * CELL_SIZE + 5.5;
-      const lampColor =
-        st.status === 'unpowered'
-          ? CANVAS_PALETTE.errorRed
-          : st.status === 'blocked'
-            ? CANVAS_PALETTE.accentOrange
-            : 0x64748b;
-      statusGraphics
-        .circle(dx, dy, 3.6)
-        .fill({ color: lampColor })
-        .stroke({ width: 1.2, color: 0xffffff });
-    }
-  };
-
   /** 按服务端明确下发的离队事件，为刚离开路径末格的物品生成离场尾段。 */
   const spawnDepartingItems = (
     layout: ResolvedBaseLayout,
@@ -534,6 +339,7 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
     nowMs: number,
     animate: boolean,
   ) => {
+    if (destroyed) return;
     const region = layout.baseDef.region;
     const zone = layout.baseDef.zone;
     const shouldRender =
@@ -544,7 +350,6 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
 
     if (!shouldRender) {
       if (lastEnabled) {
-        statusGraphics.clear();
         for (const node of nodes) node.root.visible = false;
         renderItems = [];
         departingItems = [];
@@ -558,6 +363,8 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
 
     const useIcons = cameraScale >= ICON_LOD_MIN_SCALE;
     const version = simFrameBuffer.version;
+    const texRev = getItemTextureRevision();
+    const sampleRev = getItemSampleRevision();
     const dataChanged =
       !lastEnabled ||
       lastVersion !== version ||
@@ -572,8 +379,8 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
       visibilityChanged ||
       focusChanged ||
       lastUseIcons !== useIcons ||
-      lastTexRev !== textureRevision ||
-      lastSampleRev !== sampleRevision;
+      lastTexRev !== texRev ||
+      lastSampleRev !== sampleRev;
     const rotatorChanged = Math.abs(lastRotatorRad - rotatorRad) > 1e-4;
     const viewChanged =
       lastRegion !== region ||
@@ -591,9 +398,6 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
       }
       renderItems = buildRenderItems(layout, layers);
     }
-    if (dataChanged || visibilityChanged) {
-      drawDeviceStatuses(layout, layers);
-    }
 
     const elapsedTicks = animate ? sampleSimElapsedTicks(nowMs) : 0;
 
@@ -603,8 +407,7 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
       const tickNow = simFrameBuffer.tick;
       departingItems = departingItems.filter((item) => {
         const progress =
-          0.5 +
-          ((tickNow - item.startTick) + elapsedTicks) / item.periodTicks;
+          0.5 + (tickNow - item.startTick + elapsedTicks) / item.periodTicks;
         return progress <= 1.5;
       });
     }
@@ -661,7 +464,7 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
         const item = departingItems[i];
         const progress =
           0.5 +
-          ((simFrameBuffer.tick - item.startTick) + elapsedTicks) /
+          (simFrameBuffer.tick - item.startTick + elapsedTicks) /
             item.periodTicks;
         const pose = sampleDepartingCellPose(
           item.track,
@@ -677,8 +480,8 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
 
     lastEnabled = true;
     lastVersion = version;
-    lastTexRev = textureRevision;
-    lastSampleRev = sampleRevision;
+    lastTexRev = texRev;
+    lastSampleRev = sampleRev;
     lastUseIcons = useIcons;
     lastGround = layers.ground;
     lastPipe = layers.pipe;
@@ -692,11 +495,13 @@ export function createSimItemsLayer(): SimItemsLayerHandle {
 
   return {
     container,
-    statusContainer,
     sync,
     destroy: () => {
-      container.destroy({ children: true });
-      statusContainer.destroy({ children: true });
+      if (destroyed) return;
+      destroyed = true;
+      if (!container.destroyed) {
+        container.destroy({ children: true });
+      }
     },
   };
 }

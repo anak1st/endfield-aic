@@ -7,7 +7,7 @@ import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/ui/Button';
 import { Z_LAYER } from '@/ui/layers';
-import { ASSET_STAGE_STYLE, AssetImage } from './AssetImage';
+import { ASSET_STAGE_STYLE, AssetImage } from '@/ui/AssetImage';
 
 export interface ZoomEntry {
   /** 唯一键（用于列表渲染）。 */

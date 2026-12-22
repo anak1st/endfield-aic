@@ -14,7 +14,7 @@ import {
 } from '@/domain/layout/geometry';
 import { CANVAS_PALETTE, shortBuildingName } from '@/domain/view/palette';
 import type { StaticTopology } from '@/domain/layout/topology';
-import type { LayerVisibility } from '@/domain/model/catalog';
+import type { LayerVisibility } from '@/domain/model/viewport';
 import {
   createBuildingSprite,
   createLogisticsFittingSprite,

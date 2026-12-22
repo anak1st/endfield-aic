@@ -2,14 +2,17 @@
  * 未选中实体时的右侧基地概览子视图：规格指标、静态校验诊断、设备 BOM 与工程图例。
  */
 
-import { AlertTriangle, CheckCircle2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCircle2 } from 'lucide-react';
 import type { ResolvedBaseLayout } from '@/domain/layout/geometry';
-import { CANVAS_PALETTE, CATEGORY_STYLES, cssHex } from '@/domain/view/palette';
+import { CANVAS_PALETTE,
+  CATEGORY_STYLES,
+  cssHex } from '@/domain/view/palette';
 import type {
   BuildingDef,
-  IssueSeverity,
-  ValidationReport,
 } from '@/domain/model/catalog';
+import { IssueSeverity, ValidationReport } from '@/domain/model/factory';
 import { Badge } from '@/ui/Badge';
 import { BuildingIcon } from '@/ui/BuildingIcon';
 import { CollapsibleSection } from '@/ui/CollapsibleSection';

@@ -7,7 +7,7 @@ import type {
   BlueprintDocument,
   BlueprintSource,
   BlueprintSummary,
-} from '@/domain/model/catalog';
+} from '@/domain/model/factory';
 import { fetchJson } from './client';
 
 /** 平铺列出 `builtin` 与 `user` 目录下的全部蓝图摘要。 */
