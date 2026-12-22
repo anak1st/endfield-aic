@@ -3,12 +3,12 @@
 //! 负责暴露蓝图、产线规划、多存档、实时游戏会话与随包数据恢复接口，并可选托管前端静态产物；
 //! 实时会话状态、多存档读写与历史桶聚合等游戏领域逻辑位于 `aic-game`。
 
+pub mod bundled_data;
 pub mod config;
 pub mod error;
 pub mod routes;
 
 use std::fmt;
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -18,7 +18,7 @@ use axum::extract::Request;
 use axum::http::{HeaderValue, Method, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use tokio::sync::{Mutex, Notify, RwLock};
+use tokio::sync::{Mutex, Notify};
 use tower_http::compression::CompressionLayer;
 use tower_http::cors::{AllowHeaders, AllowOrigin, CorsLayer};
 use tower_http::services::{ServeDir, ServeFile};
@@ -36,8 +36,8 @@ pub struct AppState {
     pub game: GameRuntime,
     /// 可选的宿主退出信号：存在时允许通过接口结束宿主应用，并在保存会话后唤醒。
     quit_signal: Option<Arc<Notify>>,
-    /// 协调随包内置数据的覆盖恢复与读取，避免扫描蓝图时读到写入中的集合。
-    pub builtin_data_lock: RwLock<()>,
+    /// 串行化随包内置数据的覆盖恢复与读取，避免恢复期间扫描到写入中的目录。
+    pub builtin_data_lock: Mutex<()>,
     /// 串行化应用级本地配置文件的读写。
     config_lock: Mutex<()>,
 }
@@ -67,7 +67,7 @@ impl AppState {
             bundled_dir,
             game,
             quit_signal: None,
-            builtin_data_lock: RwLock::new(()),
+            builtin_data_lock: Mutex::new(()),
             config_lock: Mutex::new(()),
         }
     }
@@ -121,14 +121,10 @@ impl AppState {
     /// 当配置了有效且不同于 `data_dir` 的随包资源目录时返回其路径，避免开发态自我覆盖。
     pub fn distinct_bundled_dir(&self) -> Option<&Path> {
         let bundled = self.bundled_dir.as_deref()?;
-        if !bundled.is_dir() {
+        if !bundled.is_dir() || bundled_data::same_dir(bundled, &self.data_dir) {
             return None;
         }
-        let same_path = match (fs::canonicalize(bundled), fs::canonicalize(&self.data_dir)) {
-            (Ok(a), Ok(b)) => a == b,
-            _ => bundled == self.data_dir,
-        };
-        if same_path { None } else { Some(bundled) }
+        Some(bundled)
     }
 }
 

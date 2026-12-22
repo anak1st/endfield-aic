@@ -5,7 +5,7 @@
 //! - `<save_id>/snapshots/<snapshot_id>.json`：元信息、全部地区存档与历史的完整快照。
 //!
 //! 快照文件一次原子替换写入；追加快照不修改槽位元信息，最新一份与自动裁剪均按槽内单调序号 `seq` 决定。
-//! 读取时严格解析并静态校验整档，任一快照损坏或存在阻塞布局错误都会使整个槽位不可用。
+//! 列表与追加仅解析各快照的轻量头部并校验整档完整性，实际读档时再对目标快照执行完整反序列化与静态布局校验。
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -17,6 +17,7 @@ use aic_data::{CATALOG, ItemId, RegionId};
 use aic_sim::{
     RegionSave, SAVE_FORMAT_VERSION, TICKS_PER_SEC, ValidationReport, atomic_write_string,
 };
+use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 
 use crate::file_id::is_valid_file_id;
@@ -42,6 +43,30 @@ struct SnapshotFile {
     /// 玩家在当前存档中收藏的物品。
     #[serde(default)]
     favorite_items: BTreeSet<ItemId>,
+}
+
+/// 地区存档头部骨架（跳过基地实体与运行态明细，用于列表扫描与完整性校验）。
+#[derive(Debug, Deserialize)]
+struct RegionSaveHeader {
+    version: u32,
+    region: RegionId,
+    bases: BTreeMap<String, IgnoredAny>,
+}
+
+/// 地区历史头部骨架（跳过历史桶数组明细）。
+#[derive(Debug, Deserialize)]
+struct RegionHistoryHeader {
+    version: u32,
+}
+
+/// 快照轻量头部文档：验证完整 JSON 语法、版本与地区/历史清单一致性，无需分配重型实体数组。
+#[derive(Debug, Deserialize)]
+struct SnapshotHeaderFile {
+    meta: SnapshotMeta,
+    regions: BTreeMap<RegionId, RegionSaveHeader>,
+    histories: BTreeMap<RegionId, RegionHistoryHeader>,
+    #[serde(default)]
+    favorite_items: IgnoredAny,
 }
 
 /// 面向 `<data_dir>/saves/` 的本地多存档读写器。
@@ -160,14 +185,8 @@ impl SaveStore {
         if !dir.is_dir() {
             return Err(SaveStoreError::NotFound(format!("未找到存档：{save_id}")));
         }
-        let (slot, snapshots) = self.read_verified_slot(save_id, &dir)?;
-        Ok(GameSaveDetail {
-            slot,
-            snapshots: snapshots
-                .into_iter()
-                .map(|snapshot| snapshot.meta)
-                .collect(),
-        })
+        let (slot, snapshots) = self.read_verified_slot_headers(save_id, &dir)?;
+        Ok(GameSaveDetail { slot, snapshots })
     }
 
     /// 加载指定存档的最新快照或指定 `snapshot_id` 的历史保存点。
@@ -180,17 +199,19 @@ impl SaveStore {
         if !dir.is_dir() {
             return Err(SaveStoreError::NotFound(format!("未找到存档：{save_id}")));
         }
-        let (slot, snapshots) = self.read_verified_slot(save_id, &dir)?;
+        let (slot, headers) = self.read_verified_slot_headers(save_id, &dir)?;
         let target_id = snapshot_id
             .map(str::to_string)
-            .or_else(|| snapshots.first().map(|snapshot| snapshot.meta.id.clone()))
+            .or_else(|| headers.first().map(|meta| meta.id.clone()))
             .ok_or_else(|| SaveStoreError::Storage("存档不包含任何快照".to_string()))?;
-        let target = snapshots
-            .into_iter()
-            .find(|snapshot| snapshot.meta.id == target_id)
-            .ok_or_else(|| {
-                SaveStoreError::NotFound(format!("未找到存档 {save_id} 的快照：{target_id}"))
-            })?;
+        if !headers.iter().any(|meta| meta.id == target_id) {
+            return Err(SaveStoreError::NotFound(format!(
+                "未找到存档 {save_id} 的快照：{target_id}"
+            )));
+        }
+        let path = self.snapshot_path(save_id, &target_id)?;
+        let raw_snapshot: SnapshotFile = read_json(&path).map_err(SaveStoreError::Storage)?;
+        let target = validate_snapshot_file(&target_id, raw_snapshot)?;
         Ok(LoadedSnapshot {
             slot,
             snapshot: target.meta,
@@ -228,13 +249,6 @@ impl SaveStore {
             updated_at_ms: now,
         };
         let snapshot = self.build_snapshot(draft, 1, now)?;
-        let loaded = LoadedSnapshot {
-            slot: slot.clone(),
-            snapshot: snapshot.meta.clone(),
-            regions: snapshot.regions.clone(),
-            histories: snapshot.histories.clone(),
-            favorite_items: snapshot.favorite_items.clone(),
-        };
 
         let tmp_dir = self.dir.join(format!(".{save_id}.tmp"));
         let result = (|| -> Result<(), SaveStoreError> {
@@ -256,7 +270,13 @@ impl SaveStore {
             let _ = fs::remove_dir_all(&tmp_dir);
             return Err(err);
         }
-        Ok(loaded)
+        Ok(LoadedSnapshot {
+            slot,
+            snapshot: snapshot.meta,
+            regions: snapshot.regions,
+            histories: snapshot.histories,
+            favorite_items: snapshot.favorite_items,
+        })
     }
 
     /// 在已有存档槽追加一份快照。
@@ -273,10 +293,10 @@ impl SaveStore {
                 "目标存档不存在或已被删除：{save_id}"
             )));
         }
-        let (mut slot, existing) = self.read_verified_slot(save_id, &dir)?;
+        let (mut slot, existing) = self.read_verified_slot_headers(save_id, &dir)?;
         let next_seq = existing
             .first()
-            .map_or(1, |latest| latest.meta.seq.saturating_add(1));
+            .map_or(1, |latest| latest.seq.saturating_add(1));
         let snapshot = self.build_snapshot(draft, next_seq, current_unix_ms())?;
         let snapshot_id = snapshot.meta.id.clone();
         let path = self.snapshot_path(save_id, &snapshot_id)?;
@@ -289,19 +309,17 @@ impl SaveStore {
             .map_err(|err| SaveStoreError::Storage(format!("创建快照目录失败：{err}")))?;
         write_json_atomic(&path, &snapshot)?;
 
-        let auto = snapshot.meta.kind == SaveSnapshotKind::Auto;
+        if snapshot.meta.kind == SaveSnapshotKind::Auto {
+            prune_excess_auto_snapshots(&dir, &existing);
+        }
         slot.updated_at_ms = slot.updated_at_ms.max(snapshot.meta.created_at_ms);
-        let loaded = LoadedSnapshot {
+        Ok(LoadedSnapshot {
             slot,
-            snapshot: snapshot.meta.clone(),
+            snapshot: snapshot.meta,
             regions: snapshot.regions,
             histories: snapshot.histories,
             favorite_items: snapshot.favorite_items,
-        };
-        if auto && self.prune_auto_snapshots(&dir).is_err() {
-            tracing::warn!(%save_id, "自动存档裁剪失败");
-        }
-        Ok(loaded)
+        })
     }
 
     /// 重命名第一层游戏存档槽位。
@@ -344,7 +362,7 @@ impl SaveStore {
                 "未找到快照：{snapshot_id}"
             )));
         }
-        let (_, snapshots) = self.read_verified_slot(save_id, &dir)?;
+        let (_, snapshots) = self.read_verified_slot_headers(save_id, &dir)?;
         if snapshots.len() <= 1 {
             return Err(SaveStoreError::InvalidInput(
                 "不能删除存档内唯一保留的快照".to_string(),
@@ -355,12 +373,12 @@ impl SaveStore {
         Ok(())
     }
 
-    /// 校验并读取槽位元信息与全部快照；任一快照无法解析即整档报错。
-    fn read_verified_slot(
+    /// 校验并读取槽位元信息与全部快照头部；任一快照损坏或字段缺失即整档报错。
+    fn read_verified_slot_headers(
         &self,
         save_id: &str,
         dir: &Path,
-    ) -> Result<(SaveSlotMeta, Vec<SnapshotFile>), SaveStoreError> {
+    ) -> Result<(SaveSlotMeta, Vec<SnapshotMeta>), SaveStoreError> {
         let mut slot = self.read_slot_meta(dir)?;
         if slot.id != save_id {
             return Err(SaveStoreError::Storage(format!(
@@ -368,13 +386,13 @@ impl SaveStore {
                 slot.id
             )));
         }
-        let snapshots = self.scan_snapshots(dir)?;
+        let snapshots = self.scan_snapshot_headers(dir)?;
         if snapshots.is_empty() {
             return Err(SaveStoreError::Storage(
                 "存档目录内不包含任何快照".to_string(),
             ));
         }
-        slot.updated_at_ms = slot.updated_at_ms.max(snapshots[0].meta.created_at_ms);
+        slot.updated_at_ms = slot.updated_at_ms.max(snapshots[0].created_at_ms);
         Ok((slot, snapshots))
     }
 
@@ -386,8 +404,8 @@ impl SaveStore {
         Ok(slot)
     }
 
-    /// 严格扫描并解析槽位内全部快照文件。
-    fn scan_snapshots(&self, save_dir: &Path) -> Result<Vec<SnapshotFile>, SaveStoreError> {
+    /// 严格扫描槽位内全部快照头部并按提交序号倒序排列。
+    fn scan_snapshot_headers(&self, save_dir: &Path) -> Result<Vec<SnapshotMeta>, SaveStoreError> {
         let snaps_dir = save_dir.join("snapshots");
         if !snaps_dir.is_dir() {
             return Ok(Vec::new());
@@ -415,34 +433,39 @@ impl SaveStore {
                     "快照文件命名不合法：{name}"
                 )));
             }
-            let snapshot: SnapshotFile = read_json(&path).map_err(SaveStoreError::Storage)?;
-            snapshots.push(validate_snapshot_file(stem, snapshot)?);
+            let header: SnapshotHeaderFile = read_json(&path).map_err(SaveStoreError::Storage)?;
+            snapshots.push(validate_snapshot_header(stem, header)?);
         }
 
         let mut seen_seq = BTreeSet::new();
-        for snapshot in &snapshots {
-            if !seen_seq.insert(snapshot.meta.seq) {
+        for meta in &snapshots {
+            if !seen_seq.insert(meta.seq) {
                 return Err(SaveStoreError::Storage(format!(
                     "存档包含重复的快照提交序号：{}",
-                    snapshot.meta.seq
+                    meta.seq
                 )));
             }
         }
-        snapshots.sort_by(|a, b| {
-            b.meta
-                .seq
-                .cmp(&a.meta.seq)
-                .then_with(|| b.meta.id.cmp(&a.meta.id))
-        });
+        snapshots.sort_by(|a, b| b.seq.cmp(&a.seq).then_with(|| b.id.cmp(&a.id)));
         Ok(snapshots)
     }
 
-    /// 为槽位列表构造摘要。
+    /// 为槽位列表构造摘要：全槽头部 fail-closed，并对最新一份快照执行完整布局校验。
     fn inspect_slot(&self, id: &str, dir: &Path) -> Result<GameSaveSummary, String> {
         let (slot, snapshots) = self
-            .read_verified_slot(id, dir)
+            .read_verified_slot_headers(id, dir)
             .map_err(|err| err.to_string())?;
-        let latest = snapshots.first().map(|snapshot| snapshot.meta.clone());
+        let latest = if let Some(latest_meta) = snapshots.first() {
+            let path = self
+                .snapshot_path(id, &latest_meta.id)
+                .map_err(|err| err.to_string())?;
+            let raw_snapshot: SnapshotFile = read_json(&path)?;
+            let verified = validate_snapshot_file(&latest_meta.id, raw_snapshot)
+                .map_err(|err| err.to_string())?;
+            Some(verified.meta)
+        } else {
+            None
+        };
         Ok(GameSaveSummary {
             id: slot.id,
             name: slot.name,
@@ -504,22 +527,20 @@ impl SaveStore {
             }
         }
     }
+}
 
-    /// 裁剪超过上限的自动快照，仅删除较旧的自动快照。
-    fn prune_auto_snapshots(&self, save_dir: &Path) -> Result<(), SaveStoreError> {
-        let snapshots = self.scan_snapshots(save_dir)?;
-        let auto_ids: Vec<String> = snapshots
-            .into_iter()
-            .filter(|snapshot| snapshot.meta.kind == SaveSnapshotKind::Auto)
-            .map(|snapshot| snapshot.meta.id)
-            .collect();
-        for snapshot_id in auto_ids.into_iter().skip(AUTO_SAVE_MAX_COUNT) {
-            let path = save_dir
-                .join("snapshots")
-                .join(format!("{snapshot_id}.json"));
-            let _ = fs::remove_file(path);
+/// 刚追加 1 份自动快照后，根据已有倒序快照列表直接清理超出上限的较旧自动快照。
+fn prune_excess_auto_snapshots(save_dir: &Path, existing_before_append: &[SnapshotMeta]) {
+    let keep_old = AUTO_SAVE_MAX_COUNT.saturating_sub(1);
+    for meta in existing_before_append
+        .iter()
+        .filter(|meta| meta.kind == SaveSnapshotKind::Auto)
+        .skip(keep_old)
+    {
+        let path = save_dir.join("snapshots").join(format!("{}.json", meta.id));
+        if let Err(err) = fs::remove_file(&path) {
+            tracing::warn!(snapshot_id = %meta.id, "裁剪旧自动存档失败：{err}");
         }
-        Ok(())
     }
 }
 
@@ -546,48 +567,123 @@ pub(crate) fn validate_region_save_blocking(
     Ok(validations)
 }
 
-/// 校验并整理从磁盘读到的快照文档。
-fn validate_snapshot_file(
+/// 校验快照元信息及地区/历史键集合的基础一致性。
+fn validate_snapshot_meta_keys<'a>(
     expected_id: &str,
-    mut snapshot: SnapshotFile,
-) -> Result<SnapshotFile, SaveStoreError> {
-    validate_save_format_version(snapshot.meta.version, expected_id)?;
-    if snapshot.meta.id != expected_id {
+    meta: &SnapshotMeta,
+    region_keys: impl Iterator<Item = &'a RegionId>,
+    history_keys: impl Iterator<Item = &'a RegionId>,
+    has_region: impl Fn(RegionId) -> bool,
+) -> Result<(), SaveStoreError> {
+    validate_save_format_version(meta.version, expected_id)?;
+    if meta.id != expected_id {
         return Err(SaveStoreError::Storage(format!(
             "快照标识 {} 与文件名 {expected_id} 不一致",
-            snapshot.meta.id
+            meta.id
         )));
     }
-    if snapshot.meta.seq == 0 {
+    if meta.seq == 0 {
         return Err(SaveStoreError::Storage(format!(
             "快照 {expected_id} 的提交序号必须为正整数"
         )));
     }
-    if snapshot.meta.regions.is_empty() {
+    if meta.regions.is_empty() {
         return Err(SaveStoreError::Storage(format!(
             "快照 {expected_id} 缺少地区清单"
         )));
     }
-    if snapshot.regions.keys().ne(snapshot.meta.regions.keys())
-        || snapshot.histories.keys().ne(snapshot.meta.regions.keys())
-    {
+    if region_keys.ne(meta.regions.keys()) || history_keys.ne(meta.regions.keys()) {
         return Err(SaveStoreError::Storage(format!(
             "快照 {expected_id} 的地区、历史与元信息清单不一致"
         )));
     }
-    if !snapshot.regions.contains_key(&snapshot.meta.active_region) {
+    if !has_region(meta.active_region) {
         return Err(SaveStoreError::Storage(format!(
             "快照 {expected_id} 的 active_region 不在地区清单中"
         )));
     }
     for region_def in CATALOG.regions() {
-        if !snapshot.regions.contains_key(&region_def.id) {
+        if !has_region(region_def.id) {
             return Err(SaveStoreError::Storage(format!(
                 "快照 {expected_id} 缺少地区：{}",
                 region_def.id.as_str()
             )));
         }
     }
+    Ok(())
+}
+
+/// 校验从磁盘读到的轻量快照头部，确保版本、地区清单与默认基地有效。
+fn validate_snapshot_header(
+    expected_id: &str,
+    header: SnapshotHeaderFile,
+) -> Result<SnapshotMeta, SaveStoreError> {
+    let _ = header.favorite_items;
+    validate_snapshot_meta_keys(
+        expected_id,
+        &header.meta,
+        header.regions.keys(),
+        header.histories.keys(),
+        |region| header.regions.contains_key(&region),
+    )?;
+    for (&region, save) in &header.regions {
+        if save.version != SAVE_FORMAT_VERSION {
+            return Err(SaveStoreError::Storage(format!(
+                "快照 {expected_id} 的地区 {} 版本 {} 不受支持（当前 {}）",
+                region.as_str(),
+                save.version,
+                SAVE_FORMAT_VERSION
+            )));
+        }
+        if save.region != region {
+            return Err(SaveStoreError::Storage(format!(
+                "快照 {expected_id} 的地区文件键与 region 字段不一致：{}",
+                region.as_str()
+            )));
+        }
+        if save.bases.is_empty() {
+            return Err(SaveStoreError::Storage(format!(
+                "地区 {} 不包含任何工业基地",
+                CATALOG.region(region).name
+            )));
+        }
+        let active_zone_valid = header
+            .meta
+            .active_zones
+            .get(&region)
+            .is_some_and(|zone| save.bases.contains_key(zone));
+        if !active_zone_valid {
+            return Err(SaveStoreError::Storage(format!(
+                "快照 {expected_id} 中地区 {} 的默认基地无效",
+                CATALOG.region(region).name
+            )));
+        }
+    }
+    for (&region, history) in &header.histories {
+        if history.version != HISTORY_FORMAT_VERSION {
+            return Err(SaveStoreError::Storage(format!(
+                "快照 {expected_id} 的历史 {} 版本 {} 不受支持（当前 {}）",
+                region.as_str(),
+                history.version,
+                HISTORY_FORMAT_VERSION
+            )));
+        }
+    }
+    Ok(header.meta)
+}
+
+/// 校验并整理从磁盘完整读入的目标快照文档（含静态布局校验）。
+fn validate_snapshot_file(
+    expected_id: &str,
+    mut snapshot: SnapshotFile,
+) -> Result<SnapshotFile, SaveStoreError> {
+    validate_snapshot_meta_keys(
+        expected_id,
+        &snapshot.meta,
+        snapshot.regions.keys(),
+        snapshot.histories.keys(),
+        |region| snapshot.regions.contains_key(&region),
+    )?;
     for (&region, save) in &mut snapshot.regions {
         if save.version != SAVE_FORMAT_VERSION {
             return Err(SaveStoreError::Storage(format!(

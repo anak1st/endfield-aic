@@ -1,6 +1,6 @@
 //! 统一 HTTP 接口错误类型与中文错误响应。
 
-use aic_game::GameRuntimeError;
+use aic_game::{BlueprintLibraryError, GameRuntimeError};
 use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -32,6 +32,16 @@ impl From<GameRuntimeError> for ApiError {
             GameRuntimeError::InvalidInput(msg) => Self::BadRequest(msg),
             GameRuntimeError::NotFound(msg) => Self::NotFound(msg),
             GameRuntimeError::Storage(msg) => Self::Internal(msg),
+        }
+    }
+}
+
+impl From<BlueprintLibraryError> for ApiError {
+    fn from(err: BlueprintLibraryError) -> Self {
+        match err {
+            BlueprintLibraryError::InvalidInput(msg) => Self::BadRequest(msg),
+            BlueprintLibraryError::NotFound(msg) => Self::NotFound(msg),
+            BlueprintLibraryError::Storage(msg) => Self::Internal(msg),
         }
     }
 }

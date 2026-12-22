@@ -84,7 +84,6 @@ dependencies = [
  "aic-data",
  "aic-game",
  "aic-planner",
- "aic-sim",
  "axum",
  "clap",
  "serde",

@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use aic_server::bundled_data::sync_bundled_to_data_dir;
 use aic_server::config::AppConfig;
-use aic_server::routes::data::sync_bundled_to_data_dir;
 use aic_server::{AppState, build_router_with_web};
 use clap::Parser;
 use tokio::net::TcpListener;
@@ -82,8 +82,9 @@ async fn main() {
             std::process::exit(1);
         }
     };
+    let bound_addr = listener.local_addr().unwrap_or(addr);
     tracing::info!(
-        "aic-server 已启动：http://{addr}（数据目录：{}，静态目录：{}）",
+        "aic-server 已启动：http://{bound_addr}（数据目录：{}，静态目录：{}）",
         args.data_dir.display(),
         args.web_dir
             .as_ref()
@@ -159,10 +160,12 @@ fn init_logging(log_dir: &Path) -> Option<WorkerGuard> {
     }
 }
 
-/// 监听 Ctrl+C 与可选宿主退出信号以实现优雅停机；宿主退出时附带强制收尾兜底。
-async fn shutdown_signal(exit_on_quit: bool, quit_signal: Arc<Notify>) {
-    let mut quit_requested = false;
-    if exit_on_quit {
+/// 等待操作系统终止信号（Ctrl+C 与 Unix SIGTERM）。
+async fn wait_os_terminate_signal() {
+    #[cfg(unix)]
+    {
+        let mut sigterm =
+            tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).ok();
         tokio::select! {
             result = tokio::signal::ctrl_c() => {
                 if let Err(err) = result {
@@ -170,14 +173,40 @@ async fn shutdown_signal(exit_on_quit: bool, quit_signal: Arc<Notify>) {
                 }
                 tracing::info!("收到中断信号，正在停止 aic-server...");
             }
+            _ = async {
+                match sigterm.as_mut() {
+                    Some(stream) => {
+                        let _ = stream.recv().await;
+                    }
+                    None => std::future::pending::<()>().await,
+                }
+            } => {
+                tracing::info!("收到 SIGTERM 信号，正在停止 aic-server...");
+            }
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        if let Err(err) = tokio::signal::ctrl_c().await {
+            tracing::warn!("监听中断信号失败：{err}");
+        }
+        tracing::info!("收到中断信号，正在停止 aic-server...");
+    }
+}
+
+/// 监听系统终止信号与可选宿主退出信号以实现优雅停机；宿主退出时附带强制收尾兜底。
+async fn shutdown_signal(exit_on_quit: bool, quit_signal: Arc<Notify>) {
+    let mut quit_requested = false;
+    if exit_on_quit {
+        tokio::select! {
+            _ = wait_os_terminate_signal() => {}
             _ = quit_signal.notified() => {
                 quit_requested = true;
                 tracing::info!("收到宿主退出信号，正在优雅停止 aic-server...");
             }
         }
     } else {
-        let _ = tokio::signal::ctrl_c().await;
-        tracing::info!("收到中断信号，正在停止 aic-server...");
+        wait_os_terminate_signal().await;
     }
     if quit_requested {
         tokio::spawn(async {

@@ -5,7 +5,8 @@
 //! 2. 当前/准备/最近配方缓存与精确停滞原因诊断（涵盖设备与 5×5 阵列虚拟设备）；
 //! 3. `RateWindow`（20 拍环形窗 + `Median-3`）实时速率统计（激活消耗速率）。
 
-pub mod channels;
+pub mod device_channels;
+pub mod formation_channels;
 pub mod rate;
 pub mod stable;
 
@@ -19,7 +20,8 @@ use aic_sim::world::{ACTIVATION_MAX_STEPS, DeviceState};
 
 use crate::production::TheoreticalRecipeCache;
 use crate::session::protocol::{ChannelProgressFrame, DeviceEnvironmentFrame, DeviceRunStatus};
-use crate::session::telemetry::channels::{DeviceChannelMemory, FormationZoneTelemetry};
+use crate::session::telemetry::device_channels::DeviceChannelMemory;
+use crate::session::telemetry::formation_channels::FormationZoneTelemetry;
 use crate::session::telemetry::rate::RateWindow;
 use crate::session::telemetry::stable::{DEFAULT_HOLD_TICKS, StableState};
 

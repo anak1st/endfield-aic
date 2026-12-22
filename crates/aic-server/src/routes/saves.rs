@@ -106,7 +106,15 @@ pub async fn create_save(
         trimmed_name
     };
 
-    let _read_guard = state.builtin_data_lock.read().await;
+    let needs_builtin = matches!(req.seed, SaveSeedMode::Blueprint)
+        || region_seeds
+            .values()
+            .any(|mode| matches!(mode, SaveSeedMode::Blueprint));
+    let _guard = if needs_builtin {
+        Some(state.builtin_data_lock.lock().await)
+    } else {
+        None
+    };
     let outcome = state
         .game
         .create_save(CreateSaveParams {

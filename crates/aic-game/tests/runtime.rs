@@ -9,9 +9,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use aic_data::{CATALOG, ItemId, RegionId};
 use aic_game::{
-    AUTO_SAVE_INTERVAL_SECS, AUTO_SAVE_MAX_COUNT, CreateSaveParams, GameRuntime, GameRuntimeError,
-    RegionHistory, SaveSeedMode, SaveSnapshotKind, SaveStore, SaveStoreError, ServerMessage,
-    SnapshotDraft,
+    AUTO_SAVE_INTERVAL_SECS, AUTO_SAVE_MAX_COUNT, ClientMessage, CreateSaveParams, GameRuntime,
+    GameRuntimeError, RegionHistory, SaveSeedMode, SaveSnapshotKind, SaveStore, SaveStoreError,
+    ServerMessage, SnapshotDraft,
 };
 use aic_sim::RegionSave;
 use tokio::sync::{mpsc, oneshot};
@@ -757,26 +757,22 @@ async fn superseded_ws_connection_commands_are_rejected() {
     assert_ne!(conn_a, conn_b);
     while rx_a.try_recv().is_ok() {}
 
-    runtime.receive_ws_text(
+    runtime.send_ws_message(
         conn_a,
-        serde_json::json!({
-            "type": "step",
-            "req_id": "stale-step",
-            "ticks": 5,
-        })
-        .to_string(),
+        ClientMessage::Step {
+            req_id: Some("stale-step".to_string()),
+            ticks: 5,
+        },
     );
     let after_stale = runtime.layout().await.expect("应存在活跃会话");
     assert_eq!(after_stale.tick, initial_tick, "已接管连接的命令不得生效");
 
-    runtime.receive_ws_text(
+    runtime.send_ws_message(
         conn_b,
-        serde_json::json!({
-            "type": "step",
-            "req_id": "current-step",
-            "ticks": 2,
-        })
-        .to_string(),
+        ClientMessage::Step {
+            req_id: Some("current-step".to_string()),
+            ticks: 2,
+        },
     );
     let after_current = runtime.layout().await.expect("应存在活跃会话");
     assert_eq!(after_current.tick, initial_tick + 2, "当前连接的命令应生效");
@@ -868,15 +864,13 @@ async fn favorite_items_follow_snapshots_and_restore_with_reload() {
         }
     }
 
-    runtime.receive_ws_text(
+    runtime.send_ws_message(
         conn,
-        serde_json::json!({
-            "type": "set_favorite_item",
-            "req_id": "fav-1",
-            "item": "water_clean",
-            "favorite": true,
-        })
-        .to_string(),
+        ClientMessage::SetFavoriteItem {
+            req_id: Some("fav-1".to_string()),
+            item: ItemId::WaterClean,
+            favorite: true,
+        },
     );
     let favorites =
         tokio::time::timeout(std::time::Duration::from_secs(2), wait_favorites(&mut rx))
@@ -914,15 +908,13 @@ async fn favorite_items_follow_snapshots_and_restore_with_reload() {
         .expect("加载带收藏的快照失败");
     assert_eq!(restored.favorite_items, vec![ItemId::WaterClean]);
 
-    runtime.receive_ws_text(
+    runtime.send_ws_message(
         conn,
-        serde_json::json!({
-            "type": "set_favorite_item",
-            "req_id": "fav-2",
-            "item": "water_clean",
-            "favorite": false,
-        })
-        .to_string(),
+        ClientMessage::SetFavoriteItem {
+            req_id: Some("fav-2".to_string()),
+            item: ItemId::WaterClean,
+            favorite: false,
+        },
     );
     let cleared = tokio::time::timeout(std::time::Duration::from_secs(2), wait_favorites(&mut rx))
         .await

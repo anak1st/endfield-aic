@@ -64,12 +64,13 @@ pub const fn dir_zh(d: Direction) -> &'static str {
     }
 }
 
-/// 格式化浮点数值（近似整数时省略小数位）。
+/// 格式化浮点数值（近似整数时省略小数位，小数最多保留两位并去掉尾零）。
 pub fn format_compact_num(v: f64) -> String {
-    if (v - v.round()).abs() < 1e-6 {
+    if (v - v.round()).abs() < 1e-4 {
         format!("{}", v.round() as i64)
     } else {
-        format!("{v:.2}")
+        let s = format!("{v:.2}");
+        s.trim_end_matches('0').trim_end_matches('.').to_string()
     }
 }
 

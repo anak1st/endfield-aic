@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::Path;
 
-use aic_sim::atomic_write_string;
+use aic_game::atomic_write_string;
 use serde::{Deserialize, Serialize};
 
 /// 可选的渲染帧率档位。

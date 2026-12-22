@@ -16,12 +16,16 @@ pub mod runtime;
 pub mod saves;
 pub mod session;
 
+pub use aic_sim::atomic_write_string;
 pub use file_id::is_valid_file_id;
 pub use history::{
     BUCKETS_1H_CAP, BUCKETS_1M_CAP, BUCKETS_12H_CAP, HISTORY_FORMAT_VERSION, HistoryBucket,
     HistoryTracker, PendingRollup, RegionHistory,
 };
-pub use library::{BlueprintCache, BlueprintSource, BlueprintSummary, validate_against_intended};
+pub use library::{
+    BlueprintCache, BlueprintDetail, BlueprintLibraryError, BlueprintSource, BlueprintSummary,
+    validate_against_intended,
+};
 pub use production::{
     ProductionItemReport, ProductionRate, ProductionReport, ProductionSeries,
     TheoreticalRecipeCache, build_production_report,

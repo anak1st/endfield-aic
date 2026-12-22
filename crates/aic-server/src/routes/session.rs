@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use aic_data::RegionId;
-use aic_game::{ProductionReport, SaveSessionOutcome, ServerMessage, SessionLayout};
+use aic_game::{ClientMessage, ProductionReport, SaveSessionOutcome, ServerMessage, SessionLayout};
 use axum::Json;
 use axum::extract::Query;
 use axum::extract::State;
@@ -134,7 +134,20 @@ async fn handle_ws_connection(state: Arc<AppState>, mut socket: WebSocket) {
             incoming = socket.recv() => {
                 match incoming {
                     Some(Ok(Message::Text(text))) => {
-                        state.game.receive_ws_text(conn_id, text.to_string());
+                        match serde_json::from_str::<ClientMessage>(&text) {
+                            Ok(message) => state.game.send_ws_message(conn_id, message),
+                            Err(err) => {
+                                let ack = ServerMessage::Ack {
+                                    req_id: None,
+                                    ok: false,
+                                    error: Some(format!("消息格式不合法：{err}")),
+                                    layout_rev: None,
+                                };
+                                if send_msg(&mut socket, &ack).await.is_err() {
+                                    break;
+                                }
+                            }
+                        }
                     }
                     Some(Ok(Message::Ping(payload))) => {
                         if socket.send(Message::Pong(payload)).await.is_err() {
