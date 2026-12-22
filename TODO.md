@@ -1,6 +1,6 @@
 # TODO — 活跃待办与路线图
 
-> 本文件是项目唯一的活跃待办清单（当前 32 项），按性质分为三大类：**真正的 Bug**、**当前的考虑不周**（工程健壮性/契约/体验/架构债）与 **游戏内容与产品路线**，每类内部按主次排序。
+> 本文件是项目唯一的活跃待办清单（当前 27 项），按性质分为三大类：**真正的 Bug**、**当前的考虑不周**（工程健壮性/契约/体验/架构债）与 **游戏内容与产品路线**，每类内部按主次排序。
 >
 > **维护约定**
 > - 每条只保留问题本质、影响与验收标准，不重复堆砌同类审查条目，不写过程日记。
@@ -12,14 +12,6 @@
 ## 一、真正的 Bug（明确出错、状态污染、界面故障）
 
 ### P0 · 核心正确性与数据安全（优先修复）
-
-- [ ] **前端实时帧未校验 `region/zone` 与订阅代次，重连或切基地可写入错地区数据**
-  - 问题：`gameStore.ts` 只检查 `session_id/layout_rev`，重连首帧或切换基地窗口期会把错地区库存、功率和设备详情写进当前视图，且 `selectView` 失败不回滚。
-  - 验收：帧入站校验当前 `region/zone` 与订阅代次，丢弃旧代次帧并在 `selectView` 失败时回滚；保留 1 条错地区帧丢弃回归测试。
-
-- [ ] **删除存档/快照未失效在途详情请求，迟到响应回写已删对象；全局 `actionBusy` 串扰**
-  - 问题：`gameStore.ts` 删除存档或快照后未递增该资源的请求序号，也未清理 `saveDetailLoading/Errors`；所有写操作共用单个 `actionBusy`，并发动作会互相提前清零。
-  - 验收：按资源维护请求代次/`AbortController`，删除或变更时失效在途请求；写操作改为作用域级 busy/error；保留 1 条迟到详情响应不回写的回归测试。
 
 - [ ] **TS 路径展开对空点集与斜线静默截断，与 Rust `expand_path` 不一致**
   - 问题：`web/src/domain/layout/geometry.ts` 对空 `pts` 返回 `[]`、对斜向线段 `continue` 跳过，而 `aic-sim/src/factory/geometry.rs` 返回 `InvalidPath`，导致前端把非法蓝图画成缺一段的合法路径。
@@ -51,9 +43,9 @@
   - 问题：`ChannelProgressRow` 未绑定 WebSocket 连接状态与帧龄，断线或接管期间旧帧继续用 `performance.now()` 推进，重连后再跳回。
   - 验收：仅在 `connected` 且帧未过期时插值，断线冻结进度并提示“同步中断/数据陈旧”。
 
-- [ ] **`PlanSidebar` 目标产速无法退格清空，且 `formatTicks` 在 119.6s 显示“1 分 60 秒”**
-  - 问题：受控 number input 对空字符串直接 `return`，无法清空重输；`formatTicks` 先拆分钟再四舍五入余秒。
-  - 验收：改用字符串草稿并在 blur/Enter 校验范围与非法输入；`formatTicks` 先对总秒数取整再拆分钟与秒（保留 60 / 119.6 边界测试）。
+- [ ] **`PlanSidebar` 目标产速无法退格清空**
+  - 问题：受控 number input 对空字符串直接 `return`，无法清空重输。
+  - 验收：改用字符串草稿并在 blur/Enter 校验范围与非法输入。
 
 - [ ] **`PageHeader` 左区不可收缩挤出右侧按钮，图层按钮 Tooltip 与 Popover 冲突**
   - 问题：`PageHeader` 左侧 `shrink-0` 导致长蓝图名/多标签在 1024/1280 宽下把操作区挤出视口；`LayerVisibilityPopover` 同按钮叠用 Tooltip 和 Popover，高 z-index 的 Tooltip 会盖住已打开的弹层。
@@ -111,19 +103,10 @@
   - 缺口：`App.tsx` 的 `LOADING...`、`PlanPage` 的 `SOLVING...` 等纯英文加载态与其余中文界面割裂；规划重新求解时仅给旧结果加 `opacity-60`，未标注“更新中/旧结果”且未防止叠加请求。
   - 验收：加载/求解态改带对象的中文提示并设 `role=status` / `aria-busy`，明确旧结果状态并避免连续请求覆盖（`usePlanSolve` 保留 1 条旧响应不覆盖测试）。
 
-### P2 · 架构拆分、测试确定性与文档债（按需顺手还，编辑期前置优先）
+### P2 · 架构债与文档收口（按需顺手还，编辑期前置优先）
 
-- [ ] **编辑期前置地基：引入稳定 `EntityId`、拆分 `runtime.rs` 并建立 `editor/`**
-  - 范围：为建筑/路径/节点建立跨编辑、恢复、检视、观测统一的 `EntityId`；将约 1500 行的 `aic-game/src/runtime.rs` 按门面/命令/存档/会话拆分，并建立 `editor/`（`EditTransaction` / `UndoStack` / 热改与拓扑重编两档）。
-
-- [ ] **前端核心模块拆分与画布资源生命周期加固**
-  - 范围：拆 `gameStore.ts` 为 `gameSessionStore` / `savesStore` / `viewportStore`；拆 `GameDeviceRuntimePanel.tsx` 并与蓝图详情共享骨架；加固 `TopDownViewport.tsx`（去掉 `host.innerHTML`、init 失败与卸载完整销毁含 `simItemsLayer`、抽出 controller）；拆分 `simItemsLayer.ts`（独立状态灯、避免 2Hz 全量重画 Graphics、统一单次图标解码与流体配色数据源）；收口 `SavesPage`/`BlueprintLibraryPage`、返回来源 `location.state` 及目录反向 import（清理下层反向依赖 `app/` 与跨页直接 import）。
-
-- [ ] **后端大文件拆分、模块解耦与重复规则收口**
-  - 范围：按职责拆分 `aic-planner/src/graph.rs`、`aic-sim/src/save/restore.rs`、`aic-sim/src/factory/validate.rs`；收口校验/构造/搬运/恢复四处的设备接收与容量规则；抽离环境与阵列发射器公共选型流程（保留领域类型独立）；消除 `aic-sim` 内部 `world ↔ tick/save`、`compiler ↔ factory` 双向引用，拆 `history/schema` 与 `history/tracker`，收拢阵列静态容量计算 API 与 CLI 重复数值格式化，消除 `FormationKind` 双份字段及 `aic-sim` dev-dependency 反向依赖 `aic-blueprint`。
-
-- [ ] **测试确定性与去脆弱化**
-  - 范围：消除 `aic-game/tests/runtime.rs` 真实 `sleep` 排序与轮询，给 `aic-server` 原始 WS 测试加超时，测试临时目录改用 `tempfile::TempDir` RAII；清理恒真断言、硬编码目录数量/真实配方 ID 的脆弱测试与重复 `FakeSocket`；补齐 3 种 `FullWarehousePolicy` / 反应池清槽临界边界与核心静态数据不变量测试；评估常规测试与慢毕业仿真的分层执行。
+- [ ] **编辑期前置地基：引入稳定 `EntityId` 并建立 `editor/`**
+  - 范围：为建筑/路径/节点建立跨编辑、恢复、检视、观测统一的 `EntityId`；在 `aic-game` 中建立 `editor/`（`EditTransaction` / `UndoStack` / 热改与拓扑重编两档）。
 
 - [ ] **全仓文档与陈旧注释收口**
   - 范围：按当前代码统一 `docs/design/{02-data,03-planner,04-blueprint,05-simulation,06-session,08-server,09-frontend,12-cli}.md` 与 `docs/game/{00-overview,05-logistics}.md`、子目录 README（修复旧帧字段/旧 WS 架构/旧激活倒计时描述/失效锚点/安装与零分配说明），收敛自动存档等重复事实源；清理源码中残留的旧术语（“投影域”“双层空间碰撞”“权威保存版本”等）与过程式口号措辞。

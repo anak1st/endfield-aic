@@ -455,14 +455,14 @@ mod tests {
             .filter(|(index, _)| *index != 0)
             .map(|(_, quota)| (quota.item, u64::from(quota.amount)))
             .collect();
-        let world = save
+        let mut world = save
             .into_world(SimOptions {
                 power_mode: PowerMode::Infinite,
                 stop_on_blackout: false,
                 ..SimOptions::default()
             })
             .unwrap();
-        let telemetry = SessionTelemetry::new(&world);
+        let mut telemetry = SessionTelemetry::new(&world);
         assert_eq!(telemetry.device_status(0), DeviceRunStatus::Working);
         let detail = crate::session::projection::project_device_detail(
             &world,
@@ -478,14 +478,26 @@ mod tests {
         };
         assert_eq!(inputs.len(), 2, "运行详情应直接投影共享仓库中的两种存料");
         let channels = telemetry.device_channels(&world, 0);
-        assert_eq!(channels.len(), 1, "重建供应端口应投影为单条联合交付通道");
+        assert_eq!(channels.len(), 1, "重建供应端口应投影为单条定时清除通道");
         assert_eq!(channels[0].recipe, aic_data::REBUILDING_SUPPLY_RECIPE);
         assert_eq!(channels[0].total_ticks, 20);
+        assert_eq!(channels[0].remaining_ticks, 20);
         assert_eq!(channels[0].halt, Some(ChannelHaltReason::MissingInputs));
         assert_eq!(
             channels[0].missing_inputs,
             vec![REBUILDING_SUPPLY_QUOTAS[0].item],
             "缺第一项任务物品时应标明缺失该项"
+        );
+
+        // 推进 3 拍后即便仍缺料，10s 周期倒计时也必须连续递减，不得跳回满周期。
+        for _ in 0..3 {
+            assert!(world.step());
+            telemetry.observe(&world);
+        }
+        let ticked = telemetry.device_channels(&world, 0);
+        assert_eq!(
+            ticked[0].remaining_ticks, 17,
+            "缺料期间重建供应端口倒计时仍应按全局 10s 周期连续递减"
         );
     }
 

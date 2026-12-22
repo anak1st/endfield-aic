@@ -343,7 +343,7 @@ fn raw_rebuilding_halt(
     }
 }
 
-/// 将重建供应端口的联合任务交付投影为单条周期通道（5 : 5 : 10 成套扣除）。
+/// 将重建供应端口的周期定时清除投影为单条通道（10s 全局倒计时 + 5 : 5 : 10 缺料清单）。
 fn rebuilding_supply_channels(
     world: &SimWorld,
     dev: &CompiledDevice,
@@ -355,7 +355,7 @@ fn rebuilding_supply_channels(
     let remaining_ticks = total_ticks
         .saturating_sub((world.tick() % cycle_ticks.max(1)) as u32)
         .max(1);
-    let missing_inputs = if halt == Some(ChannelHaltReason::MissingInputs) && !dev.disabled {
+    let missing_inputs = if !dev.disabled {
         quotas
             .iter()
             .filter(|quota| {
@@ -373,11 +373,7 @@ fn rebuilding_supply_channels(
     };
     vec![ChannelProgressFrame {
         recipe: REBUILDING_SUPPLY_RECIPE,
-        remaining_ticks: if halt.is_some() {
-            total_ticks
-        } else {
-            remaining_ticks
-        },
+        remaining_ticks,
         total_ticks,
         halt,
         missing_inputs,

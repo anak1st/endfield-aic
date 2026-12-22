@@ -38,6 +38,7 @@ import {
 } from './ChannelProgressRow';
 import { DeviceConfigSection, ReadonlySwitch } from './DeviceConfigSection';
 import { EmptySlot, ItemSlot } from './ItemSlot';
+import { RebuildingCountdownSection } from './RebuildingCountdownSection';
 
 function openItem(itemId: string): void {
   openEntity({ kind: 'item', id: itemId });
@@ -285,34 +286,34 @@ export function DeviceRuntimePanel({
 
         <DeviceConfigSection fields={configFields} />
 
-        {channelRole && (
-          <Section
-            title={
-              building.def.role === 'rebuilding_supply'
-                ? 'DELIVERY // 周期交付'
-                : 'CHANNEL // 运行通道'
-            }
-          >
-            <div className="space-y-1.5">
-              {detail.environments.length > 0 && (
-                <EnvironmentStatusRow environments={detail.environments} />
-              )}
-              {detail.channels.length === 0 ? (
-                <p className="text-2xs text-muted-foreground">
-                  当前没有正在运行的配方。
-                </p>
-              ) : (
-                detail.channels.map((channel, index) => (
-                  <ChannelProgressRow
-                    key={`${channel.recipe}-${index}`}
-                    channel={channel}
-                    interpolate={detail.status === 'working'}
-                  />
-                ))
-              )}
-            </div>
-          </Section>
-        )}
+        {channelRole &&
+          (building.def.role === 'rebuilding_supply' ? (
+            <RebuildingCountdownSection
+              channel={detail.channels[0]}
+              inputs={detail.inputs}
+            />
+          ) : (
+            <Section title="CHANNEL // 运行通道">
+              <div className="space-y-1.5">
+                {detail.environments.length > 0 && (
+                  <EnvironmentStatusRow environments={detail.environments} />
+                )}
+                {detail.channels.length === 0 ? (
+                  <p className="text-2xs text-muted-foreground">
+                    当前没有正在运行的配方。
+                  </p>
+                ) : (
+                  detail.channels.map((channel, index) => (
+                    <ChannelProgressRow
+                      key={`${channel.recipe}-${index}`}
+                      channel={channel}
+                      interpolate={detail.status === 'working'}
+                    />
+                  ))
+                )}
+              </div>
+            </Section>
+          ))}
 
         {showActivationSection && (
           <Section
