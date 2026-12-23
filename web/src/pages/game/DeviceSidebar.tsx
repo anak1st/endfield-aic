@@ -6,8 +6,8 @@
  * 建筑提供「运行 / 设备」页签，路径提供「运行 / 路径」页签。
  */
 
-import { GitBranch, RotateCw, Route, Scissors, Trash2, X } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
+import { GitBranch, Route, Trash2, X } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   BELT_CAPACITY_PER_MIN,
   BUILDING_MAP,
@@ -30,6 +30,7 @@ import { BuildingIcon } from '@/ui/BuildingIcon';
 import { Button } from '@/ui/Button';
 import { SidePanel } from '@/ui/SidePanel';
 import { Z_LAYER } from '@/ui/layers';
+import { DeleteBuildingDialog, DeletePathDialog } from './DeleteTargetDialogs';
 import { DeviceRuntimePanel } from './DeviceRuntimePanel';
 import { FormationPanel } from './FormationPanel';
 import { PathRuntimePanel } from './PathRuntimePanel';
@@ -42,6 +43,8 @@ interface DeviceSidebarProps {
   layout: ResolvedBaseLayout;
   /** 当前基地的静态拓扑，用于端口与上下游详情。 */
   topology: StaticTopology;
+  /** 由外部快捷键递增的删除请求序号，触发打开对应的删除确认/选择弹窗。 */
+  deleteRequestSeq?: number;
   /** 关闭侧栏。 */
   onClose: () => void;
   /** 跳转到相邻建筑或路径。 */
@@ -116,20 +119,19 @@ export function DeviceSidebar({
   selection,
   layout,
   topology,
+  deleteRequestSeq = 0,
   onClose,
   onSelect,
 }: DeviceSidebarProps) {
   const [tab, setTab] = useState<SidebarTab>('run');
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
   const tabPrefix = useId();
-  const moveBuilding = useGameStore((s) => s.moveBuilding);
   const deleteBuilding = useGameStore((s) => s.deleteBuilding);
   const deletePathCell = useGameStore((s) => s.deletePathCell);
   const deletePathSegment = useGameStore((s) => s.deletePathSegment);
 
   const identity = resolveIdentity(selection, layout);
-  if (!identity) return null;
-  const { title, id, icon } = identity;
   const isPath = selection.type === 'belt' || selection.type === 'pipe';
   const building =
     selection.type === 'building' ? layout.buildings[selection.index] : null;
@@ -149,19 +151,36 @@ export function DeviceSidebar({
         : undefined;
 
   const isCore = building ? isProtocolCoreRole(building.def.role) : false;
+  const canOpenDeleteDialog = Boolean((building && !isCore) || (isPath && segment));
+
+  const lastDeleteSeqRef = useRef(deleteRequestSeq);
+  useEffect(() => {
+    if (deleteRequestSeq === lastDeleteSeqRef.current) return;
+    lastDeleteSeqRef.current = deleteRequestSeq;
+    if (canOpenDeleteDialog) {
+      setDeleteDialogOpen(true);
+    }
+  }, [deleteRequestSeq, canOpenDeleteDialog]);
+
+  if (!identity) return null;
+  const { title, id, icon } = identity;
+
   const pathCell: [number, number] | null =
     isPath && segment
       ? (selection.cell ??
         (segment.cells[0] ? [segment.cells[0].x, segment.cells[0].y] : null))
       : null;
 
-  const runAction = async (fn: () => Promise<boolean>, closeOnSuccess: boolean) => {
+  const runDeleteAction = async (fn: () => Promise<boolean>) => {
     if (actionBusy) return;
     setActionBusy(true);
     try {
       const ok = await fn();
-      if (ok && closeOnSuccess) {
+      if (ok) {
+        setDeleteDialogOpen(false);
         onClose();
+      } else {
+        setDeleteDialogOpen(false);
       }
     } finally {
       setActionBusy(false);
@@ -214,107 +233,6 @@ export function DeviceSidebar({
                 <X className="h-3.5 w-3.5" />
               </Button>
             </div>
-            {/* 建筑与路径操作条：建筑支持旋转与删除（协议核心禁删）；路径支持删单格与删整段 */}
-            {building && (
-              <div className="flex items-center gap-1.5 pb-3">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={actionBusy}
-                  title="顺时针旋转 90° (R)"
-                  onClick={() => {
-                    void runAction(
-                      () =>
-                        moveBuilding({
-                          pos: [building.x, building.y],
-                          kind: building.def.id,
-                          newPos: [building.x, building.y],
-                          newRot: (building.rot + 90) % 360,
-                        }),
-                      false,
-                    );
-                  }}
-                  className="flex-1"
-                >
-                  <RotateCw className="h-3.5 w-3.5" />
-                  <span>旋转</span>
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={actionBusy || isCore}
-                  title={
-                    isCore
-                      ? '协议核心不可删除，每座基地必须保留一台'
-                      : '删除建筑 (Delete)'
-                  }
-                  onClick={() => {
-                    void runAction(
-                      () =>
-                        deleteBuilding({
-                          pos: [building.x, building.y],
-                          kind: building.def.id,
-                        }),
-                      true,
-                    );
-                  }}
-                  className={
-                    isCore
-                      ? 'flex-1'
-                      : 'flex-1 border-destructive/35 text-destructive hover:border-destructive/60 hover:bg-destructive/10 hover:text-destructive'
-                  }
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span>删除</span>
-                </Button>
-              </div>
-            )}
-
-            {isPath && segment && pathCell && (
-              <div className="flex items-center gap-1.5 pb-3">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={actionBusy}
-                  title={`仅删除坐标 (${pathCell[0]},${pathCell[1]}) 的单格路径 (Delete)`}
-                  onClick={() => {
-                    void runAction(
-                      () =>
-                        deletePathCell({
-                          channel: selection.type === 'pipe' ? 'pipe' : 'belt',
-                          cell: pathCell,
-                        }),
-                      true,
-                    );
-                  }}
-                  className="flex-1"
-                >
-                  <Scissors className="h-3.5 w-3.5" />
-                  <span>删除此格</span>
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={actionBusy}
-                  title={`删除当前整条连续路径（共 ${segment.cells.length} 格，不跨越节点）`}
-                  onClick={() => {
-                    void runAction(
-                      () =>
-                        deletePathSegment({
-                          channel: selection.type === 'pipe' ? 'pipe' : 'belt',
-                          cell: pathCell,
-                        }),
-                      true,
-                    );
-                  }}
-                  className="flex-1 border-destructive/35 text-destructive hover:border-destructive/60 hover:bg-destructive/10 hover:text-destructive"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span>删除整段 ({segment.cells.length})</span>
-                </Button>
-              </div>
-            )}
-
             <div
               role="tablist"
               aria-label={isPath ? '路径信息页签' : '设备信息页签'}
@@ -454,8 +372,87 @@ export function DeviceSidebar({
               </div>
             ) : null}
           </div>
+
+          {/* 底部固定危险操作区：与关闭按钮和页签物理隔离，避免误触 */}
+          {(building || (isPath && segment && pathCell)) && (
+            <footer className="shrink-0 border-t border-border bg-card px-4 py-2.5">
+              <Button
+                size="default"
+                variant="outline"
+                disabled={actionBusy || isCore}
+                title={
+                  isCore
+                    ? '协议核心不可删除，每座基地必须保留一台'
+                    : isPath
+                      ? `删除${selection.type === 'pipe' ? '高架管道' : '地面传送带'} (Delete)`
+                      : '删除设备 (Delete)'
+                }
+                onClick={() => setDeleteDialogOpen(true)}
+                className={
+                  isCore
+                    ? 'w-full justify-center'
+                    : 'w-full justify-center border-destructive/35 text-destructive hover:border-destructive/60 hover:bg-destructive/10 hover:text-destructive'
+                }
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>
+                  {isCore
+                    ? '协议核心不可删除'
+                    : isPath
+                      ? selection.type === 'pipe'
+                        ? '删除管道'
+                        : '删除传送带'
+                      : '删除设备'}
+                </span>
+              </Button>
+            </footer>
+          )}
         </div>
       </SidePanel>
+
+      {building && !isCore && (
+        <DeleteBuildingDialog
+          open={deleteDialogOpen}
+          building={building}
+          busy={actionBusy}
+          onOpenChange={setDeleteDialogOpen}
+          onConfirm={() => {
+            void runDeleteAction(() =>
+              deleteBuilding({
+                pos: [building.x, building.y],
+                kind: building.def.id,
+              }),
+            );
+          }}
+        />
+      )}
+
+      {isPath && segment && pathCell && (
+        <DeletePathDialog
+          open={deleteDialogOpen}
+          isPipe={selection.type === 'pipe'}
+          segment={segment}
+          cell={pathCell}
+          busy={actionBusy}
+          onOpenChange={setDeleteDialogOpen}
+          onDeleteCell={() => {
+            void runDeleteAction(() =>
+              deletePathCell({
+                channel: selection.type === 'pipe' ? 'pipe' : 'belt',
+                cell: pathCell,
+              }),
+            );
+          }}
+          onDeleteSegment={() => {
+            void runDeleteAction(() =>
+              deletePathSegment({
+                channel: selection.type === 'pipe' ? 'pipe' : 'belt',
+                cell: pathCell,
+              }),
+            );
+          }}
+        />
+      )}
     </div>
   );
 }

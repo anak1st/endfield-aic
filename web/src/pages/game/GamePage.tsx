@@ -139,9 +139,6 @@ export function GamePage() {
   const clearNotice = useGameStore((s) => s.clearNotice);
   const clearActionError = useGameStore((s) => s.clearActionError);
   const setInspect = useGameStore((s) => s.setInspect);
-  const moveBuilding = useGameStore((s) => s.moveBuilding);
-  const deleteBuilding = useGameStore((s) => s.deleteBuilding);
-  const deletePathCell = useGameStore((s) => s.deletePathCell);
 
   const [hover, setHover] = useState<HoverInfo | null>(null);
   const renderFps = useDisplayPrefsStore((s) => s.renderFps);
@@ -149,6 +146,8 @@ export function GamePage() {
   const [selectedAnchor, setSelectedAnchor] = useState<SelectionAnchor | null>(
     null,
   );
+  /** 键盘 Delete/Backspace 触发侧栏打开删除弹窗的递增序号。 */
+  const [deleteRequestSeq, setDeleteRequestSeq] = useState(0);
   /** 同格多对象时的候选列表；非空时展示选择弹窗。 */
   const [picker, setPicker] = useState<SelectionRef[] | null>(null);
   /** 是否在画布上同时高亮当前选中设备的上下游链路（默认开启）。 */
@@ -206,7 +205,7 @@ export function GamePage() {
   );
   const sidebarOpen = selectedRef !== null;
 
-  // 选中建筑时支持 R 原地旋转与 Delete/Backspace 删除；选中路径格时支持 Delete/Backspace 删除此格。
+  // 选中可删除对象时，按 Delete/Backspace 弹出对应的删除确认或路径删除形式选择弹窗。
   useEffect(() => {
     if (!inGame || !layout || !selectedRef || warehouseOpen || reportOpen || picker) {
       return;
@@ -221,60 +220,21 @@ export function GamePage() {
       ) {
         return;
       }
-      if (
-        (event.key === 'r' || event.key === 'R') &&
-        selectedRef.type === 'building'
-      ) {
-        const building = layout.buildings[selectedRef.index];
-        if (!building) return;
-        event.preventDefault();
-        void moveBuilding({
-          pos: [building.x, building.y],
-          kind: building.def.id,
-          newPos: [building.x, building.y],
-          newRot: (building.rot + 90) % 360,
-        });
-        return;
-      }
       if (event.key === 'Delete' || event.key === 'Backspace') {
         if (selectedRef.type === 'building') {
           const building = layout.buildings[selectedRef.index];
           if (!building || isProtocolCoreRole(building.def.role)) return;
           event.preventDefault();
-          void deleteBuilding({
-            pos: [building.x, building.y],
-            kind: building.def.id,
-          }).then((ok) => {
-            if (ok) applySelection(null);
-          });
-        } else if (
-          (selectedRef.type === 'belt' || selectedRef.type === 'pipe') &&
-          selectedRef.cell
-        ) {
+          setDeleteRequestSeq((seq) => seq + 1);
+        } else if (selectedRef.type === 'belt' || selectedRef.type === 'pipe') {
           event.preventDefault();
-          void deletePathCell({
-            channel: selectedRef.type === 'pipe' ? 'pipe' : 'belt',
-            cell: selectedRef.cell,
-          }).then((ok) => {
-            if (ok) applySelection(null);
-          });
+          setDeleteRequestSeq((seq) => seq + 1);
         }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [
-    inGame,
-    layout,
-    selectedRef,
-    warehouseOpen,
-    reportOpen,
-    picker,
-    moveBuilding,
-    deleteBuilding,
-    deletePathCell,
-    applySelection,
-  ]);
+  }, [inGame, layout, selectedRef, warehouseOpen, reportOpen, picker]);
 
   return (
     <div className="relative flex h-full w-full flex-1 overflow-hidden bg-background">
@@ -385,6 +345,7 @@ export function GamePage() {
                   selection={selectedRef}
                   layout={layout}
                   topology={topology}
+                  deleteRequestSeq={deleteRequestSeq}
                   onClose={() => applySelection(null)}
                   onSelect={applySelection}
                 />
