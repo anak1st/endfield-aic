@@ -26,7 +26,10 @@ import {
   buildGroundBuildingLayers,
   buildPortsLayer,
 } from './layers/buildingLayer';
-import { buildGhostPreviewLayer } from './layers/buildPreviewLayer';
+import {
+  buildGhostPreviewLayer,
+  buildPathPreviewLayer,
+} from './layers/buildPreviewLayer';
 import { buildHoverInfo } from './interaction';
 import { createDeviceStatusLayer } from './layers/deviceStatusLayer';
 import { buildGridLayer, type GridLayerHandle } from './layers/gridLayer';
@@ -173,6 +176,7 @@ export function TopDownViewport(props: BaseViewportProps) {
     viewRotation,
     maxFps,
     buildingGhost,
+    pathGhost,
   } = props;
 
   const [initError, setInitError] = useState<string | null>(null);
@@ -192,6 +196,7 @@ export function TopDownViewport(props: BaseViewportProps) {
   const hoverGraphicsRef = useRef<Graphics | null>(null);
   const hoverCellRef = useRef<[number, number] | null>(null);
   const lastGhostKeyRef = useRef<string | null>(null);
+  const lastPathKeyRef = useRef<string | null>(null);
   const userMovedCameraRef = useRef(false);
   const animatingRef = useRef(false);
   const uprightTextsRef = useRef<Text[]>([]);
@@ -347,6 +352,10 @@ export function TopDownViewport(props: BaseViewportProps) {
     }
 
     if (p.buildingGhost && previewRoot) {
+      if (lastPathKeyRef.current !== null) {
+        lastPathKeyRef.current = null;
+        p.onPathPreviewChange?.(null);
+      }
       if (hoverGraphicsRef.current) {
         drawHoverCell(hoverGraphicsRef.current, null);
       }
@@ -371,9 +380,43 @@ export function TopDownViewport(props: BaseViewportProps) {
       return;
     }
 
+    if (p.pathGhost && previewRoot) {
+      if (lastGhostKeyRef.current !== null) {
+        lastGhostKeyRef.current = null;
+        p.onGhostPreviewChange?.(null);
+      }
+      if (hoverGraphicsRef.current) {
+        drawHoverCell(hoverGraphicsRef.current, null);
+      }
+      const result = buildPathPreviewLayer(
+        p.layout,
+        p.pathGhost,
+        hoverCellRef.current,
+      );
+      previewRoot.addChild(result.container);
+      const nextKey = result.planned
+        ? `planned:${result.planned.cells.length}:${result.planned.ok}:${result.planned.reason ?? ''}:${result.planned.dirIn}:${result.planned.dirOut}`
+        : result.startCheck
+          ? `start:${result.startCheck.ok}:${result.startCheck.reason ?? ''}`
+          : null;
+      if (nextKey !== lastPathKeyRef.current) {
+        lastPathKeyRef.current = nextKey;
+        p.onPathPreviewChange?.(
+          result.planned || result.startCheck
+            ? { startCheck: result.startCheck, planned: result.planned }
+            : null,
+        );
+      }
+      return;
+    }
+
     if (lastGhostKeyRef.current !== null) {
       lastGhostKeyRef.current = null;
       p.onGhostPreviewChange?.(null);
+    }
+    if (lastPathKeyRef.current !== null) {
+      lastPathKeyRef.current = null;
+      p.onPathPreviewChange?.(null);
     }
     if (hoverGraphicsRef.current) {
       drawHoverCell(hoverGraphicsRef.current, hoverCellRef.current);
@@ -605,6 +648,7 @@ export function TopDownViewport(props: BaseViewportProps) {
       previewRootRef.current = null;
       hoverGraphicsRef.current = null;
       lastGhostKeyRef.current = null;
+      lastPathKeyRef.current = null;
       uprightTextsRef.current = [];
       cameraRef.current = null;
     };
@@ -656,7 +700,7 @@ export function TopDownViewport(props: BaseViewportProps) {
     }
   }, [layoutIdentity]);
 
-  // 同基地增量更新或幽灵配置（建筑/旋转/移动目标）变化时立即重绘幽灵预览并刷新悬停摘要。
+  // 同基地增量更新或幽灵配置（建筑/旋转/移动目标/路径铺设）变化时立即重绘预览并刷新悬停摘要。
   useEffect(() => {
     const cell = hoverCellRef.current;
     if (cell && (cell[0] >= layout.width || cell[1] >= layout.height)) {
@@ -666,7 +710,7 @@ export function TopDownViewport(props: BaseViewportProps) {
       propsRef.current.onHover?.(buildHoverInfo(layout, cell[0], cell[1]));
     }
     updateHoverOverlay();
-  }, [layout, buildingGhost]);
+  }, [layout, buildingGhost, pathGhost]);
 
   // 4. 选中态或链路追踪变更时重绘覆盖层
   useEffect(() => {
@@ -768,7 +812,7 @@ export function TopDownViewport(props: BaseViewportProps) {
       data-viewport="topdown"
       data-viewport-ready={viewportReady ? 'true' : 'false'}
       className={`relative h-full w-full overflow-hidden ${
-        buildingGhost
+        buildingGhost || pathGhost
           ? 'cursor-crosshair active:cursor-grabbing'
           : 'cursor-grab active:cursor-grabbing'
       }`}

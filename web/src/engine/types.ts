@@ -6,12 +6,19 @@
  */
 
 import type { ResolvedBaseLayout } from '@/domain/layout/geometry';
+import type {
+  PathBendMode,
+  PathCellCheckResult,
+  PlannedPathResult,
+} from '@/domain/layout/pathPlanner';
 import type { PlacementCheckResult } from '@/domain/layout/placementCheck';
 import type { StaticTopology } from '@/domain/layout/topology';
 import type {
   BuildingDef,
   BuildingMode,
+  Direction,
   FormationPolarity,
+  PortKind,
   RegionDef,
 } from '@/domain/model/catalog';
 import type { BaseFactory } from '@/domain/model/factory';
@@ -41,6 +48,25 @@ export interface BuildingGhostPreviewState {
   check: PlacementCheckResult;
 }
 
+/** 传送带或高架管道两步点击铺设态的幽灵配置。 */
+export interface PathGhostSpec {
+  channel: PortKind;
+  /** 第一步单击锚定的起点格；`null` 表示尚未选定起点。 */
+  start: [number, number] | null;
+  /** 正交折线弯折顺序（由 R 切换）。 */
+  bend: PathBendMode;
+  /** 单格铺设时的默认出口朝向（由 R 旋转）。 */
+  singleCellOut: Direction;
+}
+
+/** 路径幽灵在当前悬停格下的实时预览快照。 */
+export interface PathGhostPreviewState {
+  /** 尚未锚定起点时的单格校验结果。 */
+  startCheck?: PathCellCheckResult;
+  /** 已锚定起点后的整段路径规划与校验结果。 */
+  planned?: PlannedPathResult;
+}
+
 export interface BaseViewportProps {
   layout: ResolvedBaseLayout;
   topology: StaticTopology;
@@ -65,6 +91,16 @@ export interface BaseViewportProps {
   ) => void;
   /** 幽灵预览坐标或合法性变化时回调，用于更新页面操作提示。 */
   onGhostPreviewChange?: (preview: BuildingGhostPreviewState | null) => void;
+  /** 传送带或管道两步铺设态的幽灵配置；非空时左键单击锚定起点或提交路径。 */
+  pathGhost?: PathGhostSpec | null;
+  /** 在路径铺设态下左键单击画布时回调（未定起点时 `planned` 为 `null`）。 */
+  onCommitPathStep?: (
+    cell: [number, number],
+    planned: PlannedPathResult | null,
+    startCheck: PathCellCheckResult,
+  ) => void;
+  /** 路径幽灵预览变化时回调，用于更新页面顶部提示条。 */
+  onPathPreviewChange?: (preview: PathGhostPreviewState | null) => void;
   /** 长按画布上已有建筑进入移动/旋转编辑态时回调。 */
   onLongPressBuilding?: (
     buildingIndex: number,

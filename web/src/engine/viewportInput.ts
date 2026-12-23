@@ -3,6 +3,7 @@
  * 单选/多选分发、建筑幽灵落位单击以及长按已有建筑进入移动编辑态。
  */
 
+import { checkPathCell, planOrthogonalPath } from '@/domain/layout/pathPlanner';
 import {
   centeredPlacementPos,
   checkBuildingPlacement,
@@ -84,6 +85,7 @@ export function attachViewportInput(
     if (
       e.button === 0 &&
       !props.buildingGhost &&
+      !props.pathGhost &&
       props.onLongPressBuilding
     ) {
       const cell = screenToGrid(
@@ -197,6 +199,28 @@ export function attachViewportInput(
         ignoreBuildingIndex: ghost.movingIndex,
       });
       props.onCommitBuildingGhost?.(pos, check);
+      return;
+    }
+
+    // 传送带/管道两步铺设态下，左键单击锚定起点或提交整段路径
+    if (props.pathGhost) {
+      if (!cell) return;
+      hooks.setHoverCell(cell);
+      const ghost = props.pathGhost;
+      const startCheck = checkPathCell(props.layout, ghost.channel, cell);
+      if (!ghost.start) {
+        props.onCommitPathStep?.(cell, null, startCheck);
+      } else {
+        const planned = planOrthogonalPath({
+          layout: props.layout,
+          channel: ghost.channel,
+          start: ghost.start,
+          end: cell,
+          bend: ghost.bend,
+          singleCellOut: ghost.singleCellOut,
+        });
+        props.onCommitPathStep?.(cell, planned, startCheck);
+      }
       return;
     }
 

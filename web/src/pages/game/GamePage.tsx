@@ -11,7 +11,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { BUILDING_MAP, REGION_MAP } from '@/domain/catalog/data';
 import type { ResolvedBaseLayout } from '@/domain/layout/geometry';
+import {
+  type PathBendMode,
+  type PathCellCheckResult,
+  type PlannedPathResult,
+  rotateSingleCellDirection,
+} from '@/domain/layout/pathPlanner';
 import type { PlacementCheckResult } from '@/domain/layout/placementCheck';
+import type { Direction } from '@/domain/model/catalog';
 import type { HoverInfo, SelectionRef } from '@/domain/model/viewport';
 import {
   type BuildTool,
@@ -23,6 +30,8 @@ import { TopDownViewport } from '@/engine/TopDownViewport';
 import type {
   BuildingGhostPreviewState,
   BuildingGhostSpec,
+  PathGhostPreviewState,
+  PathGhostSpec,
 } from '@/engine/types';
 import { SelectionPickerDialog } from '@/features/canvas/SelectionPickerDialog';
 import { BottomHud } from '@/pages/game/BottomHud';
@@ -154,6 +163,7 @@ export function GamePage() {
   const setInspect = useGameStore((s) => s.setInspect);
   const placeBuilding = useGameStore((s) => s.placeBuilding);
   const moveBuilding = useGameStore((s) => s.moveBuilding);
+  const placePath = useGameStore((s) => s.placePath);
 
   const [hover, setHover] = useState<HoverInfo | null>(null);
   const renderFps = useDisplayPrefsStore((s) => s.renderFps);
@@ -182,6 +192,16 @@ export function GamePage() {
   /** 画布幽灵在当前悬停格的实时坐标与合法性反馈。 */
   const [ghostPreview, setGhostPreview] =
     useState<BuildingGhostPreviewState | null>(null);
+  /** 传送带/管道两步铺设态的已锚定起点格。 */
+  const [pathStart, setPathStart] = useState<[number, number] | null>(null);
+  /** 传送带/管道折线弯折顺序（R 切换）。 */
+  const [pathBend, setPathBend] = useState<PathBendMode>('horizontal_first');
+  /** 传送带/管道单格铺设时的默认出口朝向（R 旋转）。 */
+  const [singleCellOut, setSingleCellOut] = useState<Direction>('east');
+  /** 路径幽灵的实时预览反馈。 */
+  const [pathPreview, setPathPreview] = useState<PathGhostPreviewState | null>(
+    null,
+  );
   const committingBuildRef = useRef(false);
 
   useEffect(() => {
@@ -205,6 +225,8 @@ export function GamePage() {
     setBuildRot(0);
     setMovingBuilding(null);
     setGhostPreview(null);
+    setPathStart(null);
+    setPathPreview(null);
     setInspect(null);
   }, [session?.session_id, viewRegion, viewZone, setInspect]);
 
@@ -237,6 +259,8 @@ export function GamePage() {
       setMovingBuilding(null);
       setBuildTool(tool);
       setBuildRot(0);
+      setPathStart(null);
+      setPathPreview(null);
       if (tool !== null) {
         applySelection(null);
       }
@@ -308,6 +332,17 @@ export function GamePage() {
     regionFactories,
   ]);
 
+  /** 传给视口的当前路径铺设幽灵配置。 */
+  const pathGhost: PathGhostSpec | null = useMemo(() => {
+    if (!inGame || movingBuilding || buildTool?.kind !== 'path') return null;
+    return {
+      channel: buildTool.channel,
+      start: pathStart,
+      bend: pathBend,
+      singleCellOut,
+    };
+  }, [inGame, movingBuilding, buildTool, pathStart, pathBend, singleCellOut]);
+
   /** 长按画布上已有建筑：附带选中该设备并进入移动/旋转编辑态。 */
   const handleLongPressBuilding = useCallback(
     (buildingIndex: number) => {
@@ -316,6 +351,8 @@ export function GamePage() {
       if (!target) return;
       setBuildTool(null);
       setBuildRot(0);
+      setPathStart(null);
+      setPathPreview(null);
       applySelection({ type: 'building', index: buildingIndex });
       setMovingBuilding({
         pos: [target.x, target.y],
@@ -324,6 +361,38 @@ export function GamePage() {
       });
     },
     [layout, applySelection],
+  );
+
+  /** 传送带/管道两步点击铺设：第一步锚定起点，第二步提交路径并自动释放起点以便继续铺设。 */
+  const handleCommitPathStep = useCallback(
+    async (
+      cell: [number, number],
+      planned: PlannedPathResult | null,
+      startCheck: PathCellCheckResult,
+    ) => {
+      if (committingBuildRef.current) return;
+      if (!pathStart) {
+        if (!startCheck.ok) return;
+        setPathStart(cell);
+        return;
+      }
+      if (!planned || !planned.ok) return;
+      committingBuildRef.current = true;
+      try {
+        const ok = await placePath({
+          channel: planned.channel,
+          dirIn: planned.dirIn,
+          dirOut: planned.dirOut,
+          pts: planned.pts,
+        });
+        if (ok) {
+          setPathStart(null);
+        }
+      } finally {
+        committingBuildRef.current = false;
+      }
+    },
+    [pathStart, placePath],
   );
 
   /** 在放置态或移动态下左键单击画布提交落位。 */
@@ -413,6 +482,8 @@ export function GamePage() {
         event.stopImmediatePropagation();
         if (movingBuilding) {
           setMovingBuilding(null);
+        } else if (pathStart) {
+          setPathStart(null);
         } else {
           setBuildTool(null);
         }
@@ -432,6 +503,17 @@ export function GamePage() {
         } else if (buildTool?.kind === 'building') {
           event.preventDefault();
           setBuildRot((prev) => (prev + 90) % 360);
+        } else if (buildTool?.kind === 'path' && pathStart) {
+          event.preventDefault();
+          if (pathPreview?.planned?.cells.length === 1) {
+            setSingleCellOut((prev) => rotateSingleCellDirection(prev));
+          } else {
+            setPathBend((prev) =>
+              prev === 'horizontal_first'
+                ? 'vertical_first'
+                : 'horizontal_first',
+            );
+          }
         }
       }
     };
@@ -441,6 +523,8 @@ export function GamePage() {
     inGame,
     movingBuilding,
     buildTool,
+    pathStart,
+    pathPreview,
     warehouseOpen,
     reportOpen,
     picker,
@@ -538,6 +622,11 @@ export function GamePage() {
                   void handleCommitBuildingGhost(pos, check);
                 }}
                 onGhostPreviewChange={setGhostPreview}
+                pathGhost={pathGhost}
+                onCommitPathStep={(cell, planned, startCheck) => {
+                  void handleCommitPathStep(cell, planned, startCheck);
+                }}
+                onPathPreviewChange={setPathPreview}
                 onLongPressBuilding={handleLongPressBuilding}
                 onSelect={(selection) => {
                   applySelection(selection);
@@ -579,6 +668,44 @@ export function GamePage() {
                           : `将打断并替换该格${ghostPreview.check.replacePath === 'pipe' ? '管道' : '传送带'}`}
                       </span>
                     )}
+                </div>
+              )}
+
+              {/* 传送带 / 管道两步铺设态的单行实时操作提示条 */}
+              {pathGhost && (
+                <div
+                  role="status"
+                  className={`pointer-events-none absolute left-1/2 top-14 -translate-x-1/2 ${Z_LAYER.HUD} flex items-center gap-2 rounded-[2px] border border-border bg-card px-3 py-1 text-xs text-foreground shadow-sm`}
+                >
+                  <span className="font-semibold">
+                    铺设{pathGhost.channel === 'pipe' ? '高架管道' : '传送带'}
+                  </span>
+                  {pathGhost.start ? (
+                    <>
+                      <span className="text-2xs text-muted-foreground">
+                        {pathPreview?.planned?.cells.length === 1
+                          ? 'R 旋转方向'
+                          : 'R 切换弯折'}{' '}
+                        · 左键确认 · Esc 重选起点
+                      </span>
+                      {pathPreview?.planned && !pathPreview.planned.ok && (
+                        <span className="border-l border-border pl-2 text-2xs font-medium text-destructive">
+                          {pathPreview.planned.reason}
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-2xs text-muted-foreground">
+                        左键选起点 · Esc 退出
+                      </span>
+                      {pathPreview?.startCheck && !pathPreview.startCheck.ok && (
+                        <span className="border-l border-border pl-2 text-2xs font-medium text-destructive">
+                          {pathPreview.startCheck.reason}
+                        </span>
+                      )}
+                    </>
+                  )}
                 </div>
               )}
 

@@ -10,6 +10,7 @@ import { Container, Graphics } from 'pixi.js';
 import {
   type ResolvedBaseLayout,
   type ResolvedBuilding,
+  type ResolvedPath,
   getLogisticsInfo,
   isConduitBuilding,
   isPipeLayerBuilding,
@@ -19,17 +20,23 @@ import {
   rotateRect,
 } from '@/domain/layout/geometry';
 import {
+  type PathCellCheckResult,
+  type PlannedPathResult,
+  checkPathCell,
+  planOrthogonalPath,
+} from '@/domain/layout/pathPlanner';
+import {
   type PlacementCheckResult,
   centeredPlacementPos,
   checkBuildingPlacement,
 } from '@/domain/layout/placementCheck';
 import { CANVAS_PALETTE } from '@/domain/view/palette';
-import type { BuildingGhostSpec } from '@/engine/types';
+import type { BuildingGhostSpec, PathGhostSpec } from '@/engine/types';
 import {
   createBuildingSprite,
   createLogisticsFittingSprite,
 } from '../sprites';
-import { CELL_SIZE, dirEdgeCenter } from './primitives';
+import { CELL_SIZE, dirEdgeCenter, drawPathSegment } from './primitives';
 
 export interface GhostPreviewResult {
   container: Container;
@@ -264,4 +271,111 @@ export function buildGhostPreviewLayer(
   container.addChild(frameGraphics);
 
   return { container, pos, check };
+}
+
+export interface PathPreviewResult {
+  container: Container;
+  startCheck?: PathCellCheckResult;
+  planned?: PlannedPathResult;
+}
+
+/** 构造传送带或高架管道两步铺设态的幽灵预览图层（起点锚标 + 折线箭头 + 冲突红框）。 */
+export function buildPathPreviewLayer(
+  layout: ResolvedBaseLayout,
+  ghost: PathGhostSpec,
+  hoverCell: [number, number] | null,
+): PathPreviewResult {
+  const container = new Container();
+  const g = new Graphics();
+  const channelColor =
+    ghost.channel === 'pipe'
+      ? CANVAS_PALETTE.pipeArrow
+      : CANVAS_PALETTE.beltBorder;
+
+  // 第一步：尚未锚定起点，仅在悬停格绘制起点预选框
+  if (!ghost.start) {
+    if (!hoverCell) {
+      return { container };
+    }
+    const startCheck = checkPathCell(layout, ghost.channel, hoverCell);
+    const [hx, hy] = hoverCell;
+    const color = startCheck.ok ? channelColor : CANVAS_PALETTE.errorRed;
+    g.roundRect(
+      hx * CELL_SIZE + 1,
+      hy * CELL_SIZE + 1,
+      CELL_SIZE - 2,
+      CELL_SIZE - 2,
+      2.5,
+    )
+      .fill({ color, alpha: startCheck.ok ? 0.16 : 0.28 })
+      .stroke({ width: 2, color, alpha: 0.92 });
+    container.addChild(g);
+    return { container, startCheck };
+  }
+
+  // 第二步：已锚定起点，绘制正交路径幽灵与起点锚标
+  const endCell = hoverCell ?? ghost.start;
+  const planned = planOrthogonalPath({
+    layout,
+    channel: ghost.channel,
+    start: ghost.start,
+    end: endCell,
+    bend: ghost.bend,
+    singleCellOut: ghost.singleCellOut,
+  });
+
+  if (planned.cells.length > 0) {
+    const syntheticPath: ResolvedPath = {
+      index: -1,
+      channel: ghost.channel,
+      segment: {
+        in: planned.dirIn,
+        out: planned.dirOut,
+        pts: planned.pts,
+      },
+      cells: planned.cells,
+    };
+    drawPathSegment(g, syntheticPath, ghost.channel, planned.ok ? 0.88 : 0.45);
+  }
+
+  // 起点锚标圆环
+  const [sx, sy] = ghost.start;
+  g.circle(
+    sx * CELL_SIZE + CELL_SIZE / 2,
+    sy * CELL_SIZE + CELL_SIZE / 2,
+    5.5,
+  )
+    .fill({ color: channelColor, alpha: 0.95 })
+    .stroke({ width: 2, color: 0xffffff, alpha: 0.98 });
+
+  // 终点格轻框
+  const [ex, ey] = endCell;
+  g.roundRect(
+    ex * CELL_SIZE + 1,
+    ey * CELL_SIZE + 1,
+    CELL_SIZE - 2,
+    CELL_SIZE - 2,
+    2,
+  ).stroke({
+    width: 1.8,
+    color: planned.ok ? channelColor : CANVAS_PALETTE.errorRed,
+    alpha: 0.9,
+  });
+
+  // 冲突格标红拦截
+  if (!planned.ok) {
+    for (const [cx, cy] of planned.conflictCells) {
+      g.rect(
+        cx * CELL_SIZE + 1,
+        cy * CELL_SIZE + 1,
+        CELL_SIZE - 2,
+        CELL_SIZE - 2,
+      )
+        .fill({ color: CANVAS_PALETTE.errorRed, alpha: 0.3 })
+        .stroke({ width: 1.6, color: CANVAS_PALETTE.errorRed, alpha: 0.95 });
+    }
+  }
+
+  container.addChild(g);
+  return { container, planned };
 }
