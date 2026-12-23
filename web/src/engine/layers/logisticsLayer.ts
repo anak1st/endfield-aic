@@ -3,11 +3,7 @@
  */
 
 import { Container, Graphics } from 'pixi.js';
-import {
-  pipeCollisionHeight,
-  pipeHeightBand,
-  type ResolvedBaseLayout,
-} from '@/domain/layout/geometry';
+import type { ResolvedBaseLayout } from '@/domain/layout/geometry';
 import { CANVAS_PALETTE } from '@/domain/view/palette';
 import { createLogisticsFittingSprite } from '../sprites';
 import { CELL_SIZE, drawPathSegment } from './primitives';
@@ -76,28 +72,18 @@ export function buildPipePathsLayer(
   return container;
 }
 
-/** 按碰撞高度拆开的管道层建筑图层。 */
-export interface PipeBuildingLayers {
-  /** 与管道同高度层的悬空设备（管道准入口）。 */
-  sameLevel: Container;
-  /** 跨越管道高度的带支架管道物流件（分流 / 汇流 / 桥接）。 */
-  abovePipe: Container;
-}
-
-/** 绘制高架管道层的 1×1 物流件，并按碰撞高度拆分绘制层级。 */
-export function buildPipeDevicesLayers(
+/** 绘制纯高架管道层设备（如悬空管道准入口），挂载于管道同高度层。 */
+export function buildPipeDevicesLayer(
   layout: ResolvedBaseLayout,
   pipeFocus: boolean,
-): PipeBuildingLayers {
-  const sameLevel = new Container();
-  const abovePipe = new Container();
+): Container {
+  const container = new Container();
   const alpha = pipeFocus ? 1 : 0.94;
-  const pipeHeight = pipeCollisionHeight();
   for (const b of layout.buildings) {
     if (!b.isPipeLayer) continue;
-    const target =
-      pipeHeightBand(b.def, pipeHeight) === 'pipe' ? sameLevel : abovePipe;
-    target.addChild(createLogisticsFittingSprite(b, true, alpha));
+    container.addChild(
+      createLogisticsFittingSprite(b, b.logisticsChannel === 'pipe', alpha),
+    );
   }
-  return { sameLevel, abovePipe };
+  return container;
 }

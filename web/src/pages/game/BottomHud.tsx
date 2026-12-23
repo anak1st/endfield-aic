@@ -13,6 +13,7 @@ import type { WsConnectionStatus } from '@/services/gameTransport';
 import type { LayerCapabilities } from '@/domain/layout/layers';
 import type { HoverInfo } from '@/domain/model/viewport';
 import { hoveredBuilding } from '@/engine/interaction';
+import type { BuildTool } from '@/domain/view/buildCatalog';
 import { HoveredBuildingBadge } from '@/features/canvas/HoveredBuildingBadge';
 import { LayerVisibilityPopover } from '@/features/canvas/LayerVisibilityPopover';
 import { useGameStore } from '@/store/gameStore';
@@ -31,6 +32,10 @@ interface BottomHudProps {
   traceEnabled: boolean;
   /** 切换上下游链路高亮。 */
   onToggleTrace: () => void;
+  /** 当前选中的建造工具。 */
+  activeTool: BuildTool | null;
+  /** 选中或取消建造工具。 */
+  onSelectTool: (tool: BuildTool | null) => void;
 }
 
 export function BottomHud({
@@ -38,6 +43,8 @@ export function BottomHud({
   sidebarOpen = false,
   traceEnabled,
   onToggleTrace,
+  activeTool,
+  onSelectTool,
 }: BottomHudProps) {
   const viewRegion = useGameStore((s) => s.viewRegion);
   const layers = useGameStore((s) => s.layers);
@@ -97,19 +104,14 @@ export function BottomHud({
         </div>
       </div>
 
-      {/* 底部居中：未来设备快捷栏的展开入口与预留位置；侧栏展开时按剩余可视画布居中 */}
+      {/* 底部居中：独立线路工具与分类设备栏，固定居于画布正中不随侧栏或选型偏移 */}
       <div
-        className="pointer-events-none absolute bottom-0 -translate-x-1/2"
+        className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2"
         style={{
-          left: sidebarOpen
-            ? 'calc((100% - var(--layout-inspector)) / 2)'
-            : '50%',
-          width: `min(520px, calc(100vw - 360px${sidebarOpen ? ' - var(--layout-inspector)' : ''}))`,
+          width: 'min(526px, calc(100vw - 360px))',
         }}
       >
-        <div className="pointer-events-auto">
-          <DeviceDock />
-        </div>
+        <DeviceDock activeTool={activeTool} onSelectTool={onSelectTool} />
       </div>
     </div>
   );

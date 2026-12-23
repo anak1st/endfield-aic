@@ -5,6 +5,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   expandPathCells,
+  isPipeControlledBuilding,
+  isPipeLayerBuilding,
+  pipeHeightBand,
   resolveBaseLayout,
   rotateFootprint,
   rotatePoint,
@@ -106,6 +109,52 @@ describe('碰撞高度范围', () => {
       heightMap,
     );
     expect(layout.errorCells.has('2,2')).toBe(true);
+  });
+
+  it('高架管道层归属与占位完全由 height_range 相对管道高度推导，与物流通道解耦', () => {
+    const elevatedSensor = makeBuilding('elevated_sensor', {
+      height_range: { min: 3, max: 3 },
+      role: 'infrastructure',
+    });
+    const pipeSplitter = heightMap.get('pipe_splitter')!;
+    const pipeAdmission = heightMap.get('pipe_admission')!;
+    const beltSplitter = makeBuilding('belt_splitter', {
+      height_range: { min: 1, max: 1 },
+      role: { logistics: { channel: 'belt', kind: 'splitter' } },
+    });
+
+    // 纯悬空设备（无论是否为管道物流件）均归属 pipe 分层，写入 pipeFittingAt
+    expect(pipeHeightBand(pipeAdmission, 3)).toBe('pipe');
+    expect(isPipeLayerBuilding(pipeAdmission, 3)).toBe(true);
+    expect(pipeHeightBand(elevatedSensor, 3)).toBe('pipe');
+    expect(isPipeLayerBuilding(elevatedSensor, 3)).toBe(true);
+
+    // 带支架管道分流器占高度 1~3，属于跨越管道的地面实体，但仍归管道图层开关控制
+    expect(pipeHeightBand(pipeSplitter, 3)).toBe('above');
+    expect(isPipeLayerBuilding(pipeSplitter, 3)).toBe(false);
+    expect(isPipeControlledBuilding(pipeSplitter, 3)).toBe(true);
+
+    // 地面低矮设备位于管道下方，归地面图层
+    expect(pipeHeightBand(beltSplitter, 3)).toBe('below');
+    expect(isPipeLayerBuilding(beltSplitter, 3)).toBe(false);
+    expect(isPipeControlledBuilding(beltSplitter, 3)).toBe(false);
+
+    const mapWithCustom = new Map(heightMap);
+    mapWithCustom.set(elevatedSensor.id, elevatedSensor);
+    const layout = resolveBaseLayout(
+      makeBase(6, 6),
+      {
+        buildings: [
+          { kind: 'pipe_splitter', pos: [1, 1] },
+          { kind: 'elevated_sensor', pos: [3, 3] },
+        ],
+      },
+      mapWithCustom,
+    );
+    expect(layout.groundBuildingAt[1 * 6 + 1]).toBe(0);
+    expect(layout.pipeFittingAt[1 * 6 + 1]).toBe(-1);
+    expect(layout.pipeFittingAt[3 * 6 + 3]).toBe(1);
+    expect(layout.groundBuildingAt[3 * 6 + 3]).toBe(-1);
   });
 });
 

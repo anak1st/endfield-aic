@@ -5,7 +5,7 @@
  */
 
 import {
-  isConduitBuilding,
+  isPipeControlledBuilding,
   type ResolvedBaseLayout,
   type ResolvedBuilding,
 } from '@/domain/layout/geometry';
@@ -15,14 +15,14 @@ import type {
   SelectionRef,
 } from '@/domain/model/viewport';
 
-/** 暗管端点归管道图层控制，其余地面建筑归地面图层控制。 */
+/** 暗管端点与带支架管道物流件归管道图层控制，其余地面建筑归地面图层控制。 */
 function groundBuildingVisible(
   layout: ResolvedBaseLayout,
   layers: LayerVisibility,
   buildingIndex: number,
 ): boolean {
   const def = layout.buildings[buildingIndex]?.def;
-  return def && isConduitBuilding(def) ? layers.pipe : layers.ground;
+  return def && isPipeControlledBuilding(def) ? layers.pipe : layers.ground;
 }
 
 /** 按当前可见图层与管道专注优先级执行单元格命中检测。 */

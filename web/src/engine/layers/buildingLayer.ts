@@ -7,7 +7,7 @@
 
 import { Container, Graphics, Text } from 'pixi.js';
 import {
-  isConduitBuilding,
+  isPipeControlledBuilding,
   pipeCollisionHeight,
   pipeHeightBand,
   type ResolvedBaseLayout,
@@ -52,14 +52,28 @@ export function buildGroundBuildingLayers(
 
   for (const b of layout.buildings) {
     if (b.isPipeLayer) continue;
-    if (isConduitBuilding(b.def) ? !layers.pipe : !layers.ground) continue;
+    const pipeControlled = isPipeControlledBuilding(b.def, pipeHeight);
+    if (pipeControlled ? !layers.pipe : !layers.ground) continue;
     const target =
       pipeHeightBand(b.def, pipeHeight) === 'below' ? passThrough : blocking;
     const dimmed = pipeFocus && !b.hasPipePort;
-    const alpha = dimmed ? 0.16 : 1;
+    const alpha =
+      b.logisticsChannel === 'pipe'
+        ? pipeFocus
+          ? 1
+          : 0.94
+        : dimmed
+          ? 0.16
+          : 1;
 
     if (b.logisticsKind !== null) {
-      target.addChild(createLogisticsFittingSprite(b, false, alpha));
+      target.addChild(
+        createLogisticsFittingSprite(
+          b,
+          b.logisticsChannel === 'pipe',
+          alpha,
+        ),
+      );
       continue;
     }
 
@@ -131,7 +145,7 @@ export function buildPortsLayer(
 
   for (const b of layout.buildings) {
     if (b.logisticsKind !== null) continue;
-    const pipeControlled = b.isPipeLayer || isConduitBuilding(b.def);
+    const pipeControlled = isPipeControlledBuilding(b.def);
     if (pipeControlled && !layers.pipe) continue;
     if (!pipeControlled && !layers.ground) continue;
     if (layers.pipeFocus && !b.hasPipePort) continue;

@@ -295,12 +295,22 @@ export function rangeMatchesFootprint(
   return bx0 <= rx1 && bx1 >= rx0 && by0 <= ry1 && by1 >= ry0;
 }
 
-export function isPipeLayerBuilding(def: BuildingDef): boolean {
-  return (
-    typeof def.role === 'object' &&
-    'logistics' in def.role &&
-    def.role.logistics.channel === 'pipe'
-  );
+/** 是否属于纯高架管道层（碰撞高度下界不低于管道高度，悬空不占地面）。 */
+export function isPipeLayerBuilding(
+  def: BuildingDef,
+  pipeHeight: number = pipeCollisionHeight(),
+): boolean {
+  return pipeHeightBand(def, pipeHeight) === 'pipe';
+}
+
+/** 是否归管道图层开关控制显隐：纯高架设备、带地面支架的管道物流件与暗管端点。 */
+export function isPipeControlledBuilding(
+  def: BuildingDef,
+  pipeHeight: number = pipeCollisionHeight(),
+): boolean {
+  if (isPipeLayerBuilding(def, pipeHeight)) return true;
+  if (isConduitBuilding(def)) return true;
+  return getLogisticsInfo(def)?.channel === 'pipe';
 }
 
 /** 两台设备同格时是否碰撞：碰撞高度范围有交集即冲突。 */
@@ -632,7 +642,8 @@ export function resolveBaseLayout(
       });
     });
 
-    const isPipeLayer = isPipeLayerBuilding(def);
+    const pipeHeight = pipeDef?.height_range.min ?? pipeCollisionHeight();
+    const isPipeLayer = isPipeLayerBuilding(def, pipeHeight);
     const hasPipePort =
       isConduitBuilding(def) || activePorts.some((p) => p.kind === 'pipe');
     const logistics = getLogisticsInfo(def);

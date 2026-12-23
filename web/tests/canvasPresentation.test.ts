@@ -105,7 +105,10 @@ describe('同格多对象命中测试', () => {
 
   it('暗管端点随管道图层显隐，不被地面图层单独显示或命中', () => {
     const conduit = {
-      def: { role: { conduit: { flow: 'inlet' } } },
+      def: {
+        role: { conduit: { flow: 'inlet' } },
+        height_range: { min: 1, max: 3 },
+      },
     } as unknown as ResolvedBaseLayout['buildings'][number];
     const layout = candidateLayout({
       ground: cellLayer(0),

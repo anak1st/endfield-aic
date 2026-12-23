@@ -9,8 +9,14 @@
 import { ChartLine, Layers, Package, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { REGION_MAP } from '@/domain/catalog/data';
 import type { ResolvedBaseLayout } from '@/domain/layout/geometry';
 import type { HoverInfo, SelectionRef } from '@/domain/model/viewport';
+import {
+  type BuildTool,
+  getAvailablePathTools,
+  isSameBuildTool,
+} from '@/domain/view/buildCatalog';
 import { isProtocolCoreRole } from '@/domain/view/deviceRuntime';
 import { TopDownViewport } from '@/engine/TopDownViewport';
 import { SelectionPickerDialog } from '@/features/canvas/SelectionPickerDialog';
@@ -154,6 +160,8 @@ export function GamePage() {
   const [traceEnabled, setTraceEnabled] = useState(true);
   /** 是否显示局内生产报表。 */
   const [reportOpen, setReportOpen] = useState(false);
+  /** 底部设备栏当前激活的建造工具（独立带/管或单件设备）。 */
+  const [buildTool, setBuildTool] = useState<BuildTool | null>(null);
 
   useEffect(() => {
     if (!notice) return;
@@ -167,11 +175,12 @@ export function GamePage() {
     }
   }, [navigate, session, sessionReady]);
 
-  // 切换存档、地区或基地后，旧的选中对象不再代表当前画布
+  // 切换存档、地区或基地后，旧的选中对象与建造工具不再代表当前画布
   useEffect(() => {
     setHover(null);
     setSelectedAnchor(null);
     setPicker(null);
+    setBuildTool(null);
     setInspect(null);
   }, [session?.session_id, viewRegion, viewZone, setInspect]);
 
@@ -198,12 +207,76 @@ export function GamePage() {
     [layout, setInspect],
   );
 
+  /** 统一处理底部建造工具切换：进入建造态时收起已有设备侧栏，避免选中态冲突。 */
+  const handleSelectBuildTool = useCallback(
+    (tool: BuildTool | null) => {
+      setBuildTool(tool);
+      if (tool !== null) {
+        applySelection(null);
+      }
+    },
+    [applySelection],
+  );
+
   const inGame = Boolean(session && layout && topology);
   const selectedRef = useMemo(
     () => (inGame && layout ? resolveAnchor(layout, selectedAnchor) : null),
     [inGame, layout, selectedAnchor],
   );
   const sidebarOpen = selectedRef !== null;
+
+  // 持有建造工具时，按 Esc 优先退出当前建造模式，不穿透到主菜单。
+  useEffect(() => {
+    if (!inGame || !buildTool || warehouseOpen || reportOpen || picker) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.key !== 'Escape') return;
+      event.preventDefault();
+      setBuildTool(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [inGame, buildTool, warehouseOpen, reportOpen, picker]);
+
+  // 快捷切换独立线路工具：1 传送带，2 管道（仅支持管道的地区生效）。
+  useEffect(() => {
+    if (!inGame || warehouseOpen || reportOpen || picker) {
+      return;
+    }
+    const regionDef = viewRegion ? REGION_MAP.get(viewRegion) : undefined;
+    const availablePaths = getAvailablePathTools(regionDef);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        isEditableElement(event.target)
+      ) {
+        return;
+      }
+      if (event.key === '1' && availablePaths.includes('belt')) {
+        event.preventDefault();
+        const next: BuildTool = { kind: 'path', channel: 'belt' };
+        handleSelectBuildTool(isSameBuildTool(buildTool, next) ? null : next);
+      } else if (event.key === '2' && availablePaths.includes('pipe')) {
+        event.preventDefault();
+        const next: BuildTool = { kind: 'path', channel: 'pipe' };
+        handleSelectBuildTool(isSameBuildTool(buildTool, next) ? null : next);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    inGame,
+    viewRegion,
+    buildTool,
+    warehouseOpen,
+    reportOpen,
+    picker,
+    handleSelectBuildTool,
+  ]);
 
   // 选中可删除对象时，按 Delete/Backspace 弹出对应的删除确认或路径删除形式选择弹窗。
   useEffect(() => {
@@ -264,6 +337,8 @@ export function GamePage() {
                 sidebarOpen={sidebarOpen}
                 traceEnabled={traceEnabled}
                 onToggleTrace={() => setTraceEnabled((value) => !value)}
+                activeTool={buildTool}
+                onSelectTool={handleSelectBuildTool}
               />
 
               {/* 局内左侧居中竖排快捷入口：仓库 / 报表 / 蓝图 */}

@@ -30,7 +30,7 @@ import { createDeviceStatusLayer } from './layers/deviceStatusLayer';
 import { buildGridLayer, type GridLayerHandle } from './layers/gridLayer';
 import {
   buildBeltsLayer,
-  buildPipeDevicesLayers,
+  buildPipeDevicesLayer,
   buildPipePathsLayer,
 } from './layers/logisticsLayer';
 import { buildOverlayLayer, drawHoverCell } from './layers/overlayLayer';
@@ -120,9 +120,7 @@ function populateStaticLayers(
   }
   if (layers.pipe) {
     pipeRoot.addChild(buildPipePathsLayer(layout, layers.pipeFocus));
-    const pipeDevices = buildPipeDevicesLayers(layout, layers.pipeFocus);
-    pipeRoot.addChild(pipeDevices.sameLevel);
-    devicesRoot.addChild(pipeDevices.abovePipe);
+    pipeRoot.addChild(buildPipeDevicesLayer(layout, layers.pipeFocus));
   }
   if (layers.ports) {
     portsRoot.addChild(buildPortsLayer(layout, topology, layers));

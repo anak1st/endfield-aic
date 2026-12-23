@@ -127,7 +127,7 @@ export function renderBuildingVectorPreview(def: BuildingDef): Promise<string> {
         } else if (synthetic.logisticsKind !== null) {
           graphic = createLogisticsFittingSprite(
             synthetic,
-            synthetic.isPipeLayer,
+            synthetic.logisticsChannel === 'pipe',
             1,
           );
         } else {
