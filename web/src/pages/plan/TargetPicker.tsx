@@ -13,6 +13,7 @@ import {
 import { ITEMS, RECIPE_INDEX } from '@/domain/catalog/data';
 import type { ItemCategory } from '@/domain/model/catalog';
 import { Button } from '@/ui/Button';
+import { ScrollArea } from '@/ui/ScrollArea';
 import { Z_LAYER } from '@/ui/layers';
 
 interface TargetPickerProps {
@@ -132,48 +133,50 @@ export function TargetPicker({ existingItemIds, onAdd }: TargetPickerProps) {
           </div>
 
           {/* 物品结果列表 */}
-          <div className="max-h-72 overflow-y-auto p-1">
-            {filtered.length === 0 ? (
-              <div className="py-8 text-center text-xs text-muted-foreground">
-                未找到匹配的物品
-              </div>
-            ) : (
-              filtered.map((it) => {
-                const exists = existingItemIds.has(it.id);
-                return (
-                  <button
-                    key={it.id}
-                    type="button"
-                    disabled={exists}
-                    onClick={() => {
-                      onAdd(it.id);
-                      handleOpenChange(false);
-                    }}
-                    className={`flex w-full items-center gap-2 rounded-[2px] px-2 py-1.5 text-left text-xs transition-colors ${
-                      exists
-                        ? 'opacity-45 cursor-default'
-                        : 'hover:bg-accent cursor-pointer'
-                    }`}
-                  >
-                    <img
-                      src={itemIconUrl(it.id)}
-                      alt=""
-                      className="h-5 w-5 shrink-0 object-contain"
-                    />
-                    <span className="min-w-0 flex-1 truncate font-medium text-foreground">
-                      {it.name}
-                    </span>
-                    <span className="shrink-0 text-3xs text-muted-foreground">
-                      {ITEM_CATEGORY_LABELS[it.category]}
-                    </span>
-                    {exists && (
-                      <Check className="h-3.5 w-3.5 shrink-0 text-foreground" />
-                    )}
-                  </button>
-                );
-              })
-            )}
-          </div>
+          <ScrollArea viewportClassName="max-h-72 [&>div]:!block">
+            <div className="p-1">
+              {filtered.length === 0 ? (
+                <div className="py-8 text-center text-xs text-muted-foreground">
+                  未找到匹配的物品
+                </div>
+              ) : (
+                filtered.map((it) => {
+                  const exists = existingItemIds.has(it.id);
+                  return (
+                    <button
+                      key={it.id}
+                      type="button"
+                      disabled={exists}
+                      onClick={() => {
+                        onAdd(it.id);
+                        handleOpenChange(false);
+                      }}
+                      className={`flex w-full items-center gap-2 rounded-[2px] px-2 py-1.5 text-left text-xs transition-colors ${
+                        exists
+                          ? 'opacity-45 cursor-default'
+                          : 'hover:bg-accent cursor-pointer'
+                      }`}
+                    >
+                      <img
+                        src={itemIconUrl(it.id)}
+                        alt=""
+                        className="h-5 w-5 shrink-0 object-contain"
+                      />
+                      <span className="min-w-0 flex-1 truncate font-medium text-foreground">
+                        {it.name}
+                      </span>
+                      <span className="shrink-0 text-3xs text-muted-foreground">
+                        {ITEM_CATEGORY_LABELS[it.category]}
+                      </span>
+                      {exists && (
+                        <Check className="h-3.5 w-3.5 shrink-0 text-foreground" />
+                      )}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </ScrollArea>
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

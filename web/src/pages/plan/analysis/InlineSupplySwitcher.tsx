@@ -13,6 +13,7 @@ import { environmentKindLabel, recipeKindLabel } from '@/domain/production/recip
 import { openEntity } from '@/store/entityNavStore';
 import { Badge } from '@/ui/Badge';
 import { BuildingIcon } from '@/ui/BuildingIcon';
+import { ScrollArea } from '@/ui/ScrollArea';
 import { Z_LAYER } from '@/ui/layers';
 
 /**
@@ -113,7 +114,8 @@ export function InlineSupplySwitcher({
           </div>
 
           {candidates.length > 0 && (
-            <div className="max-h-56 space-y-1 overflow-y-auto">
+            <ScrollArea viewportClassName="max-h-56 [&>div]:!block">
+              <div className="space-y-1">
               {candidates.map((alt) => {
                 const active = !isExternal && alt.id === currentRecipeId;
                 const bldId = alt.buildings[0];
@@ -179,7 +181,8 @@ export function InlineSupplySwitcher({
                   </div>
                 );
               })}
-            </div>
+              </div>
+            </ScrollArea>
           )}
 
           {(canToggleExternal || isExternal) && (

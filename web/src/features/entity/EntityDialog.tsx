@@ -11,6 +11,7 @@ import { BUILDING_MAP, ITEM_MAP, RECIPE_INDEX } from '@/domain/catalog/data';
 import { entityKey } from '@/domain/model/entity';
 import { useEntityNavStore } from '@/store/entityNavStore';
 import { Button } from '@/ui/Button';
+import { ScrollArea } from '@/ui/ScrollArea';
 import { Z_LAYER } from '@/ui/layers';
 import { BuildingView } from './BuildingView';
 import { ChainView } from './ChainView';
@@ -167,23 +168,25 @@ export function EntityDialog() {
                 />
               </div>
             ) : (
-              <div
+              <ScrollArea
                 key={`${currentIndex}:${entityKey(current.ref)}`}
-                className="aic-fade-swap min-h-0 flex-1 overflow-y-auto p-4"
+                className="aic-fade-swap min-h-0 flex-1"
               >
-                {current.ref.kind === 'item' && (
-                  <ItemView itemId={current.ref.id} />
-                )}
-                {current.ref.kind === 'recipe' && (
-                  <RecipeView recipeId={current.ref.id} />
-                )}
-                {current.ref.kind === 'building' && (
-                  <BuildingView
-                    buildingId={current.ref.id}
-                    instance={current.ref.instance}
-                  />
-                )}
-              </div>
+                <div className="p-4">
+                  {current.ref.kind === 'item' && (
+                    <ItemView itemId={current.ref.id} />
+                  )}
+                  {current.ref.kind === 'recipe' && (
+                    <RecipeView recipeId={current.ref.id} />
+                  )}
+                  {current.ref.kind === 'building' && (
+                    <BuildingView
+                      buildingId={current.ref.id}
+                      instance={current.ref.instance}
+                    />
+                  )}
+                </div>
+              </ScrollArea>
             )}
           </Dialog.Content>
         )}

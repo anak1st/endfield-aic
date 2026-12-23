@@ -6,30 +6,42 @@ interface ScrollAreaProps
   extends React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root> {
   /** 控制显示的滚动条方向，默认仅纵向。 */
   orientation?: 'vertical' | 'horizontal' | 'both';
+  /** 透传给内部 Viewport 的额外类名（常用于 `max-h-*` 自适应高度浮层）。 */
+  viewportClassName?: string;
 }
 
 export const ScrollArea = React.forwardRef<
   React.ComponentRef<typeof ScrollAreaPrimitive.Root>,
   ScrollAreaProps
->(({ className, children, orientation = 'vertical', ...props }, ref) => (
-  <ScrollAreaPrimitive.Root
-    ref={ref}
-    className={cn('relative overflow-hidden', className)}
-    {...props}
-  >
-    {/* isolate 隔离内部 z-index，避免滚动内容压住外侧滚动条 */}
-    <ScrollAreaPrimitive.Viewport className="isolate h-full w-full rounded-[inherit]">
-      {children}
-    </ScrollAreaPrimitive.Viewport>
-    {(orientation === 'vertical' || orientation === 'both') && (
-      <ScrollBar orientation="vertical" />
-    )}
-    {(orientation === 'horizontal' || orientation === 'both') && (
-      <ScrollBar orientation="horizontal" />
-    )}
-    <ScrollAreaPrimitive.Corner className="z-20 bg-transparent" />
-  </ScrollAreaPrimitive.Root>
-));
+>(
+  (
+    { className, viewportClassName, children, orientation = 'vertical', ...props },
+    ref,
+  ) => (
+    <ScrollAreaPrimitive.Root
+      ref={ref}
+      className={cn('relative overflow-hidden', className)}
+      {...props}
+    >
+      {/* isolate 隔离内部 z-index，避免滚动内容压住外侧滚动条 */}
+      <ScrollAreaPrimitive.Viewport
+        className={cn(
+          'isolate h-full w-full rounded-[inherit]',
+          viewportClassName,
+        )}
+      >
+        {children}
+      </ScrollAreaPrimitive.Viewport>
+      {(orientation === 'vertical' || orientation === 'both') && (
+        <ScrollBar orientation="vertical" />
+      )}
+      {(orientation === 'horizontal' || orientation === 'both') && (
+        <ScrollBar orientation="horizontal" />
+      )}
+      <ScrollAreaPrimitive.Corner className="z-20 bg-transparent" />
+    </ScrollAreaPrimitive.Root>
+  ),
+);
 ScrollArea.displayName = ScrollAreaPrimitive.Root.displayName;
 
 export const ScrollBar = React.forwardRef<

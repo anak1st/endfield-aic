@@ -10,9 +10,10 @@ import type {
   ResolvedBuilding,
 } from '@/domain/layout/geometry';
 import type {
+  DeviceBufferPool,
+  DeviceItemTransferOp,
   LogisticsRuntimeDetail,
   MachineRuntimeDetail,
-  SlotItemFrame,
 } from '@/domain/model/game';
 import { recipesForBuilding } from '@/domain/production/recipes';
 import {
@@ -39,37 +40,13 @@ import {
   EnvironmentStatusRow,
   RecipeIoRow,
 } from './ChannelProgressRow';
+import { DeviceBufferSection } from './DeviceBufferSection';
 import { ControlSwitch, DeviceConfigSection } from './DeviceConfigSection';
 import { EmptySlot, ItemSlot } from './ItemSlot';
 import { RebuildingCountdownSection } from './RebuildingCountdownSection';
 
 function openItem(itemId: string): void {
   openEntity({ kind: 'item', id: itemId });
-}
-
-/** 输入/输出/共享缓存的物品数量列表。 */
-function BufferSection({
-  title,
-  items,
-  slotCount,
-}: {
-  title: string;
-  items: SlotItemFrame[];
-  slotCount: number;
-}) {
-  const emptyCount = Math.max(0, slotCount - items.length);
-  return (
-    <Section title={title}>
-      <div className="flex flex-wrap gap-1.5">
-        {items.map((slot) => (
-          <ItemSlot key={slot.item} itemId={slot.item} count={slot.count} />
-        ))}
-        {Array.from({ length: emptyCount }, (_, index) => (
-          <EmptySlot key={`empty-${index}`} />
-        ))}
-      </div>
-    </Section>
-  );
 }
 
 /** 检视失败或对象不支持实时详情时的终态说明。 */
@@ -186,8 +163,12 @@ export function DeviceRuntimePanel({
   layout,
 }: DeviceRuntimePanelProps) {
   const inspection = useGameStore((s) => s.inspection);
+  const warehouse = useGameStore((s) => s.warehouse);
+  const warehouseCap = useGameStore((s) => s.warehouseCap);
   const setInspect = useGameStore((s) => s.setInspect);
+  const setWarehouseOpen = useGameStore((s) => s.setWarehouseOpen);
   const updateBuildingConfig = useGameStore((s) => s.updateBuildingConfig);
+  const transferDeviceItem = useGameStore((s) => s.transferDeviceItem);
   const setConduitLink = useGameStore((s) => s.setConduitLink);
   const removeConduitLink = useGameStore((s) => s.removeConduitLink);
   const [editing, setEditing] = useState(false);
@@ -244,6 +225,19 @@ export function DeviceRuntimePanel({
         kind: building.def.id,
         patch: { disabled: !nextEnabled },
       });
+    } finally {
+      setEditing(false);
+    }
+  };
+
+  const handleBufferTransfer = async (
+    pool: DeviceBufferPool,
+    op: DeviceItemTransferOp,
+  ): Promise<boolean> => {
+    if (editing) return false;
+    setEditing(true);
+    try {
+      return await transferDeviceItem({ pos: target, pool, op });
     } finally {
       setEditing(false);
     }
@@ -438,18 +432,34 @@ export function DeviceRuntimePanel({
         )}
 
         {showInputs && (
-          <BufferSection
+          <DeviceBufferSection
+            key={`${target[0]},${target[1]}:input`}
             title={sharedBuffer ? 'SHARED // 共享缓存' : 'INPUT // 输入缓存'}
+            pool="input"
+            building={building}
             items={detail.inputs}
             slotCount={inputSlotCount}
+            warehouse={warehouse}
+            warehouseCap={warehouseCap}
+            busy={editing}
+            onTransfer={handleBufferTransfer}
+            onOpenWarehouse={() => setWarehouseOpen(true)}
           />
         )}
 
         {showOutputs && (
-          <BufferSection
+          <DeviceBufferSection
+            key={`${target[0]},${target[1]}:output`}
             title="OUTPUT // 输出缓存"
+            pool="output"
+            building={building}
             items={detail.outputs}
             slotCount={outputSlotCount}
+            warehouse={warehouse}
+            warehouseCap={warehouseCap}
+            busy={editing}
+            onTransfer={handleBufferTransfer}
+            onOpenWarehouse={() => setWarehouseOpen(true)}
           />
         )}
       </div>

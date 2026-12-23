@@ -13,6 +13,7 @@ import {
 import { Popover } from 'radix-ui';
 import type { PlanResult } from '@/domain/model/plan';
 import { Button } from '@/ui/Button';
+import { ScrollArea } from '@/ui/ScrollArea';
 import { Z_LAYER } from '@/ui/layers';
 import {
   type AnalysisTab,
@@ -151,21 +152,23 @@ export function PlanHeaderActions({
               <div className="mb-2 border-b border-border pb-1.5 text-xs font-semibold text-foreground">
                 求解提示
               </div>
-              <ul className="max-h-64 space-y-2 overflow-y-auto">
-                {warnings.map((w, idx) => (
-                  <li
-                    key={idx}
-                    className="flex items-start gap-2 text-2xs leading-relaxed text-foreground"
-                  >
-                    {w.level === 'warn' ? (
-                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
-                    ) : (
-                      <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                    )}
-                    <span>{w.message}</span>
-                  </li>
-                ))}
-              </ul>
+              <ScrollArea viewportClassName="max-h-64 [&>div]:!block">
+                <ul className="space-y-2 pr-2">
+                  {warnings.map((w, idx) => (
+                    <li
+                      key={idx}
+                      className="flex items-start gap-2 text-2xs leading-relaxed text-foreground"
+                    >
+                      {w.level === 'warn' ? (
+                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
+                      ) : (
+                        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                      )}
+                      <span>{w.message}</span>
+                    </li>
+                  ))}
+                </ul>
+              </ScrollArea>
             </Popover.Content>
           </Popover.Portal>
         </Popover.Root>

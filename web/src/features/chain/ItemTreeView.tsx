@@ -43,6 +43,7 @@ import { environmentKindLabel, recipeKindLabel } from '@/domain/production/recip
 import { ASSET_STAGE_STYLE } from '@/ui/AssetImage';
 import { pushEntity } from '@/store/entityNavStore';
 import { Badge } from '@/ui/Badge';
+import { ScrollArea } from '@/ui/ScrollArea';
 import { BuildingIcon } from '@/ui/BuildingIcon';
 import { Button } from '@/ui/Button';
 import { Z_LAYER } from '@/ui/layers';
@@ -268,7 +269,8 @@ function SynthesisTreeNodeCard({ data }: NodeProps<SynthesisFlowNode>) {
                   <div className="mb-1 border-b border-border px-1.5 pb-1 text-3xs font-medium text-foreground">
                     选择「{tree.itemName}」配方
                   </div>
-                  <div className="max-h-64 space-y-1 overflow-y-auto">
+                  <ScrollArea viewportClassName="max-h-64 [&>div]:!block">
+                    <div className="space-y-1">
                     {tree.alternatives.map((alt) => {
                       const selected = alt.id === tree.recipe?.id;
                       const altBldId = alt.buildings[0];
@@ -357,7 +359,8 @@ function SynthesisTreeNodeCard({ data }: NodeProps<SynthesisFlowNode>) {
                         </div>
                       );
                     })}
-                  </div>
+                    </div>
+                  </ScrollArea>
                 </Popover.Content>
               </Popover.Portal>
             </Popover.Root>
