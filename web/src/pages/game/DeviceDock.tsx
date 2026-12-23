@@ -109,7 +109,7 @@ export function DeviceDock({ activeTool, onSelectTool }: DeviceDockProps) {
         <div
           role="region"
           aria-label="设备建造面板"
-          className="pointer-events-auto mb-1.5 w-full rounded-[2px] border border-border bg-card shadow-lg"
+          className="aic-popover-in pointer-events-auto mb-1.5 w-full origin-bottom rounded-[2px] border border-border bg-card shadow-lg"
         >
           {/* 顶部分类标签栏与收起按钮 */}
           <div className="flex items-stretch justify-between gap-2 border-b border-border bg-muted pr-1">

@@ -808,14 +808,6 @@ export function GamePage() {
 
               {sidebarOpen && selectedRef && layout && (
                 <DeviceSidebar
-                  key={`game-device:${selectedAnchor?.type}:${
-                    selectedAnchor?.type === 'building'
-                      ? `${selectedAnchor.kind}:${selectedAnchor.pos[0]},${selectedAnchor.pos[1]}`
-                      : selectedAnchor?.type === 'belt' ||
-                          selectedAnchor?.type === 'pipe'
-                        ? `${selectedAnchor.cell[0]},${selectedAnchor.cell[1]}`
-                        : selectedRef.index
-                  }`}
                   selection={selectedRef}
                   layout={layout}
                   topology={topology}

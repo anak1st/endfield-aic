@@ -107,7 +107,7 @@ export function DeletePathDialog({
           className={`fixed inset-0 ${Z_LAYER.ENTITY_DIALOG} aic-backdrop-in bg-foreground/40 backdrop-blur-[1px]`}
         />
         <Dialog.Content
-          className={`fixed left-1/2 top-1/2 ${Z_LAYER.ENTITY_DIALOG} w-[400px] max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-[2px] border border-border bg-card p-5 shadow-xl focus-visible:outline-none`}
+          className={`fixed left-1/2 top-1/2 ${Z_LAYER.ENTITY_DIALOG} aic-dialog-in w-[400px] max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-[2px] border border-border bg-card p-5 shadow-xl focus-visible:outline-none`}
         >
           <div className="flex items-center gap-2">
             <span className="h-3.5 w-1 shrink-0 bg-destructive" aria-hidden />

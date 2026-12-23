@@ -608,7 +608,7 @@ export function DeviceBufferSection({
                   align="start"
                   sideOffset={8}
                   collisionPadding={12}
-                  className={`${Z_LAYER.DIALOG_POPOVER} w-64 rounded-[2px] border border-border bg-card p-3 shadow-xl focus-visible:outline-none`}
+                  className={`${Z_LAYER.DIALOG_POPOVER} aic-popover-in w-64 rounded-[2px] border border-border bg-card p-3 shadow-xl focus-visible:outline-none`}
                 >
                   <OccupiedSlotPopoverContent
                     slot={slot}
@@ -661,7 +661,7 @@ export function DeviceBufferSection({
                   align="start"
                   sideOffset={8}
                   collisionPadding={12}
-                  className={`${Z_LAYER.DIALOG_POPOVER} w-72 rounded-[2px] border border-border bg-card p-3 shadow-xl focus-visible:outline-none`}
+                  className={`${Z_LAYER.DIALOG_POPOVER} aic-popover-in w-72 rounded-[2px] border border-border bg-card p-3 shadow-xl focus-visible:outline-none`}
                 >
                   <DepositPopoverContent
                     candidates={depositCandidates}

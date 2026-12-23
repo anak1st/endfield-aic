@@ -56,10 +56,11 @@
   /* 终末地标志性工业信号黄（克制点缀：仅用于激活指示与焦点高亮） */
   --signal: #ffe100;
   --signal-foreground: #141619;
-  /* 统一动效时长与缓动曲线 */
-  --motion-fast: 140ms;
-  --motion-base: 200ms;
-  --motion-slow: 280ms;
+  /* 统一动效时长与缓动曲线（工程高频界面克制干脆，仪式感入口保留独立节奏） */
+  --motion-instant: 90ms;
+  --motion-fast: 110ms;
+  --motion-base: 150ms;
+  --motion-slow: 260ms;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   /* 右侧检视面板宽度：四档离散取值，均为 10 的整数倍 */
   --layout-inspector: 300px;
@@ -158,11 +159,21 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 侧栏内容与页签切换入场 */
+/* 内容与页签切换：零位移极轻淡入，保持静态骨架绝对稳固 */
 @keyframes aic-fade-swap {
   from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* 右侧悬浮侧栏首次出场：仅水平微滑入，无垂直震荡 */
+@keyframes aic-drawer-in {
+  from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateX(12px);
   }
   to {
     opacity: 1;
@@ -180,11 +191,11 @@
   }
 }
 
-/* 居中弹窗精密缩放入场 */
+/* 居中弹窗克制缩放入场（零垂直位移） */
 @keyframes aic-dialog-in {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.985);
+    transform: scale(0.985);
   }
   to {
     opacity: 1;
@@ -204,7 +215,7 @@
   }
 }
 
-/* 主菜单磁贴交错入场 */
+/* 主菜单磁贴与首页主视觉交错入场（仪式感入口专用） */
 @keyframes aic-tile-in {
   from {
     opacity: 0;
@@ -216,11 +227,11 @@
   }
 }
 
-/* 下拉 / 悬浮工具面板弹入 */
+/* 下拉菜单 / 悬浮面板克制弹入（零方向位移，避免与展开方向冲突） */
 @keyframes aic-popover-in {
   from {
     opacity: 0;
-    transform: translateY(4px) scale(0.98);
+    transform: scale(0.985);
   }
   to {
     opacity: 1;
@@ -240,7 +251,11 @@
 }
 
 .aic-fade-swap {
-  animation: aic-fade-swap var(--motion-base) var(--ease-out-expo);
+  animation: aic-fade-swap var(--motion-instant) ease-out;
+}
+
+.aic-drawer-in {
+  animation: aic-drawer-in var(--motion-base) var(--ease-out-expo);
 }
 
 .aic-backdrop-in {

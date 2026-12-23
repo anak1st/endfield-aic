@@ -153,6 +153,21 @@ export function DeviceSidebar({
   const isCore = building ? isProtocolCoreRole(building.def.role) : false;
   const canOpenDeleteDialog = Boolean((building && !isCore) || (isPath && segment));
 
+  // 切换选中对象时保留侧栏外框、顶栏与底栏静止，仅重置页签、删除弹窗与中间详情态
+  const selectionIdentityKey =
+    selection.type === 'building' && building
+      ? `building:${building.def.id}:${building.x},${building.y}`
+      : selection.type === 'belt' || selection.type === 'pipe'
+        ? `${selection.type}:${selection.cell ? `${selection.cell[0]},${selection.cell[1]}` : selection.index}`
+        : `${selection.type}:${selection.index}`;
+  const prevSelectionKeyRef = useRef(selectionIdentityKey);
+  useEffect(() => {
+    if (prevSelectionKeyRef.current === selectionIdentityKey) return;
+    prevSelectionKeyRef.current = selectionIdentityKey;
+    setTab('run');
+    setDeleteDialogOpen(false);
+  }, [selectionIdentityKey]);
+
   const lastDeleteSeqRef = useRef(deleteRequestSeq);
   useEffect(() => {
     if (deleteRequestSeq === lastDeleteSeqRef.current) return;
@@ -194,9 +209,9 @@ export function DeviceSidebar({
 
   return (
     <div
-      className={`pointer-events-auto absolute inset-y-0 right-0 ${Z_LAYER.POPOVER} flex shadow-[-10px_0_30px_rgba(20,22,25,0.12)]`}
+      className={`pointer-events-auto absolute inset-y-0 right-0 ${Z_LAYER.POPOVER} aic-drawer-in flex shadow-[-10px_0_30px_rgba(20,22,25,0.12)]`}
     >
-      <SidePanel contentKey={`game-device:${selection.type}:${selection.index}`}>
+      <SidePanel>
         <div className="flex h-full min-h-0 flex-col">
           {/* 顶段：与蓝图页顶栏同高；播放控制保持原主舞台右上位置，左侧用中文点明用途 */}
           <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-4">
@@ -279,7 +294,11 @@ export function DeviceSidebar({
           >
             {tab === 'run' ? (
               building ? (
-                <DeviceRuntimePanel building={building} layout={layout} />
+                <DeviceRuntimePanel
+                  key={selectionIdentityKey}
+                  building={building}
+                  layout={layout}
+                />
               ) : segment ? (
                 <PathRuntimePanel
                   segment={segment}
