@@ -500,3 +500,99 @@ async fn wuling_bus_conduit_formation_and_region_forge_limit() {
         .expect_err("武陵全区第 17 台天有洪炉应被上限拦截");
     assert!(cap_err.to_string().contains("超出上限 16"));
 }
+
+#[tokio::test]
+async fn place_path_auto_bridges_crossing_and_snaps_open_endpoints() {
+    let (_guard, runtime) = start_blank_runtime().await;
+
+    // 1. 先铺一条南北向传送带 (10,5) -> (10,11)
+    runtime
+        .apply_edit(EditOperation::PlacePath {
+            region: RegionId::ValleyIv,
+            zone: "hub".to_string(),
+            channel: PortKind::Belt,
+            dir_in: Direction::North,
+            dir_out: Direction::South,
+            pts: vec![[10, 5], [10, 11]],
+        })
+        .await
+        .expect("首条南北向传送带应成功");
+
+    // 2. 横向铺一条传送带 (7,8) -> (13,8) 十字跨过 (10,8)：应自动生成桥接器并拆成 4 段
+    let crossed = runtime
+        .apply_edit(EditOperation::PlacePath {
+            region: RegionId::ValleyIv,
+            zone: "hub".to_string(),
+            channel: PortKind::Belt,
+            dir_in: Direction::West,
+            dir_out: Direction::East,
+            pts: vec![[7, 8], [13, 8]],
+        })
+        .await
+        .expect("十字交叉跨过已有直行传送带应自动生成桥接器");
+    let factory = crossed.layout_update.unwrap().factory;
+    assert!(
+        factory
+            .buildings
+            .iter()
+            .any(|b| b.kind == BuildingId::BeltConnector && b.pos == [10, 8]),
+        "交叉格 (10,8) 应自动生成传送带桥接器"
+    );
+    assert_eq!(factory.belts.len(), 4, "两条交叉传送带应被桥接器拆为 4 段");
+
+    // 3. 从 (13,8) 开放尾格（原 dir_out = East）向南拐弯续接 (13,9) -> (13,11)：原段 dir_out 应自动转为 South
+    let extended = runtime
+        .apply_edit(EditOperation::PlacePath {
+            region: RegionId::ValleyIv,
+            zone: "hub".to_string(),
+            channel: PortKind::Belt,
+            dir_in: Direction::North,
+            dir_out: Direction::South,
+            pts: vec![[13, 9], [13, 11]],
+        })
+        .await
+        .expect("从开放尾格拐弯续接传送带应成功");
+    let ext_factory = extended.layout_update.unwrap().factory;
+    let tail_seg = ext_factory
+        .belts
+        .iter()
+        .find(|seg| seg.pts.last() == Some(&[13, 8]))
+        .expect("应找到尾格在 (13,8) 的原传送带段");
+    assert_eq!(
+        tail_seg.dir_out,
+        Direction::South,
+        "原开放尾格出口朝向应自动转向 South 以无缝接通续接段"
+    );
+
+    // 4. 在武陵高架管道上十字交叉，同样应自动生成管道桥接器
+    runtime
+        .apply_edit(EditOperation::PlacePath {
+            region: RegionId::Wuling,
+            zone: "city".to_string(),
+            channel: PortKind::Pipe,
+            dir_in: Direction::North,
+            dir_out: Direction::South,
+            pts: vec![[20, 10], [20, 16]],
+        })
+        .await
+        .expect("武陵南北向高架管道应成功");
+    let pipe_cross = runtime
+        .apply_edit(EditOperation::PlacePath {
+            region: RegionId::Wuling,
+            zone: "city".to_string(),
+            channel: PortKind::Pipe,
+            dir_in: Direction::West,
+            dir_out: Direction::East,
+            pts: vec![[17, 13], [23, 13]],
+        })
+        .await
+        .expect("高架管道十字交叉应自动生成管道桥接器");
+    let pipe_factory = pipe_cross.layout_update.unwrap().factory;
+    assert!(
+        pipe_factory
+            .buildings
+            .iter()
+            .any(|b| b.kind == BuildingId::PipeConnector && b.pos == [20, 13]),
+        "高架管道交叉格 (20,13) 应自动生成管道桥接器"
+    );
+}

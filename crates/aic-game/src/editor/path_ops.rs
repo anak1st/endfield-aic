@@ -1,7 +1,9 @@
 //! 传送带与高架管道路径的查找、正交拐点压缩、单格拆分与在线替换纯逻辑。
 
-use aic_data::{BuildingId, BuildingRole, CATALOG, Direction, LogisticsKind, PortKind};
-use aic_sim::factory::{BaseFactory, PathSegment, expand_path};
+use std::collections::HashSet;
+
+use aic_data::{BuildingId, BuildingRole, CATALOG, Direction, LogisticsKind, PortFlow, PortKind};
+use aic_sim::factory::{BaseFactory, BuildingPlacement, PathSegment, expand_path};
 
 /// 路径段被删除单格或在线替换功能件后产生的运行态迁移描述。
 #[derive(Debug, Clone)]
@@ -223,4 +225,236 @@ pub(crate) fn split_path_for_logistics_replacement(
         return Ok(None);
     }
     remove_path_cell(zone, factory, channel, pos).map(Some)
+}
+
+/// 判断方向是否为水平轴向（东/西）。
+const fn is_horizontal(dir: Direction) -> bool {
+    matches!(dir, Direction::East | Direction::West)
+}
+
+/// 按建筑顺时针旋转角度变换局部端口格坐标。
+fn rotate_local_cell(lx: u16, ly: u16, w: u16, h: u16, rot: u16) -> (u16, u16) {
+    match rot % 360 {
+        90 => (h - 1 - ly, lx),
+        180 => (w - 1 - lx, h - 1 - ly),
+        270 => (ly, w - 1 - lx),
+        _ => (lx, ly),
+    }
+}
+
+/// 沿方向移动一格，越界（负坐标）返回 `None`。
+fn step_cell(pos: [u16; 2], dir: Direction) -> Option<[u16; 2]> {
+    let (dx, dy) = dir.delta();
+    let nx = i32::from(pos[0]) + dx;
+    let ny = i32::from(pos[1]) + dy;
+    Some([u16::try_from(nx).ok()?, u16::try_from(ny).ok()?])
+}
+
+/// 计算路径段在第 `idx` 格上的 `(进入方向, 离开方向)`。
+fn cell_directions(
+    seg: &PathSegment,
+    cells: &[[u16; 2]],
+    idx: usize,
+) -> Result<(Direction, Direction), String> {
+    let dir_in = if idx == 0 {
+        seg.dir_in
+    } else {
+        direction_between(cells[idx], cells[idx - 1])
+            .ok_or_else(|| "路径相邻格不连续".to_string())?
+    };
+    let dir_out = if idx + 1 == cells.len() {
+        seg.dir_out
+    } else {
+        direction_between(cells[idx], cells[idx + 1])
+            .ok_or_else(|| "路径相邻格不连续".to_string())?
+    };
+    Ok((dir_in, dir_out))
+}
+
+/// 基地指定通道上已存在的全部输出口与输入口集合。
+struct ChannelPortSets {
+    outputs: HashSet<([u16; 2], Direction)>,
+    inputs: HashSet<([u16; 2], Direction)>,
+}
+
+/// 收集当前基地内全部建筑与已有路径段在指定通道上的输入口与输出口集合。
+fn collect_existing_channel_ports(
+    zone: &str,
+    factory: &BaseFactory,
+    channel: PortKind,
+) -> Result<ChannelPortSets, String> {
+    let mut outputs = HashSet::new();
+    let mut inputs = HashSet::new();
+
+    for b in &factory.buildings {
+        let def = CATALOG.building(b.kind);
+        let mode = b.mode.unwrap_or_else(|| def.default_mode());
+        let w = u16::from(def.width);
+        let h = u16::from(def.height);
+        for p in def.ports {
+            if p.kind != channel || !p.mode.is_none_or(|m| m == mode) {
+                continue;
+            }
+            let (rx, ry) = rotate_local_cell(u16::from(p.x), u16::from(p.y), w, h, b.rot);
+            let cell = [b.pos[0].saturating_add(rx), b.pos[1].saturating_add(ry)];
+            let dir = p.dir.rotate_cw(b.rot);
+            match p.flow {
+                PortFlow::Output => {
+                    outputs.insert((cell, dir));
+                }
+                PortFlow::Input | PortFlow::ActivationInput => {
+                    inputs.insert((cell, dir));
+                }
+            }
+        }
+    }
+
+    let label = channel_label(channel);
+    for (idx, seg) in path_segments(factory, channel).iter().enumerate() {
+        let cells = expand_path(zone, label, idx, &seg.pts).map_err(|err| err.to_string())?;
+        if let Some(&first) = cells.first() {
+            inputs.insert((first, seg.dir_in));
+        }
+        if let Some(&last) = cells.last() {
+            outputs.insert((last, seg.dir_out));
+        }
+    }
+
+    Ok(ChannelPortSets { outputs, inputs })
+}
+
+/// 铺设一段正交路径，并自动处理：
+/// 1. 与已有同通道直行路径发生十字交叉时，自动打断原路径、在交叉格生成桥接器并将新路径分段；
+/// 2. 首尾紧邻已有同通道路径的开放端点时，自动调整原端点朝向以无缝接通。
+pub(crate) fn insert_path_with_bridges(
+    zone: &str,
+    factory: &mut BaseFactory,
+    channel: PortKind,
+    dir_in: Direction,
+    dir_out: Direction,
+    pts: Vec<[u16; 2]>,
+) -> Result<Vec<SplitPathMigration>, String> {
+    let label = channel_label(channel);
+    let candidate = PathSegment {
+        dir_in,
+        dir_out,
+        pts,
+    };
+    let new_cells = expand_path(
+        zone,
+        label,
+        path_segments(factory, channel).len(),
+        &candidate.pts,
+    )
+    .map_err(|err| err.to_string())?;
+
+    let mut new_dirs = Vec::with_capacity(new_cells.len());
+    for idx in 0..new_cells.len() {
+        new_dirs.push(cell_directions(&candidate, &new_cells, idx)?);
+    }
+
+    // 1. 探测已有路径的开放端点（仅基于本次新增前的静态布局）
+    let existing_ports = collect_existing_channel_ports(zone, factory, channel)?;
+    let existing_outputs = existing_ports.outputs;
+    let existing_inputs = existing_ports.inputs;
+
+    // 2. 识别与已有同通道直行路径正交直行交叉的格子
+    let mut bridge_indices = Vec::new();
+    for (idx, &cell) in new_cells.iter().enumerate() {
+        let (n_in, n_out) = new_dirs[idx];
+        if n_in != n_out.opposite() {
+            continue;
+        }
+        let segments = path_segments(factory, channel);
+        let Some(matched) = find_segment_containing_cell(zone, channel, segments, cell)? else {
+            continue;
+        };
+        let old_seg = &segments[matched.segment_index];
+        let (o_in, o_out) = cell_directions(old_seg, &matched.cells, matched.cell_index)?;
+        if o_in != o_out.opposite() {
+            continue;
+        }
+        if is_horizontal(n_in) != is_horizontal(o_in) {
+            bridge_indices.push(idx);
+        }
+    }
+
+    // 3. 逐格打断原路径并放置桥接器
+    let connector_kind = match channel {
+        PortKind::Belt => BuildingId::BeltConnector,
+        PortKind::Pipe => BuildingId::PipeConnector,
+    };
+    let mut migrations = Vec::with_capacity(bridge_indices.len());
+    for &idx in &bridge_indices {
+        let cell = new_cells[idx];
+        let split = remove_path_cell(zone, factory, channel, cell)?;
+        migrations.push(split);
+        factory
+            .buildings
+            .push(BuildingPlacement::new(connector_kind, cell));
+    }
+
+    // 4. 若新路径首尾紧邻已有同通道路径的开放端点，顺势旋转原端点朝向以无缝对接
+    let first_is_bridge = bridge_indices.first().copied() == Some(0);
+    if !first_is_bridge && let Some(up_cell) = step_cell(new_cells[0], dir_in) {
+        let desired_tail_out = dir_in.opposite();
+        let segments = path_segments_mut(factory, channel);
+        for (idx, seg) in segments.iter_mut().enumerate() {
+            let cells = expand_path(zone, label, idx, &seg.pts).map_err(|err| err.to_string())?;
+            if cells.last().copied() != Some(up_cell) {
+                continue;
+            }
+            let (tail_in, tail_out) = cell_directions(seg, &cells, cells.len() - 1)?;
+            let tail_connected = step_cell(up_cell, tail_out)
+                .is_some_and(|dn| existing_inputs.contains(&(dn, tail_out.opposite())));
+            if !tail_connected && tail_in != desired_tail_out {
+                seg.dir_out = desired_tail_out;
+                break;
+            }
+        }
+    }
+
+    let last_idx = new_cells.len() - 1;
+    let last_is_bridge = bridge_indices.last().copied() == Some(last_idx);
+    if !last_is_bridge && let Some(dn_cell) = step_cell(new_cells[last_idx], dir_out) {
+        let desired_head_in = dir_out.opposite();
+        let segments = path_segments_mut(factory, channel);
+        for (idx, seg) in segments.iter_mut().enumerate() {
+            let cells = expand_path(zone, label, idx, &seg.pts).map_err(|err| err.to_string())?;
+            if cells.first().copied() != Some(dn_cell) {
+                continue;
+            }
+            let (head_in, head_out) = cell_directions(seg, &cells, 0)?;
+            let head_connected = step_cell(dn_cell, head_in)
+                .is_some_and(|up| existing_outputs.contains(&(up, head_in.opposite())));
+            if !head_connected && head_out != desired_head_in {
+                seg.dir_in = desired_head_in;
+                break;
+            }
+        }
+    }
+
+    // 5. 将新路径按桥接格切分为若干连续子段写入工厂
+    let mut seg_start = 0usize;
+    let push_slice = |from: usize, to: usize, factory: &mut BaseFactory| {
+        if from >= to {
+            return;
+        }
+        let slice = &new_cells[from..to];
+        let seg_dir_in = new_dirs[from].0;
+        let seg_dir_out = new_dirs[to - 1].1;
+        path_segments_mut(factory, channel).push(PathSegment {
+            dir_in: seg_dir_in,
+            dir_out: seg_dir_out,
+            pts: compress_cells_to_pts(slice),
+        });
+    };
+
+    for &b_idx in &bridge_indices {
+        push_slice(seg_start, b_idx, factory);
+        seg_start = b_idx + 1;
+    }
+    push_slice(seg_start, new_cells.len(), factory);
+
+    Ok(migrations)
 }

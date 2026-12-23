@@ -1,7 +1,7 @@
 /**
  * 游戏主舞台底部悬浮控制与遥测条：
  *
- * - 左下角：共用图层控制面板 + 归位 (F)（不提供 Q/E 视角旋转，只保留物体旋转 R）；
+ * - 左下角：共用图层控制面板与点击归位按钮；
  * - 底部居中：未来设备快捷栏的占位入口（可展开 / 收起）；
  * - 右下角：连接异常时显示状态 tag；连接正常时显示当前悬浮设备。设备侧栏展开时隐藏，
  *   让出侧栏覆盖的区域。
@@ -89,7 +89,7 @@ export function BottomHud({
                 <span>归位</span>
               </Button>
             </TooltipTrigger>
-            <TooltipContent>适配完整基地 (F)</TooltipContent>
+            <TooltipContent>适配完整基地</TooltipContent>
           </Tooltip>
         </ControlGroup>
 

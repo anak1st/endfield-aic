@@ -1,11 +1,11 @@
 /**
  * 蓝图画布左下角悬浮控制栏（Viewport HUD）：
  *
- * - 共用图层控制面板、归位 (F) 与 90° 视角旋转 (Q/E)；
+ * - 共用图层控制面板、归位与 90° 顺时针视角旋转 (R)；
  * - 当前悬浮设备的图标与名称。
  */
 
-import { Crosshair, RotateCcw, RotateCw } from 'lucide-react';
+import { Crosshair, RotateCw } from 'lucide-react';
 import type { HoverInfo } from '@/domain/model/viewport';
 import { hoveredBuilding } from '@/engine/interaction';
 import { HoveredBuildingBadge } from '@/features/canvas/HoveredBuildingBadge';
@@ -63,21 +63,7 @@ export function ViewportHud({ hover }: ViewportHudProps) {
               <span>归位</span>
             </Button>
           </TooltipTrigger>
-          <TooltipContent>适配完整基地 (F)</TooltipContent>
-        </Tooltip>
-
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              size="icon"
-              variant="outline"
-              aria-label="逆时针旋转视图 90 度"
-              onClick={() => rotateView(-1)}
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>逆时针转 90° (Q)</TooltipContent>
+          <TooltipContent>适配完整基地</TooltipContent>
         </Tooltip>
 
         <Tooltip>
@@ -91,7 +77,7 @@ export function ViewportHud({ hover }: ViewportHudProps) {
               <RotateCw className="h-3.5 w-3.5" />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>顺时针转 90° (E)</TooltipContent>
+          <TooltipContent>顺时针转 90° (R)</TooltipContent>
         </Tooltip>
       </ControlGroup>
 

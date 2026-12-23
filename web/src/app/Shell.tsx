@@ -42,7 +42,6 @@ export function Shell() {
   const supportsPipes = useBlueprintStore((s) => s.supportsPipes);
   const selection = useBlueprintViewStore((s) => s.selection);
   const setSelection = useBlueprintViewStore((s) => s.setSelection);
-  const requestFit = useBlueprintViewStore((s) => s.requestFit);
   const toggleLayer = useBlueprintViewStore((s) => s.toggleLayer);
   const rotateView = useBlueprintViewStore((s) => s.rotateView);
 
@@ -53,7 +52,6 @@ export function Shell() {
   const gamePaused = useGameStore((s) => s.paused);
   const appExited = useGameStore((s) => s.appExited);
   const setGamePlayback = useGameStore((s) => s.setPlayback);
-  const requestGameFit = useGameStore((s) => s.requestFit);
   const connectGame = useGameStore((s) => s.connect);
   const disconnectGame = useGameStore((s) => s.disconnect);
   const refreshSaves = useGameStore((s) => s.refreshSaves);
@@ -165,9 +163,7 @@ export function Shell() {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       if (routeKey === 'game' && gameSession) {
-        if (e.key === 'f' || e.key === 'F') {
-          requestGameFit();
-        } else if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) {
+        if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) {
           e.preventDefault();
           void setGamePlayback(!gamePaused);
         }
@@ -176,13 +172,9 @@ export function Shell() {
 
       if (routeKey !== 'blueprint_detail') return;
 
-      if (e.key === 'f' || e.key === 'F') {
-        requestFit();
-      } else if ((e.key === 'p' || e.key === 'P') && supportsPipes) {
+      if ((e.key === 'p' || e.key === 'P') && supportsPipes) {
         toggleLayer('pipeFocus');
-      } else if (e.key === 'q' || e.key === 'Q') {
-        rotateView(-1);
-      } else if (e.key === 'e' || e.key === 'E') {
+      } else if (e.key === 'r' || e.key === 'R') {
         rotateView(1);
       }
     };
@@ -199,7 +191,6 @@ export function Shell() {
     navigate,
     selection,
     setSelection,
-    requestFit,
     toggleLayer,
     rotateView,
     warehouseOpen,
@@ -207,7 +198,6 @@ export function Shell() {
     gameSession,
     gamePaused,
     setGamePlayback,
-    requestGameFit,
   ]);
 
   if (appExited) {

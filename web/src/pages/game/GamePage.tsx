@@ -179,6 +179,8 @@ export function GamePage() {
   const [traceEnabled, setTraceEnabled] = useState(true);
   /** 是否显示局内生产报表。 */
   const [reportOpen, setReportOpen] = useState(false);
+  /** 当前地图视角顺时针旋转角度（0 / 90 / 180 / 270）。 */
+  const [viewRotation, setViewRotation] = useState(0);
   /** 底部设备栏当前激活的建造工具（独立带/管或单件设备）。 */
   const [buildTool, setBuildTool] = useState<BuildTool | null>(null);
   /** 当前放置建筑工具的顺时针旋转角度（0 / 90 / 180 / 270）。 */
@@ -223,6 +225,7 @@ export function GamePage() {
     setPicker(null);
     setBuildTool(null);
     setBuildRot(0);
+    setViewRotation(0);
     setMovingBuilding(null);
     setGhostPreview(null);
     setPathStart(null);
@@ -456,16 +459,11 @@ export function GamePage() {
     ],
   );
 
-  // 移动编辑态或持有建造工具时：R 顺时针旋转 90°，Esc 在捕获阶段优先退出，避免被外层 Shell 抢先跳转到主菜单。
+  // 局内键盘快捷键统一收口：
+  // - Esc 按层级退出：弹窗/浮层 → 路径起点锚定 → 移动编辑态/建造模式 → 关闭设备侧栏 → 落回 Shell 打开主菜单；
+  // - R 按上下文顺时针旋转 90°：移动态/放置态旋转建筑 → 已定起点路径切换弯折/单格朝向 → 其余画布态旋转整张地图视角。
   useEffect(() => {
-    if (
-      !inGame ||
-      (!movingBuilding && !buildTool) ||
-      warehouseOpen ||
-      reportOpen ||
-      picker ||
-      entityOpen
-    ) {
+    if (!inGame || warehouseOpen || reportOpen || picker || entityOpen) {
       return;
     }
     const onKeyDown = (event: KeyboardEvent) => {
@@ -478,14 +476,22 @@ export function GamePage() {
         ) {
           return;
         }
-        event.preventDefault();
-        event.stopImmediatePropagation();
         if (movingBuilding) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
           setMovingBuilding(null);
         } else if (pathStart) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
           setPathStart(null);
-        } else {
+        } else if (buildTool) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
           setBuildTool(null);
+        } else if (selectedAnchor) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          applySelection(null);
         }
         return;
       }
@@ -495,16 +501,17 @@ export function GamePage() {
         !event.metaKey &&
         !event.altKey
       ) {
+        if (document.querySelector('[role="dialog"], [role="alertdialog"]')) {
+          return;
+        }
+        event.preventDefault();
         if (movingBuilding) {
-          event.preventDefault();
           setMovingBuilding((prev) =>
             prev ? { ...prev, rot: (prev.rot + 90) % 360 } : null,
           );
         } else if (buildTool?.kind === 'building') {
-          event.preventDefault();
           setBuildRot((prev) => (prev + 90) % 360);
         } else if (buildTool?.kind === 'path' && pathStart) {
-          event.preventDefault();
           if (pathPreview?.planned?.cells.length === 1) {
             setSingleCellOut((prev) => rotateSingleCellDirection(prev));
           } else {
@@ -514,6 +521,8 @@ export function GamePage() {
                 : 'horizontal_first',
             );
           }
+        } else {
+          setViewRotation((prev) => (prev + 90) % 360);
         }
       }
     };
@@ -525,6 +534,8 @@ export function GamePage() {
     buildTool,
     pathStart,
     pathPreview,
+    selectedAnchor,
+    applySelection,
     warehouseOpen,
     reportOpen,
     picker,
@@ -613,7 +624,7 @@ export function GamePage() {
                 layers={layers}
                 selection={selectedRef}
                 traceEnabled={traceEnabled}
-                viewRotation={0}
+                viewRotation={viewRotation}
                 liveSim
                 maxFps={renderFps}
                 cameraCommand={cameraCommand}
@@ -683,16 +694,27 @@ export function GamePage() {
                   {pathGhost.start ? (
                     <>
                       <span className="text-2xs text-muted-foreground">
-                        {pathPreview?.planned?.cells.length === 1
-                          ? 'R 旋转方向'
-                          : 'R 切换弯折'}{' '}
-                        · 左键确认 · Esc 重选起点
+                        {pathPreview?.planned?.awaitingDirection
+                          ? '移动鼠标选择拉出方向 · Esc 重选起点'
+                          : `${
+                              pathPreview?.planned?.cells.length === 1
+                                ? 'R 旋转方向'
+                                : 'R 切换弯折'
+                            } · 左键确认 · Esc 重选起点`}
                       </span>
-                      {pathPreview?.planned && !pathPreview.planned.ok && (
-                        <span className="border-l border-border pl-2 text-2xs font-medium text-destructive">
-                          {pathPreview.planned.reason}
-                        </span>
-                      )}
+                      {pathPreview?.planned &&
+                        !pathPreview.planned.awaitingDirection &&
+                        !pathPreview.planned.ok && (
+                          <span className="border-l border-border pl-2 text-2xs font-medium text-destructive">
+                            {pathPreview.planned.reason}
+                          </span>
+                        )}
+                      {pathPreview?.planned?.ok &&
+                        pathPreview.planned.bridgeCells.length > 0 && (
+                          <span className="border-l border-border pl-2 text-2xs font-medium text-sky-700">
+                            交叉处自动生成桥接器
+                          </span>
+                        )}
                     </>
                   ) : (
                     <>

@@ -18,14 +18,13 @@ use aic_data::{
     ItemId, LogisticsKind, PlacementScope, PortFlow, PortKind, RegionId, WarehouseRole,
 };
 use aic_sim::factory::{
-    BaseFactory, BuildingPlacement, PathSegment, ValidationReport, resolve_building_mode,
-    validate_factory,
+    BaseFactory, BuildingPlacement, ValidationReport, resolve_building_mode, validate_factory,
 };
 use aic_sim::world::{DeviceBufferPool, SimOptions};
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::editor::path_ops::{
-    SplitPathMigration, path_segments_mut, remove_path_cell, remove_path_segment,
+    SplitPathMigration, insert_path_with_bridges, remove_path_cell, remove_path_segment,
     split_path_for_logistics_replacement,
 };
 use crate::editor::state_migrate::{
@@ -217,8 +216,8 @@ enum PendingStateMigration {
     },
     /// 删除建筑并退还固态缓存。
     DeleteBuilding { kind: BuildingId, pos: [u16; 2] },
-    /// 路径被删除单格或在线替换，需要迁移存活格并退还被删格。
-    SplitPath(SplitPathMigration),
+    /// 路径被删除单格、在线替换或十字交叉自动桥接，需要逐条迁移存活格并退还被替换格。
+    SplitPaths(Vec<SplitPathMigration>),
     /// 删除整条连续路径段并退还全段固态在途物品。
     DeletePathSegment {
         channel: PortKind,
@@ -268,7 +267,7 @@ pub(crate) fn apply_edit(
             initialize_default_building_fields(&mut placement);
             next_factory.buildings.push(placement);
             match split {
-                Some(split) => PendingStateMigration::SplitPath(split),
+                Some(split) => PendingStateMigration::SplitPaths(vec![split]),
                 None => PendingStateMigration::None,
             }
         }
@@ -354,17 +353,19 @@ pub(crate) fn apply_edit(
                     "路径拐点列表不能为空".to_string(),
                 ));
             }
-            path_segments_mut(&mut next_factory, channel).push(PathSegment {
-                dir_in,
-                dir_out,
-                pts,
-            });
-            PendingStateMigration::None
+            let splits =
+                insert_path_with_bridges(&zone, &mut next_factory, channel, dir_in, dir_out, pts)
+                    .map_err(GameRuntimeError::InvalidInput)?;
+            if splits.is_empty() {
+                PendingStateMigration::None
+            } else {
+                PendingStateMigration::SplitPaths(splits)
+            }
         }
         EditOperation::DeletePathCell { channel, cell, .. } => {
             let split = remove_path_cell(&zone, &mut next_factory, channel, cell)
                 .map_err(GameRuntimeError::InvalidInput)?;
-            PendingStateMigration::SplitPath(split)
+            PendingStateMigration::SplitPaths(vec![split])
         }
         EditOperation::DeletePathSegment { channel, cell, .. } => {
             let old_cells = remove_path_segment(&zone, &mut next_factory, channel, cell)
@@ -523,14 +524,16 @@ fn commit_base_factory_edit(
                     *pos,
                 );
             }
-            PendingStateMigration::SplitPath(split) => {
-                migrate_split_path_snapshot(
-                    &mut region_save.warehouse,
-                    warehouse_cap,
-                    snapshot,
-                    zone,
-                    split,
-                );
+            PendingStateMigration::SplitPaths(splits) => {
+                for split in splits {
+                    migrate_split_path_snapshot(
+                        &mut region_save.warehouse,
+                        warehouse_cap,
+                        snapshot,
+                        zone,
+                        split,
+                    );
+                }
             }
             PendingStateMigration::DeletePathSegment { channel, old_cells } => {
                 settle_deleted_path_segment_snapshot(

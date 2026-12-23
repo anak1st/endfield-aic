@@ -22,6 +22,11 @@ import { buildHoverInfo, hitTestCandidates, hitTestCell } from './interaction';
 /** 长按已有建筑触发移动/旋转编辑态的按住时长（毫秒）。 */
 const LONG_PRESS_MS = 380;
 
+/** 当前是否处于特殊画布模式（放置/移动建筑、铺设路径等）：此类模式下禁用鼠标拖拽平移画面。 */
+function isSpecialViewportMode(props: BaseViewportProps): boolean {
+  return Boolean(props.buildingGhost || props.pathGhost);
+}
+
 export interface ViewportInputHooks {
   /** 返回当前最新的视口 props。 */
   getProps: () => BaseViewportProps;
@@ -72,22 +77,21 @@ export function attachViewportInput(
     if (hooks.isLocked()) return;
     if (e.button !== 0 && e.button !== 1) return;
     cancelLongPress();
+    const props = hooks.getProps();
+    const specialMode = isSpecialViewportMode(props);
+    if (specialMode && e.button !== 0) return;
+
     dragging = true;
     moved = false;
     startX = e.clientX;
     startY = e.clientY;
-    dragStartCamera = hooks.readCamera();
+    // 特殊模式（放置、移动、铺设等）禁止鼠标拖拽平移画布，避免误拖画面。
+    dragStartCamera = specialMode ? null : hooks.readCamera();
     activePointerId = e.pointerId;
     host.setPointerCapture(e.pointerId);
 
     // 仅在普通浏览态左键按住建筑时启动长按移动编辑态检测
-    const props = hooks.getProps();
-    if (
-      e.button === 0 &&
-      !props.buildingGhost &&
-      !props.pathGhost &&
-      props.onLongPressBuilding
-    ) {
+    if (e.button === 0 && !specialMode && props.onLongPressBuilding) {
       const cell = screenToGrid(
         e.clientX,
         e.clientY,
@@ -126,7 +130,7 @@ export function attachViewportInput(
   const onPointerMove = (e: PointerEvent) => {
     if (hooks.isLocked()) return;
 
-    if (dragging) {
+    if (dragging && dragStartCamera) {
       const dx = e.clientX - startX;
       const dy = e.clientY - startY;
       if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
@@ -134,7 +138,7 @@ export function attachViewportInput(
         cancelLongPress();
         hooks.markUserMovedCamera();
       }
-      if (dragStartCamera && moved) {
+      if (moved) {
         hooks.cancelCameraTween();
         hooks.applyCamera(panCamera(dragStartCamera, dx, dy), false);
       }

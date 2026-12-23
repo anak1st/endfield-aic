@@ -19,6 +19,8 @@ import {
   fitCamera,
   focusCamera,
   gridToScreen,
+  panCamera,
+  screenToGrid,
   shortestAngleDelta,
   worldPosition,
 } from './camera';
@@ -56,6 +58,19 @@ const ROTATION_DURATION = 320;
 
 /** 面板收放等尺寸变化后，自动适配相机的去抖等待时长（毫秒）。 */
 const RESIZE_FIT_DELAY = 180;
+
+/** WASD 键盘平移画面的屏幕基准速度（像素/秒）。 */
+const KEYBOARD_PAN_SPEED_PX_PER_SEC = 560;
+
+function isEditableKeyboardTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement ||
+    target.isContentEditable
+  );
+}
 
 /** 是否开启系统级减少动效偏好。 */
 function prefersReducedMotion(): boolean {
@@ -195,6 +210,7 @@ export function TopDownViewport(props: BaseViewportProps) {
   const previewRootRef = useRef<Container | null>(null);
   const hoverGraphicsRef = useRef<Graphics | null>(null);
   const hoverCellRef = useRef<[number, number] | null>(null);
+  const lastPointerClientRef = useRef<{ x: number; y: number } | null>(null);
   const lastGhostKeyRef = useRef<string | null>(null);
   const lastPathKeyRef = useRef<string | null>(null);
   const userMovedCameraRef = useRef(false);
@@ -395,9 +411,9 @@ export function TopDownViewport(props: BaseViewportProps) {
       );
       previewRoot.addChild(result.container);
       const nextKey = result.planned
-        ? `planned:${result.planned.cells.length}:${result.planned.ok}:${result.planned.reason ?? ''}:${result.planned.dirIn}:${result.planned.dirOut}`
+        ? `planned:${result.planned.cells.length}:${result.planned.ok}:${Boolean(result.planned.awaitingDirection)}:${result.planned.bridgeCells.length}:${result.planned.reason ?? ''}:${result.planned.dirIn}:${result.planned.dirOut}`
         : result.startCheck
-          ? `start:${result.startCheck.ok}:${result.startCheck.reason ?? ''}`
+          ? `start:${result.startCheck.ok}:${result.startCheck.anchor?.kind ?? ''}:${result.startCheck.reason ?? ''}`
           : null;
       if (nextKey !== lastPathKeyRef.current) {
         lastPathKeyRef.current = nextKey;
@@ -430,6 +446,50 @@ export function TopDownViewport(props: BaseViewportProps) {
 
     let disposed = false;
     let detachInput: (() => void) | null = null;
+    const pressedPanKeys = new Set<'w' | 'a' | 's' | 'd'>();
+    let lastPanTimestamp = performance.now();
+
+    const onPanKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        isEditableKeyboardTarget(event.target)
+      ) {
+        return;
+      }
+      const key = event.key.toLowerCase();
+      if (key !== 'w' && key !== 'a' && key !== 's' && key !== 'd') return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) {
+        return;
+      }
+      pressedPanKeys.add(key);
+    };
+
+    const onPanKeyUp = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+      if (key === 'w' || key === 'a' || key === 's' || key === 'd') {
+        pressedPanKeys.delete(key);
+      }
+    };
+
+    const clearPanKeys = () => {
+      pressedPanKeys.clear();
+    };
+
+    const onHostPointerMove = (event: PointerEvent) => {
+      lastPointerClientRef.current = { x: event.clientX, y: event.clientY };
+    };
+    const onHostPointerLeave = () => {
+      lastPointerClientRef.current = null;
+    };
+
+    window.addEventListener('keydown', onPanKeyDown);
+    window.addEventListener('keyup', onPanKeyUp);
+    window.addEventListener('blur', clearPanKeys);
+    host.addEventListener('pointermove', onHostPointerMove);
+    host.addEventListener('pointerleave', onHostPointerLeave);
+
     const app = new Application();
     const simItemsLayer = createSimItemsLayer();
     const deviceStatusLayer = createDeviceStatusLayer();
@@ -531,8 +591,58 @@ export function TopDownViewport(props: BaseViewportProps) {
 
       app.ticker.add(() => {
         const now = performance.now();
+        const dt = Math.min(0.05, Math.max(0, (now - lastPanTimestamp) / 1000));
+        lastPanTimestamp = now;
+
         tween.update(now);
         cameraTween.update(now);
+
+        if (pressedPanKeys.size > 0 && !animatingRef.current) {
+          let moveX = 0;
+          let moveY = 0;
+          if (pressedPanKeys.has('a')) moveX += 1;
+          if (pressedPanKeys.has('d')) moveX -= 1;
+          if (pressedPanKeys.has('w')) moveY += 1;
+          if (pressedPanKeys.has('s')) moveY -= 1;
+          if (moveX !== 0 || moveY !== 0) {
+            const norm = moveX !== 0 && moveY !== 0 ? Math.SQRT1_2 : 1;
+            const step = KEYBOARD_PAN_SPEED_PX_PER_SEC * dt * norm;
+            cameraTween.cancel();
+            userMovedCameraRef.current = true;
+            const nextCam = panCamera(readCamera(), moveX * step, moveY * step);
+            applyCamera(nextCam, false);
+            const ptr = lastPointerClientRef.current;
+            if (ptr) {
+              const nextCell = screenToGrid(
+                ptr.x,
+                ptr.y,
+                host.getBoundingClientRect(),
+                nextCam,
+                propsRef.current.layout,
+              );
+              const prevCell = hoverCellRef.current;
+              if (
+                (nextCell === null && prevCell !== null) ||
+                (nextCell !== null &&
+                  (prevCell === null ||
+                    nextCell[0] !== prevCell[0] ||
+                    nextCell[1] !== prevCell[1]))
+              ) {
+                hoverCellRef.current = nextCell;
+                updateHoverOverlay();
+                propsRef.current.onHover?.(
+                  nextCell
+                    ? buildHoverInfo(
+                        propsRef.current.layout,
+                        nextCell[0],
+                        nextCell[1],
+                      )
+                    : null,
+                );
+              }
+            }
+          }
+        }
 
         const p = propsRef.current;
         const live = Boolean(p.liveSim);
@@ -621,6 +731,13 @@ export function TopDownViewport(props: BaseViewportProps) {
       delete host.aicViewportProbe;
       tween.cancel();
       cameraTween.cancel();
+      window.removeEventListener('keydown', onPanKeyDown);
+      window.removeEventListener('keyup', onPanKeyUp);
+      window.removeEventListener('blur', clearPanKeys);
+      host.removeEventListener('pointermove', onHostPointerMove);
+      host.removeEventListener('pointerleave', onHostPointerLeave);
+      lastPointerClientRef.current = null;
+      pressedPanKeys.clear();
       motionQuery.removeEventListener('change', onMotionPreferenceChange);
       resizeObserver.disconnect();
       if (resizeFitTimerRef.current !== null) {
@@ -813,7 +930,7 @@ export function TopDownViewport(props: BaseViewportProps) {
       data-viewport-ready={viewportReady ? 'true' : 'false'}
       className={`relative h-full w-full overflow-hidden ${
         buildingGhost || pathGhost
-          ? 'cursor-crosshair active:cursor-grabbing'
+          ? 'cursor-crosshair'
           : 'cursor-grab active:cursor-grabbing'
       }`}
       style={{ backgroundColor: cssHex(CANVAS_PALETTE.viewportBg) }}

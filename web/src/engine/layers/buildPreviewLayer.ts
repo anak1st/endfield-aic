@@ -7,6 +7,7 @@
  */
 
 import { Container, Graphics } from 'pixi.js';
+import { BUILDING_MAP } from '@/domain/catalog/data';
 import {
   type ResolvedBaseLayout,
   type ResolvedBuilding,
@@ -279,7 +280,7 @@ export interface PathPreviewResult {
   planned?: PlannedPathResult;
 }
 
-/** 构造传送带或高架管道两步铺设态的幽灵预览图层（起点锚标 + 折线箭头 + 冲突红框）。 */
+/** 构造传送带或高架管道两步铺设态的幽灵预览图层（端口/端点吸附 + 折线箭头 + 自动桥接器幽灵 + 冲突红框）。 */
 export function buildPathPreviewLayer(
   layout: ResolvedBaseLayout,
   ghost: PathGhostSpec,
@@ -292,7 +293,7 @@ export function buildPathPreviewLayer(
       ? CANVAS_PALETTE.pipeArrow
       : CANVAS_PALETTE.beltBorder;
 
-  // 第一步：尚未锚定起点，仅在悬停格绘制起点预选框
+  // 第一步：尚未锚定起点，仅在悬停格绘制起点预选框（支持设备端口与路径开放尾格高亮）
   if (!ghost.start) {
     if (!hoverCell) {
       return { container };
@@ -309,11 +310,12 @@ export function buildPathPreviewLayer(
     )
       .fill({ color, alpha: startCheck.ok ? 0.16 : 0.28 })
       .stroke({ width: 2, color, alpha: 0.92 });
+
     container.addChild(g);
     return { container, startCheck };
   }
 
-  // 第二步：已锚定起点，绘制正交路径幽灵与起点锚标
+  // 第二步：已锚定起点，绘制正交路径幽灵、接口吸附环与自动桥接器
   const endCell = hoverCell ?? ghost.start;
   const planned = planOrthogonalPath({
     layout,
@@ -325,57 +327,110 @@ export function buildPathPreviewLayer(
   });
 
   if (planned.cells.length > 0) {
+    // 确定前将旧路径端点的新弯折形态与新路径拼成一条连续折线叠加预览，
+    // 保留底层原路径作自然残影对照，避免遮断跨层叠放的高架管道或地面传送带。
+    const previewCells = [
+      ...(planned.startSnap?.previewCell ? [planned.startSnap.previewCell] : []),
+      ...planned.cells,
+      ...(planned.endSnap?.previewCell ? [planned.endSnap.previewCell] : []),
+    ];
+    const firstCell = previewCells[0];
+    const lastCell = previewCells[previewCells.length - 1];
     const syntheticPath: ResolvedPath = {
       index: -1,
       channel: ghost.channel,
       segment: {
-        in: planned.dirIn,
-        out: planned.dirOut,
-        pts: planned.pts,
+        in: firstCell.dirIn,
+        out: lastCell.dirOut,
+        pts: previewCells.map((c) => [c.x, c.y]),
       },
-      cells: planned.cells,
+      cells: previewCells,
     };
-    drawPathSegment(g, syntheticPath, ghost.channel, planned.ok ? 0.88 : 0.45);
+    drawPathSegment(g, syntheticPath, ghost.channel, planned.ok ? 0.9 : 0.48);
   }
 
-  // 起点锚标圆环
-  const [sx, sy] = ghost.start;
-  g.circle(
-    sx * CELL_SIZE + CELL_SIZE / 2,
-    sy * CELL_SIZE + CELL_SIZE / 2,
-    5.5,
-  )
-    .fill({ color: channelColor, alpha: 0.95 })
-    .stroke({ width: 2, color: 0xffffff, alpha: 0.98 });
+  container.addChild(g);
 
-  // 终点格轻框
+  // 十字交叉自动生成桥接器幽灵
+  if (planned.bridgeCells.length > 0) {
+    const connectorDef = BUILDING_MAP.get(
+      ghost.channel === 'pipe' ? 'pipe_connector' : 'belt_connector',
+    );
+    if (connectorDef) {
+      for (const [bx, by] of planned.bridgeCells) {
+        const syntheticBridge = makeGhostResolvedBuilding(
+          { def: connectorDef, rot: 0, region: undefined },
+          [bx, by],
+        );
+        container.addChild(
+          createLogisticsFittingSprite(
+            syntheticBridge,
+            ghost.channel === 'pipe',
+            planned.ok ? 0.92 : 0.5,
+          ),
+        );
+      }
+    }
+  }
+
+  const markers = new Graphics();
+
+  // 起点框（落在设备端口/路径尾格或起铺格上，不遮挡带面与转角箭头）
+  const [sx, sy] = ghost.start;
+  markers
+    .roundRect(
+      sx * CELL_SIZE + 1,
+      sy * CELL_SIZE + 1,
+      CELL_SIZE - 2,
+      CELL_SIZE - 2,
+      2.5,
+    )
+    .stroke({ width: 1.8, color: channelColor, alpha: 0.9 });
+
+  // 终点接口/落点框
   const [ex, ey] = endCell;
-  g.roundRect(
-    ex * CELL_SIZE + 1,
-    ey * CELL_SIZE + 1,
-    CELL_SIZE - 2,
-    CELL_SIZE - 2,
-    2,
-  ).stroke({
-    width: 1.8,
-    color: planned.ok ? channelColor : CANVAS_PALETTE.errorRed,
-    alpha: 0.9,
-  });
+  const endColor =
+    planned.ok || planned.awaitingDirection
+      ? channelColor
+      : CANVAS_PALETTE.errorRed;
+  markers
+    .roundRect(
+      ex * CELL_SIZE + 1,
+      ey * CELL_SIZE + 1,
+      CELL_SIZE - 2,
+      CELL_SIZE - 2,
+      2.5,
+    )
+    .stroke({ width: 2, color: endColor, alpha: 0.92 });
+
+  // 自动桥接格描边标识
+  for (const [bx, by] of planned.bridgeCells) {
+    markers
+      .roundRect(
+        bx * CELL_SIZE + 0.5,
+        by * CELL_SIZE + 0.5,
+        CELL_SIZE - 1,
+        CELL_SIZE - 1,
+        2,
+      )
+      .stroke({ width: 1.8, color: 0x0284c7, alpha: 0.95 });
+  }
 
   // 冲突格标红拦截
-  if (!planned.ok) {
+  if (!planned.ok && !planned.awaitingDirection) {
     for (const [cx, cy] of planned.conflictCells) {
-      g.rect(
-        cx * CELL_SIZE + 1,
-        cy * CELL_SIZE + 1,
-        CELL_SIZE - 2,
-        CELL_SIZE - 2,
-      )
+      markers
+        .rect(
+          cx * CELL_SIZE + 1,
+          cy * CELL_SIZE + 1,
+          CELL_SIZE - 2,
+          CELL_SIZE - 2,
+        )
         .fill({ color: CANVAS_PALETTE.errorRed, alpha: 0.3 })
         .stroke({ width: 1.6, color: CANVAS_PALETTE.errorRed, alpha: 0.95 });
     }
   }
 
-  container.addChild(g);
+  container.addChild(markers);
   return { container, planned };
 }

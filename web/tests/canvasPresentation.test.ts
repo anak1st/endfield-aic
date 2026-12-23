@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { ResolvedBaseLayout } from '../src/domain/layout/geometry';
+import { gridToScreen, panCamera } from '../src/engine/camera';
 import {
   averageSampledColor,
   mixColorWithBlack,
@@ -184,5 +185,27 @@ describe('物品图标采样色', () => {
   it('描边色为黑色与基础色等量叠加，保留暗色相', () => {
     expect(mixColorWithBlack(0xffffff, 0.5)).toBe(0x808080);
     expect(mixColorWithBlack(0xff0000, 0.5)).toBe(0x800000);
+  });
+});
+
+describe('旋转视角下的屏幕平移方向一致性', () => {
+  it('在 0°/90°/180°/270° 视角下，向上/向右平移的屏幕投影位移方向始终一致', () => {
+    const rect = { left: 0, top: 0, width: 800, height: 600 } as DOMRect;
+    for (const rotation of [0, 90, 180, 270]) {
+      const base = { centerX: 400, centerY: 400, scale: 1.5, rotation };
+      const [x0, y0] = gridToScreen(10, 10, rect, base);
+
+      // 模拟按 W（画面向下移动 60px，视角向上看）
+      const afterW = panCamera(base, 0, 60);
+      const [xw, yw] = gridToScreen(10, 10, rect, afterW);
+      expect(xw - x0).toBeCloseTo(0, 4);
+      expect(yw - y0).toBeCloseTo(60, 4);
+
+      // 模拟按 D（画面向左移动 60px，视角向右看）
+      const afterD = panCamera(base, -60, 0);
+      const [xd, yd] = gridToScreen(10, 10, rect, afterD);
+      expect(xd - x0).toBeCloseTo(-60, 4);
+      expect(yd - y0).toBeCloseTo(0, 4);
+    }
   });
 });
