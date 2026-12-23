@@ -256,4 +256,66 @@ describe('正交路径推导、接口起止与自动桥接', () => {
     expect(blockedPipeCross.ok).toBe(false);
     expect(blockedPipeCross.conflictCells).toEqual([[10, 12]]);
   });
+
+  it('从四向桥接器对角接入单输入口设备时自动瞄准唯一目标格，不再撞向侧边障碍', () => {
+    const layout = resolveBaseLayout(
+      wulingCity,
+      {
+        buildings: [
+          { kind: 'belt_connector', pos: [10, 10], rot: 0 },
+          // 单向准入口位于 (9, 11)，默认 rot=90 时从东侧进、西侧出，目标接驳格为 (10, 11)
+          { kind: 'belt_admission', pos: [9, 11], rot: 90 },
+        ],
+      },
+      BUILDING_MAP,
+    );
+    const inPort = layout.buildings[1].ports.find(
+      (p) => p.kind === 'belt' && p.flow === 'input',
+    )!;
+    expect(inPort.dir).toBe('east');
+
+    const planned = planOrthogonalPath({
+      layout,
+      channel: 'belt',
+      start: [10, 10],
+      end: [9, 11],
+      bend: 'horizontal_first',
+    });
+    expect(planned.ok).toBe(true);
+    expect(planned.pts).toEqual([[10, 11]]);
+    expect(planned.dirIn).toBe('north');
+    expect(planned.dirOut).toBe('west');
+  });
+
+  it('支持开放路径尾格原地弯折直接接入紧邻建筑输入口（用于紧凑 U 型回转接驳）', () => {
+    const layout = resolveBaseLayout(
+      wulingCity,
+      {
+        buildings: [
+          { kind: 'belt_connector', pos: [10, 10], rot: 0 },
+          { kind: 'belt_connector', pos: [10, 11], rot: 0 },
+        ],
+        belts: [{ in: 'east', out: 'north', pts: [[9, 11], [9, 10]] }],
+      },
+      BUILDING_MAP,
+    );
+
+    const turn = planOrthogonalPath({
+      layout,
+      channel: 'belt',
+      start: [9, 10],
+      end: [10, 10],
+      bend: 'horizontal_first',
+    });
+    expect(turn.ok).toBe(true);
+    expect(turn.pts).toEqual([[9, 10]]);
+    expect(turn.dirIn).toBe('south');
+    expect(turn.dirOut).toBe('east');
+    expect(turn.startSnap?.previewCell).toEqual({
+      x: 9,
+      y: 10,
+      dirIn: 'south',
+      dirOut: 'east',
+    });
+  });
 });

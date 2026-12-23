@@ -80,6 +80,11 @@ web-build: catalog
 e2e *args: web-build
     cd web && pnpm exec playwright test {{ args }}
 
+# 弹窗实时观看四号谷地全区（4 座基地）空白存档逐件搭建动画测试（自适应屏幕，每步约 0.1 秒）
+[group('Web')]
+e2e-demo-valley: web-build
+    cd web && AIC_STEP_DELAY_MS=100 pnpm exec playwright test e2e/valley-iv-build-demo.spec.ts --headed --workers=1
+
 # ==================== Desktop（desktop/） ====================
 
 # 安装 desktop/ 桌面壳依赖

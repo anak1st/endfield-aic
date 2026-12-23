@@ -358,6 +358,34 @@ pub(crate) fn insert_path_with_bridges(
     let existing_outputs = existing_ports.outputs;
     let existing_inputs = existing_ports.inputs;
 
+    // 1b. 单格提交恰好落在已有同通道路径的开放首/尾格时，原地弯折该端点方向（用于紧贴端口收口）
+    if new_cells.len() == 1 {
+        let cell = new_cells[0];
+        let segments = path_segments_mut(factory, channel);
+        if let Some(matched) = find_segment_containing_cell(zone, channel, segments, cell)? {
+            let seg = &mut segments[matched.segment_index];
+            let last_idx = matched.cells.len() - 1;
+            if matched.cell_index == last_idx {
+                let (tail_in, tail_out) = cell_directions(seg, &matched.cells, last_idx)?;
+                let tail_connected = step_cell(cell, tail_out)
+                    .is_some_and(|dn| existing_inputs.contains(&(dn, tail_out.opposite())));
+                if !tail_connected && tail_in == dir_in && dir_out != tail_in {
+                    seg.dir_out = dir_out;
+                    return Ok(Vec::new());
+                }
+            }
+            if matched.cell_index == 0 {
+                let (head_in, head_out) = cell_directions(seg, &matched.cells, 0)?;
+                let head_connected = step_cell(cell, head_in)
+                    .is_some_and(|up| existing_outputs.contains(&(up, head_in.opposite())));
+                if !head_connected && head_out == dir_out && dir_in != head_out {
+                    seg.dir_in = dir_in;
+                    return Ok(Vec::new());
+                }
+            }
+        }
+    }
+
     // 2. 识别与已有同通道直行路径正交直行交叉的格子
     let mut bridge_indices = Vec::new();
     for (idx, &cell) in new_cells.iter().enumerate() {

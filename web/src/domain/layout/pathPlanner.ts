@@ -384,12 +384,16 @@ function resolveEndAnchor(
   return { kind: 'cell', cell: [cell[0], cell[1]] };
 }
 
-/** 在多个候选出/入方向中挑选朝向目标最顺路的一个（优先缩短曼哈顿距离并符合主轴方向）。 */
+/** 在多个候选出/入方向中挑选朝向目标最顺路的一个（优先可通行、缩短距离、贴合弯折轴与首选方向）。 */
 function pickBestDirection(
   origin: readonly [number, number],
   target: readonly [number, number],
   candidates: readonly Direction[],
-  preferred?: Direction,
+  options?: {
+    preferred?: Direction;
+    preferAxis?: 'horizontal' | 'vertical';
+    isStepClear?: (dir: Direction) => boolean;
+  },
 ): Direction {
   let best = candidates[0];
   let bestScore = Number.NEGATIVE_INFINITY;
@@ -398,11 +402,20 @@ function pickBestDirection(
 
   for (const dir of candidates) {
     const [vx, vy] = directionDelta(dir);
-    // 点积衡量方向与目标向量的贴合度，首选方向给轻微加权以保持直行习惯
+    // 点积衡量方向与目标向量的贴合度，首选轴与首选方向在平手时区分，障碍出线格降权
     const align = vx * dx + vy * dy;
     const step = stepCell(origin, dir);
     const dist = Math.abs(target[0] - step[0]) + Math.abs(target[1] - step[1]);
-    const score = align * 10 - dist * 2 + (dir === preferred ? 0.5 : 0);
+    const clearBonus =
+      options?.isStepClear && !options.isStepClear(dir) ? -100 : 0;
+    const axisBonus =
+      options?.preferAxis &&
+      isHorizontal(dir) === (options.preferAxis === 'horizontal')
+        ? 0.25
+        : 0;
+    const preferredBonus = dir === options?.preferred ? 0.5 : 0;
+    const score =
+      clearBonus + align * 10 - dist * 2 + axisBonus + preferredBonus;
     if (score > bestScore) {
       bestScore = score;
       best = dir;
@@ -492,23 +505,54 @@ export function planOrthogonalPath(params: {
     };
   }
 
+  const startPreferAxis: 'horizontal' | 'vertical' =
+    bend === 'horizontal_first' ? 'horizontal' : 'vertical';
+  const endPreferAxis: 'horizontal' | 'vertical' =
+    bend === 'horizontal_first' ? 'vertical' : 'horizontal';
+
+  // 若终点已唯一确定输入口外侧格，起点选向时直接瞄准该格以消除对角多口歧义
+  const startTarget: readonly [number, number] =
+    endAnchor.kind !== 'cell' && endAnchor.inDirs.length === 1
+      ? stepCell(endAnchor.cell, endAnchor.inDirs[0])
+      : end;
+
   // 解析实际路径第一格与强制 dirIn
   let pathStartCell: [number, number] = [start[0], start[1]];
   let forcedDirIn: Direction | null = null;
   if (startAnchor.kind === 'port') {
     const outDir = pickBestDirection(
       startAnchor.cell,
-      end,
+      startTarget,
       startAnchor.outDirs,
+      {
+        preferAxis: startPreferAxis,
+        isStepClear: (dir) => {
+          const next = stepCell(startAnchor.cell, dir);
+          return (
+            (next[0] === end[0] && next[1] === end[1]) ||
+            checkRawPathCell(layout, channel, next).ok
+          );
+        },
+      },
     );
     pathStartCell = stepCell(startAnchor.cell, outDir);
     forcedDirIn = oppositeDirection(outDir);
   } else if (startAnchor.kind === 'path_tail') {
     const outDir = pickBestDirection(
       startAnchor.cell,
-      end,
+      startTarget,
       startAnchor.outDirs,
-      startAnchor.preferredOut,
+      {
+        preferred: startAnchor.preferredOut,
+        preferAxis: startPreferAxis,
+        isStepClear: (dir) => {
+          const next = stepCell(startAnchor.cell, dir);
+          return (
+            (next[0] === end[0] && next[1] === end[1]) ||
+            checkRawPathCell(layout, channel, next).ok
+          );
+        },
+      },
     );
     pathStartCell = stepCell(startAnchor.cell, outDir);
     forcedDirIn = oppositeDirection(outDir);
@@ -524,13 +568,78 @@ export function planOrthogonalPath(params: {
     };
   }
 
-  // 若起点外侧第一格正好撞上终点设备/端点格（端口贴脸直接对接，中间 0 格）
+  // 若起点外侧第一格正好撞上终点设备/端点格：
+  // 当其中一端为未接入的开放路径首/尾格且另一端为设备端口时，允许原地弯折该端点直接对接端口
   if (
     startAnchor.kind !== 'cell' &&
     endAnchor.kind !== 'cell' &&
     pathStartCell[0] === endAnchor.cell[0] &&
     pathStartCell[1] === endAnchor.cell[1]
   ) {
+    const linkDir = deltaToDirection(
+      endAnchor.cell[0] - startAnchor.cell[0],
+      endAnchor.cell[1] - startAnchor.cell[1],
+    );
+    if (
+      startAnchor.kind === 'path_tail' &&
+      endAnchor.kind === 'port' &&
+      startAnchor.outDirs.includes(linkDir) &&
+      endAnchor.inDirs.includes(oppositeDirection(linkDir)) &&
+      linkDir !== startAnchor.preferredOut
+    ) {
+      const turnedCell: ResolvedPathCell = {
+        x: startAnchor.cell[0],
+        y: startAnchor.cell[1],
+        dirIn: startAnchor.tailDirIn,
+        dirOut: linkDir,
+      };
+      return {
+        channel,
+        pts: [startAnchor.cell],
+        dirIn: turnedCell.dirIn,
+        dirOut: turnedCell.dirOut,
+        cells: [turnedCell],
+        bridgeCells: [],
+        startSnap: {
+          cell: startAnchor.cell,
+          kind: 'path_endpoint',
+          previewCell: turnedCell,
+        },
+        endSnap,
+        ok: true,
+        conflictCells: [],
+      };
+    }
+    if (
+      startAnchor.kind === 'port' &&
+      endAnchor.kind === 'path_head' &&
+      startAnchor.outDirs.includes(linkDir) &&
+      endAnchor.inDirs.includes(oppositeDirection(linkDir)) &&
+      oppositeDirection(linkDir) !== endAnchor.preferredIn
+    ) {
+      const turnedCell: ResolvedPathCell = {
+        x: endAnchor.cell[0],
+        y: endAnchor.cell[1],
+        dirIn: oppositeDirection(linkDir),
+        dirOut: endAnchor.headDirOut,
+      };
+      return {
+        channel,
+        pts: [endAnchor.cell],
+        dirIn: turnedCell.dirIn,
+        dirOut: turnedCell.dirOut,
+        cells: [turnedCell],
+        bridgeCells: [],
+        startSnap,
+        endSnap: {
+          cell: endAnchor.cell,
+          kind: 'path_endpoint',
+          previewCell: turnedCell,
+        },
+        ok: true,
+        conflictCells: [],
+      };
+    }
     return {
       channel,
       pts: [],
@@ -554,6 +663,11 @@ export function planOrthogonalPath(params: {
       endAnchor.cell,
       pathStartCell,
       endAnchor.inDirs,
+      {
+        preferAxis: endPreferAxis,
+        isStepClear: (dir) =>
+          checkRawPathCell(layout, channel, stepCell(endAnchor.cell, dir)).ok,
+      },
     );
     pathEndCell = stepCell(endAnchor.cell, inDir);
     forcedDirOut = oppositeDirection(inDir);
@@ -562,7 +676,12 @@ export function planOrthogonalPath(params: {
       endAnchor.cell,
       pathStartCell,
       endAnchor.inDirs,
-      endAnchor.preferredIn,
+      {
+        preferred: endAnchor.preferredIn,
+        preferAxis: endPreferAxis,
+        isStepClear: (dir) =>
+          checkRawPathCell(layout, channel, stepCell(endAnchor.cell, dir)).ok,
+      },
     );
     pathEndCell = stepCell(endAnchor.cell, inDir);
     forcedDirOut = oppositeDirection(inDir);

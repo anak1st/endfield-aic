@@ -4,12 +4,12 @@
  * JSON 由导出命令生成，随前端一起构建；模块加载时即完成数组、索引与映射的构建。
  */
 
-import buildingsJson from '@/generated/buildings.json';
-import itemsJson from '@/generated/items.json';
-import prioritiesJson from '@/generated/priorities.json';
-import recipesJson from '@/generated/recipes.json';
-import regionsJson from '@/generated/regions.json';
-import transportJson from '@/generated/transport.json';
+import buildingsJson from '@/generated/buildings.json' with { type: 'json' };
+import itemsJson from '@/generated/items.json' with { type: 'json' };
+import prioritiesJson from '@/generated/priorities.json' with { type: 'json' };
+import recipesJson from '@/generated/recipes.json' with { type: 'json' };
+import regionsJson from '@/generated/regions.json' with { type: 'json' };
+import transportJson from '@/generated/transport.json' with { type: 'json' };
 import { type RecipeIndex, buildRecipeIndex } from '@/domain/production/recipes';
 import type {
   BuildingDef,

@@ -96,6 +96,7 @@ export function TopHud({ sidebarOpen = false }: TopHudProps) {
             <Select
               value={viewZone}
               options={zoneOptions}
+              ariaLabel="选择基地"
               onValueChange={(nextZone) => selectView(viewRegion, nextZone)}
               className="bg-card/95"
             />
