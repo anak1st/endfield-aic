@@ -1,7 +1,12 @@
 /**
- * 画布原生指针与滚轮交互控制器：拖拽平移、以指针为锚点缩放、悬停命中与单选/多选分发。
+ * 画布原生指针与滚轮交互控制器：拖拽平移、以指针为锚点缩放、悬停命中、
+ * 单选/多选分发、建筑幽灵落位单击以及长按已有建筑进入移动编辑态。
  */
 
+import {
+  centeredPlacementPos,
+  checkBuildingPlacement,
+} from '@/domain/layout/placementCheck';
 import type { BaseViewportProps } from '@/engine/types';
 import {
   type Camera,
@@ -12,6 +17,9 @@ import {
   zoomCameraAt,
 } from './camera';
 import { buildHoverInfo, hitTestCandidates, hitTestCell } from './interaction';
+
+/** 长按已有建筑触发移动/旋转编辑态的按住时长（毫秒）。 */
+const LONG_PRESS_MS = 380;
 
 export interface ViewportInputHooks {
   /** 返回当前最新的视口 props。 */
@@ -28,7 +36,7 @@ export interface ViewportInputHooks {
   markUserMovedCamera: () => void;
   /** 读取当前悬停格坐标。 */
   getHoverCell: () => [number, number] | null;
-  /** 更新悬停格坐标并刷新悬停描边。 */
+  /** 更新悬停格坐标并刷新悬停描边或建造预览。 */
   setHoverCell: (cell: [number, number] | null) => void;
 }
 
@@ -42,6 +50,15 @@ export function attachViewportInput(
   let startX = 0;
   let startY = 0;
   let dragStartCamera: Camera | null = null;
+  let activePointerId: number | null = null;
+  let longPressTimer: number | null = null;
+
+  const cancelLongPress = () => {
+    if (longPressTimer !== null) {
+      window.clearTimeout(longPressTimer);
+      longPressTimer = null;
+    }
+  };
 
   const clearHover = () => {
     if (hooks.getHoverCell() !== null) {
@@ -53,12 +70,55 @@ export function attachViewportInput(
   const onPointerDown = (e: PointerEvent) => {
     if (hooks.isLocked()) return;
     if (e.button !== 0 && e.button !== 1) return;
+    cancelLongPress();
     dragging = true;
     moved = false;
     startX = e.clientX;
     startY = e.clientY;
     dragStartCamera = hooks.readCamera();
+    activePointerId = e.pointerId;
     host.setPointerCapture(e.pointerId);
+
+    // 仅在普通浏览态左键按住建筑时启动长按移动编辑态检测
+    const props = hooks.getProps();
+    if (
+      e.button === 0 &&
+      !props.buildingGhost &&
+      props.onLongPressBuilding
+    ) {
+      const cell = screenToGrid(
+        e.clientX,
+        e.clientY,
+        host.getBoundingClientRect(),
+        hooks.readCamera(),
+        props.layout,
+      );
+      if (cell) {
+        const hit = hitTestCell(
+          props.layout,
+          props.layers,
+          cell[0],
+          cell[1],
+          false,
+        );
+        if (hit?.type === 'building') {
+          const buildingIndex = hit.index;
+          const capturedId = e.pointerId;
+          longPressTimer = window.setTimeout(() => {
+            longPressTimer = null;
+            if (!dragging || moved || hooks.isLocked()) return;
+            dragging = false;
+            dragStartCamera = null;
+            activePointerId = null;
+            if (host.hasPointerCapture(capturedId)) {
+              host.releasePointerCapture(capturedId);
+            }
+            hooks.setHoverCell(cell);
+            hooks.getProps().onLongPressBuilding?.(buildingIndex, cell);
+          }, LONG_PRESS_MS);
+        }
+      }
+    }
   };
 
   const onPointerMove = (e: PointerEvent) => {
@@ -69,9 +129,10 @@ export function attachViewportInput(
       const dy = e.clientY - startY;
       if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
         moved = true;
+        cancelLongPress();
         hooks.markUserMovedCamera();
       }
-      if (dragStartCamera) {
+      if (dragStartCamera && moved) {
         hooks.cancelCameraTween();
         hooks.applyCamera(panCamera(dragStartCamera, dx, dy), false);
       }
@@ -101,9 +162,11 @@ export function attachViewportInput(
   };
 
   const onPointerUp = (e: PointerEvent) => {
+    cancelLongPress();
     if (!dragging) return;
     dragging = false;
     dragStartCamera = null;
+    activePointerId = null;
     if (host.hasPointerCapture(e.pointerId)) {
       host.releasePointerCapture(e.pointerId);
     }
@@ -117,6 +180,26 @@ export function attachViewportInput(
       hooks.readCamera(),
       props.layout,
     );
+
+    // 建造或移动编辑态下，左键单击提交当前幽灵落位
+    if (props.buildingGhost) {
+      if (!cell) return;
+      hooks.setHoverCell(cell);
+      const ghost = props.buildingGhost;
+      const pos = centeredPlacementPos(ghost.def, ghost.rot, cell);
+      const check = checkBuildingPlacement({
+        layout: props.layout,
+        region: ghost.region,
+        regionFactories: ghost.regionFactories,
+        def: ghost.def,
+        pos,
+        rot: ghost.rot,
+        ignoreBuildingIndex: ghost.movingIndex,
+      });
+      props.onCommitBuildingGhost?.(pos, check);
+      return;
+    }
+
     const includeFormation = props.enableFormationSelection !== false;
     if (cell) {
       const candidates = hitTestCandidates(
@@ -144,16 +227,27 @@ export function attachViewportInput(
     );
   };
 
-  // 指针捕获可能被系统中断而不产生 pointerup；中断时清理拖动状态与悬停高亮。
+  // 指针捕获可能被系统中断而不产生 pointerup；中断时清理拖动状态、长按定时器与悬停高亮。
   const interruptDrag = () => {
+    cancelLongPress();
     if (!dragging) return;
     dragging = false;
     dragStartCamera = null;
+    activePointerId = null;
     clearHover();
   };
 
   const onWheel = (e: WheelEvent) => {
     if (hooks.isLocked()) return;
+    cancelLongPress();
+    if (dragging && activePointerId !== null) {
+      dragging = false;
+      dragStartCamera = null;
+      if (host.hasPointerCapture(activePointerId)) {
+        host.releasePointerCapture(activePointerId);
+      }
+      activePointerId = null;
+    }
     e.preventDefault();
     const rect = host.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
@@ -195,6 +289,7 @@ export function attachViewportInput(
   host.addEventListener('wheel', onWheel, { passive: false });
 
   return () => {
+    cancelLongPress();
     host.removeEventListener('pointerdown', onPointerDown);
     host.removeEventListener('pointermove', onPointerMove);
     host.removeEventListener('pointerup', onPointerUp);

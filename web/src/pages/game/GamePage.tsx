@@ -7,10 +7,11 @@
  */
 
 import { ChartLine, Layers, Package, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { REGION_MAP } from '@/domain/catalog/data';
+import { BUILDING_MAP, REGION_MAP } from '@/domain/catalog/data';
 import type { ResolvedBaseLayout } from '@/domain/layout/geometry';
+import type { PlacementCheckResult } from '@/domain/layout/placementCheck';
 import type { HoverInfo, SelectionRef } from '@/domain/model/viewport';
 import {
   type BuildTool,
@@ -19,6 +20,10 @@ import {
 } from '@/domain/view/buildCatalog';
 import { isProtocolCoreRole } from '@/domain/view/deviceRuntime';
 import { TopDownViewport } from '@/engine/TopDownViewport';
+import type {
+  BuildingGhostPreviewState,
+  BuildingGhostSpec,
+} from '@/engine/types';
 import { SelectionPickerDialog } from '@/features/canvas/SelectionPickerDialog';
 import { BottomHud } from '@/pages/game/BottomHud';
 import { DeviceSidebar } from '@/pages/game/DeviceSidebar';
@@ -27,6 +32,7 @@ import { ProductionReportDialog } from '@/pages/game/ProductionReportDialog';
 import { WarehouseDialog } from '@/pages/game/WarehouseDialog';
 import { BLUEPRINTS_PATH, HOME_PATH } from '@/app/routes';
 import { useDisplayPrefsStore } from '@/store/displayPrefsStore';
+import { useEntityNavStore } from '@/store/entityNavStore';
 import { useGameStore } from '@/store/gameStore';
 import { useNavOriginStore } from '@/store/navOriginStore';
 import { cn } from '@/ui/cn';
@@ -136,6 +142,7 @@ export function GamePage() {
   const layers = useGameStore((s) => s.layers);
   const cameraCommand = useGameStore((s) => s.cameraCommand);
   const warehouseOpen = useGameStore((s) => s.warehouseOpen);
+  const entityOpen = useEntityNavStore((s) => s.stack.length > 0);
   const notice = useGameStore((s) => s.notice);
   const actionError = useGameStore((s) => s.actionError);
   const viewRegion = useGameStore((s) => s.viewRegion);
@@ -145,6 +152,8 @@ export function GamePage() {
   const clearNotice = useGameStore((s) => s.clearNotice);
   const clearActionError = useGameStore((s) => s.clearActionError);
   const setInspect = useGameStore((s) => s.setInspect);
+  const placeBuilding = useGameStore((s) => s.placeBuilding);
+  const moveBuilding = useGameStore((s) => s.moveBuilding);
 
   const [hover, setHover] = useState<HoverInfo | null>(null);
   const renderFps = useDisplayPrefsStore((s) => s.renderFps);
@@ -162,6 +171,18 @@ export function GamePage() {
   const [reportOpen, setReportOpen] = useState(false);
   /** 底部设备栏当前激活的建造工具（独立带/管或单件设备）。 */
   const [buildTool, setBuildTool] = useState<BuildTool | null>(null);
+  /** 当前放置建筑工具的顺时针旋转角度（0 / 90 / 180 / 270）。 */
+  const [buildRot, setBuildRot] = useState(0);
+  /** 长按已有建筑进入的移动/旋转编辑态。 */
+  const [movingBuilding, setMovingBuilding] = useState<{
+    pos: [number, number];
+    kind: string;
+    rot: number;
+  } | null>(null);
+  /** 画布幽灵在当前悬停格的实时坐标与合法性反馈。 */
+  const [ghostPreview, setGhostPreview] =
+    useState<BuildingGhostPreviewState | null>(null);
+  const committingBuildRef = useRef(false);
 
   useEffect(() => {
     if (!notice) return;
@@ -175,12 +196,15 @@ export function GamePage() {
     }
   }, [navigate, session, sessionReady]);
 
-  // 切换存档、地区或基地后，旧的选中对象与建造工具不再代表当前画布
+  // 切换存档、地区或基地后，旧的选中对象、建造工具与移动编辑态不再代表当前画布
   useEffect(() => {
     setHover(null);
     setSelectedAnchor(null);
     setPicker(null);
     setBuildTool(null);
+    setBuildRot(0);
+    setMovingBuilding(null);
+    setGhostPreview(null);
     setInspect(null);
   }, [session?.session_id, viewRegion, viewZone, setInspect]);
 
@@ -207,10 +231,12 @@ export function GamePage() {
     [layout, setInspect],
   );
 
-  /** 统一处理底部建造工具切换：进入建造态时收起已有设备侧栏，避免选中态冲突。 */
+  /** 统一处理底部建造工具切换：进入建造态时收起已有设备侧栏与移动态，避免状态冲突。 */
   const handleSelectBuildTool = useCallback(
     (tool: BuildTool | null) => {
+      setMovingBuilding(null);
       setBuildTool(tool);
+      setBuildRot(0);
       if (tool !== null) {
         applySelection(null);
       }
@@ -225,19 +251,201 @@ export function GamePage() {
   );
   const sidebarOpen = selectedRef !== null;
 
-  // 持有建造工具时，按 Esc 优先退出当前建造模式，不穿透到主菜单。
+  const regionDef = viewRegion ? REGION_MAP.get(viewRegion) : undefined;
+  const regionFactories =
+    session && viewRegion ? session.regions[viewRegion]?.bases : undefined;
+
+  const movingResolved = useMemo(() => {
+    if (!movingBuilding || !layout) return null;
+    const hit = layout.buildings.find(
+      (b) =>
+        b.x === movingBuilding.pos[0] &&
+        b.y === movingBuilding.pos[1] &&
+        b.def.id === movingBuilding.kind,
+    );
+    return hit ?? null;
+  }, [layout, movingBuilding]);
+
+  // 若正在移动的建筑已被删除或位置失效，自动退出移动编辑态。
   useEffect(() => {
-    if (!inGame || !buildTool || warehouseOpen || reportOpen || picker) {
+    if (movingBuilding && !movingResolved) {
+      setMovingBuilding(null);
+    }
+  }, [movingBuilding, movingResolved]);
+
+  /** 传给视口的当前建筑幽灵配置（移动态优先于新建态）。 */
+  const buildingGhost: BuildingGhostSpec | null = useMemo(() => {
+    if (!inGame) return null;
+    if (movingBuilding && movingResolved) {
+      return {
+        def: movingResolved.def,
+        rot: movingBuilding.rot,
+        region: regionDef,
+        regionFactories,
+        movingIndex: movingResolved.index,
+        mode: movingResolved.mode,
+        formations: movingResolved.placement.formations,
+      };
+    }
+    if (buildTool?.kind === 'building') {
+      const def = BUILDING_MAP.get(buildTool.buildingId);
+      if (!def) return null;
+      return {
+        def,
+        rot: buildRot,
+        region: regionDef,
+        regionFactories,
+      };
+    }
+    return null;
+  }, [
+    inGame,
+    movingBuilding,
+    movingResolved,
+    buildTool,
+    buildRot,
+    regionDef,
+    regionFactories,
+  ]);
+
+  /** 长按画布上已有建筑：附带选中该设备并进入移动/旋转编辑态。 */
+  const handleLongPressBuilding = useCallback(
+    (buildingIndex: number) => {
+      if (!layout) return;
+      const target = layout.buildings[buildingIndex];
+      if (!target) return;
+      setBuildTool(null);
+      setBuildRot(0);
+      applySelection({ type: 'building', index: buildingIndex });
+      setMovingBuilding({
+        pos: [target.x, target.y],
+        kind: target.def.id,
+        rot: target.rot,
+      });
+    },
+    [layout, applySelection],
+  );
+
+  /** 在放置态或移动态下左键单击画布提交落位。 */
+  const handleCommitBuildingGhost = useCallback(
+    async (pos: [number, number], check: PlacementCheckResult) => {
+      if (committingBuildRef.current || !check.ok) return;
+
+      if (movingBuilding && movingResolved) {
+        const sameSpot =
+          pos[0] === movingBuilding.pos[0] &&
+          pos[1] === movingBuilding.pos[1] &&
+          movingBuilding.rot === movingResolved.rot;
+        if (sameSpot) {
+          setMovingBuilding(null);
+          return;
+        }
+        committingBuildRef.current = true;
+        try {
+          const ok = await moveBuilding({
+            pos: movingBuilding.pos,
+            kind: movingBuilding.kind,
+            newPos: pos,
+            newRot: movingBuilding.rot,
+          });
+          if (ok) {
+            setMovingBuilding(null);
+            setSelectedAnchor({
+              type: 'building',
+              pos,
+              kind: movingBuilding.kind,
+            });
+            setInspect(pos);
+          }
+        } finally {
+          committingBuildRef.current = false;
+        }
+        return;
+      }
+
+      if (buildTool?.kind === 'building') {
+        committingBuildRef.current = true;
+        try {
+          await placeBuilding({
+            kind: buildTool.buildingId,
+            pos,
+            rot: buildRot,
+          });
+        } finally {
+          committingBuildRef.current = false;
+        }
+      }
+    },
+    [
+      movingBuilding,
+      movingResolved,
+      buildTool,
+      buildRot,
+      moveBuilding,
+      placeBuilding,
+      setInspect,
+    ],
+  );
+
+  // 移动编辑态或持有建造工具时：R 顺时针旋转 90°，Esc 在捕获阶段优先退出，避免被外层 Shell 抢先跳转到主菜单。
+  useEffect(() => {
+    if (
+      !inGame ||
+      (!movingBuilding && !buildTool) ||
+      warehouseOpen ||
+      reportOpen ||
+      picker ||
+      entityOpen
+    ) {
       return;
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.key !== 'Escape') return;
-      event.preventDefault();
-      setBuildTool(null);
+      if (event.defaultPrevented || isEditableElement(event.target)) return;
+      if (event.key === 'Escape') {
+        if (
+          document.querySelector(
+            '[role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]',
+          )
+        ) {
+          return;
+        }
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (movingBuilding) {
+          setMovingBuilding(null);
+        } else {
+          setBuildTool(null);
+        }
+        return;
+      }
+      if (
+        (event.key === 'r' || event.key === 'R') &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+      ) {
+        if (movingBuilding) {
+          event.preventDefault();
+          setMovingBuilding((prev) =>
+            prev ? { ...prev, rot: (prev.rot + 90) % 360 } : null,
+          );
+        } else if (buildTool?.kind === 'building') {
+          event.preventDefault();
+          setBuildRot((prev) => (prev + 90) % 360);
+        }
+      }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [inGame, buildTool, warehouseOpen, reportOpen, picker]);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [
+    inGame,
+    movingBuilding,
+    buildTool,
+    warehouseOpen,
+    reportOpen,
+    picker,
+    entityOpen,
+  ]);
 
   // 快捷切换独立线路工具：1 传送带，2 管道（仅支持管道的地区生效）。
   useEffect(() => {
@@ -325,6 +533,12 @@ export function GamePage() {
                 liveSim
                 maxFps={renderFps}
                 cameraCommand={cameraCommand}
+                buildingGhost={buildingGhost}
+                onCommitBuildingGhost={(pos, check) => {
+                  void handleCommitBuildingGhost(pos, check);
+                }}
+                onGhostPreviewChange={setGhostPreview}
+                onLongPressBuilding={handleLongPressBuilding}
                 onSelect={(selection) => {
                   applySelection(selection);
                 }}
@@ -332,6 +546,42 @@ export function GamePage() {
                 onHover={setHover}
               />
               <TopHud sidebarOpen={sidebarOpen} />
+
+              {/* 建造 / 长按移动编辑态的单行实时操作提示条 */}
+              {buildingGhost && (
+                <div
+                  role="status"
+                  className={`pointer-events-none absolute left-1/2 top-14 -translate-x-1/2 ${Z_LAYER.HUD} flex items-center gap-2 rounded-[2px] border border-border bg-card px-3 py-1 text-xs text-foreground shadow-sm`}
+                >
+                  <span className="font-semibold">
+                    {buildingGhost.movingIndex !== undefined ? '移动' : '摆放'}「
+                    {buildingGhost.def.name}」
+                  </span>
+                  <span className="text-2xs text-muted-foreground">
+                    R 旋转 ·{' '}
+                    {buildingGhost.movingIndex !== undefined
+                      ? '左键落位 · Esc 取消'
+                      : '左键放置 · Esc 退出'}
+                  </span>
+                  {ghostPreview &&
+                    (!ghostPreview.check.ok ||
+                      ghostPreview.check.replacePath) && (
+                      <span
+                        className={cn(
+                          'border-l border-border pl-2 text-2xs font-medium',
+                          !ghostPreview.check.ok
+                            ? 'text-destructive'
+                            : 'text-amber-700',
+                        )}
+                      >
+                        {!ghostPreview.check.ok
+                          ? ghostPreview.check.reason
+                          : `将打断并替换该格${ghostPreview.check.replacePath === 'pipe' ? '管道' : '传送带'}`}
+                      </span>
+                    )}
+                </div>
+              )}
+
               <BottomHud
                 hover={hover}
                 sidebarOpen={sidebarOpen}

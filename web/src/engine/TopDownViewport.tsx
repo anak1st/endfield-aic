@@ -26,6 +26,8 @@ import {
   buildGroundBuildingLayers,
   buildPortsLayer,
 } from './layers/buildingLayer';
+import { buildGhostPreviewLayer } from './layers/buildPreviewLayer';
+import { buildHoverInfo } from './interaction';
 import { createDeviceStatusLayer } from './layers/deviceStatusLayer';
 import { buildGridLayer, type GridLayerHandle } from './layers/gridLayer';
 import {
@@ -170,6 +172,7 @@ export function TopDownViewport(props: BaseViewportProps) {
     cameraCommand,
     viewRotation,
     maxFps,
+    buildingGhost,
   } = props;
 
   const [initError, setInitError] = useState<string | null>(null);
@@ -185,8 +188,10 @@ export function TopDownViewport(props: BaseViewportProps) {
   const portsRootRef = useRef<Container | null>(null);
   const gridHandleRef = useRef<GridLayerHandle | null>(null);
   const overlayRootRef = useRef<Container | null>(null);
+  const previewRootRef = useRef<Container | null>(null);
   const hoverGraphicsRef = useRef<Graphics | null>(null);
   const hoverCellRef = useRef<[number, number] | null>(null);
+  const lastGhostKeyRef = useRef<string | null>(null);
   const userMovedCameraRef = useRef(false);
   const animatingRef = useRef(false);
   const uprightTextsRef = useRef<Text[]>([]);
@@ -335,6 +340,41 @@ export function TopDownViewport(props: BaseViewportProps) {
   };
 
   const updateHoverOverlay = () => {
+    const p = propsRef.current;
+    const previewRoot = previewRootRef.current;
+    if (previewRoot) {
+      previewRoot.removeChildren().forEach((c) => c.destroy({ children: true }));
+    }
+
+    if (p.buildingGhost && previewRoot) {
+      if (hoverGraphicsRef.current) {
+        drawHoverCell(hoverGraphicsRef.current, null);
+      }
+      const result = buildGhostPreviewLayer(
+        p.layout,
+        p.buildingGhost,
+        hoverCellRef.current,
+      );
+      previewRoot.addChild(result.container);
+      const nextKey =
+        result.pos && result.check
+          ? `${result.pos[0]},${result.pos[1]}:${result.check.ok}:${result.check.replacePath ?? ''}:${result.check.reason ?? ''}`
+          : null;
+      if (nextKey !== lastGhostKeyRef.current) {
+        lastGhostKeyRef.current = nextKey;
+        p.onGhostPreviewChange?.(
+          result.pos && result.check
+            ? { pos: result.pos, check: result.check }
+            : null,
+        );
+      }
+      return;
+    }
+
+    if (lastGhostKeyRef.current !== null) {
+      lastGhostKeyRef.current = null;
+      p.onGhostPreviewChange?.(null);
+    }
     if (hoverGraphicsRef.current) {
       drawHoverCell(hoverGraphicsRef.current, hoverCellRef.current);
     }
@@ -417,6 +457,7 @@ export function TopDownViewport(props: BaseViewportProps) {
       const devicesRoot = new Container();
       const portsRoot = new Container();
       const overlayRoot = new Container();
+      const previewRoot = new Container();
       const hoverGraphics = new Graphics();
 
       rotator.addChild(
@@ -428,6 +469,7 @@ export function TopDownViewport(props: BaseViewportProps) {
         deviceStatusLayer.container,
         portsRoot,
         overlayRoot,
+        previewRoot,
         hoverGraphics,
       );
       world.addChild(rotator);
@@ -441,6 +483,7 @@ export function TopDownViewport(props: BaseViewportProps) {
       devicesRootRef.current = devicesRoot;
       portsRootRef.current = portsRoot;
       overlayRootRef.current = overlayRoot;
+      previewRootRef.current = previewRoot;
       hoverGraphicsRef.current = hoverGraphics;
 
       app.ticker.add(() => {
@@ -559,7 +602,9 @@ export function TopDownViewport(props: BaseViewportProps) {
       portsRootRef.current = null;
       gridHandleRef.current = null;
       overlayRootRef.current = null;
+      previewRootRef.current = null;
       hoverGraphicsRef.current = null;
+      lastGhostKeyRef.current = null;
       uprightTextsRef.current = [];
       cameraRef.current = null;
     };
@@ -600,14 +645,28 @@ export function TopDownViewport(props: BaseViewportProps) {
     refreshUprightTexts();
   }, [layout, topology, layers]);
 
-  // 布局被替换后旧格坐标不再有效，清掉悬停描边并通知父级清空设备摘要。
+  // 切换地区/基地或基地尺寸变更时，旧格坐标不再有效，清空悬停描边；
+  // 同基地实时编辑触发增量布局刷新时保留当前悬停格，避免连续放置建筑时幽灵预览闪烁丢失。
+  const layoutIdentity = `${layout.baseDef.region}:${layout.baseDef.zone}:${layout.width}x${layout.height}`;
   useEffect(() => {
     if (hoverCellRef.current !== null) {
       hoverCellRef.current = null;
       updateHoverOverlay();
       propsRef.current.onHover?.(null);
     }
-  }, [layout]);
+  }, [layoutIdentity]);
+
+  // 同基地增量更新或幽灵配置（建筑/旋转/移动目标）变化时立即重绘幽灵预览并刷新悬停摘要。
+  useEffect(() => {
+    const cell = hoverCellRef.current;
+    if (cell && (cell[0] >= layout.width || cell[1] >= layout.height)) {
+      hoverCellRef.current = null;
+      propsRef.current.onHover?.(null);
+    } else if (cell) {
+      propsRef.current.onHover?.(buildHoverInfo(layout, cell[0], cell[1]));
+    }
+    updateHoverOverlay();
+  }, [layout, buildingGhost]);
 
   // 4. 选中态或链路追踪变更时重绘覆盖层
   useEffect(() => {
@@ -708,7 +767,11 @@ export function TopDownViewport(props: BaseViewportProps) {
       ref={hostRef}
       data-viewport="topdown"
       data-viewport-ready={viewportReady ? 'true' : 'false'}
-      className="relative h-full w-full cursor-grab active:cursor-grabbing overflow-hidden"
+      className={`relative h-full w-full overflow-hidden ${
+        buildingGhost
+          ? 'cursor-crosshair active:cursor-grabbing'
+          : 'cursor-grab active:cursor-grabbing'
+      }`}
       style={{ backgroundColor: cssHex(CANVAS_PALETTE.viewportBg) }}
     />
   );
